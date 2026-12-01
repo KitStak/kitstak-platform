@@ -15,7 +15,7 @@ A workspace holds boards, dashboards and folders for one team or purpose, such a
 ## Create a workspace
 
 1. Open **Workspaces** in the top bar.
-2. Open the workspace switcher and select **Add workspace**.
+2. Open the workspace switcher and select **New workspace**.
 3. Enter a **Workspace name**, for example `Enterprise sales`.
 4. Pick a **Color** and an **Icon**. **First letter** uses the first letter of the name.
 5. Under **Privacy**, choose **Open** (anyone in your org can join) or **Closed** (only people you add see it).
@@ -30,7 +30,7 @@ Select **Workspace overview** in the workspace menu (the menu next to the switch
 
 | Tab | What it holds |
 | --- | --- |
-| **Content** | Every board, dashboard and folder. Search with **Search this workspace**, filter by **All**, **Boards**, **Dashboards** or **Folders**, and sort by **Last updated**, **Name (A to Z)** or **Type**. Buttons **New board**, **Choose a template** and **Import** |
+| **Content** | Every board, dashboard and folder. When there are more than eight, you can search with **Search this workspace**, filter by **All**, **Boards**, **Dashboards** or **Folders**, and sort by **Last updated**, **Name (A to Z)** or **Type**. An empty workspace offers **New board**, **Choose a template** and **Import** |
 | **Members & permissions** | Who can see the workspace and their workspace role |
 
 Select the workspace name, color or description on this page to edit them in place.

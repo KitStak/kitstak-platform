@@ -20,7 +20,7 @@ Use any of these:
 
 - **Import** on Home.
 - **Import data** in the Workspaces add menu or in search.
-- **Import data…** in a board’s menu, or **Import items** in the toolbar split menu. The board is picked for you.
+- **Import data…** in a board’s menu, or **Import items** behind the arrow next to **New item**. The board is picked for you.
 
 ## Step 1: Upload
 

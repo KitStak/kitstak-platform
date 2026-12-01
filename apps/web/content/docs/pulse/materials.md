@@ -65,7 +65,6 @@ Pulse adds only what is new since the last pull, so nothing is counted twice. If
 | **Material cost so far** | With the part that was scrap. |
 | **Good units**, **Scrapped units**, **Share scrapped** | Scrapped units over everything made, good and scrapped. |
 | **Other costs so far** | Every other cost row on the job. See [Add other costs and company costs](/docs/pulse/other-and-company-costs). |
-| **Usage rows** | A count of the rows under Material used. |
 
 ## Worked example (made-up figures)
 
@@ -77,7 +76,7 @@ A job costed by a cost for each unit made 3,000 good units and 60 scrapped, at $
 ## Set up items
 
 1. Go to **More > Settings**, open **Catalogs** and the **Items** tab.
-2. Select **Add an item**.
+2. Select **New item**.
 3. Type the **SKU**, the name, what it is **Counted by the** (each, sheet, roll), the **Cost for one**, **Who supplies it** (**Follow the job**, **We buy it** or **The client supplies it**) and, if it belongs to one client, **Only for one client**.
 4. Select **Add item**.
 

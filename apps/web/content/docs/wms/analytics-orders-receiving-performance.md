@@ -13,7 +13,7 @@ These four reports look at orders, receiving and people. Channel sales shows wha
 
 ## Channel Sales Report
 
-Go to **Reports > Orders > Channel Sales Report**. One row per product, channel and store.
+Go to **Reports > Orders > Channel sales report**. One row per product, channel and store.
 
 | Column | What it shows |
 | --- | --- |
@@ -30,7 +30,7 @@ The report opens with the chip **Has Sales?** set to yes, so listings that have 
 
 ## Order Line Progress
 
-Go to **Reports > Orders > Order Line Progress**. Every line of an open order or an order shipped today, with its progress. These are the same lines the dashboard's **Order Lines** row counts.
+Go to **Reports > Orders > Order line progress**. Every line of an open order or an order shipped today, with its progress. These are the same lines the dashboard's **Order Lines** row counts.
 
 | Column | What it shows |
 | --- | --- |
@@ -46,7 +46,7 @@ A packed line counts once even if pick data lags behind. Filter **Line State** t
 
 ## PO Receiving Report
 
-Go to **Reports > Receiving > PO Receiving Report**. One row per purchase order line.
+Go to **Reports > Receiving > PO receiving report**. One row per purchase order line.
 
 | Column | What it shows |
 | --- | --- |
@@ -62,7 +62,7 @@ Go to **Reports > Receiving > PO Receiving Report**. One row per purchase order 
 
 ## User Performance Report
 
-Go to **Reports > Warehouse Efficiency > User Performance Report**. Each row is one associate's work on one warehouse day. It opens with the chip **Period: Last 7 days**; choose **Last 30 days** or **Last 90 days**, or filter by **Activity Date**, **User** or warehouse.
+Go to **Reports > Warehouse efficiency > User performance report**. Each row is one associate's work on one warehouse day. It opens with the chip **Period: Last 7 days**; choose **Last 30 days** or **Last 90 days**, or filter by **Activity Date**, **User** or warehouse.
 
 | Column | What it counts |
 | --- | --- |
@@ -83,6 +83,6 @@ Hover a column header for its exact definition. Search by the user's name.
 
 ## Related
 
-- [Report Hub and the list of reports](/docs/wms/analytics-hub-and-catalog)
+- [Report hub and the list of reports](/docs/wms/analytics-hub-and-catalog)
 - [Labor analytics and operational dashboards](/docs/wms/analytics-labor-and-operational)
 - [Export and schedule reports](/docs/wms/analytics-export-and-schedule)

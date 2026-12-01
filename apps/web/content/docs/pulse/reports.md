@@ -1,6 +1,6 @@
 ---
 title: Run a report
-description: Open any of the 19 ready made reports, from Job profit to Ready to bill and the Month close pack, filter it, print it or download a CSV.
+description: Open any of the 19 ready made reports, from Profit by job to Ready to bill and the Month close pack, filter it, print it or download a CSV.
 section: Reports
 order: 10
 ---
@@ -27,12 +27,12 @@ A long report shows its first 5,000 rows on screen. Narrow the dates to see the 
 
 | Report | What it shows |
 | --- | --- |
-| **Job profit** | Revenue, cost, profit and margin for every job. |
+| **Profit by job** | Revenue, cost, profit and margin for every job. |
 | **Profit by client** | Which clients make you money and which ones cost you. |
 | **Profit by job type** | Which kinds of work pay best. |
-| **Profit by service** | Revenue, cost and margin for each extra service. |
+| **Extra services** | Revenue, cost and margin for each extra service. |
 | **Profit by site** | Your sites side by side: margin, pace and time not on a job. |
-| **Monthly profit and loss** | Each month from job profit down to company profit. |
+| **Monthly profit and loss** | Each month from profit down to company profit. |
 | **Cost to serve** | What it really costs to serve each client, per unit and per job. |
 
 ### Plan and risk
@@ -59,7 +59,7 @@ A long report shows its first 5,000 rows on screen. Narrow the dates to see the 
 | Report | What it shows |
 | --- | --- |
 | **Ready to bill** | Work that is done and earned but not billed yet, by client and job. Hand it to accounting. |
-| **Month close pack** | Everything finance needs to close the month in one place: revenue, profit on jobs, company profit and whether the month is ready to close. |
+| **Month close pack** | Everything finance needs to close the month in one place: revenue, profit, company profit and whether the month is ready to close. |
 | **Audit log** | Who changed what, and when, with the before and after. Shows no money. |
 
 ## Related

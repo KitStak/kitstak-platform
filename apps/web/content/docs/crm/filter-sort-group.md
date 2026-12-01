@@ -5,20 +5,21 @@ section: Views
 order: 20
 ---
 
-The board toolbar sits above every view. It holds the button to add items and the tools that decide which items you see and in what order. What you change applies to the current view only, and stays yours until you save it to the view.
+The board toolbar sits above every view, on the same row as the view tabs when there is room. It holds the tools that decide which items you see and in what order. What you change applies to the current view only, and stays yours until you save it to the view.
 
 ## The toolbar
 
 | Control | What it does |
 | --- | --- |
-| **New item** (for example **New deal**) | Adds an item. The split menu also has **New group of items** and **Import items** |
 | **Search** | Finds items by text in this view |
 | **Person** | Shows only items assigned to one person |
 | **Filter** | Quick filters and advanced rules |
 | **Sort** | Orders items by one or more columns (table) |
 | **Hide** | Shows or hides columns (table) |
 | **Group by** | Regroups items by a column (table) |
-| **More view options** | View tools and row height |
+| **More view options** | Row height, export and view tools |
+
+The button to add items, such as **New deal**, is in the board header. Its arrow opens **New group of items** and **Import items**.
 
 On narrow screens some controls move into **More view options** under **View tools**.
 

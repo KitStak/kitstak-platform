@@ -39,7 +39,7 @@ You need edit access to the item’s board to change it.
 
 - Search with **Search my items**.
 - Filter by board with **All boards** or one board.
-- Turn on **Show done** to include finished items. They appear under **Completed**.
+- Turn on **Show done** to include finished items. They appear under **Completed**. The number next to it is how many are hidden. When everything is done, select **Show done items** instead.
 
 ## Empty states
 

@@ -9,7 +9,7 @@ A bill is the result of one calculation of a billing form for one period. KitSta
 
 ## Before you start
 
-- Calculating needs the **Calculate** action on **3PL Billing**.
+- Calculating needs the **Calculate** action on **3PL billing**.
 - Approving, editing info and exporting need **Approve** on **Billing Report**. Canceling needs **Cancel**, deleting needs **Delete**.
 - The billing form needs at least one fee.
 
@@ -17,11 +17,11 @@ A bill is the result of one calculation of a billing form for one period. KitSta
 
 Every hour, the scheduler bills each approved billing form whose period has closed and that has no bill for that period yet. Bills it writes show **Scheduler** as **Created by**. It skips billing forms of inactive clients.
 
-To check it, go to **Settings > Client Setup > Billing Report** and select **Automatic calculation**. The drawer shows **Schedule**, **Next check**, **Last run**, **Last result** and a **Job history** of the bills each run wrote, by day.
+To check it, go to **Settings > Client setup > Billing report** and select **Automatic calculation**. The drawer shows **Schedule**, **Next check**, **Last run**, **Last result** and a **Job history** of the bills each run wrote, by day.
 
 ## Calculate by hand
 
-1. Open the billing form and select **Calculate**, or select one or more forms on the **3PL Billing** list and select **Calculate**.
+1. Open the billing form and select **Calculate**, or select one or more forms on the **3PL billing** list and select **Calculate**.
 2. Choose the period. The choices are in the table below.
 3. Read the preview. It shows the exact range each form will bill, in warehouse time.
 4. Select **Calculate**. When a draft bill already covers the range, tick the confirmation and select **Replace and calculate**.
@@ -73,7 +73,7 @@ Open a bill to see its header, its facts (**Period**, **Billing frequency**, **C
 | **Consolidated** | Fee name, Operation, Fee by, Charge by, From qty, To qty, Quantity, Unit price, Total price, **Min/max adj.**, Adjusted price |
 | **Detailed** | Fee name, Operation, Fee by, Billing frequency, Activity date, Reference, SKU, LP / tracking, Charge by, Qty, Unit price, Total, Adjusted, Integration, Note |
 
-Each tab has **Print** and **Export As Excel**. The files are named after the bill, such as `bill-2611010000000042-consolidated.xlsx`. Fees with no billable activity in the period are listed under the consolidated lines.
+Each tab has **Print** and **Export as Excel**. The files are named after the bill, such as `bill-2611010000000042-consolidated.xlsx`. Fees with no billable activity in the period are listed under the consolidated lines.
 
 When a VAS operation inside a draft bill's period is added or changed after calculation, the bill shows **This draft no longer matches its activity**. Calculate the period again to include it.
 

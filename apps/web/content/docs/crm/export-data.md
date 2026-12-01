@@ -43,8 +43,8 @@ These helper columns let a KitStak export import back into a board without creat
 | Chart view, **Chart options** | **Export PNG**, **Export SVG** or **Export CSV** of the chart |
 | Dashboard widget menu | **Export CSV** of the widget’s data |
 | **Dashboard options** | **Export as PDF** of the dashboard |
-| **Admin > Users** | **Export CSV** of the user list, saved as `kitstak-users.csv` |
-| **Admin > Audit log** | **Export CSV** of the entries that match your filters |
+| **Settings > Users** | **Export CSV** of the user list, saved as `kitstak-users.csv` |
+| **Settings > Audit log** | **Export CSV** of the entries that match your filters |
 | Board menu, **Print** | A printable page of the board |
 
 ## Related pages

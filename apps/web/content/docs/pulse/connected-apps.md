@@ -14,7 +14,7 @@ Pulse works on its own. If your workspace also runs KitStak CRM, WMS or Projects
 
 ## Open Connected apps
 
-Go to **More > Settings** and open the **Connected apps** tab. Each app shows one status:
+Go to **More > Settings** and open **Connected apps**. Each app shows one status:
 
 | Status | What it means |
 | --- | --- |

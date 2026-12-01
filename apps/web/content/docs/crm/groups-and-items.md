@@ -16,11 +16,11 @@ Items are the rows of a board: one deal, one lead or one ticket each. Groups spl
 
 Use any of these:
 
-- Select **New item** (for example **New deal**) in the toolbar. The item is added at the top of the first group and opens in the item panel so you can name it.
+- Select **New item** (for example **New deal**) in the board header. The item is added at the top of the first group and opens in the item panel so you can name it.
 - Type in the **+ Add item** row at the bottom of a group and press `Enter`.
 - Open an item’s menu and select **Create new item above** or **Create new item below**.
 
-Open the split menu next to **New item** for **New group of items** and **Import items**.
+Open the arrow next to **New item** for **New group of items** and **Import items**. A board with nothing on it shows **New item**, **Import items** and **Set up this board** in the middle of the page. **Set up this board** shows its columns and groups.
 
 An item name is required. To rename an item, hover its name and select the pencil (**Rename**).
 
@@ -53,7 +53,7 @@ Subitems have their own columns. If there are none yet, the board offers **Add O
 
 ## Work with groups
 
-Add a group with **New group of items** in the toolbar split menu, or **Add group above** or **Add group below** in a group’s menu. The new group appears with a toast. Select its title to rename it.
+Add a group with **New group of items**, behind the arrow next to **New item**, or **Add group above** or **Add group below** in a group’s menu. The new group appears with a toast. Select its title to rename it.
 
 Open a group’s menu (**group actions**) for:
 

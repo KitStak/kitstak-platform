@@ -5,7 +5,7 @@ section: Views
 order: 10
 ---
 
-A view is a way of looking at a board’s items. Every view reads the same items, so a change made in one view shows in all the others. Views appear as tabs under the board header, and each one keeps its own filters, sort, hidden columns and settings.
+A view is a way of looking at a board’s items. Every view reads the same items, so a change made in one view shows in all the others. Views appear as tabs under the board header, next to the toolbar, and each one keeps its own filters, sort, hidden columns and settings.
 
 ## View types
 
@@ -23,7 +23,7 @@ Dashboards open on their own page instead of a board tab. See [Create and share 
 
 ## Add a view
 
-1. Select **Add view** (the **+** after the view tabs).
+1. Select **Add view** (the **+** after the view tabs). A board with one view shows **Add view** in place of the tabs.
 2. Under **Add a view**, pick a type.
 
 The new view opens as a tab. You need edit access to the board to add views.
@@ -40,6 +40,8 @@ Open the menu on a view tab (**view options**).
 | **Copy link to view** | Copies a link that opens this view |
 | **Delete view** | Removes the view. The items stay on the board |
 
+A board with one view has no tabs. **Rename view**, **Duplicate view** and **Copy link to view** are then in **More view options**.
+
 The default view shows **This is the default view**. A board must keep at least one view. When there are too many tabs to show, the extra ones move into a menu such as **3 more**.
 
 ## Save changes to a view
@@ -53,7 +55,7 @@ On kanban, calendar, timeline, chart and file gallery views, open **Customize** 
 
 ## Table view tools
 
-Open **More view options** (the **…** at the end of the toolbar) for **View tools** and **Row height**.
+Open **More view options** (the **…** at the end of the toolbar) for **Row height**, the exports and, on narrow screens, **View tools**.
 
 | Row height | Size |
 | --- | --- |

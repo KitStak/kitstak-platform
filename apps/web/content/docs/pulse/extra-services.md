@@ -14,9 +14,9 @@ Extra services are the things you bill on top of a job: labeling, rework, specia
 
 ## Add a service
 
-1. Open the extra services list and select **Add a service**.
+1. Open the extra services list and select **New service**.
 2. Fill in the fields below. A preview shows what one unit should cost and the margin at your price.
-3. Select **Add service**.
+3. Select **Create service**.
 
 | Field | What to type |
 | --- | --- |
@@ -47,9 +47,9 @@ A service can also be logged for a client with no job. The entry earns its quant
 | **Revenue from extra services** | What every entry in the period earned. Core job work is counted apart. |
 | **Profit from extra services** | Revenue from extra services, less their labor, their parts and their share of time not on a job. |
 | **Services in use** | Active services with at least one entry in the period. |
-| **Target margin** | With the number of services under it. |
+| **Underpriced** | How many services are under your target margin. Shown when there is one. |
 
-The table shows each service's price, standard cost, margin at list price, volume, revenue, cost, margin, a profit trend and a check. Use **Which services to show** to pick **Active**, **Underpriced**, **Entries with no price** or **Turned off**. **Export CSV** saves the table.
+The table shows each service's price, standard cost, margin at list price, volume, revenue, cost, margin, a profit trend and a check. Use **Which services to show** to pick **Active**, **Underpriced**, **Entries with no price** or **Turned off**. A choice with nothing in it is left out. **Export CSV** saves the table.
 
 ## Underpriced services
 

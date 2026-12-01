@@ -5,22 +5,22 @@ section: Inventory and locations
 order: 40
 ---
 
-Two read-only pages answer "how much do we have". **Total Inventory** shows one row per SKU and warehouse, with an **All Warehouses** total. **Available To Promise (ATP)** shows how much you can promise from stock today, and how much once open purchase orders arrive. Both pages follow the working context in the header.
+Two read-only pages answer "how much do we have". **Total inventory** shows one row per SKU and warehouse, with an **All Warehouses** total. **Available to promise (ATP)** shows how much you can promise from stock today, and how much once open purchase orders arrive. Both pages follow the working context in the header.
 
 ## Before you start
 
 - **Total Inventory** needs the **View** permission on **Total Inventory**.
 - **Available To Promise (ATP)** needs the **View** permission on **ATP**.
 
-## Open Total Inventory
+## Open Total inventory
 
-1. Go to **Inventory > Total Inventory**, or press `G` then `I`.
+1. Go to **Inventory > Total inventory**, or press `G` then `I`.
 2. Search with **Search by SKU**, or add filters.
 3. Select **Shortage** to show only rows where **Available UOM Qty** is below 0. Select it again to show every row.
 
-Products appear as soon as they are created, even before stock arrives. The SKU and the **Open SO Qty** link open the product and the open orders in a new tab. **By Location** opens the stock rows in **Inventory by Location**, and **View by location** in the header opens that page.
+Products appear as soon as they are created, even before stock arrives. The SKU and the **Open SO Qty** link open the product and the open orders in a new tab. **By Location** opens the stock rows in **Inventory by location**; the **Inventory by location** tab opens the whole page.
 
-## Total Inventory columns
+## Total inventory columns
 
 | Column | Meaning |
 | --- | --- |
@@ -37,7 +37,7 @@ Products appear as soon as they are created, even before stock arrives. The SKU 
 
 ## Open Available To Promise
 
-1. Go to **Inventory > Available To Promise (ATP)**.
+1. Go to **Inventory > Available to promise (ATP)**.
 2. Search with **Search by SKU or barcode**, or add filters.
 3. Select **Shortage** to show only rows where **Current ATP** is below 0.
 
@@ -72,7 +72,7 @@ A SKU has 100 units on hand, 4 of them damaged. Open orders need 30 units, and a
 
 ## Export
 
-Select **Export As Excel** to download either grid. The file appears in **Transactions**.
+Select **Export as Excel** to download either grid. The file appears in **Transactions**.
 
 ## Related pages
 

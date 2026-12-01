@@ -20,7 +20,7 @@ Pulse runs on its own. Every kind of data can come in and go out as a CSV file. 
 | **Other cost** | Freight, packaging, outside help and the like. |
 | **Time not on a job** | Meetings, cleanup and waiting. Paid time that is shared across the jobs that ran. |
 | **Profit** | Revenue less every cost. |
-| **Job margin** | Profit on jobs as a share of revenue. |
+| **Job margin** | Profit as a share of revenue. |
 | **Company margin** | Company profit as a share of revenue. Company profit also takes away costs no job carried. |
 | **Real cost of an hour** | The wage, plus payroll taxes and benefits, plus overhead for each hour. |
 | **Target pace** | How many units one person should finish in an hour. |

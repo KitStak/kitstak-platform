@@ -40,7 +40,7 @@ export function ProfitExplorer() {
           <div className={mock.sub}>{PERIOD} · sample data</div>
         </div>
         <div className={styles.headFigure}>
-          <span className={mock.sub}>Profit on jobs</span>
+          <span className={mock.sub}>Profit</span>
           <span className={`numeral ${styles.headValue}`}>{money(MONTH.profit)}</span>
         </div>
       </div>
@@ -172,7 +172,7 @@ function CompanyBridge() {
       </thead>
       <tbody>
         <tr>
-          <th scope="row">Profit on jobs</th>
+          <th scope="row">Profit</th>
           <td className={styles.strong}>{money(MONTH.profit)}</td>
         </tr>
         {BRIDGE_STEPS.map((step) => (

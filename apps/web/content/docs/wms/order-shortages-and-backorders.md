@@ -23,7 +23,7 @@ Allocation also follows the rules of the warehouse's allocation algorithm. A rul
 
 ## Open the Shortage report
 
-1. Go to **Reports > Shortage Report**. It is also a tab under **Fulfillment > Job Management**.
+1. Go to **Reports > Shortage report**. It is also a tab under **Fulfillment > Job management**.
 2. Search by order code, or filter by **Shortage reason**, **Client**, **Status** or **Warehouse**.
 
 | Column | What it shows |
@@ -42,7 +42,7 @@ When nothing is short, the report shows **No shortages** and "Every open order l
 
 ## Retry allocation
 
-1. Select the short lines in the **Shortage Report**, or the rows in **Allocation exceptions**.
+1. Select the short lines in the **Shortage report**, or the rows in **Allocation exceptions**.
 2. Select **Retry allocation**. The button shows how many orders it will try.
 
 Orders that now find stock move to **Ready to Pick**. The rest stay in **Shortage**.
@@ -57,7 +57,7 @@ The short quantity moves to a new backorder. The original order keeps what is al
 
 ## Create a backorder from the backlog
 
-1. Go to **Fulfillment > Shipment Orders**.
+1. Go to **Fulfillment > Shipment orders**.
 2. Select the **Shortage** orders.
 3. Open **Warehouse ops** and choose **Create backorder**.
 4. Select **Merge into existing job** to add the order to a pending picking job, or **Create new job** to put it into a new one.

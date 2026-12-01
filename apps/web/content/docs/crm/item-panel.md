@@ -20,7 +20,7 @@ The header shows the board and group the item is in. Select the group name to ju
 
 | Tab | What it holds |
 | --- | --- |
-| **Updates** | The conversation, with replies, reactions and pinned updates. The tab shows how many there are |
+| **Updates** | The conversation, with replies, reactions and pinned updates. The tab shows how many there are, when there are any |
 | **Files** | Every file on the item, from updates and file columns |
 | **Activity log** | Every change to the item, who made it and when |
 | Item card (for example **Deal card**) | Every field of the item, its subitems and the items that link to it |

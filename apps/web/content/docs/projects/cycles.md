@@ -11,15 +11,15 @@ A cycle is a short round of work inside a project, usually one or two weeks, wit
 
 - You need the Editor or Owner role on the project to plan, edit or close cycles.
 
-## Plan a cycle
+## Create a cycle
 
 1. Open the project and select the **Cycles** tab.
-2. Select **Plan a cycle**.
+2. Select **New cycle**.
 3. Optional: give it a **Name**, such as `Peak prep week 1`. Leave it empty to call it by its number, such as `Cycle 3`.
 4. Pick the **Start date** and **End date**, or select **1 week**, **2 weeks** or **3 weeks** to set the length.
 5. Optional: write a **Goal**, one sentence the team can check the work against.
 6. Leave **Roll over unfinished work** on to move open tasks to the next cycle when this one ends.
-7. Select **Plan cycle**.
+7. Select **Create cycle**.
 
 ### Cycle rules
 
@@ -31,7 +31,7 @@ A cycle is a short round of work inside a project, usually one or two weeks, wit
 1. Open the cycle on the **Cycles** tab.
 2. Under **Backlog**, find tasks with **Find a backlog task**. The backlog holds the project's open tasks that are not in a cycle yet.
 3. Tick the tasks you want.
-4. Select **Add** and the number of tasks, such as **Add 4 to cycle**.
+4. Select the button that shows up with the number of tasks, such as **Add 4 to cycle**.
 
 To take a task out, select the remove button next to it in **In this cycle**.
 
@@ -44,11 +44,11 @@ Each cycle is **Current**, **Upcoming** or done. The current cycle shows:
 | Number | What it means |
 | --- | --- |
 | **Done** | The share of tasks finished, and how many of how many |
-| **Left to do** | Open tasks, plus points left when tasks have points |
-| **Scope change** | Tasks added or taken out after the cycle started |
-| **Rolled over** | Tasks that moved on, or will move on if still open at the end |
+| **Points left** | Points left, when tasks have points |
+| **Scope change** | Tasks added or taken out after the cycle started, when there are any |
+| **Rolled over** | Tasks that moved on, or will move on if still open at the end, when there are any |
 
-The **Burndown** chart shows **Work left** against an **On-time pace** line. Staying under the dashed line means the cycle is on pace. The **Scope changes** chart shows tasks added (up) or taken out (down) after the cycle started.
+The **Burndown** chart shows **Work left** against an **On-time pace** line. Staying under the dashed line means the cycle is on pace. When the scope changed, the **Scope changes** chart shows tasks added (up) or taken out (down) after the cycle started.
 
 On the **Board** and **List** tabs, a slim strip shows the current cycle, its dates, days left, progress and goal, with **Open cycle**.
 

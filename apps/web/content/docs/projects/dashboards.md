@@ -1,6 +1,6 @@
 ---
 title: Dashboards and reports
-description: Read burn-up and burn-down, velocity, time to finish, status, workload and overdue reports for one project or every project, plus program units and revenue.
+description: Read burn-up and burn-down, tasks finished each week, days to finish, status, open tasks per person and overdue reports for one project or every project, plus program units and revenue.
 section: Dashboards
 order: 10
 ---
@@ -23,26 +23,26 @@ The **Dashboards** page shows reports for all your active projects together, or 
 
 | Tile | What it counts |
 | --- | --- |
-| **Open tasks** | Tasks that are not done yet, the same count as the Portal tile |
-| **Done this week** | Tasks finished since Monday, compared with all of last week |
+| **All open tasks** (**Open tasks** for one project) | Tasks that are not done yet, whoever they belong to, the same count as the Portal tile |
+| **Done by everyone this week** (**Done this week** for one project) | Tasks finished since Monday, compared with all of last week |
 | **Overdue** | Open tasks whose due date has passed |
-| **Finished per week** | How many tasks the team finishes in a normal week (velocity) |
-| **Time to finish** | Median days from when work starts (or the task is created) until it is done (cycle time) |
 | **Unassigned** | Open tasks nobody is assigned to yet |
+
+A tile with nothing to count is not shown.
 
 ## The report panels
 
 | Panel | What it shows |
 | --- | --- |
 | **Burn-up** and **Burn-down** | Pick one with **Chart type**. Burn-up shows **Total work** and **Done**: when the green line meets the blue line, everything is finished. Burn-down shows **Work left**, which should fall toward zero by the due date. Stay under the dashed **On-time pace** line to finish on time |
-| **Velocity** | Tasks, or story points, finished each week. Pick **Tasks** or **Points** with **Count** |
-| **Time to finish** | The median days to finish, week by week |
-| **Where tasks are** | Open tasks by status: **To do**, **In progress**, **Done** and **Overdue** |
-| **Workload** | Open tasks per person, including **Unassigned** |
+| **Tasks finished each week** | Tasks, or story points, finished each week (velocity). The dashed line is the weekly average. Pick **Tasks** or **Points** with **Count** |
+| **Days to finish a task** | The median days from start to done (cycle time), week by week. **Typical** is for the whole time range |
+| **All tasks by status** | Open and done tasks by status |
+| **Open tasks per person** | Open tasks per person, including **Unassigned** |
 | **Overdue by person** | Overdue tasks per person |
 | **Finished this week** | The tasks finished this week, with links to them |
 
-The on-time pace line needs a due date on the project. Without one, burn-down still shows work left.
+A chart shows once it has at least two weeks, days or people to compare. The on-time pace line needs a due date on the project. Without one, burn-down still shows work left.
 
 ## Projects at a glance
 
@@ -50,7 +50,7 @@ With **All projects**, the **Projects at a glance** panel lists every active pro
 
 ## Program reports
 
-When your workspace has programs, Dashboards also shows **Programs vs target**, **Program units by month** and **Program revenue by month**, and **Units by variant**: up to 10 variants with the most units this month, across programs. Pick **Units** or **Revenue** with **Show**. People who can't see money see units only, with **Money is hidden for your role.**
+When your workspace has programs, Dashboards also shows **Programs vs target**, **Program units by month** and **Program revenue by month**, and **Top variants this month**: up to 10 variants with the most units this month, across programs. Pick **Units** or **Revenue** with **Show**. People who can't see money see units only, with **Money is hidden for your role.**
 
 ## Related
 

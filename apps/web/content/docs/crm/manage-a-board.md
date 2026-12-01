@@ -5,7 +5,7 @@ section: Workspaces and boards
 order: 30
 ---
 
-The board header sits above every view of a board. It shows where the board lives, its name and description, its members, and the buttons for automations, integrations, the activity log and sharing. The board menu holds everything else you can do with the board as a whole.
+The board header sits above every view of a board. It shows the board’s name and the buttons to share the board and add items. **Board info** holds the description and where the board lives. The board menu holds everything else you can do with the board as a whole, including automations, integrations and the activity log.
 
 ## Before you start
 
@@ -16,17 +16,12 @@ The board header sits above every view of a board. It shows where the board live
 
 | Part | What it does |
 | --- | --- |
-| Breadcrumb | Shows the workspace and folder. Select a part to go there |
-| Board info | Shows **Description**, **Owners**, **Created**, **Workspace** and **Privacy** |
+| **Board info** (the arrow next to the name) | Shows **Description**, **Owners**, **Created**, **Workspace**, **Folder** and **Privacy**. Select **Edit description** or **Add a description** to change the description, or the workspace to go there |
 | Board name | Select it to rename the board in place |
 | Star | **Add to favorites** or **Remove from favorites** |
-| Description line | Select it to edit. Empty boards show **Add board description** |
-| Member avatars | Opens the share dialog to manage members |
-| **Integrate** | Opens the **Integrations** tab of the board’s automations |
-| **Automate** | Opens the board’s automations. The badge shows how many it has |
-| **Activity log** | Opens the board activity drawer |
-| **Invite** | Opens the share dialog |
+| **Invite** | Opens the share dialog. The number is how many members the board has |
 | **More board actions** | Opens the board menu |
+| **New item** (for example **New deal**) | Adds an item. Its arrow opens **New group of items** and **Import items** |
 
 ## Change board settings
 
@@ -45,7 +40,7 @@ Item terminology can be up to 40 characters.
 | **View** | **Collapse header** or **Expand header**, **Open in new tab**, **Copy board link** |
 | **Board** | **Add to favorites**, **Rename board**, **Duplicate board…**, **Move to…**, **Save as template**, **Permissions & privacy** |
 | **Data** | **Export this view** (**Excel (.xlsx)** or **CSV (.csv)**), **Import data…**, **Print**, **Board settings** |
-| **Activity & integrations** | **Activity log**, **Automations**, **Integrations** |
+| **Activity & integrations** | **Activity log**, **Automations** (with how many are on), **Integrations** |
 | Last | **Archive board**, **Delete board…** |
 
 ## Duplicate a board
@@ -78,7 +73,7 @@ If someone else deletes a board while you have it open, you see that it is in th
 
 ## Read the activity log
 
-1. Select **Activity log** in the header.
+1. Open **More board actions** and select **Activity log**.
 2. Use **Filter by person, item or column** to narrow the list.
 
 The log shows changes to items, columns and groups, who made them and when. Changes made by automations show **Automation** as the author.

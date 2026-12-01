@@ -15,12 +15,12 @@ A target pace is your yardstick: for example 42 units per person per hour for ki
 ## Add a target pace
 
 1. Go to **More > Target pace**.
-2. Select **Add a target pace**.
+2. Select **New target pace**.
 3. Under **What the target is for**, pick a **Job type** or an **Extra service**.
 4. Optionally narrow it to **One client** (for a client that runs faster or slower) and to **One class** of labor.
 5. Type the units per person per hour.
 6. Pick **Starts on**. Days before it keep the older target.
-7. Select **Add the target**.
+7. Select **Create target pace**.
 
 **Targets with a start day** lists every target with what it is for, the client, the labor class, the pace, the start day and **Where it came from**: **Typed in**, **From history** or **Time study**. Each row can be edited or removed. After a save, jobs it applies to are checked against it again.
 

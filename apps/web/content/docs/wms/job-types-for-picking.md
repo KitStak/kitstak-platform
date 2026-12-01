@@ -14,8 +14,8 @@ A job type is the recipe for a picking job. It decides which orders a job accept
 
 ## Create a picking job type
 
-1. Go to **Settings > Job Types**. It is also a tab on **Fulfillment > Job Management**.
-2. Select **Create new job type**.
+1. Go to **Settings > Job types**. It is also a tab on **Fulfillment > Job management**.
+2. Select **New job type**.
 3. Fill in the **General** step and select the **Picking** operation type.
 4. On **Templates**, choose a starting template or **Custom**.
 5. Adjust **Settings**, then the optional **Conditions** and **Grouping** steps.

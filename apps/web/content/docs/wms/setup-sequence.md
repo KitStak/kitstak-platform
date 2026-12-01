@@ -16,7 +16,7 @@ KitStak WMS needs a few records before stock can move, and each one depends on t
 ## Step 1: Create the warehouse
 
 1. Go to **Settings > Configuration > Warehouse**.
-2. Select **Create warehouse**.
+2. Select **New warehouse**.
 3. On the **Information** step, fill in the fields below, then select **Next**.
 4. On the **Settings** step, choose units, default locations, mandatory reasons and mobile settings.
 5. Select **Create warehouse**.
@@ -43,7 +43,7 @@ KitStak WMS needs a few records before stock can move, and each one depends on t
 
 ## Step 2: Add storage locations
 
-1. Go to **Settings > Master Data > Locations**.
+1. Go to **Settings > Master data > Locations**.
 2. Select **Create location** for one location, or **Generate locations** for a whole aisle.
 3. Or import them from Excel with **Import > Bulk import locations**.
 
@@ -51,12 +51,12 @@ See [Manage locations](/docs/wms/locations), [Create a location](/docs/wms/creat
 
 ## Step 3: Add your first client
 
-Products, purchase orders and orders belong to a client. Go to **Settings > Client Setup > Clients** and add the company you fulfill for. Client setup is covered in the client pages of the [KitStak WMS docs](/docs/wms).
+Products, purchase orders and orders belong to a client. Go to **Settings > Client setup > Clients** and add the company you fulfill for. Client setup is covered in the client pages of the [KitStak WMS docs](/docs/wms).
 
 ## Step 4: Build the product catalog
 
-1. Go to **Settings > Master Data > Products**.
-2. Select **Create new product**, or use **Bulk import/update > Products** to load many at once.
+1. Go to **Settings > Master data > Products**.
+2. Select **New product**, or use **Bulk import/update > Products** to load many at once.
 
 See [Create a product](/docs/wms/create-product).
 
@@ -66,7 +66,7 @@ See [Create a product](/docs/wms/create-product).
 2. Receive it. See [Receive a purchase order](/docs/wms/receive-purchase-order).
 3. Put the stock away. See [Put away received stock](/docs/wms/putaway).
 
-If you already have stock on the shelves, load it with **Inventory > Inventory by Location > Import** instead. See [Import data from Excel](/docs/wms/excel-imports).
+If you already have stock on the shelves, load it with **Inventory > Inventory by location > Import** instead. See [Import data from Excel](/docs/wms/excel-imports).
 
 ## The Get set up checklist
 

@@ -15,7 +15,7 @@ order: 10
 
 ## Open the day
 
-1. Select **Log work** in the top bar, or press `l`.
+1. Select **Log work** in the navigation or the top bar, or press `l`.
 2. Pick the day with **Day to log**, or use **Day before** and **Day after** (keys `[` and `]`).
 3. If you run more than one site, pick the site.
 
@@ -74,7 +74,7 @@ Both lines come from **Settings > Cost rules**. Open the row's info button, **Ho
 | --- | --- |
 | **Copy yesterday's crew** | Fills people and hours from the last day each job ran, in the last 30 days. |
 | **Find a job (F)** | Type part of a job, then `Enter` to go to its row. |
-| **Add a job** | Adds a job that is not on the grid yet, with a name, units and a price per unit. |
+| **New job** | Adds a job that is not on the grid yet, with a name, units and a price per unit. |
 | Paste | Copy cells in a spreadsheet, click a cell and paste. If the first column holds job numbers, each row goes to its job. The next columns are units, people, hours each and a note. |
 | Keys | `Tab` next cell, `Enter` save and move down, arrows move up and down, `Esc` put the row back, `Ctrl` `D` copy the cell above. |
 

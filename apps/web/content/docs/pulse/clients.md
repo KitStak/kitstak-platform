@@ -15,8 +15,8 @@ A client is a company you do work for. Every job belongs to one client, so profi
 ## Add a client
 
 1. Go to **More > Settings** and open **Catalogs**.
-2. On the **Clients** tab, select **Add a client**.
-3. Fill in the fields and select **Add client**.
+2. On the **Clients** tab, select **New client**.
+3. Fill in the fields and select **Create client**.
 
 | Field | What to type |
 | --- | --- |

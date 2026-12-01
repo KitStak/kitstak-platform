@@ -14,7 +14,7 @@ The location wizard creates one location with three steps: **Information**, **Pr
 
 ## Create a location
 
-1. Go to **Settings > Master Data > Locations**.
+1. Go to **Settings > Master data > Locations**.
 2. Select **Create location**.
 3. Fill in the **Information** step and select **Next**.
 4. Optionally add **Product capacity** and **LP capacity**.

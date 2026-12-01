@@ -15,9 +15,9 @@ A template is a reusable project plan. It brings its own statuses, sections, lab
 
 1. Go to **Templates**.
 2. Use **Search templates** or **Category** to narrow the list.
-3. Select **Preview** on a template to see what it sets up.
+3. Select a template's card to see what it sets up.
 
-The preview lists the **Steps every task moves through**, the tasks and subtasks, **Milestones**, **Labels and fields** and **Automations included**. Templates that work best with a customer say **Asks which client it’s for**. Built-in templates carry a **Built in** tag; your team's carry **Your team**.
+The preview lists the **Steps every task moves through**, the tasks and subtasks, **Milestones**, **Labels and fields** and **Automations included**. Templates that work best with a client say **Asks which client it’s for**. Built-in templates carry a **Built in** tag; your team's carry **Your team**.
 
 ## Built-in templates
 
@@ -43,7 +43,7 @@ The preview lists the **Steps every task moves through**, the tasks and subtasks
 | **Event plan** | To do, In progress, In review, Done | Planning, Promotion, Event day, Follow-up | A Cost money field |
 | **Marketing campaign** | Ideas, Writing, Needs approval, Scheduled, Published | None | Email, Social, Ads, Blog |
 
-Client onboarding, Warehouse go-live and Sales deal handoff ask which customer the project is for. The Two-week sprint limits **In progress** to 5 tasks and **Code review** to 3.
+Client onboarding, Warehouse go-live and Sales deal handoff ask which client the project is for. The Two-week sprint limits **In progress** to 5 tasks and **Code review** to 3.
 
 ## Start a project from a template
 

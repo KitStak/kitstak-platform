@@ -14,8 +14,8 @@ A mobile cart is a rolling rack of cells. Each order in a picking job gets its o
 
 ## Create a mobile cart
 
-1. Go to **Settings > Mobile Carts**.
-2. Select **Create mobile cart**.
+1. Go to **Settings > Mobile carts**.
+2. Select **New mobile cart**.
 3. Fill in the **Mobile cart** step.
 4. On **Cell list**, check the cell names and barcodes.
 5. Select **Create mobile cart**.
@@ -60,7 +60,7 @@ This frees the cells and takes the open job off the cart. Picked units are not m
 
 ## Print the cart layout
 
-In **Job Management**, select a job that uses a cart and choose **Print > Mobile cart layout**. It shows which order goes in which cell.
+In **Job management**, select a job that uses a cart and choose **Print > Mobile cart layout**. It shows which order goes in which cell.
 
 ## Totes
 
@@ -75,5 +75,5 @@ Choose **Scan a putwall / mobile cart** at the packing station and scan the cart
 ## Related pages
 
 - [Picking job types and batch templates](/docs/wms/job-types-for-picking)
-- [Manage jobs in Job Management](/docs/wms/job-management)
+- [Manage jobs in Job management](/docs/wms/job-management)
 - [Set up the packing station](/docs/wms/pack-packing-station-setup)

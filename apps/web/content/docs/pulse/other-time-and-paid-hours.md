@@ -5,7 +5,7 @@ section: Logging work
 order: 30
 ---
 
-Not every paid hour is spent on a job. Meetings, training, cleanup and waiting are real costs. Pulse calls them **Time not on a job** and spreads their cost over the jobs that ran in the same period, so job profit is honest. When you also type the hours payroll paid, Pulse finds paid time that nobody logged anywhere.
+Not every paid hour is spent on a job. Meetings, training, cleanup and waiting are real costs. Pulse calls them **Time not on a job** and spreads their cost over the jobs that ran in the same period, so profit is honest. When you also type the hours payroll paid, Pulse finds paid time that nobody logged anywhere.
 
 ## Before you start
 
@@ -60,8 +60,8 @@ On Tuesday the time clock paid 120 hours at the main site. The crews logged 104 
 ## Where the numbers show
 
 - **Labor > Time** shows hours on jobs, time not on a job and paid time not on any job, day by day. See [Read where time and labor cost go](/docs/pulse/labor-time-and-cost).
-- Home shows a **Paid time not on any job** tile.
-- Company profit takes the cost of paid time not on any job away from job profit. See [How Pulse does the math](/docs/pulse/how-pulse-does-the-math).
+- Home shows a **Paid time not on any job** tile when there is some.
+- Company profit takes the cost of paid time not on any job away from profit. See [How Pulse does the math](/docs/pulse/how-pulse-does-the-math).
 
 ## Related
 

@@ -31,7 +31,7 @@ The left sidebar holds the main pages.
 | **My work** | Every task assigned to you across all projects |
 | **Inbox** | Your notifications, with a count of unread ones |
 | **Projects** | Every project you can see, as cards or a table |
-| **Programs** | Repeat work for your customers, with a count of running programs |
+| **Programs** | Repeat work for your clients, with a count of running programs |
 | **Floor today** | Today's builds across every program, shown while a program is running |
 | **Goals** | Objectives with key results and check-ins |
 | **Dashboards** | Reports for one project or all of them |
@@ -48,7 +48,7 @@ Select **Collapse sidebar** at the bottom, or press `[`, to shrink the sidebar t
 
 - **Search** opens the command palette. See [search and the command palette](/docs/projects/search-and-command-palette).
 - **New task** opens quick add. The arrow next to it, **More ways to create**, offers **New task**, **New build**, **New project**, **New program**, **New form** and **New automation**. Workspace admins also see **Invite people**.
-- The bell opens your **Inbox**.
+- On a small screen, the bell opens your **Inbox**.
 - **Help** offers **Getting started**, **Take the tour**, **Keyboard shortcuts**, **Browse templates** and **KitStak Portal**.
 - The account menu offers **My settings**, **Notification settings**, **Keyboard shortcuts**, **All KitStak apps**, **Workspace settings** and **Sign out**.
 
@@ -74,7 +74,7 @@ Home shows a checklist until you finish it or hide it. Each step ticks itself of
 | **Check off a task** | One of your tasks is done |
 | **Find anything fast** | You use search |
 | **Bring your team** | There is more than one person in the workspace |
-| **Set up a program** | Optional, shown when there are no programs yet |
+| **New program** | Optional, shown under the list when there are no programs yet |
 
 Select **Hide checklist** to put it away. Bring it back from **Help > Getting started**.
 

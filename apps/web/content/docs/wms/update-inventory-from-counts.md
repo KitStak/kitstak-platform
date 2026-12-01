@@ -15,11 +15,11 @@ A submitted count does not change stock by itself. You review the differences be
 
 ## Review the variance
 
-1. Go to **Inventory > Count Plan** and open the plan.
+1. Go to **Inventory > Count plans** and open the plan.
 2. Read the summary: **Counted**, **Counted vs system**, **Unit variance** and **Exact lines**.
 3. On the **Lines** tab, compare **System**, **Counted** and **Diff** for each line.
 
-Across plans, **Inventory > Count Location Details** and **Inventory > Count SKU Details** show **Initial Stock Qty**, **Counted Qty**, **Approved Count Qty** and **% Difference** per line.
+Across plans, **Inventory > Count location details** and **Inventory > Count SKU details** show **Initial Stock Qty**, **Counted Qty**, **Approved Count Qty** and **% Difference** per line.
 
 ## Post the counts
 
@@ -52,13 +52,13 @@ Posted lines become **Inventory Updated**. When every line is posted, the plan b
 A recount sends a counted line back to the floor before you post it. Recounts are only for Cycle Count plans.
 
 1. Select lines in **Count Completed** status on the **Lines** tab or a details page.
-2. Select **Create Recount**.
+2. Select **Create recount**.
 3. Choose who to **Assign the recount to**, or leave it in the job pool.
 4. Select **Create recount**.
 
 Each line gets a new **Ready to Count** line marked as a recount line, in a new job. The original line becomes **Recount Created** and no longer updates inventory. If the recount is cancelled, the original line goes back to **Count Completed** and its result can still be posted.
 
-You can also select completed count tasks in **Fulfillment > Count Task Details** and select **Recount**. See [Task details](/docs/wms/task-details).
+You can also select completed count tasks in **Fulfillment > Count task details** and select **Recount**. See [Task details](/docs/wms/task-details).
 
 Recounts are refused when:
 

@@ -17,7 +17,6 @@ Each board has its own members and privacy, on top of the organization roles. Us
 Do one of these on the board:
 
 - Select **Invite** in the board header.
-- Select the member avatars in the header.
 - Open **More board actions** and select **Permissions & privacy**.
 
 The dialog title is **Share** followed by the board name.

@@ -53,7 +53,7 @@ const MONTH_SPLIT = splitOf(MONTH.moneyIn, MONTH.moneyOut);
 const HOME_TILES = [
   { label: 'Revenue', value: money(MONTH.moneyIn) },
   { label: 'Cost', value: money(MONTH.moneyOut) },
-  { label: 'Profit on jobs', value: money(MONTH.profit) },
+  { label: 'Profit', value: money(MONTH.profit) },
   { label: 'Company profit', value: money(COMPANY_PROFIT) },
 ] as const;
 
@@ -552,13 +552,13 @@ const LINKS_BY_APP = [
     id: 'wms',
     name: 'KitStak WMS',
     into: 'Kits built on a linked work order come in as units. You add the people and the hours.',
-    back: 'A Job profit card on work orders, and a Client profit line on clients.',
+    back: 'A Profit card on work orders, and a Client profit line on clients.',
   },
   {
     id: 'projects',
     name: 'KitStak Projects',
     into: 'Time logged on a linked project counts as labor hours on the job.',
-    back: 'A Job profit strip on the project. Tasks you create from an alert.',
+    back: 'A Profit strip on the project. Tasks you create from an alert.',
   },
 ] as const;
 

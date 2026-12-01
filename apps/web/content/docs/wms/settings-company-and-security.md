@@ -5,15 +5,15 @@ section: Settings and admin
 order: 40
 ---
 
-Company Settings holds what applies to your whole KitStak WMS account: how your company is named on screen and on documents, the defaults new records start with, the security policy every user signs in under, and how invites and password emails are sent.
+Company settings holds what applies to your whole KitStak WMS account: how your company is named on screen and on documents, the defaults new records start with, the security policy every user signs in under, and how invites and password emails are sent.
 
 ## Before you start
 
 - You need **View** on **Company Settings** to open the page and **Update** to change it.
 
-## Open Company Settings
+## Open Company settings
 
-Go to **Settings > Company > Company Settings**. The left menu has four sections: **Company information**, **Account defaults**, **Security** and **Email delivery**. Each section saves on its own. **Change log** shows every change to company settings.
+Go to **Settings > Company > Company settings**. The left menu has four sections: **Company information**, **Account defaults**, **Security** and **Email delivery**. Each section saves on its own. **Change log** shows every change to company settings.
 
 ## Company information
 
@@ -30,7 +30,7 @@ Select **Add file** or **Replace** to upload the logo. When you remove it, the h
 | Field | What it does |
 | --- | --- |
 | **Currency** | Default for new billing contracts and product prices. |
-| **Date format** | Default for new users: **M/D/YYYY (default)**, **MM/dd/yyyy**, **dd/MM/yyyy** or **yyyy/MM/dd**. Each user can change it in **Preferences**. |
+| **Date format** | Default for new users: **M/D/YYYY (default)**, **MM/dd/yyyy**, **dd/MM/yyyy** or **yyyy/MM/dd**. Each user can change it in **My settings**. |
 | **Weight unit** | Pound, Ounce, Kilogram or Gram. |
 | **Dimension unit** | Inch, Foot, Centimeter or Meter. |
 
@@ -49,7 +49,7 @@ Select **Save defaults**.
 | **Passwords expire** | Users must choose a new password after a number of days. |
 | **Expire after** | 1 to 3650 days. |
 
-The section sums up the rule, for example `12+ characters with upper and lower case, a number`. New passwords must meet it. Existing passwords keep working until they are changed. The same policy checks passwords set in **Add user** and **Change Password**.
+The section sums up the rule, for example `12+ characters with upper and lower case, a number`. New passwords must meet it. Existing passwords keep working until they are changed. The same policy checks passwords set in **Add user** and **Change password**.
 
 ### Account lockout
 

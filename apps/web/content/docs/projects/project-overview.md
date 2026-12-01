@@ -9,7 +9,7 @@ Every project opens on its **Overview** tab. It shows how the work is going, the
 
 ## The project header
 
-The header sits above every tab. It shows the project name, a star (**Star this project**), the health chip, the key and how many tasks are done, such as `OPS · 12 of 30 tasks done`. Owners and editors also see **Share**, which opens the people settings, and **Add task**.
+The header sits above every tab. It shows the project name, a star (**Star this project**), the health chip, and the key. On the other tabs it also shows how many tasks are done, such as `OPS · 12 of 30 tasks done`, and the latest note. Owners and editors also see **Share**, which opens the people settings. To add a task, select **New task** in the top bar; it goes into the open project.
 
 The tabs are **Overview**, **Board**, **List**, **Table**, **Timeline**, **Calendar**, **Workload**, **Cycles**, **Triage**, **Files**, **Activity** and, for owners and editors, **Settings**. Tabs that do not fit fold into **More**. The **Triage** tab shows how many requests are waiting.
 
@@ -17,17 +17,17 @@ The tabs are **Overview**, **Board**, **List**, **Table**, **Timeline**, **Calen
 
 | Panel | What it holds |
 | --- | --- |
-| **Status updates** | The update form for editors, then the update history |
-| **Progress** | A ring of tasks done, the counts **Tasks**, **In progress**, **Done** and **Overdue**, and a bar of time used. **Reports** opens Dashboards for this project |
+| **Status updates** | The update history, with **Post update** for editors |
+| **Progress** | The counts **Tasks done**, **In progress** and **Overdue**, and a bar of work done against time used, with the dates. **Reports** opens Dashboards for this project |
 | **About this project** | The description. Editors can change it in place |
 | **Milestones** | Key dates, with how many of their tasks are done |
 | **Recent activity** | The latest changes to the project and its tasks |
-| **Details** | **Owner**, **Stage**, **Dates**, **Space**, **Who can see it** and **Key** |
+| **Details** | **Owner**, **Stage**, **Space** and **Who can see it** |
 | **People** | Everyone on the project |
-| **Linked records** | Customers, CRM deals and WMS records this project is for |
+| **Linked records** | Clients, CRM deals and WMS records this project is for |
 | **Goals** | Goals this project moves. Link one from the **Goals** page |
 
-When the project is linked to a customer or CRM deal, a customer strip at the top shows the deal stage and warehouse activity. With KitStak Pulse, a strip shows the profit on linked jobs. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
+When the project is linked to a client or CRM deal, **Client 360** at the top shows the deal stage and warehouse activity. With KitStak Pulse, the **Profit** strip shows the profit on linked jobs. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
 
 An archived project shows a yellow note: **This project is archived. It’s read-only in lists and reports until you restore it.** Editors see **Restore in Settings**.
 
@@ -36,12 +36,13 @@ An archived project shows a yellow note: **This project is archived. It’s read
 A short weekly update keeps everyone in the loop without a meeting.
 
 1. Open the project's **Overview**.
-2. Under **Status updates**, pick **How is it going?**: **On track**, **At risk** or **Off track**.
-3. Write what happened since the last update, anything blocking you, and what is next.
-4. Optional: change the **Project stage**: **Planning**, **In progress**, **On hold** or **Done**.
-5. Select **Post update**.
+2. Under **Status updates**, select **Post update**.
+3. Pick **How is it going?**: **On track**, **At risk** or **Off track**.
+4. Write what happened since the last update, anything blocking you, and what is next.
+5. Optional: change the **Project stage**: **Planning**, **In progress**, **On hold** or **Done**.
+6. Select **Post update**.
 
-The update sets the project's health and stage, and the first line of the note shows in the header. Members get a note in their inbox. The history shows the last three updates; select **Show all** to see the rest.
+The update sets the project's health and stage, and the first line of the note shows in the header of the other tabs. Members get a note in their inbox. The history shows the last three updates; select **Show all** to see the rest.
 
 > **Note:** Only owners and editors can post updates. Everyone on the project can read them.
 

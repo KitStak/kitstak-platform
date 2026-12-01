@@ -14,7 +14,7 @@ The client details page is the one place to see and run everything about a clien
 
 ## The Clients list
 
-Go to **Settings > Client Setup > Clients**. The list has the tabs **Client**, **Customer**, **Vendors** and **Retailers** at the top.
+Go to **Settings > Client setup > Clients**. The list has the tabs **Client**, **Customer**, **Vendors** and **Retailers** at the top.
 
 | Column | What it shows |
 | --- | --- |
@@ -27,11 +27,11 @@ Go to **Settings > Client Setup > Clients**. The list has the tabs **Client**, *
 | **# Open orders** | Open shipment orders. Select the number to open them. |
 | **Currency** | Billing currency. |
 
-**Full name**, **Contact**, **Contact email** and **Created date** are hidden columns you can turn on. Search matches client, code, official name or tax ID. Each row menu has **Show details**, **Edit**, **Change log**, **Activate** or **Deactivate**, and **Delete**. **Export As Excel** exports the rows that match your filters.
+**Full name**, **Contact**, **Contact email** and **Created date** are hidden columns you can turn on. Search matches client, code, official name or tax ID. Each row menu has **Show details**, **Edit**, **Change log**, **Activate** or **Deactivate**, and **Delete**. **Export as Excel** exports the rows that match your filters.
 
 ## The header and tiles
 
-The header shows the client name, its status and, when set, its tax ID. **Edit** opens the four step drawer, where **Save** applies every step. The **More actions** menu has **Change log**, **Create billing form**, **Activate** or **Deactivate**, and **Delete**.
+The header shows the client name, its status and, when set, its tax ID. **Edit** opens the four step drawer, where **Save** applies every step. The **More actions** menu has **Change log**, **New billing form**, **Activate** or **Deactivate**, and **Delete**.
 
 | Tile | What it shows |
 | --- | --- |
@@ -76,7 +76,7 @@ Deleting removes the client, its addresses and its customers. It can't be undone
 
 ## Create a billing form from the client
 
-Select **Create billing form** in **More actions**, or on the **Billing contracts** tab. The client must be active first. See [Create a billing form](/docs/wms/billing-create-a-billing-form).
+Select **New billing form** in **More actions**, or on the **Billing contracts** tab. The client must be active first. See [Create a billing form](/docs/wms/billing-create-a-billing-form).
 
 ## Related
 

@@ -15,7 +15,7 @@ Automations do routine board work for you. Each one is a sentence: when somethin
 ## Open a board’s automations
 
 1. Open the board.
-2. Select **Automate** in the board header. The badge shows how many automations the board has.
+2. Open **More board actions** and select **Automations**. The menu shows how many are on.
 
 The automations page has four tabs.
 
@@ -54,7 +54,7 @@ A toast confirms **Automation created**. It’s on and runs the next time it’s
 
 ## Build from scratch
 
-Select **Build from scratch** on the **Recipes** tab, or **Create automation** on **Board automations**. See [Build a custom automation](/docs/crm/build-an-automation).
+Select **New automation** at the top of the automations page. See [Build a custom automation](/docs/crm/build-an-automation).
 
 ## Manage a board’s automations
 
@@ -73,7 +73,7 @@ Press `Ctrl K` (`Cmd K` on a Mac), type `Automations` and select it. The **Autom
 | Area | What it shows |
 | --- | --- |
 | **Runs this month** | Automation runs used this month, against the monthly allowance |
-| **Active automations**, **Boards**, **Failed runs** | Counts for the organization |
+| **Active automations**, **Boards**, **Failed runs** | Counts for the organization. **Failed runs** shows when there are some |
 | Filters | **Search automations or boards**, a status filter (**All statuses**, **On**, **Off**, **Failing this month**) and a board filter |
 | List | **On**, **Automation**, **Board**, runs, **Failures** and **Last run** for each one |
 

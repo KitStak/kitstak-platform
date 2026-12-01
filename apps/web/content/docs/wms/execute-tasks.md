@@ -1,6 +1,6 @@
 ---
 title: Execute, update and reassign tasks
-description: Force-complete, re-route, cancel, assign, unassign and recount tasks from the KitStak WMS Task Details pages on the desktop.
+description: Force-complete, re-route, cancel, assign, unassign and recount tasks from the KitStak WMS task details pages on the desktop.
 section: Tasks
 order: 20
 ---
@@ -61,7 +61,7 @@ If the selected tasks are in different warehouses, the dialog **Different wareho
 
 ## Recount count tasks
 
-1. On **Count Task Details**, select completed count tasks.
+1. On **Count task details**, select completed count tasks.
 2. Select **Recount** and confirm **Create recount**.
 
 Each counted line is marked **Recount Created** and a new count task is planned for the same location. If the recount is cancelled, the original result can still be posted. See [Update inventory from counts](/docs/wms/update-inventory-from-counts).

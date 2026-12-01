@@ -13,25 +13,25 @@ The inventory reports answer where stock is, how old it is, how full your locati
 
 ## Serial Number Report
 
-Go to **Reports > Inventory > Serial Number Report**. Three tabs:
+Go to **Reports > Inventory > Serial number report**. Three tabs:
 
 | Tab | Columns |
 | --- | --- |
 | **Tracking** | Warehouse, Client, SKU, Product Name, Primary Serial Number, Secondary Serial Number, Current Location, Last Reference, Entry Date Time, Serial Status |
-| **Serial Number Shipment History** | SKU, Product Name, serial numbers, Shipment Order Code, Store Order Number, Lot Batch Number, Expiry Date, Pack Type, Barcode, Shipment Date Time, Shipment Order Type, Note, Warehouse, Client, Location, LP Number, Parent LP, Carrier, Tracking Number |
-| **Serial Number Receiving History** | Receipt ID, SKU, Product Name, Barcode, Purchase Order Code, serial numbers, Lot Batch Number, Expiry Date, Pack Type, Receiving Type, Receiving Date, Purchase Order Type, Note, Warehouse, Client, Location, LP Number, Parent LP, Damage Reason Name, Receiving User, Vendor |
+| **Serial number shipment history** | SKU, Product Name, serial numbers, Shipment Order Code, Store Order Number, Lot Batch Number, Expiry Date, Pack Type, Barcode, Shipment Date Time, Shipment Order Type, Note, Warehouse, Client, Location, LP Number, Parent LP, Carrier, Tracking Number |
+| **Serial number receiving history** | Receipt ID, SKU, Product Name, Barcode, Purchase Order Code, serial numbers, Lot Batch Number, Expiry Date, Pack Type, Receiving Type, Receiving Date, Purchase Order Type, Note, Warehouse, Client, Location, LP Number, Parent LP, Damage Reason Name, Receiving User, Vendor |
 
 Use it to answer a client's question about one serial number: where it is now, when it came in and which order it shipped on.
 
 ## Order Inventory
 
-Go to **Reports > Inventory > Order Inventory**. One row per allocation of an open order, showing where the allocated stock sits.
+Go to **Reports > Inventory > Order inventory**. One row per allocation of an open order, showing where the allocated stock sits.
 
 Main columns: **Order Code**, **Warehouse**, **Client**, **Store Order Number**, **Job Code**, **Work Order Code**, **Wave No**, **SKU**, **Pack Type**, **Allocated UOM Qty**, **Allocated Pack Qty**, **Inventory Status**, **Location**, **LPN**, **Parent LP**, **Lot / Batch Number**, **Expiry Date**, **PO Number** and **Receiving Date**. LP weight and dimensions are hidden columns you can turn on. Search by order code.
 
 ## Dynamic Replenishment Report
 
-Go to **Reports > Inventory > Dynamic Replenishment Report**. It lists products that have min and max replenishment levels in a warehouse, and how much to move into the pick face.
+Go to **Reports > Inventory > Dynamic replenishment report**. It lists products that have min and max replenishment levels in a warehouse, and how much to move into the pick face.
 
 | Column | What it shows |
 | --- | --- |
@@ -46,7 +46,7 @@ Set the min and max levels on the product's replenishment tab.
 
 ## Inventory Snapshot Report
 
-Go to **Reports > Inventory > Inventory Snapshot Report**. KitStak copies every inventory bucket every night at 00:02 warehouse time. A night the server was down is rebuilt from the inventory ledger, and existing snapshots are never changed.
+Go to **Reports > Inventory > Inventory snapshot report**. KitStak copies every inventory bucket every night at 00:02 warehouse time. A night the server was down is rebuilt from the inventory ledger, and existing snapshots are never changed.
 
 The report opens on the latest snapshot of each warehouse. Remove the **Latest Snapshot?** chip and filter on **Snapshot Day** to see an earlier day. Columns include **Warehouse**, **Client**, **Snapshot Day**, **Snapshot Date**, **SKU**, **Location**, **LP Number**, **UOM Qty**, **Pack Qty**, **Lot Batch Number**, **Expiry Date**, **Inventory Status** and product dimensions.
 
@@ -54,7 +54,7 @@ Storage fees on billing forms are counted from these snapshots. See [Storage fee
 
 ## Inventory Aging Report
 
-Go to **Reports > Inventory Analysis > Inventory Aging Report**. Each row is an on hand inventory bucket. **Age (Days)** counts whole days since it was received, in the warehouse's calendar.
+Go to **Reports > Inventory analysis > Inventory aging report**. Each row is an on hand inventory bucket. **Age (Days)** counts whole days since it was received, in the warehouse's calendar.
 
 | Aging Bucket |
 | --- |
@@ -69,7 +69,7 @@ Filter on **Aging Bucket** to find stock older than 90 or 180 days. Other column
 
 ## Location Utilization Report
 
-Go to **Reports > Inventory Analysis > Location Utilization Report**. It shows how full each active location is, with a summary bar on top.
+Go to **Reports > Inventory analysis > Location utilization report**. It shows how full each active location is, with a summary bar on top.
 
 | How utilization is worked out | When |
 | --- | --- |
@@ -81,6 +81,6 @@ The report opens with the chip **Estimated Capacity? = No**, which hides locatio
 
 ## Related
 
-- [Report Hub and the list of reports](/docs/wms/analytics-hub-and-catalog)
+- [Report hub and the list of reports](/docs/wms/analytics-hub-and-catalog)
 - [Export and schedule reports](/docs/wms/analytics-export-and-schedule)
 - [Change log, transaction history and other logs](/docs/wms/analytics-logs-and-history)

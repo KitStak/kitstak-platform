@@ -72,7 +72,7 @@ Select a star to rate the item. Select the same star again to clear it. Empty ce
 
 ## Change the group summary
 
-Numbers, currency and formula columns show a summary in each group’s footer. Select the summary to switch between **Sum**, **Average**, **Median**, **Min**, **Max**, **Count** and **None**.
+Numbers, currency and formula columns show a summary in the footer of a group with two or more items and values to sum. Select the summary to switch between **Sum**, **Average**, **Median**, **Min**, **Max**, **Count** and **None**.
 
 ## Related pages
 

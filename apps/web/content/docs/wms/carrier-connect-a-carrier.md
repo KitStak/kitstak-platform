@@ -15,8 +15,8 @@ A carrier setup connects one carrier account to one warehouse. Once connected, i
 
 ## Connect a carrier
 
-1. Go to **Integrations > Plugin Integrations > Carrier Integrations**.
-2. Select **Connect** on the carrier card. On a carrier's page, select **Add New Connection**.
+1. Go to **Integrations > Channels and carriers > Carrier integrations**.
+2. Select **Connect** on the carrier card. On a carrier's page, select **Add connection**.
 3. Enter a **Setup name**, for example `UPS-EAST`.
 4. Paste the credentials the carrier asks for. They are in the table below.
 5. Enter the **Payor account number**. It is required for UPS and FedEx.

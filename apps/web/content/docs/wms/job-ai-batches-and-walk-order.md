@@ -14,7 +14,7 @@ An **AI job** wave allocates orders like a picking wave, then regroups them by s
 
 ## Create an AI job wave
 
-1. Go to **Automation > Wave Rules** and select **Create a new wave rule**.
+1. Go to **Automation > Wave rules** and select **New wave rule**.
 2. Choose **AI job** (Jobs created by an AI Wave are optimized by AI).
 3. Fill in the general settings, filters and order by as for any wave. See [Create and run wave rules](/docs/wms/wave-rules).
 4. Under **Select job types**, check at least one picking job type. Orders are matched to the checked types from top to bottom and allocated with that type's algorithm.
@@ -42,13 +42,13 @@ For each job, KitStak plans the pick stops on a walking distance model of the wa
 ## See the result
 
 - While the wave works, its status moves through **Preparing For Optimization**, **Optimizing** and **Optimization Completed**. A toast reads **Still optimizing** if it takes a while, with a **View log** link.
-- In **Job Management**, AI jobs show a sparkle icon next to the job type.
+- In **Job management**, AI jobs show a sparkle icon next to the job type.
 - Open a job and choose the **Pick path** tab. An **AI-optimized route** banner shows the number of stops, the walk in meters and the **Walking-path order** distance for comparison. When nothing could be shortened it reads **Already the shortest route**.
 
 > **Note:** The pick path on non-AI jobs follows the job type's **Order by picking method**, usually **Walking path priority**.
 
 ## Related pages
 
-- [Manage jobs in Job Management](/docs/wms/job-management)
+- [Manage jobs in Job management](/docs/wms/job-management)
 - [Wave log and allocation exceptions](/docs/wms/wave-log-and-exceptions)
 - [Create picking jobs from orders](/docs/wms/job-create-picking-jobs)

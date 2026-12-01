@@ -15,7 +15,7 @@ A store connection links one online store to one client. Once it is connected an
 
 ## Connect a store
 
-1. Go to **Integrations > Plugin Integrations > Channel Integrations**.
+1. Go to **Integrations > Channels and carriers > Channel integrations**.
 2. Select **Connect** on the channel card, or **Add** when it already has connections.
 3. Choose the connection type. The three types are in the table below.
 4. Pick the **Client**.
@@ -29,11 +29,11 @@ A store connection links one online store to one client. Once it is connected an
 | **Public App** | Approve the KitStak app on the store, with no keys to copy. Shopify only, and only when your workspace has its Shopify app keys. |
 | **KitStak Sandbox** | A realistic test store that generates orders on every run. No credentials. |
 
-Select **Manage** on a card to open that channel's connection list, such as **Shopify Connection List**. Its columns are **Store name**, **Client**, **Warehouse**, **Status**, **Connection**, **Methods** and **Last order**. **Status** is **Pending**, **Completed** or **Error**. Select **Connect Store** there to add another store.
+Select **Manage** on a card to open that channel's connection list, such as **Shopify connections**. Its columns are **Store name**, **Client**, **Warehouse**, **Status**, **Connection**, **Methods** and **Last order**. **Status** is **Pending**, **Completed** or **Error**. Select **Connect store** there to add another store.
 
 ## KitStak Sandbox stores
 
-A sandbox store needs no credentials. Each **Download Orders** run creates 2 to 6 realistic orders from the client's active SKUs. Scheduled runs never fail on purpose. To practise missing orders and **Retry download**, use **Simulate error** on the **Download Orders** row of **Channel Methods**. Sandbox stores show a **Sandbox** badge.
+A sandbox store needs no credentials. Each **Download Orders** run creates 2 to 6 realistic orders from the client's active SKUs. Scheduled runs never fail on purpose. To practise missing orders and **Retry download**, use **Simulate error** on the **Download Orders** row of **Channel methods**. Sandbox stores show a **Sandbox** badge.
 
 ## Edit a store connection
 
@@ -67,7 +67,7 @@ KitStak downloads orders, syncs inventory and sends fulfillments by store locati
 | **Filter condition** | **All following tags** or **Any following tags**. | No |
 | **Order tags** | The tags to filter on. Type a tag and press Enter. | No |
 
-Orders stopped by the tag filter appear in **Missing Shipment Orders** as **Order is Blocked by Tag Filter**.
+Orders stopped by the tag filter appear in **Missing shipment orders** as **Order is Blocked by Tag Filter**.
 
 ### Configuration
 

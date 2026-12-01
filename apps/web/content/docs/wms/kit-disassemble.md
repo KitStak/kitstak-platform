@@ -14,7 +14,7 @@ order: 30
 
 ## Disassemble from a work order
 
-1. Go to **Inventory > Work Orders**.
+1. Go to **Inventory > Work orders**.
 2. Select one work order that has built kits.
 3. Select **Disassemble kit**.
 4. On **Select kit**, choose the kit stock in **Source location / LP**.
@@ -26,7 +26,7 @@ A cancelled work order, or one that built no kits, can't be disassembled. With s
 
 ## Disassemble kit stock without a work order
 
-1. Go to **Inventory > Work Orders** and select **Disassemble kit** with no work order selected (disassemble kit-to-stock kits from stock). You can also choose **Disassemble Kit** on a row in **Inventory > Kit Inventory**.
+1. Go to **Inventory > Work orders** and select **More > Disassemble kit** (disassemble kit-to-stock kits from stock). You can also choose **Disassemble kit** on a row in **Inventory > Kit inventory**.
 2. Choose the **Warehouse**, **Client** and **Kit**.
 3. Continue with steps 4 to 7 above.
 

@@ -7,7 +7,7 @@ order: 20
 
 Pulse can build a report for you every day, week or month. When a build is ready, the people you pick get a note in Pulse with a link to the files: a CSV, and a page to print or paste. Pulse does not send email.
 
-For example: Job profit every Monday for last week, Ready to bill on the first of each month, or the daily production log each morning for the day before.
+For example: Profit by job every Monday for last week, Ready to bill on the first of each month, or the daily production log each morning for the day before.
 
 ## Before you start
 
@@ -22,7 +22,7 @@ For example: Job profit every Monday for last week, Ready to bill on the first o
 
 | Field | What to pick |
 | --- | --- |
-| **Name** | A name for the schedule, like "Job profit, every week". |
+| **Name** | A name for the schedule, like "Profit by job, every week". |
 | **Report** | Which report to build. |
 | **How often** | **Every day**, **Every week** or **Every month**. |
 | **On** or **On day** | The day of the week, or the day of the month. |

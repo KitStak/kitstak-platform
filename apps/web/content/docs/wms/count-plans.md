@@ -39,7 +39,7 @@ A count job whose job type is set as a blind count hides the system quantity fro
 | Status | Meaning | What moves it |
 | --- | --- | --- |
 | **Pending** | Created, no job yet. Only pending plans can be edited or deleted. | Saving the plan. |
-| **Ready to Count** | Jobs exist. Counters can start. | **Create Job**. |
+| **Ready to Count** | Jobs exist. Counters can start. | **Create job**. |
 | **Count Started** | At least one line is counted. | The first submitted count. |
 | **Count Completed** | Every line is counted. | The last submitted count. |
 | **Inventory Updated** | Differences are posted. The plan is locked for the audit trail. | **Update Inv.**, or automatically for lines with no difference when the count job type is set to auto-update them. |
@@ -53,17 +53,17 @@ Turn on **Lock Locations** on a plan to freeze stock while you count. While the 
 
 The plan detail page shows **Stock in these locations is frozen** while a lock is active.
 
-## The Count Plan page
+## The Count plans page
 
-1. Go to **Inventory > Count Plan**.
+1. Go to **Inventory > Count plans**.
 2. Search with **Search by count code**, or add filters.
 3. Select a row to open the plan.
 
-The page has three tabs: **Count Plan**, **Location Details** and **SKU Details**.
+The page has three tabs: **Count plans**, **Count location details** and **Count SKU details**.
 
-Header buttons: **Create New Count**, **Quick count**, **Import** (**Import location count plan**, **Import SKU count plan**), **Accuracy**, **Recurring counts** and **Handheld**.
+Header buttons: **New count** and **More**. **More** has **Quick count**, **Recurring counts**, **Handheld count**, **Accuracy**, **Import location count plan** and **Import SKU count plan**.
 
-Row actions include **Cancel**, **Update Inv.**, **Create Job**, **Quick view**, **Open count details**, **Show Details (read-only)**, **Change log** and **Delete**.
+Row actions include **Cancel**, **Update Inv.**, **Create job**, **Quick view**, **Open count details**, **Show Details (read-only)**, **Change log** and **Delete**.
 
 Main columns: **Count Code**, **Status**, **Warehouse**, **Job Code**, **Count Started Time**, **Count Completed Time**, **Number of SKU**, **Counted SKU**, **Number of Location**, **Counted Locations**, **Cancelled Lines**, **Count Type**, **AI Count Plan**, **Count Operation Type**, **Created By**, **Inventory Updated Date Time** and **Inventory Update User**.
 
@@ -80,13 +80,13 @@ Summary figures: **Counted**, **Counted vs system**, **Unit variance** and **Exa
 | **Jobs** | Count jobs with **Job code**, **Job type**, **Status**, **Assignee**, **Tasks** and **Created**. |
 | **Timeline** | Every event on the plan. |
 
-## Location Details and SKU Details
+## Count location details and count SKU details
 
-**Inventory > Count Location Details** and **Inventory > Count SKU Details** list count lines across all plans, one row per location or SKU. Columns include **Initial Stock Qty**, **Counted Qty**, **Approved Count Qty**, **% Difference**, **Recount Line** and **Count User**. Bulk actions: **Cancel**, **Update Inv.** and **Create Recount**. Row actions add **Show count plan** and **Delete**.
+**Inventory > Count location details** and **Inventory > Count SKU details** list count lines across all plans, one row per location or SKU. Columns include **Initial Stock Qty**, **Counted Qty**, **Approved Count Qty**, **% Difference**, **Recount Line** and **Count User**. Bulk actions: **Cancel**, **Update Inv.** and **Create recount**. Row actions add **Show count plan** and **Delete**.
 
 ## Count accuracy
 
-Select **Accuracy** on the Count Plan page. The **Count accuracy** drawer shows, for the **Period** you pick, **Record accuracy**, **Counted**, **Unit accuracy** and **Net variance** (counted minus system units), the **SKUs with the largest variance**, the **Locations with the largest variance**, **Counters**, and **Weekly record accuracy**. Accuracy is worked out from posted counts.
+Select **More > Accuracy** on the Count plans page. The **Count accuracy** drawer shows, for the **Period** you pick, **Record accuracy**, **Counted**, **Unit accuracy** and **Net variance** (counted minus system units), the **SKUs with the largest variance**, the **Locations with the largest variance**, **Counters**, and **Weekly record accuracy**. Accuracy is worked out from posted counts.
 
 ## Related pages
 

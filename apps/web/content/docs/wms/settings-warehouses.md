@@ -10,11 +10,11 @@ A warehouse is a building you run in KitStak WMS. Every location, stock bucket, 
 ## Before you start
 
 - You need the **Warehouse** page in your role with **Create** or **Edit**.
-- Each warehouse is part of your plan. When you are at the plan's limit, **Create warehouse** first shows **This warehouse is not in your plan yet** with **Add to my plan**. See [Getting started](/docs/getting-started).
+- Each warehouse is part of your plan. When you are at the plan's limit, **New warehouse** first shows **This warehouse is not in your plan yet** with **Add to my plan**. See [Getting started](/docs/getting-started).
 
 ## Create a warehouse
 
-1. Go to **Settings > Configuration > Warehouse** and select **Create warehouse**.
+1. Go to **Settings > Configuration > Warehouse** and select **New warehouse**.
 2. Fill in the **Information** step and select **Next**.
 3. Fill in the **Settings** step.
 4. Select **Create warehouse**.
@@ -61,7 +61,7 @@ When the warehouse is created, the message names its starter locations, or says 
 | **Status** | **Active** or **Inactive**. |
 | **Locations**, **Timezone**, **Created date** | Details. |
 
-**Show details** shows units on hand, open work, the information and settings, and counts of open orders and purchase orders. **Export As Excel** exports the list.
+**Show details** shows units on hand, open work, the information and settings, and counts of open orders and purchase orders. **Export as Excel** exports the list.
 
 ## Set the default warehouse
 

@@ -9,7 +9,7 @@ Every change in Pulse is written down: who did it, when, and what the value was 
 
 ## Before you start
 
-- Go to **More > Settings** and open the **Audit log** tab.
+- Go to **More > Settings** and open **Audit log**.
 - People who do not see money see the log with money values left out.
 - Each job also has its own history on its **Activity** tab. See [Work with a job page](/docs/pulse/job-page).
 

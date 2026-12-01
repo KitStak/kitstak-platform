@@ -1,20 +1,20 @@
 ---
 title: Wave log and allocation exceptions
-description: Check what each wave run selected, allocated and created in the Wave Log Report, find why orders were not allocated, and retry allocation for them.
+description: Check what each wave run selected, allocated and created in the Wave log report, find why orders were not allocated, and retry allocation for them.
 section: Automation
 order: 30
 ---
 
-Every wave run leaves a record. The **Wave Log Report** shows one row per run with how many orders met the rule, how many were allocated or short, and how many jobs it created. **Allocation exceptions** shows one row per order line that was not allocated or not put into a job, with the reason, so you can fix the cause and retry.
+Every wave run leaves a record. The **Wave log report** shows one row per run with how many orders met the rule, how many were allocated or short, and how many jobs it created. **Allocation exceptions** shows one row per order line that was not allocated or not put into a job, with the reason, so you can fix the cause and retry.
 
 ## Before you start
 
 - You need the Wave Log Report and Allocation Exceptions view permissions.
-- Both pages are tabs on **Fulfillment > Job Management**, and items under **Reports**.
+- Both pages are in the **Reports** menu.
 
-## Read the Wave Log Report
+## Read the Wave log report
 
-1. Go to **Reports > Wave Log Report**.
+1. Go to **Reports > Wave log report**.
 2. Search by wave number, or filter by **Rule set**, **Run date**, **Status**, **Warehouse** or **Run by**.
 
 | Column | What it shows |
@@ -44,7 +44,7 @@ Every wave run leaves a record. The **Wave Log Report** shows one row per run wi
 
 ## Read Allocation exceptions
 
-1. Go to **Reports > Allocation Exceptions**.
+1. Go to **Reports > Allocation exceptions**.
 2. Search by wave number, or filter by order, client, warehouse or run date.
 
 | Column | What it shows |

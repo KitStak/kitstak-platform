@@ -5,7 +5,7 @@ section: Outbound
 order: 30
 ---
 
-Use holds to stop an order without losing it, and cancellation to close it for good. You can act on one order from its detail page, or on many orders at once from the **Order Backlog**. Each action checks the order status first and tells you why an order was skipped.
+Use holds to stop an order without losing it, and cancellation to close it for good. You can act on one order from its detail page, or on many orders at once from the **Shipment orders**. Each action checks the order status first and tells you why an order was skipped.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ Use holds to stop an order without losing it, and cancellation to close it for g
 
 ## Put orders on hold
 
-1. Go to **Fulfillment > Shipment Orders**.
+1. Go to **Fulfillment > Shipment orders**.
 2. Select one or more orders.
 3. Open **Warehouse ops** and choose **Put on hold**.
 4. Optionally enter a **Hold reason**, up to 500 characters, for example "Address check with customer".
@@ -39,7 +39,7 @@ The order returns to the status it had before the hold. Only orders in **On Hold
 4. Optionally add a **Note** for the change log.
 5. Select **Cancel order** (or **Cancel orders**).
 
-Allocated inventory is released and each order gets a change log entry. Only orders that have not started picking and have no job can be cancelled: **Open**, **Shortage**, **Ready to Pick** and **On Hold**. A cancelled order moves to **Shipped & Canceled Orders** and its detail page shows the **Cancel reason**.
+Allocated inventory is released and each order gets a change log entry. Only orders that have not started picking and have no job can be cancelled: **Open**, **Shortage**, **Ready to Pick** and **On Hold**. A cancelled order moves to **Shipped and canceled orders** and its detail page shows the **Cancel reason**.
 
 > **Tip:** If an order is already in a picking job, use **Cancel picking** first. Pending picking and packing tasks are cancelled, the order leaves its job, its stock is deallocated and it goes back to **Open**.
 

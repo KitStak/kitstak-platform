@@ -5,16 +5,16 @@ section: Settings and access
 order: 10
 ---
 
-**Settings** holds what Pulse needs to know about your company: money, calendar, sites, labor defaults, cost rules, people, catalogs and devices. It has four tabs: **Workspace**, **Month close**, **Connected apps** and **Audit log**.
+**Settings** holds what Pulse needs to know about your company: money, calendar, sites, labor defaults, cost rules, people, catalogs and devices. Every section is in one list on the left (a picker on a phone).
 
 ## Before you start
 
 - Only an admin or the owner can change most settings. Others see **Only an admin can change these settings.** Managers can also change job types and catalogs.
 - Supervisors do not see Settings.
 
-## The Workspace sections
+## The sections
 
-Go to **More > Settings**. The **Workspace** tab lists these sections:
+Go to **More > Settings**. The list holds these sections:
 
 | Section | What it holds |
 | --- | --- |
@@ -28,6 +28,9 @@ Go to **More > Settings**. The **Workspace** tab lists these sections:
 | **Catalogs** | Clients and items. See [Set up and review clients](/docs/pulse/clients) and [Track materials and scrap](/docs/pulse/materials). |
 | **Notifications** | What lands under your bell. |
 | **Device links** | Floor tablets and wall TVs. See [Log work on a floor tablet](/docs/pulse/floor-tablet). |
+| **Month close** | Lock a month so it stops moving. See [Close a month](/docs/pulse/close-a-month). |
+| **Connected apps** | CRM, WMS and Projects. See [Connect CRM, WMS and Projects](/docs/pulse/connected-apps). |
+| **Audit log** | Who changed what, and when. See [Read the audit log](/docs/pulse/audit-log). |
 | **Sample data** | A made up shop to try things. |
 | **Danger zone** | Delete all Pulse data. |
 | **How Pulse does the math** | The cost model in plain words. See [How Pulse does the math](/docs/pulse/how-pulse-does-the-math). |
@@ -53,9 +56,9 @@ Changing the week start or the working days recalculates open months.
 
 A site is each building or floor you run. A site has its own time zone, so "today" on the log is right for the people who work there. Every workspace starts with **Main site**.
 
-1. Open **Sites** and select **Add a site**.
+1. Open **Sites** and select **New site**.
 2. Type the **Name**, an optional **Short code**, and pick the **Time zone**.
-3. Select **Add site**.
+3. Select **Create site**.
 
 You can edit, archive or delete a site, and make another site the main site. A site with jobs or logged work cannot be deleted. Archive it instead to hide it from new work.
 

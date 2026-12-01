@@ -5,7 +5,7 @@ section: Inventory and locations
 order: 50
 ---
 
-**Inventory by Location** lists every inventory row: one SKU in one location, with its license plate, lot, expiry date, production date, damage reason and status. It is where you look up exactly where stock is, and where you add, adjust, remove, transfer and change stock.
+**Inventory by location** lists every inventory row: one SKU in one location, with its license plate, lot, expiry date, production date, damage reason and status. It is where you look up exactly where stock is, and where you add, adjust, remove, transfer and change stock.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ order: 50
 
 ## Open the page
 
-1. Go to **Inventory > Inventory by Location**.
+1. Go to **Inventory > Inventory by location**.
 2. Search with **Search SKU, location, LP or barcode**, or add filters.
 3. Select a row, or **Show details** in its menu, to open the row details.
 
@@ -51,14 +51,13 @@ The details drawer has three tabs:
 
 | Where | Action | See |
 | --- | --- | --- |
-| Header | **Add Inventory** | [Add, adjust and remove inventory](/docs/wms/adjust-inventory) |
-| Header | **Transfer LP/Loc > Transfer LP** or **Transfer Location** | [Move and transfer inventory](/docs/wms/transfer-inventory) |
-| Header | **Import** | [Import data from Excel](/docs/wms/excel-imports) |
-| Header | **Reports** | Opens inventory reports such as **Transaction History**, **Inventory Snapshot** and **Inventory Aging**. |
+| Header | **Add inventory** | [Add, adjust and remove inventory](/docs/wms/adjust-inventory) |
+| Header | **More > Transfer LP** or **More > Transfer location** | [Move and transfer inventory](/docs/wms/transfer-inventory) |
+| Header | **More > Import** | [Import data from Excel](/docs/wms/excel-imports) |
 | Row menu | **Add**, **Adjust**, **Remove** | [Add, adjust and remove inventory](/docs/wms/adjust-inventory) |
 | Row menu | **Transfer product** | [Move and transfer inventory](/docs/wms/transfer-inventory) |
-| Bulk | **Transfer Product** | [Move and transfer inventory](/docs/wms/transfer-inventory) |
-| Bulk | **Change Attributes** | [Move and transfer inventory](/docs/wms/transfer-inventory) |
+| Bulk | **Transfer product** | [Move and transfer inventory](/docs/wms/transfer-inventory) |
+| Bulk | **Change attributes** | [Move and transfer inventory](/docs/wms/transfer-inventory) |
 
 ## Rows that can't be changed
 

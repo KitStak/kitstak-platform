@@ -15,8 +15,8 @@ The product wizard creates one SKU for one client. It asks for the category firs
 
 ## Create a product
 
-1. Go to **Settings > Master Data > Products**.
-2. Select **Create new product**.
+1. Go to **Settings > Master data > Products**.
+2. Select **New product**.
 3. Under **Please select the type of product category to proceed**, pick **Product**, **Kit** or **Packaging material**. You can't change the category later.
 4. Fill in each step and select **Next**. Optional steps can be left as they are.
 5. On the last step, select **Save**.

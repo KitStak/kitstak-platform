@@ -25,7 +25,7 @@ Each job has its own page with six tabs. The **Overview** says where the job sta
 
 ## The header
 
-The header shows the job number, name, client and site, and three quick controls:
+The header shows the job number, name, client, job type and site, and three quick controls:
 
 - **Stage**: select it to move the job to another stage.
 - **Owner**: who gets the alerts for this job.
@@ -39,25 +39,30 @@ Linked records (a CRM deal, a work order, a project) show as chips that open the
 
 | Tile | What it shows |
 | --- | --- |
-| **Revenue earned** | Units made times the price, plus extra services and fees, less credits. Earned when the work is done, not when the invoice goes out. |
-| **Cost so far** | Labor at the real cost of an hour, material, other costs and the job's share of time not on a job. |
-| **Profit so far** | Revenue earned less every cost, with what it is heading for. |
+| **Revenue** | Units made times the price, plus extra services and fees, less credits. Earned when the work is done, not when the invoice goes out. |
+| **Cost** | Labor at the real cost of an hour, material, other costs and the job's share of time not on a job. |
+| **Profit** | Revenue less every cost. What it is heading for is in **Where this job stands**. |
 | **Job margin** | Profit as a share of revenue. The last line, **Before time not on a job**, shows what the job earns on its own. |
+
+Under the tiles, one line of facts:
+
+| Fact | What it shows |
+| --- | --- |
 | **Units done** | Good units against planned units. Scrap and rework never earn revenue. |
 | **Pace on days with hours** | Good units per person per hour on days that count, against the target pace. |
-| **Cost for one unit so far** | All cost so far over good units, next to the should cost from the plan. |
+| **Total cost for one unit so far** | All cost so far over good units, next to what it should cost in all by the plan. |
 | **Not billed yet** | Revenue the work earned that no approved invoice covers. |
-| **Hours logged** | People times hours each, over every row. Overtime is part of the total. |
+| **Labor hours** | Shown instead of money to roles that do not see it. People times hours each, over every row. Overtime is part of the total. |
 | **Last entry** | The latest day with a row on the work log. |
 
-Under the tiles: **Money over time** (revenue and cost day by day), **Pace against the target**, **Where the cost went** and **Latest work**. When some days have units and no hours, profit is marked as not complete yet.
+Below them: **Money over time** (revenue and cost day by day), **Pace against the target**, **Where the cost went** and **Latest work**. When some days have units and no hours, profit is marked as not complete yet.
 
 ## Test a what if
 
 The panel **What if the rest of the job ran like this?** changes nothing that is saved.
 
 1. Move the **Pace for the rest of the job**, **Real cost of an hour**, **Price for one** unit or the total units on the job.
-2. Read **Profit at finish, with your changes** next to **Profit at finish, as it runs now**, plus **Margin at finish**, **Cost at finish**, **Labor hours at finish** and **Finish date**.
+2. Read **Profit at finish, with your changes** and how it compares with now, plus **Margin at finish**, **Cost at finish**, **Labor hours at finish** and **Finish date**.
 
 To keep a what if, open the job in the calculator. See [Price a job with the calculator](/docs/pulse/quote-calculator).
 

@@ -24,8 +24,8 @@ A wave rule is a saved recipe for releasing work. Each run selects the open orde
 
 ## Create a wave rule
 
-1. Go to **Automation > Wave Rules**. It is also a tab on **Fulfillment > Job Management**.
-2. Select **Create a new wave rule** and choose the operation type.
+1. Go to **Automation > Wave rules**. It is also a tab on **Fulfillment > Job management**.
+2. Select **New wave rule** and choose the operation type.
 3. Fill in **General**, **Selection**, **Schedule** and **Assign**. Order merge rules have no assign step.
 4. Select **Save**.
 

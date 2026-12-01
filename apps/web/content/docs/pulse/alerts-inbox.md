@@ -29,7 +29,7 @@ Each alert shows:
 
 | Part | What it says |
 | --- | --- |
-| How urgent | **Urgent**, **Heads up** or **Good to know**. Urgent alerts sort to the top. |
+| How urgent | **Urgent**, **Warning** or **Good to know**. Urgent alerts sort to the top. |
 | **What happened** | The problem in plain words. |
 | **Why:** | The reason, with the numbers. |
 | **Next step:** | What to do, with a link straight to the job. |

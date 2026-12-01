@@ -5,7 +5,7 @@ section: Programs
 order: 10
 ---
 
-A program is ongoing work for one customer: the same kits, built again and again, under one price card. For example, a glove kitting program might build 100 of each glove kit every weekday. Programs live in KitStak Projects next to your projects, with their own sidebar section, directory and pages. Teams that never make a program see no change to their projects.
+A program is ongoing work for one client: the same kits, built again and again, under one price card. For example, a glove kitting program might build 100 of each glove kit every weekday. Programs live in KitStak Projects next to your projects, with their own sidebar section, directory and pages. Teams that never make a program see no change to their projects.
 
 ## Before you start
 
@@ -16,7 +16,7 @@ A program is ongoing work for one customer: the same kits, built again and again
 
 | Word | Meaning |
 | --- | --- |
-| **Program** | Ongoing work for one customer under one price card. It has a key, such as `KITS`, like a project |
+| **Program** | Ongoing work for one client under one price card. It has a key, such as `KITS`, like a project |
 | **Variant** | One kit the program makes, such as Small Brown. Variants can come from attributes, like Size and Color |
 | **Build** | One batch of one variant for a day. Builds are numbered with the program key, such as `KITS-212` |
 | **Run** | All builds of a program for one day made by one schedule. Builds made by hand show as **Unscheduled** |
@@ -42,10 +42,10 @@ New programs start with these build statuses: **Planned**, **Staged**, **Buildin
 ## The Programs page
 
 1. Go to **Programs** in the sidebar, or press `G` then `R`. The sidebar badge counts running programs.
-2. Find a program with **Search programs**, or filter by **Customer**, **Status**, **Health**, **Owner** and **Starred**.
+2. Find a program with **Search programs**, or filter by **Client**, **Status**, **Health**, **Owner** and **Starred**.
 3. Pick a layout: **Cards**, **Table** or **Trends**.
 
-Each card shows the program's status, customer, this month's numbers, a forecast, and today's builds. From the page you can also select **Log output** to log today's output for a program, and **New program**.
+Each card shows the program's status, client, this month's numbers, a forecast, and today's builds. From the page you can also select **Log output** to log today's output for a program, and **New program**.
 
 With no programs yet, the page says **Run repeat work as programs**. Select **How programs work** for a three-step explainer: add the kits you build, set one price card, and log what you build each day.
 
@@ -58,7 +58,7 @@ With no programs yet, the page says **Run repeat work as programs**. Select **Ho
 | **Variants** | The kits this program makes, with SKUs, default quantities and rates |
 | **Price card** | The dated price versions and their lines |
 | **Schedule** | Repeating schedules and the next runs |
-| **Linked** | Customers, CRM deals, Pulse jobs, WMS records, projects and other programs linked to it |
+| **Linked** | Clients, CRM deals, Pulse jobs, WMS records, projects and other programs linked to it |
 | **Activity** | Every change |
 | **Settings** | General, units and calendar, money, month close, people and the danger zone |
 

@@ -9,12 +9,12 @@ Your **Inbox** collects notifications: someone mentioned you, gave you a task, c
 
 ## Open the inbox
 
-- Select **Inbox** in the sidebar, or the bell in the top bar.
+- Select **Inbox** in the sidebar. On a small screen, select the bell in the top bar or open the menu.
 - Or press `G` then `I`.
 
 ## Filter notifications
 
-Pick a filter at the top.
+Pick a filter at the top. A filter with nothing in it is not shown.
 
 | Filter | What it shows |
 | --- | --- |
@@ -34,7 +34,7 @@ When a filter is empty, it says so, such as **You’re all caught up** or **No m
 1. Select a notification. Its preview opens beside the list, with a link to the task.
 2. Use **Mark as read** or **Mark as unread**, and **Archive**. In **Archive**, select **Move to inbox** to bring one back.
 
-To act on many at once, tick them, or press `X`, then use the buttons at the top. **Select all** and **Clear selection** are there too. Select **Mark all read** to clear every unread notification.
+To act on many at once, tick them, or press `X`, then use the buttons that show up at the top. **Select all** and **Clear selection** are there too. Select **Mark all read** to clear every unread notification.
 
 ### Inbox keys
 

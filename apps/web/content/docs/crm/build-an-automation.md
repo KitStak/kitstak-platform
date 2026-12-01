@@ -14,8 +14,8 @@ When no recipe fits, build the automation yourself. The builder reads like a sen
 
 ## Build an automation
 
-1. Open the board and select **Automate**.
-2. On **Board automations**, select **Create automation**, or select **Build from scratch** on **Recipes**.
+1. Open the board, then **More board actions > Automations**.
+2. Select **New automation**.
 3. Under **When**, pick a trigger in **Choose a trigger**. Select **Change** to pick another one later.
 4. Select **Add conditions or more actions**, then **Add condition** if the automation should run only in some cases.
 5. Under **Then**, pick an action with **Add an action**. Select **Add another action** to chain more.

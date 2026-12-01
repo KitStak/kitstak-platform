@@ -14,7 +14,7 @@ A dashboard puts widgets from one or more boards on one page: KPIs, charts, a fo
 
 ## Open the dashboards list
 
-Press `G` then `D`, or use **Dashboards** in search. The list has **Search dashboards** and a **Show** filter: **All** or **Favorites**. Private dashboards show a lock.
+Press `G` then `D`, or use **Dashboards** in search. The list has **Search dashboards** and, once you have a favorite, a **Show** filter: **All** or **Favorites**. Private dashboards show a lock.
 
 On each card, open **Actions for** the dashboard to open, favorite, duplicate or delete it.
 
@@ -31,9 +31,13 @@ On each card, open **Actions for** the dashboard to open, favorite, duplicate or
 
 You can also create one from the Workspaces menu with **New dashboard**. The CRM suite adds a sales dashboard for you.
 
+## Edit the name and description
+
+Select the dashboard’s name to rename it. Select **About this dashboard** next to the name to read or edit its description.
+
 ## Arrange widgets
 
-- Select **Add widget** in the toolbar to open the widget gallery, or **Quick add** for common widgets. See [Add and configure dashboard widgets](/docs/crm/dashboard-widgets).
+- Select **Add widget** in the toolbar to open the widget gallery, or its arrow for **Quick add**. An empty dashboard has **Add widget** in the middle of the page. See [Add and configure dashboard widgets](/docs/crm/dashboard-widgets).
 - Drag a widget by its header to move it. Drag its corner to resize it.
 - Open **Dashboard options** and select **Tidy up layout** to close gaps. A toast offers **Undo**.
 - Turn on **Lock layout** to stop widgets from moving. The toolbar shows **Locked**. Select it to unlock.
@@ -49,7 +53,7 @@ The toolbar filters apply to every widget.
 | **Filter by person** | Shows one person’s items |
 | **Date range** | **All time**, **This month**, **Last month**, **This quarter**, **Last quarter**, **Next quarter**, **Last 30 days**, **Last 90 days**, **Next 90 days**, **Year to date** or **Custom range** |
 
-Select **Clear filters** to remove them all. Filters are yours. To share them, copy a link that keeps them.
+Select **Clear** to remove them all. Filters are yours. To share them, copy a link that keeps them.
 
 ## Keep it fresh
 
@@ -67,7 +71,7 @@ Select **Clear filters** to remove them all. Filters are yours. To share them, c
 
 ## Present on a screen
 
-Select **Present (TV mode)** in the toolbar or in **Dashboard options**. In presentation mode you can rotate through dashboards: **No rotation**, **Rotate every 30 s**, **Rotate every minute** or **Rotate every 2 min**. Press `Esc` to leave.
+Open **Dashboard options** and select **Present (TV mode)**, or press `P`. In presentation mode you can rotate through dashboards: **No rotation**, **Rotate every 30 s**, **Rotate every minute** or **Rotate every 2 min**. Press `Esc` to leave.
 
 ## The dashboard options menu
 

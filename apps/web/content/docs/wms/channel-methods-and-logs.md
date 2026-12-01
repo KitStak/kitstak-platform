@@ -16,7 +16,7 @@ Each store connection has four channel methods: **Download Orders**, **Download 
 
 | Method | What it does | Default schedule |
 | --- | --- | --- |
-| **Download Orders** | Pulls new orders from the store into KitStak. Orders with unknown SKUs go to **Missing Shipment Orders** with the reason. | Every 15 minutes |
+| **Download Orders** | Pulls new orders from the store into KitStak. Orders with unknown SKUs go to **Missing shipment orders** with the reason. | Every 15 minutes |
 | **Download Products** | Reads the store's products, creates missing SKUs and links listings. | Once a day |
 | **Sync Inventory** | Sends the available or on hand quantity per linked SKU back to the store. | Every hour |
 | **Send Shipment Info** | Sends tracking numbers and shipped quantities for shipped orders, so the store closes the order and emails the buyer. | Every 30 minutes |
@@ -25,7 +25,7 @@ Turn methods on and change **Run every** in the store's **Configuration** tab. S
 
 ## Channel Methods
 
-Go to **Integrations > Channel Logs > Channel Methods**.
+Go to **Integrations > Channel logs > Channel methods**.
 
 | Column | What it shows |
 | --- | --- |
@@ -38,17 +38,17 @@ Go to **Integrations > Channel Logs > Channel Methods**.
 | **Last run**, **Result** | When it last ran and how it went. |
 | **Run** | Runs the method now. |
 
-On sandbox and demo stores, the **Download Orders** row also has **Simulate error**. It runs once with one order that has an unknown SKU, so you can practise **Missing Shipment Orders** and **Retry download**. Scheduled runs never fail on purpose.
+On sandbox and demo stores, the **Download Orders** row also has **Simulate error**. It runs once with one order that has an unknown SKU, so you can practise **Missing shipment orders** and **Retry download**. Scheduled runs never fail on purpose.
 
 ## Channel History
 
-Go to **Integrations > Channel Logs > Channel History**. Each row is one run, with **Store name**, **Method**, **Date**, **Status**, **Error**, **Total**, **Success** and **Channel**.
+Go to **Integrations > Channel logs > Channel history**. Each row is one run, with **Store name**, **Method**, **Date**, **Status**, **Error**, **Total**, **Success** and **Channel**.
 
 Run statuses are **Processing**, **Successful**, **Partially Successful**, **No Data**, **Failed** and **Unauthorized**. A run is **Unauthorized** when the store refused the credentials.
 
 Select **Show details** on a row to open the run. The title follows the method: **Downloaded Order Details**, **Downloaded Product Details**, **Inventory Sync Details** or **Shipment Update Details**. It shows **Success qty**, **Error qty**, **Total qty** and the status, and lists each item with **All rows** or **Errors only**.
 
-You can also reach a store's history from its row menu on the connection list with **Channel history**, or from **Reports > Logs > Integration Log**.
+You can also reach a store's history from its row menu on the connection list with **Channel history**, or from **Reports > Logs > Channel history**.
 
 ## Orders and Shipments, Products and Inventory
 
@@ -56,8 +56,8 @@ These two logs list every single API call.
 
 | Log | Menu | Columns |
 | --- | --- | --- |
-| Orders and Shipments | **Integrations > Channel Logs > Orders and Shipments** | Channel, Store name, Call method, Successful, Call date, Store order no, Qty, Error message |
-| Products and Inventory | **Integrations > Channel Logs > Products and Inventory** | Channel, Store name, Call method, Successful, Call date, Seller SKU, Qty, Error message |
+| Orders and Shipments | **Integrations > Channel logs > Orders and shipments** | Channel, Store name, Call method, Successful, Call date, Store order no, Qty, Error message |
+| Products and Inventory | **Integrations > Channel logs > Products and inventory** | Channel, Store name, Call method, Successful, Call date, Seller SKU, Qty, Error message |
 
 Search by order number or store in the first, and by seller SKU or store in the second.
 

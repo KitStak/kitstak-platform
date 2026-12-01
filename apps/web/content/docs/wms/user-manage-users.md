@@ -41,7 +41,7 @@ When editing, leave both password fields blank to keep the current password. A n
 
 ## The Users list
 
-The page **Users & Roles** has the tabs **Users** and **Roles**.
+The page has the tabs **Users** and **Roles**.
 
 | Column | What it shows |
 | --- | --- |
@@ -53,7 +53,7 @@ The page **Users & Roles** has the tabs **Users** and **Roles**.
 | **Last sign-in** | Or **Never**. |
 | **Live sessions**, **Created date** | Hidden columns you can turn on. |
 
-Search by email or name. **Export As Excel** exports the list.
+Search by email or name. **Export as Excel** exports the list.
 
 ## Row actions
 
@@ -68,7 +68,7 @@ Search by email or name. **Export As Excel** exports the list.
 
 The temporary password is shown once in a **Temporary password** dialog. Share it with the user privately.
 
-You can't deactivate your own account, and you can't reset your own password here; use **Change Password** instead. Select several users to **Activate** or **Deactivate** them together.
+You can't deactivate your own account, and you can't reset your own password here; use **Change password** instead. Select several users to **Activate** or **Deactivate** them together.
 
 ## Import users from Excel
 
@@ -85,7 +85,7 @@ Select **Bulk import/update** and choose one of:
 
 ## Account lockout and sign-in rules
 
-Failed sign-ins lock an account for a while, and passwords can expire. Both follow the policy in **Company Settings**. See [Company settings and security](/docs/wms/settings-company-and-security). If your company uses single sign-on, see [Single sign-on with OpenID Connect and SAML](/docs/wms/sso-single-sign-on).
+Failed sign-ins lock an account for a while, and passwords can expire. Both follow the policy in **Company settings**. See [Company settings and security](/docs/wms/settings-company-and-security). If your company uses single sign-on, see [Single sign-on with OpenID Connect and SAML](/docs/wms/sso-single-sign-on).
 
 ## Related
 

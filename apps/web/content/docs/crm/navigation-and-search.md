@@ -61,7 +61,7 @@ To remove a favorite, hover it in the list and select **Remove from favorites**.
 1. Select the search box in the top bar, or press `Ctrl K` (`Cmd K` on a Mac).
 2. Type to search items, boards and people: **Search items, boards, people… or type a command**.
 3. With an empty search, the **Go to** group lists Home, My work, Inbox, Pipeline and Dashboards.
-4. Type a command name to run it: **Create board**, **Import data**, **Invite members**, **Open the Workspaces menu** or **Keyboard shortcuts**.
+4. Type a command name to run it: **New board**, **Import data**, **Invite members**, **Open the Workspaces menu** or **Keyboard shortcuts**.
 5. Use the arrow keys to move and `Enter` to open. Press `Esc` to close.
 
 ## Keyboard shortcuts
@@ -94,7 +94,7 @@ Press the second key of a `G` shortcut within about a second of the first. Short
 
 ## The account menu
 
-Select your avatar to open it. It shows your organization and your role, and holds **My profile**, **Theme** (**Light**, **Dark** or **System**), **Keyboard shortcuts**, **Preferences**, **Trash** and **Log out**. Admins also see **Administration** and **Plan and payment**. People who can manage members see **Members & teams**.
+Select your avatar to open it. It shows your organization and your role, and holds **My profile**, **Theme** (**Light**, **Dark** or **System**), **Keyboard shortcuts**, **Trash** and **Log out**. Admins also see **Settings** and **Plan and payment**. People who can manage members see **Members & teams**.
 
 ## Related pages
 

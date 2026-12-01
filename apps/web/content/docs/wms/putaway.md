@@ -14,9 +14,8 @@ After you receive a purchase order, the stock sits in a receiving location. The 
 
 ## Open the worklist
 
-1. Go to **Inventory > Purchase Orders** and open the **Putaway** tab.
-2. Or select **Putaway & reports > Putaway worklist**.
-3. Search with **Search SKU, barcode, location or PO**.
+1. Go to **Inventory > Purchase orders** and open the **Putaway** tab.
+2. Search with **Search SKU, barcode, location or PO**.
 
 Columns include **SKU**, **Location**, **Quantity**, **Expiry date**, **PO number**, **Receiving date** and **Waiting**, which shows how long the stock has been in receiving.
 
@@ -61,7 +60,7 @@ Blocked rows are flagged and their actions are disabled.
 ## Other row actions
 
 - **Open purchase order** opens the PO the stock came from.
-- **View in Inventory by Location** opens the stock row.
+- **View in inventory by location** opens the stock row.
 
 ## Related pages
 

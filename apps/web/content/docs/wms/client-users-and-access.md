@@ -23,7 +23,7 @@ You can let a client sign in to KitStak WMS and look at its own orders, inventor
 6. On **Client**, choose **Select manually** and tick only that client.
 7. Select **Create user**.
 
-The welcome email holds a link to choose a password that is valid for 3 days. It needs email delivery to be set up in **Company Settings**. See [Company settings and security](/docs/wms/settings-company-and-security).
+The welcome email holds a link to choose a password that is valid for 3 days. It needs email delivery to be set up in **Company settings**. See [Company settings and security](/docs/wms/settings-company-and-security).
 
 ## What decides what a user sees
 
@@ -53,7 +53,7 @@ System roles can't be edited. To give clients a different set of pages, select *
 
 ## See who can access a client
 
-1. Go to **Settings > Client Setup > Clients** and open the client.
+1. Go to **Settings > Client setup > Clients** and open the client.
 2. Select the **Users with access** tab.
 
 The tab lists each user with **User**, **Email**, **Role**, **Access** and **Status**. **Access** is **Assigned** for users given this client by selection, or **All clients** for users who see every client. When nobody can see the client, the tab reads **No users can see this client**.

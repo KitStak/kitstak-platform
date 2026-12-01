@@ -73,7 +73,7 @@ Tags are free-form words you type, shown as `#tag`.
 
 ## Checkbox
 
-Select the cell to tick or clear it. The group footer shows how many items are checked. Filters offer **Checked** and **Unchecked**.
+Select the cell to tick or clear it. The footer of a group with two or more items shows how many are checked. Filters offer **Checked** and **Unchecked**.
 
 ## Related pages
 

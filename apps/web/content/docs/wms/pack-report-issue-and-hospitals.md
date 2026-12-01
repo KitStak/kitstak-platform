@@ -39,7 +39,7 @@ If the warehouse has no hospital location, the window shows **No hospital locati
 
 ## Resolve the pack short
 
-1. Go to **Fulfillment > Shipment Orders** and select the order.
+1. Go to **Fulfillment > Shipment orders** and select the order.
 2. Open **Warehouse ops** and choose **Resolve pack short**.
 3. Confirm with **Resolve**.
 
@@ -47,7 +47,7 @@ Unpacked quantities go back to the picked tote and the order returns to **Packin
 
 ## Review hospital stock
 
-1. Go to **Fulfillment > Packing Station** and select **Hospital locations** in the header.
+1. Go to **Fulfillment > Packing station** and select **Hospital locations** in the header.
 2. Choose the **Warehouse**.
 
 The tiles show **Hospital locations**, **Units in hospitals** and **Pack-short orders held**. Each hospital card shows whether it is the **Default for Report Issue**, how it was designated (**Hospital group** or **HOSP code**), and a table of SKUs with **Client**, **On hand**, **Held**, **Free**, **Status** and **Held for**.

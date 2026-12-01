@@ -17,8 +17,8 @@ An RMA tells the return station what to expect. You start from a shipped order, 
 
 Use either path:
 
-- Go to **Fulfillment > Return Orders** and select **Create RMA**, then choose the order.
-- Go to **Fulfillment > Shipped & Canceled Orders**, select the shipped orders and select **Create RMA**.
+- Go to **Fulfillment > Return orders** and select **New RMA**, then choose the order.
+- Go to **Fulfillment > Shipped and canceled orders**, select the shipped orders and select **New RMA**.
 
 The wizard has three steps: **Order**, **Items** and **Return shipping**. The **Return summary** rail on the right shows the order, customer, lines, units, expected date, return address and label choice as you go.
 

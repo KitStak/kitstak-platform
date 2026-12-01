@@ -109,7 +109,7 @@ Groups: **Decision makers**, **Champions & influencers** and **Other contacts**.
 | **Deal**, **Contact** | Connect boards |
 | **Notes** | Long text |
 
-Groups: **Upcoming** and **Completed**. Views: **Main table**, **Calendar** and **Activity mix** (chart). See [Account and contact 360 pages](/docs/crm/account-and-contact-pages) to log activities from a record.
+Groups: **Upcoming** and **Completed**. Views: **Main table**, **Calendar** and **Activities by type** (chart). See [Account and contact 360 pages](/docs/crm/account-and-contact-pages) to log activities from a record.
 
 ## Keep the CRM columns
 

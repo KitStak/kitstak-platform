@@ -5,7 +5,7 @@ section: Packing and shipping
 order: 10
 ---
 
-The **Packing Station** is where picked orders become packages with labels. Each packer chooses a warehouse and a packing station once; KitStak remembers both for the next visit. From the dashboard you start packing by scanning what the picked units arrived in, or by choosing an order from a list.
+The **Packing station** is where picked orders become packages with labels. Each packer chooses a warehouse and a packing station once; KitStak remembers both for the next visit. From the dashboard you start packing by scanning what the picked units arrived in, or by choosing an order from a list.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ The **Packing Station** is where picked orders become packages with labels. Each
 
 ## Choose your station
 
-1. Go to **Fulfillment > Packing Station**.
+1. Go to **Fulfillment > Packing station**.
 2. Under **Station setup**, choose the **Warehouse**.
 3. Choose the **Packing station**.
 

@@ -5,7 +5,7 @@ section: Returns
 order: 30
 ---
 
-The **Return Station** is where returned parcels are opened and put back into stock. You scan the RMA or the tracking number on the box, scan each item, choose its condition, and complete the return. When a box arrives with no RMA, you receive it manually and KitStak creates a Manual RMA for you.
+The **Return station** is where returned parcels are opened and put back into stock. You scan the RMA or the tracking number on the box, scan each item, choose its condition, and complete the return. When a box arrives with no RMA, you receive it manually and KitStak creates a Manual RMA for you.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ The **Return Station** is where returned parcels are opened and put back into st
 
 ## Set up the station
 
-1. Go to **Fulfillment > Return Station**.
+1. Go to **Fulfillment > Return station**.
 2. Under **Station setup**, choose the **Warehouse**.
 3. Scan or choose the **Return station**. A station locked by a count plan can't be chosen.
 4. Choose the **Return target**: a **Location** or an **LP**, then scan or search it. Restocked and damaged items go here.
@@ -25,7 +25,7 @@ The station card then reads **Receiving at** the station, **into** the target.
 ## Read the station dashboard
 
 - The tiles show **Returned orders today**, **Returned products today** and **Open RMAs**.
-- **Expected returns** lists the warehouse's open RMAs: Started first, then In Transit, then Pending, oldest expected date first. Select **Receive** on a row to start, or **View all** to open **Return Orders**.
+- **Expected returns** lists the warehouse's open RMAs: Started first, then In Transit, then Pending, oldest expected date first. Select **Receive** on a row to start, or **View all** to open **Return orders**.
 - **Return rules in force** lists each rule as On or Off, and where each condition puts the stock.
 
 ## Receive a return with an RMA

@@ -30,7 +30,7 @@ Select a notification to open the screen it is about; it is marked read. Each on
 
 ## My Profile
 
-Open the user menu in the header and select **My Profile**.
+Open the user menu in the header and select **My profile**.
 
 | Field | What it does | Required |
 | --- | --- | --- |
@@ -41,9 +41,9 @@ Open the user menu in the header and select **My Profile**.
 
 Select **Update my profile**. The page also shows your roles, user type, client access and when your password last changed.
 
-## Change Password
+## Change password
 
-Select **Change Password** in the user menu.
+Select **Change password** in the user menu.
 
 1. Enter the **Current password**.
 2. Enter the **New password** and **Re-enter new password**. It must meet your company's password policy.
@@ -51,9 +51,9 @@ Select **Change Password** in the user menu.
 
 Every other device is signed out. The browser you are using stays signed in. After an administrator resets your password, KitStak opens this page first with **Choose a new password to keep working**.
 
-## Preferences
+## My settings
 
-Select **Preferences** in the user menu.
+Select **My settings** in the user menu.
 
 | Field | Options |
 | --- | --- |

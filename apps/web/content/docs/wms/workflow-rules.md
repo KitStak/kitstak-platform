@@ -35,7 +35,7 @@ A workflow watches for an event, checks conditions and runs actions. For example
 | **Set Warehouse** | Moves the open order to another warehouse. |
 | **Set Shipment Package** | Pre-selects the box packers should use. |
 | **Set Order Type** | Sets the Data Setup order type. |
-| **Add Note** | Appends text to the order note. |
+| **Add note** | Appends text to the order note. |
 | **Notify Users** | Sends an in-app notification with a link to the order. |
 
 **Purchase Order Created** workflows can only use **Notify Users**. **Order Shipped** workflows can only use **Add Tag** and **Notify Users**.
@@ -43,7 +43,7 @@ A workflow watches for an event, checks conditions and runs actions. For example
 ## Create a workflow
 
 1. Go to **Automation > Workflows**.
-2. Select **Create Workflow**.
+2. Select **New workflow**.
 3. Under **When**, fill in the fields below.
 4. Add conditions. Choose **Match all** or **Match any**, then select **Add condition**. Add a group for a nested condition, for example Country is US AND (Carrier is UPS OR Carrier is FedEx).
 5. Under **Then**, select **Add action** and fill in each action's fields. Actions run in the order shown; drag to reorder.
@@ -80,7 +80,7 @@ Select **Change sequence** on the workflow list, drag workflows into the order t
 ## Follow and release blocked orders
 
 - The order page shows **Fully blocked by workflow** or **Partially blocked by workflow** with the workflow name. Select **Release** to clear it.
-- **Integrations > Workflow Blocked Shipment Orders** lists every blocked order.
+- **Integrations > Workflow blocked shipment orders** lists every blocked order.
 - The workflow's **Run history** tab shows each run with **Run date**, **Order**, **Matched**, **Actions applied**, **Block** and **Notes**.
 
 ## Related pages

@@ -13,7 +13,7 @@ A chart view turns a board into a live chart that updates as items change. A fil
 2. Open **Customize** (**Chart settings**) and pick a **Chart type**.
 3. Set the data, as in the table below.
 
-The CRM templates include charts such as **Pipeline by stage** on Deals, **By source** on Leads, **ARR by region** on Accounts and **Activity mix** on Activities.
+The CRM templates include charts such as **Pipeline by stage** on Deals, **By source** on Leads, **ARR by region** on Accounts and **Activities by type** on Activities.
 
 ## Chart types
 
@@ -55,7 +55,7 @@ Select a file to preview it. In the viewer, use **Previous file** and **Next fil
 
 ## Upload files in the gallery
 
-1. Select **Add files**, or drag files onto the view.
+1. Select **Add files** (**Upload files** while the gallery is empty), or drag files onto the view.
 2. Choose the item to attach them to.
 3. Confirm the upload.
 

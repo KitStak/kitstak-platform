@@ -16,7 +16,7 @@ The pipeline page is the sales cockpit of your Deals board. It adds up open, wei
 
 Open **CRM > Pipeline** in the top bar, or press `G` then `P`.
 
-The header shows the board name, how many deals it has and that the forecast is weighted by stage probability. Select **Open board** to go to the Deals board. If you have more than one deals board, pick it in the **Deals board** menu.
+Select **Open board** to go to the Deals board. If you have more than one deals board, pick it in the **Deals board** menu.
 
 ## Filter the pipeline
 
@@ -28,6 +28,8 @@ The header shows the board name, how many deals it has and that the forecast is 
 The page shows the dates covered, for example **Closing Oct 1 to Dec 31**. Filters are kept in the page link, so you can share a filtered view. If the owner in a link has no deals on the board, you see **Owner not found** and all owners are shown.
 
 ## Metric tiles
+
+A tile shows when it has something to say. For example, **At risk** shows only when a deal is at risk.
 
 | Tile | What it shows |
 | --- | --- |

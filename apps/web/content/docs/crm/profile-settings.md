@@ -10,9 +10,9 @@ Your profile tells teammates who you are when you are assigned, mentioned or lis
 ## Open your profile
 
 1. Select your avatar in the top bar.
-2. Select **My profile** (or **Preferences**).
+2. Select **My profile**.
 
-The page is **My profile**. Its tabs are **Personal info**, **Preferences**, **Notifications**, **Password & sessions** and, when your role can create tokens, **API tokens**.
+The page is **My profile**. Its tabs are **Personal info**, **Settings**, **Notifications**, **Password & sessions** and, when your role can create tokens, **API tokens**.
 
 ## Personal info
 
@@ -29,7 +29,7 @@ Select a field, type the new value and press `Enter` to save (`Esc` cancels).
 | **Time zone** | Search cities or regions |
 | **Role** | Set by an admin |
 
-## Preferences
+## Settings
 
 | Setting | Options |
 | --- | --- |
@@ -39,7 +39,7 @@ Select a field, type the new value and press `Enter` to save (`Esc` cancels).
 | **Time format** | The preview shows the current time in the format you pick |
 | **Week starts on** | **Sunday** or **Monday** |
 
-A toast confirms **Preferences saved**. You can also switch the theme from the account menu under **Theme**.
+A toast confirms **Settings saved**. You can also switch the theme from the account menu under **Theme**.
 
 ## Notifications
 
