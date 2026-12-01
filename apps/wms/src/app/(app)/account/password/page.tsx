@@ -12,7 +12,7 @@ import { AccountPasswordForm } from '@/components/admin/account/password-form';
 import { PasswordPolicySeed } from '@/components/admin/password-meter';
 import { SkeletonText } from '@/components/ui/skeleton';
 
-export const metadata: Metadata = { title: 'Change Password' };
+export const metadata: Metadata = { title: 'Change password' };
 
 const ROUTE = '/account/password';
 
@@ -46,7 +46,7 @@ async function PasswordBody() {
 export default function ChangePasswordPage() {
   return (
     <>
-      <PageHeader title="Change Password" helper="Changing it signs you out on every other device." />
+      <PageHeader title="Change password" helper="Changing it signs you out on every other device." />
       <AccountShell
         active="password"
         title="Change password"

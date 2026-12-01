@@ -231,12 +231,7 @@ export function CustomFieldsPage() {
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Custom Fields"
-        crumbLabel="Custom Fields"
-        helper="Up to 3 text, 2 dropdown, 3 date and 2 toggle fields per entity."
-        actions={addButton}
-      />
+      <PageHeader title="Custom fields" primary={addButton} />
       <div className="flex min-h-0 flex-1 gap-5 px-6 pb-6 pt-4 max-lg:flex-col">
         <nav aria-label="Entities" className="w-56 shrink-0 max-lg:w-full">
           <ul className="flex flex-col gap-0.5 max-lg:flex-row max-lg:flex-wrap">
@@ -295,16 +290,10 @@ export function CustomFieldsPage() {
             />
           ) : rows.length === 0 ? (
             <EmptyState
+              list
               title={`No custom fields on ${entity.label.toLowerCase()} yet`}
               description="Add a field to capture extra information on records."
-              action={
-                canManage ? (
-                  <Button variant="primary" onClick={() => setAdding(true)}>
-                    <Plus className="h-4 w-4" />
-                    Add custom field
-                  </Button>
-                ) : undefined
-              }
+              action={canManage ? addButton : undefined}
             />
           ) : (
             <table className="w-full text-sm">

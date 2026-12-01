@@ -1,6 +1,6 @@
 'use client';
 
-/** `/integrations/carriers/[provider]` — carrier setups (spec 06 §7b): list, Add New Connection, Edit (5 tabs), Change log, Delete. */
+/** `/integrations/carriers/[provider]` — carrier setups (spec 06 §7b): list, Add connection, Edit (5 tabs), Change log, Delete. */
 import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -97,7 +97,7 @@ export function CarrierConnectionsPage({ provider: slug }: { readonly provider: 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title={`${entry.name} Integration`}
+        title={`${entry.name} connections`}
         crumbLabel={entry.name}
         helpHref={`/integrations/help#carrier-${slug}`}
         actions={
@@ -109,11 +109,11 @@ export function CarrierConnectionsPage({ provider: slug }: { readonly provider: 
               <ChevronLeft className="h-4 w-4" />
               Carrier integrations
             </Link>
-            {perms.create_setup ? (
+            {perms.create_setup && rows.length > 0 ? (
               <DisabledReason reason={soon ? "This carrier isn't available yet" : null}>
                 <Button variant="success-outline" disabled={soon} onClick={() => setAdd(true)}>
                   <Plus className="h-4 w-4" />
-                  Add New Connection
+                  Add connection
                 </Button>
               </DisabledReason>
             ) : null}
@@ -134,9 +134,11 @@ export function CarrierConnectionsPage({ provider: slug }: { readonly provider: 
             <p className="text-base font-semibold">{entry.name}</p>
             <p className="truncate text-xs text-secondary">{entry.description}</p>
           </div>
-          <Badge tone={rows.length > 0 ? 'success' : 'neutral'}>
-            {rows.length} setup{rows.length === 1 ? '' : 's'}
-          </Badge>
+          {rows.length > 0 ? (
+            <Badge tone="success">
+              {rows.length} {rows.length === 1 ? 'setup' : 'setups'}
+            </Badge>
+          ) : null}
         </div>
         {list.isPending ? (
           <SkeletonTable rows={3} columns={6} />
@@ -155,7 +157,7 @@ export function CarrierConnectionsPage({ provider: slug }: { readonly provider: 
               perms.create_setup && !soon ? (
                 <Button variant="primary" onClick={() => setAdd(true)}>
                   <Plus className="h-4 w-4" />
-                  Add New Connection
+                  Add connection
                 </Button>
               ) : undefined
             }

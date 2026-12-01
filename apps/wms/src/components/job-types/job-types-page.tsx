@@ -7,11 +7,10 @@
  * and the create / edit wizard drawer.
  */
 import * as React from 'react';
-import { Edit3, Eye, History, Plus, Trash2, Wrench } from 'lucide-react';
+import { Edit3, Eye, History, Plus, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { RecordChangeLogDrawer } from '@/components/jobs/record-change-log-drawer';
@@ -89,19 +88,20 @@ export function JobTypesPage() {
     [],
   );
 
+  // One rule across M03: actions the role can never perform are hidden, not disabled.
+  const newButton = permissions.has(JOB_TYPE_PERMS.create) ? (
+    <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New job type
+    </Button>
+  ) : undefined;
+
   return (
     <>
       <ListShell<GridRow>
-        title="Job Types"
-        actions={
-          // One rule across M03: actions the role can never perform are hidden, not disabled.
-          permissions.has(JOB_TYPE_PERMS.create) ? (
-            <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              Create new job type
-            </Button>
-          ) : undefined
-        }
+        title="Job types"
+        tabs="jobs"
+        primary={newButton}
         gridKey={JOB_TYPES_GRID.gridKey}
         path="/api/job-types"
         fields={JOB_TYPES_GRID.fields}
@@ -138,20 +138,7 @@ export function JobTypesPage() {
         }}
         emptyTitle="No job types yet"
         emptyDescription="Wave rules need at least one job type per warehouse."
-        emptyAction={
-          <EmptyState
-            compact
-            title=""
-            cards={[
-              {
-                title: 'Create new job type',
-                description: 'Picking, count, replenishment or work order.',
-                icon: Wrench,
-                onClick: () => setDrawer({ open: true, editId: null }),
-              },
-            ]}
-          />
-        }
+        emptyAction={newButton}
       />
       <JobTypeDrawer
         open={drawer.open}

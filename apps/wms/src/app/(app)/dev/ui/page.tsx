@@ -14,7 +14,7 @@ import { loadDevOrderLines, loadDevOrders } from './_components/load-dev-orders'
 import { OverlaysShowcase } from './_components/overlays-showcase';
 import { ShowcaseNav } from './_components/showcase-nav';
 
-export const metadata: Metadata = { title: 'UI Showcase' };
+export const metadata: Metadata = { title: 'UI showcase' };
 
 /** Builders and critics use this page; it is limited to users who can configure screens. */
 const SHOWCASE_PERMISSION = 'settings.screen_configuration.view';
@@ -47,7 +47,7 @@ async function Showcase() {
 export default function DevUiPage() {
   return (
     <>
-      <PageHeader title="UI Showcase" helper="Living reference for the KitStak design system." />
+      <PageHeader title="UI showcase" />
       <Suspense fallback={<PageSkeleton />}>
         <Showcase />
       </Suspense>

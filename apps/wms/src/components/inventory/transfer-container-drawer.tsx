@@ -66,8 +66,8 @@ const COPY: Readonly<
     placeholder: 'Search LP number',
   },
   location: {
-    title: 'Transfer Location',
-    from: 'Transfer from Location',
+    title: 'Transfer location',
+    from: 'Transfer from location',
     required: 'Transfer from Location is required.',
     placeholder: 'Search location (3+ characters)',
   },

@@ -6,12 +6,12 @@
  * the filter. KitStaks addition: Logiwa only offers the status filter in the popover.
  */
 import * as React from 'react';
-import { AlertTriangle, Lock } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { Lock } from 'lucide-react';
+import { statusChips } from '@/lib/list-state';
 import { statusLabel } from '@/lib/status-colors';
 import { countToneOf } from './count-status-pill';
 import { FilterChip } from '@/components/ui/filter-chip';
+import { StatusChipsError, StatusChipsLoading } from '@/components/ui/status-chip-row';
 import { useApiQuery } from '@/lib/query-client';
 import { COUNT_QUERY_TIMEOUT_MS } from './counts-client';
 import type { GridUrlState } from '@/lib/use-url-state';
@@ -82,29 +82,11 @@ export function CountStatusChips({
     else grid.upsertFilter({ field: 'status', op: 'in', values: [status] });
   };
 
-  if (summary.isPending) {
-    return (
-      <div
-        className="flex h-10 items-center gap-2 px-6 pt-3 text-xs text-secondary"
-        role="status"
-        aria-live="polite"
-      >
-        <Spinner className="h-3.5 w-3.5" />
-        Loading status totals…
-      </div>
-    );
-  }
-  if (!data) {
-    return (
-      <div className="flex h-10 items-center gap-2 px-6 pt-3 text-xs text-secondary" role="alert">
-        <AlertTriangle className="h-3.5 w-3.5 text-warning" aria-hidden />
-        Status totals could not be loaded.
-        <Button size="sm" variant="ghost" onClick={() => void summary.refetch()}>
-          Retry
-        </Button>
-      </div>
-    );
-  }
+  if (summary.isPending) return <StatusChipsLoading />;
+  if (!data) return <StatusChipsError onRetry={() => void summary.refetch()} />;
+  // Nothing at zero (docs/design/UI-NOISE.md rule 2).
+  const chips = statusChips(statuses, data.byStatus, activeValues);
+  if (chips.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-6 pt-3" role="group" aria-label="Filter by status">
       <StatusChip
@@ -113,13 +95,13 @@ export function CountStatusChips({
         active={!current}
         onClick={() => grid.removeFilter('status')}
       />
-      {statuses.map((s) => (
+      {chips.map((chip) => (
         <StatusChip
-          key={s}
-          status={s}
-          value={(data.byStatus[s] ?? 0).toLocaleString()}
-          active={only === s}
-          onClick={() => toggle(s)}
+          key={chip.status}
+          status={chip.status}
+          value={chip.count.toLocaleString()}
+          active={chip.active}
+          onClick={() => toggle(chip.status)}
         />
       ))}
       {data.locked > 0 ? (

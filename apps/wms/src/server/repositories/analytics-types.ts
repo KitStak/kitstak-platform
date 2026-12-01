@@ -125,34 +125,43 @@ export type LaborPage = (typeof LABOR_PAGES)[number];
 export type OperationalPage = (typeof OPERATIONAL_PAGES)[number];
 
 export const ANALYTICS_TITLES: Readonly<
-  Record<LaborPage | OperationalPage, { title: string }>
+  Record<LaborPage | OperationalPage, { title: string; exportTitle: string }>
 > = {
   'average-task': {
-    title: 'Average Task Analysis',
+    title: 'Average task analysis',
+    exportTitle: 'Average Task Analysis',
   },
   'associate-task': {
-    title: 'Associate Task Analysis',
+    title: 'Associate task analysis',
+    exportTitle: 'Associate Task Analysis',
   },
   'performance-quadrant': {
-    title: 'Performance Quadrant Analysis',
+    title: 'Performance quadrant analysis',
+    exportTitle: 'Performance Quadrant Analysis',
   },
   associate: {
-    title: 'Associate Analysis',
+    title: 'Associate analysis',
+    exportTitle: 'Associate Analysis',
   },
   'receiving-performance': {
-    title: 'Receiving Performance Analysis',
+    title: 'Receiving performance analysis',
+    exportTitle: 'Receiving Performance Analysis',
   },
   'inbound-inventory': {
-    title: 'Inbound & Inventory Dashboard',
+    title: 'Inbound & inventory dashboard',
+    exportTitle: 'Inbound & Inventory Dashboard',
   },
   fulfillment: {
-    title: 'Fulfillment Dashboard',
+    title: 'Fulfillment dashboard',
+    exportTitle: 'Fulfillment Dashboard',
   },
   management: {
-    title: 'Management Dashboard',
+    title: 'Management dashboard',
+    exportTitle: 'Management Dashboard',
   },
   productivity: {
-    title: 'Productivity Dashboard',
+    title: 'Productivity dashboard',
+    exportTitle: 'Productivity Dashboard',
   },
 };
 

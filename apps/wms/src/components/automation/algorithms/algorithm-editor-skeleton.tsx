@@ -20,7 +20,7 @@ export function AlgorithmEditorSkeleton({ title }: { readonly title: string }) {
       </div>
       <div className="grid min-h-0 flex-1 gap-4 px-6 pb-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4">
-          <p className="text-sm font-semibold text-foreground">Primary Information</p>
+          <p className="text-sm font-semibold text-foreground">Primary information</p>
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-40" />

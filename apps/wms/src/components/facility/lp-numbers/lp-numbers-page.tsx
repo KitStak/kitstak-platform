@@ -478,28 +478,28 @@ export function LpNumbersPage() {
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newNumber = perms.create ? (
+    <Button variant="primary" onClick={() => setCreate(true)}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New LP number
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="LP Numbers"
+        title="LP numbers"
         helpHref="/locations/help#lp-numbers"
         tabs="lp"
         actions={
-          <>
-            {perms.import_file ? (
-              <Button variant="secondary" onClick={() => router.push('/imports/lp-numbers')}>
-                <Upload className="h-4 w-4" aria-hidden />
-                Import LP number
-              </Button>
-            ) : null}
-            {perms.create ? (
-              <Button variant="primary" onClick={() => setCreate(true)}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create LP number
-              </Button>
-            ) : null}
-          </>
+          perms.import_file ? (
+            <Button variant="secondary" onClick={() => router.push('/imports/lp-numbers')}>
+              <Upload className="h-4 w-4" aria-hidden />
+              Import LP number
+            </Button>
+          ) : null
         }
+        primary={newNumber}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -519,14 +519,7 @@ export function LpNumbersPage() {
             ? 'Clear a filter or search with Starts With.'
             : "Create numbers from an LP type's sequence or import them from Excel."
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => setCreate(true)}>
-              <Plus className="h-4 w-4" />
-              Create LP number
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newNumber}
       />
       <CreateLpNumberDrawer
         open={create}

@@ -25,7 +25,6 @@ export type PageTabGroupKey =
   | 'receiving'
   | 'inventory'
   | 'counts'
-  | 'work-orders'
   | 'products'
   | 'organization'
   | 'lp'
@@ -55,108 +54,101 @@ const CARRIER_ERRORS = '/integrations/carrier-errors';
 
 export const PAGE_TAB_GROUPS: Readonly<Record<PageTabGroupKey, readonly PageTab[]>> = {
   orders: [
-    tab({ label: 'Order Backlog', href: '/orders', permission: P.shipmentOrders, exact: true }),
-    tab({ label: 'Shipped & Canceled Orders', href: '/orders/shipped', permission: P.shipmentOrders }),
-    tab({ label: 'Return Orders', href: '/orders/returns', permission: P.returnOrders }),
+    tab({ label: 'Shipment orders', href: '/orders', permission: P.shipmentOrders, exact: true }),
+    tab({ label: 'Shipped and canceled orders', href: '/orders/shipped', permission: P.shipmentOrders }),
+    tab({ label: 'Return orders', href: '/orders/returns', permission: P.returnOrders }),
   ],
   shipments: [
     tab({
-      label: 'Carrier Shipment Details',
+      label: 'Carrier shipment details',
       href: '/shipments',
       permission: P.carrierShipments,
       exact: true,
     }),
-    tab({ label: 'End Of The Day', href: '/shipments/end-of-day', permission: P.endOfDay }),
+    tab({ label: 'End of the day', href: '/shipments/end-of-day', permission: P.endOfDay }),
   ],
   'shipment-plans': [
-    tab({ label: 'Shipment Plan', href: '/shipment-plans', permission: P.shipmentPlan, exact: true }),
-    tab({ label: 'Shipment Plan Orders', href: '/shipment-plans/orders', permission: P.shipmentPlan }),
-    tab({ label: 'Shipment Plan LPs', href: '/shipment-plans/lps', permission: P.shipmentPlan }),
+    tab({ label: 'Shipment plans', href: '/shipment-plans', permission: P.shipmentPlan, exact: true }),
+    tab({ label: 'Shipment plan orders', href: '/shipment-plans/orders', permission: P.shipmentPlan }),
+    tab({ label: 'Shipment plan LPs', href: '/shipment-plans/lps', permission: P.shipmentPlan }),
   ],
   jobs: [
-    tab({ label: 'Wave Rules', href: '/jobs/wave-rules', permission: P.waveRules }),
-    tab({ label: 'Job Management', href: '/jobs', permission: P.jobs, exact: true }),
-    tab({
-      label: 'Allocation Exceptions',
-      href: '/jobs/allocation-exceptions',
-      permission: P.waveExceptions,
-    }),
-    tab({ label: 'Wave Log Report', href: '/jobs/wave-log', permission: P.waveLog }),
-    tab({ label: 'Shortage Report', href: '/jobs/shortage', permission: P.shortage }),
-    tab({ label: 'Job Types', href: '/settings/job-types', permission: P.jobTypes }),
+    tab({ label: 'Wave rules', href: '/jobs/wave-rules', permission: P.waveRules }),
+    tab({ label: 'Job management', href: '/jobs', permission: P.jobs, exact: true }),
+    // Allocation exceptions, Wave log and Shortage are in the Reports menu: one entry each.
+    tab({ label: 'Job types', href: '/settings/job-types', permission: P.jobTypes }),
   ],
   tasks: [
-    tab({ label: 'Order Operations', href: '/tasks/order-operations', permission: P.taskDetails }),
-    tab({ label: 'Count', href: '/tasks/count', permission: P.taskDetails }),
-    tab({ label: 'Replenishment', href: '/tasks/replenishment', permission: P.taskDetails }),
+    tab({
+      label: 'Order operations task details',
+      href: '/tasks/order-operations',
+      permission: P.taskDetails,
+    }),
+    tab({ label: 'Count task details', href: '/tasks/count', permission: P.taskDetails }),
+    tab({ label: 'Replenishment task details', href: '/tasks/replenishment', permission: P.taskDetails }),
   ],
   receiving: [
-    tab({ label: 'Purchase Order', href: '/receiving', permission: P.purchaseOrders, exact: true }),
+    tab({ label: 'Purchase orders', href: '/receiving', permission: P.purchaseOrders, exact: true }),
     tab({ label: 'Vendors', href: '/receiving/vendors', permission: P.vendors }),
-    tab({ label: 'Receiving History', href: '/receiving/history', permission: P.receivingHistory }),
+    tab({ label: 'Receiving history', href: '/receiving/history', permission: P.receivingHistory }),
     tab({ label: 'Putaway', href: '/receiving/putaway', permission: P.purchaseOrders }),
   ],
   inventory: [
-    tab({ label: 'Total Inventory', href: '/inventory', permission: P.totalInventory, exact: true }),
+    tab({ label: 'Total inventory', href: '/inventory', permission: P.totalInventory, exact: true }),
     tab({
-      label: 'Inventory by Location',
+      label: 'Inventory by location',
       href: '/inventory/by-location',
       permission: P.inventoryByLocation,
     }),
-    tab({ label: 'Available To Promise', href: '/inventory/atp', permission: P.atp }),
-    tab({ label: 'Kit Inventory', href: '/inventory/kits', permission: P.kitInventory }),
+    tab({ label: 'Available to promise (ATP)', href: '/inventory/atp', permission: P.atp }),
+    tab({ label: 'Kit inventory', href: '/inventory/kits', permission: P.kitInventory }),
     tab({
-      label: 'Kit Component Inventory Availability',
+      label: 'Kit component inventory',
       href: '/inventory/kit-components',
       permission: P.kitComponents,
     }),
   ],
   counts: [
-    tab({ label: 'Count Plan', href: '/counts', permission: P.countPlans, exact: true }),
-    tab({ label: 'Location Details', href: '/counts/locations', permission: P.countLocations }),
-    tab({ label: 'SKU Details', href: '/counts/skus', permission: P.countSkus }),
+    tab({ label: 'Count plans', href: '/counts', permission: P.countPlans, exact: true }),
+    tab({ label: 'Count location details', href: '/counts/locations', permission: P.countLocations }),
+    tab({ label: 'Count SKU details', href: '/counts/skus', permission: P.countSkus }),
   ],
-  'work-orders': [tab({ label: 'Work Orders', href: '/work-orders', permission: P.workOrders })],
   products: [
     tab({ label: 'Products', href: '/products', permission: P.products, exact: true }),
-    tab({ label: 'Product Listings', href: '/products/listings', permission: P.productListings }),
+    tab({ label: 'Product listings', href: '/products/listings', permission: P.productListings }),
   ],
   organization: [
-    tab({ label: 'Client', href: '/clients', permission: P.clients }),
-    tab({ label: 'Customer', href: '/organization/customers', permission: P.customers }),
+    tab({ label: 'Clients', href: '/clients', permission: P.clients }),
+    tab({ label: 'Customers', href: '/organization/customers', permission: P.customers }),
     tab({ label: 'Vendors', href: '/organization/vendors', permission: P.vendors }),
     tab({ label: 'Retailers', href: '/organization/retailers', permission: P.retailers }),
   ],
   lp: [
-    tab({ label: 'LP Types', href: '/settings/lp-types', permission: P.lpTypes }),
-    tab({ label: 'LP Numbers', href: '/settings/lp-numbers', permission: P.lpNumbers }),
+    tab({ label: 'LP types', href: '/settings/lp-types', permission: P.lpTypes }),
+    tab({ label: 'LP numbers', href: '/settings/lp-numbers', permission: P.lpNumbers }),
   ],
   billing: [
-    tab({ label: '3PL Billing', href: '/billing', permission: P.billing, exact: true }),
-    tab({ label: 'Billing Report', href: '/billing/reports', permission: P.billingReport }),
-    tab({ label: 'VAS Operations', href: '/billing/vas', permission: P.vas }),
+    tab({ label: '3PL billing', href: '/billing', permission: P.billing, exact: true }),
+    tab({ label: 'Billing report', href: '/billing/reports', permission: P.billingReport }),
+    tab({ label: 'VAS operations', href: '/billing/vas', permission: P.vas }),
   ],
   users: [
     tab({ label: 'Users', href: '/settings/users', permission: P.users }),
     tab({ label: 'Roles', href: '/settings/roles', permission: P.roles }),
   ],
   algorithms: [
-    tab({ label: 'Putaway Algorithm', href: '/automation/algorithms/putaway', permission: P.algorithms }),
+    tab({ label: 'Putaway algorithms', href: '/automation/algorithms/putaway', permission: P.algorithms }),
     tab({
-      label: 'Allocation Algorithm',
+      label: 'Allocation algorithms',
       href: '/automation/algorithms/allocation',
       permission: P.algorithms,
     }),
   ],
   integrations: [
+    tab({ label: 'Channel integrations', href: '/integrations/channels', permission: P.integrationSetup }),
+    tab({ label: 'Carrier integrations', href: '/integrations/carriers', permission: P.integrationSetup }),
     tab({
-      label: 'Plugin Integrations',
-      href: '/integrations/channels',
-      permission: P.integrationSetup,
-      match: ['/integrations/carriers'],
-    }),
-    tab({
-      label: 'Channel Logs',
+      label: 'Channel logs',
       href: '/integrations/logs/methods',
       permission: P.integrationLogs,
       match: ['/integrations/logs'],
@@ -164,18 +156,18 @@ export const PAGE_TAB_GROUPS: Readonly<Record<PageTabGroupKey, readonly PageTab[
   ],
   monitoring: [
     tab({
-      label: 'Channel Health Overview',
+      label: 'Channel health overview',
       href: '/integrations/monitoring',
       permission: P.integrationMonitoring,
       exact: true,
     }),
     tab({
-      label: 'Channel Setup Details',
+      label: 'Channel setup details',
       href: '/integrations/monitoring/setup',
       permission: P.integrationMonitoring,
     }),
     tab({
-      label: 'Items For Review',
+      label: 'Items for review',
       href: '/integrations/monitoring/missing-orders',
       permission: P.integrationMonitoring,
       match: [
@@ -187,47 +179,52 @@ export const PAGE_TAB_GROUPS: Readonly<Record<PageTabGroupKey, readonly PageTab[
   ],
   'carrier-errors': [
     tab({
-      label: 'Label Generation',
+      label: 'Label generation',
       href: `${CARRIER_ERRORS}/label-generation`,
       permission: P.carrierMonitoring,
     }),
-    tab({ label: 'Rate Call', href: `${CARRIER_ERRORS}/rate-call`, permission: P.carrierMonitoring }),
+    tab({ label: 'Rate call', href: `${CARRIER_ERRORS}/rate-call`, permission: P.carrierMonitoring }),
     tab({
-      label: 'Void/Cancel Label',
+      label: 'Void/cancel label',
       href: `${CARRIER_ERRORS}/void-label`,
       permission: P.carrierMonitoring,
     }),
   ],
   serial: [
-    tab({ label: 'Tracking', href: '/reports/serial-numbers', permission: P.serialNumbers, exact: true }),
     tab({
-      label: 'Serial Number Shipment History',
+      label: 'Serial number report',
+      href: '/reports/serial-numbers',
+      permission: P.serialNumbers,
+      exact: true,
+    }),
+    tab({
+      label: 'Serial number shipment history',
       href: '/reports/serial-numbers/shipment-history',
       permission: P.serialNumbers,
     }),
     tab({
-      label: 'Serial Number Receiving History',
+      label: 'Serial number receiving history',
       href: '/reports/serial-numbers/receiving-history',
       permission: P.serialNumbers,
     }),
   ],
   transactions: [
     tab({
-      label: 'Transaction History',
+      label: 'Transaction history',
       href: '/reports/transaction-history',
       permission: P.transactionHistory,
       exact: true,
     }),
     tab({
-      label: 'Serial Number Transaction History',
+      label: 'Serial number transaction history',
       href: '/reports/transaction-history/serial',
       permission: P.serialTransactions,
     }),
   ],
   account: [
-    tab({ label: 'My Profile', href: '/account/profile', permission: P.myProfile }),
-    tab({ label: 'Change Password', href: '/account/password', permission: P.changePassword }),
-    tab({ label: 'Preferences', href: '/account/preferences' }),
+    tab({ label: 'My profile', href: '/account/profile', permission: P.myProfile }),
+    tab({ label: 'Change password', href: '/account/password', permission: P.changePassword }),
+    tab({ label: 'My settings', href: '/account/preferences' }),
   ],
 };
 

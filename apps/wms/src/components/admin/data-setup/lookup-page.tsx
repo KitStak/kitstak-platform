@@ -848,13 +848,9 @@ export function LookupPage({
           filtered ? `No ${def.title.toLowerCase()} match these filters` : `No ${def.title.toLowerCase()} yet`
         }
         emptyDescription={filtered ? 'Clear a filter or search for another name.' : def.description}
+        // A section has its own "Add new"; the page hides its header copy while this one shows.
         emptyAction={
-          canEdit && !filtered ? (
-            <Button variant="primary" onClick={() => edit(null)}>
-              <Plus className="h-4 w-4" />
-              Create new {def.noun.toLowerCase()}
-            </Button>
-          ) : undefined
+          variant === 'section' || !canEdit ? undefined : createButton(`New ${def.noun.toLowerCase()}`)
         }
       />
       <Drawer
@@ -866,7 +862,7 @@ export function LookupPage({
         title={
           drawer.row
             ? `${drawer.readOnly ? '' : 'Edit '}${drawer.readOnly ? drawer.row.name : def.noun.toLowerCase()}`
-            : `Create new ${def.noun.toLowerCase()}`
+            : `New ${def.noun.toLowerCase()}`
         }
         description={drawer.readOnly ? `${def.noun} details` : def.description}
       >
@@ -986,27 +982,23 @@ export function LookupPage({
         crumbLabel={def.title}
         actions={
           def.type === 'location_zone' ? (
-            <>
-              {ZONE_PUTAWAY_SETTINGS_ENFORCED ? (
-                <Button variant="secondary" onClick={() => setMatchGroups(true)}>
+            ZONE_PUTAWAY_SETTINGS_ENFORCED ? (
+              <Button variant="secondary" onClick={() => setMatchGroups(true)}>
+                <Link2 className="h-4 w-4" aria-hidden />
+                Match with product groups
+              </Button>
+            ) : (
+              <DisabledReason reason="Coming soon: put-away doesn't suggest zones by product group yet. Matches saved earlier are kept and shown in the Product groups column.">
+                <Button variant="secondary" disabled>
                   <Link2 className="h-4 w-4" aria-hidden />
-                  Match With Product Groups
+                  Match with product groups
+                  <ComingSoonBadge />
                 </Button>
-              ) : (
-                <DisabledReason reason="Coming soon: put-away doesn't suggest zones by product group yet. Matches saved earlier are kept and shown in the Product groups column.">
-                  <Button variant="secondary" disabled>
-                    <Link2 className="h-4 w-4" aria-hidden />
-                    Match With Product Groups
-                    <ComingSoonBadge />
-                  </Button>
-                </DisabledReason>
-              )}
-              {createButton(`Create new ${def.noun.toLowerCase()}`)}
-            </>
-          ) : (
-            createButton(`Create new ${def.noun.toLowerCase()}`)
-          )
+              </DisabledReason>
+            )
+          ) : null
         }
+        primary={createButton(`New ${def.noun.toLowerCase()}`)}
       />
       {body}
     </DataSetupShell>

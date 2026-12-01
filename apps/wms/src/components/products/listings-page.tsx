@@ -52,7 +52,6 @@ import { LISTING_READ_PERMISSIONS } from '@/lib/grid-defs/products/permissions';
 import type { ListingQuickProductInput } from '@/lib/grid-defs/products/listing-quick-product';
 import {
   bulkToast,
-  CATALOG_CRUMBS,
   CatalogViewGate,
   SlowGridNotice,
   errorMessage,
@@ -657,8 +656,9 @@ function ListingsGrid() {
   ];
 
   const none = selected.length === 0 && g.selectedIds.length === 0 ? 'Select at least one listing' : null;
+  // Bulk actions: drawn once rows are selected.
   const trailing = (
-    <div className="flex items-center gap-2">
+    <div className={none ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
       {can.tag ? (
         <TagPopover
           entityType="listing"
@@ -710,8 +710,7 @@ function ListingsGrid() {
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
       <PageHeader
-        title="Product Listings"
-        breadcrumbs={[...CATALOG_CRUMBS, { label: 'Product Listings' }]}
+        title="Product listings"
         tabs="products"
         actions={
           <DropdownMenu>

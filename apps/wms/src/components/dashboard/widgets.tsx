@@ -22,10 +22,15 @@ import type {
   ShiftInfo,
   SnapshotGap,
 } from '@/server/repositories/dashboard-live';
+import { statusLabel } from '@/lib/status-colors';
+import { hasProgress, isWorthRanking, nonZeroColumns } from './dashboard-cards';
 import { Panel, ROW_LINK, fmt, pctOf } from './panel';
 
 export { Panel, PanelFreshnessContext, freshnessLabel, type PanelFreshness } from './panel';
-export { UnfulfilledCard, donutArcs, type DonutArc } from './unfulfilled-card';
+export { UnfulfilledCard } from './unfulfilled-card';
+
+/** Where an empty card sends you. */
+const OPEN_ORDERS_EMPTY_ACTION: DashAction = { label: 'Shipment orders', href: '/orders' };
 
 /** Inline number links inside a progress row. */
 const PART_LINK =
@@ -87,7 +92,8 @@ function ShiftClock({ shift }: { readonly shift: ShiftInfo }) {
   return (
     <div className="border-b border-border pb-3" data-testid="shift-clock">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-semibold text-secondary">Day shift · {w.dateLabel}</span>
+        {/* The day and its time zone are in the page header; the clock does not repeat them. */}
+        <span className="truncate text-xs font-semibold text-secondary">Day shift · {shift.warehouseLabel}</span>
         <span className="text-sm font-semibold tabular-nums text-foreground">
           {w.phase === 'during' ? (
             <>
@@ -105,9 +111,6 @@ function ShiftClock({ shift }: { readonly shift: ShiftInfo }) {
           <Sun className="h-3 w-3" aria-hidden />
           {shift.start}
         </span>
-        <span className="truncate px-2">
-          {shift.warehouseLabel} · {shift.timeZone.replace('_', ' ')}
-        </span>
         <span className="inline-flex items-center gap-1">
           {shift.end}
           <Moon className="h-3 w-3" aria-hidden />
@@ -117,102 +120,10 @@ function ShiftClock({ shift }: { readonly shift: ShiftInfo }) {
   );
 }
 
-/** Label, headline percent and the meter shared by every progress row. */
-function ProgressHead({ label, verb, pct }: { readonly label: string; readonly verb: string; readonly pct: number }) {
-  return (
-    <>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium text-foreground">{label}</span>
-        <span className="text-xs text-secondary">
-          <span className="text-base font-semibold tabular-nums text-foreground">{pct}%</span> {verb.toLowerCase()}
-        </span>
-      </div>
-      <Meter className="mt-1" value={pct / 100} label={`${label}: ${pct}% ${verb.toLowerCase()}`} />
-    </>
-  );
-}
-
-/** Tasks: no single grid filter can express "open OR completed today", so each half links to exactly its count. */
-function SplitProgressRow({
-  label,
-  verb,
-  p,
-}: {
-  readonly label: string;
-  readonly verb: string;
-  readonly p: Progress & { doneHref: string; openHref: string };
-}) {
-  const pct = pctOf(p.done, p.total);
-  const open = Math.max(p.total - p.done, 0);
-  return (
-    <div className="py-1.5" data-testid="progress-tasks">
-      <ProgressHead label={label} verb={verb} pct={pct} />
-      <div className="mt-1 flex items-center justify-between gap-2 text-2xs tabular-nums text-faint">
-        <span>
-          <Link href={p.doneHref} className={PART_LINK} title="Open the tasks completed today" data-testid="progress-tasks-done">
-            <span className="font-semibold text-foreground">{fmt(p.done)}</span> completed today
-          </Link>
-          <span aria-hidden> · </span>
-          <Link href={p.openHref} className={PART_LINK} title="Open the pending and started tasks" data-testid="progress-tasks-open">
-            <span className="font-semibold text-foreground">{fmt(open)}</span> open
-          </Link>
-        </span>
-        <span>of {fmt(p.total)}</span>
-      </div>
-    </div>
-  );
-}
-
-/** Meter + one exact drilldown per part: every linked number equals the Total of the grid it opens. */
-function PartsProgressRow({
-  label,
-  verb,
-  p,
-  hint,
-  testId,
-}: {
-  readonly label: string;
-  readonly verb: string;
-  readonly p: Progress & { parts: NonNullable<Progress['parts']> };
-  readonly hint?: string;
-  readonly testId?: string;
-}) {
-  const pct = pctOf(p.done, p.total);
-  return (
-    <div className="py-1.5" data-testid={testId} title={hint}>
-      <ProgressHead label={label} verb={verb} pct={pct} />
-      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-2xs tabular-nums text-faint">
-        <span className="flex flex-wrap items-baseline gap-x-1">
-          {p.parts.map((part, i) => (
-            <React.Fragment key={part.label}>
-              {i > 0 ? <span aria-hidden>·</span> : null}
-              {part.href ? (
-                <Link
-                  href={part.href}
-                  className={PART_LINK}
-                  title={part.title}
-                  data-testid={testId ? `${testId}-part` : undefined}
-                  data-count={part.count}
-                >
-                  <span className="font-semibold text-foreground">{fmt(part.count)}</span> {part.label}
-                </Link>
-              ) : (
-                <span title={part.title} data-testid={testId ? `${testId}-part` : undefined} data-count={part.count}>
-                  <span className="font-semibold text-secondary">{fmt(part.count)}</span> {part.label}
-                </span>
-              )}
-            </React.Fragment>
-          ))}
-        </span>
-        <span>
-          {fmt(p.done)} of {fmt(p.total)}
-          {p.unit ? ` ${p.unit}` : ''}
-        </span>
-      </div>
-    </div>
-  );
-}
-
+/**
+ * One progress row: the label, the meter and the parts that hold something. Each number is written
+ * once, and every linked number equals the Total of the grid it opens; the share is the meter.
+ */
 function ProgressRow({
   label,
   verb,
@@ -226,24 +137,74 @@ function ProgressRow({
   readonly hint?: string;
   readonly testId?: string;
 }) {
-  if (p.parts?.length)
-    return <PartsProgressRow label={label} verb={verb} p={{ ...p, parts: p.parts }} hint={hint} testId={testId} />;
-  if (p.doneHref && p.openHref)
-    return <SplitProgressRow label={label} verb={verb} p={{ ...p, doneHref: p.doneHref, openHref: p.openHref }} />;
   const pct = pctOf(p.done, p.total);
+  const allParts = p.parts ?? [];
+  const parts = allParts.filter((part) => part.count > 0);
   return (
-    <Link href={p.href} title={hint} className={cn('-mx-1 block px-1 py-1.5', ROW_LINK)} data-testid={testId}>
-      <ProgressHead label={label} verb={verb} pct={pct} />
-      <div className="mt-1 text-2xs tabular-nums text-faint">
-        <span className="font-semibold text-foreground">{fmt(p.done)}</span> of {fmt(p.total)}
+    <div className="py-1.5" data-testid={testId} title={hint}>
+      <div className="text-sm font-medium text-foreground">
+        {allParts.length > 0 ? (
+          label
+        ) : (
+          <Link href={p.href} className={PART_LINK}>
+            {label}
+          </Link>
+        )}
       </div>
-    </Link>
+      <Meter className="mt-1" value={pct / 100} label={`${label}: ${pct}% ${verb}`} />
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-1 gap-y-0.5 text-2xs tabular-nums text-faint">
+        {allParts.length === 0 ? (
+          <span>
+            <span className="font-semibold text-foreground">{fmt(p.done)}</span> of {fmt(p.total)}
+          </span>
+        ) : null}
+        {parts.map((part, i) => (
+          <React.Fragment key={part.label}>
+            {i > 0 ? <span aria-hidden>·</span> : null}
+            {part.href ? (
+              <Link
+                href={part.href}
+                className={PART_LINK}
+                title={part.title}
+                data-testid={testId ? `${testId}-part` : undefined}
+                data-count={part.count}
+              >
+                <span className="font-semibold text-foreground">{fmt(part.count)}</span> {part.label}
+              </Link>
+            ) : (
+              <span title={part.title} data-testid={testId ? `${testId}-part` : undefined} data-count={part.count}>
+                <span className="font-semibold text-secondary">{fmt(part.count)}</span> {part.label}
+              </span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
   );
 }
 
+const PROGRESS_ROWS = [
+  { key: 'tasks', label: 'Tasks', verb: 'completed', testId: 'progress-tasks', hint: undefined },
+  {
+    key: 'lines',
+    label: 'Order lines',
+    verb: 'packed',
+    testId: 'progress-lines',
+    hint: 'Lines of the open orders plus the orders shipped today, split into packed, picked but not packed, and not picked yet.',
+  },
+  {
+    key: 'ordersToday',
+    label: 'Orders due today',
+    verb: 'packed or shipped',
+    testId: 'progress-due',
+    hint: 'Orders due to ship today or earlier that are still open, plus the orders already shipped today. Each number opens exactly those orders.',
+  },
+] as const;
+
 export function ProgressTodayCard({ data }: { readonly data: LiveDashboard }) {
+  const rows = PROGRESS_ROWS.filter((row) => hasProgress(data.progress[row.key]));
   return (
-    <Panel title="Progress for today" description="Work created today and earlier that is still in play">
+    <Panel title="Progress for today">
       {data.shift ? (
         <ShiftClock shift={data.shift} />
       ) : (data.shifts?.length ?? 0) > 0 ? (
@@ -256,23 +217,15 @@ export function ProgressTodayCard({ data }: { readonly data: LiveDashboard }) {
           </Link>
         </p>
       )}
-      <div className="mt-2 space-y-0.5">
-        <ProgressRow label="Tasks" verb="Completed" p={data.progress.tasks} testId="progress-tasks" />
-        <ProgressRow
-          label="Order lines"
-          verb="Packed"
-          p={data.progress.lines}
-          testId="progress-lines"
-          hint="Lines of the backlog orders plus the orders shipped today, split into packed, picked but not packed, and not picked yet."
-        />
-        <ProgressRow
-          label="Orders due today"
-          verb="Packed or shipped"
-          p={data.progress.ordersToday}
-          testId="progress-due"
-          hint="Orders due to ship today or earlier that are still open, plus the orders already shipped today. The three parts add up to the total, and each number opens exactly those orders."
-        />
-      </div>
+      {rows.length === 0 ? (
+        <EmptyNote action={OPEN_ORDERS_EMPTY_ACTION}>No tasks or orders to work on today.</EmptyNote>
+      ) : (
+        <div className="mt-2 space-y-0.5">
+          {rows.map(({ key, ...row }) => (
+            <ProgressRow key={key} {...row} p={data.progress[key]} />
+          ))}
+        </div>
+      )}
     </Panel>
   );
 }
@@ -281,14 +234,14 @@ export function ProgressTodayCard({ data }: { readonly data: LiveDashboard }) {
 
 /** Server labels are grid terms ("Already Shipped Today"); the card shows them in sentence case. */
 const BREAKDOWN_LABELS: Readonly<Record<string, string>> = {
-  'Cancelled Today': 'Cancelled today',
+  'Cancelled Today': 'Canceled today',
   'Already Shipped Today': 'Already shipped today',
   'Orders to be Shipped Today': 'To ship today',
   'Orders to be Shipped Tomorrow': 'To ship tomorrow',
 };
 
 function BreakdownItem({ m }: { readonly m: Metric }) {
-  const label = BREAKDOWN_LABELS[m.label] ?? m.label;
+  const label = BREAKDOWN_LABELS[m.label] ?? statusLabel(m.label);
   return (
     <li>
       <Link
@@ -298,10 +251,7 @@ function BreakdownItem({ m }: { readonly m: Metric }) {
       >
         <span className="text-sm text-secondary group-hover:text-foreground">{label}</span>
         <span
-          className={cn(
-            'text-md font-semibold tabular-nums group-hover:underline',
-            m.count === 0 ? 'text-faint' : 'text-foreground',
-          )}
+          className="text-md font-semibold tabular-nums text-foreground group-hover:underline"
         >
           {fmt(m.count)}
         </span>
@@ -311,32 +261,13 @@ function BreakdownItem({ m }: { readonly m: Metric }) {
 }
 
 export function StatusBreakdownCard({ data }: { readonly data: LiveDashboard }) {
+  const columns = nonZeroColumns(data.breakdown);
   return (
-    <Panel
-      title="Order breakdown by status"
-      description="Every value opens the matching orders"
-      footer={
-        data.backlogTotal ? (
-          <p className="flex flex-wrap items-baseline justify-between gap-2" data-testid="breakdown-total">
-            <span>
-              The backlog statuses add up to the backlog total, the same orders the Channels, Clients and Order by
-              country cards rank.
-            </span>
-            <Link
-              href={data.backlogTotal.href}
-              className="shrink-0 font-medium text-secondary hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              Backlog orders{' '}
-              <span className="font-semibold tabular-nums text-foreground">{fmt(data.backlogTotal.count)}</span>
-            </Link>
-          </p>
-        ) : undefined
-      }
-    >
-      {/* Wide screens: Logiwa's 4 grouped columns. Narrower: one continuous list in 1-2 columns, so groups of different length leave no holes. */}
-      <div className="hidden gap-x-6 gap-y-2 xl:grid xl:grid-cols-4" data-testid="breakdown-columns">
-        {data.breakdown.map((col, i) => (
-          <ul key={i} className={cn('space-y-0.5', i > 0 && 'border-l border-border pl-6')}>
+    <Panel title="Order breakdown by status">
+      {/* Wide screens: Logiwa's grouped columns. Narrower: one continuous list in 1-2 columns, so groups of different length leave no holes. */}
+      <div className="hidden auto-cols-fr grid-flow-col gap-x-6 gap-y-2 xl:grid" data-testid="breakdown-columns">
+        {columns.map((col, i) => (
+          <ul key={col[0]?.label ?? i} className={cn('space-y-0.5', i > 0 && 'border-l border-border pl-6')}>
             {col.map((m) => (
               <BreakdownItem key={m.label} m={m} />
             ))}
@@ -344,7 +275,7 @@ export function StatusBreakdownCard({ data }: { readonly data: LiveDashboard }) 
         ))}
       </div>
       <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2 xl:hidden" data-testid="breakdown-list">
-        {data.breakdown.flat().map((m) => (
+        {columns.flat().map((m) => (
           <BreakdownItem key={m.label} m={m} />
         ))}
       </ul>
@@ -370,9 +301,6 @@ export interface RankMode {
   readonly emptyAction?: DashAction;
 }
 
-/** Where a backlog rank card sends you when the selection has no backlog orders. */
-const BACKLOG_EMPTY_ACTION: DashAction = { label: 'All orders', href: '/orders' };
-
 export function RankCard({
   title,
   description,
@@ -384,28 +312,30 @@ export function RankCard({
   readonly rows: readonly RankRow[];
   readonly modes?: readonly RankMode[];
 }) {
-  const [modeKey, setModeKey] = React.useState(modes?.[0]?.key ?? '');
-  const mode = modes?.find((m) => m.key === modeKey);
+  const [modeKey, setModeKey] = React.useState('');
+  // A mode with one row (always 100%) compares nothing, so it is not offered.
+  const usable = modes?.filter((m) => isWorthRanking(m.rows)) ?? [];
+  const mode = usable.find((m) => m.key === modeKey) ?? usable[0];
   const shown = mode?.rows ?? rows;
   const numbers = rankNumbers(shown);
   const ranked = shown.filter((r) => !r.muted);
   const muted = shown.filter((r) => r.muted);
   return (
     <Panel title={title} description={mode?.description ?? description}>
-      {modes && modes.length > 1 ? (
+      {mode && usable.length > 1 ? (
         <div className="mb-2">
           <SegmentedControl<string>
             size="sm"
             ariaLabel={`${title}: rank by`}
-            value={modeKey}
+            value={mode.key}
             onChange={setModeKey}
-            options={modes.map((m) => ({ value: m.key, label: m.label }))}
+            options={usable.map((m) => ({ value: m.key, label: m.label }))}
           />
         </div>
       ) : null}
       {shown.length === 0 ? (
-        <EmptyNote action={mode?.emptyAction ?? BACKLOG_EMPTY_ACTION}>
-          {mode?.empty ?? 'No backlog orders in this selection.'}
+        <EmptyNote action={mode?.emptyAction ?? OPEN_ORDERS_EMPTY_ACTION}>
+          {mode?.empty ?? 'No open orders in this selection.'}
         </EmptyNote>
       ) : (
         <>

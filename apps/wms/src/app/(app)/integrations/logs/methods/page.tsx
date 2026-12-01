@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { ChannelMethodsPage } from '@/components/integrations/logs/logs-pages';
 
-export const metadata: Metadata = { title: 'Channel Methods' };
+export const metadata: Metadata = { title: 'Channel methods' };
 
 export default function Page() {
   return (

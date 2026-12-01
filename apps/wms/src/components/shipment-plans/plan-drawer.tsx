@@ -251,7 +251,7 @@ export function PlanDrawer({ open, onOpenChange, editId, onSaved }: PlanDrawerPr
       width={60}
       // The wizard footer is sticky inside the body: no bottom padding under it, so nothing scrolls below the bar.
       bodyClassName="pb-0 [&_.sticky]:pb-4"
-      title={editId ? `Edit shipment plan ${d?.code ?? ''}`.trim() : 'Create shipment plan'}
+      title={editId ? `Edit shipment plan ${d?.code ?? ''}`.trim() : 'New shipment plan'}
       description={
         editId
           ? 'Every tab is editable; Save applies all of them.'

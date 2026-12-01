@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { MissingLogReport } from '@/components/reports/report-pages';
 
-export const metadata: Metadata = { title: 'Missing Log' };
+export const metadata: Metadata = { title: 'Missing log' };
 
 /** The grid reads its state from the URL (useSearchParams), so it renders inside Suspense. */
 export default function Page() {

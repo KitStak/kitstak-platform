@@ -8,7 +8,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Box, Boxes, Layers, PackageSearch } from 'lucide-react';
-import { KvList, type KvItem } from '@/components/shared/kv-list';
+import { KvList } from '@/components/shared/kv-list';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Barcode } from '@/components/ui/barcode';
@@ -31,6 +31,7 @@ import {
 } from '@/lib/grid-defs/products/kit-buildability';
 import { ProductThumb, type ProductDetailData } from './catalog-shared';
 import { PackHierarchy, PackTypesEditor, hierarchyFromView } from './product-pack-types-editor';
+import { nonZero, setItems } from './product-set-values';
 
 type D = ProductDetailData;
 
@@ -142,18 +143,8 @@ export function OverviewTab({ data }: { readonly data: D }) {
   const customs = (p.customs ?? {}) as Record<string, unknown>;
   const hazmat = (p.hazmat ?? {}) as Record<string, unknown>;
   const isPackaging = p.productCategory === 'Packaging Material';
-  const general: KvItem[] = [
-    { key: 'client', label: 'Client', value: `${p.clientName} (${p.clientCode})` },
-    {
-      key: 'category',
-      label: 'Category',
-      value:
-        p.productCategory === 'Kit'
-          ? `Kit · ${p.kitType ?? ''}`
-          : p.productCategory === 'Packaging Material'
-            ? 'Packaging material'
-            : 'Product',
-    },
+  // The client and the category are in the page header.
+  const general = setItems([
     { key: 'type', label: 'Product type', value: p.productType },
     { key: 'group', label: 'Product group', value: p.productGroup },
     { key: 'uom', label: 'UOM pack type', value: p.uom },
@@ -164,29 +155,44 @@ export function OverviewTab({ data }: { readonly data: D }) {
             {
               key: 'pack-weight',
               label: `Weight (${primary.packType})`,
-              value: `${n(primary.weight)} ${primary.weightUnit.toLowerCase()}`,
+              value: nonZero(primary.weight, (w) => `${n(w)} ${primary.weightUnit.toLowerCase()}`),
             },
             {
               key: 'pack-dims',
               label: `Dimensions (${primary.packType})`,
-              value: `${n(primary.length)} × ${n(primary.width)} × ${n(primary.height)} ${primary.dimensionUnit.toLowerCase()}`,
+              value:
+                primary.length || primary.width || primary.height
+                  ? `${n(primary.length)} × ${n(primary.width)} × ${n(primary.height)} ${primary.dimensionUnit.toLowerCase()}`
+                  : null,
             },
           ]
         : [];
     })(),
     { key: 'fnsku', label: 'FNSKU', value: p.fnsku },
-    { key: 'purchase', label: 'Purchase price', value: fmt.money(p.purchasePrice, p.currency, 'summary') },
+    {
+      key: 'purchase',
+      label: 'Purchase price',
+      value: nonZero(p.purchasePrice, (v) => fmt.money(v, p.currency, 'summary')),
+    },
     ...(isPackaging
       ? []
       : [
-          { key: 'sales', label: 'Sales price', value: fmt.money(p.price, p.currency, 'summary') },
-          { key: 'tax', label: 'Tax rate', value: `${p.taxRate}%` },
+          {
+            key: 'sales',
+            label: 'Sales price',
+            value: nonZero(p.price, (v) => fmt.money(v, p.currency, 'summary')),
+          },
+          { key: 'tax', label: 'Tax rate', value: nonZero(p.taxRate, (v) => `${v}%`) },
         ]),
-    { key: 'safety', label: 'Minimum safety stock', value: fmt.quantity(p.minSafetyStock) },
+    {
+      key: 'safety',
+      label: 'Minimum safety stock',
+      value: nonZero(p.minSafetyStock, (v) => fmt.quantity(v)),
+    },
     { key: 'created', label: 'Created', value: fmt.dateTime(p.createdAt) },
     { key: 'updated', label: 'Last updated', value: fmt.dateTime(p.updatedAt) },
     { key: 'desc', label: 'Description', value: p.description, full: true },
-  ];
+  ]);
   const flags: readonly (readonly [string, boolean])[] = [
     ['Fragile', p.isFragile],
     ['Oversized', p.isOversized],
@@ -199,10 +205,10 @@ export function OverviewTab({ data }: { readonly data: D }) {
     ['Digital', p.isDigital],
     ['Hazardous', p.isHazmat],
   ];
-  const tracking: KvItem[] =
+  const tracking =
     p.productCategory === 'Kit'
       ? []
-      : [
+      : setItems([
           {
             key: 'lot',
             label: 'Lot/batch tracking',
@@ -230,81 +236,78 @@ export function OverviewTab({ data }: { readonly data: D }) {
               ? `${p.serialMethod ?? 'On'}${p.trackSecondarySerial ? ' · secondary' : ''}`
               : 'Off',
           },
-        ];
+        ]);
+  const traits = flags.filter(([, on]) => on).map(([label]) => label);
+  const hasHandling = traits.length > 0 || Boolean(p.packingInstructions) || Boolean(p.returnInstructions);
+  const customsItems = setItems([
+    { key: 'hs', label: 'HS tariff code', value: (customs.hsCode as string) || null },
+    {
+      key: 'origin',
+      label: 'Origin',
+      value: customs.originCountry
+        ? countryName(normalizeCountryCode(customs.originCountry)) || String(customs.originCountry)
+        : null,
+    },
+    {
+      key: 'declared',
+      label: 'Declared value',
+      value: customs.declaredValue ? fmt.money(Number(customs.declaredValue), p.currency, 'summary') : null,
+    },
+    ...(p.isHazmat
+      ? [
+          { key: 'hzType', label: 'Hazmat type', value: (hazmat.type as string) ?? 'Hazardous' },
+          { key: 'hzId', label: 'Hazmat ID', value: (hazmat.hazmatId as string) || null },
+          {
+            key: 'psn',
+            label: 'Proper shipping name',
+            value: (hazmat.properShippingName as string) || null,
+            full: true,
+          },
+        ]
+      : []),
+  ]);
+  const hasSide = hasHandling || customsItems.length > 0;
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-      <Section title="General" className="xl:col-span-2">
+      <Section title="General" className={hasSide ? 'xl:col-span-2' : 'xl:col-span-3'}>
         <KvList items={general} columns={3} />
       </Section>
-      <Section title="Handling">
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-          {flags.map(([label, on]) => (
-            <li key={label} className="flex items-center justify-between gap-2">
-              <span className="text-secondary">{label}</span>
-              {yes(on)}
-            </li>
-          ))}
-        </ul>
-        {p.packingInstructions || p.returnInstructions ? (
-          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3 text-xs">
-            {p.packingInstructions ? (
-              <p>
-                <span className="font-semibold text-foreground">Packing: </span>
-                {p.packingInstructions}
-              </p>
-            ) : null}
-            {p.returnInstructions ? (
-              <p>
-                <span className="font-semibold text-foreground">Returns: </span>
-                {p.returnInstructions}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </Section>
+      {hasHandling ? (
+        <Section title="Handling">
+          {traits.length > 0 ? <p className="text-sm text-foreground">{traits.join(', ')}</p> : null}
+          {p.packingInstructions || p.returnInstructions ? (
+            <div
+              className={cn(
+                'flex flex-col gap-2 text-xs',
+                traits.length > 0 && 'mt-4 border-t border-border pt-3',
+              )}
+            >
+              {p.packingInstructions ? (
+                <p>
+                  <span className="font-semibold text-foreground">Packing: </span>
+                  {p.packingInstructions}
+                </p>
+              ) : null}
+              {p.returnInstructions ? (
+                <p>
+                  <span className="font-semibold text-foreground">Returns: </span>
+                  {p.returnInstructions}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
       {tracking.length ? (
         <Section title="Tracking" className="xl:col-span-2">
           <KvList items={tracking} columns={3} />
         </Section>
       ) : null}
-      <Section title="Customs and hazmat">
-        <KvList
-          columns={2}
-          items={[
-            { key: 'hs', label: 'HS tariff code', value: (customs.hsCode as string) || null },
-            {
-              key: 'origin',
-              label: 'Origin',
-              value: customs.originCountry
-                ? countryName(normalizeCountryCode(customs.originCountry)) || String(customs.originCountry)
-                : null,
-            },
-            {
-              key: 'declared',
-              label: 'Declared value',
-              value: customs.declaredValue
-                ? fmt.money(Number(customs.declaredValue), p.currency, 'summary')
-                : null,
-            },
-            {
-              key: 'hzType',
-              label: 'Hazmat type',
-              value: p.isHazmat ? ((hazmat.type as string) ?? 'Hazardous') : 'Not hazardous',
-            },
-            ...(p.isHazmat
-              ? [
-                  { key: 'hzId', label: 'Hazmat ID', value: (hazmat.hazmatId as string) || null },
-                  {
-                    key: 'psn',
-                    label: 'Proper shipping name',
-                    value: (hazmat.properShippingName as string) || null,
-                    full: true,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </Section>
+      {customsItems.length > 0 ? (
+        <Section title="Customs and hazmat">
+          <KvList columns={2} items={customsItems} />
+        </Section>
+      ) : null}
     </div>
   );
 }
@@ -510,7 +513,7 @@ export function InventoryTab({ data }: { readonly data: D }) {
             href={`/inventory/by-location?q=${encodeURIComponent(data.product.sku)}&qm=eq`}
             className="text-xs font-semibold text-primary hover:underline"
           >
-            Open in Inventory by location
+            Open in inventory by location
           </Link>
         }
       >
@@ -660,7 +663,7 @@ export function ListingsTab({ data }: { readonly data: D }) {
         getKey={(r) => r.id}
         empty={{
           title: 'No linked listings',
-          description: 'Link a store listing to this SKU from Product Listings.',
+          description: 'Link a store listing to this SKU from Product listings.',
         }}
         columns={[
           {
@@ -757,10 +760,9 @@ function KitLimitMessage({
     const { component, shortForNext } = summary;
     return (
       <p className={className}>
-        Limited by <ComponentLink component={component} />:{' '}
-        {fmt.quantity(Math.max(0, component.available))} available, {fmt.quantity(component.quantity)} needed
-        per kit. {fmt.quantity(shortForNext)} more {shortForNext === 1 ? 'unit builds' : 'units build'} one
-        more kit.
+        Limited by <ComponentLink component={component} />: {fmt.quantity(Math.max(0, component.available))}{' '}
+        available, {fmt.quantity(component.quantity)} needed per kit. {fmt.quantity(shortForNext)} more{' '}
+        {shortForNext === 1 ? 'unit builds' : 'units build'} one more kit.
       </p>
     );
   }
@@ -840,29 +842,31 @@ export function KitTab({ data }: { readonly data: D }) {
           />
         </Section>
       ) : null}
-      <Section title="Used in kits">
-        <MiniTable
-          rows={data.usedInKits}
-          getKey={(r) => r.id}
-          empty={{
-            title: 'Not used in any kit',
-            description: 'Kits that list this product as a component appear here.',
-          }}
-          columns={[
-            {
-              key: 'sku',
-              label: 'Kit SKU',
-              render: (r) => (
-                <Link href={`/products/${r.id}`} className="font-semibold text-primary hover:underline">
-                  {r.sku}
-                </Link>
-              ),
-            },
-            { key: 'name', label: 'Name', render: (r) => r.name },
-            { key: 'qty', label: 'Qty per kit', align: 'right', render: (r) => r.quantity },
-          ]}
-        />
-      </Section>
+      {isKit && data.usedInKits.length === 0 ? null : (
+        <Section title="Used in kits">
+          <MiniTable
+            rows={data.usedInKits}
+            getKey={(r) => r.id}
+            empty={{
+              title: 'Not used in any kit',
+              description: 'Kits that list this product as a component appear here.',
+            }}
+            columns={[
+              {
+                key: 'sku',
+                label: 'Kit SKU',
+                render: (r) => (
+                  <Link href={`/products/${r.id}`} className="font-semibold text-primary hover:underline">
+                    {r.sku}
+                  </Link>
+                ),
+              },
+              { key: 'name', label: 'Name', render: (r) => r.name },
+              { key: 'qty', label: 'Qty per kit', align: 'right', render: (r) => r.quantity },
+            ]}
+          />
+        </Section>
+      )}
     </div>
   );
 }
@@ -882,7 +886,7 @@ export function PlanningTab({ data, onEdit }: { readonly data: D; readonly onEdi
             description:
               'Set min/max levels so KitStaks can flag low pick-face stock and create replenishment moves.',
             action: onEdit ? (
-              <Button variant="primary" size="sm" onClick={onEdit}>
+              <Button variant="secondary" size="sm" onClick={onEdit}>
                 Set replenishment levels
               </Button>
             ) : undefined,
@@ -956,8 +960,8 @@ export function TransactionsTab({
             'Stock movements for this product show up here once it is received, adjusted, moved or shipped.',
           action: (
             <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/receiving/new" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
-                Create receipt
+              <Link href="/receiving/new" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+                New receipt
               </Link>
               {canAddStock ? (
                 <Link

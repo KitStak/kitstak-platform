@@ -169,7 +169,7 @@ export function OrderTagPopover({
               <p className="text-xs text-faint">Create a tag to group and filter orders.</p>
               <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
                 <Plus className="h-3.5 w-3.5" aria-hidden />
-                Create Tag
+                Create tag
               </Button>
             </div>
           ) : (
@@ -241,7 +241,7 @@ export function OrderTagPopover({
               <div className="flex items-center justify-between border-t border-border pt-2">
                 <Button variant="ghost" size="sm" onClick={() => setCreateOpen(true)}>
                   <Plus className="h-3.5 w-3.5" aria-hidden />
-                  Create Tag
+                  Create tag
                 </Button>
                 <DisabledReason reason={applyReason}>
                   <Button

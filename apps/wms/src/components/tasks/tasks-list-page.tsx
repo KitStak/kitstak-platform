@@ -6,9 +6,9 @@
  * the count plan) and replenishment (50, Cancel Task). Default chip: Job status in Pending, Started.
  */
 import * as React from 'react';
-import { Info, Sparkles, Workflow } from 'lucide-react';
+import { Sparkles, Workflow } from 'lucide-react';
 import { LinkCell } from '@/components/grid/cells';
-import { EmptyState } from '@/components/ui/empty-state';
+import { ActionCards } from '@/components/ui/empty-state';
 import {
   COUNT_TASK_COLUMNS,
   ORDER_TASK_COLUMNS,
@@ -16,6 +16,7 @@ import {
   exportColumns,
   type JobsColumnDef,
 } from '@/lib/grid-defs/jobs/columns';
+import { TASKS_EXPORT_TITLE } from '@/lib/grid-defs/jobs/export-titles';
 import { TASK_DEFAULT_FILTER, TASK_GRIDS, type TaskKind } from '@/lib/grid-defs/jobs/tasks';
 import { buildColumns, Dash, ShortPill, type CellRenderer } from '@/components/jobs/grid-columns';
 import type { GridRow } from '@/components/jobs/jobs-client';
@@ -129,11 +130,30 @@ const CELLS: Readonly<Record<string, CellRenderer<TaskRow>>> = {
 };
 
 const COPY: Readonly<
-  Record<TaskKind, { readonly cols: readonly JobsColumnDef[]; readonly noun: string; readonly empty: string }>
+  Record<
+    TaskKind,
+    {
+      readonly title: string;
+      readonly cols: readonly JobsColumnDef[];
+      readonly noun: string;
+      readonly empty: string;
+    }
+  >
 > = {
-  order: { cols: ORDER_TASK_COLUMNS, noun: 'task', empty: 'No open picking, packing or sorting tasks' },
-  count: { cols: COUNT_TASK_COLUMNS, noun: 'count task', empty: 'No open count tasks' },
+  order: {
+    title: 'Order operations task details',
+    cols: ORDER_TASK_COLUMNS,
+    noun: 'task',
+    empty: 'No open picking, packing or sorting tasks',
+  },
+  count: {
+    title: 'Count task details',
+    cols: COUNT_TASK_COLUMNS,
+    noun: 'count task',
+    empty: 'No open count tasks',
+  },
   replenishment: {
+    title: 'Replenishment task details',
     cols: REPLEN_TASK_COLUMNS,
     noun: 'replenishment task',
     empty: 'No open replenishment tasks',
@@ -150,27 +170,15 @@ const COLUMNS: Readonly<Record<TaskKind, ReturnType<typeof buildColumns<TaskRow>
   }),
 };
 
-function Banner() {
-  return (
-    <div className="mx-6 mb-2 flex items-start gap-2 rounded-md border border-info/25 bg-info-soft px-3 py-2 text-xs leading-5 text-info">
-      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>
-        Task Details shows every task of your orders and jobs in real time: who has it, where it picks from
-        and where it goes. Select tasks to execute, re-route or reassign them.
-      </span>
-    </div>
-  );
-}
-
 export function TasksListPage({ kind }: { readonly kind: TaskKind }) {
   const spec = TASK_GRIDS[kind];
   const copy = COPY[kind];
   const extraQuery = React.useMemo(() => ({ kind }), [kind]);
   return (
     <ListShell<TaskRow>
-      title="Task details"
+      title={copy.title}
+      exportTitle={TASKS_EXPORT_TITLE}
       tabs="tasks"
-      banner={<Banner />}
       gridKey={spec.gridKey}
       path="/api/tasks"
       extraQuery={extraQuery}
@@ -192,9 +200,7 @@ export function TasksListPage({ kind }: { readonly kind: TaskKind }) {
       emptyTitle={copy.empty}
       emptyDescription="Tasks appear here when a wave or a manual allocation creates jobs."
       emptyAction={
-        <EmptyState
-          compact
-          title=""
+        <ActionCards
           cards={[
             {
               title: 'Run a wave rule',

@@ -142,15 +142,15 @@ describe('/api/orders grid grammar', () => {
 
 describe('breadcrumbs from nav-config', () => {
   it('record, list and 404 trails share Fulfillment › Shipment Orders', () => {
-    expect(breadcrumbsFor('/orders').map((c) => c.label)).toEqual(['Fulfillment', 'Shipment Orders']);
+    expect(breadcrumbsFor('/orders').map((c) => c.label)).toEqual(['Fulfillment', 'Shipment orders']);
     expect(breadcrumbsFor('/orders/SO010842', 'SO010842').map((c) => c.label)).toEqual([
       'Fulfillment',
-      'Shipment Orders',
+      'Shipment orders',
       'SO010842',
     ]);
     expect(breadcrumbsFor('/orders/nope', 'Not found').map((c) => c.label)).toEqual([
       'Fulfillment',
-      'Shipment Orders',
+      'Shipment orders',
       'Not found',
     ]);
   });

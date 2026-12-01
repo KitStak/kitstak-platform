@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { ChannelConnectionsPage } from '@/components/integrations/channels/channel-connections-page';
 
-export const metadata: Metadata = { title: 'Channel Connections' };
+export const metadata: Metadata = { title: 'Channel connections' };
 
 async function Content({ params }: { readonly params: Promise<{ provider: string }> }) {
   const p = await params;

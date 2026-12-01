@@ -41,6 +41,7 @@ export function StatusCard({
   saving,
   disabledReason,
   subtitle,
+  hideProgress = false,
 }: {
   readonly percent: number;
   readonly saveLabel: string;
@@ -48,26 +49,32 @@ export function StatusCard({
   readonly saving: boolean;
   readonly disabledReason: string | null;
   readonly subtitle: string;
+  /** A closed order: only the reason it is locked and Save, no completeness ring. */
+  readonly hideProgress?: boolean;
 }) {
   return (
-    <RailCard title="Data completeness">
-      <div className="flex items-center gap-3">
-        <ProgressRing
-          value={percent}
-          size={64}
-          thickness={5}
-          tone={percent >= 100 ? 'success' : 'data'}
-          label="Required order data complete"
-          center={<ClipboardCheck className="h-5 w-5 text-secondary" aria-hidden />}
-        />
-        <div className="min-w-0">
-          <p className="text-lg font-semibold tabular-nums text-foreground">
-            {Math.round(percent)}%
-            <span className="ml-1.5 text-xs font-normal text-secondary">required data</span>
-          </p>
-          <p className="text-xs text-secondary">{subtitle}</p>
+    <RailCard title={hideProgress ? 'Order is closed' : 'Data completeness'}>
+      {hideProgress ? (
+        <p className="text-xs text-secondary">{subtitle}</p>
+      ) : (
+        <div className="flex items-center gap-3">
+          <ProgressRing
+            value={percent}
+            size={64}
+            thickness={5}
+            tone={percent >= 100 ? 'success' : 'data'}
+            label="Required order data complete"
+            center={<ClipboardCheck className="h-5 w-5 text-secondary" aria-hidden />}
+          />
+          <div className="min-w-0">
+            <p className="text-lg font-semibold tabular-nums text-foreground">
+              {Math.round(percent)}%
+              <span className="ml-1.5 text-xs font-normal text-secondary">required data</span>
+            </p>
+            <p className="text-xs text-secondary">{subtitle}</p>
+          </div>
         </div>
-      </div>
+      )}
       {onSave ? (
         <DisabledReason reason={saving ? null : disabledReason}>
           <Button

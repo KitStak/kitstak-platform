@@ -111,7 +111,7 @@ const CONFIG: Readonly<Record<'orders' | 'lps', SubGridConfig>> = {
     fields: PLAN_ORDER_FIELDS,
     specs: PLAN_ORDER_SPECS,
     columns: ORDER_COLUMNS,
-    title: 'Shipment Plan Orders',
+    title: 'Shipment plan orders',
     search: 'Plan code or order code',
     empty: 'No orders on shipment plans yet',
     emptyHint: 'Orders appear here once they are added to a shipment plan.',
@@ -123,7 +123,7 @@ const CONFIG: Readonly<Record<'orders' | 'lps', SubGridConfig>> = {
     fields: PLAN_LP_FIELDS,
     specs: PLAN_LP_SPECS,
     columns: LP_COLUMNS,
-    title: 'Shipment Plan LPs',
+    title: 'Shipment plan LPs',
     search: 'Plan code, LP or order code',
     empty: 'No license plates on shipment plans yet',
     emptyHint: "LPs appear once a plan's orders are allocated or shipped from license plates.",
@@ -178,7 +178,6 @@ function downloadCsv(name: string, csv: string): void {
 function PlanSubGrid({ c }: { readonly c: SubGridConfig }) {
   const fields = useFilterFields(c.fields);
   const g = useGrid<Row>({ gridKey: c.gridKey, path: c.path, fields });
-  const hasState = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   const exportColumns = exportColumnsOf(c.specs);
   const bulkActions: readonly BulkAction[] = [
     {
@@ -213,8 +212,8 @@ function PlanSubGrid({ c }: { readonly c: SubGridConfig }) {
           columns={c.columns}
           exportColumns={exportColumns}
           getRowId={(r) => r.id}
-          emptyTitle={hasState ? 'Nothing matches this view' : c.empty}
-          emptyDescription={hasState ? 'Try changing the filters or search term.' : c.emptyHint}
+          emptyTitle={c.empty}
+          emptyDescription={c.emptyHint}
         />
       </div>
     </div>

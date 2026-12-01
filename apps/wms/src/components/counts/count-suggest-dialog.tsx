@@ -79,7 +79,7 @@ function Body({
         title={
           <span className="inline-flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-            AI Count Plan
+            AI count plan
           </span>
         }
         description={`Ranks the warehouse's stocked ${countType === 'Location' ? 'storage and pick locations' : noun[1]} by count risk: never or long ago counted, fast moving, past count variances${countType === 'Location' ? ' and ABC class' : ''}. ${noun[1][0]?.toUpperCase()}${noun[1].slice(1)} already in an open count are left out.`}

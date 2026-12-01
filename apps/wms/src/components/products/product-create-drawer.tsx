@@ -123,7 +123,7 @@ export function ProductCreateDrawer({
       title={
         category ? (
           <span className="flex items-center gap-1">
-            {initialValues ? 'Duplicate product' : 'Create product'}
+            {initialValues ? 'Duplicate product' : 'New product'}
             {categoryBadge(category)}
             {initialValues || initialCategory ? null : (
               <Button

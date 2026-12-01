@@ -152,20 +152,24 @@ export function NotificationsPage() {
       <PageHeader
         title="Notifications"
         actions={
-          <>
-            <Button variant="secondary" disabled={del.isPending} onClick={() => setConfirmClear(true)}>
-              <Trash2 className="h-4 w-4" aria-hidden />
-              Clear read
-            </Button>
-            <Button
-              variant="primary"
-              disabled={unread === 0 || markRead.isPending}
-              onClick={() => markRead.mutate({ all: true })}
-            >
-              <CheckCheck className="h-4 w-4" aria-hidden />
-              Mark all read
-            </Button>
-          </>
+          total === 0 && !filtered ? null : (
+            <>
+              <Button variant="secondary" disabled={del.isPending} onClick={() => setConfirmClear(true)}>
+                <Trash2 className="h-4 w-4" aria-hidden />
+                Clear read
+              </Button>
+              {unread > 0 ? (
+                <Button
+                  variant="primary"
+                  disabled={markRead.isPending}
+                  onClick={() => markRead.mutate({ all: true })}
+                >
+                  <CheckCheck className="h-4 w-4" aria-hidden />
+                  Mark all read
+                </Button>
+              ) : null}
+            </>
+          )
         }
       />
       <div className="px-6 py-4">
@@ -180,7 +184,7 @@ export function NotificationsPage() {
             onChange={reset(setStatus)}
             options={[
               { value: 'all', label: 'All' },
-              { value: 'unread', label: `Unread (${unread})` },
+              { value: 'unread', label: unread > 0 ? `Unread (${unread})` : 'Unread' },
             ]}
           />
           <span className="mx-1 h-5 w-px bg-border" aria-hidden />

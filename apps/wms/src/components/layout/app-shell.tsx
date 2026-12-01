@@ -7,7 +7,7 @@ import { AppSwitcher, type AppSwitcherPlanBadge } from '@kitstak/ui/app-switcher
 import { PlanBanner, type PlanBannerNotice } from '@kitstak/ui/plan-banner';
 import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
 import { PRODUCT_NAME } from '@/config/brand';
-import { BrandLogo } from './brand-logo';
+import { BrandLogo, BrandMark } from './brand-logo';
 import { DASHBOARD_ITEM, HEADER_ITEMS, NAV_MENUS, USER_MENU_ITEMS } from '@/config/nav-config';
 import { visibleMenus } from '@/config/nav-access';
 import { userPreferencesSchema } from '@/lib/domain-types';
@@ -59,12 +59,16 @@ function Logo() {
           <img
             src={custom}
             alt=""
-            className="max-h-6 max-w-[120px] object-contain"
+            className="max-h-6 max-w-[120px] object-contain max-sm:max-w-[64px]"
             onError={() => setFailed(custom)}
           />
         </span>
       ) : (
-        <BrandLogo tone="light" height={16} showProduct />
+        // Phones: the mark alone. The full lockup plus the icons is wider than 390 px.
+        <>
+          <BrandMark size={20} className="sm:hidden" />
+          <BrandLogo tone="light" height={16} showProduct className="max-sm:hidden" />
+        </>
       )}
     </Link>
   );

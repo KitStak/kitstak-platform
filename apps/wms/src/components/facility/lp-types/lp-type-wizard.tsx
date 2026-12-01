@@ -424,7 +424,7 @@ export function LpTypeWizardDrawer({
       dirty={dirty}
       width={60}
       bodyClassName="pb-0"
-      title={editId ? `Edit LP type ${detail.data?.data.code ?? ''}`.trim() : 'Create LP type'}
+      title={editId ? `Edit LP type ${detail.data?.data.code ?? ''}`.trim() : 'New LP type'}
     >
       {editId && detail.isError ? (
         <EmptyState

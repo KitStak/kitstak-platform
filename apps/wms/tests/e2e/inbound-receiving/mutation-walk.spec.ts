@@ -133,7 +133,7 @@ test('vendor create and bulk delete of purchase orders', async ({ page }) => {
   const name = `KS-TEST Walk Vendor ${stamp()}`;
   await page.goto('/receiving/vendors');
   await page.locator('tr[data-row-id]').first().waitFor();
-  await page.getByRole('button', { name: 'Create vendor' }).first().click();
+  await page.getByRole('button', { name: 'New vendor' }).first().click();
   const dr = page.getByRole('dialog');
   await dr.getByLabel('Client').click();
   await page

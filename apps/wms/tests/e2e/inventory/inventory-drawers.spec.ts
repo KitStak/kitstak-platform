@@ -58,9 +58,9 @@ test.describe('inventory drawers (screenshots)', () => {
     await waitForRows(page);
     for (const [item, value] of [
       ['Transfer LP', lp],
-      ['Transfer Location', loc],
+      ['Transfer location', loc],
     ] as const) {
-      await page.getByRole('button', { name: 'Transfer LP/Loc' }).click();
+      await page.getByRole('button', { name: 'More inventory actions' }).click();
       await page.getByRole('menuitem', { name: item, exact: true }).click();
       const drawer = page.getByRole('dialog', { name: item });
       await expect(drawer.getByRole('button', { name: 'Find' })).toBeVisible();

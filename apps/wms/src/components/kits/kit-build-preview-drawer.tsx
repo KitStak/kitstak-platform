@@ -76,7 +76,7 @@ export function KitBuildPreviewDrawer({
     <Drawer
       open={row !== null}
       onOpenChange={onOpenChange}
-      title={row ? `Create kit · ${row.sku}` : 'Create kit'}
+      title={row ? `Build kits · ${row.sku}` : 'Build kits'}
       width={60}
       bodyClassName="flex flex-col p-0"
     >

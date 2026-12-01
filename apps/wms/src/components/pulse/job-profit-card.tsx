@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Job profit" on a work order page: the KitStak Pulse job that tracks this work order, with
+ * "Profit" on a work order page: the KitStak Pulse job that tracks this work order, with
  * its health, how far along it is, revenue, cost, profit and margin, and plan against actual for
  * labor and materials. "Log production" opens the Pulse daily log on this job. With no job yet,
  * "Create Pulse job from this work order" opens the Pulse new job form, filled in from here.
@@ -125,7 +125,7 @@ export function JobProfitCard({ workOrderId, workOrderCode }: { readonly workOrd
     <header className="mb-3 flex items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <PulseMark size={16} />
-        Job profit
+        Profit
       </h2>
       {data?.jobs.length ? <span className="text-2xs text-faint">From KitStak Pulse</span> : null}
     </header>
@@ -143,7 +143,7 @@ export function JobProfitCard({ workOrderId, workOrderCode }: { readonly workOrd
     );
   }
   return (
-    <section className="rounded-lg border border-border bg-surface p-4 shadow-xs" aria-label="Job profit from KitStak Pulse" data-testid="job-profit-card">
+    <section className="rounded-lg border border-border bg-surface p-4 shadow-xs" aria-label="Profit from KitStak Pulse" data-testid="job-profit-card">
       {title}
       {data.jobs.length === 0 ? (
         <div className="flex flex-col gap-3" data-testid="pulse-no-job">

@@ -1,7 +1,7 @@
 /**
  * M10 facility-config — e2e acceptance against the shared dev app.
  *
- *   1. KS-E2E-LOC-01 created through the Create location wizard; barcode defaults to the code.
+ *   1. KS-E2E-LOC-01 created through the New location wizard; barcode defaults to the code.
  *   2. Location generator: a 12-code pattern creates 12, the same pattern again creates 0.
  *   3. LP numbers from a fresh LP type's sequence: <prefix>00001..00003 and a 3-label PDF.
  *   4. SSCC18 without a client is rejected inline (no raw field key in the copy).
@@ -46,7 +46,7 @@ async function mainWarehouse(page: Page): Promise<{ id: string; code: string }> 
 test.describe('facility config', () => {
   test.setTimeout(240_000);
 
-  test('Create location wizard: KS-E2E-LOC-01 gets barcode = code and a blank walking path', async ({
+  test('New location wizard: KS-E2E-LOC-01 gets barcode = code and a blank walking path', async ({
     adminPage: page,
   }) => {
     const existing = await api<{ id: string; code: string; storedUnits: number }[]>(
@@ -59,8 +59,8 @@ test.describe('facility config', () => {
     const wh = await mainWarehouse(page);
 
     await page.goto('/locations', { timeout: 120_000 });
-    await page.getByRole('button', { name: 'Create location' }).first().click();
-    const drawer = page.getByRole('dialog', { name: /Create location/ });
+    await page.getByRole('button', { name: 'New location' }).first().click();
+    const drawer = page.getByRole('dialog', { name: /New location/ });
     await drawer.getByLabel('Location code').fill(LOC_CODE);
     const warehouse = drawer.getByLabel('Warehouse');
     if (!(await warehouse.textContent())?.includes(wh.code)) {
@@ -145,7 +145,8 @@ test.describe('facility config', () => {
 
     // UI: the same pattern shows 12 collisions and a singular button for a 1-code pattern.
     await page.goto('/locations', { timeout: 120_000 });
-    await page.getByRole('button', { name: 'Generate locations' }).first().click();
+    await page.getByRole('button', { name: 'More location actions' }).click();
+    await page.getByRole('menuitem', { name: 'Generate locations' }).click();
     const drawer = page.getByRole('dialog', { name: /Generate locations/ });
     await drawer.getByLabel('Code prefix').fill(prefix);
     // The collision check runs once the aisle and rack ranges are filled.
@@ -253,10 +254,10 @@ test.describe('facility config', () => {
 
     await page.goto('/settings/lp-numbers', { timeout: 120_000 });
     await page
-      .getByRole('button', { name: /Create LP number/ })
+      .getByRole('button', { name: /New LP number/ })
       .first()
       .click();
-    const drawer = page.getByRole('dialog', { name: /Create LP number/ });
+    const drawer = page.getByRole('dialog', { name: /New LP number/ });
     // The drawer's warehouse defaults load right after it opens and shift the layout, so retry
     // the toggle until it sticks instead of racing that first paint.
     const ssccYes = drawer.getByRole('radiogroup', { name: 'SSCC18' }).getByRole('radio', { name: 'Yes' });
@@ -273,7 +274,7 @@ test.describe('facility config', () => {
     const wh = await mainWarehouse(page);
     const code = `KS-E2E-BOX-${Date.now().toString(36).slice(-4).toUpperCase()}`;
     await page.goto('/settings/shipment-packages', { timeout: 120_000 });
-    await page.getByRole('button', { name: 'Create shipment package' }).first().click();
+    await page.getByRole('button', { name: 'New shipment package' }).first().click();
     const drawer = page.getByRole('dialog', { name: /shipment package/i });
     await drawer.getByLabel('Code').fill(code);
     const warehouse = drawer.getByLabel('Warehouse');

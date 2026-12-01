@@ -73,23 +73,23 @@ import { SubNavLayout } from '@/components/integrations/shared/sub-nav';
 import { z } from 'zod';
 
 const NAV = [
-  { key: 'missing', label: 'Missing Shipment Orders', href: '/integrations/monitoring/missing-orders' },
-  { key: 'errors', label: 'Recent Errors', href: '/integrations/monitoring/recent-errors' },
+  { key: 'missing', label: 'Missing shipment orders', href: '/integrations/monitoring/missing-orders' },
+  { key: 'errors', label: 'Recent errors', href: '/integrations/monitoring/recent-errors' },
   {
     key: 'blocked',
-    label: 'Workflow Blocked Shipment Orders',
+    label: 'Workflow blocked shipment orders',
     href: '/integrations/monitoring/workflow-blocked',
   },
   {
     key: 'listings',
-    label: 'Product Listing Exceptions',
+    label: 'Product listing exceptions',
     href: '/integrations/monitoring/listing-exceptions',
   },
 ];
 
 export function MonitoringHeader() {
   const tabs = useStableGroupTabs('monitoring');
-  return <PageHeader title="Channel Monitoring" tabs={tabs} helpHref="/integrations/help#monitoring" />;
+  return <PageHeader title="Channel monitoring" tabs={tabs} helpHref="/integrations/help#monitoring" />;
 }
 
 function ReviewShell({ children }: { readonly children: React.ReactNode }) {
@@ -402,7 +402,7 @@ export function MissingOrdersPage() {
   const bulk: readonly BulkAction[] = [
     {
       key: 'retry',
-      label: retrying ? 'Retrying…' : 'Retry Download',
+      label: retrying ? 'Retrying…' : 'Retry download',
       icon: RefreshCcw,
       onSelect: (ids) => void retry(ids),
       disabledReason: !canRetry ? NO_PERMISSION : retrying ? 'A retry is running' : null,

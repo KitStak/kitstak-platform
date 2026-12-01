@@ -87,7 +87,7 @@ export function TransferProductDrawer({ rows, skipped = [], onClose, onDone }: T
     <Drawer
       open={open}
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={rows && rows.length > 1 ? `Transfer Product (${rows.length} rows)` : 'Transfer Product'}
+      title={rows && rows.length > 1 ? `Transfer product (${rows.length} rows)` : 'Transfer product'}
       width={35}
     >
       {single ? (

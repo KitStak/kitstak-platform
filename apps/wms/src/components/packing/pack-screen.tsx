@@ -1043,7 +1043,7 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
             items={[
               { label: 'Fulfillment' },
               { label: 'Outbound' },
-              { label: 'Packing Station', href: '/packing-station' },
+              { label: 'Packing station', href: '/packing-station' },
               { label: station.code },
             ]}
           />

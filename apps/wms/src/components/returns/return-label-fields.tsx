@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { carrierLabel } from '@/lib/carrier-label';
 import { apiRequest } from '@/lib/api-client';
 import { useApiQuery } from '@/lib/query-client';
 import { errorText, openFileId } from './returns-client';
@@ -134,8 +135,8 @@ export function ReturnLabelFields({
             invalid={Boolean(errors.carrierKey)}
             options={list.map((c) => ({
               value: c.key,
-              label: `${c.carrierCode} · ${c.connectionName}`,
-              textValue: `${c.carrierCode} · ${c.connectionName}`,
+              label: `${carrierLabel(c.carrierCode)} · ${c.connectionName}`,
+              textValue: `${carrierLabel(c.carrierCode)} · ${c.connectionName}`,
             }))}
             onChange={(k) =>
               onChange({

@@ -40,7 +40,6 @@ import {
   bulkToast,
   errorMessage,
   Nowrap,
-  ReceivingReportLinks,
   slowLoadError,
   useCan,
   useFilterFields,
@@ -61,7 +60,6 @@ interface SuggestResponse {
   }[];
 }
 
-const HELPER = 'Moves post to the inventory ledger as transfers.';
 const NO_PERMISSION = "You don't have permission to transfer inventory";
 /** Excel export runs through the shared exports pipeline once the grid key is registered; until then the grid offers CSV of the page. */
 const EXPORTABLE = GRID_KEYS.includes(PUTAWAY_GRID_KEY);
@@ -646,7 +644,7 @@ export function PutawayWorklistPage() {
       : []),
     {
       key: 'stock',
-      label: 'View in Inventory by Location',
+      label: 'View in inventory by location',
       icon: Boxes,
       href: `/inventory/by-location?q=${encodeURIComponent(row.sku)}`,
     },
@@ -654,7 +652,7 @@ export function PutawayWorklistPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader title="Putaway" tabs="receiving" helper={HELPER} actions={<ReceivingReportLinks />} />
+      <PageHeader title="Putaway" tabs="receiving" />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search SKU, barcode, location or PO"

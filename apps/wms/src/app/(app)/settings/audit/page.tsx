@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { AuditPage } from '@/components/admin/audit/audit-page';
 import { requirePagePermission } from '@/server/auth/permissions';
 
-export const metadata: Metadata = { title: 'Audit Log' };
+export const metadata: Metadata = { title: 'Audit log' };
 
 async function Guard() {
   await requirePagePermission('settings.users.view', '/settings/audit');

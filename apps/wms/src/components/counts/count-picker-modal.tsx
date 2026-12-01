@@ -46,7 +46,7 @@ export interface CountPickerModalProps<T> {
 /** Upper bound for a select-all-across-pages add (keeps one plan a workable size). */
 export const PICKER_ALL_MAX = 20000;
 
-/** "Add Location" -> "locations", "Add License Plate" -> "license plates". */
+/** "Add location" -> "locations", "Add license plate" -> "license plates". */
 export function pluralNoun(title: string): string {
   const noun = title
     .replace(/^Add\s+/i, '')

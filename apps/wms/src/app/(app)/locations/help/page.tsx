@@ -11,7 +11,7 @@ const TOPICS: ReadonlyArray<{ id: string; title: string; href: string; body: rea
     href: '/locations',
     body: [
       'A location is a bin, shelf, floor spot or dock. Its code is built from aisle, rack (bay), level and position; the barcode defaults to the code.',
-      'Use Generate locations (More > Generate locations on a phone) to build ranges (for example aisle A-C, rack 01-20, level 1-4). The preview shows the count before anything is written.',
+      'Use More > Generate locations to build ranges (for example aisle A-C, rack 01-20, level 1-4). The preview shows the count before anything is written.',
       "Select rows to print labels: pick the template, then Preview, Download or Print. With no KitStak printer set up, Print opens your browser's print dialog. You can also lock or unlock rows for counts, or bulk delete empty locations.",
       'Import > Bulk import / Bulk update locations takes the Excel template; row-level errors are reported per batch.',
       "A location's aisle, rack and level come from its code: A-01-02-1 is aisle A, rack 01, column 02, level 1. Labels print the same.",

@@ -4,7 +4,7 @@ import { CARRIERS, CHANNELS } from '@/lib/channel-catalog';
 import { integrationLiveStatus } from '@/server/repositories/channels';
 import { shopifyPublicAppConfig } from '@/server/integrations/shopify-oauth';
 
-export const metadata: Metadata = { title: 'Integration Help Center' };
+export const metadata: Metadata = { title: 'Integration help center' };
 
 /** Integration Help Center (M12): how to connect every channel and carrier, what each method does, and live vs sandbox status. */
 export default function Page() {

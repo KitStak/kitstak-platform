@@ -143,6 +143,8 @@ export function PageTabs({
 }) {
   const pathname = usePathname();
   const activeHref = activePageTab(tabs, pathname);
+  // One tab is not a choice (docs/design/UI-NOISE.md rule 1).
+  if (tabs.length < 2) return null;
   return (
     <nav
       aria-label={ariaLabel}

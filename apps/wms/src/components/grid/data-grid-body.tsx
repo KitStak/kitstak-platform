@@ -26,7 +26,7 @@ export interface DataGridBodyProps<T> {
   readonly error: string | null;
   readonly onRetry?: () => void;
   readonly emptyTitle: string;
-  readonly emptyDescription: string;
+  readonly emptyDescription?: string;
   readonly emptyAction?: React.ReactNode;
   readonly onRowClick?: (row: T) => void;
   readonly renderExpanded?: (row: T) => React.ReactNode;
@@ -277,7 +277,7 @@ export function DataGridBody<T>({
             <Inbox className="h-5 w-5 text-faint" aria-hidden />
           </span>
           <p className="text-base font-semibold text-foreground">{emptyTitle}</p>
-          <p className="max-w-sm text-xs text-faint">{emptyDescription}</p>
+          {emptyDescription ? <p className="max-w-sm text-xs text-faint">{emptyDescription}</p> : null}
           {emptyAction}
         </FullRow>
       </tbody>

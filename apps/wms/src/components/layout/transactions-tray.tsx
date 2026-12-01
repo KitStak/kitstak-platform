@@ -251,7 +251,7 @@ export function TransactionsTray() {
               className={buttonVariants({ variant: 'primary', size: 'sm' })}
             >
               <History className="h-3.5 w-3.5" aria-hidden />
-              Excel Export History
+              Excel export history
             </Link>
           </div>
         </div>

@@ -55,17 +55,17 @@ import { ProviderCell, ProviderLogo, providerOptions } from '@/components/integr
 import { SubNavLayout } from '@/components/integrations/shared/sub-nav';
 
 const NAV = [
-  { key: 'methods', label: 'Channel Methods', href: '/integrations/logs/methods' },
-  { key: 'history', label: 'Channel History', href: '/integrations/logs/history' },
-  { key: 'orders', label: 'Orders and Shipments', href: '/integrations/logs/orders' },
-  { key: 'products', label: 'Products and Inventory', href: '/integrations/logs/products' },
+  { key: 'methods', label: 'Channel methods', href: '/integrations/logs/methods' },
+  { key: 'history', label: 'Channel history', href: '/integrations/logs/history' },
+  { key: 'orders', label: 'Orders and shipments', href: '/integrations/logs/orders' },
+  { key: 'products', label: 'Products and inventory', href: '/integrations/logs/products' },
 ];
 
 function Shell({ children }: { readonly children: React.ReactNode }) {
   const integrationTabs = useStableGroupTabs('integrations');
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title="Integration Management" tabs={integrationTabs} helpHref="/integrations/help#logs" />
+      <PageHeader title="Channel logs" tabs={integrationTabs} helpHref="/integrations/help#logs" />
       <SubNavLayout ariaLabel="Channel logs" items={NAV} asideClassName="w-48">
         {children}
       </SubNavLayout>

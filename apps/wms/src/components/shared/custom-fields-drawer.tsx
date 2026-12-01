@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * "Create Custom Field" drawer (BUILD_PLAN F4.4): rows of type / name / Is Active (and
- * options for dropdowns), "+ Add More", "Add To Form". Slot limits are enforced inline:
+ * "Create custom field" drawer (BUILD_PLAN F4.4): rows of type / name / Is Active (and
+ * options for dropdowns), "+ Add More", "Add to form". Slot limits are enforced inline:
  * 3 text boxes, 2 dropdowns, 3 dates, 2 toggles. Each row → `POST /api/custom-fields`.
  */
 import * as React from 'react';
@@ -113,7 +113,7 @@ export function CustomFieldsDrawer({
         reason={saving ? 'Saving…' : submitted && hasErrors ? 'Fix the highlighted fields' : null}
       >
         <Button variant="primary" disabled={saving || (submitted && hasErrors)} onClick={() => void save()}>
-          Add To Form
+          Add to form
         </Button>
       </DisabledReason>
     </div>
@@ -218,7 +218,7 @@ export function CustomFieldsDrawer({
           onClick={() => nextType && setDrafts([...drafts, emptyCustomFieldDraft(nextType)])}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
-          Add More
+          Add more
         </Button>
       </DisabledReason>
     </Drawer>

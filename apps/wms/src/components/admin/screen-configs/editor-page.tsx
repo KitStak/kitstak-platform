@@ -413,13 +413,12 @@ export function ScreenConfigEditorPage({ editId }: { readonly editId: string | n
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title={
-          editId ? `Edit receiving configuration${d ? ` · ${d.name}` : ''}` : 'Create receiving configuration'
+          editId ? `Edit receiving configuration${d ? ` · ${d.name}` : ''}` : 'New receiving configuration'
         }
         breadcrumbs={[
-          { label: 'Settings' },
-          { label: 'Screen Configuration', href: '/settings/screen-configuration' },
-          { label: 'List', href: LIST },
-          { label: editId ? 'Edit' : 'Create' },
+          { label: 'Screen configuration', href: '/settings/screen-configuration' },
+          { label: 'Receiving configurations', href: LIST },
+          { label: editId ? 'Edit' : 'New' },
         ]}
       />
       {editId && q.isError ? (

@@ -86,19 +86,19 @@ export const ANALYTICS_CATALOG: readonly CatalogGroup[] = menuGroups('analytics'
  */
 const ANALYSIS_ITEMS: readonly Omit<CatalogItem, 'description' | 'group'>[] = [
   {
-    label: 'Inventory Aging Report',
+    label: 'Inventory aging report',
     href: '/reports/inventory-aging',
     permission: ['inventory.total_inventory.view'],
     aliases: ['aging', 'slow movers', 'stock age'],
   },
   {
-    label: 'Location Utilization Report',
+    label: 'Location utilization report',
     href: '/reports/location-utilization',
     permission: ['settings.locations.view'],
     aliases: ['capacity', 'utilization', 'space'],
   },
   {
-    label: 'Order Line Progress',
+    label: 'Order line progress',
     href: '/reports/order-lines',
     permission: ['fulfillment.shipment_orders.view'],
     aliases: ['order lines', 'picked', 'packed', 'line progress'],
@@ -107,7 +107,7 @@ const ANALYSIS_ITEMS: readonly Omit<CatalogItem, 'description' | 'group'>[] = [
 
 export function analysisGroup(existing: readonly CatalogGroup[]): readonly CatalogGroup[] {
   const known = new Set(existing.flatMap((g) => g.items.map((i) => i.href)));
-  const heading = 'Inventory Analysis';
+  const heading = 'Inventory analysis';
   const items = ANALYSIS_ITEMS.filter((i) => !known.has(i.href)).map((i) => ({
     ...i,
     group: heading,

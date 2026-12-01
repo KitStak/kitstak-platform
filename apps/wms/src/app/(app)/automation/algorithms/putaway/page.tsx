@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { AlgorithmsPage } from '@/components/automation/algorithms/algorithms-page';
 
-export const metadata: Metadata = { title: 'Putaway Algorithms' };
+export const metadata: Metadata = { title: 'Putaway algorithms' };
 
 export default function Page() {
   return (

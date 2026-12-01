@@ -41,25 +41,25 @@ describe('nav-config (F4.7)', () => {
       NAV_MENUS.map((m) => [m.label, m.columns.map((c) => `${c.heading}:${c.items.length}`)]),
     );
     expect(shape).toEqual({
-      Fulfillment: ['Outbound:7', 'Task Management:4', 'Shipment:2'],
-      Inventory: ['Inbound:3', 'Inventory:5', 'Count Operations:3'],
-      Automation: ['Workflows & Algorithms:4'],
+      Fulfillment: ['Outbound:7', 'Task management:4', 'Shipment:2'],
+      Inventory: ['Inbound:3', 'Inventory:5', 'Count operations:3'],
+      Automation: ['Workflows & algorithms:4'],
       Integrations: [
-        'Plugin Integrations:2',
-        'Channel Logs:4',
-        'Channel Monitoring:6',
-        'Carrier Monitoring:1',
+        'Channels and carriers:2',
+        'Channel logs:4',
+        'Channel monitoring:6',
+        'Carrier monitoring:1',
       ],
       Reports: [
         'Orders:4',
         'Inventory:7',
-        'Inventory Analysis:2',
+        'Inventory analysis:2',
         'Logs:8',
         'Receiving:2',
-        'Warehouse Efficiency:1',
+        'Warehouse efficiency:1',
       ],
-      Analytics: ['Labor Analytics:5', 'Operational Analytics:4'],
-      Settings: ['Master Data:6', 'Configuration:9', 'Client Setup:4', 'Company:2', 'Users:3'],
+      Analytics: ['Labor analytics:5', 'Operational analytics:4'],
+      Settings: ['Master data:6', 'Configuration:9', 'Client setup:4', 'Company:2', 'Users:3'],
     });
   });
 
@@ -100,11 +100,33 @@ describe('nav-config (F4.7)', () => {
 });
 
 describe('page-tabs (F4.6)', () => {
-  it('defines all 21 groups', () => {
-    expect(PAGE_TAB_GROUP_KEYS).toHaveLength(21);
-    // "work-orders" is a single-tab group by design (work-orders-kitting REQ-5); GroupTabs hides it.
-    for (const key of PAGE_TAB_GROUP_KEYS)
-      expect(PAGE_TAB_GROUPS[key].length).toBeGreaterThanOrEqual(key === 'work-orders' ? 1 : 2);
+  it('defines all 20 groups, each with at least two tabs', () => {
+    expect(PAGE_TAB_GROUP_KEYS).toHaveLength(20);
+    for (const key of PAGE_TAB_GROUP_KEYS) expect(PAGE_TAB_GROUPS[key].length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('lists the wave reports in the Reports menu only', () => {
+    const jobs = PAGE_TAB_GROUPS.jobs.map((t) => t.href);
+    const reports = NAV_MENUS.find((m) => m.key === 'reports')?.columns.flatMap((c) => c.items) ?? [];
+    for (const href of ['/jobs/wave-log', '/jobs/shortage', '/jobs/allocation-exceptions']) {
+      expect(jobs).not.toContain(href);
+      expect(reports.some((i) => i.href === href)).toBe(true);
+    }
+  });
+
+  it('uses the nav label for a tab that has its own nav item', () => {
+    const navLabel = new Map(
+      NAV_MENUS.flatMap((m) => m.columns.flatMap((c) => c.items.map((i) => [i.href, i.label] as const))),
+    );
+    const different = PAGE_TAB_GROUP_KEYS.flatMap((key) => PAGE_TAB_GROUPS[key])
+      .filter((t) => navLabel.has(t.href) && navLabel.get(t.href) !== t.label)
+      .map((t) => `${t.href}: ${t.label}`);
+    expect(different).toEqual([
+      // Group tabs over several sub-pages.
+      '/integrations/logs/methods: Channel logs',
+      '/integrations/monitoring/missing-orders: Items for review',
+      '/integrations/carrier-errors/label-generation: Label generation',
+    ]);
   });
 
   it('finds the group of a tab route', () => {

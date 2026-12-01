@@ -22,12 +22,12 @@ export const DASHBOARD_LAYOUT_KEY = 'dashboard-layout';
 
 export const DASHBOARD_CARDS = [
   { id: 'progress', label: 'Progress for today' },
-  { id: 'unfulfilled', label: 'Unfulfilled orders' },
+  { id: 'unfulfilled', label: 'Open orders' },
   { id: 'breakdown', label: 'Order breakdown by status' },
-  { id: 'channels', label: 'Channels' },
-  { id: 'clients', label: 'Clients' },
+  { id: 'channels', label: 'Open orders by channel' },
+  { id: 'clients', label: 'Open orders by client' },
   { id: 'carriers', label: 'Carriers' },
-  { id: 'countries', label: 'Order by country' },
+  { id: 'countries', label: 'Open orders by country' },
   { id: 'jobs', label: 'Jobs' },
 ] as const;
 export type DashboardCardId = (typeof DASHBOARD_CARDS)[number]['id'];
@@ -168,7 +168,7 @@ export function CustomizeDashboard({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[340px] p-3" aria-label="Customize dashboard" data-plan-read="">
         <p className="text-sm font-semibold text-foreground">Cards</p>
-        <p className="text-2xs text-faint">Show, hide and reorder. Saved to your account.</p>
+        <p className="text-2xs text-faint">Show, hide and reorder. A card with nothing to show stays out until it does.</p>
         <ul className="mt-2 flex flex-col gap-0.5" aria-label="Dashboard cards">
           {layout.order.map((id, i) => {
             const visible = !layout.hidden.includes(id);

@@ -104,7 +104,7 @@ export function LocationLedgerTab({
             { value: 'all', label: 'All' },
           ]}
         />
-        <nav aria-label="Open in Transaction History" className="flex items-center gap-3 text-xs">
+        <nav aria-label="Open in transaction history" className="flex items-center gap-3 text-xs">
           <span className="text-faint">Transaction History:</span>
           <Link href={history('in')} className="text-primary hover:underline">
             Into {code}

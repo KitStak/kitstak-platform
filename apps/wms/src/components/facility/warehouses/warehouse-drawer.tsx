@@ -538,7 +538,7 @@ export function WarehouseDrawer({
       dirty={dirty}
       width={60}
       bodyClassName="pb-0"
-      title={editId ? `Edit warehouse ${detail.data?.data.code ?? ''}`.trim() : 'Create warehouse'}
+      title={editId ? `Edit warehouse ${detail.data?.data.code ?? ''}`.trim() : 'New warehouse'}
     >
       {editId && detail.isError ? (
         <EmptyState

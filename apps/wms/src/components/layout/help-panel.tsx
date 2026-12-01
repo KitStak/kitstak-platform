@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Help panel (Logiwa "Help Center" parity, plus more): a side drawer with a searchable hero,
+ * Help panel (Logiwa "Help center" parity, plus more): a side drawer with a searchable hero,
  * "For this page" articles picked from the current route, 8 article collections, Release notes,
  * Keyboard shortcuts, Feedback & Updates (stored and sent to admins), a screen recorder that
  * keeps the video on this device, Contact support and the Privacy policy.
@@ -115,7 +115,7 @@ function Home({ go, onShortcuts }: { readonly go: (v: HelpView) => void; readonl
   return (
     <div className="flex flex-col gap-5">
       <section className="rounded-lg border border-border-subtle bg-sunken px-4 py-5 text-fg">
-        <p className="text-lg font-semibold">Help Center</p>
+        <p className="text-lg font-semibold">Help center</p>
         <label className="relative mt-3 flex items-center">
           <span className="sr-only">Search help articles</span>
           <Search className="pointer-events-none absolute left-2.5 h-4 w-4 text-faint" aria-hidden />
@@ -222,7 +222,7 @@ function Home({ go, onShortcuts }: { readonly go: (v: HelpView) => void; readonl
           className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40"
           onClick={() => go({ kind: 'article', id: 'privacy' })}
         >
-          Privacy Policy
+          Privacy policy
         </button>
         <span aria-hidden>·</span>
         <span>{WHATS_NEW[0] ? `KitStak ${WHATS_NEW[0].version}` : 'KitStak'}</span>
@@ -597,11 +597,11 @@ function RecorderView({ onSupport }: { readonly onSupport: () => void }) {
 }
 
 const TITLES: Readonly<Record<HelpView['kind'], string>> = {
-  home: 'Help Center',
-  category: 'Help Center',
-  article: 'Help Center',
-  'whats-new': 'Release Notes',
-  feedback: 'Feedback & Updates',
+  home: 'Help center',
+  category: 'Help center',
+  article: 'Help center',
+  'whats-new': 'Release notes',
+  feedback: 'Feedback & updates',
   record: 'Record screen',
   support: 'Contact support',
 };

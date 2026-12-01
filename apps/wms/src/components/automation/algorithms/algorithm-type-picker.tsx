@@ -2,8 +2,7 @@
 
 /** `/automation/algorithms` — Select Algorithm Type (spec 06 §1) with a full-page circuit illustration. */
 import Link from 'next/link';
-import { ArrowRight, Boxes, PackageSearch, Plus } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
+import { ArrowRight, Boxes, PackageSearch } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { cn } from '@/lib/utils';
 
@@ -83,14 +82,14 @@ function CircuitArt() {
 const CARDS = [
   {
     href: '/automation/algorithms/putaway',
-    title: 'Putaway Algorithm',
+    title: 'Putaway algorithms',
     icon: PackageSearch,
     tone: 'bg-success text-white hover:bg-success/90',
     body: 'Decide where received and transferred stock goes: same SKU, empty bins, zones, capacity and dynamic replenishment.',
   },
   {
     href: '/automation/algorithms/allocation',
-    title: 'Allocation Algorithm',
+    title: 'Allocation algorithms',
     icon: Boxes,
     tone: 'bg-[var(--label-purple-text)] text-white hover:bg-[var(--label-purple-text)]/90',
     body: 'Decide which stock an order reserves: FEFO, pick faces first, lots, full LPs and order conditions per client or channel.',
@@ -100,27 +99,7 @@ const CARDS = [
 export function AlgorithmTypePicker() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Select Algorithm Type"
-        actions={
-          <>
-            <Link
-              href="/automation/algorithms/putaway/new"
-              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              Create Putaway Algorithm
-            </Link>
-            <Link
-              href="/automation/algorithms/allocation/new"
-              className={buttonVariants({ variant: 'primary', size: 'sm' })}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              Create Allocation Algorithm
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title="Algorithms" />
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center gap-8 px-6 py-8">
         <CircuitArt />
         <nav aria-label="Algorithm types" className="grid w-full gap-4 sm:grid-cols-2">

@@ -3,7 +3,7 @@
 /**
  * Custom Fields section for entity forms: renders the entity's active custom field
  * definitions (`GET /api/custom-fields?entityType=`) as inputs bound to a
- * `slot → value` record, plus a "Create Custom Field" entry point (permission-gated by
+ * `slot → value` record, plus a "Create custom field" entry point (permission-gated by
  * the caller through `canManage`).
  */
 import * as React from 'react';
@@ -108,12 +108,12 @@ export function CustomFieldsSection({
           className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
         >
           <SlidersHorizontal className="h-3.5 w-3.5 text-secondary" aria-hidden />
-          Custom Fields
+          Custom fields
         </h3>
         {canManage ? (
           <Button variant="ghost" size="sm" onClick={() => setDrawerOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
-            Create Custom Field
+            Create custom field
           </Button>
         ) : null}
       </div>

@@ -115,25 +115,25 @@ export const ATTRIBUTE_COPY: Readonly<
   Record<AttributeKey, { title: string; label: string; attention: string; placeholder: string }>
 > = {
   lotNumber: {
-    title: 'Change Lot/Batch Number',
+    title: 'Change lot/batch number',
     label: 'Lot/Batch Number',
     placeholder: 'Enter lot/batch number',
     attention: 'All inventory lot/batch numbers that you have selected will be updated with the new one.',
   },
   expiryDate: {
-    title: 'Change Expiry Date',
+    title: 'Change expiry date',
     label: 'Expiry Date',
     placeholder: 'Enter date',
     attention: 'All inventory expiry dates that you have selected will be updated with the new one.',
   },
   productionDate: {
-    title: 'Change Production Date',
+    title: 'Change production date',
     label: 'Production Date',
     placeholder: 'Enter date',
     attention: 'All inventory production dates that you have selected will be updated with the new one.',
   },
   damageReason: {
-    title: 'Change Damage Reason',
+    title: 'Change damage reason',
     label: 'Damage Reason',
     placeholder: 'No damage reason',
     attention: 'All inventory damage reasons which you have selected will be updated with the new one.',

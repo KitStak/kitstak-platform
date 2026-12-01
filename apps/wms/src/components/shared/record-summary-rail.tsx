@@ -92,7 +92,7 @@ export function RecordSummaryRail({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" className={cn(!onSave && 'flex-1')}>
-                  Other Actions
+                  Other actions
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>

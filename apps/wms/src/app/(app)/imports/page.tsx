@@ -16,7 +16,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { groupImports, importTitle, unavailableReason } from '@/components/integrations/imports-hub';
 import { ImportsRecentList } from '@/components/integrations/imports-recent';
 
-export const metadata: Metadata = { title: 'Data Import' };
+export const metadata: Metadata = { title: 'Data import' };
 
 const QA_FILE = /^ks-(crit|test)[-_]/i;
 
@@ -60,8 +60,8 @@ async function Hub() {
   return (
     <div className="pb-8">
       <PageHeader
-        breadcrumbs={[{ label: 'Data Import' }]}
-        title="Data Import"
+        breadcrumbs={[{ label: 'Data import' }]}
+        title="Data import"
       />
       <div className="grid gap-6 px-6 pt-4 xl:grid-cols-[minmax(0,1fr)_420px]">
         <section aria-labelledby="entities" className="space-y-4">

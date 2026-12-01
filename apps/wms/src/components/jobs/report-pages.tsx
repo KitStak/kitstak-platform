@@ -9,7 +9,7 @@ import { CopyPlus, RotateCcw, Workflow } from 'lucide-react';
 import { LinkCell } from '@/components/grid/cells';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { EmptyState } from '@/components/ui/empty-state';
+import { ActionCards } from '@/components/ui/empty-state';
 import { InfoTip } from '@/components/ui/info-tip';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
@@ -77,7 +77,6 @@ export function WaveLogPage() {
   return (
     <ListShell<GridRow>
       title="Wave log report"
-      tabs="jobs"
       gridKey={WAVE_LOG_GRID.gridKey}
       path="/api/waves"
       fields={WAVE_LOG_GRID.fields}
@@ -90,9 +89,7 @@ export function WaveLogPage() {
       emptyTitle="No waves have run yet"
       emptyDescription="Run a wave rule, or schedule one, to see its results here."
       emptyAction={
-        <EmptyState
-          compact
-          title=""
+        <ActionCards
           cards={[
             {
               title: 'Go to wave rules',
@@ -185,7 +182,6 @@ export function AllocationExceptionsPage() {
   return (
     <ListShell<GridRow>
       title="Allocation exceptions"
-      tabs="jobs"
       gridKey={ALLOCATION_EXCEPTIONS_GRID.gridKey}
       path="/api/allocation-exceptions"
       fields={ALLOCATION_EXCEPTIONS_GRID.fields}
@@ -328,7 +324,6 @@ export function ShortagePage() {
   return (
     <ListShell<GridRow>
       title="Shortage report"
-      tabs="jobs"
       gridKey={SHORTAGES_GRID.gridKey}
       path="/api/shortages"
       fields={SHORTAGES_GRID.fields}

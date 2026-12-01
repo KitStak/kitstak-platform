@@ -8,12 +8,17 @@ describe('settings hub', () => {
     expect(sections[0]?.items.map((i) => i.href)).toEqual(['/settings/users', '/settings/audit']);
   });
 
-  it('adds Account cards for company settings and apps', () => {
+  it('lists every page once, with custom fields next to company settings', () => {
     const sections = settingsHubSections(
       new Set(['settings.company_settings.view', 'settings.add_ons.view']),
     );
-    const account = sections.find((s) => s.heading === 'Account');
-    expect(account?.items.map((i) => i.label)).toEqual(['Company Settings', 'Apps', 'Custom Fields']);
+    expect(sections.flatMap((s) => s.items.map((i) => i.href))).toEqual([
+      '/settings/company',
+      '/settings/apps',
+      '/settings/custom-fields',
+    ]);
+    const hrefs = settingsHubSections(new Set(settingsHubPermissions())).flatMap((s) => s.items.map((i) => i.href));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
   it('returns nothing for a user without settings permissions', () => {

@@ -3,11 +3,11 @@ import { Suspense } from 'react';
 import { ListingsPage } from '@/components/products/listings-page';
 import { ListPageSkeleton } from '@/components/products/page-skeletons';
 
-export const metadata: Metadata = { title: 'Product Listings' };
+export const metadata: Metadata = { title: 'Product listings' };
 
 export default function Page() {
   return (
-    <Suspense fallback={<ListPageSkeleton title="Product Listings" />}>
+    <Suspense fallback={<ListPageSkeleton title="Product listings" />}>
       <ListingsPage />
     </Suspense>
   );

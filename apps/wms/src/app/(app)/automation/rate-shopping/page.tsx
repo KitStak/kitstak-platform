@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { RateShoppingPage } from '@/components/automation/rate-shopping/rate-shopping-page';
 
-export const metadata: Metadata = { title: 'Rate Shopping Presets' };
+export const metadata: Metadata = { title: 'Rate shopping presets' };
 
 export default function Page() {
   return (

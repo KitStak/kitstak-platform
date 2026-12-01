@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Saved views (BUILD_PLAN F4.3): Save view dialog with "Create New" or "Overwrite"
+ * Saved views (BUILD_PLAN F4.3): Save view dialog with "Create new" or "Overwrite"
  * an existing view, Share and Set as default; a Views menu to apply, set default,
  * share/unshare and delete.
  */

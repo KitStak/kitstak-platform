@@ -25,6 +25,7 @@ import {
   type OrderColumnDef,
   type OrderView,
 } from '@/lib/grid-defs/orders/shipment-orders';
+import { carrierLabel } from '@/lib/carrier-label';
 import { priorityFromRank } from '@/lib/grid-defs/orders/priority';
 import type { OrderRow } from './orders-client';
 
@@ -217,6 +218,8 @@ function cellFor(def: OrderColumnDef): ColumnDef<OrderRow, unknown>['cell'] {
         ) : (
           dash
         );
+    case 'carrier':
+      return ({ getValue }) => text(getValue() ? carrierLabel(String(getValue())) : null);
     case 'totalWeightOz':
       return ({ getValue }) => weight(getValue());
     default:

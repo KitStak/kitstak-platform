@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Locations (`/locations`) on the shared grid: zone strip (drives the zone filter),
- * Import ▾, Generate, Create Location; bulk Label · Assign Capacity ▾ · Lock · Unlock ·
+ * Locations (`/locations`) on the shared grid: zone strip (drives the zone filter), New location,
+ * More ▾ (generate, imports, setup); bulk Label · Assign Capacity ▾ · Lock · Unlock ·
  * Delete; row ⋯ Show Details · Edit · Change Log · Delete.
  */
 import * as React from 'react';
@@ -14,7 +14,6 @@ import {
   History,
   Lock,
   LockOpen,
-  MoreHorizontal,
   Pencil,
   Plus,
   Printer,
@@ -32,6 +31,7 @@ import {
   useNarrowViewport,
 } from '@/components/facility/facility-shared';
 import { DataGrid, GridToolbar, useGrid, type BulkAction, type RowAction } from '@/components/grid';
+import { MoreActions } from '@/components/layout/more-actions';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -74,6 +74,29 @@ export const CAPACITY_IMPORTS = [
   { href: '/imports/product-capacity-update', label: 'Bulk update product capacity' },
   { href: '/imports/lp-capacity', label: 'Bulk import LP capacity' },
   { href: '/imports/lp-capacity-update', label: 'Bulk update LP capacity' },
+] as const;
+
+const LOCATION_IMPORTS = [
+  { href: '/imports/locations', label: 'Bulk import locations', description: 'Add new locations from Excel' },
+  {
+    href: '/imports/locations-update',
+    label: 'Bulk update locations',
+    description: 'Change existing locations by code',
+  },
+] as const;
+
+const LOCATION_MASTERS = [
+  { href: '/settings/data-setup/location-group', label: 'Location groups', description: undefined },
+  {
+    href: '/settings/data-setup/location-zone',
+    label: 'Location zones',
+    description: 'Zones, pick priority and SKU spread',
+  },
+  {
+    href: '/settings/data-setup/mobile-cart-type',
+    label: 'Mobile cart types',
+    description: 'Levels, columns, dimensions, operation',
+  },
 ] as const;
 
 export function LocationsPage() {
@@ -295,149 +318,52 @@ export function LocationsPage() {
     </DropdownMenu>
   );
 
+  const newLocation = perms.create ? (
+    <Button variant="primary" onClick={() => setWizard({ open: true, editId: null, duplicateId: null })}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New location
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Locations"
         helpHref="/locations/help#locations"
         actions={
-          <>
-            {/* Phone: one primary action plus a More menu, so the header stays on one row (judge J1). */}
-            <div className="contents sm:hidden">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="secondary" aria-label="More location actions">
-                    <MoreHorizontal className="h-4 w-4" aria-hidden />
-                    More
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {perms.create ? (
-                    <DropdownMenuItem icon={Wand2} onSelect={() => setGenerator(true)}>
-                      Generate locations
-                    </DropdownMenuItem>
-                  ) : null}
-                  {perms.import_file ? (
-                    <>
-                      <DropdownMenuItem href="/imports/locations" icon={Upload}>
-                        Bulk import locations
-                      </DropdownMenuItem>
-                      <DropdownMenuItem href="/imports/locations-update" icon={Upload}>
-                        Bulk update locations
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                  {perms.assign_capacity
-                    ? CAPACITY_IMPORTS.map((i) => (
-                        <DropdownMenuItem key={i.href} href={i.href} icon={Upload}>
-                          {i.label}
-                        </DropdownMenuItem>
-                      ))
-                    : null}
-                  {perms.create || perms.import_file || perms.assign_capacity ? (
-                    <DropdownMenuSeparator />
-                  ) : null}
-                  <DropdownMenuLabel>Location masters</DropdownMenuLabel>
-                  <DropdownMenuItem href="/settings/data-setup/location-group" icon={Settings2}>
-                    Location groups
+          <MoreActions ariaLabel="More location actions">
+            {perms.create ? (
+              <DropdownMenuItem icon={Wand2} onSelect={() => setGenerator(true)}>
+                Generate locations
+              </DropdownMenuItem>
+            ) : null}
+            {perms.import_file
+              ? LOCATION_IMPORTS.map((i) => (
+                  <DropdownMenuItem key={i.href} href={i.href} icon={Upload} description={i.description}>
+                    {i.label}
                   </DropdownMenuItem>
-                  <DropdownMenuItem href="/settings/data-setup/location-zone" icon={Settings2}>
-                    Location zones
+                ))
+              : null}
+            {/* Phones have no grid toolbar, so its capacity imports are here. */}
+            {narrow && perms.assign_capacity
+              ? CAPACITY_IMPORTS.map((i) => (
+                  <DropdownMenuItem key={i.href} href={i.href} icon={Upload}>
+                    {i.label}
                   </DropdownMenuItem>
-                  <DropdownMenuItem href="/settings/data-setup/mobile-cart-type" icon={Settings2}>
-                    Mobile cart types
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {perms.create ? (
-                <Button
-                  variant="primary"
-                  onClick={() => setWizard({ open: true, editId: null, duplicateId: null })}
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  Create
-                </Button>
-              ) : null}
-            </div>
-            <div className="hidden sm:contents">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="secondary">
-                    <Settings2 className="h-4 w-4" aria-hidden />
-                    Setup
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Location masters</DropdownMenuLabel>
-                  <DropdownMenuItem
-                    href="/settings/data-setup/location-group"
-                    icon={Settings2}
-                    description="Create, edit and delete location groups"
-                  >
-                    Location groups
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    href="/settings/data-setup/location-zone"
-                    icon={Settings2}
-                    description="Zones, pick priority and SKU spread"
-                  >
-                    Location zones
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    href="/settings/data-setup/mobile-cart-type"
-                    icon={Settings2}
-                    description="Levels, columns, dimensions, operation"
-                  >
-                    Mobile cart types
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {perms.import_file ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="secondary">
-                      <Upload className="h-4 w-4" aria-hidden />
-                      Import
-                      <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      href="/imports/locations"
-                      icon={Upload}
-                      description="Add new locations from Excel"
-                    >
-                      Bulk import locations
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      href="/imports/locations-update"
-                      icon={Upload}
-                      description="Change existing locations by code"
-                    >
-                      Bulk update locations
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-              {perms.create ? (
-                <Button variant="secondary" onClick={() => setGenerator(true)}>
-                  <Wand2 className="h-4 w-4" aria-hidden />
-                  Generate locations
-                </Button>
-              ) : null}
-              {perms.create ? (
-                <Button
-                  variant="primary"
-                  onClick={() => setWizard({ open: true, editId: null, duplicateId: null })}
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  Create location
-                </Button>
-              ) : null}
-            </div>
-          </>
+                ))
+              : null}
+            {perms.create || perms.import_file || (narrow && perms.assign_capacity) ? (
+              <DropdownMenuSeparator />
+            ) : null}
+            <DropdownMenuLabel>Location setup</DropdownMenuLabel>
+            {LOCATION_MASTERS.map((i) => (
+              <DropdownMenuItem key={i.href} href={i.href} icon={Settings2} description={i.description}>
+                {i.label}
+              </DropdownMenuItem>
+            ))}
+          </MoreActions>
         }
+        primary={newLocation}
       />
       <ZoneSummaryStrip
         zones={zones.data?.data ?? []}
@@ -485,33 +411,9 @@ export function LocationsPage() {
             columns={columns}
             getRowId={(r) => r.id}
             rowActions={rowActions}
-            emptyTitle={
-              g.grid.query.filters.length || g.grid.query.q
-                ? 'No locations match these filters'
-                : 'No locations yet'
-            }
-            emptyDescription={
-              g.grid.query.filters.length || g.grid.query.q
-                ? 'Clear a filter or search for another code.'
-                : 'Create one, generate a whole aisle, or import from Excel.'
-            }
-            emptyAction={
-              perms.create ? (
-                <div className="flex gap-2">
-                  <Button onClick={() => setGenerator(true)}>
-                    <Wand2 className="h-4 w-4" />
-                    Generate locations
-                  </Button>
-                  <Button
-                    variant="primary"
-                    onClick={() => setWizard({ open: true, editId: null, duplicateId: null })}
-                  >
-                    <Plus className="h-4 w-4" />
-                    Create location
-                  </Button>
-                </div>
-              ) : undefined
-            }
+            emptyTitle="No locations yet"
+            emptyDescription="Add one, generate a whole aisle, or import from Excel."
+            emptyAction={newLocation}
           />
         </div>
         <LocationCardList
@@ -527,14 +429,20 @@ export function LocationsPage() {
           gridKey={g.gridProps.gridKey}
           queryString={g.gridProps.queryString}
           empty={
-            g.grid.query.filters.length || g.grid.query.q
+            g.filtered
               ? {
-                  title: 'No locations match these filters',
-                  description: 'Clear a filter or search for another code.',
+                  title: 'No locations match',
+                  description: 'Change or clear the filters to see more.',
+                  action: (
+                    <Button variant="secondary" size="sm" onClick={g.gridProps.onClearFilters}>
+                      Clear filters
+                    </Button>
+                  ),
                 }
               : {
                   title: 'No locations yet',
-                  description: 'Create one, generate a whole aisle, or import from Excel.',
+                  description: 'Add one, generate a whole aisle, or import from Excel.',
+                  action: newLocation,
                 }
           }
         />

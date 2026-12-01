@@ -724,7 +724,7 @@ export function ShipmentPackageWizardDrawer({
       width={60}
       bodyClassName="pb-0"
       title={
-        editId ? `Edit shipment package ${detail.data?.data.code ?? ''}`.trim() : 'Create shipment package'
+        editId ? `Edit shipment package ${detail.data?.data.code ?? ''}`.trim() : 'New shipment package'
       }
     >
       {editId && detail.isError ? (

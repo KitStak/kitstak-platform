@@ -118,7 +118,7 @@ export interface GotoShortcut {
 
 export const GOTO_SHORTCUTS: readonly GotoShortcut[] = [
   { key: 'd', href: '/dashboard', description: 'Go to Dashboard' },
-  { key: 'o', href: '/orders', description: 'Go to Shipment Orders' },
+  { key: 'o', href: '/orders', description: 'Go to shipment orders' },
   { key: 'j', href: '/jobs', description: 'Go to Jobs' },
   { key: 'r', href: '/receiving', description: 'Go to Receiving' },
   { key: 'i', href: '/inventory', description: 'Go to Inventory' },
@@ -201,7 +201,7 @@ export interface HelpCategory {
 export const HELP_CATEGORIES: readonly HelpCategory[] = [
   {
     key: 'process-manuals',
-    title: 'Process Manuals',
+    title: 'Process manuals',
     description: 'Step-by-step guides for receiving, picking, packing, shipping, counts and returns.',
     articles: [
       {
@@ -251,7 +251,7 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
           'Ship the order. The tracking number is sent to the sales channel.',
         ],
         links: [
-          { label: 'Packing Station', href: '/packing-station' },
+          { label: 'Packing station', href: '/packing-station' },
           { label: 'Shipments', href: '/shipments' },
         ],
       },
@@ -281,7 +281,7 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
         ],
         links: [
           { label: 'Returns', href: '/orders/returns' },
-          { label: 'Return Station', href: '/return-station' },
+          { label: 'Return station', href: '/return-station' },
           { label: 'Return process rules', href: '/settings/data-setup/return-process' },
         ],
       },
@@ -361,7 +361,7 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
   },
   {
     key: 'workflow-rules',
-    title: 'Workflow Rules',
+    title: 'Workflow rules',
     description: 'Automate order handling with workflows, allocation and putaway algorithms.',
     articles: [
       {
@@ -393,7 +393,7 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
   },
   {
     key: 'client-management',
-    title: 'Client Management',
+    title: 'Client management',
     description: 'Clients, billing, contracts and value-added services.',
     articles: [
       {
@@ -502,19 +502,19 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
           'Inactive values are hidden from drop-downs but kept on existing records.',
           'Every change is in the change log of the value.',
         ],
-        links: [{ label: 'Data Setup', href: '/settings/data-setup/code-generation' }],
+        links: [{ label: 'Data setup', href: '/settings/data-setup/code-generation' }],
       },
     ],
   },
   {
     key: 'release-notes',
-    title: 'Release Notes',
+    title: 'Release notes',
     description: 'What changed in each KitStak release.',
     articles: [],
   },
   {
     key: 'account-management',
-    title: 'Account Management',
+    title: 'Account management',
     description: 'Users, roles, permissions, your profile, passwords and privacy.',
     articles: [
       {

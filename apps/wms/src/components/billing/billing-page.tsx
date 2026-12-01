@@ -300,22 +300,16 @@ export function BillingPage() {
   };
   const meta = pending ? META[pending.kind] : null;
   const count = pending?.rows.length ?? 0;
+  const newForm = perms.create ? (
+    <Button variant="primary" onClick={() => router.push('/billing/new')}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New billing form
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="3PL Billing"
-        tabs="billing"
-        actions={
-          <>
-            {perms.create ? (
-              <Button variant="primary" onClick={() => router.push('/billing/new')}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create billing form
-              </Button>
-            ) : null}
-          </>
-        }
-      />
+      <PageHeader title="3PL billing" tabs="billing" primary={newForm} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search billing name or client"
@@ -334,14 +328,7 @@ export function BillingPage() {
             ? 'Clear a filter or search for another name.'
             : 'Create a billing form for a client, add its fees, then calculate bills.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => router.push('/billing/new')}>
-              <Plus className="h-4 w-4" />
-              Create billing form
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newForm}
       />
       <CalculateDialog
         open={calc !== null}

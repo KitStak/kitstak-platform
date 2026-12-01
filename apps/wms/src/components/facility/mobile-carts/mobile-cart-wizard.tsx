@@ -696,7 +696,7 @@ export function MobileCartWizardDrawer({
       dirty={dirty}
       width={60}
       bodyClassName="pb-0"
-      title={editId ? `Edit mobile cart ${detail.data?.data.code ?? ''}`.trim() : 'Create mobile cart'}
+      title={editId ? `Edit mobile cart ${detail.data?.data.code ?? ''}`.trim() : 'New mobile cart'}
     >
       {editId && detail.isError ? (
         <EmptyState

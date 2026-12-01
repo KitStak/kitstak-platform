@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { requirePagePermission } from '@/server/auth/permissions';
 import { VasPage } from '@/components/billing/vas-page';
 
-export const metadata: Metadata = { title: 'VAS Operations' };
+export const metadata: Metadata = { title: 'VAS operations' };
 
 /** Server-side gate: roles without access go to /forbidden instead of seeing a retryable 403 grid. */
 async function Gated() {

@@ -411,9 +411,8 @@ export function BillingReportsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Billing Report"
+        title="Billing report"
         tabs="billing"
-        helper="Approve bills to lock them for invoicing."
         actions={
           <Button onClick={() => setRuns(true)}>
             <CalendarClock className="h-4 w-4" aria-hidden />

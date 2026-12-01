@@ -296,7 +296,7 @@ export function VendorDrawer({
       title={
         <span className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-primary" aria-hidden />
-          {editing ? 'Edit vendor' : 'Create vendor'}
+          {editing ? 'Edit vendor' : 'New vendor'}
         </span>
       }
       description={editing ? vendor?.displayName : undefined}

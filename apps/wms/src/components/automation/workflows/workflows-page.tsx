@@ -36,7 +36,6 @@ import {
   PowerOff,
   ShieldAlert,
   Trash2,
-  Workflow,
 } from 'lucide-react';
 import {
   DataGrid,
@@ -340,9 +339,11 @@ export function WorkflowsPage() {
             tabIndex={0}
             className="flex min-w-0 items-center gap-1.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <Badge tone="info" className="shrink-0">
-              {row.original.match === 'All' ? 'All' : 'Any'} · {row.original.conditionCount}
-            </Badge>
+            {row.original.conditionCount > 0 ? (
+              <Badge tone="info" className="shrink-0">
+                {row.original.match === 'All' ? 'All' : 'Any'} · {row.original.conditionCount}
+              </Badge>
+            ) : null}
             <span className="line-clamp-2 whitespace-normal break-words text-xs leading-4 text-secondary">
               {row.original.conditionSummary}
             </span>
@@ -431,26 +432,26 @@ export function WorkflowsPage() {
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newWorkflow = perms.create ? (
+    <Button variant="primary" onClick={() => router.push('/automation/workflows/new')}>
+      <Plus className="h-4 w-4" />
+      New workflow
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Workflows"
         actions={
-          <div className="flex gap-2">
-            {perms.edit ? (
-              <Button variant="secondary" onClick={() => setSequence(true)}>
-                <ArrowDownUp className="h-4 w-4" />
-                Change sequence
-              </Button>
-            ) : null}
-            {perms.create ? (
-              <Button variant="primary" onClick={() => router.push('/automation/workflows/new')}>
-                <Plus className="h-4 w-4" />
-                Create Workflow
-              </Button>
-            ) : null}
-          </div>
+          perms.edit ? (
+            <Button variant="secondary" onClick={() => setSequence(true)}>
+              <ArrowDownUp className="h-4 w-4" />
+              Change sequence
+            </Button>
+          ) : null
         }
+        primary={newWorkflow}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -470,14 +471,7 @@ export function WorkflowsPage() {
             ? 'Clear a filter or search for another name.'
             : 'Workflows run on every new order. Start with blocking PO box addresses or tagging VIP clients.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => router.push('/automation/workflows/new')}>
-              <Workflow className="h-4 w-4" />
-              Create workflow
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newWorkflow}
       />
       <SequenceDialog open={sequence} onOpenChange={setSequence} onSaved={() => g.refetch()} seed={g.rows} />
       <EntityChangeLogDrawer

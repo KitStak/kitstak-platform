@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { CompanyPage } from '@/components/admin/company/company-page';
 import { requirePagePermission } from '@/server/auth/permissions';
 
-export const metadata: Metadata = { title: 'Company Settings' };
+export const metadata: Metadata = { title: 'Company settings' };
 
 async function Guard() {
   await requirePagePermission('settings.company_settings.view', '/settings/company');

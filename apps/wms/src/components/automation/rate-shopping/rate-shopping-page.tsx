@@ -190,19 +190,16 @@ export function RateShoppingPage() {
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   const create = () => setDrawer({ open: true, editId: null });
+  const newPreset = perms.create ? (
+    <Button variant="primary" onClick={create}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New rate shopping preset
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Rate Shopping Presets"
-        actions={
-          perms.create ? (
-            <Button variant="primary" onClick={create}>
-              <Plus className="h-4 w-4" aria-hidden />
-              Create Rate Shopping Preset
-            </Button>
-          ) : undefined
-        }
-      />
+      <PageHeader title="Rate shopping presets" primary={newPreset} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search by name"
@@ -221,14 +218,7 @@ export function RateShoppingPage() {
             ? 'Clear a filter or search for another name.'
             : 'Create a preset to let labels pick the cheapest or fastest service automatically.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={create}>
-              <Plus className="h-4 w-4" />
-              Create rate shopping preset
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newPreset}
       />
       <PresetDrawer
         open={drawer.open}

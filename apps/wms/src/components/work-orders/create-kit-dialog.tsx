@@ -68,7 +68,7 @@ export function CreateKitDialog({ open, onOpenChange, workOrderId, onDone }: Cre
     <Drawer
       open={open}
       onOpenChange={onOpenChange}
-      title="Create kit"
+      title="Build kits"
       width={60}
       bodyClassName="flex flex-col p-0"
     >

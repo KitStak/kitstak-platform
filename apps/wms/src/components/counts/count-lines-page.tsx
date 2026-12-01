@@ -232,7 +232,7 @@ function MoreDetailsButton({
           ) : (
             <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
           )}
-          More Details
+          More details
         </Button>
       </DisabledReason>
       <span
@@ -333,7 +333,7 @@ export function CountLinesPage({ kind }: { readonly kind: Kind }) {
       ? [
           {
             key: 'recount',
-            label: 'Create Recount',
+            label: 'Create recount',
             icon: RotateCcw,
             info: COUNT_ACTION_INFO.recount,
             emptyReason: `Select at least one counted ${noun}`,
@@ -451,18 +451,16 @@ export function CountLinesPage({ kind }: { readonly kind: Kind }) {
           selectable={can.cancel || can.update || can.recount}
           rowActions={rowActions}
           onRowClick={(row) => router.push(`/counts/${encodeURIComponent(row.planCode)}`)}
-          emptyTitle={
-            kind === 'locations' ? 'No count locations match this view' : 'No count SKUs match this view'
-          }
+          emptyTitle={kind === 'locations' ? 'No count locations yet' : 'No count SKUs yet'}
           emptyDescription={
             kind === 'skus'
-              ? 'Every SKU in scope of a count plan appears here with its status and expected quantity, before and after counting. Clear the filters or create a count plan.'
-              : 'Count lines appear here once a count plan is created. Clear the filters or create a count plan from the Count Plan tab.'
+              ? 'Every SKU in scope of a count plan appears here with its status and expected quantity, before and after counting.'
+              : 'Count lines appear here once a count plan is created.'
           }
           emptyAction={
             can.create ? (
-              <Button variant="secondary" onClick={() => router.push('/counts?new=1')}>
-                Create New Count
+              <Button variant="primary" onClick={() => router.push('/counts?new=1')}>
+                New count
               </Button>
             ) : undefined
           }

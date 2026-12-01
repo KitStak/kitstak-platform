@@ -27,6 +27,7 @@ import {
   UnfulfilledCard,
   type PanelFreshness,
 } from './widgets';
+import { dashboardCardHasContent } from './dashboard-cards';
 import { CustomizeDashboard, useDashboardLayout, type DashboardCardId } from './dashboard-layout';
 
 /** Grid span per card in the 12-column dashboard grid (default order reproduces the classic layout). */
@@ -41,9 +42,31 @@ export const CARD_SPAN: Readonly<Record<DashboardCardId, string>> = {
   jobs: 'lg:col-span-12',
 };
 
+const RANK_IDS: readonly DashboardCardId[] = ['channels', 'clients', 'carriers', 'countries'];
+
+/** Rank cards side by side share the row: 4, 3, 2 or 1 of them fill it. */
+const RANK_SPANS: Readonly<Record<number, string>> = {
+  1: 'lg:col-span-12',
+  2: 'md:col-span-6',
+  3: 'md:col-span-6 xl:col-span-4',
+};
+
+/** How many rank cards stand next to each other around position `i`. */
+function rankRun(visible: readonly DashboardCardId[], i: number): number {
+  const isRank = (k: number) => {
+    const id = visible[k];
+    return id !== undefined && RANK_IDS.includes(id);
+  };
+  let from = i;
+  let to = i;
+  while (isRank(from - 1)) from -= 1;
+  while (isRank(to + 1)) to += 1;
+  return to - from + 1;
+}
+
 /**
- * Spans for the visible cards. A Progress / Unfulfilled card whose partner is hidden or not
- * next to it takes the full row, so hiding a card never leaves a hole.
+ * Spans for the visible cards. A Progress / Open orders card whose partner is hidden or not next
+ * to it takes the full row and rank cards share theirs, so a card left out never leaves a hole.
  */
 export function cardSpans(visible: readonly DashboardCardId[]): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
@@ -52,6 +75,7 @@ export function cardSpans(visible: readonly DashboardCardId[]): Readonly<Record<
     const next = visible[i + 1];
     if (id === 'progress') out[id] = next === 'unfulfilled' ? CARD_SPAN.progress : 'lg:col-span-12';
     else if (id === 'unfulfilled') out[id] = prev === 'progress' ? CARD_SPAN.unfulfilled : 'lg:col-span-12';
+    else if (RANK_IDS.includes(id)) out[id] = RANK_SPANS[rankRun(visible, i)] ?? CARD_SPAN[id];
     else out[id] = CARD_SPAN[id];
   });
   return out;
@@ -179,7 +203,7 @@ export function DashboardView({
   React.useEffect(() => setMounted(true), []);
   const updated =
     mounted && q.dataUpdatedAt
-      ? new Date(q.dataUpdatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+      ? new Date(q.dataUpdatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
       : null;
   // Per-card "Updated hh:mm" stamps: the payload's compute time, aged on a 30 s client tick.
   const [now, setNow] = React.useState<number | null>(null);
@@ -200,7 +224,10 @@ export function DashboardView({
     }),
     [data, q.isFetching, mounted, now],
   );
-  const visibleCards = layout.order.filter((id) => !layout.hidden.includes(id));
+  // Cards the viewer keeps on that have nothing to show (all zero, a one-row leaderboard) wait until they do.
+  const visibleCards = layout.order.filter(
+    (id) => !layout.hidden.includes(id) && (!data || dashboardCardHasContent(id, data)),
+  );
   const spans = cardSpans(visibleCards);
 
   const day = data?.businessDay;
@@ -227,13 +254,13 @@ export function DashboardView({
         subtitle={
           <span className="inline-flex items-center gap-1">
             <span className="tabular-nums" aria-live="polite">
-              {updated ? `Updated ${updated}, refreshes every minute` : 'Live warehouse activity'}
+              {updated ? `Updated ${updated}` : null}
             </span>
             <Button
               size="icon-sm"
               variant="ghost"
               aria-label="Refresh dashboard"
-              title="Refresh now (auto every 60 s)"
+              title="Refresh now. It also refreshes every minute."
               onClick={() => void q.refetch()}
               disabled={q.isFetching}
             >
@@ -331,9 +358,9 @@ function DashboardCard({ id, data }: { readonly id: DashboardCardId; readonly da
     case 'breakdown':
       return <StatusBreakdownCard data={data} />;
     case 'channels':
-      return <RankCard title="Channels" rows={data.ranks.channels} />;
+      return <RankCard title="Open orders by channel" rows={data.ranks.channels} />;
     case 'clients':
-      return <RankCard title="Clients" rows={data.ranks.clients} />;
+      return <RankCard title="Open orders by client" rows={data.ranks.clients} />;
     case 'carriers':
       return (
         <RankCard
@@ -350,17 +377,16 @@ function DashboardCard({ id, data }: { readonly id: DashboardCardId; readonly da
             },
             {
               key: 'backlog',
-              label: 'Backlog',
-              description: 'Backlog orders per assigned carrier',
+              label: 'Open orders',
+              description: 'Open orders per assigned carrier',
               rows: data.ranks.carriers,
-              empty: 'No backlog orders in this selection.',
-              emptyAction: { label: 'All orders', href: '/orders' },
+              empty: 'No open orders in this selection.',
             },
           ]}
         />
       );
     case 'countries':
-      return <RankCard title="Order by country" rows={data.ranks.countries} />;
+      return <RankCard title="Open orders by country" rows={data.ranks.countries} />;
     default:
       return <JobsCard data={data} />;
   }

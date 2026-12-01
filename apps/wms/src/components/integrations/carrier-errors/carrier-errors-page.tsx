@@ -60,9 +60,9 @@ import { ProviderCell, providerOptions } from '@/components/integrations/shared/
 
 const optionList = z.array(z.object({ id: z.string(), setupName: z.string() }));
 const STEP_LABEL: Readonly<Record<string, string>> = {
-  LabelGeneration: 'Label Generation',
-  RateCall: 'Rate Call',
-  VoidLabel: 'Void/Cancel Label',
+  LabelGeneration: 'Label generation',
+  RateCall: 'Rate call',
+  VoidLabel: 'Void/cancel label',
   Tracking: 'Tracking',
   Pickup: 'Pickup',
 };
@@ -403,16 +403,7 @@ export function CarrierErrorsPage({ step }: { readonly step: CallStep }) {
   ];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Carrier Monitoring"
-        tabs={tabs}
-        helpHref="/integrations/help#carrier-errors"
-        breadcrumbs={[
-          { label: 'Integrations' },
-          { label: 'Carrier Errors', href: '/integrations/carrier-errors/label-generation' },
-          { label: `${STEP_LABEL[step]} Errors` },
-        ]}
-      />
+      <PageHeader title="Carrier errors" tabs={tabs} helpHref="/integrations/help#carrier-errors" />
       <div className="flex min-h-0 flex-1 flex-col pb-4">
         <GridToolbar
           {...g.toolbarProps}

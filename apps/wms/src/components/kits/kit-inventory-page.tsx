@@ -36,9 +36,6 @@ import { DisassembleDialog, type DisassemblePrefill } from '../work-orders/disas
 import { KitBuildPreviewDrawer } from './kit-build-preview-drawer';
 import type { GridFilter } from '@/server/query/grid-query';
 
-export const KIT_INVENTORY_HELPER =
-  'Kit to Stock kits are built ahead by work orders; Kit to Order kits are assembled when an order is fulfilled.';
-
 export const KIT_TYPE_OPTIONS = [
   { key: 'all', label: 'All kits', tip: 'Kit to Stock and Kit to Order' },
   { key: 'Kit to Stock', label: 'Kit to Stock', tip: 'Built ahead of demand by a work order and stocked' },
@@ -257,31 +254,31 @@ export function KitInventoryPage() {
   const open = () => openFor(selected[0]);
 
   const rowActions = (r: KitInventoryRow): readonly RowAction[] => [
-    { key: 'product', label: 'Open Product', icon: Eye, href: `/products/${r.kitProductId}` },
+    { key: 'product', label: 'Open product', icon: Eye, href: `/products/${r.kitProductId}` },
     {
       key: 'components',
-      label: 'View Components',
+      label: 'View components',
       icon: Layers,
       href: `/products/${r.kitProductId}?tab=kits`,
     },
     {
       key: 'availability',
-      label: 'Component Availability',
+      label: 'Component availability',
       icon: ListTree,
       href: `/inventory/kit-components?f.includedKitsText=ct:${encodeURIComponent(r.sku)}`,
     },
     {
       key: 'work-orders',
-      label: 'Work Orders for This Kit',
+      label: 'Work orders for this kit',
       icon: ClipboardList,
       href: `/work-orders?f.kitSku=eq:${encodeURIComponent(r.sku)}`,
     },
-    { key: 'create-kit', label: 'Create Kit (Preview)', icon: Boxes, onSelect: () => setPreview(r) },
+    { key: 'create-kit', label: 'Build kits (preview)', icon: Boxes, onSelect: () => setPreview(r) },
     ...(canDisassemble
       ? [
           {
             key: 'disassemble',
-            label: 'Disassemble Kit',
+            label: 'Disassemble kit',
             icon: Unlink,
             disabledReason: disassembleReason(r, canDisassemble),
             onSelect: () =>
@@ -298,7 +295,7 @@ export function KitInventoryPage() {
       ? [
           {
             key: 'create-wo',
-            label: 'Create Work Order',
+            label: 'New work order',
             icon: Plus,
             disabledReason: createWoReason([r]),
             onSelect: () => openFor(r),
@@ -332,9 +329,9 @@ export function KitInventoryPage() {
     </div>
   );
 
-  const trailing = (
-    <div className="flex items-center gap-2">
-      {typeSegments}
+  // The last calculation is about the page, so it stays while no kit is listed.
+  const recalculate = (
+    <>
       <Tooltip
         content={`Recalculated automatically every ${Math.round((stamp.data?.data.everyMs ?? 900_000) / 60_000)} minutes`}
       >
@@ -353,14 +350,20 @@ export function KitInventoryPage() {
           ) : (
             <RefreshCw className="h-3.5 w-3.5" aria-hidden />
           )}
-          Recalculate Now
+          Recalculate now
         </Button>
       ) : null}
-      {canCreate ? (
+    </>
+  );
+
+  const trailing = (
+    <div className="flex items-center gap-2">
+      {typeSegments}
+      {canCreate && g.selectedIds.length > 0 ? (
         <DisabledReason reason={reason}>
           <Button variant="primary" disabled={Boolean(reason)} onClick={open}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
-            Create Work Order
+            New work order
           </Button>
         </DisabledReason>
       ) : null}
@@ -369,8 +372,14 @@ export function KitInventoryPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader title="Kit Inventory" helper={KIT_INVENTORY_HELPER} tabs="inventory" />
-      <GridToolbar {...g.toolbarProps} searchPlaceholder="Search by SKU" bulkNoun="kit" trailing={trailing} />
+      <PageHeader title="Kit inventory" tabs="inventory" />
+      <GridToolbar
+        {...g.toolbarProps}
+        searchPlaceholder="Search by SKU"
+        bulkNoun="kit"
+        trailing={trailing}
+        persistent={recalculate}
+      />
       <GridStallNotice loading={g.isLoading} onRetry={g.refetch} noun="kit inventory" />
       <div className="flex min-h-0 flex-1 flex-col">
         <DataGrid<KitInventoryRow>
@@ -379,7 +388,7 @@ export function KitInventoryPage() {
           getRowId={(r) => r.id}
           rowActions={rowActions}
           exportColumns={KIT_INVENTORY_EXPORT_COLUMNS}
-          emptyTitle="No kits match this view"
+          emptyTitle="No kits yet"
           emptyDescription="Kits appear here once a kit product has stock, components in stock or open orders in a warehouse."
         />
       </div>

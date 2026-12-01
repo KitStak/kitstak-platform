@@ -5,7 +5,7 @@
  * - Add/Edit Condition: Apply To All or Specify; field list per catalog, comparators by field
  *   type, and a typed value editor (lookup multi-select, number, text, date, yes/no).
  * - Add/Edit Action (putaway): the 38 actions; parameterised ones show a value field.
- * - Add/Edit Order By: method + Ascending/Descending ("Add Order By" — fixes Logiwa's copy bug).
+ * - Add/Edit Order By: method + Ascending/Descending ("Add order by" — fixes Logiwa's copy bug).
  * Every modal validates inline and keeps Add disabled with a reason until complete.
  */
 import * as React from 'react';
@@ -435,7 +435,7 @@ export function ConditionModal({
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'all', label: 'Apply To All' },
+                { value: 'all', label: 'Apply to all' },
                 { value: 'specify', label: 'Specify Condition' },
               ]}
             />
@@ -753,7 +753,7 @@ export function OrderByModal({
             Cancel
           </Button>
           <Button variant="primary" onClick={submit}>
-            {initial ? 'Save order by' : 'Add Order By'}
+            {initial ? 'Save order by' : 'Add order by'}
           </Button>
         </DialogFooter>
       </DialogContent>

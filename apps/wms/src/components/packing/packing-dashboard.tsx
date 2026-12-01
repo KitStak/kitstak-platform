@@ -4,16 +4,26 @@
  * Packing Station dashboard (`/packing-station`, M04 §1). Left: Warehouse* and Packing
  * Station* (Packing-area locations), remembered per user. Center: Start Packing with
  * Scan a Tote / Scan a Location / Scan a Putwall-Mobile Cart / List and Select Order.
- * Right: user card and live KPIs (orders and products packed today, orders to pack).
+ * Right: user card and live KPIs (`packing-kpis.ts` decides which ones have something to say).
  */
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ClipboardList, Grid3x3, ListChecks, MapPin, ShoppingBasket, Warehouse } from 'lucide-react';
+import {
+  CircleHelp,
+  ClipboardList,
+  Grid3x3,
+  ListChecks,
+  MapPin,
+  ShoppingBasket,
+  Warehouse,
+} from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Kbd } from '@/components/ui/kbd';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select } from '@/components/ui/select';
 import { StatTile } from '@kitstak/ui/dashboard';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -23,6 +33,7 @@ import { useShortcut } from '@/lib/keyboard';
 import { useApiQuery } from '@/lib/query-client';
 import { cn } from '@/lib/utils';
 import { PackingHistoryCard } from './packing-history';
+import { packingTiles, stationFacts, type PackingKpisView } from './packing-kpis';
 import { useStationMemory } from './station-memory';
 import { defaultPick, pickStation } from '@/components/returns/return-station-model';
 import { roleLabel, useHydratedMe } from '@/components/returns/returns-client';
@@ -33,21 +44,6 @@ interface Station {
   readonly warehouseId: string;
   readonly description: string | null;
   readonly countLockPlan?: string | null;
-}
-interface Kpis {
-  readonly ordersPackedToday: number;
-  readonly productsPackedToday: number;
-  readonly ordersToPack: number;
-  readonly packShortHeld?: number;
-  readonly hospitalUnits?: number;
-  readonly ordersWithWarnings?: number;
-  readonly station?: {
-    readonly id: string;
-    readonly code: string;
-    readonly ordersPackedToday: number;
-    readonly productsPackedToday: number;
-    readonly packers: number;
-  } | null;
 }
 interface Memory {
   readonly warehouseId: string | null;
@@ -86,6 +82,39 @@ export const START_MODES = [
   },
 ] as const;
 
+const PACK_SCREEN_KEYS = [
+  { key: 'Enter', does: 'submits a scan' },
+  { key: 'F2', does: 'closes the package' },
+  { key: 'F9', does: 'completes packing' },
+] as const;
+
+function ShortcutHelp() {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Pack screen shortcuts"
+          title="Pack screen shortcuts"
+        >
+          <CircleHelp className="h-4 w-4" aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-label="Pack screen shortcuts">
+        <p className="text-xs font-semibold text-foreground">On the pack screen</p>
+        <ul className="mt-2 space-y-1.5 text-xs text-secondary">
+          {PACK_SCREEN_KEYS.map((s) => (
+            <li key={s.key}>
+              <Kbd>{s.key}</Kbd> {s.does}
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function PackingDashboard() {
   const router = useRouter();
   const me = { data: useHydratedMe() };
@@ -113,7 +142,7 @@ export function PackingDashboard() {
   // A count-locked station is skipped while an unlocked one exists (packing into it can't commit).
   const station = pickStation(list, mem.stationId);
   const kpiQuery = warehouseId ? { warehouseId, ...(station ? { stationId: station.id } : {}) } : undefined;
-  const kpis = useApiQuery<Kpis>(
+  const kpis = useApiQuery<PackingKpisView>(
     ['packing', 'kpis', warehouseId ?? '', station?.id ?? ''],
     warehouseId ? '/api/packing/kpis' : null,
     { query: kpiQuery, refetchInterval: 30_000, refetchOnMount: 'always', staleTime: 0 },
@@ -133,6 +162,8 @@ export function PackingDashboard() {
           : 'Choose a packing station first'
         : lockReason;
   const k = kpis.data?.data;
+  const tiles = k ? packingTiles(k) : [];
+  const facts = stationFacts(k?.station ?? null);
 
   const go = (mode: string, listMode = false) => {
     if (!station) return;
@@ -147,23 +178,15 @@ export function PackingDashboard() {
   return (
     <div className="pb-8">
       <PageHeader
-        title="Packing Station"
-        breadcrumbs={[{ label: 'Fulfillment' }, { label: 'Outbound' }, { label: 'Packing Station' }]}
+        title="Packing station"
+        breadcrumbs={[{ label: 'Fulfillment' }, { label: 'Outbound' }, { label: 'Packing station' }]}
         actions={
-          <span className="flex items-center gap-4">
-            <Link
-              href="/packing-station/hospitals"
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              Hospital locations
-            </Link>
-            <Link
-              href="/orders?f.status=in%3AReady%20to%20Pack%2CPacking%20Started"
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              Orders to pack
-            </Link>
-          </span>
+          <Link
+            href="/packing-station/hospitals"
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            Hospital locations
+          </Link>
         }
       />
       <div className="grid gap-4 px-6 pt-4 xl:grid-cols-[300px_minmax(0,1fr)_280px]">
@@ -228,7 +251,10 @@ export function PackingDashboard() {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <h2 className="text-base font-semibold">Start packing</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Start packing</h2>
+            <ShortcutHelp />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {START_MODES.map((m) => (
               <DisabledReason key={m.mode} reason={reason}>
@@ -256,10 +282,6 @@ export function PackingDashboard() {
               </DisabledReason>
             ))}
           </div>
-          <p className="text-xs text-secondary">
-            Shortcuts on the pack screen: <Kbd>Enter</Kbd> submits a scan · <Kbd>F2</Kbd> closes the package ·{' '}
-            <Kbd>F9</Kbd> completes packing.
-          </p>
           <PackingHistoryCard
             warehouseId={warehouseId}
             warehouseCode={warehouses.find((w) => w.id === warehouseId)?.code ?? ''}
@@ -277,123 +299,39 @@ export function PackingDashboard() {
                 ) : null}
                 {user?.email}
               </p>
-              <p className="text-2xs text-secondary">
-                {station ? `At ${station.code}` : 'No station chosen'}
-              </p>
             </div>
           </Card>
-          <StatTile
-            label="Orders packed today"
-            value={
-              kpis.isPending && Boolean(warehouseId) ? (
-                <Skeleton className="h-6 w-16" />
-              ) : (
-                (k?.ordersPackedToday ?? 'None')
-              )
-            }
-            href={null}
-            explain={
-              <InfoTip content="Orders you completed packing today." label="About orders packed today" />
-            }
-          />
-          <StatTile
-            label="Products packed today"
-            value={
-              kpis.isPending && Boolean(warehouseId) ? (
-                <Skeleton className="h-6 w-16" />
-              ) : (
-                (k?.productsPackedToday ?? 'None')
-              )
-            }
-            href={null}
-            explain={<InfoTip content="Units you packed today." label="About products packed today" />}
-          />
-          <StatTile
-            label="Total orders to be packed"
-            value={
-              kpis.isPending && Boolean(warehouseId) ? (
-                <Skeleton className="h-6 w-16" />
-              ) : (
-                (k?.ordersToPack ?? 'None')
-              )
-            }
-            href="/orders?f.status=in%3AReady%20to%20Pack%2CPacking%20Started"
-            explain={
-              <InfoTip
-                content="Orders List and select would show: Ready to Pack or Packing Started, units left to pack, no open pack short."
-                label="About total orders to be packed"
-              />
-            }
-          />
-          <StatTile
-            label="Pack-short orders held"
-            value={
-              kpis.isPending && Boolean(warehouseId) ? (
-                <Skeleton className="h-6 w-16" />
-              ) : (
-                (k?.packShortHeld ?? 'None')
-              )
-            }
-            href="/packing-station/hospitals"
-            explain={
-              <InfoTip
-                content={`Orders with an open pack short: Report Issue moved their picked stock to a hospital location${k ? ` (${k.hospitalUnits ?? 0} unit${k.hospitalUnits === 1 ? '' : 's'} in hospitals now)` : ''}. Resolve the pack short on the order to pack it.`}
-                label="About pack-short orders held"
-              />
-            }
-          />
-          <StatTile
-            label="Orders with packing warnings"
-            value={
-              kpis.isPending && Boolean(warehouseId) ? (
-                <Skeleton className="h-6 w-16" />
-              ) : (
-                (k?.ordersWithWarnings ?? 'None')
-              )
-            }
-            href={null}
-            explain={
-              <InfoTip
-                content="Orders to pack that carry a Packing Warning Type. The warning opens on the pack screen at its trigger and must be acknowledged."
-                label="About orders with packing warnings"
-              />
-            }
-          />
-          <div data-testid="ps-station-kpis">
-            <Card className="space-y-2 p-4">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-body">
-                <MapPin className="h-3.5 w-3.5 text-secondary" aria-hidden />
-                {station ? `Station ${station.code} today` : 'Station today'}
-              </p>
-              {station && k?.station ? (
-                <dl className="grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <dt className="text-2xs text-secondary">Orders</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{k.station.ordersPackedToday}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-2xs text-secondary">Units</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{k.station.productsPackedToday}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-2xs text-secondary">Packers</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{k.station.packers}</dd>
-                  </div>
-                </dl>
-              ) : (
-                <p className="text-xs text-secondary">
-                  {station
-                    ? kpis.isPending
-                      ? 'Loading…'
-                      : 'No packing at this station yet today.'
-                    : meLoading || (stations.isPending && warehouseId)
-                      ? 'Loading…'
-                      : 'Choose a station to see its totals.'}
+          {kpis.isPending && warehouseId ? (
+            <StatTile label="Orders to pack" value={<Skeleton className="h-6 w-16" />} href={null} />
+          ) : null}
+          {tiles.map((tile) => (
+            <StatTile
+              key={tile.key}
+              label={tile.label}
+              value={tile.value}
+              href={tile.href}
+              caption={tile.caption}
+              explain={<InfoTip content={tile.help} label={`About ${tile.label.toLowerCase()}`} />}
+            />
+          ))}
+          {facts.length > 0 && k?.station ? (
+            <div data-testid="ps-station-kpis">
+              <Card className="space-y-2 p-4">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-body">
+                  <MapPin className="h-3.5 w-3.5 text-secondary" aria-hidden />
+                  All packers at {k.station.code} today
                 </p>
-              )}
-              <p className="text-2xs text-secondary">Every packer at this station, since midnight.</p>
-            </Card>
-          </div>
+                <dl className="grid grid-cols-3 gap-2 text-center">
+                  {facts.map((fact) => (
+                    <div key={fact.label}>
+                      <dt className="text-2xs text-secondary">{fact.label}</dt>
+                      <dd className="text-lg font-semibold tabular-nums">{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Card>
+            </div>
+          ) : null}
           <Link
             href="/shipments"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"

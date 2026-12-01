@@ -5,7 +5,7 @@ import { OrderCreatePage } from '@/components/orders/wizard/order-create-page';
 import { requirePagePermission } from '@/server/auth/permissions';
 import { ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
 
-export const metadata: Metadata = { title: 'Create shipment order' };
+export const metadata: Metadata = { title: 'New shipment order' };
 
 const ROUTE = '/orders/new';
 

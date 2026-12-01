@@ -460,7 +460,7 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
                           : NO_PERMISSION
                       }
                     >
-                      Create billing form
+                      New billing form
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       icon={statusTarget === 'Active' ? CircleCheck : CircleOff}
@@ -580,7 +580,7 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
                   onClick={() => router.push(`/billing/new?clientId=${c.id}`)}
                 >
                   <Plus className="h-4 w-4" />
-                  Create billing form
+                  New billing form
                 </Button>
               </DisabledReason>
             </div>

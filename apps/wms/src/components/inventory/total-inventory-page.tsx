@@ -6,12 +6,11 @@
  */
 import * as React from 'react';
 import Link from 'next/link';
-import { Boxes, MapPin } from 'lucide-react';
+import { Boxes } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { buttonVariants } from '@/components/ui/button';
 import { DataGrid, GridToolbar, useGrid } from '@/components/grid';
 import { PageHeader } from '@/components/layout/page-header';
-import { InventoryReportsMenu } from './inventory-reports-menu';
 import {
   ALL_WAREHOUSES_LABEL,
   TOTAL_INVENTORY_DEF,
@@ -169,18 +168,6 @@ export function buildTotalColumns(): Col[] {
   ];
 }
 
-function HeaderActions() {
-  return (
-    <>
-      <InventoryReportsMenu />
-      <Link href="/inventory/by-location" className={buttonVariants({ variant: 'secondary' })}>
-        <MapPin className="h-3.5 w-3.5" aria-hidden />
-        View by location
-      </Link>
-    </>
-  );
-}
-
 export function TotalInventoryPage() {
   const fields = useInventoryFilterFields(TOTAL_INVENTORY_DEF.fields);
   const g = useGrid<TotalInventoryRow>({ gridKey: TOTAL_INVENTORY_GRID_KEY, path: '/api/inventory', fields });
@@ -188,7 +175,7 @@ export function TotalInventoryPage() {
   const hasState = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader title="Total inventory" actions={<HeaderActions />} tabs="inventory" />
+      <PageHeader title="Total inventory" tabs="inventory" />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search by SKU"
@@ -215,7 +202,7 @@ export function TotalInventoryPage() {
           }
           emptyAction={
             hasState ? undefined : (
-              <Link href="/products" className={buttonVariants({ variant: 'secondary' })}>
+              <Link href="/products" className={buttonVariants({ variant: 'primary' })}>
                 <Boxes className="h-3.5 w-3.5" aria-hidden />
                 Go to products
               </Link>

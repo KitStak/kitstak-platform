@@ -238,7 +238,7 @@ describe('scheduled report delivery', () => {
       rowCount: r.rows,
     });
     expect(sent[0]).toContain('https://wms.test/api/files/');
-    expect(sent[0]).toContain('Location Utilization Report - Daily space');
+    expect(sent[0]).toContain('Location utilization report - Daily space');
     // Due run: the scheduler tick delivers it and schedules the next day.
     const due = await runDueSchedules(w.db, new Date('2026-11-11T11:30:00Z'));
     expect(due).toEqual({ delivered: 1, failed: 0 });

@@ -56,7 +56,7 @@ export function LocationCardList({
   readonly rowActions: (row: LocationRow) => readonly RowAction[];
   readonly gridKey: string;
   readonly queryString: string;
-  readonly empty: { readonly title: string; readonly description: string };
+  readonly empty: { readonly title: string; readonly description: string; readonly action?: React.ReactNode };
 }) {
   const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -81,7 +81,7 @@ export function LocationCardList({
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState title={empty.title} description={empty.description} compact />
+        <EmptyState title={empty.title} description={empty.description} action={empty.action} compact />
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((r) => (
@@ -125,35 +125,41 @@ export function LocationCardList({
           ))}
         </ul>
       )}
-      <div className="sticky bottom-0 -mx-4 mt-auto flex items-center justify-between gap-2 border-t border-border bg-surface px-4 py-2 text-xs text-secondary">
-        <span className="tabular-nums" aria-live="polite">
-          {from.toLocaleString()} to {to.toLocaleString()} of {total.toLocaleString()}
-        </span>
-        <div className="flex items-center gap-1">
-          <ExportButton gridKey={gridKey} queryString={queryString} total={total} />
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Previous page"
-            disabled={page <= 1}
-            onClick={() => onPageChange(page - 1)}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="tabular-nums">
-            {page}/{pages}
+      {rows.length === 0 ? null : (
+        <div className="sticky bottom-0 -mx-4 mt-auto flex items-center justify-between gap-2 border-t border-border bg-surface px-4 py-2 text-xs text-secondary">
+          <span className="tabular-nums" aria-live="polite">
+            {from.toLocaleString()} to {to.toLocaleString()} of {total.toLocaleString()}
           </span>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Next page"
-            disabled={page >= pages}
-            onClick={() => onPageChange(page + 1)}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <ExportButton gridKey={gridKey} queryString={queryString} total={total} />
+            {pages > 1 ? (
+              <>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Previous page"
+                  disabled={page <= 1}
+                  onClick={() => onPageChange(page - 1)}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="tabular-nums">
+                  {page}/{pages}
+                </span>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Next page"
+                  disabled={page >= pages}
+                  onClick={() => onPageChange(page + 1)}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

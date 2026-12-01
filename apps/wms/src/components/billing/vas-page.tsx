@@ -423,7 +423,7 @@ function VasDrawer({
       onOpenChange={(o) => (o ? onOpenChange(o) : close())}
       dirty={dirty}
       width={45}
-      title={editId ? 'Edit VAS operation' : 'Create a VAS operation'}
+      title={editId ? 'Edit VAS operation' : 'New VAS operation'}
       description="Billed on the next calculation under the client's VAS fee."
     >
       {editId && detail.isError ? (
@@ -622,32 +622,32 @@ export function VasPage() {
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newOperation = perms.create ? (
+    <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New VAS operation
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="VAS Operations"
+        title="VAS operations"
         tabs="billing"
         actions={
-          <div className="flex items-center gap-2">
-            <DisabledReason reason={perms.import_file ? null : NO_PERMISSION}>
-              <Button
-                disabled={!perms.import_file}
-                onClick={() => {
-                  window.location.href = '/imports/vas-operations';
-                }}
-              >
-                <FileUp className="h-4 w-4" aria-hidden />
-                Import
-              </Button>
-            </DisabledReason>
-            {perms.create ? (
-              <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create a VAS operation
-              </Button>
-            ) : null}
-          </div>
+          <DisabledReason reason={perms.import_file ? null : NO_PERMISSION}>
+            <Button
+              disabled={!perms.import_file}
+              onClick={() => {
+                window.location.href = '/imports/vas-operations';
+              }}
+            >
+              <FileUp className="h-4 w-4" aria-hidden />
+              Import
+            </Button>
+          </DisabledReason>
         }
+        primary={newOperation}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -667,14 +667,7 @@ export function VasPage() {
             ? 'Clear a filter or search for another reference.'
             : 'Log value-added work here or import it from Excel.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-              <Plus className="h-4 w-4" />
-              Create a VAS operation
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newOperation}
       />
       <VasDetailsDrawer
         row={details}

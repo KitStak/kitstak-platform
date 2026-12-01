@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { CallLogsPage } from '@/components/integrations/logs/logs-pages';
 
-export const metadata: Metadata = { title: 'Orders and Shipments' };
+export const metadata: Metadata = { title: 'Orders and shipments' };
 
 export default function Page() {
   return (

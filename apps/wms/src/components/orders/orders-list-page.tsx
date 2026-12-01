@@ -31,8 +31,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { EmptyState } from '@/components/ui/empty-state';
-import { InfoTip } from '@/components/ui/info-tip';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
 import {
@@ -43,11 +41,11 @@ import {
   type FilterFieldDef,
   type RowAction,
 } from '@/components/grid';
+import { carrierLabel } from '@/lib/carrier-label';
 import { useFormat } from '@/lib/format';
 import { OrderStatusPill } from './order-status-pill';
 import { ChangeLogDrawer } from '@/components/shared';
 import { PageHeader } from '@/components/layout/page-header';
-import { orderCrumbs } from './order-crumbs';
 import { usePermissionSet } from '@/lib/permissions-client';
 import {
   filterFieldsForView,
@@ -78,7 +76,7 @@ const COPY: Readonly<Record<OrderView, { readonly title: string; readonly gridKe
     gridKey: SHIPMENT_ORDERS_GRID_KEY,
   },
   shipped: {
-    title: 'Shipped & canceled orders',
+    title: 'Shipped and canceled orders',
     gridKey: SHIPPED_ORDERS_GRID_KEY,
   },
 };
@@ -94,7 +92,8 @@ export function resolveFilterFields(
     else if (f.dynamic === 'warehouse') dyn = options?.warehouses;
     else if (f.dynamic === 'tag') dyn = options?.tags;
     else if (f.dynamic === 'retailer') dyn = options?.retailers;
-    else if (f.dynamic === 'carrier') dyn = options?.carrierCodes;
+    else if (f.dynamic === 'carrier')
+      dyn = options?.carrierCodes.map((o) => ({ value: o.value, label: carrierLabel(o.label) }));
     else if (f.dynamic === 'orderType')
       dyn = options?.orderTypes.map((o) => ({ value: o.label, label: o.label }));
     return {
@@ -152,136 +151,63 @@ function ImportMenu() {
 }
 
 /** Header controls while /api/me loads: present and disabled, so the header never jumps. */
-function PendingHeaderActions({ view }: { readonly view: OrderView }) {
-  if (view === 'shipped') {
-    return (
-      <>
-        <span className="hidden md:inline-flex">
-          <DisabledReason reason={CHECKING_PERMISSIONS}>
-            <Button variant="secondary" disabled>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-              Bulk update return info
-            </Button>
-          </DisabledReason>
-        </span>
-        <span className="inline-flex md:hidden">
-          <Button variant="secondary" size="icon" aria-label="More order actions" disabled>
-            <MoreHorizontal className="h-4 w-4" aria-hidden />
-          </Button>
-        </span>
-      </>
-    );
-  }
+function PendingHeaderActions() {
   return (
-    <>
-      <span className="hidden items-center gap-2 md:flex">
-        <DisabledReason reason={CHECKING_PERMISSIONS}>
-          <Button variant="secondary" disabled>
-            <Upload className="h-3.5 w-3.5" aria-hidden />
-            Import
-            <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
-          </Button>
-        </DisabledReason>
-        <DisabledReason reason={CHECKING_PERMISSIONS}>
-          <Button variant="primary" disabled>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Create shipment order
-          </Button>
-        </DisabledReason>
-      </span>
-      {/* Phones mirror the loaded layout (compact primary + overflow) so nothing jumps. */}
-      <span className="flex items-center gap-2 md:hidden">
-        <DisabledReason reason={CHECKING_PERMISSIONS}>
-          <Button variant="primary" disabled>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            New order
-          </Button>
-        </DisabledReason>
-        <Button variant="secondary" size="icon" aria-label="More order actions" disabled>
-          <MoreHorizontal className="h-4 w-4" aria-hidden />
-        </Button>
-      </span>
-    </>
+    <DisabledReason reason={CHECKING_PERMISSIONS}>
+      <Button variant="secondary" disabled className="max-md:hidden">
+        <Upload className="h-3.5 w-3.5" aria-hidden />
+        Import
+        <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
+      </Button>
+    </DisabledReason>
   );
 }
 
 function HeaderActions({
   view,
   ready,
-  canCreate,
   canImport,
-  canEdit,
-  selected,
-  onReturnInfo,
   onRefresh,
 }: {
   readonly view: OrderView;
   readonly ready: boolean;
-  readonly canCreate: boolean;
   readonly canImport: boolean;
-  readonly canEdit: boolean;
-  readonly selected: readonly OrderRow[];
-  readonly onReturnInfo: () => void;
   readonly onRefresh: () => void;
 }) {
-  if (!ready) return <PendingHeaderActions view={view} />;
-  if (view === 'shipped') {
-    return (
-      <>
-        {/* Read-only roles never see a control they can't use (the drawer lives with the bulk menus).
-            Phones hide it too: cards have no selection, so the bulk drawer can never apply there. */}
-        {canEdit ? (
-          <span className="hidden items-center gap-1.5 md:flex">
-            <DisabledReason reason={eligibility.returnInfo(selected)}>
-              <Button
-                variant="secondary"
-                disabled={Boolean(eligibility.returnInfo(selected))}
-                onClick={onReturnInfo}
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                Bulk update return info
-              </Button>
-            </DisabledReason>
-            <InfoTip content="Set the return carrier, shipping option, cost and tracking numbers for the selected orders in one step." />
-            {eligibility.returnInfo(selected) ? (
-              <span className="text-xs text-faint">
-                {selected.length === 0
-                  ? 'Select shipped orders to enable'
-                  : 'Cancelled orders have no return info'}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        {/* Phones: Refresh moved off the toolbar into the overflow. */}
-        <span className="flex items-center gap-2 md:hidden" data-testid="orders-mobile-actions">
-          <MobileOverflowMenu canImport={false} onRefresh={onRefresh} />
-        </span>
-      </>
-    );
-  }
+  const showImport = view === 'backlog' && canImport;
   return (
     <>
-      {/* Desktop / tablet: Import menu + primary CTA. */}
-      <span className="hidden items-center gap-2 md:flex">
-        {canImport ? <ImportMenu /> : null}
-        {canCreate ? (
-          <Link href="/orders/new" className={buttonVariants({ variant: 'primary' })}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Create shipment order
-          </Link>
-        ) : null}
-      </span>
-      {/* Phones: one compact primary + an overflow menu (imports, Refresh) beside the title. */}
+      {!ready && view === 'backlog' ? <PendingHeaderActions /> : null}
+      {ready && showImport ? (
+        <span className="hidden md:contents">
+          <ImportMenu />
+        </span>
+      ) : null}
+      {/* Phones: imports and Refresh live in an overflow menu. */}
       <span className="flex items-center gap-2 md:hidden" data-testid="orders-mobile-actions">
-        {canCreate ? (
-          <Link href="/orders/new" className={buttonVariants({ variant: 'primary' })}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            New order
-          </Link>
-        ) : null}
-        <MobileOverflowMenu canImport={canImport} onRefresh={onRefresh} />
+        <MobileOverflowMenu canImport={ready && showImport} onRefresh={onRefresh} />
       </span>
     </>
+  );
+}
+
+/** The one crimson action of the open orders list (header, and the empty state while the list is empty). */
+function NewOrderButton({ ready, allowed }: { readonly ready: boolean; readonly allowed: boolean }) {
+  if (!ready)
+    return (
+      <DisabledReason reason={CHECKING_PERMISSIONS}>
+        <Button variant="primary" disabled>
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          New shipment order
+        </Button>
+      </DisabledReason>
+    );
+  if (!allowed) return null;
+  return (
+    <Link href="/orders/new" className={buttonVariants({ variant: 'primary' })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New shipment order
+    </Link>
   );
 }
 
@@ -436,7 +362,10 @@ export function OrdersListPage({ view }: { readonly view: OrderView }) {
     ];
   };
 
-  const hasState = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const returnInfoReason = eligibility.returnInfo(selectedRows);
+  const canCreate = permissions.has(ORDER_PERMISSIONS.create);
+  const newOrder =
+    view === 'backlog' ? <NewOrderButton ready={!permissionsLoading} allowed={canCreate} /> : null;
   // While permissions load the bulk menus render disabled ("Checking permissions…") instead of being absent.
   const canMutate =
     permissionsLoading ||
@@ -446,21 +375,16 @@ export function OrdersListPage({ view }: { readonly view: OrderView }) {
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
       <PageHeader
         title={copy.title}
-        mobileTitle={view === 'backlog' ? 'Orders' : 'Shipped'}
-        breadcrumbs={orderCrumbs(copy.title)}
         tabs="orders"
         actions={
           <HeaderActions
             view={view}
             ready={!permissionsLoading}
-            canCreate={permissions.has(ORDER_PERMISSIONS.create)}
             canImport={permissions.has(ORDER_PERMISSIONS.import)}
-            canEdit={permissions.has(ORDER_PERMISSIONS.edit)}
-            selected={selectedRows}
-            onReturnInfo={() => setReturnInfoOpen(true)}
             onRefresh={refresh}
           />
         }
+        primary={newOrder}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -468,7 +392,22 @@ export function OrdersListPage({ view }: { readonly view: OrderView }) {
         onRefresh={refresh}
         trailing={
           canMutate ? (
-            <span className={selectedRows.length === 0 ? 'hidden md:contents' : 'contents'}>
+            // Drawn once rows are selected; it stays mounted so an open dialog survives the refresh.
+            <span className={selectedRows.length === 0 ? 'hidden' : 'contents'}>
+              {view === 'shipped' && permissions.has(ORDER_PERMISSIONS.edit) ? (
+                <DisabledReason reason={returnInfoReason}>
+                  <Button
+                    variant="secondary"
+                    className="max-md:hidden"
+                    disabled={Boolean(returnInfoReason)}
+                    title="Set the return carrier, shipping option, cost and tracking numbers for the selected orders"
+                    onClick={() => setReturnInfoOpen(true)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                    Bulk update return info
+                  </Button>
+                </DisabledReason>
+              ) : null}
               <OrderBulkMenus
                 view={view}
                 rows={selectedRows}
@@ -491,33 +430,21 @@ export function OrdersListPage({ view }: { readonly view: OrderView }) {
           onRowClick={(row) => rowNav.navigate(row.id, `/orders/${encodeURIComponent(row.code)}`)}
           pendingRowId={rowNav.pendingRowId}
           renderMobileCard={(row) => <OrderMobileCard row={row} />}
-          emptyTitle={
-            hasState
-              ? 'Could not find any shipment order'
-              : view === 'shipped'
-                ? 'No shipped or canceled orders yet'
-                : 'No shipment orders yet'
+          emptyTitle={view === 'shipped' ? 'No shipped or canceled orders yet' : 'No open orders'}
+          emptyDescription={
+            view === 'shipped'
+              ? 'Orders move here when they ship or are canceled.'
+              : 'Orders from your stores and orders you enter show up here.'
           }
-          emptyDescription={hasState ? 'Try changing the filters or search term.' : undefined}
           emptyAction={
-            hasState || view === 'shipped' ? undefined : (
-              <EmptyState
-                compact
-                title=""
-                cards={[
-                  {
-                    title: 'No products?',
-                    description: 'Create products before creating a shipment order.',
-                    icon: PackagePlus,
-                    href: '/products',
-                  },
-                  {
-                    title: 'Create shipment orders here',
-                    icon: Plus,
-                    href: '/orders/new',
-                  },
-                ]}
-              />
+            view === 'shipped' ? undefined : (
+              <span className="flex flex-wrap items-center justify-center gap-2">
+                {newOrder}
+                <Link href="/products" className={buttonVariants({ variant: 'secondary' })}>
+                  <PackagePlus className="h-3.5 w-3.5" aria-hidden />
+                  Products
+                </Link>
+              </span>
             )
           }
         />

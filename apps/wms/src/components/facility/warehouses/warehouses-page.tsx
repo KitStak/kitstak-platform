@@ -409,21 +409,17 @@ export function WarehousesPage() {
   ];
 
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newWarehouse = perms.create ? (
+    // `data-plan-write`: in view only this press opens the "view only" dialog (see ViewOnlyGuard).
+    <Button variant="primary" data-plan-write data-testid="warehouse-create" onClick={openCreate}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New warehouse
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Warehouse"
-        helpHref="/locations/help#warehouses"
-        actions={
-          perms.create ? (
-            // `data-plan-write`: in view only this press opens the "view only" dialog (see ViewOnlyGuard).
-            <Button variant="primary" data-plan-write data-testid="warehouse-create" onClick={openCreate}>
-              <Plus className="h-4 w-4" aria-hidden />
-              Create warehouse
-            </Button>
-          ) : null
-        }
-      />
+      <PageHeader title="Warehouse" helpHref="/locations/help#warehouses" primary={newWarehouse} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search warehouse code or name"
@@ -442,14 +438,7 @@ export function WarehousesPage() {
             ? 'Clear a filter or search for another code.'
             : 'Create your first warehouse to start adding locations.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" data-plan-write onClick={openCreate}>
-              <Plus className="h-4 w-4" />
-              Create warehouse
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newWarehouse}
       />
       <ConfirmDialog
         open={limitOpen}

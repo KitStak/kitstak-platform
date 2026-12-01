@@ -10,16 +10,7 @@ import { Pill } from '@kitstak/ui/dashboard';
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ExternalLink,
-  FileQuestion,
-  Footprints,
-  MapPin,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, ExternalLink, FileQuestion, Footprints, MapPin, Sparkles, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -246,7 +237,7 @@ function TasksTab({ detail, onChanged }: { readonly detail: Detail; readonly onC
             className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
             href={jobTasksHref(String(detail.job.code), String(detail.job.operationType))}
           >
-            Open in Task Details
+            Open in task details
             <ExternalLink className="h-3 w-3" aria-hidden />
           </Link>
         </span>
@@ -535,24 +526,10 @@ function Header({ detail, onChanged }: { readonly detail: Detail; readonly onCha
   const overdue = Boolean(Number(j.overdue));
   return (
     <div className="px-6 pt-3">
-      <Breadcrumbs
-        items={[
-          { label: 'Fulfillment' },
-          { label: 'Jobs', href: '/jobs' },
-          { label: 'Job Management', href: '/jobs' },
-          { label: String(j.code) },
-        ]}
-      />
+      <Breadcrumbs items={[{ label: 'Job management', href: '/jobs' }, { label: String(j.code) }]} />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/jobs"
-              className="rounded p-1 text-secondary hover:bg-surface-sunken"
-              aria-label="Back to jobs"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden />
-            </Link>
             <h1 className="text-xl font-semibold tracking-[-0.01em] text-foreground">{String(j.code)}</h1>
             <JobsStatusPill status={String(j.status)} domain="job" />
             <span className="inline-flex items-center gap-1 text-xs text-secondary">

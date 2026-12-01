@@ -265,48 +265,48 @@ export function ClientsPage() {
   const one = pending?.rows[0];
   const verb = pending?.kind === 'delete' ? 'Delete' : pending?.kind === 'Active' ? 'Activate' : 'Deactivate';
 
+  const newClient = perms.create ? (
+    <Button variant="primary" onClick={() => setWizard({ open: true, editId: null })}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New client
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Clients"
         tabs="organization"
         actions={
-          <div className="flex items-center gap-2">
-            <DropdownMenu>
-              <DisabledReason reason={perms.import_file ? null : NO_PERMISSION}>
-                <DropdownMenuTrigger asChild>
-                  <Button disabled={!perms.import_file}>
-                    <FileUp className="h-4 w-4" aria-hidden />
-                    Bulk import/update
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
-              </DisabledReason>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  icon={FileUp}
-                  href="/imports/clients"
-                  description="Create new clients from an Excel file"
-                >
-                  Import clients
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  icon={FileUp}
-                  href="/imports/clients"
-                  description="Update existing clients matched by client code"
-                >
-                  Update clients
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {perms.create ? (
-              <Button variant="primary" onClick={() => setWizard({ open: true, editId: null })}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create client
-              </Button>
-            ) : null}
-          </div>
+          <DropdownMenu>
+            <DisabledReason reason={perms.import_file ? null : NO_PERMISSION}>
+              <DropdownMenuTrigger asChild>
+                <Button disabled={!perms.import_file}>
+                  <FileUp className="h-4 w-4" aria-hidden />
+                  Bulk import/update
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+            </DisabledReason>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                icon={FileUp}
+                href="/imports/clients"
+                description="Create new clients from an Excel file"
+              >
+                Import clients
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                icon={FileUp}
+                href="/imports/clients"
+                description="Update existing clients matched by client code"
+              >
+                Update clients
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         }
+        primary={newClient}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -326,14 +326,7 @@ export function ClientsPage() {
             ? 'Clear a filter or search for another name.'
             : 'Create the first brand you fulfill for, then add its products.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => setWizard({ open: true, editId: null })}>
-              <Plus className="h-4 w-4" />
-              Create client
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newClient}
       />
       <ClientWizardDrawer
         open={wizard.open}

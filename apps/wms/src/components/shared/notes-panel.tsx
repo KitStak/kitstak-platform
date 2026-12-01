@@ -94,7 +94,7 @@ export function NotesPanel({
           <div className="flex justify-end">
             <DisabledReason reason={reason}>
               <Button type="submit" size="sm" variant="primary" disabled={Boolean(reason)}>
-                Add Note
+                Add note
               </Button>
             </DisabledReason>
           </div>

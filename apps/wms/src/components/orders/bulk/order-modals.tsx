@@ -21,6 +21,7 @@ import {
   Warehouse,
   X,
 } from 'lucide-react';
+import { carrierLabel } from '@/lib/carrier-label';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ChipInput } from '@/components/ui/chip-input';
@@ -767,7 +768,11 @@ export function ReturnInfoDrawer({
   const [busy, setBusy] = React.useState(false);
   const dirty = Boolean(serviceId || cost !== null || tracking.length);
   const services = (options.data?.data.carriers ?? []).flatMap((c) =>
-    c.services.map((s) => ({ value: s.id, label: `${c.carrierCode} · ${s.name}`, group: c.label })),
+    c.services.map((s) => ({
+      value: s.id,
+      label: `${carrierLabel(c.carrierCode)} · ${s.name}`,
+      group: c.label,
+    })),
   );
   const reset = () => {
     setServiceId(null);

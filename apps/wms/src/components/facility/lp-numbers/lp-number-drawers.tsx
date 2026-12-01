@@ -168,7 +168,7 @@ export function CreateLpNumberDrawer({
       onOpenChange={onOpenChange}
       dirty={form.formState.isDirty}
       width={45}
-      title="Create LP number"
+      title="New LP number"
       description="Issue numbers from the LP type's sequence, or register custom numbers."
       footer={
         <div className="flex justify-end gap-2">

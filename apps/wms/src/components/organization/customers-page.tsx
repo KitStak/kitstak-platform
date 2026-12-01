@@ -289,9 +289,7 @@ function CustomerDrawer({
       onOpenChange={(o) => (o ? onOpenChange(o) : close())}
       dirty={dirty}
       width={45}
-      title={
-        editId ? `Edit customer ${detail.data ? detail.data.data.fullName : ''}`.trim() : 'Create customer'
-      }
+      title={editId ? `Edit customer ${detail.data ? detail.data.data.fullName : ''}`.trim() : 'New customer'}
     >
       {editId && detail.isError ? (
         <EmptyState
@@ -561,22 +559,16 @@ export function CustomersPage() {
   const verb =
     pending?.kind === 'delete' ? 'Delete' : pending?.kind === 'activate' ? 'Activate' : 'Deactivate';
   const count = pending?.rows.length ?? 0;
+  const newCustomer = perms.create ? (
+    <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New customer
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Customers"
-        tabs="organization"
-        actions={
-          <>
-            {perms.create ? (
-              <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create customer
-              </Button>
-            ) : null}
-          </>
-        }
-      />
+      <PageHeader title="Customers" tabs="organization" primary={newCustomer} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search name, e-mail or phone"
@@ -595,14 +587,7 @@ export function CustomersPage() {
             ? 'Clear a filter or search for another name.'
             : 'Customers are created from orders and channel downloads, or add one here.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-              <Plus className="h-4 w-4" />
-              Create customer
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newCustomer}
       />
       <CustomerDetailsDrawer
         id={details}

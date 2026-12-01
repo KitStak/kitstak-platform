@@ -8,7 +8,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Truck } from 'lucide-react';
-import { EMPTY_VALUE, useFormat } from '@/lib/format';
+import { useFormat } from '@/lib/format';
 import { countryName } from '@/lib/countries';
 import { effectiveRank, priorityFromRank } from '@/lib/grid-defs/orders/priority';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -337,25 +337,30 @@ export function OrderLinesTab({ detail }: { readonly detail: OrderDetail }) {
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t border-border-strong bg-surface-sunken font-semibold">
-            <tr>
-              <th scope="row" colSpan={3} className="px-2 py-2 text-left">
-                Total
-              </th>
-              <Num v={totals.ordered} />
-              <Num v={totals.allocated} />
-              <Num v={totals.picked} />
-              <Num v={totals.packed} />
-              <Num v={totals.shipped} tone="success" />
-              <Num v={totals.cancelled} tone="danger" />
-              <td colSpan={hasLot ? 2 : 1} />
-            </tr>
-          </tfoot>
+          {detail.lines.length > 1 ? (
+            <tfoot className="border-t border-border-strong bg-surface-sunken font-semibold">
+              <tr>
+                <th scope="row" colSpan={3} className="px-2 py-2 text-left">
+                  Total
+                </th>
+                <Num v={totals.ordered} />
+                <Num v={totals.allocated} />
+                <Num v={totals.picked} />
+                <Num v={totals.packed} />
+                <Num v={totals.shipped} tone="success" />
+                <Num v={totals.cancelled} tone="danger" />
+                <td colSpan={hasLot ? 2 : 1} />
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </ScrollRegion>
-      <p className="text-right text-xs text-secondary" data-testid="order-lines-footnote">
-        {linesFootnote(detail.order.status, totals)}
-      </p>
+      {/* A closed order's totals are in the table already. */}
+      {TERMINAL_ORDER_STATUSES.has(detail.order.status) ? null : (
+        <p className="text-right text-xs text-secondary" data-testid="order-lines-footnote">
+          {linesFootnote(detail.order.status, totals)}
+        </p>
+      )}
     </div>
   );
 }
@@ -467,6 +472,10 @@ export function OrderShipmentsTab({ detail }: { readonly detail: OrderDetail }) 
 
 /* ------------------------------------------------------------ overview cards */
 
+/** A field worth drawing. "None" is how an unset choice is stored, so it counts as empty. */
+export const hasFieldValue = (v: React.ReactNode): boolean =>
+  v !== null && v !== undefined && v !== '' && v !== 'None';
+
 function Field({
   label,
   children,
@@ -478,15 +487,13 @@ function Field({
   readonly mono?: boolean;
   readonly className?: string;
 }) {
-  const empty = children === null || children === undefined || children === '';
+  // Only fields with a value are drawn; the Edit tab has them all.
+  if (!hasFieldValue(children)) return null;
   return (
     <div className={`flex min-w-0 flex-col gap-0.5 ${className ?? ''}`}>
       <dt className="text-2xs font-semibold text-faint">{label}</dt>
-      {/* The empty glyph never uses the mono face (its em dash renders like an en dash there). */}
-      <dd
-        className={`min-w-0 break-words text-sm ${empty ? 'text-faint' : 'text-foreground'} ${mono && !empty ? 'font-mono text-xs' : ''}`}
-      >
-        {empty ? EMPTY_VALUE : children}
+      <dd className={`min-w-0 break-words text-sm text-foreground ${mono ? 'font-mono text-xs' : ''}`}>
+        {children}
       </dd>
     </div>
   );
@@ -554,8 +561,6 @@ export function addressLines(a: {
   ].filter((x): x is string => Boolean(x && String(x).trim()));
 }
 
-const hasFieldValue = (v: React.ReactNode): boolean => v !== null && v !== undefined && v !== '';
-
 /**
  * Shipping card with progressive disclosure: pre-shipment it shows only the fields that have
  * data plus a "Not shipped yet" note instead of a wall of em-dashes; tracking, packages and
@@ -573,17 +578,18 @@ function ShippingCard({
   const fmt = useFormat();
   const o = detail.order;
   const shipped = Boolean(o.shippedAt) || detail.shipments.length > 0 || tracking.length > 0;
-  const cost = shippingCost === null || shippingCost === undefined ? null : fmt.money(shippingCost, 'USD', 'summary');
+  const cost =
+    shippingCost === null || shippingCost === undefined ? null : fmt.money(shippingCost, 'USD', 'summary');
   const base: ReadonlyArray<readonly [string, React.ReactNode]> = [
     ['Carrier', detail.carrierSetupName ?? o.carrier],
     ['Service', detail.carrierServiceName ?? o.shippingService],
     ['Package', detail.shipmentPackageName],
     ['Requested option', o.requestedShippingOption],
   ];
-  const fields = shipped ? base : base.filter(([, v]) => hasFieldValue(v));
+  const fields = base.filter(([, v]) => hasFieldValue(v));
   return (
     <OverviewCard title="Shipping" testId="order-card-shipping">
-      {fields.length > 0 ? (
+      {fields.length > 0 || shipped ? (
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {fields.map(([label, v]) => (
             <Field key={label} label={label}>
@@ -690,18 +696,14 @@ export function OrderOverviewCards({ detail }: { readonly detail: OrderDetail })
               {ship.length ? lines(ship) : <span className="text-faint">None</span>}
             </dd>
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5 sm:col-span-2">
-            <dt className="text-2xs font-semibold text-faint">Billing address</dt>
-            <dd className="text-sm text-foreground">
-              {billing === null ? (
-                <span className="text-secondary">Same as ship-to</span>
-              ) : billing.length ? (
-                lines(billing)
-              ) : (
-                <span className="text-faint">None</span>
-              )}
-            </dd>
-          </div>
+          {billing !== null && billing.length === 0 ? null : (
+            <div className="flex min-w-0 flex-col gap-0.5 sm:col-span-2">
+              <dt className="text-2xs font-semibold text-faint">Billing address</dt>
+              <dd className="text-sm text-foreground">
+                {billing === null ? <span className="text-secondary">Same as ship-to</span> : lines(billing)}
+              </dd>
+            </div>
+          )}
         </dl>
       </OverviewCard>
       <ShippingCard detail={detail} tracking={tracking} shippingCost={shippingCost} />

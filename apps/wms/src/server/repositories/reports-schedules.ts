@@ -25,7 +25,7 @@ import { fileStore, type FileStore } from '@/server/files/files';
 import { log } from '@/server/log';
 import { parseGridQuery } from '@/server/query/grid-query';
 import { isValidTimeZone, localMidnightUtc, localParts, zoneOffsetMs } from '@/server/scheduler/timezone';
-import { exportColumnsOf, type ReportDef } from '@/lib/grid-defs/reports/types';
+import { exportColumnsOf, exportTitleOf, type ReportDef } from '@/lib/grid-defs/reports/types';
 import { CHANNEL_SALES_DEF, ORDER_INVENTORY_DEF } from '@/lib/grid-defs/reports/orders';
 import {
   REPLENISHMENT_DEF,
@@ -431,7 +431,7 @@ export async function deliverSchedule(
       .insert(backgroundTasks)
       .values({
         kind: 'export',
-        title: `${entry.def.title} export (scheduled: ${s.name})`,
+        title: `${exportTitleOf(entry.def)} export (scheduled: ${s.name})`,
         gridKey: s.gridKey,
         query: s.query,
         status: 'started',
@@ -463,10 +463,10 @@ export async function deliverSchedule(
           .filter((c): c is (typeof all)[number] => Boolean(c))
       : [];
     const columns = picked.length ? picked : all;
-    const base = exportFileName(`${entry.def.title} - ${s.name}`, now, s.timeZone);
+    const base = exportFileName(`${exportTitleOf(entry.def)} - ${s.name}`, now, s.timeZone);
     const name = s.format === 'csv' ? base.replace(/\.xlsx$/i, '') + '.csv' : base;
     const bytes =
-      s.format === 'csv' ? csvOf(columns, rows) : await buildXlsx({ name: entry.def.title, columns, rows });
+      s.format === 'csv' ? csvOf(columns, rows) : await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
     const file = await (deps.store ?? fileStore()).store(db, {
       name,
       bytes,

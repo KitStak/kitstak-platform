@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { ShipListFallback } from '@/components/shipping/page-fallback';
 import { ShipmentHistoryPage } from '@/components/shipping/shipment-history-page';
 
-export const metadata: Metadata = { title: 'Shipment History' };
+export const metadata: Metadata = { title: 'Shipment history' };
 
 /** The grid reads its state from the URL (useSearchParams), so it renders inside Suspense. */
 export default function Page() {
@@ -11,7 +11,7 @@ export default function Page() {
     <Suspense
       fallback={
         <ShipListFallback
-          title="Shipment History"
+          title="Shipment history"
         />
       }
     >

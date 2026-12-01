@@ -75,7 +75,7 @@ export interface GridFooterProps {
   readonly trailing?: React.ReactNode;
   /** True while the first page has not arrived (or the list failed): Total shows an em dash instead of 0. */
   readonly loading?: boolean;
-  /** Show the "Selected: N" counter (DataGrid passes `selectable`). Default true. */
+  /** Show the "Selected: N" counter once something is selected (DataGrid passes `selectable`). Default true. */
   readonly showSelected?: boolean;
   /** Hide the Large/Small toggle below `md` (card view has no table rows to densify). */
   readonly hideDensityOnPhones?: boolean;
@@ -97,6 +97,10 @@ export function GridFooter({
 }: GridFooterProps) {
   const fmt = useFormat();
   const pageCount = pageCountOf(total, pageSize);
+  // A pager for one page says nothing (docs/design/UI-NOISE.md rule 2). The page size choice stays
+  // while a smaller size would give more than one page.
+  const hasPages = pageCount > 1;
+  const canResize = total > (PAGE_SIZE_OPTIONS[0] ?? 0);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-surface px-4 py-2 lg:flex-nowrap">
       <div className="flex min-w-0 items-center gap-2 lg:gap-3">
@@ -121,7 +125,7 @@ export function GridFooter({
             </button>
           ))}
         </div>
-        {onPageSizeChange ? (
+        {onPageSizeChange && canResize ? (
           <div className="w-[128px]">
             <Select
               aria-label="Rows per page"
@@ -145,61 +149,56 @@ export function GridFooter({
           <span className="font-semibold tabular-nums text-foreground">
             {loading ? 'None' : fmt.number(total)}
           </span>
-          {showSelected ? (
+          {showSelected && selectedCount > 0 ? (
             <span>
               <span className="mx-2 text-border-strong">|</span>
               Selected:{' '}
-              <span
-                className={cn(
-                  'font-semibold tabular-nums',
-                  selectedCount > 0 ? 'text-primary' : 'text-foreground',
-                )}
-              >
-                {fmt.number(selectedCount)}
-              </span>
+              <span className="font-semibold tabular-nums text-foreground">{fmt.number(selectedCount)}</span>
             </span>
           ) : null}
         </span>
       </div>
-      <nav aria-label="Pagination" className="flex shrink-0 items-center gap-0.5">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="First page"
-          disabled={page <= 1}
-          onClick={() => onPageChange(1)}
-        >
-          <ChevronsLeft className="h-3.5 w-3.5" aria-hidden />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Previous page"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-        </Button>
-        <PageInput key={page} page={page} pageCount={pageCount} onPageChange={onPageChange} />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Next page"
-          disabled={page >= pageCount}
-          onClick={() => onPageChange(page + 1)}
-        >
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Last page"
-          disabled={page >= pageCount}
-          onClick={() => onPageChange(pageCount)}
-        >
-          <ChevronsRight className="h-3.5 w-3.5" aria-hidden />
-        </Button>
-      </nav>
+      {hasPages ? (
+        <nav aria-label="Pagination" className="flex shrink-0 items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="First page"
+            disabled={page <= 1}
+            onClick={() => onPageChange(1)}
+          >
+            <ChevronsLeft className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Previous page"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+          <PageInput key={page} page={page} pageCount={pageCount} onPageChange={onPageChange} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Next page"
+            disabled={page >= pageCount}
+            onClick={() => onPageChange(page + 1)}
+          >
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Last page"
+            disabled={page >= pageCount}
+            onClick={() => onPageChange(pageCount)}
+          >
+            <ChevronsRight className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+        </nav>
+      ) : null}
       <div className="flex items-center gap-3">{trailing}</div>
     </div>
   );

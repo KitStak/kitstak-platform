@@ -64,6 +64,8 @@ export interface ReportColumn {
 export interface ReportDef {
   readonly gridKey: string;
   readonly title: string;
+  /** Stored name of exports (file, sheet and task title). It never follows a change of the screen title. */
+  readonly exportTitle?: string;
   /** List endpoint. */
   readonly path: string;
   readonly permission: string;
@@ -152,3 +154,8 @@ export const col = (id: string, label: string, extra: Partial<ReportColumn> = {}
   label,
   ...extra,
 });
+
+/** Name used for files, sheets and background tasks, whatever the screen title says. */
+export function exportTitleOf(def: Pick<ReportDef, 'title' | 'exportTitle'>): string {
+  return def.exportTitle ?? def.title;
+}

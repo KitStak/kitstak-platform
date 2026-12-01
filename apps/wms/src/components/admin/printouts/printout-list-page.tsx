@@ -6,7 +6,6 @@
  * Delete (the default template is protected). Create opens the 5-step wizard page.
  */
 import * as React from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Copy, Eye, FileSearch, History, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import {
@@ -369,7 +368,7 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
     <DisabledReason reason={perms.create ? null : NO_PERMISSION}>
       <Button variant="primary" disabled={!perms.create} onClick={create}>
         <Plus className="h-4 w-4" aria-hidden />
-        Create {title}
+        New {title.toLowerCase()} template
       </Button>
     </DisabledReason>
   );
@@ -377,12 +376,8 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title={`${title} templates`}
-        breadcrumbs={[
-          { label: 'Settings' },
-          { label: 'Printouts & Labels', href: '/settings/printouts' },
-          { label: title },
-        ]}
-        actions={createButton}
+        breadcrumbs={[{ label: 'Printouts & labels', href: '/settings/printouts' }, { label: title }]}
+        primary={createButton}
       />
       {savedId ? (
         <div className="px-6 pb-2">
@@ -420,18 +415,7 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
             ? 'Clear a filter or search for another name.'
             : 'Create a template to control what this printout looks like.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={create}>
-              <Plus className="h-4 w-4" />
-              Create {title}
-            </Button>
-          ) : (
-            <Link href="/settings/printouts" className="text-sm text-primary hover:underline">
-              Back to printout types
-            </Link>
-          )
-        }
+        emptyAction={createButton}
       />
       <DetailDrawer
         id={detailId}

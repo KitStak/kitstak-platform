@@ -751,7 +751,7 @@ export function LocationWizardDrawer({
           ? `Edit location ${detail.data?.data.code ?? ''}`.trim()
           : duplicateId
             ? `Duplicate location ${detail.data?.data.code ?? ''}`.trim()
-            : 'Create location'
+            : 'New location'
       }
       description={
         editId

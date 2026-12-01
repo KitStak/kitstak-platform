@@ -199,7 +199,7 @@ export function PutawayTestDialog({
     <Dialog open={target !== null} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader
-          title="Test Algorithm"
+          title="Test algorithm"
           description={
             target ? `${target.name}${target.draftRules ? ' · unsaved changes included' : ''}` : undefined
           }

@@ -194,8 +194,8 @@ test.describe('inventory pages', () => {
   test('Transfer LP/Loc menu opens both drawers with Find', async ({ adminPage: page }) => {
     await page.goto('/inventory/by-location', { timeout: 120_000 });
     await waitForRows(page);
-    for (const item of ['Transfer LP', 'Transfer Location']) {
-      await page.getByRole('button', { name: 'Transfer LP/Loc' }).click();
+    for (const item of ['Transfer LP', 'Transfer location']) {
+      await page.getByRole('button', { name: 'More inventory actions' }).click();
       await page.getByRole('menuitem', { name: item, exact: true }).click();
       const drawer = page.getByRole('dialog', { name: item });
       await expect(drawer.getByRole('button', { name: 'Find' })).toBeVisible();
@@ -213,7 +213,7 @@ test.describe('inventory pages', () => {
     await page.goto(ROW_URL, { timeout: 120_000 });
     await waitForRows(page);
     const trigger = page.getByRole('button', { name: 'Change Attributes' });
-    await expect(trigger).toBeDisabled();
+    await expect(trigger).toHaveCount(0);
     await page.getByRole('row').nth(1).getByRole('checkbox').check();
     await expect(trigger).toBeEnabled();
     await trigger.click();
@@ -238,7 +238,7 @@ test.describe('inventory pages', () => {
     await expect(page.getByText(/^Total: /)).toBeVisible({ timeout: 90_000 });
     // Mutation controls the viewer cannot use are hidden, not shown disabled.
     await expect(page.getByRole('button', { name: 'Add Inventory' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Transfer LP/Loc' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More inventory actions' })).toHaveCount(0);
     const res = await page.request.post(`${base}/api/inventory/transfer-location`, {
       headers: { Origin: base },
       data: { fromLocationId: 'x', target: { kind: 'location', id: 'y' } },
@@ -381,12 +381,12 @@ test.describe('inventory transfers', () => {
       const origin = src[0]!;
       try {
         await page.goto('/inventory/by-location', { timeout: 120_000 });
-        await page.getByRole('button', { name: /Transfer LP\/Loc/ }).click();
+        await page.getByRole('button', { name: 'More inventory actions' }).click();
         await page
-          .getByRole('menuitem', { name: kind === 'lp' ? /Transfer LP/ : /Transfer Location/ })
+          .getByRole('menuitem', { name: kind === 'lp' ? /Transfer LP/ : /Transfer location/ })
           .click();
         const drawer = page.getByRole('dialog', {
-          name: kind === 'lp' ? 'Transfer LP' : 'Transfer Location',
+          name: kind === 'lp' ? 'Transfer LP' : 'Transfer location',
         });
         const wh = drawer.locator('#tc-warehouse');
         if (!(await wh.inputValue()).includes('MLT1')) {

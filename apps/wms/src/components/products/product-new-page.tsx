@@ -40,7 +40,7 @@ export function ProductNewPage() {
   return (
     <CatalogViewGate
       permission="settings.products.create"
-      title="Create product"
+      title="New product"
       deniedTitle="You don't have permission to create products"
       deniedDescription="Your role does not include Products › Create. Ask an administrator to update your role in Settings › Roles."
       deniedActions={
@@ -85,10 +85,10 @@ function ProductNewInner() {
       <PageHeader
         title={
           category
-            ? `Create ${category === 'Packaging Material' ? 'packaging material' : category.toLowerCase()}`
-            : 'Create product'
+            ? `New ${category === 'Packaging Material' ? 'packaging material' : category.toLowerCase()}`
+            : 'New product'
         }
-        breadcrumbs={[...CATALOG_CRUMBS, { label: 'Create product' }]}
+        breadcrumbs={[...CATALOG_CRUMBS, { label: 'New product' }]}
         actions={
           category ? (
             <span className="flex items-center gap-2">

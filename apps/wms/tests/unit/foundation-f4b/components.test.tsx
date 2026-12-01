@@ -286,7 +286,7 @@ describe('filter builder', () => {
 });
 
 describe('BulkActions', () => {
-  it('is disabled with a reason until rows are selected', async () => {
+  it('is drawn only while rows are selected', async () => {
     const onShip = vi.fn();
     const { rerender } = render(
       <BulkActions
@@ -295,8 +295,7 @@ describe('BulkActions', () => {
         noun="order"
       />,
     );
-    expect((screen.getByRole('button', { name: 'Ship' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByLabelText('Select at least one order')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ship' })).toBeNull();
     rerender(
       <BulkActions
         actions={[{ key: 'ship', label: 'Ship', onSelect: onShip }]}

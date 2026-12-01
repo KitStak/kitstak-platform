@@ -11,7 +11,7 @@ import { AccountShell } from '@/components/layout/account/account-shell';
 import { AccountPreferencesForm } from '@/components/admin/account/preferences-form';
 import { SkeletonText } from '@/components/ui/skeleton';
 
-export const metadata: Metadata = { title: 'Preferences' };
+export const metadata: Metadata = { title: 'My settings' };
 
 const ROUTE = '/account/preferences';
 
@@ -38,10 +38,10 @@ async function PreferencesBody() {
 export default function PreferencesPage() {
   return (
     <>
-      <PageHeader title="Preferences" />
+      <PageHeader title="My settings" />
       <AccountShell
         active="preferences"
-        title="Preferences"
+        title="Display"
       >
         <Suspense fallback={<SkeletonText lines={5} />}>
           <PreferencesBody />

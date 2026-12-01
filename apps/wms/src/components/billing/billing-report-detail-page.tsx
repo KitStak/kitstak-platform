@@ -602,7 +602,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
           description={missing ? "It may have been deleted, or it's outside your scope." : q.error?.message}
           action={
             missing ? (
-              <Button onClick={() => router.push('/billing/reports')}>Back to Billing Report</Button>
+              <Button onClick={() => router.push('/billing/reports')}>Back to billing report</Button>
             ) : (
               <Button onClick={() => void q.refetch()}>Retry</Button>
             )
@@ -835,7 +835,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                 </Button>
                 <Button size="sm" variant="success-outline" onClick={() => void downloadConsolidatedExcel(b)}>
                   <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
-                  Export As Excel
+                  Export as Excel
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => downloadConsolidated(b)}>
                   CSV
@@ -940,7 +940,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
               </Button>
               <Button size="sm" variant="success-outline" onClick={() => void downloadDetailedExcel(b)}>
                 <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
-                Export As Excel
+                Export as Excel
               </Button>
             </>
           }

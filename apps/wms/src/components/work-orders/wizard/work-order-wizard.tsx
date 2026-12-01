@@ -95,7 +95,7 @@ export function WorkOrderWizard(props: WorkOrderWizardProps) {
         open={props.open}
         onOpenChange={request}
         width={60}
-        title={props.mode === 'create' ? 'Create Work Order' : 'Edit Work Order'}
+        title={props.mode === 'create' ? 'New work order' : 'Edit work order'}
       >
         {props.open ? (
           <Body
