@@ -3,7 +3,7 @@
 Lets Claude look things up across KitStak: the WMS (customers, orders, inventory, kits,
 work orders), the CRM (boards of leads, contacts, accounts, deals), Projects (projects and
 tasks) and the organization itself (modules, team). **Read only, unless you add an API
-token**: then it can also read Pulse and Crew and change CRM, Projects, Pulse and Crew data, as you, through those apps. One server
+token**: then it can also read Pulse, Crew and Ledger and change CRM, Projects, Pulse, Crew and Ledger data, as you, through those apps. One server
 instance works for one organization.
 
 It lives outside the pnpm workspace (`tools/`, its own `package-lock.json`) so it does not
@@ -110,6 +110,19 @@ With a token that may change Crew data (Crew has no database tools either). Crew
 | `crew_import_columns`, `crew_import_check`, `crew_import_rows`        | What a People file needs; checks a file against what is there, saves nobody |
 | `crew_import_save`, `crew_import_undo`, `crew_import_discard`         | Adds the new people of a checked file; takes them back out within 7 days; drops a file |
 
+With a token that may change Ledger data (a preview app too). Nothing is posted to the books and nothing reaches a customer:
+
+| Tools                                                                 | What they do                                                               |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `ledger_get_setup`, `ledger_list_customers`, `ledger_list_vendors`    | Accounts, items, tax rates, terms, customers, vendors (reads)              |
+| `ledger_list_invoices`, `ledger_get_invoice`                          | Invoices and credit notes (reads)                                          |
+| `ledger_list_journal`, `ledger_get_journal_entry`, `ledger_trial_balance` | The books (reads)                                                      |
+| `ledger_save_account`, `ledger_save_item`, `ledger_save_tax_rate`, `ledger_save_terms` | Adds one, or changes one                                  |
+| `ledger_add_customer`, `ledger_update_customers`, `ledger_save_vendor` | Customers (invoice settings of up to 50 at once) and vendors              |
+| `ledger_create_invoice_draft`                                         | A draft, worked out by Ledger. A person sends, changes or deletes it       |
+| `ledger_import_columns`, `ledger_import_check`, `ledger_import_rows`  | What a setup file needs; checks a file against what is there, saves nothing |
+| `ledger_import_save`, `ledger_import_discard`                         | Adds the new records of a checked file (no undo); drops a file             |
+
 Private and shareable CRM boards, closed CRM workspaces and private projects are hidden
 unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 
@@ -194,7 +207,7 @@ writable role is refused.
 
 ## Later
 
-- Write tools for Ledger (docs/integration/AGENT_WRITE_API.md), then WMS.
+- Write tools for WMS (docs/integration/AGENT_WRITE_API.md).
 - A hosted version inside the WMS app (`/api/mcp`) with Better Auth OAuth, so each user gets
   their own warehouse and client scope instead of one shared read-only role.
 - Crew and Ledger tools for each phase as it lands.

@@ -38,7 +38,8 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
 import { createPgPool } from '@kitstak/db/client-pg';
 import * as ledgerSchema from '@/server/db/schema';
-import { DB_GUARD_ROLE, DbGuardError, dbGuardOn, dbGuardRequired, guardSetup, notePermissionDenied } from '@/server/db/scope';
+import { currentDbScope, DB_GUARD_ROLE, DbGuardError, dbGuardOn, dbGuardRequired, guardSetup, notePermissionDenied } from '@/server/db/scope';
+import { currentUnitOfWork, nestedTransaction, type AppUnitOfWork } from '@/server/db/unit-of-work';
 import { env } from '@/server/env';
 
 export const schema = { ...coreSchema, ...ledgerSchema };
@@ -361,15 +362,24 @@ export function getDb(): Database {
   return globalSlot.__kitstakLedgerGuardedDb;
 }
 
-function lazyDatabase(resolve: () => Database): Database {
-  return new Proxy({} as Database, {
-    get(_target, property, receiver) {
-      const instance = resolve();
-      const value: unknown = Reflect.get(instance, property, receiver);
-      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(instance) : value;
-    },
-  });
+/**
+ * The agent write this call chain is part of (`db/unit-of-work.ts`), or null. Only workspace work
+ * joins it: `asSystem` work (tokens, entitlements) runs as the owner, so it stays on the pool.
+ */
+function joinedUnit(): AppUnitOfWork | null {
+  return currentDbScope()?.org ? currentUnitOfWork() : null;
 }
 
-/** Lazily-initialised shared database handle. With the guard on, every statement needs a scope. */
-export const db: Database = lazyDatabase(getDb);
+/**
+ * Lazily-initialised shared database handle. With the guard on, every statement needs a scope.
+ * Inside an agent write it is that write's transaction; everywhere else it is the pool.
+ */
+export const db: Database = new Proxy({} as Database, {
+  get(_target, property, receiver) {
+    const unit = joinedUnit();
+    if (unit && property === 'transaction') return nestedTransaction(unit);
+    const instance = unit ? unit.executor : getDb();
+    const value: unknown = Reflect.get(instance, property, receiver);
+    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(instance) : value;
+  },
+});

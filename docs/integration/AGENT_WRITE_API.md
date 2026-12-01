@@ -182,3 +182,16 @@ Code: `packages/db/drizzle/0014_core_api_token_apps.sql` (scopes), `packages/db/
 - **A reason** (`overrideReason`) that puts someone on a shift against a warning is a person's to give.
 - **Imports** are the People import's own steps, on imports a token opened only. Pay, emergency and badge columns are refused at every step, agencies must be there first, a file holds at most 1,000 people, and it only adds people. Rows for someone who is there are all answered as `update`, with no word on which fields differ: that would let a file be used to guess an email or a phone. The MCP refuses a header it cannot match instead of leaving it out. Undo works for 7 days, all or nothing, as on the screen. `imports.discard` is new in the domain: there was no way to take a file off the page.
 - **Next phases.** When a Crew phase lands, add its actions to the allowlist on purpose, with its line in `actions.test.ts`. Clock punches, approvals and payroll exports stay out.
+
+## 13. Step 6 as built: Ledger (2026-12-01)
+
+Code: `apps/ledger/src/server/agent/` (allowlist, guards, imports, endpoint), `apps/ledger/src/server/operations/`, `tools/kitstak-mcp/src/{ledger-api,tools-ledger-read,tools-ledger-write,tools-ledger-import}.ts`. Scopes are in section 12.
+
+- **Same endpoint** as Crew, database guard included (`ledger_app`). 16 reads and 17 writes, frozen in `actions.test.ts`.
+- **Nothing is posted and nothing reaches a customer.** A token may write an invoice draft: no number, no entry, no email. It may not change or delete a draft (activity does not keep its lines), send, edit a sent invoice, void, credit, apply, post or reverse an entry, make a view link, or touch recurring invoices. Those are a person's steps in Ledger.
+- **Reads** show what the token's owner may see: an owner's token sees the books. An invoice is answered without its emails, timeline and link views.
+- **Edits are patches** with the version they were read with. The patch schemas are written out, because the form schemas turn a missing field into an empty one. Activity now keeps every field of a customer or vendor that an edit can change.
+- **Shared rows.** The code, name and phone of a customer belong to every app (`core.customers`), so a token may add a customer but not change those. Once a customer has an invoice that was sent, a token may not change where their invoices go. A vendor that another app uses keeps its shared fields; a token does not add or remove kinds on a vendor, and does not make temp agencies (Crew does).
+- **Refused on purpose** too: the type of an account (it moves what was posted), Pulse cost categories and source mappings, defaults, roles, settings, and archiving.
+- **Imports** are the setup import's own check and commit, on files a token opened, up to 1,000 rows, and only add. A header that matches no column is refused unless it is named in `leaveOut` (which drops it and its cells). What the import would cut, drop or stop on is refused before the check: cells over 2,000 characters, empty or too wide rows, two customers of one name, and a temp agency by any word the import reads as one. Ledger has no undo for an import. `imports.discard` is new in the domain.
+- **Next phases.** When a Ledger phase lands, add its reads and its drafts on purpose. Payments, bills, bank, close and sync stay out until each is decided.

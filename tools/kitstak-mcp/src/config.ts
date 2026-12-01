@@ -23,12 +23,14 @@ export interface Config {
   readonly projectsUrl: string;
   readonly pulseUrl: string;
   readonly crewUrl: string;
+  readonly ledgerUrl: string;
 }
 
 const DEFAULT_CRM_URL = 'https://crm.kitstak.app';
 const DEFAULT_PROJECTS_URL = 'https://projects.kitstak.app';
 const DEFAULT_PULSE_URL = 'https://pulse.kitstak.app';
 const DEFAULT_CREW_URL = 'https://crew.kitstak.app';
+const DEFAULT_LEDGER_URL = 'https://ledger.kitstak.app';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** An app address as a bare origin. https only, except for this computer. */
@@ -82,5 +84,6 @@ export function loadConfig(env: Env = process.env): Config {
     projectsUrl: appOrigin('KITSTAK_PROJECTS_URL', env.KITSTAK_PROJECTS_URL?.trim() || DEFAULT_PROJECTS_URL),
     pulseUrl: appOrigin('KITSTAK_PULSE_URL', env.KITSTAK_PULSE_URL?.trim() || DEFAULT_PULSE_URL),
     crewUrl: appOrigin('KITSTAK_CREW_URL', env.KITSTAK_CREW_URL?.trim() || DEFAULT_CREW_URL),
+    ledgerUrl: appOrigin('KITSTAK_LEDGER_URL', env.KITSTAK_LEDGER_URL?.trim() || DEFAULT_LEDGER_URL),
   };
 }

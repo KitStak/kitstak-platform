@@ -58,6 +58,7 @@ const NO_CONTEXT_ALLOWED: Readonly<Record<string, string>> = {
 const AS_SYSTEM_ALLOWED: Readonly<Record<string, string>> = {
   'server/db/scope.ts': 'defines it',
   'server/session.ts': 'sign in: finds the workspaces of a person before any workspace is known',
+  'server/agent/endpoint.ts': 'API tokens and their write log live in core',
   'server/entitlements.ts': 'module entitlements of the siblings live in core.entitlements (app switcher)',
   'app/api/health/route.ts': 'health check: no workspace data',
   'app/no-workspace/page.tsx': 'a person with no workspace: invitations in core',

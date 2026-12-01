@@ -55,6 +55,7 @@ export interface ImportBatchView {
   readonly counts: ImportCounts;
   readonly headers: readonly HeaderUse[];
   readonly createdAt: Date;
+  readonly createdBy: string | null;
   readonly createdByName: string | null;
   readonly committedAt: Date | null;
 }
@@ -149,11 +150,12 @@ type BatchDbRow = {
   total_rows: number;
   created_at: Date | string;
   committed_at: Date | string | null;
+  created_by: string | null;
   created_by_name: string | null;
 }
 
 const BATCH_SELECT = sql`select b.id, b.stream, b.file_name, b.status, b.header, b.mapping, b.create_count, b.update_count, b.unchanged_count,
-       b.error_count, b.total_rows, b.created_at, b.committed_at, u.name as created_by_name
+       b.error_count, b.total_rows, b.created_at, b.committed_at, b.created_by, u.name as created_by_name
   from ledger.import_batches b left join core."user" u on u.id = b.created_by`;
 
 function toView(row: BatchDbRow): ImportBatchView {
@@ -167,6 +169,7 @@ function toView(row: BatchDbRow): ImportBatchView {
     counts: { create: row.create_count, update: row.update_count, unchanged: row.unchanged_count, error: row.error_count, total: row.total_rows },
     headers,
     createdAt: new Date(row.created_at),
+    createdBy: row.created_by,
     createdByName: row.created_by_name,
     committedAt: row.committed_at ? new Date(row.committed_at) : null,
   };
@@ -205,6 +208,22 @@ export const importErrorReport = scoped(async function importErrorReport(ctx: Do
     (row.messages.length > 0 ? row.messages : [{ column: null, message: 'This row has a problem.' }]).map((issue) => [row.row_number, issue.column ?? '', issue.message, ...columns.map((column) => row.raw?.[column] ?? '')]),
   );
   return { fileName: `ledger-${batch.stream}-problems.csv`, csv: toCsv(['row', 'column', 'problem', ...columns], lines) };
+});
+
+/** Takes a file that was never brought in off the import page. No record it named was made or changed. */
+export const discardSetupImport = scoped(async function discardSetupImport(ctx: DomainContext, batchId: string): Promise<void> {
+  if (!isUuid(batchId)) throw notFound('That import');
+  await requireRight(ctx, 'import:run');
+  await db.transaction(async (tx) => {
+    const found = await tx.execute<{ stream: SetupStream; status: string }>(sql`select stream, status from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid for update`);
+    const row = found.rows[0];
+    if (!row || !(row.stream in STREAMS)) throw notFound('That import');
+    await assertMayImport(ctx, row.stream);
+    if (row.status !== 'checked') throw new DomainError('CONFLICT', 'This import is already done.');
+    await tx.execute(sql`delete from ledger.import_rows where org_id = ${ctx.orgId}::uuid and batch_id = ${batchId}::uuid`);
+    await tx.execute(sql`delete from ledger.import_batches where org_id = ${ctx.orgId}::uuid and id = ${batchId}::uuid`);
+    await logActivity(tx, ctx, { verb: 'import.discarded', entityType: 'import_batch', entityId: batchId, meta: { stream: row.stream } });
+  });
 });
 
 /**
