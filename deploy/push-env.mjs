@@ -85,6 +85,8 @@ const LEGACY = [
   'https://projects-kitstakllc.vercel.app',
   ...(withPulse ? ['https://pulse-kitstakllc.vercel.app'] : []),
 ];
+/** Crew and Ledger (preview apps, push-preview-env.mjs): the Portal sends people back to them after sign in. */
+const PREVIEW_ORIGINS = ['https://crew.kitstak.app', 'https://ledger.kitstak.app'];
 const trusted = (...own) => [...own, ...LEGACY].join(',');
 const COOKIE_DOMAIN = '.kitstak.app';
 const scope = s.VERCEL_TEAM ? ['--scope', s.VERCEL_TEAM] : [];
@@ -146,7 +148,7 @@ const PLANS = {
     ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
     ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
     ...pulseUrlVar,
-    ['TRUSTED_ORIGINS', trusted(urls.crm, urls.wms, urls.projects, ...pulseOrigin), false],
+    ['TRUSTED_ORIGINS', trusted(urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...PREVIEW_ORIGINS), false],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ...allowAllVar,
     ...portalBilling,
