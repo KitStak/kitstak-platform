@@ -84,7 +84,7 @@ export const importRows = operation(
 export const importCreate = operation(
   z.object({ stream, name: z.string().trim().min(1).max(150).optional(), headers: createImportSchema.shape.headers }),
   async (data, ctx) => {
-    const { batch } = await createImportBatch(ctx, { stream: data.stream, fileName: `${MARK}${data.name ?? data.stream}`, headers: data.headers });
+    const { batch } = await createImportBatch(ctx, { stream: data.stream, fileName: `${MARK}${data.name ?? data.stream}`, headers: data.headers }, { clearOldNamed: MARK });
     return batch;
   },
 );
