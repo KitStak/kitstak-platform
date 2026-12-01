@@ -2,8 +2,9 @@
 
 Lets Claude look things up across KitStak: the WMS (customers, orders, inventory, kits,
 work orders), the CRM (boards of leads, contacts, accounts, deals), Projects (projects and
-tasks) and the organization itself (modules, team). **Read only.** One server instance reads
-one organization.
+tasks) and the organization itself (modules, team). **Read only, unless you add an API
+token**: then it can also change CRM data, as you, through the CRM. One server instance works for one
+organization.
 
 It lives outside the pnpm workspace (`tools/`, its own `package-lock.json`) so it does not
 change the root lockfile or trigger any app build or Vercel deploy.
@@ -36,6 +37,22 @@ The server offers a module's tools only when its database role can read that mod
 | `projects_search_tasks`    | Tasks and Program builds (`kind`) by project, status, assignee, due date or text  |
 | `projects_get_task`        | One task (e.g. `OPS-42`) with description, subtasks and comments                  |
 
+With `KITSTAK_MCP_API_TOKEN` set to a token that may change CRM data:
+
+| Tool                   | What it does                                                             |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `crm_get_board_fields` | A board's columns (with labels) and groups, as the token sees it (reads) |
+| `crm_create_items`     | 1 to 100 records on a board, all or none                                 |
+| `crm_create_subitem`   | A subitem under a record                                                 |
+| `crm_update_item`      | Changes a record's name or fields; shows before and after                |
+| `crm_move_item`        | Moves a record to another group of its board                             |
+| `crm_archive_item`     | Archives a record, or brings it back                                     |
+| `crm_add_update`       | A plain text update (comment)                                            |
+| `crm_create_board`     | A board with no records                                                  |
+| `crm_add_column`       | A column                                                                 |
+| `crm_add_labels`       | Labels on a status or dropdown column; never removes one                 |
+| `crm_add_group`        | A group (stage)                                                          |
+
 Private and shareable CRM boards, closed CRM workspaces and private projects are hidden
 unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 
@@ -54,6 +71,12 @@ unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 - CRM, Projects and core tables are shared by every org, so the database grant covers all
   orgs' rows there; the server filters every query to its one org (tested).
 - `KITSTAK_MCP_CLIENTS` narrows every tool to some clients.
+- Writes never use the database. They call the CRM's API with a personal token that expires, can be
+  revoked in Portal, and can do no more than its owner. Nothing can be deleted. Every write is a dry run
+  (the real change, rolled back by the CRM) unless `dry_run: false`, which is refused until a dry run of
+  exactly the same change has passed; a save uses that dry run up. The CRM logs every write against the token.
+- The token goes only to `KITSTAK_CRM_URL`, over https, and never follows a redirect. It is never printed.
+  A token of another organization stops the server.
 - No service role key, no Better Auth secret, nothing from the apps' env.
 
 ## Setup (once)
@@ -103,7 +126,8 @@ claude mcp add kitstak \
 
 ## Tests
 
-`npm test` starts the server over stdio and calls every tool. It needs a Postgres with the
+`npm test` always runs the write tool tests (a fake CRM, no database). The rest starts the server over
+stdio and calls every read tool. It needs a Postgres with the
 migrations applied in journal order (`apps/crm`, then `packages/db`, `apps/wms`,
 `apps/projects`), then `test/fixture.sql` and the role script; see the header of
 `test/server.test.ts`. It checks that a second organization's data, private boards and
@@ -113,7 +137,7 @@ writable role is refused.
 
 ## Later
 
-- Write tools (create orders, adjust inventory) behind explicit confirmation.
+- Write tools for Projects and Pulse (docs/integration/AGENT_WRITE_API.md steps 3 and 4), then WMS.
 - A hosted version inside the WMS app (`/api/mcp`) with Better Auth OAuth, so each user gets
   their own warehouse and client scope instead of one shared read-only role.
 - Pulse tools, then Books and People once they are on main.

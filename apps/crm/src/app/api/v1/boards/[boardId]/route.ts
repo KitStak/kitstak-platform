@@ -5,7 +5,7 @@ import { svc, uuidParams } from '../../_lib/route-helpers';
 
 const params = uuidParams('boardId');
 
-export const GET = withApi({ permission: 'board:read', params }, (ctx) =>
+export const GET = withApi({ permission: 'board:read', platformToken: { level: 'read' }, params }, (ctx) =>
   getBoard(svc(ctx), ctx.params.boardId),
 );
 

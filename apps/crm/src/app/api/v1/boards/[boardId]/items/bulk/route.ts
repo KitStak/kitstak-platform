@@ -1,11 +1,12 @@
 import { withApi } from '@/server/api';
-import { bulkCreateItemsSchema } from '@/server/services/contracts/item-inputs';
+import { bulkCreateItemsSchema, type BulkCreateItemsInput } from '@/server/services/contracts/item-inputs';
 import { bulkCreateItems } from '@/server/services/items-bulk';
 import { created, svc, uuidParams } from '../../../../_lib/route-helpers';
 
 export const POST = withApi(
   {
     permission: 'item:write',
+    platformToken: { level: 'write', records: (body) => (body as BulkCreateItemsInput).items.length },
     rateLimit: 'heavy',
     params: uuidParams('boardId'),
     body: bulkCreateItemsSchema,

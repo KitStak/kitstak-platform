@@ -5,9 +5,10 @@
  *  - atomic "save labels + reassign cells of deleted labels" (one transaction, board-wide)
  */
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { customAlphabet } from 'nanoid';
 import { z } from 'zod';
 import { boards, columns, groups, items } from '@/server/db/schema';
-import { labelSchema } from '@/server/db/schema/column-types';
+import { LABEL_COLORS, labelColorSchema, labelSchema, type Label } from '@/server/db/schema/column-types';
 import { BadRequestError, NotFoundError } from '@/server/http/errors';
 import { filterVisibleBoardIds, requireBoard } from './access';
 import { logActivity, type ActivityInput } from './activity';
@@ -99,6 +100,62 @@ export async function labelUsage(
   const usage: Record<string, number> = {};
   for (const row of result.rows as { label_id: string; n: number }[]) usage[row.label_id] = Number(row.n);
   return usage;
+}
+
+export const addLabelsInputSchema = z
+  .object({
+    labels: z
+      .array(z.object({ name: z.string().trim().min(1).max(100), color: labelColorSchema.optional() }).strict())
+      .min(1)
+      .max(100),
+  })
+  .strict();
+export type AddLabelsInput = z.infer<typeof addLabelsInputSchema>;
+
+const MAX_LABELS = 200;
+const newLabelId = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 10);
+
+/**
+ * Append only: adds the labels the column does not have yet (names compare without case) and leaves
+ * every existing label as it is. The column row is locked, so a label someone else saves at the same
+ * moment cannot be lost, which the full list save (`saveLabelsWithReassign`) cannot promise.
+ */
+export async function addLabels(
+  ctx: ServiceContext,
+  boardId: string,
+  columnId: string,
+  input: AddLabelsInput,
+): Promise<ColumnDto> {
+  return inTransaction(ctx, async (tx) => {
+    await requireBoard(tx, boardId, 'write');
+    await tx.db
+      .select({ id: columns.id })
+      .from(columns)
+      .where(and(eq(columns.id, columnId), eq(columns.boardId, boardId), eq(columns.orgId, tx.orgId)))
+      .for('update');
+    const column = await requireLabelColumn(tx, boardId, columnId);
+    const current = (column.settings ?? {}) as { labels?: Label[] };
+    const labels = current.labels ?? [];
+    const taken = new Set(labels.map((label) => label.name.trim().toLowerCase()));
+    const nextPosition = labels.reduce((max, label) => Math.max(max, label.position + 1), 0);
+    const wanted = input.labels.filter((label) => {
+      const name = label.name.toLowerCase();
+      if (taken.has(name)) return false;
+      taken.add(name);
+      return true;
+    });
+    const added = wanted.map(
+      (label, index): Label => ({
+        id: newLabelId(),
+        name: label.name,
+        color: label.color ?? LABEL_COLORS[(labels.length + index) % LABEL_COLORS.length] ?? 'gray',
+        position: nextPosition + index,
+      }),
+    );
+    if (labels.length + added.length > MAX_LABELS) throw new BadRequestError(`A column can have at most ${MAX_LABELS} labels`);
+    // With nothing to add this reads the column back and logs nothing.
+    return updateColumn(tx, boardId, columnId, added.length === 0 ? {} : { settings: { ...current, labels: [...labels, ...added] } });
+  });
 }
 
 export const saveLabelsInputSchema = z

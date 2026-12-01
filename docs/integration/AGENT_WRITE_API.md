@@ -1,6 +1,6 @@
 # Agent write access: token API for CRM, Projects and Pulse, and MCP write tools
 
-Status: plan for review (2026-11-27). Owner: platform. Goal: let Claude create and change Team1 records in CRM, Projects and Pulse during the migration, through each app's own rules, from the existing KitStak MCP server (`tools/kitstak-mcp`).
+Status: step 1 merged (2026-12-01), step 2 built (section 9). Plan of 2026-11-27. Owner: platform. Goal: let Claude create and change Team1 records in CRM, Projects and Pulse during the migration, through each app's own rules, from the existing KitStak MCP server (`tools/kitstak-mcp`).
 
 Decided with the user 2026-11-27:
 
@@ -30,7 +30,7 @@ Not related: the `logiwa-to-kitstak` and `kitstak-bulk-entry` skills point at a 
 | W1 | One platform token, `core.api_tokens`, works in every app. Issued and revoked in Portal settings by the person it belongs to. Format `ks_pat_` plus 32 random bytes base64url; only the SHA-256 hash is stored. The prefix differs from CRM's `ks_live_` so every app can tell the two kinds apart before any lookup. | One token for the MCP, not one per app. Portal is the one app every org has. |
 | W2 | A token carries app scopes: `crm:read`, `crm:write`, `projects:read`, `projects:write`, `pulse:read`, `pulse:write`. A write scope does not grant more than the owner's own role: every request still runs the app's normal permission checks as that person. | A token can only ever do what its owner could do in the UI, and less when scoped down. |
 | W3 | Tokens are bound to one org, expire (default 30 days, max 90), and can be revoked at once. The token value is shown once at creation. | Migration access should not outlive the migration. |
-| W4 | CRM keeps `crm.api_tokens` working and also accepts `core.api_tokens` with a `crm:*` scope, mapped to its existing scope check. | No break for tokens people already made. |
+| W4 | CRM keeps `crm.api_tokens` working and also accepts `core.api_tokens` with a `crm:*` scope, on the routes that opt in (section 9). | No break for tokens people already made. |
 | W5 | Projects and Pulse get one endpoint each: `POST /api/v1/agent/{action}`, token only (no cookie), dispatching to an allowlist of existing actions (section 3). Each entry names the action's own zod schema and domain function. Nothing outside the allowlist is reachable. | Same checks as the UI with no copy of business rules. A new action is opt in. |
 | W6 | Every agent write is recorded: the app's normal activity row (actor is the token owner, source `api_token`), plus one `core.api_token_events` row (token, app, action, target ids, ok or error, time). | You can see and undo what the agent did. |
 | W7 | No hard deletes through the agent endpoints. Archive, cancel and soft delete actions are allowed where the app has them. | Mistakes during a migration stay recoverable. |
@@ -66,14 +66,14 @@ Allowlist, first cut (migration needs; each name is an existing action):
 | Projects | projects: create, update, archive · tasks: create, create many, update, move, set done, comment, add time · structure: statuses, labels, milestones · programs: create (wizard payload), update settings, variants (generate, add, update, retire), price card (save draft, publish), one time charges, schedules, builds (plan, update, cancel), output (log), month close is left out · links: add, remove |
 | Pulse | clients, sites, labor classes, labor rates, job types: create and update · jobs: create, update, set status · production and labor log rows: add, update · revenue and cost entries: add, update · import: create, check, commit, undo (the existing CSV import, for history) · link a program |
 
-CRM needs no new endpoint: the MCP calls its existing routes with a `crm:write` token.
+CRM needs no agent endpoint: the MCP calls its existing routes with a `crm:write` token (section 9 lists them).
 
 ## 4. MCP write tools (`tools/kitstak-mcp`)
 
 - New env: `KITSTAK_MCP_API_TOKEN`, `KITSTAK_CRM_URL`, `KITSTAK_PROJECTS_URL`, `KITSTAK_PULSE_URL`. The token lives in `~/.kitstak-mcp/.env`, which you fill in, like the database URL.
 - Tools are typed per record, not "run any action": `crm_create_item`, `crm_update_item`, `crm_add_update`, `crm_create_board`, `crm_add_column`, `projects_create_project`, `projects_create_tasks`, `projects_update_task`, `projects_comment`, `programs_create`, `programs_set_variants`, `programs_publish_price_card`, `programs_log_output`, `pulse_upsert_client`, `pulse_create_job`, `pulse_set_labor_rate`, `pulse_import_csv` (create, check, then commit only with `confirm: true`), and so on as the allowlist grows.
 - Each tool takes `dry_run` (default true for the first call in a session for that tool) and returns the record ids and links it made.
-- Startup: read the token's scopes from Portal (`GET /api/v1/tokens/me`) and offer only the write tools it allows. Refuse to start write tools if the token's org is not `KITSTAK_MCP_ORG`.
+- Startup: read the token's scopes from each app (CRM: `GET /api/v1/platform-token`, behind that app's own rate limit, plan and role checks) and offer only the write tools it allows. Refuse to start write tools if the token's org is not `KITSTAK_MCP_ORG`.
 
 ## 5. Security review (before merge)
 
@@ -116,3 +116,22 @@ Estimate: steps 1 and 2 are the larger part (new auth); 3 and 4 are mostly the a
 - WMS writes.
 - A hosted MCP with OAuth sign-in (the read server's README "Later" item). The token approach here is the step before it.
 - Deletes, month close and reopen, plan and billing changes, user and role management through the agent.
+
+---
+
+## 9. Step 2 as built: CRM (2026-12-01)
+
+Code: `apps/crm/src/server/services/platform-token-model.ts` (rules), `platform-token.ts` (token, log, dry run), `apps/crm/src/server/api.ts` (`withApi`), `tools/kitstak-mcp/src/{crm-api,crm-values,tools-crm-write}.ts`.
+
+- **Opt in per route.** A `ks_pat_` token is refused, before any lookup, on every route that does not set `platformToken: { level }`. The list is frozen in `platform-token-routes.test.ts`. This also closes a gap that permissions alone would leave: some CRM writes ask only for a read permission (favorites, notifications, making a Projects project from a deal).
+- **Allowed.** Read: boards, columns, groups, records, subitems, updates, workspaces, members. Write: make a board, column, group, record (one or many), subitem, update; change a record; move it between groups; archive and restore; add labels. No delete, no move to another board (it drops values), no sharing, people, settings, import or export.
+- **Grant** = the token's scope, and the permissions for that scope, and the owner's own role, and the plan, and the org's IP allow list.
+- **Restore** also brings back a record from the trash, as it does in the CRM, so a token can undo a delete someone made. An overwritten value stays in the record's activity.
+- **Password.** While the owner must choose a new password (an administrator set one), their platform tokens do not work.
+- **Dry run.** Header `x-kitstak-dry-run`: the real handler runs in a transaction that is always rolled back, so it finds what the real write would refuse. The answer carries `meta.dryRun: true`, and the MCP does not believe a dry run without it. The header with anything but a platform token on a write route is refused, so it can never turn into a real write. A value that is not plainly off counts as on.
+- **Limits.** 1,200 lookups a minute per IP before the database is asked; 600 a minute per token, where every write request counts as one (refused ones too, so a bad loop cannot flood the log) and a bulk create counts its records. Token reads have their own limit and do not use up the owner's. All are per server instance, like every CRM limit.
+- **Log.** Each write, dry run and refusal is a `core.api_token_events` row: route, ids, result. A real write and its row are one transaction: neither exists without the other. Dry runs and refusals are logged after, best effort; refusals by the rate limit are not logged. Reads are not logged (`last_used_at` only).
+- **Changed from W6.** `crm.activity_log` has no source column, so CRM activity shows the token's owner as the actor; the event row is what ties a change to a token.
+- **Automations, notifications and webhooks** run as they do for the same change in the CRM. Turn off a board's automations before a large import if they should not fire.
+- **New endpoints.** `GET /api/v1/platform-token`. `POST /api/v1/cells/boards/{boardId}/columns/{columnId}/labels` adds labels and never removes one (the existing `PUT` replaces the whole list). `POST /api/v1/boards` takes `empty: true` (no example rows).
+- **MCP.** `KITSTAK_MCP_API_TOKEN` and `KITSTAK_CRM_URL` (default `https://crm.kitstak.app`, https only). Write tools appear only for a `crm:write` token of the server's own organization; a token of another organization stops the server. Every tool is a dry run unless `dry_run: false`, which is refused until a dry run of exactly the same change has passed. A save uses that dry run up, so repeating it needs a new one.

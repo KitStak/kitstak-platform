@@ -9,12 +9,13 @@ const params = uuidParams('boardId');
 export const GET = withApi(
   {
     permission: 'board:read',
+    platformToken: { level: 'read' },
     params,
     query: z.object({ includeArchived: z.enum(['true', 'false']).default('false') }),
   },
   (ctx) => listGroups(svc(ctx), ctx.params.boardId, ctx.query.includeArchived === 'true'),
 );
 
-export const POST = withApi({ permission: 'board:write', params, body: createGroupSchema }, async (ctx) =>
+export const POST = withApi({ permission: 'board:write', platformToken: { level: 'write' }, params, body: createGroupSchema }, async (ctx) =>
   created(await createGroup(svc(ctx), ctx.params.boardId, ctx.body)),
 );

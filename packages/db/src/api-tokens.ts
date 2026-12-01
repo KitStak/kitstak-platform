@@ -75,6 +75,12 @@ export interface ApiTokenPrincipal {
   readonly scopes: readonly ApiTokenScope[];
 }
 
+/** A live token before any scope check (`resolveApiToken`). */
+export interface ResolvedApiToken extends ApiTokenPrincipal {
+  readonly name: string;
+  readonly expiresAt: string;
+}
+
 /* ===== pure ===== */
 
 export function generateApiToken(): string {
@@ -293,34 +299,75 @@ export async function revokeApiToken(
 }
 
 /**
- * Checks `Authorization: Bearer ks_pat_...` for one app and level. Throws UNAUTHENTICATED for a
- * missing, unknown, revoked or expired token, or an owner who is no longer an active member or is
- * switched off; FORBIDDEN when the token has no scope for the app and level. Every call reads the
- * database: there is no cache, so a revoke works on the next request.
+ * The live token in `Authorization: Bearer ks_pat_...`, before any scope check. Throws
+ * UNAUTHENTICATED for a missing, unknown, revoked or expired token, or an owner who is no longer an
+ * active member or is switched off. Every call reads the database: there is no cache, so a revoke
+ * works on the next request.
+ *
+ * For an app that must know WHICH token it refuses (the event log). Such a caller must run
+ * `scopeAllows` itself before it does anything; everyone else uses `authenticateApiToken`.
  */
-export async function authenticateApiToken(
+export async function resolveApiToken(
   db: Executor,
   authorization: string | null | undefined,
-  options: { readonly app: ApiTokenApp; readonly level: ApiTokenLevel; readonly now?: Date },
-): Promise<ApiTokenPrincipal> {
+  options: { readonly now?: Date } = {},
+): Promise<ResolvedApiToken> {
+  const now = options.now ?? new Date();
+  const { token, lastUsedAt } = await findLiveToken(db, authorization, now);
+  await touchLastUsed(db, token.tokenId, lastUsedAt, now);
+  return token;
+}
+
+async function findLiveToken(
+  db: Executor,
+  authorization: string | null | undefined,
+  now: Date,
+): Promise<{ readonly token: ResolvedApiToken; readonly lastUsedAt: unknown }> {
   const token = parseApiTokenBearer(authorization);
   if (!token) throw new ApiTokenError('UNAUTHENTICATED', 'Send a KitStak API token as "Authorization: Bearer ks_pat_...".');
-  const now = options.now ?? new Date();
-  const row = await queryFirst<{ id: string; org_id: string; user_id: string; scopes: string[] | string; last_used_at: unknown }>(
+  const row = await queryFirst<{ id: string; org_id: string; user_id: string; name: string; scopes: string[] | string; expires_at: unknown; last_used_at: unknown }>(
     db,
-    sql`SELECT t.id, t.org_id, t.user_id, t.scopes, t.last_used_at FROM core.api_tokens t
+    sql`SELECT t.id, t.org_id, t.user_id, t.name, t.scopes, t.expires_at, t.last_used_at FROM core.api_tokens t
         WHERE t.token_hash = ${hashApiToken(token)} AND t.revoked_at IS NULL AND t.expires_at > CAST(${now.toISOString()} AS timestamptz)
           AND EXISTS (SELECT 1 FROM core.member m WHERE m.organization_id = t.org_id AND m.user_id = t.user_id AND m.role NOT LIKE ${DEACTIVATED})
           AND NOT EXISTS (SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = t.user_id)
         LIMIT 1`,
   );
   if (!row) throw new ApiTokenError('UNAUTHENTICATED', 'This API token is not valid, was revoked or has expired.');
-  const scopes = scopesOf(row.scopes);
-  if (!scopeAllows(scopes, options.app, options.level)) {
-    throw new ApiTokenError('FORBIDDEN', `This token cannot ${options.level === 'write' ? 'change' : 'read'} ${options.app === 'crm' ? 'CRM' : options.app === 'projects' ? 'Projects' : 'Pulse'} data.`);
-  }
-  await touchLastUsed(db, row.id, row.last_used_at, now);
-  return { tokenId: row.id, orgId: row.org_id, userId: row.user_id, scopes };
+  return {
+    token: {
+      tokenId: row.id,
+      orgId: row.org_id,
+      userId: row.user_id,
+      name: row.name,
+      scopes: scopesOf(row.scopes),
+      expiresAt: isoTimestampOf(row.expires_at) ?? '',
+    },
+    lastUsedAt: row.last_used_at,
+  };
+}
+
+const APP_LABEL: Readonly<Record<ApiTokenApp, string>> = { crm: 'CRM', projects: 'Projects', pulse: 'Pulse' };
+
+/** Plain words for a token whose scopes do not cover the request. */
+export function scopeRefusal(app: ApiTokenApp, level: ApiTokenLevel): string {
+  return `This token cannot ${level === 'write' ? 'change' : 'read'} ${APP_LABEL[app]} data.`;
+}
+
+/**
+ * Checks `Authorization: Bearer ks_pat_...` for one app and level. Throws like `resolveApiToken`,
+ * and FORBIDDEN when the token has no scope for the app and level.
+ */
+export async function authenticateApiToken(
+  db: Executor,
+  authorization: string | null | undefined,
+  options: { readonly app: ApiTokenApp; readonly level: ApiTokenLevel; readonly now?: Date },
+): Promise<ApiTokenPrincipal> {
+  const now = options.now ?? new Date();
+  const { token, lastUsedAt } = await findLiveToken(db, authorization, now);
+  if (!scopeAllows(token.scopes, options.app, options.level)) throw new ApiTokenError('FORBIDDEN', scopeRefusal(options.app, options.level));
+  await touchLastUsed(db, token.tokenId, lastUsedAt, now);
+  return { tokenId: token.tokenId, orgId: token.orgId, userId: token.userId, scopes: token.scopes };
 }
 
 /**
