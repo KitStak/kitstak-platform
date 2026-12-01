@@ -15,6 +15,7 @@
  * workspace setting. A statement with no scope is refused there (`DbGuardError`).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { sql, type SQL } from 'drizzle-orm';
 
 /** The plain role of migration 0009: no login, owns nothing, cannot skip row level security. */
 export const DB_GUARD_ROLE = 'pulse_app';
@@ -113,6 +114,27 @@ export function scoped<F extends (...args: any[]) => unknown>(fn: F, at = 0): F 
   Object.defineProperty(wrapped, 'name', { value: fn.name });
   Object.defineProperty(wrapped, 'length', { value: fn.length });
   return wrapped as unknown as F;
+}
+
+interface RunsSql {
+  execute(query: SQL): PromiseLike<{ rows: unknown[] }>;
+}
+
+/**
+ * Runs `work` as the login role inside a guarded transaction, then goes back to the plain role. Only
+ * for the log line of an agent write, which lives in `core` and must commit with the write. Without
+ * the plain role (guard off) it only runs `work`. With a login that owns nothing (the two login
+ * setup) `work` is refused by the database, so the write fails instead of going unlogged.
+ */
+export async function asLoginRole<T>(tx: RunsSql, work: () => Promise<T>): Promise<T> {
+  const { rows } = await tx.execute(sql`select current_user::text as name`);
+  if ((rows[0] as { name?: string } | undefined)?.name !== DB_GUARD_ROLE) return work();
+  // Whatever the write left for the end is checked as the plain role, before stepping out.
+  await tx.execute(sql`set constraints all immediate`);
+  await tx.execute(sql`SET LOCAL ROLE NONE`);
+  const done = await work();
+  await tx.execute(sql.raw(`SET LOCAL ROLE "${DB_GUARD_ROLE}"`));
+  return done;
 }
 
 export function noteRefusal(text: string): void {

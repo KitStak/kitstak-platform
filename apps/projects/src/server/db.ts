@@ -8,6 +8,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
 import { createPgPool } from '@kitstak/db/client-pg';
 import * as pmSchema from '@/server/db/schema';
+import { currentUnitOfWork, nestedTransaction } from '@/server/db/unit-of-work';
 import { env } from '@/server/env';
 
 export const schema = { ...coreSchema, ...pmSchema };
@@ -37,10 +38,15 @@ export function getDb(): Database {
   return globalSlot.__kitstakProjectsDb;
 }
 
-/** Lazily-initialised shared database handle. */
+/**
+ * Lazily-initialised shared database handle. Inside a unit of work (an agent write, see
+ * `db/unit-of-work.ts`) it is that write's transaction; everywhere else it is the pool.
+ */
 export const db: Database = new Proxy({} as Database, {
   get(_target, property, receiver) {
-    const instance = getDb();
+    const unit = currentUnitOfWork();
+    if (unit && property === 'transaction') return nestedTransaction(unit);
+    const instance = unit ? unit.executor : getDb();
     const value: unknown = Reflect.get(instance, property, receiver);
     return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(instance) : value;
   },

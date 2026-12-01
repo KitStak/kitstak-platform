@@ -1,6 +1,6 @@
 # Agent write access: token API for CRM, Projects and Pulse, and MCP write tools
 
-Status: step 1 merged (2026-12-01), step 2 built (section 9). Plan of 2026-11-27. Owner: platform. Goal: let Claude create and change Team1 records in CRM, Projects and Pulse during the migration, through each app's own rules, from the existing KitStak MCP server (`tools/kitstak-mcp`).
+Status: steps 1 to 3 live (2026-12-01), step 4 built (section 11). Plan of 2026-11-27. Owner: platform. Goal: let Claude create and change Team1 records in CRM, Projects and Pulse during the migration, through each app's own rules, from the existing KitStak MCP server (`tools/kitstak-mcp`).
 
 Decided with the user 2026-11-27:
 
@@ -135,3 +135,35 @@ Code: `apps/crm/src/server/services/platform-token-model.ts` (rules), `platform-
 - **Automations, notifications and webhooks** run as they do for the same change in the CRM. Turn off a board's automations before a large import if they should not fire.
 - **New endpoints.** `GET /api/v1/platform-token`. `POST /api/v1/cells/boards/{boardId}/columns/{columnId}/labels` adds labels and never removes one (the existing `PUT` replaces the whole list). `POST /api/v1/boards` takes `empty: true` (no example rows).
 - **MCP.** `KITSTAK_MCP_API_TOKEN` and `KITSTAK_CRM_URL` (default `https://crm.kitstak.app`, https only). Write tools appear only for a `crm:write` token of the server's own organization; a token of another organization stops the server. Every tool is a dry run unless `dry_run: false`, which is refused until a dry run of exactly the same change has passed. A save uses that dry run up, so repeating it needs a new one.
+
+---
+
+## 10. Step 3 as built: Projects and Programs (2026-12-01)
+
+Code: `apps/projects/src/server/agent/` (allowlist, guards), `src/server/operations/` (what the screens and the endpoint both run), `packages/db/src/agent/` (endpoint and unit of work, shared with Pulse since step 4), `packages/db/src/api-token-write.ts` (shared with the CRM too), `tools/kitstak-mcp/src/{projects-api,projects-values,tools-projects-write,tools-programs-write}.ts`.
+
+- **One definition.** The server actions' schemas and handlers moved to `src/server/operations/*`; the action and the endpoint run the same one. An action not in `agent/actions.ts` is not reachable (frozen in `actions.test.ts`).
+- **Endpoint.** `POST /api/v1/agent/{action}` takes a platform token and never reads a cookie. `GET /api/v1/agent` says what the token is and may run. Reads a writer needs (`projects.get`, `programs.get`, ...) are actions too, with `projects:read`.
+- **Unit of work.** The domain code uses the app's shared `db` handle. Inside an agent write that handle is the write's transaction (`AsyncLocalStorage`), so every domain call, activity row, notification and automation commits or rolls back together. `db.transaction` inside becomes a savepoint, one at a time. Work that outlives the write (an `after()` callback, a detached promise) uses the pool again, so it is not part of a dry run. No listed operation starts any; keep it that way when you add one. The screens are not affected.
+- **Dry run** is the real run, rolled back, after the checks the database makes at commit. A real write and its `core.api_token_events` row are one transaction.
+- **Refused on purpose:** every delete (taking a link off deletes it, so `links: remove` of section 3 was left out), sharing (visibility, members, owners, private spaces, who may see money), replacing a description (activity does not keep the old text; a token may fill an empty one), a price override on one build, reassigning a build, a project's key, space, settings and linked records, linking a record the owner cannot open, files, month close and reopen, templates, forms, and Pulse (linking or unlinking a job, making one).
+- **Money that reaches Pulse.** A program that bills to a Pulse job posts its output, charges and prices to that job, as it does from the screens. So a Projects token can change what a linked job earns, by changing the program.
+- **Misspelled fields** are refused. The screens' schemas drop unknown fields without a word, which would make a wrong write look complete.
+- **Limits.** As for the CRM (section 9), and two writes of one token at once (each holds a database connection), a schedule line counts as 10 records, a write ends after 30 seconds without progress. Writes end at 60 seconds.
+- **Log, password, membership, plan:** as for the CRM (section 9). A batch logs the ids it named or made. Projects has no IP allow list of its own.
+- **Fixed on the way:** a schedule change that left fields out reset them to the create defaults (days, skipped dates, lead time, holidays). The schedule tab always sends every field, so people were not hit.
+- **Not reachable:** `links.add` and `records.link` need the id of a record in another app; the tools take ids, not names.
+
+## 11. Step 4 as built: Pulse (2026-12-01)
+
+Code: `apps/pulse/src/server/agent/` (allowlist, guards, imports, endpoint), `src/server/operations/` (what the screens and the endpoint both run), `src/server/db/unit-of-work.ts`, `packages/db/src/agent/` (the endpoint and unit of work Projects and Pulse share), `tools/kitstak-mcp/src/{pulse-api,pulse-values,tools-pulse-read,tools-pulse-setup,tools-pulse-jobs,tools-pulse-entries,tools-pulse-import}.ts`.
+
+- **Same endpoint.** `POST /api/v1/agent/{action}` and `GET /api/v1/agent` work as in Projects (section 10): token only, the same order of checks, misspelled fields refused, dry run is the real write rolled back, a real write and its event row are one transaction. 24 reads and 41 writes, frozen in `actions.test.ts`.
+- **The database guard stays on.** Every action runs inside `withOrg`, so the write's transaction is the plain role `pulse_app` tied to the token's workspace. Only workspace work joins the transaction: `asSystem` work (sibling reads, entitlements) keeps its own connection. The event row lives in `core`, which the plain role cannot write, so `asLoginRole` steps out for that one insert, after `set constraints all immediate`, and back. With two logins (`PULSE_OWNER_DATABASE_URL`) the insert is refused and the write with it: grant the app login `insert` on `core.api_token_events` before turning that on.
+- **Reads** show what the token's owner may see. An owner's token sees wages and labor rates.
+- **Refused on purpose:** every delete, month close and reopen, day review, settings and cost rules, roles and who may see money, device links and PINs, time clock punches, alerts, goals, reports, sample and purge data; links to CRM, WMS, Projects (a task on a line of work too) and programs, a job's owner (both also through an import column), which site or labor class is the default, the time zone of a site. So "link a program" of section 3 was left out: it binds two apps.
+- **History.** Pulse activity keeps the old and new value of almost every field, so a token may change them. Where it does not, it may not: the lines and the note of a plan, the note of a price. Paid hours, a plan and a line of work that are there already need the version they were read with. Changing a cost, a revenue row or a service entry works some fields out again from what is sent, so the edit must say them (job, client and site; hours and material cost): leaving one out is refused instead of moving the entry.
+- **Closed months** are refused by the domain and by the database, as from the screens.
+- **Imports** are the CSV import center's own steps: create, add rows, check, commit, undo, discard. A token works only on imports a token opened (`API token: ...` in the file name), never on a file a person put in. Opening one clears old unfinished files of tokens only (the screen clears everyone's after a day). `imports.check` is Pulse's own dry run; the steps before the commit only fill the import page. A token's import only adds: one with a row that would change what is there is refused at the commit. Records a file only names (clients, labor classes) are made when the call says so, not by default. Undo works for 7 days and leaves rows alone that changed since.
+- **Limits.** As in section 10, with 500 lines of work, 100 other entries and 1,000 import rows in one call; 10 import rows count as one record. Import steps may take 240 seconds a statement and 300 in all, one at a time in a process; all tokens together run at most three writes at once there (Projects too), because each holds a connection of a pool of five.
+- **Programs.** A job a program bills to takes its prices and units from the program, and the domain refuses to change them here. All of Team1's programs bill to Pulse jobs.

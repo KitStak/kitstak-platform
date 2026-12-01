@@ -9,14 +9,19 @@ import {
   restorePaidHours,
   restoreProductionEntries,
   reviewDay,
-  saveIndirectEntry,
-  savePaidHours,
-  saveProductionBulk,
-  saveProductionEntry,
   startJobForDay,
 } from '@/server/domain';
+import {
+  bulkSchema,
+  indirectSchema,
+  paidSchema,
+  saveProductionEntryOperation,
+  saveProductionBulkOperation,
+  saveIndirectEntryOperation,
+  savePaidHoursOperation,
+} from '@/server/operations/log';
 import { runAction } from './_action';
-import { headcount, hours, indirectReason, isoDate, positiveCents, productionInput, text, uuid, version } from './schemas';
+import { isoDate, productionInput, text, uuid } from './schemas';
 
 export type SaveProductionActionInput = z.input<typeof productionInput>;
 /**
@@ -24,16 +29,15 @@ export type SaveProductionActionInput = z.input<typeof productionInput>;
  * is CONFLICT. Does not revalidate the page: the caller keeps its own state.
  */
 export async function saveProductionEntryAction(input: SaveProductionActionInput) {
-  return runAction(productionInput, input, (data, ctx) => saveProductionEntry(ctx, data, { requireVersion: true }), { revalidate: false });
+  return runAction(saveProductionEntryOperation.schema, input, saveProductionEntryOperation.run, { revalidate: false });
 }
 
-const bulkSchema = z.object({ entries: z.array(productionInput).min(1).max(5000) });
 /**
  * Saves many rows at once, all or nothing (paste, "Copy yesterday's crew"). A row that already exists needs
  * the version the editor read, and two lines for one job, day, shift and labor type are refused.
  */
 export async function saveProductionBulkAction(input: z.input<typeof bulkSchema>) {
-  return runAction(bulkSchema, input, (data, ctx) => saveProductionBulk(ctx, data.entries, { requireVersion: true }));
+  return runAction(saveProductionBulkOperation.schema, input, saveProductionBulkOperation.run);
 }
 
 const idsSchema = z.object({ ids: z.array(uuid).min(1).max(2000) });
@@ -45,22 +49,10 @@ export async function restoreProductionEntriesAction(input: z.input<typeof idsSc
   return runAction(idsSchema, input, (data, ctx) => restoreProductionEntries(ctx, data.ids));
 }
 
-const indirectSchema = z.object({
-  id: uuid.nullable().optional(),
-  siteId: uuid.nullable().optional(),
-  workDate: isoDate,
-  laborClassId: uuid.nullable().optional(),
-  reason: indirectReason,
-  headcount: headcount.nullable().optional(),
-  hours,
-  overtimeHours: hours.optional(),
-  note: text(1000).nullable().optional(),
-  version,
-});
 export type SaveIndirectActionInput = z.input<typeof indirectSchema>;
 /** Time not on a job: meetings, cleanup, waiting and so on. */
 export async function saveIndirectEntryAction(input: SaveIndirectActionInput) {
-  return runAction(indirectSchema, input, (data, ctx) => saveIndirectEntry(ctx, data));
+  return runAction(saveIndirectEntryOperation.schema, input, saveIndirectEntryOperation.run);
 }
 
 const idSchema = z.object({ id: uuid });
@@ -71,10 +63,9 @@ export async function restoreIndirectEntryAction(input: z.input<typeof idSchema>
   return runAction(idSchema, input, (data, ctx) => restoreIndirectEntry(ctx, data.id));
 }
 
-const paidSchema = z.object({ siteId: uuid.nullable().optional(), workDate: isoDate, laborClassId: uuid.nullable().optional(), paidHours: hours, paidCents: positiveCents.nullable().optional(), version });
 /** Paid hours for a site, day and labor class (one row per key). */
 export async function savePaidHoursAction(input: z.input<typeof paidSchema>) {
-  return runAction(paidSchema, input, (data, ctx) => savePaidHours(ctx, data));
+  return runAction(savePaidHoursOperation.schema, input, savePaidHoursOperation.run);
 }
 export async function deletePaidHoursAction(input: z.input<typeof idSchema>) {
   return runAction(idSchema, input, (data, ctx) => deletePaidHours(ctx, data.id));

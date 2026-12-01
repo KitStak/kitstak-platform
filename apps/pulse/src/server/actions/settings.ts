@@ -1,8 +1,21 @@
 'use server';
 import { z } from 'zod';
-import { claimPulseOwnership, clearMemberRole, createSite, deleteSite, setKioskPin, setMemberRole, setOnboarding, updateSettings, updateSite } from '@/server/domain';
+import { claimPulseOwnership, clearMemberRole, deleteSite, setKioskPin, setMemberRole, setOnboarding, updateSettings } from '@/server/domain';
+import { createSiteSchema, updateSiteSchema, createSiteOperation, updateSiteOperation } from '@/server/operations/settings';
 import { runAction } from './_action';
-import { bp, code, hours, multiplier, name, partsOwner, positiveBp, positiveCents, pulseRole, rateCents, sharedCostRule, sharedSpread, uuid } from './schemas';
+import {
+  bp,
+  hours,
+  multiplier,
+  partsOwner,
+  positiveBp,
+  positiveCents,
+  pulseRole,
+  rateCents,
+  sharedCostRule,
+  sharedSpread,
+  uuid,
+} from './schemas';
 
 const settingsSchema = z
   .object({
@@ -59,15 +72,12 @@ export async function setOnboardingAction(input: z.input<typeof onboardingSchema
   return runAction(onboardingSchema, input, (data, ctx) => setOnboarding(ctx, data.key, data.value ?? true), { revalidate: false, read: true });
 }
 
-const siteFields = { code: code.nullable().optional(), name: name(120), timezone: z.string().min(1).max(64), isDefault: z.boolean().optional() };
-const createSiteSchema = z.object(siteFields);
 export async function createSiteAction(input: z.input<typeof createSiteSchema>) {
-  return runAction(createSiteSchema, input, (data, ctx) => createSite(ctx, data));
+  return runAction(createSiteOperation.schema, input, createSiteOperation.run);
 }
 
-const updateSiteSchema = z.object({ siteId: uuid, patch: z.object({ ...siteFields, archived: z.boolean() }).partial() });
 export async function updateSiteAction(input: z.input<typeof updateSiteSchema>) {
-  return runAction(updateSiteSchema, input, (data, ctx) => updateSite(ctx, data.siteId, data.patch));
+  return runAction(updateSiteOperation.schema, input, updateSiteOperation.run);
 }
 
 const siteIdSchema = z.object({ siteId: uuid });

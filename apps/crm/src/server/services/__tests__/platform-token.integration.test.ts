@@ -14,13 +14,13 @@ vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 const passwordChange = vi.hoisted(() => ({ mustChangePassword: vi.fn() }));
 vi.mock('@/server/auth/password-change', () => passwordChange);
 const eventLog = vi.hoisted(() => ({ broken: false }));
-vi.mock('@kitstak/db/api-tokens', async (original) => {
-  const real = await original<typeof import('@kitstak/db/api-tokens')>();
+vi.mock('@kitstak/db/api-token-write', async (original) => {
+  const real = await original<typeof import('@kitstak/db/api-token-write')>();
   return {
     ...real,
-    recordApiTokenEvent: async (...args: Parameters<typeof real.recordApiTokenEvent>) => {
+    recordTokenWrite: async (...args: Parameters<typeof real.recordTokenWrite>) => {
       if (eventLog.broken) throw new Error('event log is down');
-      return real.recordApiTokenEvent(...args);
+      return real.recordTokenWrite(...args);
     },
   };
 });
@@ -340,7 +340,7 @@ describe.skipIf(!available)('platform API tokens (integration)', async () => {
     const logged = (await events('bulk'))
       .map((event) => event.target as { ids: string[]; part: number; parts: number })
       .sort((a, b) => a.part - b.part); // one transaction, so one timestamp
-    expect(logged.map((target) => target.ids.length)).toEqual([90, 10]);
+    expect(logged.map((target) => target.ids.length)).toEqual([75, 25]);
     expect(new Set(logged.flatMap((target) => target.ids))).toEqual(new Set(reply.data.map((row: { id: string }) => row.id)));
   });
 

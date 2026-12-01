@@ -1344,8 +1344,13 @@ function presetDTO(row: typeof importPresets.$inferSelect, signature?: string): 
   return { id: row.id, stream: row.stream as StreamId, name: row.name, mapping: (row.mapping ?? {}) as Record<string, string | null>, options: (row.options ?? {}) as Partial<ImportOptions>, lastUsedAt: iso(row.lastUsedAt), matchesFile: signature ? row.headerSignature === signature : undefined };
 }
 
+export interface CreateImportOptions {
+  /** Clears only old unfinished files whose name starts with this. Left out: every old unfinished file of the workspace. */
+  readonly clearOldNamed?: string;
+}
+
 /** Opens a batch for a file. Returns the first column mapping (a saved preset when the headers are known). */
-export const createImportBatch = scoped(async function createImportBatch(ctx: DomainContext, input: CreateImportInput): Promise<ImportStartDTO> {
+export const createImportBatch = scoped(async function createImportBatch(ctx: DomainContext, input: CreateImportInput, options: CreateImportOptions = {}): Promise<ImportStartDTO> {
   const access = await accessFor(ctx, input.stream);
   void access;
   const stream = input.stream as StreamId;
@@ -1356,8 +1361,10 @@ export const createImportBatch = scoped(async function createImportBatch(ctx: Do
   return inTx(async (tx) => {
     await loadSettings(ctx.orgId, tx);
     // Old unfinished batches are cleaned up, then the limits apply.
-    await tx.execute(sql`DELETE FROM pulse.import_rows WHERE batch_id IN (SELECT id FROM pulse.import_batches WHERE org_id = ${ctx.orgId} AND status IN ('uploading', 'mapped', 'checked') AND created_at < now() - interval '1 day')`);
-    await tx.execute(sql`DELETE FROM pulse.import_batches WHERE org_id = ${ctx.orgId} AND status IN ('uploading', 'mapped', 'checked') AND created_at < now() - interval '1 day'`);
+    const named = options.clearOldNamed === undefined ? sql`` : sql` AND starts_with(file_name, ${options.clearOldNamed}::text)`;
+    const old = sql`org_id = ${ctx.orgId} AND status IN ('uploading', 'mapped', 'checked') AND created_at < now() - interval '1 day'${named}`;
+    await tx.execute(sql`DELETE FROM pulse.import_rows WHERE batch_id IN (SELECT id FROM pulse.import_batches WHERE ${old})`);
+    await tx.execute(sql`DELETE FROM pulse.import_batches WHERE ${old}`);
     const [load] = await rows<{ open: number; recent: number }>(
       tx,
       sql`SELECT count(*) FILTER (WHERE status IN ('uploading', 'mapped', 'checked'))::int AS open,
@@ -1372,7 +1379,7 @@ export const createImportBatch = scoped(async function createImportBatch(ctx: Do
     const applied = presets.find((preset) => preset.headerSignature === signature) ?? null;
     const def = anyStreamDef(stream);
     const auto = mapHeaders(headers, def.columns, applied ? { preset: applied.mapping as Record<string, string | null>, fuzzy: true } : { fuzzy: true });
-    const options: Record<string, unknown> = { ...DEFAULT_IMPORT_OPTIONS, ...(applied ? (applied.options as Record<string, unknown>) : {}) };
+    const stored: Record<string, unknown> = { ...DEFAULT_IMPORT_OPTIONS, ...(applied ? (applied.options as Record<string, unknown>) : {}) };
     const settings = await loadSettings(ctx.orgId, tx);
     void settings;
     const hash = cleanText(input.fileHash);
@@ -1383,11 +1390,11 @@ export const createImportBatch = scoped(async function createImportBatch(ctx: Do
         .where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.stream, stream), eq(importBatches.fileHash, hash), eq(importBatches.status, 'committed')))
         .orderBy(desc(importBatches.committedAt))
         .limit(1);
-      if (same?.at) options.sameFileNote = `You imported this same file on ${shortDate(same.at.toISOString().slice(0, 10))}. Rows that are already here will read "No change".`;
+      if (same?.at) stored.sameFileNote = `You imported this same file on ${shortDate(same.at.toISOString().slice(0, 10))}. Rows that are already here will read "No change".`;
     }
     const [batch] = await tx
       .insert(importBatches)
-      .values({ orgId: ctx.orgId, stream, fileName: cleanText(input.fileName)?.slice(0, 200) ?? null, fileSize: input.fileSize ?? null, fileHash: hash, delimiter: input.delimiter ?? ',', header: headers, mapping: { columns: auto.columns }, options, status: 'uploading', createdBy: ctx.userId })
+      .values({ orgId: ctx.orgId, stream, fileName: cleanText(input.fileName)?.slice(0, 200) ?? null, fileSize: input.fileSize ?? null, fileHash: hash, delimiter: input.delimiter ?? ',', header: headers, mapping: { columns: auto.columns }, options: stored, status: 'uploading', createdBy: ctx.userId })
       .returning();
     if (applied) await tx.update(importPresets).set({ lastUsedAt: new Date() }).where(eq(importPresets.id, applied.id));
     return { batch: await toBatchDTO(tx, batch as BatchRow), presets: presets.map((preset) => presetDTO(preset, signature)), appliedPresetId: applied?.id ?? null };

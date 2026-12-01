@@ -1,29 +1,17 @@
 /**
  * CRM write tools. Every change goes through the CRM's own API as the token's owner, so the owner's
  * role, the plan, validation, activity and automations all apply (docs/integration/AGENT_WRITE_API.md).
- *
- * `dry_run` is true unless the caller says false, and false is refused until a dry run of exactly the
- * same change has passed. That dry run is used up by the save, so repeating a save (after a timeout,
- * say) needs a new look first. A dry run is the real write, rolled back by the CRM.
+ * The dry run rule is in `write-run.ts`.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { CrmApi, CrmApiError, type CrmBoard, type CrmGroup, type CrmItem } from './crm-api.js';
+import type { CrmApi, CrmBoard, CrmGroup, CrmItem } from './crm-api.js';
 import { convertFields, findColumn, textDoc, type CrmColumn } from './crm-values.js';
-import { fail, json } from './util.js';
+import { answer, CHANGE, dryRunArg, READ, Refusal, WRITE, type Runner, type Saver, type ToolArgs } from './write-run.js';
 
 /** Records one crm_create_items call may make. The API makes all of them or none. */
 export const MAX_BATCH = 100;
 
-const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
-/** Overwrites a field or hides a record. The CRM keeps the old value in the record's activity. */
-const CHANGE = { ...WRITE, destructiveHint: true };
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-
-const dryRunArg = z
-  .boolean()
-  .optional()
-  .describe('Default true: check the change and save nothing. Pass false to save, after a dry run of exactly this change passed.');
 const boardArg = z.string().min(1).describe('Board id, or its exact name.');
 const itemArg = z.string().uuid().describe('Record id from crm_search_items.');
 const fieldsArg = z
@@ -34,45 +22,14 @@ const fieldsArg = z
 
 const SIDE_EFFECTS = 'Board automations and notifications run as they do in the CRM.';
 
-type ToolReply = ReturnType<typeof json>;
-/** Sends one change, as a dry run or for real. */
-type Save = <T>(method: 'POST' | 'PATCH', path: string, body: unknown) => Promise<T>;
 type BoardShape = { readonly board: CrmBoard; readonly columns: readonly CrmColumn[]; readonly groups: readonly CrmGroup[] };
 
-class Refusal extends Error {}
+/** Sends one change, as a dry run or for real. */
+type Save = <T>(method: 'POST' | 'PATCH', path: string, body: unknown) => Promise<T>;
 
-export function registerCrmWriteTools(server: McpServer, api: CrmApi): void {
-  const passed = new Set<string>();
-
-  /** Runs a tool: the dry run rule, and plain words for every refusal. */
-  async function run(
-    tool: string,
-    args: Readonly<Record<string, unknown>> & { readonly dry_run?: boolean },
-    work: (save: Save, dryRun: boolean) => Promise<Record<string, unknown>>,
-  ): Promise<ToolReply> {
-    const dryRun = args.dry_run !== false;
-    const key = JSON.stringify([tool, canonical({ ...args, dry_run: undefined })]);
-    let saved = false;
-    const save: Save = async <T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> => {
-      // Used up before it is sent: after a save whose answer is lost, the next try starts with a look.
-      if (!dryRun) passed.delete(key);
-      const reply = await api.write<T>(method, path, body, dryRun);
-      saved = !dryRun;
-      return reply;
-    };
-    try {
-      if (!dryRun && !passed.has(key)) {
-        throw new Refusal(`Do a dry run of exactly this change first (${tool} with the same values, dry_run left out), then pass dry_run: false.`);
-      }
-      const result = await work(save, dryRun);
-      if (dryRun) passed.add(key);
-      return json(dryRun ? { dry_run: true, saved: false, ...result } : { dry_run: false, saved: true, ...result });
-    } catch (error: unknown) {
-      // The CRM confirmed the save, so whatever failed after it must not look like a failed save.
-      if (saved) return json({ dry_run: false, saved: true, note: 'Saved, but the answer could not be read. Look the record up; do not save it again.' });
-      return refusalReply(error);
-    }
-  }
+export function registerCrmWriteTools(server: McpServer, api: CrmApi, runner: Runner): void {
+  const run = (tool: string, args: ToolArgs, work: (save: Save, dryRun: boolean) => Promise<Record<string, unknown>>) =>
+    runner(tool, args, (saver: Saver, dryRun) => work((method, path, body) => saver((dry) => api.write(method, path, body, dry)), dryRun));
 
   async function findBoard(board: string): Promise<CrmBoard> {
     const boards = await api.read<CrmBoard[]>('/api/v1/boards');
@@ -133,10 +90,10 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi): void {
       inputSchema: { board: boardArg },
       annotations: READ,
     },
-    async ({ board }) => {
-      try {
+    ({ board }) =>
+      answer(async () => {
         const shape = await shapeOf(await findBoard(board));
-        return json({
+        return {
           board_id: shape.board.id,
           name: shape.board.name,
           kind: shape.board.kind,
@@ -148,11 +105,8 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi): void {
             ...(column.scope === 'subitem' && { scope: 'subitem' }),
             ...(column.settings?.labels && { labels: column.settings.labels.map((label) => label.name).filter(Boolean) }),
           })),
-        });
-      } catch (error: unknown) {
-        return refusalReply(error);
-      }
-    },
+        };
+      }),
   );
 
   server.registerTool(
@@ -416,19 +370,4 @@ export function registerCrmWriteTools(server: McpServer, api: CrmApi): void {
 
 function ownValue(values: Readonly<Record<string, unknown>>, key: string): unknown {
   return Object.hasOwn(values, key) ? (values[key] ?? null) : null;
-}
-
-/** The same value with object keys in one order, so two equal changes compare equal. */
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value !== 'object' || value === null) return value;
-  return Object.entries(value)
-    .filter(([, entry]) => entry !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([name, entry]) => [name, canonical(entry)]);
-}
-
-function refusalReply(error: unknown): ToolReply {
-  if (error instanceof Refusal || error instanceof CrmApiError) return fail(error.message) as ToolReply;
-  throw error;
 }

@@ -18,11 +18,15 @@ export interface Config {
   readonly allowWriteRole: boolean;
   /** Platform API token (Portal, Settings, API tokens). Unset: no write tools. */
   readonly apiToken: string | null;
-  /** Where the CRM runs. The token is sent here and nowhere else. */
+  /** Where the apps run. The token is sent to these and nowhere else. */
   readonly crmUrl: string;
+  readonly projectsUrl: string;
+  readonly pulseUrl: string;
 }
 
 const DEFAULT_CRM_URL = 'https://crm.kitstak.app';
+const DEFAULT_PROJECTS_URL = 'https://projects.kitstak.app';
+const DEFAULT_PULSE_URL = 'https://pulse.kitstak.app';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** An app address as a bare origin. https only, except for this computer. */
@@ -73,5 +77,7 @@ export function loadConfig(env: Env = process.env): Config {
     allowWriteRole: env.KITSTAK_MCP_ALLOW_WRITE_ROLE === '1',
     apiToken: apiTokenOf(env.KITSTAK_MCP_API_TOKEN),
     crmUrl: appOrigin('KITSTAK_CRM_URL', env.KITSTAK_CRM_URL?.trim() || DEFAULT_CRM_URL),
+    projectsUrl: appOrigin('KITSTAK_PROJECTS_URL', env.KITSTAK_PROJECTS_URL?.trim() || DEFAULT_PROJECTS_URL),
+    pulseUrl: appOrigin('KITSTAK_PULSE_URL', env.KITSTAK_PULSE_URL?.trim() || DEFAULT_PULSE_URL),
   };
 }

@@ -1,20 +1,12 @@
 'use server';
 import { z } from 'zod';
-import { createSpace, deleteSpace, updateSpace } from '@/server/domain';
+import { deleteSpace, updateSpace } from '@/server/domain';
+import { fields, createSchema, createSpaceOperation } from '@/server/operations/spaces';
 import { runAction } from './_action';
-import { color, icon, name, rank, uuid } from './schemas';
+import { name, rank, uuid } from './schemas';
 
-const fields = {
-  name: name(80),
-  description: z.string().max(1000).nullable().optional(),
-  color: color.optional(),
-  icon: icon.optional(),
-  isPrivate: z.boolean().optional(),
-};
-
-const createSchema = z.object(fields);
 export async function createSpaceAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createSpace(ctx, data));
+  return runAction(createSpaceOperation.schema, input, createSpaceOperation.run);
 }
 
 const updateSchema = z.object({

@@ -8,9 +8,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { appOrigin, loadConfig } from '../src/config.js';
-import { CrmApi, CrmApiError } from '../src/crm-api.js';
+import { AppApiError } from '../src/app-api.js';
+import { CrmApi } from '../src/crm-api.js';
 import { convertFields, textDoc, type CrmColumn } from '../src/crm-values.js';
 import { registerCrmWriteTools } from '../src/tools-crm-write.js';
+import { createRunner } from '../src/write-run.js';
 
 const TOKEN = `ks_pat_${'a'.repeat(43)}`;
 const BOARD = '11111111-1111-4111-8111-111111111111';
@@ -176,7 +178,7 @@ describe('CrmApi', () => {
       throw new Error(`socket closed ${TOKEN}`);
     });
     await assert.rejects(api.write('POST', '/x', {}, false), (error: unknown) => {
-      assert.ok(error instanceof CrmApiError);
+      assert.ok(error instanceof AppApiError);
       assert.match(error.message, /may or may not have been saved/);
       assert.ok(!error.message.includes(TOKEN));
       return true;
@@ -238,7 +240,7 @@ describe('CRM write tools', () => {
     writes = [];
     oddReply = false;
     const server = new McpServer({ name: 't', version: '0' });
-    registerCrmWriteTools(server, new CrmApi('https://crm.test', TOKEN, fakeCrm));
+    registerCrmWriteTools(server, new CrmApi('https://crm.test', TOKEN, fakeCrm), createRunner());
     const [a, b] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: 'c', version: '0' });
     await Promise.all([server.connect(a), client.connect(b)]);
