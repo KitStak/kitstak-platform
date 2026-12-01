@@ -21,7 +21,7 @@ import { publishWeek } from './publish';
 import { setMemberRole } from './roles';
 import { addShiftsFromTemplates, assignPerson, getScheduleWeek, removeShift, updateShift } from './schedule';
 import { ensureSetup } from './settings';
-import { decideShiftRequest, requestPickup, requestSwap } from './shift-requests';
+import { answerSwap, decideShiftRequest, requestPickup, requestSwap } from './shift-requests';
 import { createSite } from './sites';
 import { createTemplate } from './templates';
 
@@ -267,8 +267,11 @@ describe.skipIf(!ready)('review fixes: scope, undo and races', { timeout: 30_000
         const t = await shiftOn(addDays(weekB, offset));
         await assignPerson(owner, { shiftId: s.id, personId: workerPerson });
         await assignPerson(owner, { shiftId: t.id, personId: matePerson });
+        for (const week of [weekA, weekB]) await publishWeek(owner, { siteId: mainSite, weekStart: week, email: false });
         const one = await requestSwap(worker, { shiftId: s.id, toShiftId: t.id, toPersonId: matePerson });
         const two = await requestSwap(mate, { shiftId: t.id, toShiftId: s.id, toPersonId: workerPerson });
+        await answerSwap(mate, { requestId: one.id, agree: true });
+        await answerSwap(worker, { requestId: two.id, agree: true });
         note(await Promise.allSettled([decideShiftRequest(owner, { requestId: one.id, approve: true }), decideShiftRequest(boss, { requestId: two.id, approve: true })]));
       }
       for (const offset of [1, 2, 3, 4]) {

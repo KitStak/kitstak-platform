@@ -73,7 +73,8 @@ Smaller choices made in this spec are marked **(choice)** where they appear. The
 Env (`src/server/env.ts`, lazy, zod): `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`,
 `NEXT_PUBLIC_PORTAL_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_WMS_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `NEXT_PUBLIC_PULSE_URL`,
 `NEXT_PUBLIC_LEDGER_URL` (optional until Ledger exists), `TRUSTED_ORIGINS`, `AUTH_COOKIE_DOMAIN`, `KITSTAK_PREVIEW_ORGS`, `CRON_SECRET`,
-`CREW_DB_GUARD` (same meaning as `PULSE_DB_GUARD`: runs queries as the plain role `crew_app` with the workspace set), `HEALTH_TOKEN`,
+`CREW_DB_GUARD` (runs queries as the plain role `crew_app` with the workspace set; production has it always on and refuses workspace
+queries when that role cannot be used, decided 2026-12-01), `HEALTH_TOKEN`,
 `CREW_KIOSK_PRIVATE_KEY` (RSA key for queued kiosk PINs, 6.4), `BLOB_READ_WRITE_TOKEN` (optional, card copies and punch photos; without it
 bytes go into `crew.attachments.data`, the Projects pattern), `RESEND_API_KEY` and `EMAIL_FROM` (optional, schedule notices through
 `@kitstak/mail`). `appUrls()` returns `{portal, crm, wms, projects, pulse, ledger, crew}`. `trustedOrigins()` adds the sibling URLs and dev
@@ -488,7 +489,11 @@ at or before start means the next day), `unpaid_break_minutes smallint DEFAULT 3
 **`crew.shifts`** (SD, V): `site_id NOT NULL`, `area_id`, `template_id`, `work_date date NOT NULL`, `start_at timestamptz NOT NULL`,
 `end_at timestamptz NOT NULL` (CHECK `end_at > start_at` and at most 24 hours), `unpaid_break_minutes smallint NOT NULL`,
 `headcount smallint NOT NULL DEFAULT 1 CHECK (1..200)`, `lead_person_id uuid`, `status text DEFAULT 'active' CHECK (IN ('active','cancelled'))`,
-`note`. Index `(org_id, site_id, work_date)`. A shift is published when its `schedule_weeks` row is.
+`note`. Index `(org_id, site_id, work_date)`.
+
+**`crew.published_shifts`, `crew.published_assignments`** (decided 2026-12-01): the copy of a site week as it was last sent. Publish and
+Send changes replace it. Leads, viewers and `/me` read only the copy, so an edit to a published week stays with the people who build the
+schedule until Send changes. An approved request changes the copy at once for the people it moves, because the decision tells them.
 
 **`crew.shift_assignments`** (SD): `shift_id NOT NULL`, `person_id NOT NULL`, `assigned_by`, `override_reason text`, `warnings jsonb`
 (the warnings shown when assigned). Unique live `(org_id, shift_id, person_id)`. Index `(org_id, person_id)`. Open slots =
@@ -496,7 +501,10 @@ at or before start means the next day), `unpaid_break_minutes smallint DEFAULT 3
 
 **`crew.shift_requests`**: `kind text CHECK (IN ('pickup','swap','drop'))`, `shift_id NOT NULL`, `from_person_id`, `to_person_id`,
 `to_shift_id` (swap only), `status text DEFAULT 'pending' CHECK (IN ('pending','approved','declined','cancelled','expired'))`,
-`requested_by` (user), `decided_by`, `decided_at`, `note`. A request expires when its shift starts.
+`requested_by` (user), `decided_by`, `decided_at`, `note`, `peer_answer` (swaps: the coworker's answer). A request expires when its shift
+starts. Rules (decided 2026-12-01): a swap needs the coworker's yes before a supervisor may approve it, so it can be asked only of a coworker
+with a login; a no ends it; a yes can be taken back until the decision; a send that changes one of the two shifts asks again. A pickup is for
+the person's home site only. A pickup or swap on a shift with unsent changes cannot be approved until Send changes.
 
 ### 5.4 Clock
 
@@ -924,7 +932,7 @@ open slots, copy last week, publish with in app notices and email through `@kits
 "changed since publish", pickups, swaps and drops with approval, `/me` schedule. Done when: a supervisor builds and publishes a week from
 templates in under 5 minutes for 40 people; a linked person picks up an open shift and a supervisor approves it; notices go once per publish.
 
-**Phase 3: kiosk and clock.** Migration `0003_crew_clock.sql` (5.4 without approvals and exports). Kiosk devices and links, the kiosk
+**Phase 3: kiosk and clock.** Migration `0004_crew_clock.sql` (5.4 without approvals and exports). Kiosk devices and links, the kiosk
 with identify modes, PIN lockout, photos, English and Spanish, the service worker and offline queue with encrypted PINs, the phone clock
 and fence, the time engine (`zone`, `round`, `segments`, `overtime`, `breaks`) with presets and the rules settings, time cards, the today
 board, Home tiles. Done when: every worked example in 4.3 to 4.5 is a passing test; a tablet with the network cut records 20 punches and

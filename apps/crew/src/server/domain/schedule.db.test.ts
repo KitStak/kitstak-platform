@@ -18,7 +18,7 @@ import { setMemberRole } from './roles';
 import { clearSampleData, loadSampleData, sampleStatus } from './sample-data';
 import { addShiftsFromTemplates, assignPeopleToTemplate, assignPerson, clearDraft, copyLastWeek, createShift, getScheduleWeek, removeShift, unassignPerson, updateShift } from './schedule';
 import { ensureSetup } from './settings';
-import { cancelRequest, decideShiftRequest, listShiftRequests, requestDrop, requestPickup, requestSwap } from './shift-requests';
+import { answerSwap, cancelRequest, decideShiftRequest, listShiftRequests, requestDrop, requestPickup, requestSwap } from './shift-requests';
 import { getMyWork, swapOptions } from './my-work';
 import { createSite } from './sites';
 import { archiveTemplate, createTemplate, listTemplates } from './templates';
@@ -267,7 +267,8 @@ describe.skipIf(!ready)('Crew Phase 2: schedule', { timeout: 30_000 }, () => {
       const mine = await getMyWork(coworker);
       expect(mine.shifts.map((shift) => shift.id)).toContain(friday.id);
       expect(mine.notices[0]!.title).toBe('Your ask to pick up a shift was approved');
-      expect((await getScheduleWeek(supervisor, { siteId: site, week })).state.changedSincePublish).toBe(true);
+      // The approval was sent as it was made (published.db.test.ts), so nothing waits to be sent.
+      expect((await getScheduleWeek(supervisor, { siteId: site, week })).state.changedSincePublish).toBe(false);
       await expect(decideShiftRequest(supervisor, { requestId: id, approve: false })).rejects.toMatchObject({ code: 'CONFLICT' });
     });
 
@@ -303,11 +304,14 @@ describe.skipIf(!ready)('Crew Phase 2: schedule', { timeout: 30_000 }, () => {
       const friday = await firstOn(addDays(week, 5));
       const thursday = (await shiftsOf(owner)).find((shift) => shift.templateId === second && shift.workDate === addDays(week, 4))!;
       const target = thursday.assignments.find((chip) => chip.personId === crew[30])!;
+      const partner = await org.member('member', 'Swap Partner');
+      await org.query('update crew.people set user_id = $2 where id = $1', [crew[30], partner.userId]);
       expect((await swapOptions(coworker, friday.id)).some((option) => option.personId === crew[2])).toBe(false);
       const options = await swapOptions(coworker, friday.id);
       expect(options.some((option) => option.shiftId === thursday.id && option.personId === crew[30])).toBe(true);
       await expect(swapOptions(worker, friday.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
       const { id } = await requestSwap(coworker, { shiftId: friday.id, toShiftId: thursday.id, toPersonId: target.personId });
+      await answerSwap(partner, { requestId: id, agree: true });
       // The coworker gets a supervisor role: still may not approve their own swap.
       await setMemberRole(owner, { userId: coworker.userId, role: 'supervisor', siteIds: [site] });
       await expect(decideShiftRequest(coworker, { requestId: id, approve: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });

@@ -45,7 +45,7 @@ describe.skipIf(!ready)('crew row level security', () => {
   });
 
   it('holds the Phase 2 tables of SPEC 5.3 with grants for crew_app', async () => {
-    for (const name of ['shift_templates', 'schedule_weeks', 'shifts', 'shift_assignments', 'shift_requests']) {
+    for (const name of ['shift_templates', 'schedule_weeks', 'shifts', 'shift_assignments', 'shift_requests', 'published_shifts', 'published_assignments']) {
       const { rows } = await client.query<{ ok: boolean }>(`select has_table_privilege('crew_app', 'crew.${name}', 'SELECT, INSERT, UPDATE, DELETE') as ok`);
       expect(rows[0]?.ok, name).toBe(true);
     }

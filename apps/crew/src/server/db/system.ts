@@ -26,9 +26,9 @@ export const systemDb: Database = new Proxy({} as Database, {
 });
 
 export interface DbGuardStatus {
-  /** CREW_DB_GUARD is set. */
+  /** The guard is asked for: always in production, elsewhere CREW_DB_GUARD. */
   readonly on: boolean;
-  /** The flag is on and the plain role works: statements run as `crew_app` right now. */
+  /** The guard is asked for and the plain role works: statements run as `crew_app` right now. */
   readonly active: boolean;
   /**
    * The app's login can do what a guarded statement does (it really switches to crew_app in a

@@ -7,7 +7,7 @@
  */
 import { formatDate } from './dates';
 
-export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined'] as const;
+export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined', 'swap_asked', 'swap_agreed', 'swap_refused', 'swap_approved', 'swap_declined'] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export interface NoticeShift {
@@ -75,6 +75,19 @@ export function renderNotice(kind: string, params: Readonly<Record<string, unkno
     return kind === 'request_approved'
       ? { title: `Your ask to ${what} a shift was approved`, body: `${when}.${note ? ` Note: ${note}` : ''}` }
       : { title: `Your ask to ${what} a shift was declined`, body: `${when}.${note ? ` Note: ${note}` : ''}` };
+  }
+  if (kind === 'swap_asked') {
+    const at = (date: unknown, time: unknown) => `${shortDay(asString(date, '2000-01-01'))}, ${asString(time)}`;
+    return { title: `${asString(params.name, 'A coworker')} asks to swap shifts with you`, body: `They work your ${at(params.yourDate, params.yourTime)}. You work their ${at(params.date, params.time)}. Say yes or no in My work.` };
+  }
+  if (kind === 'swap_agreed' || kind === 'swap_refused' || kind === 'swap_approved' || kind === 'swap_declined') {
+    const when = `${shortDay(asString(params.date, '2000-01-01'))}, ${asString(params.time)}.`;
+    const name = asString(params.name, 'Your coworker');
+    if (kind === 'swap_agreed') return { title: `${name} said yes to your swap`, body: `${when} Your supervisor decides next.` };
+    if (kind === 'swap_refused') return { title: `${name} said no to your swap`, body: `${when} Your shifts stay as they are.` };
+    return kind === 'swap_approved'
+      ? { title: 'A swap you agreed to was approved', body: `You work ${when}` }
+      : { title: 'A swap you were asked about was declined', body: `You keep ${when}` };
   }
   return { title: 'An update from Crew', body: 'Open My work to see it.' };
 }

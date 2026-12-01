@@ -1,13 +1,14 @@
 /**
  * My work (docs/crew/SPEC.md 6.1 `/me`), Phase 2 part: my next shifts, open shifts I can pick up,
  * coworkers' shifts I can swap with, my requests and my notices. Self rights only (any role,
- * including none, for a user linked to a live person). Only published weeks show.
+ * including none, for a user linked to a live person). Everything here is what was last sent
+ * (`published.ts`): an edit to a published week shows after Send changes.
  */
 import 'server-only';
-import { and, asc, eq, gt, inArray, isNull, lt, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { areas, people, scheduleWeeks, shiftAssignments, shiftTemplates, shifts, sites } from '@/server/db/schema';
+import { areas, people, publishedAssignments, publishedShifts, shiftTemplates, sites } from '@/server/db/schema';
 import { notFound } from '@/server/errors';
 import { addDays } from '@/lib/dates';
 import { openSlots, paidMinutes, type ScheduleWarning } from '@/lib/schedule';
@@ -17,7 +18,7 @@ import { isUuid, todayInZone, type DomainContext } from './_shared';
 import { listMyNotices, type NoticeDto } from './notices';
 import { personName } from './schedule-dto';
 import { warningsFor } from './schedule-core';
-import { expireRequests, requestsOfPerson, type RequestDto } from './shift-requests';
+import { expireRequests, requestsOfPerson, swapsAskedOf, type RequestDto } from './shift-requests';
 
 export interface MyShiftDto {
   readonly id: string;
@@ -42,25 +43,26 @@ export interface MyWorkDto {
   readonly shifts: readonly MyShiftDto[];
   readonly open: readonly OpenShiftDto[];
   readonly requests: readonly RequestDto[];
+  /** Swaps a coworker asked me for, still open: mine to answer, or agreed and with the supervisor. */
+  readonly asks: readonly RequestDto[];
   readonly notices: readonly NoticeDto[];
   readonly unread: number;
 }
 
-/** Published, active, not started shifts at or after now, joined with their names. */
+/** Shifts as they were sent, joined with their names. */
 function upcoming() {
   return db
-    .select({ shift: shifts, siteName: sites.name, timezone: sites.timezone, areaName: areas.name, templateName: shiftTemplates.name })
-    .from(shifts)
-    .innerJoin(sites, and(eq(sites.orgId, shifts.orgId), eq(sites.id, shifts.siteId)))
-    .innerJoin(scheduleWeeks, and(eq(scheduleWeeks.orgId, shifts.orgId), eq(scheduleWeeks.siteId, shifts.siteId), eq(scheduleWeeks.weekStart, shifts.weekStart), eq(scheduleWeeks.status, 'published')))
-    .leftJoin(areas, and(eq(areas.orgId, shifts.orgId), eq(areas.id, shifts.areaId)))
-    .leftJoin(shiftTemplates, and(eq(shiftTemplates.orgId, shifts.orgId), eq(shiftTemplates.id, shifts.templateId)));
+    .select({ shift: publishedShifts, siteName: sites.name, timezone: sites.timezone, areaName: areas.name, templateName: shiftTemplates.name })
+    .from(publishedShifts)
+    .innerJoin(sites, and(eq(sites.orgId, publishedShifts.orgId), eq(sites.id, publishedShifts.siteId)))
+    .leftJoin(areas, and(eq(areas.orgId, publishedShifts.orgId), eq(areas.id, publishedShifts.areaId)))
+    .leftJoin(shiftTemplates, and(eq(shiftTemplates.orgId, publishedShifts.orgId), eq(shiftTemplates.id, publishedShifts.templateId)));
 }
 
 type UpcomingRow = Awaited<ReturnType<ReturnType<typeof upcoming>['where']>>[number];
 
 const toShift = (row: UpcomingRow, pending: boolean): MyShiftDto => ({
-  id: row.shift.id,
+  id: row.shift.shiftId,
   siteName: row.siteName,
   workDate: row.shift.workDate,
   time: `${formatClock(row.shift.startAt, row.timezone)} to ${formatClock(row.shift.endAt, row.timezone)}`,
@@ -79,37 +81,39 @@ export const getMyWork = scoped(async function getMyWork(ctx: DomainContext): Pr
   const today = todayInZone(found.timezone);
   const now = new Date();
   const until = addDays(today, 29);
-  const mineIds = db.select({ id: shiftAssignments.shiftId }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.personId, person.id), isNull(shiftAssignments.deletedAt)));
-  const [mineRows, openRows, requests, notices] = await Promise.all([
+  const mineIds = db.select({ id: publishedAssignments.shiftId }).from(publishedAssignments).where(and(eq(publishedAssignments.orgId, ctx.orgId), eq(publishedAssignments.personId, person.id)));
+  const [mineRows, openRows, requests, asks, notices] = await Promise.all([
     upcoming()
-      .where(and(eq(shifts.orgId, ctx.orgId), isNull(shifts.deletedAt), eq(shifts.status, 'active'), gt(shifts.endAt, now), lt(shifts.workDate, until), inArray(shifts.id, mineIds)))
-      .orderBy(asc(shifts.startAt)),
+      .where(and(eq(publishedShifts.orgId, ctx.orgId), eq(publishedShifts.status, 'active'), gt(publishedShifts.endAt, now), lt(publishedShifts.workDate, until), inArray(publishedShifts.shiftId, mineIds)))
+      .orderBy(asc(publishedShifts.startAt)),
     upcoming()
-      .where(and(eq(shifts.orgId, ctx.orgId), isNull(shifts.deletedAt), eq(shifts.status, 'active'), gt(shifts.startAt, now), lt(shifts.workDate, addDays(today, 22)), eq(shifts.siteId, person.homeSiteId), notInArray(shifts.id, mineIds)))
-      .orderBy(asc(shifts.startAt))
+      .where(and(eq(publishedShifts.orgId, ctx.orgId), eq(publishedShifts.status, 'active'), gt(publishedShifts.startAt, now), lt(publishedShifts.workDate, addDays(today, 22)), eq(publishedShifts.siteId, person.homeSiteId), notInArray(publishedShifts.shiftId, mineIds)))
+      .orderBy(asc(publishedShifts.startAt))
       .limit(200),
     requestsOfPerson(db, ctx.orgId, person.id),
+    swapsAskedOf(db, ctx.orgId, person.id),
     listMyNotices(ctx, { limit: 10 }),
   ]);
   const counts = openRows.length
-    ? await db.select({ shiftId: shiftAssignments.shiftId, n: sql<number>`count(*)::int` }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), inArray(shiftAssignments.shiftId, openRows.map((row) => row.shift.id)), isNull(shiftAssignments.deletedAt))).groupBy(shiftAssignments.shiftId)
+    ? await db.select({ shiftId: publishedAssignments.shiftId, n: sql<number>`count(*)::int` }).from(publishedAssignments).where(and(eq(publishedAssignments.orgId, ctx.orgId), inArray(publishedAssignments.shiftId, openRows.map((row) => row.shift.shiftId)))).groupBy(publishedAssignments.shiftId)
     : [];
   const takenBy = new Map(counts.map((row) => [row.shiftId, row.n]));
   const waiting = new Set(requests.filter((request) => request.status === 'pending').map((request) => request.shift.id));
   const open: OpenShiftDto[] = [];
   for (const row of openRows) {
-    const slots = openSlots(row.shift.headcount, takenBy.get(row.shift.id) ?? 0);
+    const slots = openSlots(row.shift.headcount, takenBy.get(row.shift.shiftId) ?? 0);
     if (slots === 0) continue;
-    const warnings = await warningsFor(db, ctx.orgId, { id: person.id, status: person.status, startDate: person.startDate, endDate: person.endDate }, { shiftId: row.shift.id, siteId: row.shift.siteId, weekStart: row.shift.weekStart, workDate: row.shift.workDate, startAt: row.shift.startAt, endAt: row.shift.endAt, unpaidBreakMinutes: row.shift.unpaidBreakMinutes });
-    open.push({ ...toShift(row, waiting.has(row.shift.id)), openSlots: slots, warnings });
+    const warnings = await warningsFor(db, ctx.orgId, { id: person.id, status: person.status, startDate: person.startDate, endDate: person.endDate }, { shiftId: row.shift.shiftId, siteId: row.shift.siteId, weekStart: row.shift.weekStart, workDate: row.shift.workDate, startAt: row.shift.startAt, endAt: row.shift.endAt, unpaidBreakMinutes: row.shift.unpaidBreakMinutes }, { asSent: true });
+    open.push({ ...toShift(row, waiting.has(row.shift.shiftId)), openSlots: slots, warnings });
     if (open.length >= 30) break;
   }
   return {
     person: { id: person.id, name: personName(person), number: person.number, siteName: found.siteName },
     today,
-    shifts: mineRows.map((row) => toShift(row, waiting.has(row.shift.id))),
+    shifts: mineRows.map((row) => toShift(row, waiting.has(row.shift.shiftId))),
     open,
     requests,
+    asks,
     notices: notices.items,
     unread: notices.unread,
   };
@@ -128,37 +132,36 @@ export interface SwapOptionDto {
 export const swapOptions = scoped(async function swapOptions(ctx: DomainContext, shiftId: string): Promise<SwapOptionDto[]> {
   const access = await requireSelf(ctx);
   if (!isUuid(shiftId)) throw notFound('That shift');
-  const [mine] = await upcoming().where(and(eq(shifts.orgId, ctx.orgId), eq(shifts.id, shiftId), isNull(shifts.deletedAt)));
-  const [onIt] = await db.select({ id: shiftAssignments.id }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.shiftId, shiftId), eq(shiftAssignments.personId, access.linkedPersonId), isNull(shiftAssignments.deletedAt)));
+  const [mine] = await upcoming().where(and(eq(publishedShifts.orgId, ctx.orgId), eq(publishedShifts.shiftId, shiftId)));
+  const [onIt] = await db.select({ id: publishedAssignments.id }).from(publishedAssignments).where(and(eq(publishedAssignments.orgId, ctx.orgId), eq(publishedAssignments.shiftId, shiftId), eq(publishedAssignments.personId, access.linkedPersonId)));
   if (!mine || !onIt) throw notFound('That shift');
-  const mineIds = db.select({ id: shiftAssignments.shiftId }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.personId, access.linkedPersonId), isNull(shiftAssignments.deletedAt)));
-  const onMine = db.select({ id: shiftAssignments.personId }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.shiftId, mine.shift.id), isNull(shiftAssignments.deletedAt)));
+  const mineIds = db.select({ id: publishedAssignments.shiftId }).from(publishedAssignments).where(and(eq(publishedAssignments.orgId, ctx.orgId), eq(publishedAssignments.personId, access.linkedPersonId)));
+  const onMine = db.select({ id: publishedAssignments.personId }).from(publishedAssignments).where(and(eq(publishedAssignments.orgId, ctx.orgId), eq(publishedAssignments.shiftId, mine.shift.shiftId)));
   const found = await db
-    .select({ shift: shifts, timezone: sites.timezone, templateName: shiftTemplates.name, person: people })
-    .from(shiftAssignments)
-    .innerJoin(shifts, and(eq(shifts.orgId, shiftAssignments.orgId), eq(shifts.id, shiftAssignments.shiftId)))
-    .innerJoin(sites, and(eq(sites.orgId, shifts.orgId), eq(sites.id, shifts.siteId)))
-    .innerJoin(scheduleWeeks, and(eq(scheduleWeeks.orgId, shifts.orgId), eq(scheduleWeeks.siteId, shifts.siteId), eq(scheduleWeeks.weekStart, shifts.weekStart), eq(scheduleWeeks.status, 'published')))
-    .innerJoin(people, and(eq(people.orgId, shiftAssignments.orgId), eq(people.id, shiftAssignments.personId)))
-    .leftJoin(shiftTemplates, and(eq(shiftTemplates.orgId, shifts.orgId), eq(shiftTemplates.id, shifts.templateId)))
+    .select({ shift: publishedShifts, timezone: sites.timezone, templateName: shiftTemplates.name, person: people })
+    .from(publishedAssignments)
+    .innerJoin(publishedShifts, and(eq(publishedShifts.orgId, publishedAssignments.orgId), eq(publishedShifts.shiftId, publishedAssignments.shiftId)))
+    .innerJoin(sites, and(eq(sites.orgId, publishedShifts.orgId), eq(sites.id, publishedShifts.siteId)))
+    .innerJoin(people, and(eq(people.orgId, publishedAssignments.orgId), eq(people.id, publishedAssignments.personId)))
+    .leftJoin(shiftTemplates, and(eq(shiftTemplates.orgId, publishedShifts.orgId), eq(shiftTemplates.id, publishedShifts.templateId)))
     .where(
       and(
-        eq(shiftAssignments.orgId, ctx.orgId),
-        isNull(shiftAssignments.deletedAt),
-        isNull(shifts.deletedAt),
-        eq(shifts.status, 'active'),
-        eq(shifts.siteId, mine.shift.siteId),
-        ne(shiftAssignments.personId, access.linkedPersonId),
-        ne(shifts.id, mine.shift.id),
-        gt(shifts.startAt, new Date()),
-        sql`${shifts.workDate} between ${addDays(mine.shift.workDate, -14)} and ${addDays(mine.shift.workDate, 14)}`,
-        notInArray(shifts.id, mineIds),
-        notInArray(shiftAssignments.personId, onMine),
+        eq(publishedAssignments.orgId, ctx.orgId),
+        eq(publishedShifts.status, 'active'),
+        eq(publishedShifts.siteId, mine.shift.siteId),
+        ne(publishedAssignments.personId, access.linkedPersonId),
+        ne(publishedShifts.shiftId, mine.shift.shiftId),
+        gt(publishedShifts.startAt, new Date()),
+        sql`${publishedShifts.workDate} between ${addDays(mine.shift.workDate, -14)} and ${addDays(mine.shift.workDate, 14)}`,
+        notInArray(publishedShifts.shiftId, mineIds),
+        notInArray(publishedAssignments.personId, onMine),
         isNull(people.deletedAt),
         ne(people.status, 'ended'),
+        // Only someone with a login can say yes.
+        isNotNull(people.userId),
       ),
     )
-    .orderBy(asc(shifts.startAt))
+    .orderBy(asc(publishedShifts.startAt))
     .limit(500);
-  return found.map((row) => ({ shiftId: row.shift.id, personId: row.person.id, personName: personName(row.person), workDate: row.shift.workDate, time: `${formatClock(row.shift.startAt, row.timezone)} to ${formatClock(row.shift.endAt, row.timezone)}`, templateName: row.templateName }));
+  return found.map((row) => ({ shiftId: row.shift.shiftId, personId: row.person.id, personName: personName(row.person), workDate: row.shift.workDate, time: `${formatClock(row.shift.startAt, row.timezone)} to ${formatClock(row.shift.endAt, row.timezone)}`, templateName: row.templateName }));
 });

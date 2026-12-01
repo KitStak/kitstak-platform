@@ -12,7 +12,7 @@ loadDotenv({ path: path.join(root, '.env.local'), quiet: true });
 loadDotenv({ path: path.join(root, '.env'), quiet: true });
 
 // The database guard is ON for every test run (CONTRACTS section 12, rule 13): the suite runs as the plain role
-// with the workspace setting, the way production does once LEDGER_DB_GUARD=1 is set there. Set
+// with the workspace setting, the way production always does. Set
 // LEDGER_DB_GUARD=0 to run the suite the old way, as the table owner.
 process.env.LEDGER_DB_GUARD ??= '1';
 

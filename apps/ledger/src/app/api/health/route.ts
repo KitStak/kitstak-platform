@@ -4,8 +4,8 @@
  * the health token (`HEALTH_TOKEN`, sent as the `x-health-token` header).
  *
  *   200 `ok`        the database answers, and the guard is off or in force.
- *   503 `degraded`  the database answers, LEDGER_DB_GUARD is on, but the plain role cannot be used,
- *                   so the guard is NOT in force (the app keeps running as the login role).
+ *   503 `degraded`  the database answers, the guard is on (always in production), but the plain role
+ *                   cannot be used: in production workspace statements are refused until it works.
  *   503 `down`      the database does not answer.
  *
  * With the token the body adds `migration`, `guard { on, active, ready, reason, role, login,

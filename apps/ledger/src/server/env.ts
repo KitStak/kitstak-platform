@@ -54,9 +54,9 @@ const envSchema = z.object({
   /**
    * `1` turns the database guard on: every query runs as the plain role `ledger_app` with the
    * workspace set, so row level security applies to the app (CONTRACTS section 12, rule 13).
-   * Off when unset. Needs migration 0000. `GET /api/health` with the health token shows
-   * `guard: { on, active, ready, reason }`. If the login cannot use the role, the app keeps
-   * running as the login role and logs a loud error (see `src/server/db.ts`).
+   * Always on in production, whatever this says; elsewhere off when unset. Needs migration 0000. `GET /api/health` with the health token shows
+   * `guard: { on, active, ready, reason }`. If the login cannot use the role, production
+   * refuses workspace statements; elsewhere they run as the login role (see `src/server/db.ts`).
    * Read straight from `process.env` in `src/server/db/scope.ts`; listed here so it is documented.
    */
   LEDGER_DB_GUARD: z.string().optional(),

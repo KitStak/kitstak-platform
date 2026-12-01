@@ -36,3 +36,7 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   areas; `shifts.week_start` with a FK to the week row; `schedule_weeks.published_snapshot`;
   `shift_requests.decision_note`; the FK of `sites.default_template_id`. Safe to run again. Delete
   order for tests and seeds: requests, assignments, shifts, then people.
+- **0003_crew_published**. The copy of a published week (`published_shifts`, `published_assignments`, filled for weeks
+  already published), `shift_requests.peer_answer` with the rule that an approved swap has one, and
+  `schedule_weeks.published_snapshot` dropped. The copy cascades from shifts, weeks and people. The
+  clock migration of Phase 3 is therefore 0004, and each later phase moves up one more.

@@ -19,7 +19,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { user, vendors } from '@kitstak/db/schema';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { areas, importBatches, importRows, laborClasses, people, personPay, personPrivate, personWages, shiftAssignments, shifts, sites } from '@/server/db/schema';
+import { areas, importBatches, importRows, laborClasses, people, personPay, personPrivate, personWages, publishedAssignments, shiftAssignments, shifts, sites } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { canCrew } from '@/lib/permissions';
 import { centsToDecimal } from '@/lib/money';
@@ -599,7 +599,8 @@ async function checkUndo(tx: Transaction, ctx: DomainContext, access: CrewAccess
   if (made.length === 0) return;
   const [scheduled] = await tx.select({ n: sql<number>`count(*)::int` }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), inArray(shiftAssignments.personId, made), isNull(shiftAssignments.deletedAt)));
   const [leadsShift] = await tx.select({ n: sql<number>`count(*)::int` }).from(shifts).where(and(eq(shifts.orgId, ctx.orgId), inArray(shifts.leadPersonId, made), isNull(shifts.deletedAt)));
-  if ((scheduled?.n ?? 0) + (leadsShift?.n ?? 0) > 0) throw conflict('Some people this file made are on the schedule. Take them off their shifts first, or set an end date for them.');
+  const [sent] = await tx.select({ n: sql<number>`count(*)::int` }).from(publishedAssignments).where(and(eq(publishedAssignments.orgId, ctx.orgId), inArray(publishedAssignments.personId, made)));
+  if ((scheduled?.n ?? 0) + (leadsShift?.n ?? 0) + (sent?.n ?? 0) > 0) throw conflict('Some people this file made are on the schedule. Take them off their shifts and send the changes first, or set an end date for them.');
   // People of this file may lead each other; anyone who stays with one of them as a lead stops the undo.
   const leaving = new Set(made);
   const restoredLead = new Map(rows.flatMap((row) => (row.action === 'update' && row.entityId ? [[row.entityId, beforeOf(row)?.leadPersonId ?? null] as const] : [])));

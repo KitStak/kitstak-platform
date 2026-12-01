@@ -6,7 +6,7 @@
 import 'server-only';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
-import { areas, people, scheduleWeeks, shiftAssignments, shiftTemplates, shifts, siteRules, sites } from '@/server/db/schema';
+import { areas, people, publishedAssignments, publishedShifts, scheduleWeeks, shiftAssignments, shiftTemplates, shifts, siteRules, sites } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { addDays } from '@/lib/dates';
 import { assignmentWarnings, DEFAULT_WEEKLY_LIMIT_MINUTES, isReason, needsReason, type PersonShift, type ScheduleWarning } from '@/lib/schedule';
@@ -55,6 +55,11 @@ export async function markChanged(tx: Executor, orgId: string, siteId: string, w
     .update(scheduleWeeks)
     .set({ version: sql`${scheduleWeeks.version} + 1`, changedSincePublish: sql`${scheduleWeeks.changedSincePublish} or ${scheduleWeeks.status} = 'published'`, updatedAt: new Date() })
     .where(and(eq(scheduleWeeks.orgId, orgId), eq(scheduleWeeks.siteId, siteId), eq(scheduleWeeks.weekStart, weekStart)));
+}
+
+/** A change that was sent as it was made (an approved request): a new version, nothing left to send. */
+export async function bumpWeek(tx: Executor, orgId: string, siteId: string, weekStart: string): Promise<void> {
+  await tx.update(scheduleWeeks).set({ version: sql`${scheduleWeeks.version} + 1`, updatedAt: new Date() }).where(and(eq(scheduleWeeks.orgId, orgId), eq(scheduleWeeks.siteId, siteId), eq(scheduleWeeks.weekStart, weekStart)));
 }
 
 /** Weekly scheduled minutes that warn: the site's weekly overtime line in force on the week's first day. */
@@ -109,6 +114,26 @@ export async function personShifts(executor: Executor, orgId: string, personIds:
     .orderBy(asc(shifts.startAt));
 }
 
+/** The same, as it was sent to them (what a worker may know). */
+export async function publishedPersonShifts(executor: Executor, orgId: string, personIds: readonly string[], from: string, to: string): Promise<PersonShiftRow[]> {
+  if (personIds.length === 0) return [];
+  return executor
+    .select({
+      assignmentId: publishedAssignments.id,
+      personId: publishedAssignments.personId,
+      shiftId: publishedShifts.shiftId,
+      siteId: publishedShifts.siteId,
+      workDate: publishedShifts.workDate,
+      startAt: publishedShifts.startAt,
+      endAt: publishedShifts.endAt,
+      unpaidBreakMinutes: publishedShifts.unpaidBreakMinutes,
+    })
+    .from(publishedAssignments)
+    .innerJoin(publishedShifts, and(eq(publishedShifts.orgId, publishedAssignments.orgId), eq(publishedShifts.shiftId, publishedAssignments.shiftId)))
+    .where(and(eq(publishedAssignments.orgId, orgId), inArray(publishedAssignments.personId, [...personIds]), eq(publishedShifts.status, 'active'), gte(publishedShifts.workDate, from), lt(publishedShifts.workDate, to)))
+    .orderBy(asc(publishedShifts.startAt));
+}
+
 export interface PersonFactsRow {
   readonly id: string;
   readonly status: string;
@@ -152,9 +177,9 @@ const toPersonShift = (row: Pick<PersonShiftRow, 'shiftId' | 'workDate' | 'start
   inWeek: row.workDate >= weekStart && row.workDate < addDays(weekStart, 7),
 });
 
-/** Every warning for one person on one shift. `ignoreShiftIds` leaves out shifts they are about to leave (a swap). */
-export async function warningsFor(executor: Executor, orgId: string, person: PersonFactsRow, target: WarningTarget, options: { readonly ignoreShiftIds?: readonly string[]; readonly limit?: number } = {}): Promise<ScheduleWarning[]> {
-  const around = await personShifts(executor, orgId, [person.id], addDays(target.weekStart, -1), addDays(target.weekStart, 8));
+/** Every warning for one person on one shift. `ignoreShiftIds` leaves out shifts they are about to leave (a swap); `asSent` counts only shifts the person was sent. */
+export async function warningsFor(executor: Executor, orgId: string, person: PersonFactsRow, target: WarningTarget, options: { readonly ignoreShiftIds?: readonly string[]; readonly limit?: number; readonly asSent?: boolean } = {}): Promise<ScheduleWarning[]> {
+  const around = await (options.asSent ? publishedPersonShifts : personShifts)(executor, orgId, [person.id], addDays(target.weekStart, -1), addDays(target.weekStart, 8));
   const ignore = new Set([target.shiftId, ...(options.ignoreShiftIds ?? [])]);
   const [limit, clearance, timeOff] = await Promise.all([
     options.limit !== undefined ? Promise.resolve(options.limit) : weeklyLimit(executor, orgId, target.siteId, target.weekStart),
