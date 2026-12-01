@@ -3,7 +3,7 @@
 Lets Claude look things up across KitStak: the WMS (customers, orders, inventory, kits,
 work orders), the CRM (boards of leads, contacts, accounts, deals), Projects (projects and
 tasks) and the organization itself (modules, team). **Read only, unless you add an API
-token**: then it can also change CRM data, as you, through the CRM. One server instance works for one
+token**: then it can also change CRM and Projects data, as you, through those apps. One server instance works for one
 organization.
 
 It lives outside the pnpm workspace (`tools/`, its own `package-lock.json`) so it does not
@@ -53,6 +53,33 @@ With `KITSTAK_MCP_API_TOKEN` set to a token that may change CRM data:
 | `crm_add_labels`       | Labels on a status or dropdown column; never removes one                 |
 | `crm_add_group`        | A group (stage)                                                          |
 
+With a token that may change Projects data:
+
+| Tool                                                        | What it does                                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `projects_get_fields`                                       | A project's statuses, sections, labels, milestones and custom fields (reads)    |
+| `projects_create_project`, `projects_update_project`        | Projects                                                                        |
+| `projects_archive_project`                                  | Archives a project, or brings it back                                           |
+| `projects_create_tasks`                                     | 1 to 100 tasks, all or none                                                     |
+| `projects_update_task`, `projects_set_task_labels`          | Tasks                                                                           |
+| `projects_add_comment`, `projects_log_time`                 | Comments and time on a task                                                     |
+| `projects_add_dependency`, `projects_link_record`           | Links between tasks, and to CRM or WMS records                                  |
+| `projects_add_setup`                                        | A status, section, label, milestone or custom field                             |
+| `programs_list`, `programs_get`                             | Programs with variants, prices, charges and schedules (reads)                   |
+| `programs_get_builds`, `programs_get_output_sheet`          | Builds and a day's output (reads)                                               |
+| `programs_create`, `programs_update`                        | Programs                                                                        |
+| `programs_update_settings`                                  | Unit names, work days, targets                                                  |
+| `programs_add_variants`, `programs_update_variant`          | Variants                                                                        |
+| `programs_retire_variant`                                   | Retires a variant, or brings it back                                            |
+| `programs_set_variant_price`                                | The price of one variant from a day on                                          |
+| `programs_draft_price_card`, `programs_edit_price_card`     | A draft price card; nothing is billed from it                                   |
+| `programs_publish_price_card`                               | Publishes a draft: it decides what is billed                                    |
+| `programs_add_charge`                                       | A one time charge or credit                                                     |
+| `programs_add_schedule`, `programs_change_schedule`         | Schedules; pause, resume or end one                                             |
+| `programs_plan_builds`, `programs_update_build`             | Planned builds                                                                  |
+| `programs_cancel_builds`                                    | Cancels builds, or brings them back                                             |
+| `programs_log_output`                                       | What was built on a day                                                         |
+
 Private and shareable CRM boards, closed CRM workspaces and private projects are hidden
 unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 
@@ -71,11 +98,11 @@ unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 - CRM, Projects and core tables are shared by every org, so the database grant covers all
   orgs' rows there; the server filters every query to its one org (tested).
 - `KITSTAK_MCP_CLIENTS` narrows every tool to some clients.
-- Writes never use the database. They call the CRM's API with a personal token that expires, can be
+- Writes never use the database. They call the app's own API with a personal token that expires, can be
   revoked in Portal, and can do no more than its owner. Nothing can be deleted. Every write is a dry run
-  (the real change, rolled back by the CRM) unless `dry_run: false`, which is refused until a dry run of
-  exactly the same change has passed; a save uses that dry run up. The CRM logs every write against the token.
-- The token goes only to `KITSTAK_CRM_URL`, over https, and never follows a redirect. It is never printed.
+  (the real change, rolled back by the app) unless `dry_run: false`, which is refused until a dry run of
+  exactly the same change has passed; a save uses that dry run up. The app logs every write against the token.
+- The token goes only to `KITSTAK_CRM_URL` and `KITSTAK_PROJECTS_URL`, over https, and never follows a redirect. It is never printed.
   A token of another organization stops the server.
 - No service role key, no Better Auth secret, nothing from the apps' env.
 
@@ -126,7 +153,7 @@ claude mcp add kitstak \
 
 ## Tests
 
-`npm test` always runs the write tool tests (a fake CRM, no database). The rest starts the server over
+`npm test` always runs the write tool tests (fake apps, no database). The rest starts the server over
 stdio and calls every read tool. It needs a Postgres with the
 migrations applied in journal order (`apps/crm`, then `packages/db`, `apps/wms`,
 `apps/projects`), then `test/fixture.sql` and the role script; see the header of
@@ -137,7 +164,7 @@ writable role is refused.
 
 ## Later
 
-- Write tools for Projects and Pulse (docs/integration/AGENT_WRITE_API.md steps 3 and 4), then WMS.
+- Write tools for Pulse (docs/integration/AGENT_WRITE_API.md step 4), then WMS.
 - A hosted version inside the WMS app (`/api/mcp`) with Better Auth OAuth, so each user gets
   their own warehouse and client scope instead of one shared read-only role.
 - Pulse tools, then Books and People once they are on main.

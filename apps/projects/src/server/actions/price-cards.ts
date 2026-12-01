@@ -1,33 +1,31 @@
 'use server';
 import { z } from 'zod';
+import { deleteOneTimeCharge, deleteVersion, requestReview, sendBack, unpublishVersion } from '@/server/domain/programs';
 import {
-  addOneTimeCharge,
-  createDraftVersion,
-  deleteOneTimeCharge,
-  deleteVersion,
-  publishVersion,
-  requestReview,
-  sendBack,
-  unpublishVersion,
-  updateDraftVersion,
-  updateOneTimeCharge,
-} from '@/server/domain/programs';
+  createSchema,
+  updateSchema,
+  publishSchema,
+  chargeSchema,
+  chargeUpdateSchema,
+  createDraftVersionOperation,
+  updateDraftVersionOperation,
+  publishVersionOperation,
+  addOneTimeChargeOperation,
+  updateOneTimeChargeOperation,
+} from '@/server/operations/price-cards';
 import { runAction } from './_action';
-import { cents, isoDate, lines, programKey, rules, uuid, version } from './program-schemas';
+import { uuid } from './program-schemas';
 
-const createSchema = z.object({ key: programKey, from: z.union([z.literal('current'), z.literal('empty'), uuid]), effectiveFrom: isoDate });
 export async function createDraftVersionAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createDraftVersion(ctx, data.key, { from: data.from, effectiveFrom: data.effectiveFrom }), { revalidate: false });
+  return runAction(createDraftVersionOperation.schema, input, createDraftVersionOperation.run, { revalidate: false });
 }
 
-const updateSchema = z.object({ versionId: uuid, expectedVersion: version, effectiveFrom: isoDate.optional(), label: z.string().max(80).nullable().optional(), note: z.string().max(2000).nullable().optional(), lines: lines.optional(), rules: rules.optional() });
 export async function updateDraftVersionAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateDraftVersion(ctx, data.versionId, data, data.expectedVersion), { revalidate: false });
+  return runAction(updateDraftVersionOperation.schema, input, updateDraftVersionOperation.run, { revalidate: false });
 }
 
-const publishSchema = z.object({ versionId: uuid, expectedVersion: version });
 export async function publishVersionAction(input: z.input<typeof publishSchema>) {
-  return runAction(publishSchema, input, (data, ctx) => publishVersion(ctx, data.versionId, data.expectedVersion), { revalidate: false });
+  return runAction(publishVersionOperation.schema, input, publishVersionOperation.run, { revalidate: false });
 }
 
 const versionOnly = z.object({ versionId: uuid });
@@ -58,23 +56,12 @@ export async function sendBackAction(input: z.input<typeof sendBackSchema>) {
   }, { revalidate: false });
 }
 
-const chargeSchema = z.object({
-  key: programKey,
-  kind: z.enum(['setup', 'adjustment']),
-  chargeOn: isoDate,
-  amountCents: cents,
-  label: z.string().trim().min(1).max(120),
-  reason: z.string().max(2000).nullable().optional(),
-  variantId: uuid.nullable().optional(),
-  countsTowardMinimum: z.boolean().optional(),
-});
 export async function addOneTimeChargeAction(input: z.input<typeof chargeSchema>) {
-  return runAction(chargeSchema, input, (data, ctx) => addOneTimeCharge(ctx, data.key, data), { revalidate: false });
+  return runAction(addOneTimeChargeOperation.schema, input, addOneTimeChargeOperation.run, { revalidate: false });
 }
 
-const chargeUpdateSchema = z.object({ id: uuid, expectedVersion: version, patch: chargeSchema.omit({ key: true, kind: true }).partial() });
 export async function updateOneTimeChargeAction(input: z.input<typeof chargeUpdateSchema>) {
-  return runAction(chargeUpdateSchema, input, (data, ctx) => updateOneTimeCharge(ctx, data.id, data.patch, data.expectedVersion), { revalidate: false });
+  return runAction(updateOneTimeChargeOperation.schema, input, updateOneTimeChargeOperation.run, { revalidate: false });
 }
 
 export async function deleteOneTimeChargeAction(input: { id: string }) {

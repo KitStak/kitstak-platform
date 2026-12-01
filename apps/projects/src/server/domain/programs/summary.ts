@@ -261,7 +261,7 @@ export async function getStatement(ctx: DomainContext, key: string, month: IsoMo
   const topUp = read.ledger.filter((row) => row.kind === 'minimum_top_up').reduce((sum, row) => sum + row.cents, ZERO);
   const fees = read.ledger.filter((row) => row.kind !== 'adjustment' && row.kind !== 'minimum_top_up').reduce((sum, row) => sum + row.cents, ZERO);
   const units = [...perVariant.values()].reduce((sum, v) => sum + v.units, ZERO);
-  const customer = program.crmCustomerId ? await db.execute(sql`select name from core.customers where id = ${program.crmCustomerId}::uuid`) : null;
+  const customer = program.crmCustomerId ? await db.execute(sql`select name from core.customers where id = ${program.crmCustomerId}::uuid and org_id = ${ctx.orgId}::uuid`) : null;
   const customerName = customer ? (customer as unknown as { rows: { name: string }[] }).rows[0]?.name : undefined;
   return {
     program: { id: program.id, key: program.key, name: program.name, customer: program.crmCustomerId && customerName ? { kind: 'core', id: program.crmCustomerId, name: customerName } : null, unit: { singular: settings.unitSingular, plural: settings.unitPlural } },

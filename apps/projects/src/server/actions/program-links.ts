@@ -1,27 +1,16 @@
 'use server';
 import { z } from 'zod';
-import { linkPulseJob, linkRecord, unlinkPulseJob, unlinkRecord } from '@/server/domain/programs';
+import { linkPulseJob, unlinkPulseJob } from '@/server/domain/programs';
+import { linkSchema, unlinkSchema, linkRecordOperation, unlinkRecordOperation } from '@/server/operations/program-links';
 import { runAction } from './_action';
 import { programKey, uuid } from './program-schemas';
 
-const TYPES = ['core_customer', 'core_item', 'crm_deal', 'crm_account', 'pm_project', 'pm_program', 'pm_task', 'pm_build', 'pm_variant', 'pulse_job', 'wms_work_order', 'wms_shipment_order', 'wms_client', 'wms_product'] as const;
-const ref = z.object({ type: z.enum(TYPES), id: z.string().trim().min(1).max(200) });
-const linkSchema = z.object({
-  from: ref,
-  to: ref,
-  relation: z.enum(['related', 'belongs_to', 'uses_kit', 'created_from']).default('related'),
-  cache: z.object({ title: z.string().max(500).optional(), status: z.string().max(120).optional(), url: z.string().max(2000).optional() }).optional(),
-});
 export async function linkRecordAction(input: z.input<typeof linkSchema>) {
-  return runAction(linkSchema, input, (data, ctx) => linkRecord(ctx, data.from, data.to, data.relation, data.cache), { revalidate: false });
+  return runAction(linkRecordOperation.schema, input, linkRecordOperation.run, { revalidate: false });
 }
 
-const unlinkSchema = z.object({ linkId: z.string().min(1).max(200) });
 export async function unlinkRecordAction(input: z.input<typeof unlinkSchema>) {
-  return runAction(unlinkSchema, input, async (data, ctx) => {
-    await unlinkRecord(ctx, data.linkId);
-    return {};
-  }, { revalidate: false });
+  return runAction(unlinkRecordOperation.schema, input, unlinkRecordOperation.run, { revalidate: false });
 }
 
 const targetSchema = z.union([z.object({ programKey, jobId: uuid }), z.object({ buildId: uuid, jobId: uuid })]);

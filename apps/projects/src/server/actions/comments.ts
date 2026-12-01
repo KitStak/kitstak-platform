@@ -1,17 +1,12 @@
 'use server';
 import { z } from 'zod';
-import { addComment, deleteComment, editComment, restoreComment, toggleReaction } from '@/server/domain';
+import { deleteComment, editComment, restoreComment, toggleReaction } from '@/server/domain';
+import { addSchema, addCommentOperation } from '@/server/operations/comments';
 import { runAction } from './_action';
 import { uuid } from './schemas';
 
-const addSchema = z.object({
-  taskId: uuid,
-  body: z.string().trim().min(1, 'Write something before posting.').max(20_000),
-  parentCommentId: uuid.nullable().optional(),
-  attachmentIds: z.array(uuid).max(20).optional(),
-});
 export async function addCommentAction(input: z.input<typeof addSchema>) {
-  return runAction(addSchema, input, (data, ctx) => addComment(ctx, data));
+  return runAction(addCommentOperation.schema, input, addCommentOperation.run);
 }
 
 const editSchema = z.object({ commentId: uuid, body: z.string().trim().min(1).max(20_000) });

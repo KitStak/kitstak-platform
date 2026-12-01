@@ -1,58 +1,50 @@
 'use server';
 import { z } from 'zod';
-import { cancelBuilds, closeShort, copyDay, createBuild, createBuilds, duplicateBuild, finishBuild, moveBuild, restoreBuilds, splitBuild, splitBuilds, undoCreateBuilds, undoSplitBuilds, updateBuild } from '@/server/domain/programs';
+import {
+  closeShort,
+  copyDay,
+  duplicateBuild,
+  finishBuild,
+  moveBuild,
+  splitBuild,
+  splitBuilds,
+  undoCreateBuilds,
+  undoSplitBuilds,
+} from '@/server/domain/programs';
+import {
+  createSchema,
+  createManySchema,
+  idsSchema,
+  updateSchema,
+  createBuildOperation,
+  createBuildsOperation,
+  updateBuildOperation,
+  cancelBuildsOperation,
+  restoreBuildsOperation,
+} from '@/server/operations/builds';
 import { runAction } from './_action';
-import { containerKey, isoDate, price, programKey, qty, uuid, version } from './program-schemas';
+import { containerKey, isoDate, programKey, qty, uuid } from './program-schemas';
 
-const createSchema = z.object({
-  containerKey,
-  variantId: uuid.nullable().optional(),
-  buildDate: isoDate,
-  plannedQty: qty,
-  title: z.string().trim().max(500).nullable().optional(),
-  assigneeId: uuid.nullable().optional(),
-  statusId: uuid.nullable().optional(),
-  rateOverride: price.nullable().optional(),
-  reason: z.string().max(500).nullable().optional(),
-});
 export async function createBuildAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createBuild(ctx, data.containerKey, data), { revalidate: false });
+  return runAction(createBuildOperation.schema, input, createBuildOperation.run, { revalidate: false });
 }
 
-const createManySchema = z.object({
-  key: programKey,
-  rows: z.array(z.object({ variantId: uuid.nullable(), buildDate: isoDate, plannedQty: qty, assigneeId: uuid.nullable().optional(), title: z.string().max(500).nullable().optional() })).max(500),
-});
 export async function createBuildsAction(input: z.input<typeof createManySchema>) {
-  return runAction(createManySchema, input, (data, ctx) => createBuilds(ctx, data.key, data.rows), { revalidate: false });
+  return runAction(createBuildsOperation.schema, input, createBuildsOperation.run, { revalidate: false });
 }
 
-const idsSchema = z.object({ ids: z.array(uuid).min(1).max(500) });
 export async function undoCreateBuildsAction(input: z.input<typeof idsSchema>) {
   return runAction(idsSchema, input, (data, ctx) => undoCreateBuilds(ctx, data.ids), { revalidate: false });
 }
 export async function cancelBuildsAction(input: z.input<typeof idsSchema>) {
-  return runAction(idsSchema, input, (data, ctx) => cancelBuilds(ctx, data.ids), { revalidate: false });
+  return runAction(cancelBuildsOperation.schema, input, cancelBuildsOperation.run, { revalidate: false });
 }
 export async function restoreBuildsAction(input: z.input<typeof idsSchema>) {
-  return runAction(idsSchema, input, (data, ctx) => restoreBuilds(ctx, data.ids), { revalidate: false });
+  return runAction(restoreBuildsOperation.schema, input, restoreBuildsOperation.run, { revalidate: false });
 }
 
-const updateSchema = z.object({
-  taskId: uuid,
-  expectedVersion: version.nullable().optional(),
-  patch: z.object({
-    variantId: uuid.nullable().optional(),
-    buildDate: isoDate.optional(),
-    plannedQty: qty.optional(),
-    rateOverride: price.nullable().optional(),
-    rateOverrideReason: z.string().max(500).nullable().optional(),
-    title: z.string().trim().min(1).max(500).optional(),
-    assigneeId: uuid.nullable().optional(),
-  }),
-});
 export async function updateBuildAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateBuild(ctx, data.taskId, { ...data.patch, rateOverride: data.patch.rateOverride === undefined ? undefined : data.patch.rateOverride ? data.patch.rateOverride.replace('$', '') : null }, data.expectedVersion ?? null), { revalidate: false });
+  return runAction(updateBuildOperation.schema, input, updateBuildOperation.run, { revalidate: false });
 }
 
 const moveSchema = z.object({ taskId: uuid, toContainerKey: containerKey, variantId: uuid.nullable().optional() });
