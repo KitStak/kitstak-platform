@@ -1,11 +1,11 @@
 /**
  * Pure words and rules for Settings, API tokens. Safe on the client: no Node imports.
  */
-export const TOKEN_APPS = ['crm', 'projects', 'pulse'] as const;
+export const TOKEN_APPS = ['crm', 'projects', 'pulse', 'crew', 'ledger'] as const;
 export type TokenApp = (typeof TOKEN_APPS)[number];
 export type TokenAccess = 'read' | 'write';
 
-export const TOKEN_APP_LABELS: Readonly<Record<TokenApp, string>> = { crm: 'CRM', projects: 'Projects', pulse: 'Pulse' };
+export const TOKEN_APP_LABELS: Readonly<Record<TokenApp, string>> = { crm: 'CRM', projects: 'Projects', pulse: 'Pulse', crew: 'Crew', ledger: 'Ledger' };
 
 /** How long a new token lasts. 30 days is the default; 90 is the most the database allows. */
 export const TOKEN_DAY_CHOICES: readonly number[] = [7, 30, 60, 90];

@@ -22,8 +22,12 @@ import {
 } from './db.js';
 import { registerCrmTools } from './tools-crm.js';
 import { registerCrmWriteTools } from './tools-crm-write.js';
+import { CrewApi } from './crew-api.js';
 import { ProjectsApi } from './projects-api.js';
 import { PulseApi } from './pulse-api.js';
+import { registerCrewImportTools } from './tools-crew-import.js';
+import { registerCrewReadTools } from './tools-crew-read.js';
+import { registerCrewPeopleTools, registerCrewScheduleTools, registerCrewSetupTools } from './tools-crew-write.js';
 import { registerPulseEntryTools } from './tools-pulse-entries.js';
 import { registerPulseImportTools } from './tools-pulse-import.js';
 import { registerPulseJobTools } from './tools-pulse-jobs.js';
@@ -36,7 +40,7 @@ import { ENTITLEMENT_COLUMNS, registerOrgTools } from './tools-org.js';
 import { registerProjectsTools } from './tools-projects.js';
 import { registerWmsTools } from './tools-wms.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 interface Writer {
   readonly label: string;
@@ -72,19 +76,22 @@ interface Writers {
   readonly crm: CrmApi | null;
   readonly projects: ProjectsApi | null;
   readonly pulse: PulseApi | null;
+  readonly crew: CrewApi | null;
 }
 
 async function findWriters(config: Config, org: Org): Promise<Writers> {
-  if (!config.apiToken) return { crm: null, projects: null, pulse: null };
+  if (!config.apiToken) return { crm: null, projects: null, pulse: null, crew: null };
   const crm = new CrmApi(config.crmUrl, config.apiToken);
   const projects = new ProjectsApi(config.projectsUrl, config.apiToken);
   const pulse = new PulseApi(config.pulseUrl, config.apiToken);
-  const [crmOn, projectsOn, pulseOn] = await Promise.all([
+  const crew = new CrewApi(config.crewUrl, config.apiToken);
+  const [crmOn, projectsOn, pulseOn, crewOn] = await Promise.all([
     canWriteIn({ label: 'CRM', scope: 'crm:write', info: () => crm.info() }, org),
     canWriteIn({ label: 'Projects', scope: 'projects:write', info: () => projects.info() }, org),
     canWriteIn({ label: 'Pulse', scope: 'pulse:write', info: () => pulse.info() }, org),
+    canWriteIn({ label: 'Crew', scope: 'crew:write', info: () => crew.info() }, org),
   ]);
-  return { crm: crmOn ? crm : null, projects: projectsOn ? projects : null, pulse: pulseOn ? pulse : null };
+  return { crm: crmOn ? crm : null, projects: projectsOn ? projects : null, pulse: pulseOn ? pulse : null, crew: crewOn ? crew : null };
 }
 
 async function main(): Promise<void> {
@@ -122,7 +129,7 @@ async function main(): Promise<void> {
   );
 
   const writers = await findWriters(config, org);
-  const writable = [writers.crm && 'CRM', writers.projects && 'Projects', writers.pulse && 'Pulse'].filter((name): name is string => !!name);
+  const writable = [writers.crm && 'CRM', writers.projects && 'Projects', writers.pulse && 'Pulse', writers.crew && 'Crew'].filter((name): name is string => !!name);
 
   const server = new McpServer(
     { name: 'kitstak', version: VERSION },
@@ -133,6 +140,7 @@ async function main(): Promise<void> {
         'CRM tools (crm_*) cover boards of leads, contacts, accounts and deals. ' +
         'Projects tools (projects_*) cover projects and tasks. ' +
         (writers.pulse ? 'Pulse tools (pulse_*) cover jobs, hours, costs and revenue. ' : '') +
+        (writers.crew ? 'Crew tools (crew_*) cover people and the working schedule. ' : '') +
         (writable.length > 0
           ? 'Write tools are dry runs unless dry_run is false: show the person the dry run, and save only after they agree. Check one record before a batch. Nothing can be deleted.'
           : 'Nothing here can create or change data.'),
@@ -161,6 +169,13 @@ async function main(): Promise<void> {
     registerPulseJobTools(server, writers.pulse, runner);
     registerPulseEntryTools(server, writers.pulse, runner);
     registerPulseImportTools(server, writers.pulse, runner);
+  }
+  if (writers.crew) {
+    registerCrewReadTools(server, writers.crew);
+    registerCrewSetupTools(server, writers.crew, runner);
+    registerCrewPeopleTools(server, writers.crew, runner);
+    registerCrewScheduleTools(server, writers.crew, runner);
+    registerCrewImportTools(server, writers.crew, runner);
   }
 
   const shutdown = async () => {

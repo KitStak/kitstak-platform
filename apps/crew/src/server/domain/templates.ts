@@ -187,7 +187,7 @@ export const updateTemplate = scoped(async function updateTemplate(ctx: DomainCo
     if (taken) throw codeTaken();
     await tx.update(shiftTemplates).set({ ...clean, updatedAt: new Date(), updatedBy: ctx.actorKind === 'user' ? ctx.userId : null }).where(and(eq(shiftTemplates.orgId, ctx.orgId), eq(shiftTemplates.id, templateId)));
     await setDefault(tx, ctx.orgId, clean.siteId, templateId, input.isDefault);
-    await logActivity(tx, ctx, { verb: 'template.changed', entityType: 'shift_template', entityId: templateId, before: { code: current.code, startTime: current.startTime, endTime: current.endTime, weekdays: current.weekdays }, after: { ...clean } });
+    await logActivity(tx, ctx, { verb: 'template.changed', entityType: 'shift_template', entityId: templateId, before: { code: current.code, name: current.name, areaId: current.areaId, startTime: current.startTime, endTime: current.endTime, unpaidBreakMinutes: current.unpaidBreakMinutes, paidBreakMinutes: current.paidBreakMinutes, weekdays: current.weekdays, defaultHeadcount: current.defaultHeadcount, color: current.color }, after: { ...clean } });
     return { id: templateId };
   });
 });

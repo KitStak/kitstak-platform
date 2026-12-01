@@ -15,6 +15,8 @@
     "./record-links": "./src/record-links.ts",
     "./agent-endpoint": "./src/agent/endpoint.ts",
     "./unit-of-work": "./src/agent/unit-of-work.ts",
+    "./login-role": "./src/agent/login-role.ts",
+    "./preview-apps": "./src/preview-apps.ts",
     "./api-token-write": "./src/api-token-write.ts",
     "./api-tokens": "./src/api-tokens.ts",
     "./crm-deal-facts": "./src/crm-deal-facts.ts",

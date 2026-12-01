@@ -113,6 +113,13 @@
       "when": 1795737600000,
       "tag": "0013_core_api_tokens_fks",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795824000000,
+      "tag": "0014_core_api_token_apps",
+      "breakpoints": true
     }
   ]
 }

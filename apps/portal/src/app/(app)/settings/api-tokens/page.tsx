@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import { listApiTokens, type ApiTokenSummary } from '@kitstak/db/api-tokens';
 import { Badge, Card, Eyebrow, Notice } from '@/components/ui';
 import { CreateTokenForm, RevokeTokenButton } from '@/features/api-tokens/api-token-forms';
-import { TOKEN_APPS, describeScopes, isTokenManager, tokenDate, type TokenApp } from '@/features/api-tokens/token-model';
+import { describeScopes, isTokenManager, tokenDate } from '@/features/api-tokens/token-model';
 import { db } from '@/server/db';
-import { getOrgModuleStates } from '@/server/entitlements';
 import { resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
+import { tokenAppsFor } from '@/server/token-apps';
 
 export const metadata: Metadata = { title: 'API tokens' };
 
@@ -35,11 +35,10 @@ export default async function ApiTokensPage() {
   }
 
   const manager = isTokenManager(org.role);
-  const [{ modules }, tokens] = await Promise.all([
-    getOrgModuleStates(org.id),
+  const [apps, tokens] = await Promise.all([
+    tokenAppsFor(org.id),
     listApiTokens(db, { orgId: org.id, userId: session.user.id, includeOthers: manager }),
   ]);
-  const apps = TOKEN_APPS.filter((app) => modules.some((m) => m.module === app && m.entitled)) as TokenApp[];
   const live = tokens.filter((t) => t.state === 'active');
   const past = tokens.filter((t) => t.state !== 'active');
 

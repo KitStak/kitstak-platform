@@ -213,6 +213,12 @@ async function loadTemplates(executor: Executor, orgId: string, siteId: string, 
     .orderBy(asc(shiftTemplates.startTime));
 }
 
+/** A day outside the week would be left out without a word. */
+function requireDaysInWeek(weekStart: string, dates: readonly string[] | null | undefined): void {
+  const days = new Set(weekDates(weekStart));
+  if (dates?.some((date) => !days.has(date))) throw invalid('Pick days in that week.', { dates: `The week is ${weekStart} to ${addDays(weekStart, 6)}.` });
+}
+
 export interface AddFromTemplatesInput {
   readonly siteId: string;
   readonly weekStart: string;
@@ -234,6 +240,7 @@ export const addShiftsFromTemplates = scoped(async function addShiftsFromTemplat
     const weekStart = weekStartOf(input.weekStart, site.weekStart);
     const templates = await loadTemplates(tx, ctx.orgId, site.id, input.templateIds);
     if (templates.length === 0) throw invalid('Add a shift template first.');
+    requireDaysInWeek(weekStart, input.dates);
     const wanted = input.dates ? new Set(input.dates) : null;
     // Locks the week first: two clicks at once still make each shift once.
     await ensureWeek(tx, ctx.orgId, site.id, weekStart, options.isSample ?? false);
@@ -337,7 +344,7 @@ export const updateShift = scoped(async function updateShift(ctx: DomainContext,
       .where(and(eq(shifts.orgId, ctx.orgId), eq(shifts.id, shift.id)))
       .returning({ version: shifts.version });
     await markChanged(tx, ctx.orgId, shift.siteId, shift.weekStart);
-    await logActivity(tx, ctx, { verb: 'shift.changed', entityType: 'shift', entityId: shift.id, before: { startAt: shift.startAt.toISOString(), endAt: shift.endAt.toISOString(), headcount: shift.headcount }, after: { startAt: times.startAt.toISOString(), endAt: times.endAt.toISOString(), headcount } });
+    await logActivity(tx, ctx, { verb: 'shift.changed', entityType: 'shift', entityId: shift.id, before: { startAt: shift.startAt.toISOString(), endAt: shift.endAt.toISOString(), headcount: shift.headcount, unpaidBreakMinutes: shift.unpaidBreakMinutes, areaId: shift.areaId, leadPersonId: shift.leadPersonId }, after: { startAt: times.startAt.toISOString(), endAt: times.endAt.toISOString(), headcount, unpaidBreakMinutes: unpaid, areaId, leadPersonId } });
     return { id: shift.id, version: after!.version };
   });
 });
@@ -439,6 +446,7 @@ export const assignPeopleToTemplate = scoped(async function assignPeopleToTempla
     const weekStart = weekStartOf(input.weekStart, site.weekStart);
     const [template] = await loadTemplates(tx, ctx.orgId, site.id, [input.templateId]);
     if (!template) throw invalid('Pick a template at this site.', { templateId: 'That template is not at this site.' });
+    requireDaysInWeek(weekStart, input.dates);
     const wanted = input.dates ? new Set(input.dates) : null;
     const dates = templateDates(weekStart, template.weekdays).filter((date) => !wanted || wanted.has(date));
     if (dates.length === 0) throw invalid('That template has no shift on the days you picked.');

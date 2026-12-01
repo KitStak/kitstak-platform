@@ -1,0 +1,44 @@
+/**
+ * The Crew agent endpoint: `@kitstak/db/agent-endpoint` with this app's actions, transaction and
+ * errors (docs/integration/AGENT_WRITE_API.md sections 3 and 12). Every action runs inside `withOrg`,
+ * so the database guard ties it to the token's workspace.
+ */
+import 'server-only';
+import { revalidatePath } from 'next/cache';
+import { createAgentEndpoint } from '@kitstak/db/agent-endpoint';
+import { asLoginRole } from '@kitstak/db/login-role';
+import { toActionError } from '@/server/actions/_action';
+import { db, getDb } from '@/server/db';
+import { asSystem, DB_GUARD_ROLE, withOrg } from '@/server/db/scope';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { toDomainContext, toDomainError, type DomainContext } from '@/server/domain/_shared';
+import { isDomainError } from '@/server/errors';
+import { assertPlanAllows } from '@/server/plan-gate';
+import { tokenContext } from '@/server/session';
+import { AGENT_ACTIONS } from './actions';
+
+const endpoint = createAgentEndpoint<DomainContext>({
+  app: 'crew',
+  actions: AGENT_ACTIONS,
+  withCore: (work) => asSystem('platform API tokens and their log live in core', () => work(db)),
+  caller: async (userId, orgId) => {
+    const context = await tokenContext(userId, orgId);
+    return context && { ctx: toDomainContext(context), org: context.org, user: context.user, role: context.orgRole };
+  },
+  // Crew is in preview: the gate asks about the org, and only the orgs on the preview list pass.
+  assertPlan: (orgId, kind) => assertPlanAllows({ id: orgId, slug: '' }, kind),
+  read: (caller, work) => withOrg(caller.org.id, work),
+  write: (caller, work, { beforeCommit, ...options }) =>
+    withOrg(caller.org.id, () =>
+      runUnitOfWork(getDb(), work, { ...options, beforeCommit: (tx, output) => asLoginRole(tx, DB_GUARD_ROLE, () => beforeCommit(tx, output)) }),
+    ),
+  describeError: (found) => {
+    const error = toDomainError(found);
+    const { code, message, fields } = toActionError(error);
+    return { status: isDomainError(error) ? error.status : code === 'VALIDATION' ? 422 : 500, code, message, fields };
+  },
+  afterWrite: () => revalidatePath('/', 'layout'),
+});
+
+export const runAgentAction = endpoint.run;
+export const describeAgent = endpoint.describe;

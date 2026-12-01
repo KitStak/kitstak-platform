@@ -1,5 +1,5 @@
 /** The Pulse agent endpoint: one POST per allowlisted action (docs/integration/AGENT_WRITE_API.md section 11). */
-import { AppApi, type TokenInfo } from './app-api.js';
+import { AgentApi } from './agent-api.js';
 
 /** A record people call by a code or a name. */
 export interface Coded {
@@ -94,25 +94,9 @@ export interface ImportInfo {
   readonly undoLeft: number;
 }
 
-/** A file check or save can take Pulse minutes. Pulse itself stops at 300 seconds. */
-const IMPORT_TIMEOUT_MS = 290_000;
-
-export class PulseApi extends AppApi {
+export class PulseApi extends AgentApi {
   constructor(baseUrl: string, token: string, fetcher?: typeof fetch) {
     super('KitStak Pulse', baseUrl, token, fetcher);
-  }
-
-  info(): Promise<TokenInfo> {
-    return this.send({ method: 'GET', path: '/api/v1/agent', dryRun: null });
-  }
-
-  read<T>(action: string, input: unknown = {}): Promise<T> {
-    return this.send({ method: 'POST', path: `/api/v1/agent/${action}`, body: input, dryRun: null });
-  }
-
-  write<T>(action: string, input: unknown, dryRun: boolean): Promise<T> {
-    const slow = action.startsWith('imports.');
-    return this.send({ method: 'POST', path: `/api/v1/agent/${action}`, body: input, dryRun, ...(slow && { timeoutMs: IMPORT_TIMEOUT_MS }) });
   }
 
   job(number: string): Promise<JobInfo> {

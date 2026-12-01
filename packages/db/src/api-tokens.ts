@@ -4,7 +4,7 @@
  *
  * A token is `ks_pat_` plus 32 random bytes (base64url). Only its SHA-256 hash is stored, and the
  * token is returned once, when it is made. A token belongs to one person in one organization,
- * carries app scopes (`crm:read` to `pulse:write`; write implies read), always expires, and stops
+ * carries app scopes (`crm:read` to `ledger:write`; write implies read), always expires, and stops
  * working the moment it is revoked, its owner leaves or is deactivated in the organization, or the
  * owner is switched off (`core.sign_in_blocks`). It never grants more than the owner's own role:
  * the app that accepts it still runs its normal permission checks as that person.
@@ -347,7 +347,7 @@ async function findLiveToken(
   };
 }
 
-const APP_LABEL: Readonly<Record<ApiTokenApp, string>> = { crm: 'CRM', projects: 'Projects', pulse: 'Pulse' };
+const APP_LABEL: Readonly<Record<ApiTokenApp, string>> = { crm: 'CRM', projects: 'Projects', pulse: 'Pulse', crew: 'Crew', ledger: 'Ledger' };
 
 /** Plain words for a token whose scopes do not cover the request. */
 export function scopeRefusal(app: ApiTokenApp, level: ApiTokenLevel): string {

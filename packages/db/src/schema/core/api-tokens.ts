@@ -1,5 +1,5 @@
 /**
- * core.api_tokens and core.api_token_events (drizzle/0012_core_api_tokens.sql, keys in 0013): platform API tokens
+ * core.api_tokens and core.api_token_events (drizzle/0012_core_api_tokens.sql, keys in 0013, Crew and Ledger in 0014): platform API tokens
  * that every app accepts, and the log of writes made with them. The SQL file is the source of truth;
  * this mirror is for typed reads. Read and write them through `../../api-tokens.ts`.
  */
@@ -8,10 +8,17 @@ import { boolean, check, foreignKey, index, jsonb, text, timestamp, unique, uuid
 import { coreSchema, createdAt } from '../_shared';
 import { organization, user } from './auth';
 
-export const API_TOKEN_APPS = ['crm', 'projects', 'pulse'] as const;
+/** Crew and Ledger are preview apps: Portal offers them only where they were opened (`../../preview-apps.ts`). */
+export const API_TOKEN_APPS = ['crm', 'projects', 'pulse', 'crew', 'ledger'] as const;
 export type ApiTokenApp = (typeof API_TOKEN_APPS)[number];
 
-export const API_TOKEN_SCOPES = ['crm:read', 'crm:write', 'projects:read', 'projects:write', 'pulse:read', 'pulse:write'] as const;
+export const API_TOKEN_SCOPES = [
+  'crm:read', 'crm:write',
+  'projects:read', 'projects:write',
+  'pulse:read', 'pulse:write',
+  'crew:read', 'crew:write',
+  'ledger:read', 'ledger:write',
+] as const;
 export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
 
 export const apiTokens = coreSchema.table(
@@ -39,8 +46,8 @@ export const apiTokens = coreSchema.table(
     check('api_tokens_name_check', sql`char_length(btrim(${t.name})) BETWEEN 1 AND 80`),
     check('api_tokens_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
     check(
-      'api_tokens_scopes_check',
-      sql`cardinality(${t.scopes}) BETWEEN 1 AND 12 AND ${t.scopes} <@ ARRAY['crm:read','crm:write','projects:read','projects:write','pulse:read','pulse:write']::text[]`,
+      'api_tokens_scopes_v2_check',
+      sql`cardinality(${t.scopes}) BETWEEN 1 AND 12 AND ${t.scopes} <@ ARRAY['crm:read','crm:write','projects:read','projects:write','pulse:read','pulse:write','crew:read','crew:write','ledger:read','ledger:write']::text[]`,
     ),
     check('api_tokens_expires_check', sql`${t.expiresAt} > ${t.createdAt} AND ${t.expiresAt} <= ${t.createdAt} + interval '90 days 1 minute'`),
   ],
@@ -67,7 +74,7 @@ export const apiTokenEvents = coreSchema.table(
   (t) => [
     index('api_token_events_token_at_idx').on(t.tokenId, t.at.desc()),
     index('api_token_events_org_at_idx').on(t.orgId, t.at.desc()),
-    check('api_token_events_app_check', sql`${t.app} IN ('crm', 'projects', 'pulse')`),
+    check('api_token_events_app_v2_check', sql`${t.app} IN ('crm', 'projects', 'pulse', 'crew', 'ledger')`),
     check('api_token_events_action_check', sql`char_length(${t.action}) BETWEEN 1 AND 120`),
   ],
 );

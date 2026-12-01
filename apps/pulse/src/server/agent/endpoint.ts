@@ -6,9 +6,10 @@
 import 'server-only';
 import { revalidatePath } from 'next/cache';
 import { createAgentEndpoint } from '@kitstak/db/agent-endpoint';
+import { asLoginRole } from '@kitstak/db/login-role';
 import { toActionError } from '@/server/actions/_action';
 import { db, getDb } from '@/server/db';
-import { asLoginRole, asSystem, withOrg } from '@/server/db/scope';
+import { asSystem, DB_GUARD_ROLE, withOrg } from '@/server/db/scope';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { toDomainContext, toDomainError, type DomainContext } from '@/server/domain/_shared';
 import { isDomainError } from '@/server/errors';
@@ -28,7 +29,7 @@ const endpoint = createAgentEndpoint<DomainContext>({
   read: (caller, work) => withOrg(caller.org.id, work),
   write: (caller, work, { beforeCommit, ...options }) =>
     withOrg(caller.org.id, () =>
-      runUnitOfWork(getDb(), work, { ...options, beforeCommit: (tx, output) => asLoginRole(tx, () => beforeCommit(tx, output)) }),
+      runUnitOfWork(getDb(), work, { ...options, beforeCommit: (tx, output) => asLoginRole(tx, DB_GUARD_ROLE, () => beforeCommit(tx, output)) }),
     ),
   describeError: (found) => {
     const error = toDomainError(found);

@@ -57,10 +57,15 @@ describe('every gate goes through orgCrewAccess', () => {
   });
 
   it('every signed in API route under /api/v1 uses apiRoute or csvRoute (and so the gate)', () => {
-    const routes = files.filter((file) => /[\\/]app[\\/]api[\\/]v1[\\/].*route\.ts$/.test(file) && !/[\\/]agency[\\/]/.test(file));
+    const routes = files.filter((file) => /[\\/]app[\\/]api[\\/]v1[\\/].*route\.ts$/.test(file) && !/[\\/](agency|agent)[\\/]/.test(file));
     expect(routes.length).toBeGreaterThan(0);
     for (const file of routes) expect(fs.readFileSync(file, 'utf8'), file).toMatch(/\b(apiRoute|csvRoute)(<[^>]*>)?\(/);
     expect(read('server/http/api.ts').match(/assertPlanAllows\(context\.org/g)?.length).toBe(2);
+  });
+
+  it('the agent endpoint (API tokens) asks the gate about the org of the token', () => {
+    for (const route of ['app/api/v1/agent/route.ts', 'app/api/v1/agent/[action]/route.ts']) expect(read(route)).toContain("from '@/server/agent/endpoint'");
+    expect(read('server/agent/endpoint.ts')).toContain('assertPlanAllows({ id: orgId');
   });
 
   it('the public agency link checks the gate of the link workspace (a locked org answers "not active")', () => {

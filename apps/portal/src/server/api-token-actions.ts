@@ -11,9 +11,9 @@ import { enforceRateLimit } from '@kitstak/billing/server';
 import { ApiTokenError, createApiToken, revokeApiToken, type ApiTokenSummary } from '@kitstak/db/api-tokens';
 import { isFreshSession } from '@/server/account';
 import { db } from '@/server/db';
-import { getOrgModuleStates } from '@/server/entitlements';
 import { resolveActiveOrg } from '@/server/orgs';
 import { getSession } from '@/server/session';
+import { tokenAppsFor } from '@/server/token-apps';
 import { TOKEN_APPS, isTokenManager, scopesFor, type TokenApp } from '@/features/api-tokens/token-model';
 
 export interface ApiTokenActionResult {
@@ -67,10 +67,9 @@ export async function createApiTokenAction(input: unknown): Promise<ApiTokenActi
 
   const org = await resolveActiveOrg(session);
   if (!org) return fail('Join an organization first.');
-  const { modules } = await getOrgModuleStates(org.id);
-  const offered = new Set<TokenApp>(modules.filter((m) => m.entitled && (TOKEN_APPS as readonly string[]).includes(m.module)).map((m) => m.module as TokenApp));
+  const offered = new Set<TokenApp>(await tokenAppsFor(org.id));
   const missing = apps.filter((app) => !offered.has(app));
-  if (missing.length > 0) return fail('Your plan does not include every app you picked.', { field: 'apps' });
+  if (missing.length > 0) return fail('This organization does not have every app you picked.', { field: 'apps' });
   if (!(await enforceRateLimit(db, { key: `portal:api-token:create:${session.user.id}`, windowSeconds: 600, max: 10 }))) {
     return fail(TOO_MANY_TRIES);
   }
