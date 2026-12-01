@@ -421,6 +421,20 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     await save('imports.discard', { batchId: batch.id });
   });
 
+  it('opening an import clears old unfinished files of tokens, never of people', async () => {
+    const add = async (fileName: string | null) =>
+      (await org.query<{ id: string }>(
+        `insert into pulse.import_batches (org_id, stream, file_name, status, header, created_by, created_at) values ($1, 'clients', $2, 'checked', '["client_code"]'::jsonb, $3, now() - interval '3 days') returning id`,
+        [org.orgId, fileName, owner.userId],
+      ))[0]!.id;
+    const [unnamed, theirs, ours] = [await add(null), await add('clients.csv'), await add('API token: old')];
+    const opened = await save('imports.create', { stream: 'clients', headers: ['client_code', 'name'] });
+    const left = (await org.query<{ id: string }>('select id from pulse.import_batches where id = any($1::uuid[])', [[unnamed, theirs, ours]])).map((row) => row.id);
+    expect(left.sort()).toEqual([unnamed, theirs].sort());
+    await save('imports.discard', { batchId: opened.id });
+    await org.query('delete from pulse.import_batches where id = any($1::uuid[])', [[unnamed, theirs]]);
+  });
+
   it('works only on imports a token opened, and never links through one', async () => {
     const { createImportBatch } = await import('@/server/domain');
     const { batch: mine } = await createImportBatch(owner, { stream: 'clients', fileName: 'clients.csv', headers: ['client_code', 'name'] });
