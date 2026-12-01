@@ -5,27 +5,71 @@
  *   cleanup (daily)           import raw rows after the 7 day undo window, read notifications
  *                             after 90 days, sync runs after 30 days, processed bridge events
  *                             after 7 days (failed after 30).
- * The sync outbox, reminders, recurring runs and promise checks join the tick with their phases.
+ *           Recurring invoice drafts due today in each org's time zone (4.5.9), and invoice
+ *           emails still queued for Resend (a retry; the outbox in local dev is never sent).
+ * The sync outbox, reminders and promise checks join the tick with their phases.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 import { orgLedgerAccess } from '@/server/entitlements';
+import { todayInZone } from '@/lib/dates';
+import { deliverInvoiceEmail, queuedInvoiceEmails } from './invoice-email';
+import { makeDueRecurringDrafts } from './recurring';
+import type { DomainContext } from './_shared';
 
 const count = (result: { rowCount?: number | null }): number => result.rowCount ?? 0;
 
-export async function runTick(): Promise<{ readonly orgs: number; readonly rolesRemoved: number }> {
+export interface TickResult {
+  readonly orgs: number;
+  readonly rolesRemoved: number;
+  readonly recurringDrafts: number;
+  readonly recurringClosedMonth: number;
+  readonly emailsTried: number;
+  readonly failures: number;
+}
+
+/** The workspace a scheduled step acts in, as Ledger itself (no person). */
+function automationContext(org: { id: string; slug: string }): DomainContext {
+  return { orgId: org.id, orgSlug: org.slug, userId: 'automation', userName: 'Ledger', orgRole: 'owner', actorKind: 'automation' };
+}
+
+export async function runTick(): Promise<TickResult> {
   return asSystem('cron tick: fan out over every org with Ledger', async () => {
-    const orgs = await db.execute<{ id: string; slug: string }>(sql`select o.id, o.slug from core.organization o where exists (select 1 from ledger.settings s where s.org_id = o.id)`);
-    const open = orgs.rows.filter((org) => orgLedgerAccess(org) === 'full').map((org) => org.id);
-    if (open.length === 0) return { orgs: 0, rolesRemoved: 0 };
+    const orgs = await db.execute<{ id: string; slug: string; timezone: string }>(
+      sql`select o.id, o.slug, s.timezone from core.organization o join ledger.settings s on s.org_id = o.id`,
+    );
+    const openOrgs = orgs.rows.filter((org) => orgLedgerAccess(org) === 'full');
+    const open = openOrgs.map((org) => org.id);
+    if (open.length === 0) return { orgs: 0, rolesRemoved: 0, recurringDrafts: 0, recurringClosedMonth: 0, emailsTried: 0, failures: 0 };
     const removed = await db.execute(
       sql`delete from ledger.member_roles r
            where r.org_id in (${sql.join(open.map((id) => sql`${id}::uuid`), sql`, `)})
              and not exists (select 1 from core.member m where m.organization_id = r.org_id and m.user_id = r.user_id)`,
     );
-    return { orgs: open.length, rolesRemoved: count(removed) };
+    let recurringDrafts = 0;
+    let recurringClosedMonth = 0;
+    let emailsTried = 0;
+    let failures = 0;
+    for (const org of openOrgs) {
+      const ctx = automationContext(org);
+      try {
+        const run = await makeDueRecurringDrafts(ctx, todayInZone(org.timezone));
+        recurringDrafts += run.made;
+        recurringClosedMonth += run.closedMonth;
+        failures += run.failed;
+        for (const emailId of await queuedInvoiceEmails(ctx)) {
+          emailsTried += 1;
+          await deliverInvoiceEmail(ctx, emailId);
+        }
+      } catch (error) {
+        // One workspace's problem never stops the others; it is logged with its org id.
+        failures += 1;
+        console.error('[ledger] cron tick step failed', { orgId: org.id, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return { orgs: open.length, rolesRemoved: count(removed), recurringDrafts, recurringClosedMonth, emailsTried, failures };
   });
 }
 

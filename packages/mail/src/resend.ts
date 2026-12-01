@@ -67,6 +67,44 @@ export interface MailMessage {
   readonly dedupeKey?: string;
   /** Overrides EMAIL_REPLY_TO for this message, for example a company's own address. */
   readonly replyTo?: string;
+  /** Optional files sent with the mail, for example an invoice PDF. Left out, nothing changes. */
+  readonly attachments?: readonly MailAttachment[];
+}
+
+/**
+ * One file sent with a mail. Give the bytes as `content` or already encoded as `base64`. Resend
+ * takes the file base64 encoded in the JSON body.
+ */
+export type MailAttachment = {
+  readonly filename: string;
+  /** For example `application/pdf`. Resend guesses from the file name when it is left out. */
+  readonly contentType?: string;
+} & ({ readonly content: Uint8Array; readonly base64?: never } | { readonly base64: string; readonly content?: never });
+
+/** Resend refuses a mail above 40 MB after encoding. Kept well under it. */
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+/** Slashes, backslashes and line breaks never go in a file name. */
+const UNSAFE_NAME_RE = /[\\/\r\n]/;
+
+/** The Resend shape of the attachments, or the reason they cannot be sent. */
+export function encodeAttachments(
+  attachments: readonly MailAttachment[] | undefined,
+): { readonly ok: true; readonly value: { filename: string; content: string; content_type?: string }[] } | { readonly ok: false; readonly error: string } {
+  const value: { filename: string; content: string; content_type?: string }[] = [];
+  let total = 0;
+  for (const file of attachments ?? []) {
+    const filename = file.filename.trim();
+    if (filename === '' || UNSAFE_NAME_RE.test(filename)) return { ok: false, error: 'An attachment needs a plain file name.' };
+    const content = file.content !== undefined ? Buffer.from(file.content).toString('base64') : file.base64.replace(/\s+/g, '');
+    if (!BASE64_RE.test(content) || content.length % 4 !== 0) return { ok: false, error: `The attachment ${filename} is not valid base64.` };
+    total += Math.floor((content.length * 3) / 4);
+    if (total > MAX_ATTACHMENT_BYTES) return { ok: false, error: 'The attachments are too large to send.' };
+    const contentType = file.contentType?.trim();
+    value.push({ filename, content, ...(contentType ? { content_type: contentType } : {}) });
+  }
+  return { ok: true, value };
 }
 
 export interface SendOptions {
@@ -125,6 +163,8 @@ export async function sendWithResend(message: MailMessage, options?: SendOptions
   if (!from)
     return { ok: false, kind: 'config', error: 'EMAIL_FROM is not set. Resend needs a sender address.' };
   if (to === '') return { ok: false, kind: 'fatal', error: 'No address to send to.' };
+  const files = encodeAttachments(message.attachments);
+  if (!files.ok) return { ok: false, kind: 'fatal', error: files.error };
 
   const doFetch: FetchLike = options?.fetch ?? ((url, init) => fetch(url, init));
   const controller = new AbortController();
@@ -144,6 +184,7 @@ export async function sendWithResend(message: MailMessage, options?: SendOptions
         ...(message.html ? { html: message.html } : {}),
         text: message.text,
         ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(files.value.length > 0 ? { attachments: files.value } : {}),
       }),
       signal: controller.signal,
     });

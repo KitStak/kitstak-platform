@@ -21,10 +21,14 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   gate with `ledgerPage(path, nav)`, routes with `apiRoute(handler, { rights })`, actions in the domain with `requireRight`.
 - **Words**: no em or en dashes, no double dashes, and never "billing" or "subscription" on screen (`copy-rules.test.ts`). Debit and credit only on the
   Journal, the chart of accounts and reports.
-- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (step 1, setup, in Phase 0).
+- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices).
 
-Phase status: Phase 0 (scaffold) and Phase 1 (customers and vendors) done. Phase 1: customers on `core.customers` with
+Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors) and Phase 2 (invoices and posting) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added
 unasked; archiving a temp agency needs the Crew yes), items, tax rates, terms, the chart of accounts and source mappings with their
 Settings pages, and CSV in and out for the five setup streams (`src/server/csv`, `src/server/domain/setup-csv.ts`, `setup-import.ts`).
+Phase 2: drafts in `domain/invoices.ts`, everything that posts in `invoice-posting.ts` (number taken inside the posting transaction), one document
+DTO (`invoice-document.ts`) behind the PDF (`src/server/pdf`), the email (`src/server/mail`) and `/i/[token]`; `ledger.emails` is written in the send
+transaction and delivered after it (the outbox locally, so no mail leaves the machine; a view link token is never stored); recurring drafts run on
+the tick; the Journal, manual entries and the trial balance.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).

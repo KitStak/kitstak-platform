@@ -225,4 +225,15 @@ export const emails = ledgerSchema.table('emails', {
   status: text('status').$type<'queued' | 'sent' | 'failed'>().notNull().default('queued'),
   error: text('error'),
   sentAt: tstz('sent_at'),
+  bodyText: text('body_text'),
+  attachments: jsonb('attachments').$type<readonly EmailAttachmentMeta[]>().notNull().default([]),
+  provider: text('provider').$type<'resend' | 'outbox'>(),
+  attempts: integer('attempts').notNull().default(0),
 });
+
+/** What `ledger.emails.attachments` keeps about each file sent (never the bytes). */
+export interface EmailAttachmentMeta {
+  readonly filename: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+}

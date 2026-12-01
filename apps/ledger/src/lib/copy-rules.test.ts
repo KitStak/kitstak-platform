@@ -25,7 +25,8 @@ function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'`])\/\/.*$/gm, '$1');
 }
 
-const UI_DIRS = ['features', 'components', 'app', 'lib'];
+/** UI source, plus the invoice PDF and the email text a customer reads (SPEC 14). */
+const UI_DIRS = ['features', 'components', 'app', 'lib', 'server/pdf', 'server/mail'];
 /** The dash cleaner names the characters it removes (regex literals), so it is not copy. */
 const NOT_COPY = new Set([path.join(ROOT, 'lib', 'undash.ts')]);
 const uiFiles = (): string[] => UI_DIRS.flatMap((dir) => walk(path.join(ROOT, dir))).filter((file) => !NOT_COPY.has(file));

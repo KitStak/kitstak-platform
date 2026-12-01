@@ -2,18 +2,20 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { Fact, addressText } from '@/features/setup/parts';
 import { getCustomer } from '@/server/domain/customers';
+import { listInvoices } from '@/server/domain/invoice-reads';
 import { listPaymentTerms } from '@/server/domain/terms';
 import { listTaxRates } from '@/server/domain/tax-rates';
 import { isDomainError } from '@/server/errors';
 import { ledgerPage } from '@/server/page';
 import { routes } from '@/lib/routes';
+import { CustomerInvoices } from './customer-invoices';
 import { CustomerForm } from './customer-form';
 
-/** `/customers/[id]` (SPEC 6): the invoice settings of one customer. Invoices and payments fill in with their phases. */
+/** `/customers/[id]` (SPEC 6): the invoice settings of one customer. Payments arrive with their phase. */
 export async function CustomerPage({ id }: { readonly id: string }) {
   const page = await ledgerPage(`/customers/${id}`, 'customers');
   if (page.blocked) return <PageBlocked title="Customer" role={page.access.role} />;
@@ -22,7 +24,7 @@ export async function CustomerPage({ id }: { readonly id: string }) {
     throw error;
   });
   if (!customer) notFound();
-  const [terms, rates] = await Promise.all([listPaymentTerms(page.ctx), listTaxRates(page.ctx)]);
+  const [terms, rates, invoices] = await Promise.all([listPaymentTerms(page.ctx), listTaxRates(page.ctx), listInvoices(page.ctx, { tab: 'all', customerId: customer.id, limit: 50 })]);
   return (
     <Page
       title={customer.name}
@@ -62,8 +64,8 @@ export async function CustomerPage({ id }: { readonly id: string }) {
             </p>
           ) : null}
         </Panel>
-        <Panel title="Invoices and payments" className="lg:col-span-2">
-          <EmptyState title="No invoices yet" description="Open invoices, payments, credits and statements for this customer show here once you invoice them." illustration="board" />
+        <Panel title="Invoices and credit notes" className="lg:col-span-2">
+          <CustomerInvoices rows={invoices.rows} canWrite={page.can('invoice:write')} customerId={customer.id} />
         </Panel>
       </div>
     </Page>

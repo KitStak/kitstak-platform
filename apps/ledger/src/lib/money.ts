@@ -145,3 +145,10 @@ export function parseMoney(text: string): Cents | null {
   const signed = negative ? -cents : cents;
   return inCentsBounds(signed) ? signed : null;
 }
+
+/** Cents as a plain amount for a form field: `1234.50`, `-45.00`. No symbol, no commas, no float. */
+export function centsToInput(cents: CentsLike): string {
+  const value = toCents(cents);
+  const abs = absBig(value);
+  return `${value < ZERO ? '-' : ''}${(abs / BigInt(100)).toString()}.${(abs % BigInt(100)).toString().padStart(2, '0')}`;
+}

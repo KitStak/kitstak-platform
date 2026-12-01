@@ -6,7 +6,7 @@ import { REPORTS, SETTINGS_SECTIONS } from './catalog';
 
 /** Detail routes and the record each one names (SPEC 6). `new`, `recurring` and `pay` are pages of their own. */
 const RECORD_ROUTES: readonly { readonly pattern: RegExp; readonly kind: RecordKind }[] = [
-  { pattern: /^\/invoices\/recurring\/([^/]+)$/, kind: 'recurring' },
+  { pattern: /^\/invoices\/recurring\/(?!new$)([^/]+)$/, kind: 'recurring' },
   { pattern: /^\/invoices\/(?!new$|recurring$)([^/]+)$/, kind: 'invoice' },
   { pattern: /^\/customers\/(?!by-link$)([^/]+)$/, kind: 'customer' },
   { pattern: /^\/payments\/(?!new$)([^/]+)$/, kind: 'payment' },

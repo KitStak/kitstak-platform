@@ -1,0 +1,140 @@
+/**
+ * Invoice email (docs/ledger/SPEC.md 4.5.8, 5.3 `ledger.emails`). Sending is two steps:
+ *   1. `queueInvoiceEmail` writes the `ledger.emails` row inside the send transaction, with
+ *      `dedupeKey = invoice:<id>:send:<n>`, so the email exists exactly when the send does.
+ *   2. `deliverInvoiceEmail` runs after commit (`after()` in the action, or the cron tick): it makes
+ *      the PDF from stored rows, attaches it, and sends through `@kitstak/mail`.
+ * Local dev never lets mail leave the machine: without `RESEND_API_KEY` (or with
+ * `EMAIL_PROVIDER=outbox`) `@kitstak/mail` answers `outbox`, the row stays `queued` with
+ * `provider = 'outbox'` and its attachment list, and nothing is sent.
+ */
+import 'server-only';
+import { sql, type SQL } from 'drizzle-orm';
+import { resolveEmailProvider, resendReady, sendWithResend } from '@kitstak/mail';
+import { db, type Transaction } from '@/server/db';
+import { scoped } from '@/server/db/scope';
+import { renderInvoicePdf } from '@/server/pdf/invoice';
+import { invoiceEmailTextTemplate, invoiceSubject, renderInvoiceEmail, type InvoiceEmailFacts } from '@/server/mail/invoice-email';
+import type { EmailAttachmentMeta } from '@/server/db/schema/receivables';
+import { documentFileName, readInvoiceDocument, type InvoiceDocument } from './invoice-document';
+import { issuePublicLink, publicInvoicePath } from './public-links';
+import type { DomainContext } from './_shared';
+
+/** The absolute origin of this app, for links in email. */
+export function appOrigin(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || 'http://localhost:3700';
+  return raw.replace(/\/+$/, '');
+}
+
+export function factsOf(doc: InvoiceDocument): InvoiceEmailFacts {
+  return {
+    kind: doc.kind,
+    number: doc.number ?? 'draft',
+    shopName: doc.shop.name,
+    customerName: doc.customer.billingContactName || doc.customer.name,
+    totalCents: doc.totalCents,
+    balanceCents: doc.balanceCents,
+    dueDate: doc.dueDate,
+    currency: doc.currency,
+    remitText: doc.shop.remitText,
+  };
+}
+
+/** A `text[]` from a list, one parameter per entry (Drizzle spreads a plain array). */
+export function textArray(values: readonly string[]): SQL {
+  return values.length === 0 ? sql`'{}'::text[]` : sql`ARRAY[${sql.join(values.map((value) => sql`${value}`), sql`, `)}]::text[]`;
+}
+
+/** Writes the queued email row for one send inside `tx`. `sendNo` is the send count after this send. */
+export const queueInvoiceEmail = scoped(async function queueInvoiceEmail(tx: Transaction, ctx: DomainContext, invoiceId: string, sendNo: number): Promise<string> {
+  const doc = await readInvoiceDocument(ctx, invoiceId, tx);
+  const facts = factsOf(doc);
+  const result = await tx.execute<{ id: string }>(
+    sql`insert into ledger.emails (org_id, kind, "to", subject, entity_type, entity_id, dedupe_key, status, body_text)
+        values (${ctx.orgId}::uuid, 'invoice', ${textArray(doc.customer.billingEmails)},
+                ${invoiceSubject(facts)}, ${doc.kind}, ${invoiceId}::uuid, ${`invoice:${invoiceId}:send:${sendNo}`}, 'queued', ${invoiceEmailTextTemplate(facts)})
+        on conflict (org_id, dedupe_key) do update set updated_at = now()
+        returning id`,
+  );
+  return result.rows[0]!.id;
+}, 1);
+
+const MAX_ATTEMPTS = 8;
+const ALREADY_TAKEN = /^Resend answered 409[.]/;
+
+export interface DeliveryResult {
+  readonly emailId: string;
+  readonly status: 'sent' | 'queued' | 'failed';
+  readonly provider: 'resend' | 'outbox';
+  readonly attachments: readonly EmailAttachmentMeta[];
+}
+
+type EmailRow = { id: string; entity_id: string; dedupe_key: string; status: string; to: string[]; attempts: number };
+
+/**
+ * Makes the PDF, attaches it and sends one queued email. `token` is the view link made with the
+ * send; a retry from the tick has none, so it makes a fresh link. Never throws for a mail problem:
+ * the row keeps the outcome.
+ */
+export const deliverInvoiceEmail = scoped(async function deliverInvoiceEmail(ctx: DomainContext, emailId: string, token: string | null = null): Promise<DeliveryResult | null> {
+  const found = await db.execute<EmailRow>(
+    sql`select id, entity_id, dedupe_key, status, "to", attempts from ledger.emails where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid and kind = 'invoice'`,
+  );
+  const email = found.rows[0];
+  if (!email || email.status !== 'queued') return null;
+  const provider = resolveEmailProvider();
+  // Production with no mail key or sender yet: the row waits, untouched, for the setup to be done.
+  if (provider === 'none' || (provider === 'resend' && !resendReady())) return null;
+  const doc = await readInvoiceDocument(ctx, email.entity_id);
+  const bytes = await renderInvoicePdf(doc);
+  const attachments: EmailAttachmentMeta[] = [{ filename: documentFileName(doc), contentType: 'application/pdf', sizeBytes: bytes.byteLength }];
+
+  if (provider === 'outbox') {
+    await db.execute(
+      sql`update ledger.emails set provider = 'outbox', attachments = ${JSON.stringify(attachments)}::jsonb, attempts = attempts + 1, updated_at = now()
+           where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid`,
+    );
+    console.info(`[ledger] outbox: kept email ${emailId} (${email.to.length} recipient(s), ${attachments[0]!.filename}, ${bytes.byteLength} bytes). No mail left this machine.`);
+    return { emailId, status: 'queued', provider, attachments };
+  }
+
+  const linkToken = token ?? (await db.transaction((tx) => issuePublicLink(tx, ctx, doc.id)));
+  const rendered = renderInvoiceEmail(factsOf(doc), `${appOrigin()}${publicInvoicePath(linkToken)}`);
+  let error: string | null = null;
+  let fatal = false;
+  let providerId: string | null = null;
+  for (const to of email.to) {
+    const sent = await sendWithResend({
+      to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      dedupeKey: `${email.dedupe_key}:${to.toLowerCase()}`,
+      attachments: [{ filename: attachments[0]!.filename, contentType: 'application/pdf', content: bytes }],
+    });
+    if (sent.ok) providerId ??= sent.messageId;
+    // 409: Resend already took this send to this person (the key was used). A retry after a part
+    // delivery lands here for everyone who got it, so it counts as sent, never as a second email.
+    else if (!ALREADY_TAKEN.test(sent.error)) {
+      error = sent.error;
+      fatal = fatal || sent.kind === 'fatal';
+    }
+  }
+  const status = error ? (fatal || email.attempts + 1 >= MAX_ATTEMPTS ? 'failed' : 'queued') : 'sent';
+  await db.execute(
+    sql`update ledger.emails set provider = 'resend', status = ${status}, error = ${error}, provider_id = ${providerId}, attachments = ${JSON.stringify(attachments)}::jsonb,
+               attempts = attempts + 1, sent_at = case when ${status}::text = 'sent' then now() else sent_at end, updated_at = now()
+         where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid`,
+  );
+  if (error) console.error(`[ledger] invoice email ${emailId} not sent: ${error}`);
+  return { emailId, status, provider, attachments };
+});
+
+/** For the cron tick: invoice emails still queued for Resend in one workspace (oldest first). */
+export const queuedInvoiceEmails = scoped(async function queuedInvoiceEmails(ctx: DomainContext, limit = 20): Promise<string[]> {
+  const result = await db.execute<{ id: string }>(
+    sql`select id from ledger.emails where org_id = ${ctx.orgId}::uuid and kind = 'invoice' and status = 'queued' and coalesce(provider, '') <> 'outbox'
+           and created_at < now() - interval '1 minute' order by created_at limit ${limit}`,
+  );
+  return result.rows.map((row) => row.id);
+});

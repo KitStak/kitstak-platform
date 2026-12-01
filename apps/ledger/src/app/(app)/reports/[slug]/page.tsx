@@ -6,15 +6,17 @@ import { EmptyState } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { REPORTS } from '@/features/routes/catalog';
 import { ledgerPage } from '@/server/page';
+import { TrialBalancePage } from '@/features/reports/trial-balance';
 
 export const metadata: Metadata = { title: 'Report' };
 
-export default async function RoutePage({ params }: { readonly params: Promise<{ readonly slug: string }> }) {
-  const { slug } = await params;
+export default async function RoutePage({ params, searchParams }: { readonly params: Promise<{ readonly slug: string }>; readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const report = REPORTS.find((entry) => entry.slug === slug);
   if (!report) notFound();
   const page = await ledgerPage(`/reports/${slug}`, 'reports');
   if (page.blocked) return <PageBlocked title={report.title} role={page.access.role} />;
+  if (slug === 'trial-balance') return <TrialBalancePage page={page} asOf={typeof query.asOf === 'string' ? query.asOf : undefined} />;
   return (
     <Page
       title={report.title}

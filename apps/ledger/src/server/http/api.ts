@@ -223,3 +223,50 @@ export function boolParam(value: string | null, fallback: boolean): boolean {
   if (value === null) return fallback;
   return value === '1' || value === 'true';
 }
+
+export interface FileAnswer {
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly body: Uint8Array;
+  /** Show in the browser (a PDF preview) instead of saving. */
+  readonly inline?: boolean;
+}
+
+/** A file answer (a PDF), never cached, with a safe file name. */
+export function fileResponse(file: FileAnswer, headers: Record<string, string> = {}): NextResponse {
+  return new NextResponse(Buffer.from(file.body), {
+    status: 200,
+    headers: {
+      'Content-Type': file.contentType,
+      'Content-Disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${safeFileName(file.fileName)}"`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...headers,
+    },
+  });
+}
+
+/** A file download route (an invoice PDF): the same session, preview gate and rights checks as `apiRoute`. */
+export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) => Promise<FileAnswer>, options: ApiOptions = {}) {
+  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
+    try {
+      const context = await getApiContext(request);
+      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
+      assertLedgerOpen(context.org);
+      const params = route?.params ? await route.params : ({} as P);
+      const ctx = toDomainContext(context);
+      const searchParams = new URL(request.url).searchParams;
+      const file = await withOrg(context.org.id, async () => {
+        const access = await ledgerAccessFor(ctx);
+        if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
+        if (options.rights && !options.rights.some((right) => access.rights.includes(right))) {
+          throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
+        }
+        return handler({ ctx, context, access, request, params, searchParams });
+      });
+      return fileResponse(file);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}

@@ -68,6 +68,22 @@ const nextConfig: NextConfig = {
       // Device links (floor tablet, wall TV) carry a token in the path: never leak it in a Referer.
       { source: '/kiosk/t/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
       { source: '/wall/t/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+      // The public invoice page and its API carry a token in the path (SPEC 1, 4.5.8): no Referer,
+      // and never in a search index.
+      {
+        source: '/i/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/api/v1/public/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
     ];
   },
 };

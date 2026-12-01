@@ -13,7 +13,8 @@ function authorized(request: Request, secret: string): boolean {
 }
 
 /**
- * Every 5 minutes: people who left an org lose their Ledger role row.
+ * Every 5 minutes: people who left an org lose their Ledger role row, recurring invoice drafts due
+ * today are made, and invoice emails still queued for Resend are tried again.
  * Cron only: 503 when `CRON_SECRET` is not set, 401 without the bearer token.
  */
 export async function GET(request: Request): Promise<NextResponse> {

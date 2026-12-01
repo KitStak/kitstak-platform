@@ -2,8 +2,8 @@
  * `pnpm -F kitstak-ledger db:seed [org-slug]` (docs/ledger/SPEC.md 11), idempotent. Phase 1 runs
  * steps 1 and 2: wipe the org's `ledger` rows under `ledger.allow_purge`, then build the setup through
  * the domain layer: the default chart, terms, numbering and reminders (`writeDefaults`), the
- * items, the Austin tax rate, the WMS and program fee mappings and the demo roles. Later phases
- * add steps 2 to 9 here. Prints row counts at the end.
+ * items, the Austin tax rate, the WMS and program fee mappings and the demo roles. Phase 2 adds the
+ * invoices of step 4 (invoices.ts) and its checks. Later phases add the rest. Prints row counts at the end.
  */
 import path from 'node:path';
 import { config as loadDotenv } from 'dotenv';
@@ -14,6 +14,7 @@ import { asSystem, withOrg } from '@/server/db/scope';
 import { writeDefaults } from '@/server/domain/setup';
 import { purgeLedgerRows } from '@/server/domain/purge';
 import { SEED_CUSTOMER_PROFILES, SEED_ITEMS, SEED_MAPPINGS, SEED_ROLES, SEED_TAX_RATE, SEED_VENDORS } from './setup-data';
+import { seedInvoices } from './invoices';
 import { saveCustomer } from '@/server/domain/customers';
 import { insertVendor, saveVendor } from '@/server/domain/vendors';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -139,7 +140,7 @@ async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: strin
 }
 
 async function counts(orgId: string): Promise<Record<string, number>> {
-  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles'];
+  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications'];
   const out: Record<string, number> = {};
   await withOrg(orgId, async () => {
     for (const table of tables) {
@@ -152,11 +153,29 @@ async function counts(orgId: string): Promise<Record<string, number>> {
   return out;
 }
 
+/** Step 4 acts as the workspace's seeded Ledger owner, so each entry has a person behind it. */
+async function ownerContext(org: { id: string; slug: string }): Promise<DomainContext | null> {
+  const email = (SEED_ROLES[org.slug] ?? []).find((person) => person.role === 'owner')?.email;
+  if (!email) return null;
+  const found = await asSystem('seed: find the org by slug and its people by email', () =>
+    db.execute<{ id: string; name: string }>(sql`select u.id, u.name from core."user" u join core.member m on m.user_id = u.id where m.organization_id = ${org.id}::uuid and lower(u.email) = ${email}`),
+  );
+  const person = found.rows[0];
+  return person ? { orgId: org.id, orgSlug: org.slug, userId: person.id, userName: person.name, orgRole: 'owner', actorKind: 'user' } : null;
+}
+
 async function main(): Promise<void> {
   const slug = process.argv[2]?.trim() || 'kitstak';
   const org = await findOrg(slug);
   await seedSetup(org.id, org.slug);
-  process.stdout.write(`db:seed - ${slug} steps 1 and 2 (setup, customers and vendors) done: ${JSON.stringify(await counts(org.id))}\n`);
+  const owner = await ownerContext(org);
+  if (owner && org.slug in SEED_CUSTOMER_PROFILES) {
+    const made = await seedInvoices(owner);
+    process.stdout.write(`db:seed - ${slug} invoices: ${JSON.stringify(made)}\n`);
+    const broken = Object.entries(made.checks).filter(([, ok]) => !ok);
+    if (broken.length > 0) throw new Error(`Seed checks failed: ${broken.map(([name]) => name).join(', ')}`);
+  }
+  process.stdout.write(`db:seed - ${slug} steps 1, 2 and 4 (setup, customers and vendors, invoices) done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 
 main()
