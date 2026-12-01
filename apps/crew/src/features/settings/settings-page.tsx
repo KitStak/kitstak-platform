@@ -7,6 +7,7 @@ import { listLaborClasses } from '@/server/domain/labor-classes';
 import { listRoles } from '@/server/domain/roles';
 import { loadSettings } from '@/server/domain/settings';
 import { listSitesWithAreas } from '@/server/domain/sites';
+import { sampleStatus } from '@/server/domain/sample-data';
 import { pageFor } from '@/server/page';
 import { arrivesIn } from '@/lib/pages';
 import { assignableRoles } from '@/lib/permissions';
@@ -14,6 +15,7 @@ import { routes } from '@/lib/routes';
 import { ClassesPanel } from './classes-panel';
 import { GeneralPanel } from './general-panel';
 import { RolesPanel } from './roles-panel';
+import { NoticesPanel, SamplePanel } from './schedule-panel';
 import { SitesPanel } from './sites-panel';
 
 const LATER = [
@@ -21,7 +23,6 @@ const LATER = [
   { title: 'Time clocks', href: routes.settingsKiosks(), phase: 3 as const },
   { title: 'Phone clock and fence', href: null, phase: 3 as const },
   { title: 'Time off types', href: null, phase: 5 as const },
-  { title: 'Schedule notices', href: null, phase: 2 as const },
   { title: 'Connected apps', href: routes.settingsApps(), phase: 8 as const },
 ];
 
@@ -31,6 +32,7 @@ export async function SettingsPage() {
   if (locked) return null;
   if (!can('settings:manage')) return <BlockedPage title="Settings" role={access.role} />;
   const [settings, sites, classes, members] = await Promise.all([loadSettings(ctx.orgId), listSitesWithAreas(ctx), listLaborClasses(ctx), can('roles:manage') ? listRoles(ctx) : Promise.resolve([])]);
+  const sample = can('sample:manage') ? await sampleStatus(ctx) : null;
   return (
     <Page title="Settings" icon={<Settings2 aria-hidden className="size-6 text-icon" />} subtitle="Set Crew up for how your floor works.">
       <div className="flex flex-col gap-4">
@@ -47,6 +49,8 @@ export async function SettingsPage() {
             me={ctx.userId}
           />
         ) : null}
+        <NoticesPanel scheduleEmail={settings.scheduleEmail} />
+        {sample ? <SamplePanel loaded={sample.loaded} loadedAt={sample.loadedAt} people={sample.people} /> : null}
         <Panel title="More settings">
           <ul className="grid gap-2 sm:grid-cols-3">
             {LATER.map((entry) => (

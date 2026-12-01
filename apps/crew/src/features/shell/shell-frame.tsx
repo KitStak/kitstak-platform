@@ -2,6 +2,7 @@ import 'server-only';
 import { AppShell } from './app-shell';
 import type { ShellContextValue } from './shell-context';
 import { crewAccessFor, type CrewAccess } from '@/server/domain/access';
+import { unreadNoticeCount } from '@/server/domain/notices';
 import { toDomainContext } from '@/server/domain/_shared';
 import { orgCrewAccess, orgSiblingFlags } from '@/server/entitlements';
 import { appUrls } from '@/server/env';
@@ -26,6 +27,7 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
   // A locked workspace never reads crew tables.
   const access = entitled ? await crewAccessFor(ctx) : { role: 'none' as const, siteIds: null, canSeePay: false, canSeePrivate: false, source: 'org' as const, linkedPersonId: null };
   const urls = appUrls();
+  const unreadNotices = entitled ? await unreadNoticeCount(ctx).catch(() => 0) : 0;
   const shellContext: ShellContextValue = {
     user: context.user,
     org: context.org,
@@ -36,6 +38,7 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
     linkedPersonId: access.linkedPersonId,
     appUrls: urls,
     modules,
+    unreadNotices,
   };
   return { entitled, access, urls, shellContext };
 }

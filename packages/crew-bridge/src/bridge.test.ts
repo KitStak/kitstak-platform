@@ -187,6 +187,15 @@ describe('getSetupSignals (SPEC 9)', () => {
     ]);
     expect(await getSetupSignals(db, { orgId: ORG })).toEqual({ crew_people: true, crew_schedule: true, crew_kiosk: true, crew_approve: false, crew_connect: true });
   });
+
+  it('counts a published week only when it is not sample data (Phase 2)', async () => {
+    const log: string[] = [];
+    const db = fakeDb([...present(['crew.people', 'crew.schedule_weeks']), [/select exists/, () => [{ ok: true }]]], log);
+    expect((await getSetupSignals(db, { orgId: ORG }))?.crew_schedule).toBe(true);
+    const weekQuery = log.find((text) => /from crew\.schedule_weeks/.test(text)) ?? '';
+    expect(weekQuery).toMatch(/status = 'published'/);
+    expect(weekQuery).toMatch(/is_sample = false/);
+  });
 });
 
 describe('crewUrls', () => {

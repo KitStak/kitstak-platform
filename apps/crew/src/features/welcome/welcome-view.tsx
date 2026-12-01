@@ -7,7 +7,6 @@ import { Panel } from '@/components/layout/page';
 import { Badge, Button, toast } from '@/components/ui';
 import { useShell } from '@/features/shell/shell-context';
 import { CREW_ROLE_LABELS, type CrewRole } from '@/lib/permissions';
-import { arrivesIn } from '@/lib/pages';
 import type { SetupStepState } from '@/lib/setup-steps';
 import type { RunCrewState } from '@/server/domain/roles';
 import { claimCrewAction } from '@/server/actions/welcome';
@@ -94,7 +93,7 @@ function StepRow({ step, pulseUrl }: { readonly step: SetupStepState; readonly p
 export function WelcomeView({ orgName, role, state, canSetUp, steps }: { readonly orgName: string; readonly role: CrewRole; readonly state: RunCrewState; readonly canSetUp: boolean; readonly steps: readonly SetupStepState[] }) {
   const { appUrls } = useShell();
   const starts = [
-    { icon: Sparkles, title: 'Try it with sample data', detail: 'One site, 10 people and 2 weeks, removed in one click.', href: null, note: arrivesIn(2) },
+    { icon: Sparkles, title: 'Try it with sample data', detail: 'One site, 10 people and 2 weeks, removed in one click. Load it from Settings.', href: '/settings', note: null },
     { icon: FileSpreadsheet, title: 'Import your people', detail: 'From your agency or payroll, with a template for the columns.', href: '/import', note: null },
     { icon: UserPlus, title: 'Type the first people', detail: 'A short form per person. Crew makes numbers for temps.', href: '/people/new', note: null },
   ];

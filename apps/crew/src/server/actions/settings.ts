@@ -5,6 +5,8 @@ import { CREW_ROLES } from '@kitstak/crew-bridge';
 import { archiveLaborClass, createLaborClass, LABOR_CLASS_KINDS, updateLaborClass } from '@/server/domain/labor-classes';
 import { setMemberRole } from '@/server/domain/roles';
 import { archiveArea, archiveSite, createArea, createSite, updateArea, updateGeneralSettings, updateSite } from '@/server/domain/sites';
+import { setScheduleEmail } from '@/server/domain/notices';
+import { clearSampleData, loadSampleData } from '@/server/domain/sample-data';
 import { runAction } from './_action';
 
 const id = z.string().uuid();
@@ -66,4 +68,17 @@ export async function archiveLaborClassAction(input: z.input<typeof classIdSchem
 const roleSchema = z.object({ userId: id, role: z.enum(CREW_ROLES), siteIds: z.array(id).max(50).nullable().optional() });
 export async function setMemberRoleAction(input: z.input<typeof roleSchema>) {
   return runAction(roleSchema, input, (data, ctx) => setMemberRole(ctx, data));
+}
+
+const emailSchema = z.object({ on: z.boolean() });
+export async function setScheduleEmailAction(input: z.input<typeof emailSchema>) {
+  return runAction(emailSchema, input, (data, ctx) => setScheduleEmail(ctx, data.on));
+}
+
+const emptySchema = z.object({});
+export async function loadSampleDataAction(input: z.input<typeof emptySchema> = {}) {
+  return runAction(emptySchema, input, (_data, ctx) => loadSampleData(ctx));
+}
+export async function clearSampleDataAction(input: z.input<typeof emptySchema> = {}) {
+  return runAction(emptySchema, input, (_data, ctx) => clearSampleData(ctx));
 }

@@ -30,3 +30,9 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   the number 0001, the schedule migration of Phase 2 is `0002_crew_schedule` and each later phase
   moves up one (clock 0003, approvals 0004, attendance 0005, skills 0006, plan 0007). Append only
   tables of later phases (punches, punch edits) need the same person column rule in their trigger.
+- **0002_crew_schedule** (Phase 2). SPEC 5.3: shift_templates, schedule_weeks, shifts, shift_assignments,
+  shift_requests, each with composite FKs, RLS and crew_app grants. No append only trigger, so user
+  columns (ON DELETE SET NULL) may go to null. Beyond 5.3: `is_sample` on the five tables, sites and
+  areas; `shifts.week_start` with a FK to the week row; `schedule_weeks.published_snapshot`;
+  `shift_requests.decision_note`; the FK of `sites.default_template_id`. Safe to run again. Delete
+  order for tests and seeds: requests, assignments, shifts, then people.

@@ -45,6 +45,8 @@ export interface ShellContextValue {
   /** Which billed sibling apps the org may open (app switcher locks). */
   readonly modules: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse: boolean };
   readonly badges?: ShellBadges;
+  /** Unread in app notices of the signed in user (schedule and request notices). */
+  readonly unreadNotices?: number;
 }
 
 interface ShellContextApi extends ShellContextValue {

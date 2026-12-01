@@ -58,6 +58,14 @@ export async function createTestOrg(label = 'crew-test'): Promise<TestOrg> {
       // core.vendors cascades from the org; crew.people restricts on vendors, so people go first,
       // after the agency submissions that point at them.
       await pool.query('delete from crew.agency_submissions where org_id = $1', [orgId]);
+      // Schedule rows (0002) point at people with NO ACTION keys, so they go before people too.
+      const schedule = await pool.query("select to_regclass('crew.shifts') is not null as ok");
+      if (schedule.rows[0]?.ok) {
+        await pool.query('delete from crew.shift_requests where org_id = $1', [orgId]);
+        await pool.query('delete from crew.shift_assignments where org_id = $1', [orgId]);
+        await pool.query('delete from crew.shifts where org_id = $1', [orgId]);
+        await pool.query('update crew.sites set default_template_id = null where org_id = $1', [orgId]);
+      }
       await pool.query('delete from crew.people where org_id = $1', [orgId]);
       await pool.query('delete from core.organization where id = $1', [orgId]);
       if (userIds.length > 0) await pool.query('delete from core."user" where id = any($1::uuid[])', [userIds]);

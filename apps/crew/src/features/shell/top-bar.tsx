@@ -2,12 +2,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
-import { Bell, CircleHelp, Keyboard, LayoutGrid, LifeBuoy, Rocket, Search, UserCheck } from 'lucide-react';
+import { CircleHelp, Keyboard, LayoutGrid, LifeBuoy, Rocket, Search, UserCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, Kbd, Tooltip, useModKey } from '@/components/ui';
 import { routes } from '@/lib/routes';
 import { CrewAppSwitcher } from './app-switcher';
 import { CrewMark, Logo } from './logo';
 import { MobileNav } from './mobile-nav';
+import { NoticesBell } from './notices-bell';
 import { OrgSwitcher } from './org-switcher';
 import { useShell } from './shell-context';
 import { useShellStore } from './store';
@@ -48,7 +49,7 @@ function HelpMenu() {
  * right search, org switcher, the primary Today button, notifications, help, apps, theme and account.
  */
 export function TopBar() {
-  const { appUrls, modules, crewRole, can } = useShell();
+  const { appUrls, modules, crewRole, can, linkedPersonId, unreadNotices } = useShell();
   const mod = useModKey();
   const openPalette = useShellStore((state) => state.openPalette);
   const hasRole = crewRole !== 'none';
@@ -109,13 +110,7 @@ export function TopBar() {
           </Tooltip>
         ) : null}
         <nav aria-label="Quick actions" className="flex shrink-0 items-center gap-0.5">
-          {hasRole ? (
-            <Tooltip content="Notifications arrive with the schedule (phase 2)">
-              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-icon" data-testid="topbar-notifications" aria-label="Notifications, none yet" role="img">
-                <Bell aria-hidden className="size-[18px]" />
-              </span>
-            </Tooltip>
-          ) : null}
+          {hasRole || linkedPersonId ? <NoticesBell unread={unreadNotices ?? 0} /> : null}
           <span className="hidden sm:contents">
             <HelpMenu />
           </span>

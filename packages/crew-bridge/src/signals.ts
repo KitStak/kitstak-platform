@@ -26,7 +26,7 @@ export async function getSetupSignals(db: BridgeExecutor, input: { readonly orgI
       tableExists(db, 'pulse.time_punches'),
     ]);
     const people = await exists(db, sql`select 1 from crew.people where org_id = ${orgId} and deleted_at is null and is_sample = false`);
-    const schedule = hasWeeks ? await exists(db, sql`select 1 from crew.schedule_weeks where org_id = ${orgId} and status = 'published'`) : false;
+    const schedule = hasWeeks ? await exists(db, sql`select 1 from crew.schedule_weeks where org_id = ${orgId} and status = 'published' and is_sample = false`) : false;
     const kiosk =
       (hasKiosks && (await exists(db, sql`select 1 from crew.kiosk_devices where org_id = ${orgId} and deleted_at is null and revoked_at is null`))) ||
       (hasPunches && (await exists(db, sql`select 1 from crew.punches where org_id = ${orgId} and source = 'phone' and superseded_at is null`)));

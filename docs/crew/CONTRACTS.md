@@ -26,7 +26,8 @@ What exists, who owns it and what each phase added, so nobody builds a thing twi
 |---|---|---|
 | `0000_crew_init` | 0 | 24 tables of spec 5.1, 5.2 and 5.8; append only `activity` (KC002); agency org guard trigger; `crew_app` role and grants |
 | `0001_crew_user_delete` | 1 | `crew.activity_immutable` lets `actor_id` go to null (ON DELETE SET NULL of a deleted person), nothing else |
-| `0002_crew_schedule` onward | 2 to 7 | as spec section 12, one number higher than first planned |
+| `0002_crew_schedule` | 2 | `shift_templates`, `schedule_weeks`, `shifts`, `shift_assignments`, `shift_requests` (spec 5.3) with RLS; `is_sample` on them and on `sites` and `areas`; `shifts.week_start` (FK to the week row), `schedule_weeks.published_snapshot`, `shift_requests.decision_note`; FK from `sites.default_template_id` |
+| `0003_crew_clock` onward | 3 to 7 | as spec section 12, one number higher than first planned |
 
 ## 3. `@kitstak/crew-bridge`
 
@@ -53,4 +54,19 @@ public submissions (`/join/a/[token]`), the People import (check, errors per row
 export, PIN and badge reset. Seed: 48 people (30 employees, 14 temps from "Brightway Staffing", 4 seasonal), 3 leads, roles.
 Differences from the spec, confirmed by the coordinator: People pages need `crew:read` (leads and viewers can open them, without pay
 or private fields); email, phone and notes count as private; a look-alike import row is skipped; labor classes have no Pulse mirror
-until Phase 8; sample data is not built yet.
+until Phase 8; sample data came with Phase 2.
+
+**Phase 2: schedule.** Pure rules in `src/lib/schedule.ts`, `src/lib/time/zone.ts` and `src/lib/notices.ts`. Domain: `templates`, `schedule` (read,
+templates to shifts, edits with `version`, one person or a crew for the week, copy last week, clear the draft), `schedule-core` (the one place
+an assignment is written; locks the week, then the shift), `schedule-dto` (the only place the sight rules of 3.2 are applied), `publish`,
+`shift-requests`, `my-work`, `notices`, `sample-data`. Screens: `/schedule`, `/schedule/templates`, `/schedule/requests`, `/me`, the notices
+bell, Schedule notices and Sample data in Settings. API: `GET /api/v1/schedule`, `PUT /api/v1/schedule/shifts`, `GET /api/v1/notifications`.
+Bridge: `crew_schedule` ignores sample weeks. Seed: templates, last and this week published, next week a draft with 4 open slots at MLT1.
+Hooks for later phases: `clearanceWarnings` (Phase 6) and `timeOffWarnings` (Phase 5) in `schedule-core.ts` answer nothing today; a
+`not_cleared` or `time_off` warning already asks for a typed reason.
+Rules to keep: every change to a week calls `markChanged`; a publish compares per person hashes in `published_snapshot`, so it tells only the
+people whose shifts changed and a repeat tells nobody; email rows carry the key `schedule:<week>:<publish>:<person>` and go out after the
+answer (`deliverScheduleEmail`; with no mail key they stay in `crew.outbox_email` as `skipped`). The cron tick that retries email comes later.
+Choices made here: leads, viewers and `/me` read a published week as it is now, so unsent edits show to them; a pickup is for the person's
+home site; a swap needs the supervisor, not the coworker; nobody decides their own request; a supervisor with sites assigns only the people
+of those sites; a person on the schedule cannot be removed (end them instead).

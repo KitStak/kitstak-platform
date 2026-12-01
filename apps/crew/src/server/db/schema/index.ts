@@ -7,3 +7,4 @@ export { crewSchema } from './_shared';
 export * from './setup';
 export * from './people';
 export * from './control';
+export * from './schedule';

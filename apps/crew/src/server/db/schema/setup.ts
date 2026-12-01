@@ -56,6 +56,7 @@ export const sites = crewSchema.table('sites', {
   pulseSiteId: uuid('pulse_site_id'),
   wmsWarehouseId: text('wms_warehouse_id'),
   lastRolloverDate: date('last_rollover_date'),
+  isSample: boolean('is_sample').notNull().default(false),
   archivedAt: tstz('archived_at'),
   version: version(),
   deletedAt: deletedAt(),
@@ -97,6 +98,7 @@ export const areas = crewSchema.table('areas', {
   name: text('name').notNull(),
   color: text('color'),
   position: integer('position').notNull().default(0),
+  isSample: boolean('is_sample').notNull().default(false),
   archivedAt: tstz('archived_at'),
   deletedAt: deletedAt(),
 });

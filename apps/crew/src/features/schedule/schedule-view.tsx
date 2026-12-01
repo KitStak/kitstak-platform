@@ -1,0 +1,440 @@
+'use client';
+/**
+ * The week grid (docs/crew/SPEC.md 6.1 `/schedule`). Shifts by template across the top, people by
+ * area below, days across. Builders drag a person onto a shift, or click an open slot and pick
+ * someone; warnings show on the chips in words. Below 768 px the grid becomes a day list.
+ */
+import { useMemo, useState, type DragEvent } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Copy, Eraser, Plus, Send, UserPlus, Users, X } from 'lucide-react';
+import { Panel } from '@/components/layout/page';
+import { Badge, Button, Combobox, ConfirmDialog, IconButton, Popover, PopoverContent, PopoverTrigger, Select, Tooltip } from '@/components/ui';
+import { cn } from '@/components/ui/cn';
+import { Teach } from '@/components/crew/teach';
+import { addShiftsFromTemplatesAction, assignPersonAction, clearDraftAction, copyLastWeekAction, removeShiftAction, unassignPersonAction, updateShiftAction } from '@/server/actions/schedule';
+import type { ScheduleWeekDto } from '@/server/domain/schedule';
+import type { AssignmentDto, ShiftDto } from '@/server/domain/schedule-dto';
+import { addDays, formatDate } from '@/lib/dates';
+import { hoursLabel } from '@/lib/schedule';
+import { shortDay } from '@/lib/notices';
+import { useRun } from '@/features/people/bits';
+import { AddCrewDialog, AddShiftDialog, PublishDialog, ReasonDialog, type ReasonAsk } from './schedule-dialogs';
+
+export interface PersonOption {
+  readonly value: string;
+  readonly label: string;
+  readonly number: string;
+  readonly areaName: string | null;
+}
+
+const OTHER = '__other__';
+
+function StatusBadge({ week }: { readonly week: ScheduleWeekDto }) {
+  if (week.state.status === 'published' && week.state.changedSincePublish) return <Badge tone="warning" icon={<AlertTriangle aria-hidden className="size-3" />}>Changed since publish</Badge>;
+  if (week.state.status === 'published') return <Badge tone="success">Published</Badge>;
+  return <Badge tone="neutral">Draft</Badge>;
+}
+
+function WarningMark({ chip }: { readonly chip: AssignmentDto }) {
+  if (!chip.warnings || chip.warnings.length === 0) return null;
+  const text = chip.warnings.map((warning) => warning.text).join(' ');
+  return (
+    <Tooltip content={text}>
+      <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-warning-text" data-testid="chip-warning">
+        <AlertTriangle aria-hidden className="size-3" />
+        <span className="sr-only">{text}</span>
+        <span aria-hidden>{chip.warnings.length}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** One shift in the top section: name, time, how full, open slots to click or drop on. */
+function ShiftCard({ shift, editable, pickable, onAssign, busy }: { readonly shift: ShiftDto; readonly editable: boolean; readonly pickable: readonly PersonOption[]; readonly onAssign: (shiftId: string, personId: string) => void; readonly busy: boolean }) {
+  const { run, pending } = useRun();
+  const [over, setOver] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const onIt = new Set(shift.assignments.map((chip) => chip.personId));
+  const options = pickable.filter((person) => !onIt.has(person.value)).map((person) => ({ value: person.value, label: person.label, description: [person.number, person.areaName].filter(Boolean).join(' · ') }));
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    setOver(false);
+    const personId = event.dataTransfer.getData('text/x-crew-person');
+    if (personId && editable) onAssign(shift.id, personId);
+  };
+  return (
+    <div
+      data-testid="shift-card"
+      data-shift-id={shift.id}
+      onDragOver={editable ? (event) => { event.preventDefault(); setOver(true); } : undefined}
+      onDragLeave={() => setOver(false)}
+      onDrop={drop}
+      className={cn('rounded-md border border-border-subtle bg-panel p-1.5 text-xs shadow-xs', over && 'border-primary ring-2 ring-primary/30', shift.status !== 'active' && 'opacity-60')}
+    >
+      <div className="flex items-start justify-between gap-1">
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-fg">{shift.templateName ?? 'Shift'}</p>
+          <p className="truncate text-fg-secondary tabular-nums">{shift.timeLabel}</p>
+        </div>
+        {editable ? <IconButton label={`Remove the ${shift.templateName ?? ''} shift on ${formatDate(shift.workDate)}`} icon={<X aria-hidden />} size="xs" onClick={() => setRemoving(true)} /> : null}
+      </div>
+      <p className="mt-1 text-fg-muted tabular-nums" data-testid="shift-fill">
+        {shift.assignments.length} of {shift.headcount}
+        {shift.areaName ? ` · ${shift.areaName}` : ''}
+      </p>
+      {shift.openSlots > 0 ? (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {editable ? (
+            <Popover open={picking} onOpenChange={setPicking}>
+              <PopoverTrigger asChild>
+                <button type="button" data-testid="open-slot" disabled={busy} className="rounded border border-dashed border-border-strong px-1.5 py-0.5 text-fg-secondary hover:border-primary hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">
+                  {shift.openSlots} open
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 p-2">
+                <Combobox
+                  aria-label="Pick a person for this shift"
+                  options={options}
+                  value={null}
+                  placeholder="Pick a person"
+                  searchPlaceholder="Name or number"
+                  emptyMessage="Nobody left to add."
+                  onValueChange={(personId) => {
+                    setPicking(false);
+                    if (personId) onAssign(shift.id, personId);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          ) : (
+            <span className="rounded border border-dashed border-border-strong px-1.5 py-0.5 text-fg-secondary" data-testid="open-slot">
+              {shift.openSlots} open
+            </span>
+          )}
+          {editable ? (
+            <button
+              type="button"
+              className="rounded px-1 text-fg-muted hover:text-fg"
+              aria-label="Add one more slot"
+              disabled={pending !== null}
+              onClick={() => void run('grow', () => updateShiftAction({ shiftId: shift.id, version: shift.version, headcount: Math.min(200, shift.headcount + 1) }))}
+            >
+              +1
+            </button>
+          ) : null}
+        </div>
+      ) : editable ? (
+        <button type="button" className="mt-1 rounded px-1 text-fg-muted hover:text-fg" aria-label="Add one more slot" disabled={pending !== null} onClick={() => void run('grow', () => updateShiftAction({ shiftId: shift.id, version: shift.version, headcount: Math.min(200, shift.headcount + 1) }))}>
+          +1 slot
+        </button>
+      ) : null}
+      <ConfirmDialog open={removing} onOpenChange={setRemoving} destructive title="Remove this shift?" description={shift.assignments.length > 0 ? `${shift.assignments.length} ${shift.assignments.length === 1 ? 'person comes' : 'people come'} off it.` : 'Nobody is on it yet.'} confirmLabel="Remove shift" loading={pending === 'remove'} onConfirm={async () => { if (await run('remove', () => removeShiftAction({ shiftId: shift.id }), { success: 'Shift removed' })) setRemoving(false); }} />
+    </div>
+  );
+}
+
+function PersonChip({ shift, chip, editable }: { readonly shift: ShiftDto; readonly chip: AssignmentDto; readonly editable: boolean }) {
+  const { run, pending } = useRun();
+  return (
+    <div className="flex items-center gap-1 rounded-md bg-sunken px-1.5 py-1 text-xs" data-testid="person-chip">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-fg">{shift.templateCode ?? shift.templateName ?? 'Shift'}</span>
+        <span className="block truncate text-fg-secondary tabular-nums">{shift.timeLabel}</span>
+      </span>
+      <WarningMark chip={chip} />
+      {editable ? <IconButton label={`Take ${chip.personName} off this shift`} icon={<X aria-hidden />} size="xs" loading={pending === 'off'} onClick={() => void run('off', () => unassignPersonAction({ assignmentId: chip.id }))} /> : null}
+    </div>
+  );
+}
+
+function WeekNav({ week }: { readonly week: ScheduleWeekDto }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const go = (patch: { site?: string; week?: string }) => {
+    const next = new URLSearchParams({ site: patch.site ?? week.site.id, week: patch.week ?? week.weekStart });
+    router.push(`${pathname}?${next.toString()}`);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {week.sites.length > 1 ? (
+        <div className="w-48">
+          <Select aria-label="Site" value={week.site.id} onValueChange={(site) => go({ site })} options={week.sites.map((site) => ({ value: site.id, label: `${site.name} (${site.code})` }))} data-testid="schedule-site" />
+        </div>
+      ) : (
+        <span className="text-sm font-medium text-fg">{week.site.name}</span>
+      )}
+      <div className="flex items-center gap-1">
+        <IconButton label="Week before" icon={<ChevronLeft aria-hidden />} onClick={() => go({ week: addDays(week.weekStart, -7) })} />
+        <span className="min-w-40 text-center text-sm font-medium text-fg tabular-nums" data-testid="schedule-week">
+          Week of {formatDate(week.weekStart)}
+        </span>
+        <IconButton label="Week after" icon={<ChevronRight aria-hidden />} onClick={() => go({ week: addDays(week.weekStart, 7) })} data-testid="week-next" />
+        <Button size="sm" variant="ghost" onClick={() => go({ week: week.today })}>
+          This week
+        </Button>
+      </div>
+      <StatusBadge week={week} />
+    </div>
+  );
+}
+
+export function ScheduleView({ week, pickable }: { readonly week: ScheduleWeekDto; readonly pickable: readonly PersonOption[] }) {
+  const { run, pending } = useRun();
+  const [crewOpen, setCrewOpen] = useState(false);
+  const [shiftOpen, setShiftOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [reason, setReason] = useState<ReasonAsk | null>(null);
+  const editable = week.canEdit;
+
+  const assign = async (shiftId: string, personId: string, overrideReason?: string) => {
+    const result = await assignPersonAction({ shiftId, personId, overrideReason: overrideReason ?? null });
+    if (!result.ok && result.error.fields?.overrideReason && !overrideReason) {
+      setReason({ shiftId, personId, message: result.error.message });
+      return;
+    }
+    await run('assign', async () => result, { failure: 'That person was not added' });
+  };
+
+  const groups = useMemo(() => {
+    const byKey = new Map<string, { key: string; label: string; shifts: ShiftDto[] }>();
+    for (const shift of week.shifts) {
+      const key = shift.templateId ?? OTHER;
+      const entry = byKey.get(key) ?? { key, label: shift.templateId ? `${shift.templateName}` : 'Other shifts', shifts: [] };
+      entry.shifts.push(shift);
+      byKey.set(key, entry);
+    }
+    return [...byKey.values()];
+  }, [week.shifts]);
+
+  const chipsByPerson = useMemo(() => {
+    const out = new Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>();
+    for (const shift of week.shifts) for (const chip of shift.assignments) out.set(chip.personId, [...(out.get(chip.personId) ?? []), { shift, chip }]);
+    return out;
+  }, [week.shifts]);
+
+  const areas = useMemo(() => {
+    const byArea = new Map<string, typeof week.people[number][]>();
+    for (const person of week.people) byArea.set(person.areaName ?? 'No usual area', [...(byArea.get(person.areaName ?? 'No usual area') ?? []), person]);
+    return [...byArea.entries()];
+  }, [week]);
+
+  if (!week.visible) {
+    return (
+      <div className="flex flex-col gap-4">
+        <WeekNav week={week} />
+        <Panel>
+          <Teach testId="schedule-not-published" icon={CalendarPlus} title="This week is not published yet" why="Your supervisor is still building it. You will see it here, and get a notice, once it is published." />
+        </Panel>
+      </div>
+    );
+  }
+
+  const busy = pending !== null;
+  const empty = week.shifts.length === 0;
+  const isPublished = week.state.status === 'published';
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="schedule-view">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <WeekNav week={week} />
+        {editable ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" leadingIcon={<CalendarPlus aria-hidden />} loading={pending === 'templates'} disabled={week.templates.length === 0} onClick={() => void run('templates', () => addShiftsFromTemplatesAction({ siteId: week.site.id, weekStart: week.weekStart }), { success: 'Shifts added from templates' })} data-testid="add-from-templates">
+              Add from templates
+            </Button>
+            <Button variant="secondary" size="sm" leadingIcon={<UserPlus aria-hidden />} disabled={week.templates.length === 0} onClick={() => setCrewOpen(true)} data-testid="add-crew">
+              Add people
+            </Button>
+            <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setShiftOpen(true)}>
+              Add a shift
+            </Button>
+            {empty ? (
+              <Button variant="secondary" size="sm" leadingIcon={<Copy aria-hidden />} loading={pending === 'copy'} onClick={() => void run('copy', () => copyLastWeekAction({ siteId: week.site.id, weekStart: week.weekStart }), { success: 'Last week copied' })} data-testid="copy-last-week">
+                Copy last week
+              </Button>
+            ) : null}
+            {!empty && week.state.publishCount === 0 ? (
+              <Button variant="ghost" size="sm" leadingIcon={<Eraser aria-hidden />} onClick={() => setClearing(true)}>
+                Clear the draft
+              </Button>
+            ) : null}
+            {week.canPublish ? (
+              <Button size="sm" leadingIcon={<Send aria-hidden />} disabled={(empty && !isPublished) || (isPublished && !week.state.changedSincePublish)} onClick={() => setPublishOpen(true)} data-testid="publish">
+                {isPublished ? (week.state.changedSincePublish ? 'Send changes' : 'Published') : 'Publish'}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {editable && week.templates.length === 0 ? (
+        <Panel>
+          <Teach testId="schedule-no-templates" icon={CalendarPlus} title="Add your shift templates first" why="Templates are your usual shifts, like First 6:00 AM to 2:30 PM. Then one click puts them on every day of the week." />
+        </Panel>
+      ) : null}
+
+      {empty ? (
+        <Panel>
+          <Teach
+            testId="schedule-empty"
+            icon={CalendarPlus}
+            title={editable ? 'Nothing on this week yet' : 'No shifts this week'}
+            why={editable ? 'Add shifts from your templates, or copy last week. Then add people and publish.' : 'There are no shifts at this site for this week.'}
+          />
+        </Panel>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto rounded-xl border border-border-subtle bg-panel md:block">
+            <table className="w-full min-w-[960px] border-collapse text-sm" data-testid="schedule-grid">
+              <thead>
+                <tr className="border-b border-border-subtle bg-sunken text-left text-xs text-fg-secondary">
+                  <th scope="col" className="w-48 px-3 py-2 font-medium">
+                    {editable ? 'Drag a person onto a shift' : 'Shifts and people'}
+                  </th>
+                  {week.dates.map((date) => (
+                    <th key={date} scope="col" className={cn('px-2 py-2 font-medium', date === week.today && 'text-fg')}>
+                      {shortDay(date)}
+                      {date === week.today ? <span className="ml-1 text-primary">today</span> : null}
+                    </th>
+                  ))}
+                  <th scope="col" className="w-16 px-2 py-2 text-right font-medium">
+                    Hours
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((group) => (
+                  <tr key={group.key} className="border-b border-border-subtle align-top" data-testid="shift-row">
+                    <th scope="row" className="px-3 py-2 text-left text-xs font-semibold text-fg">
+                      {group.label}
+                    </th>
+                    {week.dates.map((date) => (
+                      <td key={date} className="px-1.5 py-1.5">
+                        <div className="flex flex-col gap-1">
+                          {group.shifts.filter((shift) => shift.workDate === date).map((shift) => (
+                            <ShiftCard key={shift.id} shift={shift} editable={editable} pickable={pickable} busy={busy} onAssign={(shiftId, personId) => void assign(shiftId, personId)} />
+                          ))}
+                        </div>
+                      </td>
+                    ))}
+                    <td />
+                  </tr>
+                ))}
+                {areas.map(([area, rows]) => (
+                  <AreaRows key={area} area={area} rows={rows} dates={week.dates} chipsByPerson={chipsByPerson} editable={editable} />
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-border-subtle bg-sunken text-xs text-fg-secondary">
+                  <th scope="row" className="px-3 py-2 text-left font-medium">
+                    Each day
+                  </th>
+                  {week.days.map((day) => (
+                    <td key={day.date} className="px-2 py-2 tabular-nums" data-testid="day-total">
+                      <span className="block text-fg">{hoursLabel(day.minutes)} h</span>
+                      <span className="block">{day.people} {day.people === 1 ? 'person' : 'people'}</span>
+                      {day.openSlots > 0 ? <span className="block">{day.openSlots} open</span> : null}
+                    </td>
+                  ))}
+                  <td className="px-2 py-2 text-right tabular-nums text-fg">{hoursLabel(week.days.reduce((sum, day) => sum + day.minutes, 0))}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <DayList week={week} />
+        </>
+      )}
+
+      {editable ? (
+        <>
+          <AddCrewDialog key={`crew-${week.site.id}-${week.weekStart}`} open={crewOpen} onOpenChange={setCrewOpen} week={week} pickable={pickable} />
+          <AddShiftDialog key={`shift-${week.site.id}-${week.weekStart}`} open={shiftOpen} onOpenChange={setShiftOpen} week={week} />
+          <PublishDialog key={`publish-${week.site.id}-${week.weekStart}-${week.state.version}`} open={publishOpen} onOpenChange={setPublishOpen} week={week} />
+          <ReasonDialog ask={reason} onClose={() => setReason(null)} onSubmit={async (text) => { const ask = reason; setReason(null); if (ask) await assign(ask.shiftId, ask.personId, text); }} />
+          <ConfirmDialog open={clearing} onOpenChange={setClearing} destructive title="Clear this draft week?" description="Every shift and every person on them comes off this week. Nobody has seen it yet." confirmLabel="Clear the draft" loading={pending === 'clear'} onConfirm={async () => { if (await run('clear', () => clearDraftAction({ siteId: week.site.id, weekStart: week.weekStart }), { success: 'Draft cleared' })) setClearing(false); }} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function AreaRows({ area, rows, dates, chipsByPerson, editable }: { readonly area: string; readonly rows: ScheduleWeekDto['people']; readonly dates: readonly string[]; readonly chipsByPerson: Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>; readonly editable: boolean }) {
+  return (
+    <>
+      <tr className="border-b border-border-subtle bg-sunken/60">
+        <th scope="colgroup" colSpan={dates.length + 2} className="px-3 py-1.5 text-left text-xs font-semibold text-fg-secondary">
+          <Users aria-hidden className="mr-1 inline size-3.5" />
+          {area}
+        </th>
+      </tr>
+      {rows.map((person) => {
+        const chips = chipsByPerson.get(person.id) ?? [];
+        return (
+          <tr key={person.id} className="border-b border-border-subtle align-top" data-testid="person-row">
+            <th scope="row" className="px-3 py-1.5 text-left font-normal">
+              <span
+                draggable={editable}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData('text/x-crew-person', person.id);
+                  event.dataTransfer.effectAllowed = 'copy';
+                }}
+                className={cn('block rounded px-1 py-0.5', editable && 'cursor-grab hover:bg-hover active:cursor-grabbing')}
+                title={editable ? 'Drag onto a shift above' : undefined}
+                data-testid="person-handle"
+                data-person-id={person.id}
+              >
+                <span className="block truncate text-sm text-fg">{person.name}</span>
+                <span className="block text-xs text-fg-muted">{person.number}</span>
+              </span>
+            </th>
+            {dates.map((date) => (
+              <td key={date} className="px-1.5 py-1.5">
+                <div className="flex flex-col gap-1">
+                  {chips.filter((entry) => entry.shift.workDate === date).map((entry) => (
+                    <PersonChip key={entry.chip.id} shift={entry.shift} chip={entry.chip} editable={editable} />
+                  ))}
+                </div>
+              </td>
+            ))}
+            <td className="px-2 py-1.5 text-right text-xs tabular-nums text-fg-secondary">{person.minutes > 0 ? hoursLabel(person.minutes) : ''}</td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}
+
+/** Below 768 px: the week as a list of days. */
+function DayList({ week }: { readonly week: ScheduleWeekDto }) {
+  return (
+    <div className="flex flex-col gap-3 md:hidden" data-testid="schedule-day-list">
+      {week.dates.map((date) => {
+        const today = week.shifts.filter((shift) => shift.workDate === date);
+        return (
+          <Panel key={date} title={shortDay(date)}>
+            {today.length === 0 ? (
+              <p className="text-sm text-fg-muted">No shifts.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {today.map((shift) => (
+                  <li key={shift.id} className="rounded-md border border-border-subtle p-2 text-sm">
+                    <p className="font-medium text-fg">
+                      {shift.templateName ?? 'Shift'} · <span className="tabular-nums">{shift.timeLabel}</span>
+                    </p>
+                    <p className="text-xs text-fg-muted">
+                      {shift.assignments.length} of {shift.headcount}
+                      {shift.openSlots > 0 ? `, ${shift.openSlots} open` : ''}
+                    </p>
+                    {shift.assignments.length > 0 ? <p className="mt-1 text-xs text-fg-secondary">{shift.assignments.map((chip) => chip.personName).join(', ')}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        );
+      })}
+    </div>
+  );
+}
