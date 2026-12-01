@@ -264,6 +264,27 @@ project for you, and `deploy/push-env.mjs` only pushes variables to a project th
 
 Optional: load the demo data with `pnpm --filter kitstak-pulse db:seed --org=<slug>`.
 
+## KitStak Crew and Ledger (preview apps)
+
+Deployed 2026-12-01 as Vercel projects `crew` and `ledger` (Root Directories `apps/crew` and `apps/ledger`),
+production target only. They are not sold yet: `previewAccess` locks every organization whose id is not in
+`KITSTAK_PREVIEW_ORGS`.
+
+- **Migrations are run by hand**, after `@kitstak/db` (which the CRM production deploy applies on its own) and
+  before any deploy that needs them: `node deploy/with-prod-db.mjs pnpm --filter kitstak-crew db:migrate`, then
+  `kitstak-ledger`. Production has Crew 0000 to 0003 and Ledger 0000 to 0004.
+- **Environment:** `node deploy/push-preview-env.mjs`. Never set `ENTITLEMENTS_DEV_ALLOW_ALL` on these two
+  projects: it opens them to every organization (`push-env.mjs` sets it on the other five). To let an organization
+  in, put its id in `KITSTAK_PREVIEW_ORGS` in `deploy/secrets.env`, push, and redeploy both.
+- **Guard:** production always runs workspace statements as `crew_app` or `ledger_app`. `/api/health` answers 503
+  `degraded` when that role cannot be used, so a plain `ok` means the guard is in force. With the
+  `x-health-token` header (`PREVIEW_HEALTH_TOKEN` in `deploy/secrets.env`) it also says why.
+- **Domains:** `crew.kitstak.app` and `ledger.kitstak.app` are added to the projects. DNS for `kitstak.app` is at
+  GoDaddy: each needs a CNAME with the value the project's Domains tab shows.
+- **Before inviting anyone:** add both origins to the Portal's `TRUSTED_ORIGINS`, or a person who signs in on the
+  way to one of them stays in the Portal. Leave `NEXT_PUBLIC_CREW_URL` and `NEXT_PUBLIC_LEDGER_URL` off the other
+  apps until launch: they show the app switcher rows to every customer.
+
 ## Marketing site (`apps/web` → kitstak.com)
 
 Vercel project `kitstak-website`, Root Directory `apps/web`, no env vars
