@@ -33,7 +33,6 @@ export async function TargetPacePage() {
   return (
     <Page
       title="Target pace"
-      subtitle="How many units one person should finish in an hour, and how the floor is doing against it."
       actions={
         <>
           <ExportStreamLink stream="target_pace" />

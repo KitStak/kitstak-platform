@@ -167,6 +167,7 @@ interface JobSignal {
   risk_status: string | null;
   risk_reasons: { rule: string; params: Record<string, unknown>; impactCents: number | null; nextStep: string | null }[];
   projected_margin_bp: number | null;
+  target_margin_bp: number | null;
   not_billed: string;
   last_entry_date: string | null;
 }
@@ -198,7 +199,7 @@ async function collect(executor: Executor, ctx: DomainContext, rules: readonly R
   const out: Candidate[] = [];
   const jobs = await rows<JobSignal>(
     executor,
-    sql`SELECT j.id, j.number, j.name, j.unit_label, j.client_id, j.job_type_id, j.site_id, st.risk_status, st.risk_reasons, st.projected_margin_bp,
+    sql`SELECT j.id, j.number, j.name, j.unit_label, j.client_id, j.job_type_id, j.site_id, st.risk_status, st.risk_reasons, st.projected_margin_bp, st.target_margin_bp,
                (st.revenue_cents - st.billed_cents)::text AS not_billed, to_char(st.last_entry_date, 'YYYY-MM-DD') AS last_entry_date
           FROM pulse.jobs j JOIN pulse.job_stats st ON st.job_id = j.id
          WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.archived_at IS NULL AND j.status IN ('active', 'completed')`,
@@ -227,7 +228,7 @@ async function collect(executor: Executor, ctx: DomainContext, rules: readonly R
       }
     } else if (rule.kind === 'margin_below' && threshold !== null) {
       const bp = Math.round(threshold * 100);
-      for (const job of jobs) if (inScope(rule, job) && job.projected_margin_bp !== null && job.projected_margin_bp < bp) out.push(jobCandidate(rule, job, undefined, { marginBp: job.projected_margin_bp, thresholdBp: bp }));
+      for (const job of jobs) if (inScope(rule, job) && job.projected_margin_bp !== null && job.projected_margin_bp < bp) out.push(jobCandidate(rule, job, undefined, { marginBp: job.projected_margin_bp, thresholdBp: bp, targetBp: job.target_margin_bp }));
     } else if (rule.kind === 'unbilled_above') {
       const limit = threshold !== null ? BigInt(Math.round(threshold * 100)) : settings.unbilledAlertCents;
       const cutoff = addDays(today, -settings.unbilledAlertDays);

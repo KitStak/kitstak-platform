@@ -15,7 +15,7 @@ export async function ExportPage() {
   const canImport = STREAMS.some((stream) => canImportStream(page.access.role, stream.id));
   const counts = await countStreamRows(page.ctx);
   return (
-    <Page title="Import and export" subtitle="Bring in spreadsheets and download your data as CSV files. Pulse works with nothing else installed." tabs={<DataTabs active="export" />}>
+    <Page title="Import and export" tabs={<DataTabs active="export" />}>
       <ExportView initialCounts={counts} seesMoney={page.access.seesMoney} canImport={canImport} />
     </Page>
   );

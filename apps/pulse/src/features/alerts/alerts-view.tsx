@@ -66,9 +66,10 @@ async function fetchBucket(bucket: Bucket): Promise<AlertDTO[]> {
   return [...resolved, ...dismissed].sort((a, b) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? ''));
 }
 
+/** "Heads up" is a job status, so an alert that is not urgent says "Warning". */
 const SEVERITY = {
   critical: { label: 'Urgent', icon: CircleAlert, tone: 'danger' },
-  warning: { label: 'Heads up', icon: TriangleAlert, tone: 'warning' },
+  warning: { label: 'Warning', icon: TriangleAlert, tone: 'warning' },
   info: { label: 'Good to know', icon: Info, tone: 'neutral' },
 } as const;
 
@@ -239,7 +240,7 @@ export function AlertsView({ initialOpen, initialSnoozed, today, canManageRules 
           <ScrollX label="Alert lists" tabStop={false} fade="app" className="max-w-full">
           <TabsList variant="pill" aria-label="Alert lists">
             {INBOX_TABS.map((item) => (
-              <TabsTrigger key={item.id} value={item.id} variant="pill" count={counts[item.id]} className="shrink-0 whitespace-nowrap" aria-controls="alerts-panel" data-testid={`alerts-tab-${item.id}`}>
+              <TabsTrigger key={item.id} value={item.id} variant="pill" count={counts[item.id] || undefined} className="shrink-0 whitespace-nowrap" aria-controls="alerts-panel" data-testid={`alerts-tab-${item.id}`}>
                 {item.label}
               </TabsTrigger>
             ))}
@@ -247,10 +248,15 @@ export function AlertsView({ initialOpen, initialSnoozed, today, canManageRules 
           </ScrollX>
         </Tabs>
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-none">
-          <SearchInput value={search} onValueChange={setSearch} placeholder="Search alerts" aria-label="Search alerts" containerClassName="min-w-0 flex-1 sm:w-56 sm:flex-none" />
-          <Button variant="secondary" leadingIcon={<Download aria-hidden />} onClick={exportCsv} disabled={visible.length === 0} data-testid="alerts-export">
-            Export CSV
-          </Button>
+          {/* An empty list has nothing to search or export. */}
+          {inThisTab.length > 0 || search ? (
+            <>
+              <SearchInput value={search} onValueChange={setSearch} placeholder="Search alerts" aria-label="Search alerts" containerClassName="min-w-0 flex-1 sm:w-56 sm:flex-none" />
+              <Button variant="secondary" leadingIcon={<Download aria-hidden />} onClick={exportCsv} disabled={visible.length === 0} data-testid="alerts-export">
+                Export CSV
+              </Button>
+            </>
+          ) : null}
           {canAct ? (
             <Button variant="secondary" leadingIcon={<RefreshCw aria-hidden />} loading={checking} onClick={() => void checkNow()} data-testid="alerts-check">
               Check now
@@ -287,8 +293,7 @@ export function AlertsView({ initialOpen, initialSnoozed, today, canManageRules 
                 <Checkbox size="sm" aria-label="Pick every alert in this list" checked={allPicked ? true : picked.length > 0 ? 'indeterminate' : false} onCheckedChange={(value) => setSelected(value === true ? new Set(visible.map((alert) => alert.id)) : new Set())} data-testid="alerts-pick-all" />
                 {picked.length === 0 ? (
                   <span className="text-sm text-fg-muted">
-                    {visible.length} {visible.length === 1 ? 'alert' : 'alerts'}
-                    {search ? ` match "${search}"` : tab === 'open' ? ', worst first' : ''}
+                    {search ? `${visible.length} ${visible.length === 1 ? 'alert matches' : 'alerts match'} "${search}"` : tab === 'open' || tab === 'mine' ? 'Worst first' : null}
                   </span>
                 ) : (
                   <>
@@ -372,13 +377,6 @@ export function AlertsView({ initialOpen, initialSnoozed, today, canManageRules 
           </>
         )}
       </section>
-
-      <p className="text-xs text-fg-muted">
-        Pulse checks every rule when numbers change and at least once an hour. An alert clears on its own when the problem is gone.{' '}
-        <Link href={routes.alertRules()} className="text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus">
-          See the rules
-        </Link>
-      </p>
 
       {pickDay ? (
         <PickDayDialog
@@ -638,7 +636,7 @@ function EmptyTab({ tab, canManageRules, onShowOpen }: { readonly tab: InboxTab;
       <Teach
         icon={BellRing}
         title="Nothing needs you right now"
-        why="Pulse watches every open job. When one slips, for example the margin is heading under your target or a day was not logged, an alert lands here with what happened, why, and what to do next."
+        why="Pulse watches every open job. When one slips, for example the margin is heading under your target or a day was not logged, an alert lands here with what happened, why, and what to do next. It clears on its own when the problem is gone."
         points={['What happened and why, in plain words', 'The next step, and a link straight to the job', 'Snooze it, hand it to someone, or mark it done']}
         actions={
           <>

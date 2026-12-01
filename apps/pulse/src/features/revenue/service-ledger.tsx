@@ -240,7 +240,7 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
       }
       action={
         canEdit && rows.length > 0 && !noServices ? (
-          <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="service-add">
+          <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="service-add">
             Add entries
           </Button>
         ) : null
@@ -268,7 +268,7 @@ export function ServiceLedger({ jobId, clientId, serviceId, from, to, today, tit
               noServices ? (
                 <ButtonLink href={routes.services()}>Set up extra services</ButtonLink>
               ) : canEdit ? (
-                <Button onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />} data-testid="service-add-empty">
+                <Button variant="secondary" onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />} data-testid="service-add-empty">
                   Add entries
                 </Button>
               ) : null

@@ -22,6 +22,9 @@ async function soft<T>(read: Promise<T>): Promise<T | undefined> {
   }
 }
 
+/** Reports whose name does not say what is in them. The others are their own description. */
+const NEEDS_WORDS: ReadonlySet<string> = new Set(['cost-to-serve', 'why-profit-changed', 'month-close-pack', 'monthly-profit-and-loss', 'quote-vs-actual']);
+
 /** Report library: every ready made report, grouped, with what it answers. The Scheduled tab holds schedules and past builds. */
 export async function ReportsPage({ searchParams }: { readonly searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const query = (await searchParams) ?? {};
@@ -33,7 +36,6 @@ export async function ReportsPage({ searchParams }: { readonly searchParams?: Pr
   return (
     <Page
       title="Reports"
-      subtitle="Ready made reports you can filter, print, export or build on a schedule."
       tabs={
         <RouteTabs
           label="Reports"
@@ -80,7 +82,7 @@ export async function ReportsPage({ searchParams }: { readonly searchParams?: Pr
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-fg">{report.name}</span>
-                            <span className="mt-0.5 block text-sm text-fg-muted">{report.description}</span>
+                            {NEEDS_WORDS.has(report.slug) ? <span className="mt-0.5 block text-sm text-fg-muted">{report.description}</span> : null}
                           </span>
                           <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-icon transition-transform group-hover:translate-x-0.5" />
                         </Link>
@@ -107,7 +109,7 @@ export async function ReportPage({ params }: { readonly params: Promise<{ slug: 
   const [sites, clients, jobTypes, settings] = await Promise.all([soft<SiteDTO[]>(listSites(page.ctx)), soft<ClientDTO[]>(listClients(page.ctx, {})), soft<JobTypeDTO[]>(listJobTypes(page.ctx)), soft(getSettings(page.ctx))]);
   const site = sites?.find((item) => item.isDefault) ?? sites?.[0];
   return (
-    <Page title={report.name} subtitle={report.description} width="full" breadcrumbs={[{ label: 'Reports', href: routes.reports() }, { label: report.name }]}>
+    <Page title={report.name} subtitle={NEEDS_WORDS.has(report.slug) ? report.description : undefined} width="full" breadcrumbs={[{ label: 'Reports', href: routes.reports() }, { label: report.name }]}>
       <ReportView slug={report.slug} name={report.name} today={site?.today ?? todayInZone(settings?.timezone ?? 'UTC')} weekStart={settings?.weekStart ?? 1} sites={sites ?? []} clients={clients ?? []} jobTypes={jobTypes ?? []} />
     </Page>
   );

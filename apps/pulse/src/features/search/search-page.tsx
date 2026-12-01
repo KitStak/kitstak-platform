@@ -141,7 +141,7 @@ export async function SearchPage({
       })
     : [];
   return (
-    <Page title="Search" subtitle="Find a job, a client, a page or a report." width="narrow">
+    <Page title="Search" width="narrow">
       <div className="flex flex-col gap-5">
         <SearchForm key={query} initial={query} />
         {query.length === 0 ? (

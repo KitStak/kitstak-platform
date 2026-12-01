@@ -49,18 +49,18 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 export function GeneralSection({ settings, canEdit }: { readonly settings: SettingsDTO; readonly canEdit: boolean }) {
   const fields = useMemo<SettingsField[]>(
     () => [
-      { kind: 'select', key: 'currency', label: 'Currency', hint: 'The money every amount in Pulse is in.', options: (CURRENCIES.some(([code]) => code === settings.currency) ? CURRENCIES : ([[settings.currency, settings.currency], ...CURRENCIES] as [string, string][])).map(([code, name]) => ({ value: code, label: `${code}, ${name}` })) },
+      { kind: 'select', key: 'currency', label: 'Currency', options: (CURRENCIES.some(([code]) => code === settings.currency) ? CURRENCIES : ([[settings.currency, settings.currency], ...CURRENCIES] as [string, string][])).map(([code, name]) => ({ value: code, label: `${code}, ${name}` })) },
       { kind: 'select', key: 'timezone', label: 'Company time zone', hint: 'Used for a new site and for "today" when a site has no time zone of its own.', options: timeZoneOptions(settings.timezone) },
       { kind: 'select', key: 'weekStart', numeric: true, label: 'Week starts on', hint: 'Weekly totals and the weekly spread of time not on a job follow this.', options: WEEKDAYS.map((label, index) => ({ value: String(index), label })) },
       { kind: 'select', key: 'fiscalYearStartMonth', numeric: true, label: 'Year starts in', hint: 'The first month of your business year, for "this year" totals.', options: MONTHS.map((label, index) => ({ value: String(index + 1), label })) },
       { kind: 'days', key: 'workingDays', label: 'Working days', hint: 'Days your floor usually runs. Projected finish dates and "nothing logged" alerts skip the other days.' },
       { kind: 'decimal', key: 'defaultShiftHours', min: 0.25, max: 24, suffix: 'hours', label: 'Length of a shift', hint: 'Fills in "hours each" on the log and sets daily goals.' },
-      { kind: 'text', key: 'jobNumberPrefix', maxLength: 12, label: 'Job numbers start with', hint: 'New jobs are numbered with this in front, like J-1042.', placeholder: 'J-' },
+      { kind: 'text', key: 'jobNumberPrefix', maxLength: 12, label: 'Job numbers start with', hint: 'Like J-1042.', placeholder: 'J-' },
       { kind: 'select', key: 'dateOrder', label: 'Dates like 3/4/2026 in files', hint: 'How imports read a date when the file itself does not make it clear.', options: [{ value: 'MDY', label: 'Month first: March 4' }, { value: 'DMY', label: 'Day first: April 3' }] },
     ],
     [settings.currency, settings.timezone],
   );
-  return <SettingsForm testId="settings-general" title="General" intro="The basics of your company: money, calendar and how jobs are numbered." fields={fields} settings={settings} canEdit={canEdit} footnote="Changing the week start or the working days recalculates open months." />;
+  return <SettingsForm testId="settings-general" title="General" fields={fields} settings={settings} canEdit={canEdit} footnote="Changing the week start or the working days recalculates open months." />;
 }
 
 const LABOR_FIELDS: readonly SettingsField[] = [
@@ -152,7 +152,6 @@ export function CostRulesSection({ settings, canEdit }: { readonly settings: Set
     <SettingsForm
       testId="settings-cost-rules"
       title="Cost rules"
-      intro="How costs land on jobs and when a job counts as needing a heads up, at risk or losing money."
       fields={COST_FIELDS}
       settings={settings}
       canEdit={canEdit}

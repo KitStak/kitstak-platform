@@ -1166,7 +1166,7 @@ Dev data note: job stats were recomputed once with `recalcOrg` (no restamp) so s
 
 Each one was checked against the running app, not only by tests. Email reports stay deferred.
 
-- **Month close shows the company number.** The month card shows Job cost, Job profit and Job margin, then the bridge
+- **Month close shows the company number.** The month card shows Job cost, Profit and Job margin, then the bridge
   steps (time not on a job that no job carried, paid time not on any job, overhead the hourly rate did not cover), then
   Company profit and Company margin. The month list shows company profit. The close snapshot stores
   `company { jobProfitCents, jobMarginBp, companyProfitCents, companyMarginBp }`. The words "All cost" are gone.

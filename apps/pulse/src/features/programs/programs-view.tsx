@@ -118,9 +118,8 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
       <div className="rounded-xl border border-border-subtle bg-panel shadow-xs" data-testid="programs-empty">
         <Teach
           icon={Repeat2}
-          title="No programs yet. Programs are set up in Projects."
-          why="A program is recurring work under one price card. Once one runs in Projects, Pulse shows its kits, revenue, cost and margin here, month by month and by variant."
-          points={['This month against the plan from Projects', 'Margin against the customer target', 'A monthly report for your team and for the customer']}
+          title="No programs yet"
+          why="A program is recurring work under one price card. Set one up in Projects, and its kits, revenue, cost and margin show here, month by month and by variant."
           actions={
             <a href={projectsPrograms} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-testid="programs-open-projects">
               <ExternalLink aria-hidden className="size-4" />
@@ -140,22 +139,14 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
 
   return (
     <DashboardFrame app="pulse" data-testid="programs-view">
-      <StatRow label="This month across programs">
-        {money ? (
-          <StatTile label="Revenue so far" href={null} value={formatMoney(list.totals.revenueCents, { cents: false })} caption={forecast !== null ? <>Forecast <span className="font-medium text-fg tabular-nums">{formatMoney(forecast, { cents: false })}</span> from Projects</> : undefined} data-testid="programs-tile-revenue" />
-        ) : (
-          <StatTile label="Built so far" href={null} value={allUnits || '0'} caption={planned > 0 ? `${Math.round((built / planned) * 100)}% of the plan from Projects` : undefined} data-testid="programs-tile-units" />
-        )}
-        {money ? <StatTile label="Profit so far" href={null} value={<span className={cn((list.totals.profitCents ?? 0) < 0 && 'text-danger-text')}>{formatMoney(list.totals.profitCents, { cents: false })}</span>} caption={list.totals.marginBp !== null ? <>Margin <span className="font-medium text-fg tabular-nums">{formatPercentBp(list.totals.marginBp)}</span></> : 'No revenue yet'} data-testid="programs-tile-profit" /> : null}
-        <StatTile
-          label="Need a look"
-          href={null}
-          value={<span className={cn(needLook.length > 0 && 'text-warning-text')}>{needLook.length === 0 ? 'None' : String(needLook.length)}</span>}
-          caption={needLook.length === 0 ? `All ${list.programs.length} ${list.programs.length === 1 ? 'program is' : 'programs are'} on track or close` : needLook.map((row) => row.key).join(', ')}
-          data-testid="programs-tile-risk"
-        />
-        <StatTile label="Not tracked yet" href={list.notTracked.length > 0 ? '#not-tracked' : null} value={String(list.notTracked.length)} caption={list.notTracked.length === 0 ? 'Every program in Projects is tracked' : 'Running in Projects, no labor or cost here'} data-testid="programs-tile-untracked" />
-      </StatRow>
+      {/* Revenue, cost, profit and margin are the total row of the table. */}
+      {!money || needLook.length > 0 || (money && forecast !== null) ? (
+        <StatRow label="This month across programs">
+          {money && forecast !== null ? <StatTile label="Forecast revenue" href={null} value={formatMoney(forecast, { cents: false })} caption="For the whole month" data-testid="programs-tile-forecast" /> : null}
+          {!money ? <StatTile label="Built so far" href={null} value={allUnits || '0'} caption={planned > 0 ? `${Math.round((built / planned) * 100)}% of the plan from Projects` : undefined} data-testid="programs-tile-units" /> : null}
+          {needLook.length > 0 ? <StatTile label="Need a look" href={null} value={<span className="text-warning-text">{String(needLook.length)}</span>} caption={needLook.map((row) => row.key).join(', ')} data-testid="programs-tile-risk" /> : null}
+        </StatRow>
+      ) : null}
 
       <DashSection
         title="Tracked programs"
@@ -169,7 +160,7 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
           <SearchInput value={search} onValueChange={setSearch} placeholder="Search programs" aria-label="Search programs" containerClassName="w-full" />
         </div>
         {rows.length === 0 ? (
-          <EmptyNote action={{ label: 'Show every program', href: routes.programs({ month: asked || undefined }) }}>No tracked program matches “{search}”.</EmptyNote>
+          <EmptyNote action={search ? { label: 'Clear the search', href: routes.programs({ month: asked || undefined }) } : null}>{search ? `No tracked program matches “${search}”.` : 'No program is tracked yet. Pick one below.'}</EmptyNote>
         ) : (
           <div className={cn('transition-opacity', query.isFetching && query.isPlaceholderData && 'opacity-60')}>
             <ProgramCards rows={rows} month={asked} money={money} />
@@ -178,7 +169,7 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
                 <TableHead>
                   <tr>
                     <TableHeaderCell className="pl-4"><SortHeader id="name" label="Program" sort={sort} onSort={setSort} /></TableHeaderCell>
-                    {showCustomer ? <TableHeaderCell className="hidden xl:table-cell">Customer</TableHeaderCell> : null}
+                    {showCustomer ? <TableHeaderCell className="hidden xl:table-cell">Client</TableHeaderCell> : null}
                     <TableHeaderCell numeric><SortHeader id="units" label="Built" sort={sort} onSort={setSort} numeric /></TableHeaderCell>
                     <TableHeaderCell numeric>Planned</TableHeaderCell>
                     {money ? (
@@ -186,7 +177,7 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
                         <TableHeaderCell numeric><SortHeader id="revenue" label="Revenue" sort={sort} onSort={setSort} numeric /></TableHeaderCell>
                         <TableHeaderCell numeric><SortHeader id="cost" label="Cost" sort={sort} onSort={setSort} numeric /></TableHeaderCell>
                         <TableHeaderCell numeric><SortHeader id="profit" label="Profit" sort={sort} onSort={setSort} numeric /></TableHeaderCell>
-                        <TableHeaderCell numeric><SortHeader id="margin" label="Margin" sort={sort} onSort={setSort} numeric title="Margin so far this month, against the customer target" /></TableHeaderCell>
+                        <TableHeaderCell numeric><SortHeader id="margin" label="Margin" sort={sort} onSort={setSort} numeric title="Margin so far this month, against the client target" /></TableHeaderCell>
                         <TableHeaderCell numeric><SortHeader id="forecast" label="Forecast margin" sort={sort} onSort={setSort} numeric title="Margin at month end if cost per kit holds" /></TableHeaderCell>
                       </>
                     ) : null}
@@ -288,7 +279,7 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
         <section id="not-tracked" className="scroll-mt-20">
           <DashSection title="Not tracked yet" description="These programs run in Projects. Track them here to see labor, cost and margin." flush data-testid="programs-not-tracked">
             {notTracked.length === 0 ? (
-              <EmptyNote action={null}>No program here matches “{search}”.</EmptyNote>
+              <EmptyNote action={null}>None of these match either.</EmptyNote>
             ) : (
               <ul className="divide-y divide-border-subtle">
                 {notTracked.map((program) => (

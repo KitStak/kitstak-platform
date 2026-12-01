@@ -9,6 +9,7 @@ import { Pencil } from 'lucide-react';
 import { Button, ToggleGroup, toast } from '@/components/ui';
 import { StatRow, StatTile } from '@kitstak/ui/dashboard';
 import { statValue } from '@/components/charts/stats';
+import { worthACard } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import { Panel } from '@/components/layout/page';
 import { CostLedger } from '@/features/costs/cost-ledger';
@@ -20,7 +21,7 @@ import { shortDate } from '@/lib/profit/calendar';
 import type { JobPriceDTO } from '@/lib/types';
 import { updateJobAction } from '@/server/actions/jobs';
 import { PriceDialog } from './forms/job-dialogs';
-import { useJobCosts, useJobUsage, useRefreshJob } from './job-data';
+import { useJobCosts, useRefreshJob } from './job-data';
 import { singularUnit } from './job-math';
 import type { JobTabProps } from './job-overview';
 import { Explain } from './job-ui';
@@ -32,15 +33,15 @@ export function JobMaterials({ job, today }: JobTabProps) {
   const seesMoney = shell.seesMoney && !job.stats.moneyHidden;
   const canManage = shell.can('job:manage');
   const unit = singularUnit(job.unitLabel);
-  const usage = useJobUsage(job.id);
   const costs = useJobCosts(job.id, seesMoney);
   const [priceOpen, setPriceOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const usageRows = useMemo(() => (usage.data ?? []).filter((row) => row.deletedAt === null), [usage.data]);
   const costRows = useMemo(() => (costs.data ?? []).filter((row) => row.deletedAt === null), [costs.data]);
   // A job that does not say who buys the parts follows its client, then the workspace default.
   const partsOwner = job.partsOwner ?? job.inheritedPartsOwner ?? 'us';
+  // Units made with parts you buy and $0 of material is worth seeing: the cost for each unit may be missing.
+  const showMaterial = worthACard(job.stats.materialCents) || (partsOwner === 'us' && worthACard(job.stats.unitsGood));
   const ownerInherited = job.partsOwner === null;
   const scrapBp = scrapUnitsBp(job.stats.unitsGood, job.stats.unitsScrap);
   const materialPrices = job.prices.filter(
@@ -62,8 +63,9 @@ export function JobMaterials({ job, today }: JobTabProps) {
 
   return (
     <div className="flex flex-col gap-5" data-testid="job-materials">
+      {(seesMoney && (showMaterial || worthACard(job.stats.otherCents))) || worthACard(job.stats.unitsScrap) ? (
       <StatRow label="Material numbers">
-        {seesMoney ? (
+        {seesMoney && showMaterial ? (
           <StatTile
             label="Material cost so far"
             href={null}
@@ -91,6 +93,7 @@ export function JobMaterials({ job, today }: JobTabProps) {
             }
           />
         ) : null}
+        {worthACard(job.stats.unitsScrap) ? (
         <StatTile
           label="Scrapped"
           href={routes.jobTab(job.number, 'work')}
@@ -112,7 +115,8 @@ export function JobMaterials({ job, today }: JobTabProps) {
             </span>
           }
         />
-        {seesMoney ? (
+        ) : null}
+        {seesMoney && worthACard(job.stats.otherCents) ? (
           <StatTile
             label="Other costs so far"
             href={null}
@@ -126,35 +130,10 @@ export function JobMaterials({ job, today }: JobTabProps) {
               />
             }
             value={statValue(formatMoney(job.stats.otherCents, { cents: false }))}
-            caption={
-              <span className="text-xs text-fg-muted">
-                {costRows.length} {costRows.length === 1 ? 'row' : 'rows'}
-              </span>
-            }
           />
         ) : null}
-        <StatTile
-          label="Usage rows"
-          href={null}
-          explain={
-            <Explain
-              title="Usage rows"
-              rule={
-                job.materialMethod === 'actual'
-                  ? 'A count of the rows under Material used. This job costs material from these rows, so each one moves the material cost.'
-                  : 'A count of the rows under Material used. This job costs material by a cost for each unit, so these rows are for your records and for scrap.'
-              }
-              rows={[{ label: 'Rows under Material used', value: formatNumber(usageRows.length), kind: 'total' }]}
-            />
-          }
-          value={statValue(formatNumber(usageRows.length))}
-          caption={
-            <span className="text-xs text-fg-muted">
-              {job.materialMethod === 'actual' ? 'these set the material cost' : 'for your records'}
-            </span>
-          }
-        />
       </StatRow>
+      ) : null}
 
       <Panel title="How material is costed">
         <div className="grid gap-5 md:grid-cols-2">

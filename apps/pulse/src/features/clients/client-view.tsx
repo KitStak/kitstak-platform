@@ -28,6 +28,7 @@ import { useActivity, useClient, useProfit, useReport } from '@/lib/hooks/use-da
 import { suggestBucket } from '@/lib/profit/trends';
 import { compareRange, rangeLabel } from '@/lib/reports';
 import { qk } from '@/lib/query-keys';
+import { hasTrend, worthACard } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import type { ClientDTO, ProfitRowDTO } from '@/lib/types';
 import { updateClientAction } from '@/server/actions/catalog';
@@ -155,6 +156,7 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
   const jobRows = useMemo(() => [...(jobs.data?.rows ?? [])].sort((a, b) => (b.revenueCents ?? 0) - (a.revenueCents ?? 0)), [jobs.data]);
   const serviceRows = useMemo(() => (services.data?.rows ?? []).filter((row) => row.key !== 'none').sort((a, b) => (b.revenueCents ?? 0) - (a.revenueCents ?? 0)), [services.data]);
   const noActivity = trend.data !== undefined && trend.data.rows.length === 0;
+  const showTrend = trend.isError || !trend.data || hasTrend(points.map((row) => row.revenueCents || row.costCents || null));
   const notBilled = total && total.revenueCents !== null && total.billedCents !== null;
   const jobsHref = routes.profit({ by: 'job', client: client.id, from: period.from, to: period.to });
   const delta = (change: DeltaBadgeProps | undefined) => (change ? toDelta(change) : undefined);
@@ -187,6 +189,8 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
         </div>
       ) : null}
 
+      {/* A period with no activity says so above, and has no numbers to show. */}
+      {noActivity ? null : (
       <StatRow label="Headline numbers" data-testid="client-tiles">
         {!total ? (
           TILE_LABELS.map((label) => <StatTileLoading key={label} label={label} />)
@@ -197,13 +201,16 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
             <StatTile label="Profit" href={jobsHref} value={statValue(formatMoneyWhole(total.profitCents))} delta={delta(moneyDelta(total.profitCents, previous?.profitCents, 'up', vs))} trend={trendOf('Profit', (row) => row.profitCents, (total.profitCents ?? 0) < 0 ? 'bad' : 'accent')} explain={<ExplainNumber metric="profit" scope={scope} />} />
             <StatTile label="Job margin" href={jobsHref} value={statValue(formatPercentBp(total.marginBp, { empty: 'No revenue yet' }))} delta={delta(pointsDelta(total.marginBp, previous?.marginBp, 'up', vs))} explain={<ExplainNumber metric="margin" scope={scope} />} caption={total.marginBp !== null ? <MarginPill health={marginHealth(total.marginBp, targetBp)} /> : undefined} />
             <StatTile label="Labor as % of revenue" href={jobsHref} value={statValue(formatPercentBp(total.laborPctBp, { empty: 'No revenue yet' }))} delta={delta(pointsDelta(total.laborPctBp, previous?.laborPctBp, 'down', vs))} explain={<ExplainNumber metric="labor_pct" scope={scope} />} />
-            <StatTile label="Not billed yet" href={routes.report('ready-to-bill', { client: client.id, from: period.from, to: period.to })} value={statValue(notBilled ? formatMoneyWhole(notBilledCents(total)) : null, 'Nothing earned yet')} explain={<ExplainNumber metric="not_billed" scope={scope} />} caption={<span className="tabular-nums">{formatMoneyWhole(total.billedCents)} billed in this period</span>} />
+            {!notBilled || !worthACard(notBilledCents(total)) ? null : <StatTile label="Not billed yet" href={routes.report('ready-to-bill', { client: client.id, from: period.from, to: period.to })} value={statValue(notBilled ? formatMoneyWhole(notBilledCents(total)) : null, 'Nothing earned yet')} explain={<ExplainNumber metric="not_billed" scope={scope} />} caption={<span className="tabular-nums">{formatMoneyWhole(total.billedCents)} billed in this period</span>} />}
           </>
         )}
       </StatRow>
+      )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <Section title="Trend" hint={`${rangeLabel(period)}, by ${bucket}`} testId="client-trend">
+      {noActivity ? null : (
+      <div className={cn('grid gap-4', showTrend && 'xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]')}>
+        {showTrend ? (
+        <Section title="Trend" hint={`By ${bucket}`} testId="client-trend">
           <ComboChart
             title={`Revenue, cost and margin for ${client.name}`}
             description={`Bars show revenue and cost. The line on top is the job margin, next to this client’s target margin.${marginLine.skipped > 0 ? ` ${marginLine.skipped === 1 ? `One ${bucket}` : `${marginLine.skipped} ${bucket}s`} with very little revenue ${marginLine.skipped === 1 ? 'is' : 'are'} left off the margin line so the rest stay readable.` : ''}`}
@@ -225,8 +232,9 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
             emptyHint="Pick a longer period to see the trend."
           />
         </Section>
+        ) : null}
 
-        <Section title="Cost to serve" hint="Every cost of this client’s jobs, plus costs put on the client." testId="client-serve">
+        <Section title="Cost to serve" testId="client-serve">
           {serve.isError ? (
             <LoadError what="cost to serve" onRetry={() => void serve.refetch()} compact />
           ) : (
@@ -243,7 +251,7 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
                   { id: 'client', label: 'Costs on the client', value: cell('client_cost') ?? 0 },
                 ].filter((slice) => slice.value > 0)}
                 format="money"
-                centerLabel="cost to serve"
+                hideTotal
                 size={148}
                 emptyTitle="No costs in this period"
                 emptyHint="Costs show up as work is logged."
@@ -268,9 +276,10 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
           )}
         </Section>
       </div>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <Section title={`Jobs${jobs.data ? `, ${jobRows.length}` : ''}`} hint={rangeLabel(period)} bodyClassName="p-0" testId="client-jobs">
+        <Section title={`Jobs${jobs.data && jobRows.length > 0 ? `, ${jobRows.length}` : ''}`} bodyClassName="p-0" testId="client-jobs">
           {jobs.isError ? (
             <div className="p-4">
               <LoadError what="the jobs" onRetry={() => void jobs.refetch()} compact />
@@ -320,33 +329,6 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
                   </dl>
                 </li>
               ))}
-              {jobs.data ? (
-                <li className="flex flex-col gap-2 bg-sunken px-4 py-3" data-testid="client-jobs-cards-total">
-                  <span className="text-sm font-semibold text-fg">Total</span>
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm font-semibold tabular-nums sm:grid-cols-5">
-                    <div>
-                      <dt className="text-xs font-normal text-fg-muted">Revenue</dt>
-                      <dd>{formatMoney(jobs.data.total.revenueCents)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-normal text-fg-muted">Cost</dt>
-                      <dd>{formatMoney(jobs.data.total.costCents)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-normal text-fg-muted">Profit</dt>
-                      <dd>{formatMoney(jobs.data.total.profitCents)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-normal text-fg-muted">Margin</dt>
-                      <dd>{formatPercentBp(jobs.data.total.marginBp)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-normal text-fg-muted">Units</dt>
-                      <dd>{formatNumber(jobs.data.total.unitsGood, { maxDigits: 0 })}</dd>
-                    </div>
-                  </dl>
-                </li>
-              ) : null}
             </ul>
             <div className="hidden overflow-x-auto lg:block">
               <Table className="min-w-[640px]">
@@ -388,18 +370,6 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
                     </TableRow>
                   ))}
                 </TableBody>
-                {jobs.data ? (
-                  <tfoot>
-                    <tr className="h-10 border-t-2 border-border-strong bg-sunken font-semibold" data-testid="client-jobs-total">
-                      <TableCell>Total</TableCell>
-                      <TableCell numeric>{formatMoney(jobs.data.total.revenueCents)}</TableCell>
-                      <TableCell numeric>{formatMoney(jobs.data.total.costCents)}</TableCell>
-                      <TableCell numeric>{formatMoney(jobs.data.total.profitCents)}</TableCell>
-                      <TableCell numeric>{formatPercentBp(jobs.data.total.marginBp)}</TableCell>
-                      <TableCell numeric>{formatNumber(jobs.data.total.unitsGood, { maxDigits: 0 })}</TableCell>
-                    </tr>
-                  </tfoot>
-                ) : null}
               </Table>
             </div>
             </>
@@ -407,7 +377,7 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
         </Section>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <Section title="Extra services" hint="What this client buys on top of the jobs." bodyClassName="p-0" testId="client-services">
+          <Section title="Extra services" bodyClassName="p-0" testId="client-services">
             {services.isError ? (
               <div className="p-4">
                 <LoadError what="the extra services" onRetry={() => void services.refetch()} compact />
@@ -512,7 +482,7 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
         </div>
       </div>
 
-      <Section title="Last changes" hint="Who changed what on this client and its jobs." bodyClassName="p-0" testId="client-activity">
+      <Section title="Last changes" bodyClassName="p-0" testId="client-activity">
         {activity.isError ? (
           <div className="p-4">
             <LoadError what="the last changes" onRetry={() => void activity.refetch()} compact />

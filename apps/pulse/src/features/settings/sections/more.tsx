@@ -371,7 +371,7 @@ const MATH: readonly { readonly term: string; readonly text: string }[] = [
   { term: 'Real cost of an hour', text: 'The wage, plus payroll taxes and benefits, plus overhead per hour. A $16.00 wage with 9% taxes, 12% benefits and $2.40 of overhead really costs $21.76 an hour.' },
   { term: 'Quote, budget, actual', text: 'The quote is what you told the client. The budget is what you think it will cost you. Actual is what happened.' },
   { term: 'Status', text: 'Pulse watches every open job and says if it is on track, needs a heads up, is at risk, or is losing money, and tells you why.' },
-  { term: 'Job profit and company profit', text: 'These are two numbers. Jobs carry the costs you put on them. The company also pays for rent, salaried staff and paid time nobody logged. Pulse shows the walk from one number to the other, line by line.' },
+  { term: 'Profit and company profit', text: 'These are two numbers. Jobs carry the costs you put on them. The company also pays for rent, salaried staff and paid time nobody logged. Pulse shows the walk from one number to the other, line by line.' },
   { term: 'One place per cost', text: 'Put each cost in one place only. A supervisor’s pay goes either in overhead per hour or in company costs, never both.' },
   { term: 'Closed months', text: 'When a month is closed its numbers stop moving. New rates, prices and rules only change open months.' },
 ];

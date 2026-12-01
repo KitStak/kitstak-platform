@@ -520,7 +520,7 @@ async function profitBySite(ctx: DomainContext, filters: ReportFilters): Promise
     }),
     total: { name: 'Total', jobs: profit.total.jobCount, ...profitCells(profit.total) },
     summary: headline(profit.total),
-    chart: profit.rows.length > 0 ? { type: 'bar', title: 'Margin by site', description: 'Job margin for each site: profit on jobs as a share of revenue.', labels: profit.rows.map((row) => row.label), series: [{ id: 'margin', label: 'Job margin', values: profit.rows.map((row) => row.marginBp) }], format: 'percent', signColors: true } : null,
+    chart: profit.rows.length > 0 ? { type: 'bar', title: 'Margin by site', description: 'Job margin for each site: profit as a share of revenue.', labels: profit.rows.map((row) => row.label), series: [{ id: 'margin', label: 'Job margin', values: profit.rows.map((row) => row.marginBp) }], format: 'percent', signColors: true } : null,
   };
 }
 
@@ -546,7 +546,7 @@ async function monthlyProfitAndLoss(ctx: DomainContext, filters: ReportFilters):
       col('material', 'Material', 'money'),
       col('other', 'Other costs', 'money'),
       col('shared', 'Time not on a job', 'money'),
-      col('profit', 'Profit on jobs', 'money'),
+      col('profit', 'Profit', 'money', { csvLabel: 'Profit on jobs' }),
       col('margin', 'Job margin', 'percent', { money: true }),
       ...(narrowed ? [] : [col('shared_gap', 'Time not on a job that no job carried', 'money'), col('missing', 'Paid time not on any job', 'money'), col('overhead_gap', 'Overhead your hourly rate did not cover', 'money'), col('company_profit', 'Company profit', 'money')]),
     ],
@@ -558,16 +558,16 @@ async function monthlyProfitAndLoss(ctx: DomainContext, filters: ReportFilters):
         ? {
             type: 'bar',
             title: 'Profit by month',
-            description: narrowed ? 'Profit on jobs for each month.' : 'Profit on jobs next to company profit for each month.',
+            description: narrowed ? 'Profit for each month.' : 'Profit next to company profit for each month.',
             labels: months.map(({ row }) => monthWords(row.key)),
-            series: [{ id: 'jobs', label: 'Profit on jobs', values: months.map(({ row }) => row.profitCents) }, ...(narrowed ? [] : [{ id: 'company', label: 'Company profit', values: months.map(({ bridge }) => bridge.companyProfitCents) }])],
+            series: [{ id: 'jobs', label: 'Profit', values: months.map(({ row }) => row.profitCents) }, ...(narrowed ? [] : [{ id: 'company', label: 'Company profit', values: months.map(({ bridge }) => bridge.companyProfitCents) }])],
             format: 'money',
           }
         : null,
     notes: narrowed
       ? ['Company profit is left out because a client, job type or status filter is on. It only makes sense for the whole company or a whole site.']
       : [
-          'Company profit is profit on jobs, less time not on a job that no job carried, less paid time not on any job, less overhead your hourly rate did not cover.',
+          'Company profit is profit, less time not on a job that no job carried, less paid time not on any job, less overhead your hourly rate did not cover.',
           'Company costs are monthly. A part month counts its share by day, and a month with no company costs trusts the overhead in your hourly rates.',
           ...(whole.companyCostNote ? [whole.companyCostNote] : []),
         ],
@@ -1026,13 +1026,13 @@ async function monthClosePack(ctx: DomainContext, filters: ReportFilters): Promi
   const line = (section: string, name: string, amount: number | null, note: string | null = null): ReportRowDTO => ({ id: `${section}:${name}`, cells: { section, line: name, amount, count: null, note } });
   const count = (section: string, name: string, value: number, note: string): ReportRowDTO => ({ id: `${section}:${name}`, cells: { section, line: name, amount: null, count: value, note } });
   const list: ReportRowDTO[] = [
-    line('Profit on jobs', 'Revenue', total.revenueCents),
-    line('Profit on jobs', 'Labor', total.laborCents),
-    line('Profit on jobs', 'Material', total.materialCents),
-    line('Profit on jobs', 'Other costs', total.otherCents),
-    line('Profit on jobs', 'Time not on a job', total.sharedCents),
-    line('Profit on jobs', 'Profit on jobs', total.profitCents, 'Revenue less the four costs above.'),
-    line('Company profit', 'Profit on jobs', bridge.workProfitCents),
+    line('Jobs', 'Revenue', total.revenueCents),
+    line('Jobs', 'Labor', total.laborCents),
+    line('Jobs', 'Material', total.materialCents),
+    line('Jobs', 'Other costs', total.otherCents),
+    line('Jobs', 'Time not on a job', total.sharedCents),
+    line('Jobs', 'Profit', total.profitCents, 'Revenue less the four costs above.'),
+    line('Company profit', 'Profit', bridge.workProfitCents),
     line('Company profit', 'Time not on a job that no job carried', bridge.sharedGapCents, 'Taken away.'),
     line('Company profit', 'Paid time not on any job', bridge.missingCostCents, 'Taken away.'),
     ...(bridge.hasCompanyCosts ? [line('Company profit', 'Overhead your hourly rate did not cover', bridge.overheadGapCents, 'Taken away. Below zero means the rate covered more than you spent.')] : []),
@@ -1054,7 +1054,7 @@ async function monthClosePack(ctx: DomainContext, filters: ReportFilters): Promi
     rows: list,
     summary: [
       { label: 'Revenue', value: total.revenueCents, kind: 'money' },
-      { label: 'Profit on jobs', value: total.profitCents, kind: 'money' },
+      { label: 'Profit', value: total.profitCents, kind: 'money' },
       { label: 'Company profit', value: bridge.companyProfitCents, kind: 'money' },
       { label: 'Ready to close', value: checklist.ready ? 'Yes' : 'Not yet', kind: 'text' },
     ],
@@ -1062,12 +1062,12 @@ async function monthClosePack(ctx: DomainContext, filters: ReportFilters): Promi
       bridge.workProfitCents !== null
         ? {
             type: 'waterfall',
-            title: `From profit on jobs to company profit, ${monthWords}`,
-            description: 'Start at profit on jobs. Each bar takes away a cost no job carried. The last bar is company profit.',
+            title: `From profit to company profit, ${monthWords}`,
+            description: 'Start at profit. Each bar takes away a cost no job carried. The last bar is company profit.',
             labels: ['Time not on a job that no job carried', 'Paid time not on any job', ...(bridge.hasCompanyCosts ? ['Overhead not covered'] : [])],
             series: [{ id: 'bridge', label: 'Effect on profit', values: [-(bridge.sharedGapCents ?? 0), -(bridge.missingCostCents ?? 0), ...(bridge.hasCompanyCosts ? [-(bridge.overheadGapCents ?? 0)] : [])] }],
             format: 'money',
-            start: { label: 'Profit on jobs', value: bridge.workProfitCents },
+            start: { label: 'Profit', value: bridge.workProfitCents },
             endLabel: 'Company profit',
           }
         : null,

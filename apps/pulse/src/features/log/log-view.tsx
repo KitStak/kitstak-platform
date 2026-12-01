@@ -196,6 +196,8 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
     return days.length > 0 ? days[days.length - 1]! : null;
   }, [crew.data]);
 
+  // Still loading counts as a day with jobs, so the tools do not jump in later.
+  const hasRows = !data || data.rows.length > 0;
   const siteOptions = sites
     .filter((item) => !item.archivedAt || item.id === siteId)
     .map((item) => ({ value: item.id, label: item.name }));
@@ -241,6 +243,8 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
               className="w-52 max-w-full"
             />
           ) : null}
+          {/* With no jobs on this day, only the day and the site are left to pick. */}
+          {hasRows ? (
           <div className="order-last w-full sm:order-none sm:ml-auto sm:w-56">
             <Input
               leadingIcon={<Search aria-hidden />}
@@ -260,8 +264,9 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
               aria-keyshortcuts="F"
             />
           </div>
-          <div className="ml-auto flex items-center gap-1 sm:ml-0">
-            {canLog && data?.canEdit ? (
+          ) : null}
+          <div className={cn('ml-auto flex items-center gap-1', hasRows && 'sm:ml-0')}>
+            {canLog && data?.canEdit && hasRows ? (
               <Button
                 variant="secondary"
                 leadingIcon={<Copy aria-hidden />}
@@ -277,13 +282,13 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
                 <span className="sm:hidden">Copy crew</span>
               </Button>
             ) : null}
-            {shell.can('job:manage') ? (
+            {shell.can('job:manage') && hasRows ? (
               <Button
                 variant="secondary"
                 leadingIcon={<PackagePlus aria-hidden />}
                 onClick={() => setQuickAdd(true)}
               >
-                <span className="hidden sm:inline">Add a job</span>
+                <span className="hidden sm:inline">New job</span>
                 <span className="sm:hidden">Job</span>
               </Button>
             ) : null}
@@ -295,7 +300,7 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
                 onClick={() => setTablet(true)}
               />
             ) : null}
-            <KeysHelp />
+            {hasRows ? <KeysHelp /> : null}
           </div>
         </div>
 
@@ -358,7 +363,7 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
               <>
                 {shell.can('job:manage') ? (
                   <Button leadingIcon={<PackagePlus aria-hidden />} onClick={() => setQuickAdd(true)}>
-                    Add a job
+                    New job
                   </Button>
                 ) : null}
                 <ButtonLink href={routes.jobs()} variant="secondary">
@@ -392,10 +397,15 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
             data-testid="log-totals"
             className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border-default bg-sunken px-4 py-3 md:sticky md:bottom-0 md:z-10"
           >
-            <Total label="Units good" value={formatNumber(totals.units, { maxDigits: 0 })} />
-            <Total label="Labor hours" value={formatHours(totals.hours)} />
-            <Total label="Jobs logged" value={`${totals.jobsLogged} of ${totals.jobs}`} />
-            {totals.money ? (
+            {/* Before the first entry there is nothing to add up, and one job is its own total. */}
+            {totals.jobsLogged > 0 && totals.jobs > 1 ? (
+              <>
+                <Total label="Units good" value={formatNumber(totals.units, { maxDigits: 0 })} />
+                <Total label="Labor hours" value={formatHours(totals.hours)} />
+                <Total label="Jobs logged" value={`${totals.jobsLogged} of ${totals.jobs}`} />
+              </>
+            ) : null}
+            {totals.jobsLogged > 0 && totals.money ? (
               <>
                 <Total label="Labor cost today" value={formatMoney(totals.money.laborCents)} />
                 <Total label="Earned today" value={formatMoney(totals.money.revenueCents)} />
@@ -713,7 +723,7 @@ function QuickAddJob({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
         <DialogHeader
-          title="Add a job"
+          title="New job"
           description="For a job that is running today and is not on the grid yet. You can fill in the rest on the job page later."
           icon={<PackagePlus aria-hidden />}
         />
@@ -795,7 +805,7 @@ function QuickAddJob({
               Cancel
             </Button>
             <Button type="submit" loading={add.pending}>
-              Add the job
+              Create job
             </Button>
           </DialogFooter>
         </form>

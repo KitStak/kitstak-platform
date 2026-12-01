@@ -144,18 +144,20 @@ export function JobsViewsBar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5" data-testid="jobs-views-bar">
-      <span className="mr-1 text-xs font-medium text-fg-muted">Views</span>
-      <ViewChip
-        label="Everything"
-        active={isDefault}
-        onClick={() =>
-          onApply(
-            { ...DEFAULT_VIEW, columns: current.columns, layout: current.layout, group: current.group },
-            null,
-          )
-        }
-      />
+    <div role="group" aria-label="Views" className="ml-auto flex flex-wrap items-center gap-1.5" data-testid="jobs-views-bar">
+      {/* With no saved view there is nothing to switch between, so only "Save view" shows. */}
+      {list.length > 0 ? (
+        <ViewChip
+          label="Everything"
+          active={isDefault}
+          onClick={() =>
+            onApply(
+              { ...DEFAULT_VIEW, columns: current.columns, layout: current.layout, group: current.group },
+              null,
+            )
+          }
+        />
+      ) : null}
       {list.map((view) => (
         <span key={view.id} className="inline-flex items-center">
           <ViewChip

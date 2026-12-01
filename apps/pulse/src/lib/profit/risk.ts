@@ -418,7 +418,7 @@ export function riskSentence(reason: Pick<RiskReason, 'rule' | 'params'>, option
     case 'W4': {
       if (!money) return `Materials cost more for each ${unit} than the plan.`;
       const per = (key: string): Cents => BigInt(Math.round((number(params, key) ?? 0) * 100));
-      return `Materials cost ${sentenceUnitMoney(per('actualPerUnit'), options)} a ${unit}. The plan was ${sentenceUnitMoney(per('planPerUnit'), options)}.`;
+      return `Materials cost ${sentenceUnitMoney(per('actualPerUnit'), options)} a ${unit}. The plan for materials was ${sentenceUnitMoney(per('planPerUnit'), options)}.`;
     }
     case 'W5':
       return `Nothing has been logged for ${countWord(number(params, 'days') ?? 0, 'work day')}.`;

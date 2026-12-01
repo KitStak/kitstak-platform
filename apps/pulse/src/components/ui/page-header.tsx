@@ -16,15 +16,23 @@ export interface PageHeaderProps {
   readonly className?: string;
 }
 
+/** The trail to the parent list: a last step that says the title again is left out (UI-NOISE.md rule 1). */
+export function trailTo(title: string, breadcrumbs: readonly BreadcrumbItem[] | undefined): readonly BreadcrumbItem[] {
+  if (!breadcrumbs) return [];
+  const last = breadcrumbs[breadcrumbs.length - 1];
+  return last?.label === title ? breadcrumbs.slice(0, -1) : breadcrumbs;
+}
+
 /**
  * Page chrome shared with KitStak WMS: breadcrumb, H1 (24px semibold), a one-line muted subtitle,
  * actions on the right, optional tabs underneath.
  */
 export function PageHeader({ breadcrumbs, title, icon, subtitle, actions, tabs, className }: PageHeaderProps) {
+  const trail = trailTo(title, breadcrumbs);
   return (
     <header className={cn('pt-3', className)}>
       <div className="px-6">
-        {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} className="-ml-1" /> : null}
+        {trail.length > 0 ? <Breadcrumbs items={trail} className="-ml-1" /> : null}
         <div className="mt-1.5 flex min-h-8 flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 basis-full sm:basis-0">
             <div className="flex min-w-0 items-center gap-2">

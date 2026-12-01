@@ -6,24 +6,26 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { ConnectedAppsBody } from '@/features/integrations/connected-apps-body';
 import { routes } from '@/lib/routes';
 import { pulsePage } from '@/server/page';
-import { SettingsTabs } from './settings-tabs';
+import { SettingsFrame } from './settings-frame';
 
 /** Month close: the checklist, the payroll check, and locking a month so its numbers stay put. */
 export async function SettingsClosePage() {
   const page = await pulsePage(routes.settingsClose(), 'settings');
   if (page.blocked) return <PageBlocked title="Month close" role={page.access.role} />;
   return (
-    <Page title="Settings" subtitle="How Pulse is set up for your workspace." tabs={<SettingsTabs active="close" />} width="narrow">
+    <Page title="Settings">
+      <SettingsFrame active="close">
       <Panel>
         <Teach
           icon={CalendarCheck2}
           title="No months to close yet"
           why="Closing a month locks its numbers. After that nobody can change an entry, a cost or a rate inside it by accident, so the profit you reported stays the profit you reported."
           points={['A checklist: every day logged, every cost in, payroll checked', 'One click to close, with who did it and when', 'An owner can reopen a month, with a reason that is kept on record']}
-          actions={page.can('production:log') ? <ButtonLink href={routes.log()}>Log work</ButtonLink> : null}
+          actions={page.can('production:log') ? <ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink> : null}
           footnote={page.can('period:close') ? 'A month shows up here once it has at least one logged day.' : 'Only an admin or owner can close a month.'}
         />
       </Panel>
+      </SettingsFrame>
     </Page>
   );
 }
@@ -36,8 +38,12 @@ export async function SettingsAppsPage() {
   const page = await pulsePage(routes.settingsApps(), 'settings');
   if (page.blocked) return <PageBlocked title="Connected apps" role={page.access.role} />;
   return (
-    <Page title="Settings" subtitle="How Pulse is set up for your workspace." tabs={<SettingsTabs active="apps" />} width="narrow">
-      <ConnectedAppsBody ctx={page.ctx} />
+    <Page title="Settings">
+      <SettingsFrame active="apps">
+        <div className="max-w-[880px]">
+          <ConnectedAppsBody ctx={page.ctx} />
+        </div>
+      </SettingsFrame>
     </Page>
   );
 }

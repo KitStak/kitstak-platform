@@ -112,7 +112,7 @@ function ServiceForm({ onOpenChange, service, rateCents, targetMarginBp, onSaved
             void submit();
           }}
         >
-          <DialogHeader title={service ? `Edit ${service.name}` : 'Add an extra service'} description="An extra service is something you bill on top of a job, like labeling or gift wrap." />
+          <DialogHeader title={service ? `Edit ${service.name}` : 'New extra service'} description="An extra service is something you bill on top of a job, like labeling or gift wrap." />
           <DialogBody className="flex flex-col gap-4">
             <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <Field label="Name" required error={error('name')}>
@@ -167,7 +167,7 @@ function ServiceForm({ onOpenChange, service, rateCents, targetMarginBp, onSaved
               Cancel
             </Button>
             <Button type="submit" loading={pending} data-testid="service-save">
-              {service ? 'Save changes' : 'Add service'}
+              {service ? 'Save changes' : 'Create service'}
             </Button>
           </DialogFooter>
         </form>

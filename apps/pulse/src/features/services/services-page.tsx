@@ -40,7 +40,6 @@ export async function ServicesPage({ searchParams }: { readonly searchParams?: P
   return (
     <Page
       title="Extra services"
-      subtitle="The billable extras around a job, each with its own price, cost and margin."
       width="full"
       breadcrumbs={[crumbs[0]!, { label: 'Extra services' }]}
       actions={

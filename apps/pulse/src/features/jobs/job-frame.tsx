@@ -137,7 +137,6 @@ export function JobFrame({
       title={job.name}
       subtitle={
         <>
-          {job.number} ·{' '}
           <Link
             href={routes.client(job.clientId)}
             className="text-fg-secondary hover:text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -156,9 +155,11 @@ export function JobFrame({
       }
       actions={
         <>
+          {/* Goes to this job's work log, unlike the one in the top bar. */}
           {shell.can('production:log') && job.status !== 'completed' && job.status !== 'cancelled' ? (
             <ButtonLink
               href={routes.jobTab(job.number, 'work')}
+              variant="secondary"
               icon={<ClipboardPen aria-hidden />}
               testId="job-log-work"
             >
@@ -265,7 +266,8 @@ export function JobFrame({
                 Archived
               </span>
             ) : null}
-            <RiskPill job={job} />
+            {/* The Overview says the status in its verdict. */}
+            {tab === 'overview' ? null : <RiskPill job={job} />}
             {job.program ? <ProgramBadge program={job.program} /> : null}
 
             {canManage ? (

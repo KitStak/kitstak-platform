@@ -20,7 +20,7 @@ export async function DeletedJobsPage() {
   if (page.blocked) return <PageBlocked title="Jobs" role={page.access.role} />;
   if (!page.can('job:manage')) {
     return (
-      <Page title="Jobs" subtitle="Every job, with the ones at risk or losing money first." width="full">
+      <Page title="Jobs" width="full">
         <Panel>
           <Teach
             testId="deleted-jobs-blocked"
@@ -43,7 +43,6 @@ export async function DeletedJobsPage() {
   return (
     <Page
       title="Jobs"
-      subtitle="Every job, with the ones at risk or losing money first."
       width="full"
       tabs={<RouteTabs label="Job lists" active="deleted" tabs={jobListTabs(true)} />}
     >

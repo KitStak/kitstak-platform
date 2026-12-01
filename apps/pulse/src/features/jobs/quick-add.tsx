@@ -125,7 +125,7 @@ export function QuickAddJob({
     <form
       data-testid="quick-add"
       aria-label="Quick add a job"
-      className="hidden rounded-xl border border-dashed border-border-default bg-panel p-3 md:block"
+      className="rounded-xl border border-dashed border-border-default bg-panel p-3"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -187,12 +187,14 @@ export function QuickAddJob({
         />
         <Button
           type="submit"
+          // The page header keeps the one crimson button (New job).
+          variant="secondary"
           loading={saving}
           leadingIcon={<Plus aria-hidden />}
           trailingIcon={<CornerDownLeft aria-hidden className="hidden opacity-60 lg:block" />}
           data-testid="quick-submit"
         >
-          Add job
+          Create job
         </Button>
         <ButtonLink href={routes.newJob({ name: name.trim() || undefined })} variant="ghost">
           More options
@@ -209,7 +211,7 @@ export function QuickAddJob({
             revenue. Open the job after to add a plan and see the margin.
           </>
         ) : (
-          'Fast way in: pick the client, type the other three boxes and press Enter. The job starts today.'
+          'The job starts today.'
         )}
       </p>
     </form>

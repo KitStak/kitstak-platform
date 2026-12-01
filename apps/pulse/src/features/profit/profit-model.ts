@@ -28,9 +28,6 @@ export const VIEW_LABELS: Readonly<Record<ProfitGroup, string>> = {
   day: 'Days',
 };
 
-/** "a job", "an extra service": the view noun with the right article for a sentence. */
-export const withArticle = (noun: string): string => `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
-
 /** One of something, for sentences and headers: "job", "client". */
 export const VIEW_NOUN: Readonly<Record<ProfitGroup, string>> = {
   job: 'job',

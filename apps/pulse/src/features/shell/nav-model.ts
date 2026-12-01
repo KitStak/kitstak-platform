@@ -10,7 +10,7 @@ import { useShell, type ShellBadges } from './shell-context';
 type BadgeKey = keyof ShellBadges;
 
 const BADGE_WORDS: Readonly<Record<BadgeKey, (count: number) => string>> = {
-  jobsAtRisk: (count) => (count === 1 ? '1 job needs you' : `${count} jobs need you`),
+  jobsAtRisk: (count) => (count === 1 ? '1 job at risk or losing money' : `${count} jobs at risk or losing money`),
   openAlerts: (count) => (count === 1 ? '1 open alert' : `${count} open alerts`),
 };
 
@@ -26,7 +26,7 @@ export function badgeFor(entry: NavEntry, badges: ShellBadges | undefined): numb
   return entry.badge ? (badges?.[entry.badge] ?? 0) : 0;
 }
 
-/** Accessible name for an entry with a live count ("Jobs, 3 jobs need you"); undefined when the label says it all. */
+/** Accessible name for an entry with a live count ("Jobs, 3 jobs at risk or losing money"); undefined when the label says it all. */
 export function badgeLabel(entry: NavEntry, badge: number): string | undefined {
   return badge > 0 && entry.badge ? `${entry.label}, ${BADGE_WORDS[entry.badge](badge)}` : undefined;
 }
@@ -41,6 +41,11 @@ export function drawerBadgeFor(entry: NavEntry, badges: ShellBadges | undefined)
 export function drawerBadgeLabel(entry: NavEntry, badge: number): string | undefined {
   const key = drawerBadgeKey(entry);
   return badge > 0 && key ? `${entry.label}, ${BADGE_WORDS[key](badge)}` : undefined;
+}
+
+/** The pages the top bar's "Log work" button goes to. It is not drawn there (docs/design/UI-NOISE.md rule 3). */
+export function onLogWork(pathname: string): boolean {
+  return pathname === '/log' || pathname.startsWith('/log/');
 }
 
 /** The signed-in person's entries, split the way every surface shows them: main links and the More group. */

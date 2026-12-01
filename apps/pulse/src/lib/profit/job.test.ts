@@ -917,7 +917,7 @@ describe('risk status (4.14)', () => {
     const actual = { ...ACTUAL, materialCents: b(568000) };
     const result = assessRisk(base({ actual, plan: { ...BUDGET, materialCents: b(1300000) }, window: null }, { actual, plan: { ...BUDGET, materialCents: b(1300000) } }));
     const w4 = result.reasons.find((reason) => reason.rule === 'W4');
-    expect(riskSentence(w4 as never)).toBe('Materials cost $1.42 a unit. The plan was $1.30.');
+    expect(riskSentence(w4 as never)).toBe('Materials cost $1.42 a unit. The plan for materials was $1.30.');
     expect(riskSentence(w4 as never, { seesMoney: false, unitLabel: 'kit' })).toBe('Materials cost more for each kit than the plan.');
     expect(w4?.impactCents).toBe(b(-120000)); // 12 cents x 10,000 planned units
     // 5% over exactly does not fire

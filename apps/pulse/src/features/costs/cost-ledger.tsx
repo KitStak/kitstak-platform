@@ -151,7 +151,7 @@ export function CostLedger({ scope, jobId, clientId, from, to, today, title, cla
         title="No company costs yet"
         why="Company costs are the bills that belong to no single job: rent, utilities, equipment, salaried staff, insurance. Pulse adds them up as your real overhead and checks them against the overhead per hour in your labor rates, so you know if your rates really cover the building."
         points={['One row per bill is enough', 'They count in company profit, never in a job', 'A vendor credit goes in with a minus sign']}
-        actions={canEdit ? <Button onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />}>Add company costs</Button> : null}
+        actions={canEdit ? <Button variant="secondary" onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />}>Add company costs</Button> : null}
         footnote={canEdit ? undefined : 'Ask a manager to add company costs.'}
         testId="cost-empty"
       />
@@ -165,7 +165,7 @@ export function CostLedger({ scope, jobId, clientId, from, to, today, title, cla
             ? 'A client cost is something you pay to serve this client that belongs to no single job, like storage or a shared pallet run. It counts in the profit of the client, not of a job.'
             : 'Other costs are what a job costs besides labor and material: freight, pallets, packaging, outside help. Leave them out and the job looks better than it is.'
         }
-        actions={canEdit ? <Button onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />}>Add costs</Button> : null}
+        actions={canEdit ? <Button variant="secondary" onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />}>Add costs</Button> : null}
         footnote={canEdit ? undefined : 'Ask a manager to add costs.'}
         testId="cost-empty"
       />
@@ -200,7 +200,7 @@ export function CostLedger({ scope, jobId, clientId, from, to, today, title, cla
       }
       action={
         canEdit && rows.length > 0 ? (
-          <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="cost-add">
+          <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="cost-add">
             Add costs
           </Button>
         ) : null

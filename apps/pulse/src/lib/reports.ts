@@ -24,12 +24,12 @@ export const REPORT_GROUP_LABELS: Readonly<Record<ReportGroup, string>> = {
 };
 
 export const REPORTS: readonly ReportInfo[] = [
-  { slug: 'job-profit', name: 'Job profit', description: 'Revenue, cost, profit and margin for every job.', group: 'profit', needsMoney: true },
+  { slug: 'job-profit', name: 'Profit by job', description: 'Revenue, cost, profit and margin for every job.', group: 'profit', needsMoney: true },
   { slug: 'profit-by-client', name: 'Profit by client', description: 'Which clients make you money and which ones cost you.', group: 'profit', needsMoney: true },
   { slug: 'profit-by-job-type', name: 'Profit by job type', description: 'Which kinds of work pay best.', group: 'profit', needsMoney: true },
-  { slug: 'profit-by-service', name: 'Profit by service', description: 'Revenue, cost and margin for each extra service.', group: 'profit', needsMoney: true },
+  { slug: 'profit-by-service', name: 'Extra services', description: 'Revenue, cost and margin for each one.', group: 'profit', needsMoney: true },
   { slug: 'profit-by-site', name: 'Profit by site', description: 'Your sites side by side: margin, pace and time not on a job.', group: 'profit', needsMoney: true },
-  { slug: 'monthly-profit-and-loss', name: 'Monthly profit and loss', description: 'Each month from job profit down to company profit.', group: 'profit', needsMoney: true },
+  { slug: 'monthly-profit-and-loss', name: 'Monthly profit and loss', description: 'Each month from profit down to company profit.', group: 'profit', needsMoney: true },
   { slug: 'cost-to-serve', name: 'Cost to serve', description: 'What it really costs to serve each client, per unit and per job.', group: 'profit', needsMoney: true },
   { slug: 'plan-vs-actual', name: 'Plan vs actual', description: 'What you planned next to what happened, line by line.', group: 'plan', needsMoney: true },
   { slug: 'quote-vs-actual', name: 'Quote vs actual', description: 'How each job is doing against the price you quoted.', group: 'plan', needsMoney: true },

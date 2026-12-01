@@ -14,7 +14,7 @@ export interface BreadcrumbsProps {
   readonly className?: string;
 }
 
-/** Compact trail; the last item is the current page (aria-current). */
+/** Compact trail. A last item with no link is the current page (aria-current); with a link it is the parent. */
 export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
   return (
     <nav aria-label="Breadcrumb" className={cn('min-w-0', className)}>
@@ -29,7 +29,7 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
           );
           return (
             <li key={`${item.label}-${index}`} className={cn('flex min-w-0 items-center gap-1', last && 'shrink')}>
-              {item.href && !last ? (
+              {item.href ? (
                 <Link
                   href={item.href}
                   className="inline-flex min-w-0 items-center gap-1 rounded-xs px-1 py-0.5 transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus [&_svg]:size-3.5"

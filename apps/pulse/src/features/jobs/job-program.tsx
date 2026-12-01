@@ -542,7 +542,7 @@ export function LinkProgramDialog({ job, open, onOpenChange }: { readonly job: J
                             ) : null}
                           </span>
                           <span className="mt-0.5 block text-xs text-fg-secondary">
-                            {item.linkedHere ? 'Already bills to this job' : item.refusal && blocked ? item.refusal : `${item.customerName ?? 'No customer'} · counts ${item.unitPlural}`}
+                            {item.linkedHere ? 'Already bills to this job' : item.refusal && blocked ? item.refusal : `${item.customerName ?? 'No client'} · counts ${item.unitPlural}`}
                           </span>
                         </span>
                       </button>

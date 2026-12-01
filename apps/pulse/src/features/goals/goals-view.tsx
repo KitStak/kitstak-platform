@@ -131,13 +131,14 @@ export function GoalsView({ initial }: { readonly initial: GoalsBoardDTO }) {
           <ButtonLink href={routes.wall()} variant="ghost" icon={<Tv aria-hidden />} testId="goals-wall">
             Wall display
           </ButtonLink>
-          {board.canManage ? (
+          {/* With no goals, the empty state below has these two. */}
+          {board.canManage && board.rows.length > 0 ? (
             <>
               <ButtonLink href={routes.newImport('goals')} variant="secondary" icon={<FileSpreadsheet aria-hidden />}>
                 Import goals
               </ButtonLink>
               <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDraft(EMPTY_DRAFT)} data-testid="goal-add">
-                Add a goal
+                New goal
               </Button>
             </>
           ) : null}
@@ -157,7 +158,7 @@ export function GoalsView({ initial }: { readonly initial: GoalsBoardDTO }) {
               board.canManage ? (
                 <>
                   <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDraft(EMPTY_DRAFT)} data-testid="goal-add-empty">
-                    Add your first goal
+                    New goal
                   </Button>
                   <ButtonLink href={routes.newImport('goals')} variant="secondary" icon={<FileSpreadsheet aria-hidden />}>
                     Import from a spreadsheet
@@ -422,7 +423,7 @@ function GoalDialog({
   return (
     <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
       <DialogContent size="md" data-testid="goal-dialog">
-        <DialogHeader title={editing ? 'Change this goal' : 'Add a goal'} description="A goal is one sentence: what to measure, the number to hit, and who it is for." />
+        <DialogHeader title={editing ? 'Change this goal' : 'New goal'} description="A goal is one sentence: what to measure, the number to hit, and who it is for." />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -492,7 +493,7 @@ function GoalDialog({
               Cancel
             </Button>
             <Button type="submit" loading={saving} data-testid="goal-save">
-              {editing ? 'Save the goal' : 'Add the goal'}
+              {editing ? 'Save the goal' : 'Create goal'}
             </Button>
           </DialogFooter>
         </form>

@@ -57,7 +57,7 @@ function TrackBody({ program, clients, onClose }: { readonly program: ProgramNot
         </div>
         {program.matchedClient ? (
           <p className="text-sm text-fg-secondary">
-            The job goes on <span className="font-medium text-fg">{program.matchedClient.name}</span>, the client that matches this program’s customer.
+            The job goes on <span className="font-medium text-fg">{program.matchedClient.name}</span>, the client that matches this program.
           </p>
         ) : (
           <div className="flex flex-col gap-1.5">

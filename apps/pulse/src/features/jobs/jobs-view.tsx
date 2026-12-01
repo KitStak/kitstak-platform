@@ -23,6 +23,7 @@ import {
   MoreHorizontal,
   Package,
   PackagePlus,
+  Plus,
   Repeat,
   SearchX,
   Trash2,
@@ -82,6 +83,7 @@ import { formatMoney, formatPercentBp } from '@/lib/format';
 import { useJobs, usePeople, useProfit } from '@/lib/hooks/use-data';
 import { centsToNumber, sumCents } from '@/lib/money';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
+import { visibleChips } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import type { ClientDTO, JobListItemDTO, JobTypeDTO, SiteDTO } from '@/lib/types';
 import { shortDate } from '@/lib/profit/calendar';
@@ -134,6 +136,9 @@ const EMPTY: Readonly<
     why: 'Planned jobs are quoted or booked but not started. Add one early to see the margin you expect before any work begins.',
   },
 };
+
+/** The status chips, worst first. */
+const STATUS_CHIPS: readonly PulseStatus[] = ['losing', 'at_risk', 'no_data', 'heads_up', 'on_track'];
 
 const STORAGE_KEY = 'pulse.jobs.view.v1';
 
@@ -218,6 +223,7 @@ export function JobsView({
   const [view, setView] = useState<JobsViewConfig>({ ...DEFAULT_VIEW, risk: initialRisk, q: initialQuery });
   const [search, setSearch] = useState(initialQuery);
   const [showArchived, setShowArchived] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [statusOverride, setStatusOverride] = useState<ReadonlyMap<string, JobStatusValue>>(new Map());
@@ -342,6 +348,11 @@ export function JobsView({
     for (const job of beforeRisk) if (job.stats.riskStatus) counts[job.stats.riskStatus] += 1;
     return counts;
   }, [beforeRisk]);
+
+  const chips = visibleChips(
+    STATUS_CHIPS.map((id) => ({ id, count: riskCounts[id] })),
+    view.risk,
+  );
 
   const filtered = useMemo(
     () =>
@@ -471,9 +482,6 @@ export function JobsView({
   if (all.length === 0 && !showArchived) {
     return (
       <div className="flex flex-col gap-4">
-        {canManage && (tab === 'open' || tab === 'all') ? (
-          <QuickAddJob clients={clients} onAdded={() => void actions.refresh()} />
-        ) : null}
         <Panel>
           <Teach
             testId="jobs-empty"
@@ -485,7 +493,7 @@ export function JobsView({
               canManage ? (
                 <>
                   <ButtonLink href={routes.newJob()} icon={<PackagePlus aria-hidden />}>
-                    Add a job
+                    New job
                   </ButtonLink>
                   <ButtonLink
                     href={routes.newImport('jobs')}
@@ -515,50 +523,54 @@ export function JobsView({
 
   return (
     <div className="flex flex-col gap-3" data-testid="jobs-view">
-      <JobsViewsBar
-        tab={tab}
-        current={view}
-        activeId={activeViewId}
-        onApply={applyView}
-        canShare={canManage}
-        clients={clients}
-        initialViewId={initialViewId}
-      />
-
-      <div role="group" aria-label="Filter by status" className="flex flex-wrap items-center gap-2">
-        {(['losing', 'at_risk', 'no_data', 'heads_up', 'on_track'] as const).map((status) => {
-          const on = view.risk.includes(status);
-          return (
-            <button
-              key={status}
-              type="button"
-              aria-pressed={on}
-              data-testid={`risk-chip-${status}`}
-              onClick={() => toggleRisk(status)}
-              aria-label={`${PULSE_STATUS_LABELS[status]}, ${riskCounts[status] === 1 ? '1 job' : `${riskCounts[status]} jobs`}`}
-              className={cn(
-                // A plain toggle: the status Pill and a neutral Count. Selected is a neutral surface
-                // and aria-pressed, never a border or crimson (docs/design/UI-CLEANUP.md).
-                'inline-flex h-8 items-center gap-1.5 rounded-full px-1.5 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                on ? 'bg-selected hover:bg-selected-hover' : 'bg-transparent hover:bg-hover',
-              )}
-            >
-              <MarginPill status={status} />
-              {riskCounts[status] > 0 ? <Count value={riskCounts[status]} /> : <span className="px-1 text-xs text-fg-muted tabular-nums">0</span>}
-            </button>
-          );
-        })}
-        {anyFilter ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            leadingIcon={<X aria-hidden />}
-            onClick={clearFilters}
-            data-testid="jobs-clear-filters"
-          >
-            Clear filters
-          </Button>
+      {/* Status chips and saved views share one row. A status with no jobs has no chip. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {chips.length > 0 || anyFilter ? (
+          <div role="group" aria-label="Filter by status" className="flex flex-wrap items-center gap-2">
+            {chips.map(({ id: status, count }) => {
+              const on = view.risk.includes(status);
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={on}
+                  data-testid={`risk-chip-${status}`}
+                  onClick={() => toggleRisk(status)}
+                  aria-label={`${PULSE_STATUS_LABELS[status]}, ${count === 1 ? '1 job' : `${count} jobs`}`}
+                  className={cn(
+                    // A plain toggle: the status Pill and a neutral Count. Selected is a neutral surface
+                    // and aria-pressed, never a border or crimson (docs/design/UI-CLEANUP.md).
+                    'inline-flex h-8 items-center gap-1.5 rounded-full px-1.5 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                    on ? 'bg-selected hover:bg-selected-hover' : 'bg-transparent hover:bg-hover',
+                  )}
+                >
+                  <MarginPill status={status} />
+                  {count > 0 ? <Count value={count} /> : <span className="px-1 text-xs text-fg-muted tabular-nums">0</span>}
+                </button>
+              );
+            })}
+            {anyFilter && sorted.length > 0 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                leadingIcon={<X aria-hidden />}
+                onClick={clearFilters}
+                data-testid="jobs-clear-filters"
+              >
+                Clear filters
+              </Button>
+            ) : null}
+          </div>
         ) : null}
+        <JobsViewsBar
+          tab={tab}
+          current={view}
+          activeId={activeViewId}
+          onApply={applyView}
+          canShare={canManage}
+          clients={clients}
+          initialViewId={initialViewId}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -801,6 +813,17 @@ export function JobsView({
         ) : null}
 
         <div className="ml-auto flex items-center gap-2">
+          {canManage && tab === 'open' ? (
+            <Button
+              variant="secondary"
+              leadingIcon={<Plus aria-hidden />}
+              aria-expanded={quickOpen}
+              onClick={() => setQuickOpen((open) => !open)}
+              data-testid="jobs-quick-toggle"
+            >
+              Quick add
+            </Button>
+          ) : null}
           <ToggleGroup
             label="Layout"
             value={view.layout}
@@ -825,7 +848,7 @@ export function JobsView({
         </div>
       </div>
 
-      {canManage && tab === 'open' ? (
+      {canManage && tab === 'open' && quickOpen ? (
         <QuickAddJob clients={clients} onAdded={() => void actions.refresh()} />
       ) : null}
 

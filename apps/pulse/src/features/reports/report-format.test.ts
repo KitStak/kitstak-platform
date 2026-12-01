@@ -4,6 +4,13 @@ import { compareRange, nextScheduleRun, rangeLabel, resolveRange, resolveSchedul
 import type { ReportDTO } from '@/lib/types';
 import { escapeHtml, reportCellCsv, reportCellText, reportToCsv, reportToHtml } from './report-format';
 
+describe('CSV headers', () => {
+  it('keep the words of the file when the screen word changed', () => {
+    const csv = reportToCsv({ columns: [{ key: 'profit', label: 'Profit', csvLabel: 'Profit on jobs', kind: 'money' }, { key: 'margin', label: 'Job margin', kind: 'percent' }], rows: [], total: null });
+    expect(csv.replace(/^\uFEFF/, '').split(/\r?\n/)[0]).toBe('Profit on jobs,Job margin (%)');
+  });
+});
+
 const report: ReportDTO = {
   slug: 'job-profit',
   name: 'Job profit',

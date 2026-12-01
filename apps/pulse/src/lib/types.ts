@@ -1425,6 +1425,8 @@ export type ReportCell = string | number | null;
 export interface ReportColumnDTO {
   readonly key: string;
   readonly label: string;
+  /** The header in the CSV file when the screen word changed: a saved file keeps its headers. */
+  readonly csvLabel?: string;
   readonly kind: ReportCellKind;
   /** Holds money or a margin: blanked when the reader, or a scheduled build, may not see money. */
   readonly money?: boolean;

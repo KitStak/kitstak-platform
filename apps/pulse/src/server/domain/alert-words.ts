@@ -54,20 +54,20 @@ export function renderAlertWords(kind: string, params: Params, seesMoney: boolea
   if (kind in TITLES && job) {
     let body = reasonSentence(params, seesMoney);
     if (kind === 'unbilled_above') body = seesMoney ? `${money(number(params, 'notBilledCents'))} of finished work is not on an invoice yet.` : 'Finished work on this job is not on an invoice yet.';
-    if (kind === 'margin_below') body = seesMoney ? `Margin is heading for ${percent(number(params, 'marginBp'))}. Your alert is set at ${percent(number(params, 'thresholdBp'))}.` : 'This job is under the level set in your alert rule.';
+    if (kind === 'margin_below') body = seesMoney ? `Margin is heading for ${percent(number(params, 'marginBp'))}. Alert below ${percent(number(params, 'thresholdBp'))}${typeof params.targetBp === 'number' ? `, target ${percent(params.targetBp)}` : ''}.` : 'This job is under the level set in your alert rule.';
     return { title: `${job} ${TITLES[kind]}`, body: body || 'Open the job to see why.', nextStep: step ?? (kind === 'unbilled_above' ? 'Send the invoice' : null) };
   }
   switch (kind) {
     case 'client_margin_below':
       return {
         title: `${text(params, 'clientName') || 'A client'} is under your margin level`,
-        body: seesMoney ? `Margin over the last 30 days is ${percent(number(params, 'marginBp'))}. Your alert is set at ${percent(number(params, 'thresholdBp'))}.` : 'This client is under the level set in your alert rule.',
+        body: seesMoney ? `Margin over the last 30 days is ${percent(number(params, 'marginBp'))}. Alert below ${percent(number(params, 'thresholdBp'))}.` : 'This client is under the level set in your alert rule.',
         nextStep: 'Review the price with the client',
       };
     case 'vas_margin_below':
       return {
         title: `${text(params, 'serviceName') || 'A service'} is under your margin level`,
-        body: seesMoney ? `Margin over the last 30 days is ${percent(number(params, 'marginBp'))}. Your alert is set at ${percent(number(params, 'thresholdBp'))}.` : 'This service is under the level set in your alert rule.',
+        body: seesMoney ? `Margin over the last 30 days is ${percent(number(params, 'marginBp'))}. Alert below ${percent(number(params, 'thresholdBp'))}.` : 'This service is under the level set in your alert rule.',
         nextStep: 'Review the service price',
       };
     case 'missing_time_above':

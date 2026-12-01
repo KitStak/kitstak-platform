@@ -1,13 +1,13 @@
 'use client';
 /**
- * Home: the two line answer, the headline numbers for a chosen period against the period before,
- * the jobs that need you, the trend, the best and worst clients and job types, today's entries
+ * Home: the two line answer, at most three headline numbers that are not in the answer (against the
+ * period before), the jobs that need you, the trend, the best and worst clients and job types, today's entries
  * and open alerts. People who may not see money get pace, units and hours instead: the server
- * sends their money fields blank, and this view swaps the money tiles for floor tiles.
+ * sends their money fields blank, and this view swaps the money answer and tiles for floor ones.
  */
 import Link from 'next/link';
-import { useCallback, useMemo } from 'react';
-import { CircleCheck, ClipboardPen, PackagePlus, Rocket } from 'lucide-react';
+import { useCallback, useMemo, type ReactNode } from 'react';
+import { CircleCheck, PackagePlus, Rocket } from 'lucide-react';
 import { ActionList, ActionRow, DashboardFrame, DashSection, EmptyNote, Meter, StatRow, StatTile, type StatTileProps } from '@kitstak/ui/dashboard';
 import { BarChart, ComboChart } from '@/components/charts/cartesian';
 import { DonutChart, ProgressRing } from '@/components/charts/radial';
@@ -22,7 +22,9 @@ import { formatHours, formatMoney, formatMoneyWhole, formatNumber, formatPace, f
 import { useAlerts, useJobsNeedingAttention, useProfit, useSummary } from '@/lib/hooks/use-data';
 import { CONFIDENCE_LABELS } from '@/lib/profit/types';
 import { companyMarginBp, companySentence, companyWords } from './company-margin';
+import { homeAttention, homeEmptyJobs } from './home-model';
 import { HomeProgramsCard } from './home-programs-card';
+import { hasRanking, hasTrend, worthACard } from '@/lib/noise';
 import { suggestBucket } from '@/lib/profit/trends';
 import { compareRange, rangeLabel, type RangePreset } from '@/lib/reports';
 import { routes, type ProfitView } from '@/lib/routes';
@@ -46,6 +48,18 @@ const PERIOD_WORDS: Readonly<Record<RangePreset, string>> = {
   this_year: 'this year',
   custom: 'in this period',
 };
+
+/** A figure or a count inside the answer: it goes to the list or the page it counts. */
+const ANSWER_LINK = 'rounded-sm font-semibold underline decoration-border-strong underline-offset-4 hover:decoration-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+const INLINE_EXPLAIN = 'size-5 align-middle';
+
+function AnswerFigure({ href, bad = false, children }: { readonly href: string; readonly bad?: boolean; readonly children: ReactNode }) {
+  return (
+    <Link href={href} className={cn(ANSWER_LINK, 'tabular-nums', bad ? 'text-danger-text' : 'text-fg')}>
+      {children}
+    </Link>
+  );
+}
 
 const num = (value: string | null | undefined): number | null => (value === null || value === undefined || value === '' ? null : Number(value));
 
@@ -115,8 +129,8 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
   const dates = points.map((row) => row.key);
   const spark = (pick: (row: ProfitRowDTO) => number | null) => (points.length > 1 ? { values: points.map(pick) } : undefined);
   const data = summary.data;
-  const needYou = data ? data.losing + data.atRisk : 0;
-  const words = period.preset === 'custom' ? `from ${rangeLabel(period)}` : PERIOD_WORDS[period.preset];
+  // The days themselves are said once, next to the period picker.
+  const words = PERIOD_WORDS[period.preset];
   // Said once, under the answer, instead of "vs before" on every tile.
   const vs = `vs ${rangeLabel(prior)}`;
   const firstRun = data !== undefined && data.openJobs === 0 && total !== null && Number(total.unitsGood) === 0 && (total.revenueCents ?? 0) === 0 && period.preset === 'this_month';
@@ -136,7 +150,7 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
               <>
                 {can('job:manage') ? (
                   <ButtonLink href={routes.newJob()} icon={<PackagePlus aria-hidden />}>
-                    Add your first job
+                    New job
                   </ButtonLink>
                 ) : null}
                 <ButtonLink href={routes.welcome()} variant="secondary" icon={<Rocket aria-hidden />}>
@@ -172,12 +186,37 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
         { count: fix.serviceNoPrice, one: 'extra service entry has no price', many: 'extra service entries have no price', href: routes.servicesNoPrice(), action: fix.serviceNoPrice === 1 ? 'Price the entry' : 'Price the entries' },
       ].filter((item) => item.count > 0 && (seesMoney || item.one.includes('hours')))
     : [];
+  const needs = data ? homeAttention({ ...data, fixes: fixes.length, missingHours: num(bridge?.missingHours) ?? 0, notBilledCents: seesMoney ? data.notBilledYetCents : null }) : null;
   const loadingTiles = !total;
+  // Zero stays when it is bad news: cost with no revenue, or hours with no units. Only "nothing yet" goes.
+  const showRevenue = worthACard(total?.revenueCents) || worthACard(total?.costCents);
+  const showLaborPct = total !== null && total.laborPctBp !== null;
+  const showPace = total !== null && total.uph !== null;
+  // "Changes compare with" is only said when a tile shows a change.
+  const showsChange = seesMoney && previous !== null && (showRevenue || showLaborPct || showPace);
   // Jobs are not the company: after time not on a job and overhead, the company keeps less.
   const companyMargin = total && bridge ? companyMarginBp(bridge.companyProfitCents, total.revenueCents) : null;
+  const companySame = Boolean(bridge && total && bridge.companyProfitCents === total.profitCents);
   const clientRows = ranking(byClient.data?.rows ?? [], (row) => (seesMoney ? row.profitCents : num(row.unitsGood)));
   const typeRows = ranking(byType.data?.rows ?? [], (row) => (seesMoney ? row.profitCents : num(row.unitsGood)));
   const cost = total && seesMoney ? [{ id: 'labor', label: 'Labor', value: total.laborCents ?? 0 }, { id: 'material', label: 'Material', value: total.materialCents ?? 0 }, { id: 'other', label: 'Other costs', value: total.otherCents ?? 0 }, { id: 'shared', label: 'Time not on a job', value: total.sharedCents ?? 0 }].filter((slice) => slice.value > 0) : [];
+
+  const emptyJobs = homeEmptyJobs({ headsUp: data?.headsUp ?? 0, openAlerts: data?.openAlerts ?? 0 });
+  // Rule 4 of UI-NOISE.md: no chart of one point, no split of one slice, no ranking of one row.
+  const showTrend = trend.isError || !trend.data || hasTrend(points.map((row) => (seesMoney ? row.revenueCents || row.costCents : num(row.unitsGood)) || null));
+  const hoursSplit = bridge
+    ? [{ id: 'on', label: 'On jobs', value: Number(bridge.directHours) }, { id: 'off', label: 'Not on a job', value: Number(bridge.indirectHours) }, { id: 'missing', label: 'Paid, not logged', value: Number(bridge.missingHours) }].filter((slice) => slice.value > 0)
+    : [];
+  const showSplit = seesMoney ? !total || hasRanking(cost) : !bridge || hasRanking(hoursSplit);
+  const showNotBilled = seesMoney && (!data || worthACard(data.notBilledYetCents));
+  const showMissing = !bridge || worthACard(bridge.missingHours);
+  const showFixes = !fix || fixes.length > 0;
+  const rankings = (
+    [
+      { id: 'client', title: seesMoney ? 'Profit by client' : 'Units by client', query: byClient, rows: clientRows, link: routes.profit({ by: 'client' }), all: 'All clients' },
+      { id: 'type', title: seesMoney ? 'Profit by job type' : 'Units by job type', query: byType, rows: typeRows, link: routes.profit({ by: 'type' }), all: 'All job types' },
+    ] as const
+  ).filter((panel) => panel.query.isError || !panel.query.data || hasRanking(panel.rows));
 
   const jobHrefs = new Set((attention.data ?? []).map((job) => routes.job(job.number)));
   // One list of jobs that need you: an alert about one of those jobs is not shown twice.
@@ -190,91 +229,104 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
       <section className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-panel p-4 shadow-xs sm:p-5" data-testid="home-answer">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 basis-[420px] text-lg leading-snug text-fg-secondary">
-            {!total || !data ? (
+            {!total || !data || !needs ? (
               <span role="status" aria-busy="true" className="flex flex-col gap-2">
                 <span className="sr-only">Loading your numbers</span>
                 <span aria-hidden className="ks-skeleton block h-5 w-4/5 rounded-full" />
                 <span aria-hidden className="ks-skeleton block h-5 w-3/5 rounded-full" />
               </span>
-            ) : seesMoney ? (
+            ) : (
               <>
-                <p>
-                  Your jobs made <strong className={cn('font-semibold tabular-nums', (total.profitCents ?? 0) < 0 ? 'text-danger-text' : 'text-fg')}>{formatMoneyWhole(total.profitCents)}</strong> {words}
-                  {total.marginBp !== null ? (
-                    <>
-                      {' '}
-                      at a <strong className="font-semibold text-fg tabular-nums">{formatPercentBp(total.marginBp)}</strong> margin
-                    </>
-                  ) : null}
-                  .
-                </p>
-                {bridge && bridge.companyProfitCents !== null ? (
-                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5">
-                    <span>
-                      {companySentence(bridge).lead} <strong className={cn('font-semibold tabular-nums', bridge.companyProfitCents < 0 ? 'text-danger-text' : 'text-fg')}>{formatMoneyWhole(bridge.companyProfitCents)}</strong>.
-                      {companySentence(bridge).reason ? <span data-testid="home-company-reason"> {companySentence(bridge).reason}</span> : null}
-                    </span>
-                    <ExplainNumber metric="company_profit" scope={scope} label="How we got company profit" align="start" />
+                {seesMoney ? (
+                  <>
+                    <p>
+                      Your jobs made <AnswerFigure href={profitFor('job', period)} bad={(total.profitCents ?? 0) < 0}>{formatMoneyWhole(total.profitCents)}</AnswerFigure>
+                      <ExplainNumber metric="profit" scope={scope} label="How we got profit" align="start" className={INLINE_EXPLAIN} /> {words}
+                      {total.marginBp !== null ? (
+                        <>
+                          {' '}
+                          at a <AnswerFigure href={profitFor('job', period)}>{formatPercentBp(total.marginBp)}</AnswerFigure>
+                          <ExplainNumber metric="margin" scope={scope} label="How we got job margin" align="start" className={INLINE_EXPLAIN} /> job margin
+                        </>
+                      ) : null}
+                      .
+                    </p>
+                    {bridge && bridge.companyProfitCents !== null ? (
+                      <p className="mt-1">
+                        {companySentence(bridge).lead}{' '}
+                        {companySame ? <AnswerFigure href={profitFor('month', period)}>the same</AnswerFigure> : <AnswerFigure href={profitFor('month', period)} bad={bridge.companyProfitCents < 0}>{formatMoneyWhole(bridge.companyProfitCents)}</AnswerFigure>}
+                        <ExplainNumber metric="company_profit" scope={scope} label="How we got company profit" align="start" className={INLINE_EXPLAIN} />
+                        {companyMargin !== null && companyMargin !== total.marginBp ? (
+                          <span data-testid="home-company-margin">
+                            {' '}
+                            at a <AnswerFigure href={profitFor('month', period)}>{formatPercentBp(companyMargin)}</AnswerFigure> company margin
+                          </span>
+                        ) : null}
+                        .{!companySame && companySentence(bridge).reason ? <span data-testid="home-company-reason"> {companySentence(bridge).reason}</span> : null}
+                      </p>
+                    ) : null}
+                    {bridge && bridge.companyProfitCents !== null && companyWords(bridge).note ? (
+                      <p className="mt-1 text-sm text-fg-muted" data-testid="home-company-cost-note">
+                        {companyWords(bridge).note}
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p>
+                    Your crews finished <AnswerFigure href={routes.logEntries({ from: period.from, to: period.to })}>{formatNumber(total.unitsGood, { maxDigits: 0 })}</AnswerFigure>
+                    <ExplainNumber metric="units" scope={scope} label="How we got units" align="start" className={INLINE_EXPLAIN} /> units {words} in <AnswerFigure href={routes.labor('time', period)}>{formatHours(total.hours, { maxDigits: 0 })}</AnswerFigure>
+                    <ExplainNumber metric="hours" scope={scope} label="How we got labor hours" align="start" className={INLINE_EXPLAIN} /> labor hours
+                    {total.uph !== null ? (
+                      <>
+                        , at <AnswerFigure href={routes.labor('time', period)}>{formatPace(total.uph)}</AnswerFigure>
+                        <ExplainNumber metric="uph" scope={scope} label="How we got units per person per hour" align="start" className={INLINE_EXPLAIN} /> units per person per hour
+                      </>
+                    ) : null}
+                    .
                   </p>
-                ) : null}
-                {bridge && bridge.companyProfitCents !== null && companyWords(bridge).note ? (
-                  <p className="mt-1 text-sm text-fg-muted" data-testid="home-company-cost-note">
-                    {companyWords(bridge).note}
+                )}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {needs.jobs ? (
+                    <Link href={routes.jobs({ tab: 'open', risk: 'losing,at_risk,no_data' })} className={cn(ANSWER_LINK, 'text-fg')} data-testid="home-need-you">
+                      {needs.jobs}
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-base">
+                      {needs.allClear ? <CircleCheck aria-hidden className="size-4 text-success" /> : null}
+                      {needs.calm}
+                    </span>
+                  )}
+                  {needs.alerts ? (
+                    <Link href={routes.alerts()} className={cn(ANSWER_LINK, 'text-fg')} data-testid="home-open-alerts">
+                      {needs.alerts}
+                    </Link>
+                  ) : null}
+                </p>
+                {showsChange ? (
+                  <p className="mt-2 text-sm text-fg-muted" data-testid="home-compare">
+                    Changes compare with {rangeLabel(prior)}.
                   </p>
                 ) : null}
               </>
-            ) : (
-              <p>
-                Your crews finished <strong className="font-semibold text-fg tabular-nums">{formatNumber(total.unitsGood, { maxDigits: 0 })}</strong> units {words} in <strong className="font-semibold text-fg tabular-nums">{formatHours(total.hours, { maxDigits: 0 })}</strong> labor hours
-                {total.uph !== null ? (
-                  <>
-                    , at <strong className="font-semibold text-fg tabular-nums">{formatPace(total.uph)}</strong> units per person per hour
-                  </>
-                ) : null}
-                .
-              </p>
             )}
-            {data ? (
-              <p className="mt-1">
-                {needYou > 0 ? (
-                  <Link href={routes.jobs({ tab: 'open', risk: 'losing,at_risk' })} className="rounded-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-testid="home-need-you">
-                    {needYou} {needYou === 1 ? 'job needs' : 'jobs need'} you.
-                  </Link>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-base">
-                    <CircleCheck aria-hidden className="size-4 text-success" />
-                    No job needs you right now.
-                  </span>
-                )}
-              </p>
-            ) : null}
-            {data ? (
-              <p className="mt-2 text-sm text-fg-muted" data-testid="home-compare">
-                The changes below compare with {rangeLabel(prior)}.
-              </p>
-            ) : null}
           </div>
         </div>
       </section>
 
-      {/* Headline numbers against the period before */}
+      {/* Up to three headline numbers that are not in the answer, against the period before */}
       {seesMoney ? (
-        <StatRow label="Headline numbers" data-testid="home-tiles">
-          <HomeTile label="Revenue" href={profitFor(bucket, period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatMoneyWhole(total.revenueCents) : null)} delta={total ? moneyDelta(total.revenueCents, previous?.revenueCents, 'up', vs) : undefined} sparkline={spark((row) => row.revenueCents)} explain={<ExplainNumber metric="revenue" scope={scope} />} />
-          <HomeTile label="Cost" href={profitFor(bucket, period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatMoneyWhole(total.costCents) : null)} delta={total ? moneyDelta(total.costCents, previous?.costCents, 'down', vs) : undefined} sparkline={spark((row) => row.costCents)} explain={<ExplainNumber metric="cost" scope={scope} />} />
-          <HomeTile label="Profit on jobs" href={profitFor('job', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatMoneyWhole(total.profitCents) : null)} delta={total ? moneyDelta(total.profitCents, previous?.profitCents, 'up', vs) : undefined} sparkline={spark((row) => row.profitCents)} explain={<ExplainNumber metric="profit" scope={scope} />} />
-          <HomeTile label="Job margin" href={profitFor('job', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatPercentBp(total.marginBp, { empty: 'No revenue yet' }) : null)} delta={total ? pointsDelta(total.marginBp, previous?.marginBp, 'up', vs) : undefined} sparkline={spark((row) => row.marginBp)} explain={<ExplainNumber metric="margin" scope={scope} />} caption={companyMargin !== null ? <span data-testid="home-company-margin">Company margin <span className="font-medium text-fg tabular-nums">{formatPercentBp(companyMargin)}</span></span> : undefined} />
-          <HomeTile label="Labor as % of revenue" href={routes.labor('cost', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatPercentBp(total.laborPctBp, { empty: 'No revenue yet' }) : null)} delta={total ? pointsDelta(total.laborPctBp, previous?.laborPctBp, 'down', vs) : undefined} sparkline={spark((row) => row.laborPctBp)} explain={<ExplainNumber metric="labor_pct" scope={scope} />} />
-          <HomeTile label="Units per person per hour" href={routes.labor('time', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatPace(total.uph, { empty: 'No hours yet' }) : null)} delta={total ? numberDelta(num(total.uph), previous ? num(previous.uph) : undefined, 'up', vs, 1) : undefined} sparkline={spark((row) => num(row.uph))} explain={<ExplainNumber metric="uph" scope={scope} />} />
-        </StatRow>
-      ) : (
+        loadingTiles || showRevenue || showLaborPct || showPace ? (
+          <StatRow label="Headline numbers" data-testid="home-tiles">
+            {loadingTiles || showRevenue ? <HomeTile label="Revenue" href={profitFor(bucket, period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatMoneyWhole(total.revenueCents) : null)} delta={total ? moneyDelta(total.revenueCents, previous?.revenueCents, 'up', vs) : undefined} sparkline={spark((row) => row.revenueCents)} explain={<ExplainNumber metric="revenue" scope={scope} />} /> : null}
+            {loadingTiles || showLaborPct ? <HomeTile label="Labor as % of revenue" href={routes.labor('cost', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatPercentBp(total.laborPctBp, { empty: 'No revenue yet' }) : null)} delta={total ? pointsDelta(total.laborPctBp, previous?.laborPctBp, 'down', vs) : undefined} sparkline={spark((row) => row.laborPctBp)} explain={<ExplainNumber metric="labor_pct" scope={scope} />} /> : null}
+            {loadingTiles || showPace ? <HomeTile label="Units per person per hour" href={routes.labor('time', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatPace(total.uph, { empty: 'No hours yet' }) : null)} delta={total ? numberDelta(num(total.uph), previous ? num(previous.uph) : undefined, 'up', vs, 1) : undefined} sparkline={spark((row) => num(row.uph))} explain={<ExplainNumber metric="uph" scope={scope} />} /> : null}
+          </StatRow>
+        ) : null
+      ) : !data || (bridge !== null && bridge.utilizationBp !== null) ? (
         <StatRow label="Headline numbers" data-testid="home-tiles-floor">
-          <HomeTile label="Units finished" href={routes.logEntries({ from: period.from, to: period.to })} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatNumber(total.unitsGood, { maxDigits: 0 }) : null)} delta={total ? numberDelta(num(total.unitsGood), previous ? num(previous.unitsGood) : undefined, 'up', vs) : undefined} sparkline={spark((row) => num(row.unitsGood))} explain={<ExplainNumber metric="units" scope={scope} />} />
-          <HomeTile label="Labor hours" href={routes.labor('time', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatHours(total.hours, { maxDigits: 0 }) : null)} sparkline={spark((row) => num(row.hours))} explain={<ExplainNumber metric="hours" scope={scope} />} />
-          <HomeTile label="Units per person per hour" href={routes.labor('time', period)} loading={loadingTiles} deltaPending={deltaPending} value={statValue(total ? formatPace(total.uph, { empty: 'No hours yet' }) : null)} delta={total ? numberDelta(num(total.uph), previous ? num(previous.uph) : undefined, 'up', vs, 1) : undefined} sparkline={spark((row) => num(row.uph))} explain={<ExplainNumber metric="uph" scope={scope} />} />
-          <HomeTile label="Share of paid time spent on jobs" href={routes.report('paid-time-not-on-any-job')} explain={<ExplainStatic title="Share of paid time spent on jobs" rule="Hours on jobs divided by paid hours. When no paid hours are typed for these days, it is hours on jobs divided by hours on jobs plus time not on a job." rows={bridge ? [{ label: 'Hours on jobs', value: formatHours(bridge.directHours) }, { label: 'Time not on a job', value: formatHours(bridge.indirectHours) }, { label: 'Paid hours', value: formatHours(bridge.paidHours) }, { label: 'Share on jobs', value: formatPercentBp(bridge.utilizationBp, { empty: 'No hours yet' }), kind: 'total' }] : []} />} loading={!data} value={statValue(data ? formatPercentBp(bridge?.utilizationBp ?? null, { empty: 'No hours yet' }) : null)} caption={bridge ? <span>{formatHours(bridge.indirectHours, { maxDigits: 0 })} hours not on a job</span> : undefined} />
+          <HomeTile label="Share of paid time spent on jobs" href={routes.report('paid-time-not-on-any-job')} explain={<ExplainStatic title="Share of paid time spent on jobs" rule="Hours on jobs divided by paid hours. When no paid hours are typed for these days, it is hours on jobs divided by hours on jobs plus time not on a job." rows={bridge ? [{ label: 'Hours on jobs', value: formatHours(bridge.directHours) }, { label: 'Time not on a job', value: formatHours(bridge.indirectHours) }, { label: 'Paid hours', value: formatHours(bridge.paidHours) }, { label: 'Share on jobs', value: formatPercentBp(bridge.utilizationBp, { empty: 'No hours yet' }), kind: 'total' }] : []} />} loading={!data} value={statValue(data ? formatPercentBp(bridge?.utilizationBp ?? null, { empty: 'No hours yet' }) : null)} />
         </StatRow>
-      )}
+      ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         {/* Jobs that need you */}
@@ -293,8 +345,8 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
           ) : attention.data.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-6 py-10 text-center" data-testid="home-attention-empty">
               <CircleCheck aria-hidden className="size-8 text-success" />
-              <p className="text-md font-semibold text-fg">Every open job is on track</p>
-              <p className="max-w-md text-sm text-fg-secondary">Jobs show up here when they are losing money, heading under your target margin or missing data. Nothing is flagged right now.</p>
+              <p className="text-md font-semibold text-fg">{emptyJobs.title}</p>
+              <p className="max-w-md text-sm text-fg-secondary">{emptyJobs.detail}</p>
             </div>
           ) : (
             <ActionList label="Jobs that need you, worst first">
@@ -320,7 +372,7 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
 
         <div className="flex min-w-0 flex-col gap-4">
           {/* Today's entries */}
-          <DashSection title="Today’s entries" action={can('production:log') ? { label: 'Log work', href: routes.log() } : { label: 'Entries', href: routes.logEntries() }} data-testid="home-entries">
+          <DashSection title="Today’s entries" action={{ label: 'All entries', href: routes.logEntries() }} data-testid="home-entries">
             {!progress ? (
               <span role="status" aria-busy="true" className="ks-skeleton block h-16 rounded-md">
                 <span className="sr-only">Loading today’s entries</span>
@@ -328,17 +380,13 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
             ) : (
               <div className="flex flex-col gap-4">
                 <div className="flex items-center gap-4">
-                  <ProgressRing value={progress.loggedToday} max={Math.max(progress.activeJobs, 1)} label="Active jobs logged today" size={64} tone={progress.activeJobs > 0 && progress.loggedToday >= progress.activeJobs ? 'good' : 'accent'}>
-                    <span className="text-sm font-semibold tabular-nums">
-                      {progress.loggedToday}/{progress.activeJobs}
-                    </span>
-                  </ProgressRing>
+                  <ProgressRing value={progress.loggedToday} max={Math.max(progress.activeJobs, 1)} label="Active jobs logged today" size={48} hideValue tone={progress.activeJobs > 0 && progress.loggedToday >= progress.activeJobs ? 'good' : 'accent'} />
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-fg" data-testid="home-logged">
                       {progress.activeJobs === 0 ? 'No active jobs today' : `${progress.loggedToday} of ${progress.activeJobs} active ${progress.activeJobs === 1 ? 'job' : 'jobs'} logged today`}
                     </p>
                     <p className="mt-0.5 text-sm text-fg-secondary">
-                      {progress.activeJobs === 0 ? 'Start a job and it shows up on the log.' : progress.loggedToday >= progress.activeJobs ? 'Every active job has an entry for today.' : `${progress.activeJobs - progress.loggedToday} still ${progress.activeJobs - progress.loggedToday === 1 ? 'needs' : 'need'} units and hours. Jobs that did not run today can stay blank.`}
+                      {progress.activeJobs === 0 ? 'Start a job and it shows up on the log.' : progress.loggedToday >= progress.activeJobs ? 'Nothing left to log.' : 'Jobs that did not run today can stay blank.'}
                     </p>
                   </div>
                 </div>
@@ -360,7 +408,6 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
           {/* Open alerts */}
           <DashSection
             title={otherAlerts && otherAlerts.length < (alerts.data?.length ?? 0) ? 'Other alerts' : 'Alerts'}
-            description={data && data.openAlerts > 0 ? `${data.openAlerts} open in all` : undefined}
             action={{ label: 'All alerts', href: routes.alerts() }}
             flush
             data-testid="home-alerts"
@@ -408,9 +455,11 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      {showTrend || showSplit ? (
+      <div className={cn('grid gap-4', showTrend && showSplit && 'xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]')}>
         {/* Trend */}
-        <DashSection title={seesMoney ? 'Margin trend' : 'Units and pace'} description={`${rangeLabel(period)}, by ${bucket}`} action={seesMoney ? { label: 'Open in Profit', href: profitFor(bucket, period) } : { label: 'Open the log', href: routes.logEntries({ from: period.from, to: period.to }) }} data-testid="home-trend">
+        {showTrend ? (
+        <DashSection title={seesMoney ? 'Margin trend' : 'Units and pace'} description={`By ${bucket}`} action={seesMoney ? { label: 'Open in Profit', href: profitFor(bucket, period) } : { label: 'Open the log', href: routes.logEntries({ from: period.from, to: period.to }) }} data-testid="home-trend">
           {trend.isError ? (
             <LoadError what="the trend" onRetry={() => void trend.refetch()} compact />
           ) : seesMoney ? (
@@ -453,27 +502,25 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
             />
           )}
         </DashSection>
+        ) : null}
 
-        {seesMoney ? (
-          <DashSection title="Where the cost went" description={rangeLabel(period)} aside={<ExplainNumber metric="cost" scope={scope} />} action={{ label: 'Labor cost', href: routes.labor('cost', period) }} data-testid="home-cost-split">
+        {!showSplit ? null : seesMoney ? (
+          <DashSection title="Where the cost went" aside={<ExplainNumber metric="cost" scope={scope} />} action={{ label: 'Labor cost', href: routes.labor('cost', period) }} data-testid="home-cost-split">
             <DonutChart title="Cost split" description="Each slice is one kind of cost." loading={!total} slices={cost} format="money" centerLabel="total cost" emptyTitle="No costs in this period yet" emptyHint="Costs show up as work is logged." />
           </DashSection>
         ) : (
-          <DashSection title="Hours on jobs and off" description={rangeLabel(period)} action={{ label: 'Labor time', href: routes.labor('time', period) }} data-testid="home-hours-split">
-            <DonutChart title="Where paid time went" description="Hours on jobs against hours not on a job." loading={!bridge} slices={bridge ? [{ id: 'on', label: 'On jobs', value: Number(bridge.directHours) }, { id: 'off', label: 'Not on a job', value: Number(bridge.indirectHours) }, { id: 'missing', label: 'Paid, not logged', value: Number(bridge.missingHours) }].filter((slice) => slice.value > 0) : []} format="hours" centerLabel="hours" emptyTitle="No hours in this period yet" emptyHint="Hours show up as work is logged." />
+          <DashSection title="Hours on jobs and off" action={{ label: 'Labor time', href: routes.labor('time', period) }} data-testid="home-hours-split">
+            <DonutChart title="Where paid time went" description="Hours on jobs against hours not on a job." loading={!bridge} slices={hoursSplit} format="hours" centerLabel="hours" emptyTitle="No hours in this period yet" emptyHint="Hours show up as work is logged." />
           </DashSection>
         )}
       </div>
+      ) : null}
 
       {/* Best and worst */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {(
-          [
-            { id: 'client', title: seesMoney ? 'Profit by client' : 'Units by client', query: byClient, rows: clientRows, link: routes.profit({ by: 'client' }), all: 'All clients' },
-            { id: 'type', title: seesMoney ? 'Profit by job type' : 'Units by job type', query: byType, rows: typeRows, link: routes.profit({ by: 'type' }), all: 'All job types' },
-          ] as const
-        ).map((panel) => (
-          <DashSection key={panel.id} title={panel.title} description={panel.rows.length < (panel.query.data?.rows.filter((row) => row.key !== 'none').length ?? 0) ? 'The best and the worst' : rangeLabel(period)} action={seesMoney ? { label: panel.all, href: panel.link } : undefined} data-testid={`home-by-${panel.id}`}>
+      {rankings.length > 0 ? (
+      <div className={cn('grid gap-4', rankings.length > 1 && 'lg:grid-cols-2')}>
+        {rankings.map((panel) => (
+          <DashSection key={panel.id} title={panel.title} description={panel.rows.length < (panel.query.data?.rows.filter((row) => row.key !== 'none').length ?? 0) ? 'The best and the worst' : undefined} action={seesMoney ? { label: panel.all, href: panel.link } : undefined} data-testid={`home-by-${panel.id}`}>
             {panel.query.isError ? (
               <LoadError what={panel.title.toLowerCase()} onRetry={() => void panel.query.refetch()} compact />
             ) : (
@@ -496,25 +543,23 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
           </DashSection>
         ))}
       </div>
+      ) : null}
 
       {/* Money waiting and things to fix */}
+      {showNotBilled || showMissing || showFixes ? (
       <div className="grid gap-4 lg:grid-cols-3">
-        {seesMoney ? (
+        {showNotBilled ? (
           <HomeTile label="Not billed yet" href={routes.report('ready-to-bill')} explain={<ExplainNumber metric="not_billed" scope={scope} />} loading={!data} value={statValue(data ? formatMoneyWhole(data.notBilledYetCents) : null, 'Nothing waiting')} caption="Finished work that is not on an invoice" />
         ) : null}
-        <HomeTile label="Paid time not on any job" href={routes.report('paid-time-not-on-any-job')} explain={<ExplainStatic title="Paid time not on any job" rule="For each site and day: paid hours, less hours on jobs, less time not on a job. It is never below zero." rows={bridge ? [{ label: 'Paid hours', value: formatHours(bridge.paidHours) }, { label: 'Hours on jobs', value: formatHours(bridge.directHours), kind: 'minus' }, { label: 'Time not on a job', value: formatHours(bridge.indirectHours), kind: 'minus' }, { label: 'Paid, on no job', value: formatHours(bridge.missingHours), kind: 'total' }] : []} footnote="Worked out day by day, so the lines above may not subtract to the total." />} loading={!bridge} value={statValue(bridge ? formatHours(bridge.missingHours, { style: 'unit', maxDigits: 0 }) : null)} caption={seesMoney && bridge?.missingCostCents ? <span className="tabular-nums">{formatMoney(bridge.missingCostCents, { cents: false })} of pay nobody logged</span> : <span>Hours paid that nobody logged</span>} />
-        <DashSection title="Things to fix" className={cn(!seesMoney && 'lg:col-span-2')} flush data-testid="home-fix">
+        {showMissing ? <HomeTile label="Paid time not on any job" href={routes.report('paid-time-not-on-any-job')} explain={<ExplainStatic title="Paid time not on any job" rule="For each site and day: paid hours, less hours on jobs, less time not on a job. It is never below zero." rows={bridge ? [{ label: 'Paid hours', value: formatHours(bridge.paidHours) }, { label: 'Hours on jobs', value: formatHours(bridge.directHours), kind: 'minus' }, { label: 'Time not on a job', value: formatHours(bridge.indirectHours), kind: 'minus' }, { label: 'Paid, on no job', value: formatHours(bridge.missingHours), kind: 'total' }] : []} footnote="Worked out day by day, so the lines above may not subtract to the total." />} loading={!bridge} value={statValue(bridge ? formatHours(bridge.missingHours, { style: 'unit', maxDigits: 0 }) : null)} caption={seesMoney && bridge?.missingCostCents ? <span className="tabular-nums">{formatMoney(bridge.missingCostCents, { cents: false })} of pay nobody logged</span> : <span>Hours paid that nobody logged</span>} /> : null}
+        {showFixes ? (
+        <DashSection title="Things to fix" className={cn(!(showNotBilled && showMissing) && 'lg:col-span-2')} flush data-testid="home-fix">
           {!fix ? (
             <div className="p-4">
               <span role="status" aria-busy="true" className="ks-skeleton block h-10 rounded-md">
                 <span className="sr-only">Loading things to fix</span>
               </span>
             </div>
-          ) : fixes.length === 0 ? (
-            <p className="flex items-center gap-2 p-4 text-sm text-fg-secondary" data-testid="home-fix-empty">
-              <CircleCheck aria-hidden className="size-4 text-success" />
-              Nothing to fix. Every number on this page is complete.
-            </p>
           ) : (
             <ActionList label="Things to fix">
               {fixes.map((item) => (
@@ -532,13 +577,8 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
             </ActionList>
           )}
         </DashSection>
+        ) : null}
       </div>
-      {can('production:log') && !seesMoney ? (
-        <div className="flex justify-start print:hidden">
-          <ButtonLink href={routes.log()} icon={<ClipboardPen aria-hidden />}>
-            Log today’s work
-          </ButtonLink>
-        </div>
       ) : null}
     </div>
     </DashboardFrame>

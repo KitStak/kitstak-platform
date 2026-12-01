@@ -33,7 +33,8 @@ function Frame({
 }: {
   readonly page: PulsePage;
   readonly view: LogTab;
-  readonly subtitle: string;
+  /** Only a fact the page does not show, never what the page is. */
+  readonly subtitle?: string;
   readonly children: React.ReactNode;
 }) {
   return (
@@ -97,7 +98,6 @@ export async function LogPage({
     <Frame
       page={page}
       view="day"
-      subtitle="Type in what got finished: units, people and hours. Pulse does the rest."
     >
       <LogView
         initial={grid}
@@ -126,7 +126,7 @@ export async function LogReviewPage({ searchParams }: { readonly searchParams?: 
     getSettings(page.ctx),
   ]);
   return (
-    <Frame page={page} view="review" subtitle="Check each day, fix odd rows, then approve.">
+    <Frame page={page} view="review">
       <ReviewView
         initial={queue}
         month={month ? { value: month, label: `${monthName(`${month}-01`)} ${month.slice(0, 4)}` } : null}
@@ -148,7 +148,7 @@ export async function LogEntriesPage() {
   ]);
   const today = sites.find((site) => site.isDefault)?.today ?? sites[0]?.today ?? todayIso();
   return (
-    <Frame page={page} view="entries" subtitle="Every production entry, across all days and jobs.">
+    <Frame page={page} view="entries">
       <EntriesView sites={sites} laborClasses={laborClasses} today={today} />
     </Frame>
   );
@@ -165,7 +165,7 @@ export async function LogBulkPage() {
     <Frame
       page={page}
       view="bulk"
-      subtitle="Catch up on many days in one sheet. Nothing is saved until you press Save all rows."
+      subtitle="Nothing is saved until you press Save all rows."
     >
       <BulkView
         today={today}

@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, Check, MoreHorizontal, Pencil, RefreshCw, Star, StarOff, Trash2, Users, UsersRound } from 'lucide-react';
+import { BookmarkPlus, MoreHorizontal, Pencil, RefreshCw, Star, StarOff, Trash2, Users, UsersRound } from 'lucide-react';
 import { Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Field, Input, Skeleton, toast } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { ScrollX } from '@/components/ui/scroll-x';
@@ -27,12 +27,12 @@ export interface SavedViewsBarProps {
   readonly page: SavedViewPage;
   /** Query keys that are not part of a view (a row that happens to be open, a page number). */
   readonly ignore?: readonly string[];
-  /** Shown before the views, like "Views". */
+  /** The name of the group for screen readers, like "Saved views". */
   readonly label?: string;
   readonly className?: string;
 }
 
-export function SavedViewsBar({ page, ignore = [], label = 'Views', className }: SavedViewsBarProps) {
+export function SavedViewsBar({ page, ignore = [], label = 'Saved views', className }: SavedViewsBarProps) {
   const shell = useShell();
   const router = useRouter();
   const pathname = usePathname() ?? '/';
@@ -135,13 +135,15 @@ export function SavedViewsBar({ page, ignore = [], label = 'Views', className }:
 
   const chip = 'inline-flex h-7 items-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
+  // Nothing saved and nothing to save: no row at all (docs/design/UI-NOISE.md rule 2).
+  if (!views.isLoading && !views.isError && list.length === 0 && current === '' && dialog === null) return null;
+
   return (
     // On a phone the views sit on one line that scrolls sideways. A wrapping list changed height
     // when the views arrived a moment after the page, and pushed the whole screen down (layout shift).
     // The row is as wide as its chips (`w-max`), so ScrollX sees it grow and gives the region a tab stop.
     <ScrollX label="Saved views" className={className} scrollerClassName="-m-1 p-1">
-      <div className="flex w-max min-w-full flex-nowrap items-center gap-1.5 whitespace-nowrap sm:w-auto sm:flex-wrap [&>*]:shrink-0" data-testid={`views-bar-${page}`} role="group" aria-label="Saved views">
-      <span className="mr-1 text-xs font-medium text-fg-muted">{label}</span>
+      <div className="flex w-max min-w-full flex-nowrap items-center gap-1.5 whitespace-nowrap sm:w-auto sm:flex-wrap [&>*]:shrink-0" data-testid={`views-bar-${page}`} role="group" aria-label={label}>
       {views.isLoading ? <Skeleton width={160} height={28} /> : null}
       {views.isError ? (
         <button type="button" className="text-xs font-medium text-fg-link hover:underline" onClick={() => void views.refetch()}>
@@ -201,14 +203,8 @@ export function SavedViewsBar({ page, ignore = [], label = 'Views', className }:
           </span>
         );
       })}
-      {!views.isLoading && list.length === 0 ? <span className="text-xs text-fg-muted">Save the filters you use often and come back to them in one click.</span> : null}
-      {active ? (
-        <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
-          <Check aria-hidden className="size-3.5 text-success" />
-          Showing this view
-        </span>
-      ) : (
-        <Button size="sm" variant="ghost" leadingIcon={<BookmarkPlus aria-hidden className="size-3.5" />} onClick={openNew} disabled={current === ''} title={current === '' ? 'Pick some filters first, then save them as a view.' : undefined} data-testid="view-save">
+      {active || current === '' ? null : (
+        <Button size="sm" variant="ghost" leadingIcon={<BookmarkPlus aria-hidden className="size-3.5" />} onClick={openNew} data-testid="view-save">
           Save view
         </Button>
       )}

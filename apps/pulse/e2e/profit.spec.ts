@@ -38,10 +38,12 @@ test.describe('profit', () => {
     await page.goto('/');
     await expect(page.getByTestId('home-answer')).toContainText('Your jobs made');
     await expect(page.getByTestId('home-answer')).toContainText(/the company made/i);
-    await expect(page.getByTestId('home-tiles').getByTestId('kpi-tile')).toHaveCount(6);
+    // Up to three tiles, and none that only says "nothing yet".
+    await expect(page.getByTestId('home-entries')).toBeVisible();
+    expect(await page.getByTestId('home-tiles').getByTestId('kpi-tile').count()).toBeLessThanOrEqual(3);
     await expect(page.getByTestId('home-logged')).toContainText('logged today');
     await page.getByTestId('explain-company_profit').click();
-    await expect(page.getByTestId('explain-body')).toContainText('Profit on jobs');
+    await expect(page.getByTestId('explain-body')).toContainText('Profit');
   });
 
   test('explorer: each level below adds up to the row above, down to the entries', async ({ page }) => {

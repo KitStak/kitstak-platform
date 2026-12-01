@@ -23,12 +23,12 @@ export type ProgramReportVersion = (typeof PROGRAM_REPORT_VERSIONS)[number];
 
 export const PROGRAM_REPORT_VERSION_LABELS: Readonly<Record<ProgramReportVersion, string>> = {
   internal: 'Internal',
-  customer: 'For the customer',
+  customer: 'For the client',
 };
 
 /** What the dialog says about each version. */
 export const PROGRAM_REPORT_VERSION_HINTS: Readonly<Record<ProgramReportVersion, string>> = {
-  internal: 'For your team: revenue, labor, material, profit and margin against the customer target.',
+  internal: 'For your team: revenue, labor, material, profit and margin against the client target.',
   customer: 'Cost and margin are left out.',
 };
 
@@ -264,7 +264,7 @@ export function buildProgramReport(input: ProgramReportInput, version: ProgramRe
     if ((other ?? 0) !== 0) summary.push({ key: 'other', label: 'Other cost', value: other, kind: 'money' });
     summary.push(
       { key: 'profit', label: 'Profit', value: figures.profitCents, kind: 'money' },
-      { key: 'margin', label: 'Margin', value: figures.marginBp, kind: 'percent', note: target === null ? undefined : `Target ${Math.round(target / 100)}% for this customer` },
+      { key: 'margin', label: 'Margin', value: figures.marginBp, kind: 'percent', note: target === null ? undefined : `Target ${Math.round(target / 100)}% for this client` },
     );
   }
   if (internal) summary.push({ key: 'hours', label: 'Labor hours', value: num(figures.hours), kind: 'hours' });
