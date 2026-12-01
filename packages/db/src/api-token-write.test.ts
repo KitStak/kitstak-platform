@@ -26,6 +26,8 @@ describe('api token write helpers', () => {
     expect(collectIds({ ids: [A, 'x'] }, { changed: 1 }).ids).toEqual([A]);
     expect(collectIds({ entries: [{ buildId: A, qty: '5' }] }, { sheet: {}, createdBuildIds: [A] }).ids).toEqual([A]);
     expect(collectIds({}, { createdIds: [A], skipped: [] }).ids).toEqual([A]);
+    expect(collectIds({}, { entries: [{ id: A, note: 'Secret' }], created: 1 }).ids).toEqual([A]);
+    expect(collectIds({}, { entry: { id: A }, riskStatus: 'ok' }).ids).toEqual([A]);
   });
 
   it('limits per kind and subject, and refills', () => {

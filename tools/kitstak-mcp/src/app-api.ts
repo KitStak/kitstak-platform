@@ -39,6 +39,8 @@ export interface AppRequest {
   readonly body?: unknown;
   /** `null`: a read, which may be sent as POST. */
   readonly dryRun: boolean | null;
+  /** For a change that takes the app minutes. Default 45 seconds. */
+  readonly timeoutMs?: number;
 }
 
 export class AppApi {
@@ -58,7 +60,7 @@ export class AppApi {
       response = await this.fetcher(`${this.baseUrl}${path}`, {
         method,
         redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(request.timeoutMs ?? TIMEOUT_MS),
         headers: {
           authorization: `Bearer ${this.token}`,
           accept: 'application/json',

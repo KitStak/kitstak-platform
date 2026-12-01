@@ -1,8 +1,8 @@
 {
   "name": "@kitstak/mcp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "MCP server for one KitStak organization: reads WMS, CRM, Projects and org data, and can change CRM and Projects data through their APIs with a platform API token. Lives outside the pnpm workspace on purpose: its own npm lockfile, no effect on app builds.",
+  "description": "MCP server for one KitStak organization: reads WMS, CRM, Projects and org data, and can change CRM, Projects and Pulse data through their APIs with a platform API token. Lives outside the pnpm workspace on purpose: its own npm lockfile, no effect on app builds.",
   "type": "module",
   "bin": {
     "kitstak-mcp": "dist/index.js"

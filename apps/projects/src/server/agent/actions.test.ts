@@ -1,9 +1,9 @@
 /** The frozen list of what a platform API token can run here. Change it on purpose, or not at all. */
 import { describe, expect, it, vi } from 'vitest';
-import { unknownFields } from './unknown-fields';
+import { findAgentAction } from '@kitstak/db/agent-endpoint';
 
 vi.mock('@/server/auth', () => ({ auth: {} }));
-const { AGENT_ACTIONS, findAction } = await import('./actions');
+const { AGENT_ACTIONS } = await import('./actions');
 
 const READS = ['people.list', 'programs.builds', 'programs.get', 'programs.list', 'programs.output_sheet', 'projects.get', 'projects.list', 'spaces.list', 'tasks.get'];
 const WRITES = [
@@ -34,23 +34,12 @@ describe('agent actions', () => {
   });
 
   it('finds own names only', () => {
-    expect(findAction('tasks.create')).not.toBeNull();
-    for (const name of ['constructor', '__proto__', 'toString', 'tasks.delete', '']) expect(findAction(name)).toBeNull();
+    expect(findAgentAction(AGENT_ACTIONS, 'tasks.create')).not.toBeNull();
+    for (const name of ['constructor', '__proto__', 'toString', 'tasks.delete', '']) expect(findAgentAction(AGENT_ACTIONS, name)).toBeNull();
   });
 
   it('counts the records of a batch', () => {
     expect(AGENT_ACTIONS['tasks.create_many']!.records({ projectId: 'x', tasks: [{}, {}, {}] })).toBe(3);
     expect(AGENT_ACTIONS['output.log']!.records({ entries: [] })).toBe(1);
-  });
-});
-
-describe('unknownFields', () => {
-  it('names every field a schema dropped, and nothing else', () => {
-    expect(unknownFields({ a: 1, b: { c: 1, d: 2 }, e: [{ f: 1, g: 2 }] }, { a: 1, b: { c: 1 }, e: [{ f: 1 }] })).toEqual(['b.d', 'e.0.g']);
-    expect(unknownFields({ a: undefined, n: null }, { n: null })).toEqual([]);
-    expect(unknownFields({ map: { x: 1 } }, { map: { x: 1 }, filled: true })).toEqual([]);
-    expect(unknownFields([], {})).toEqual([]);
-    const deep = JSON.parse(`${'{"a":'.repeat(5_000)}1${'}'.repeat(5_000)}`) as unknown;
-    expect(unknownFields(deep, deep)).toHaveLength(1);
   });
 });
