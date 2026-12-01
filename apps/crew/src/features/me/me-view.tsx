@@ -1,18 +1,18 @@
 'use client';
 /** My work (docs/crew/SPEC.md 6.1 `/me`): my shifts with swap and drop, open shifts to pick up, my requests and notices. */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeftRight, Bell, CalendarCheck, CalendarX, Hand, Hourglass } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Bell, CalendarCheck, CalendarX, Check, Hand, Hourglass, X } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Teach } from '@/components/crew/teach';
 import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Select, toast } from '@/components/ui';
-import { cancelRequestAction, markNoticesReadAction, requestDropAction, requestPickupAction, requestSwapAction, swapOptionsAction } from '@/server/actions/schedule';
+import { answerSwapAction, cancelRequestAction, markNoticesReadAction, requestDropAction, requestPickupAction, requestSwapAction, swapOptionsAction } from '@/server/actions/schedule';
 import type { MyShiftDto, MyWorkDto, SwapOptionDto } from '@/server/domain/my-work';
 import { arrivesIn } from '@/lib/pages';
-import { hoursLabel, REQUEST_LABELS, REQUEST_STATUS_LABELS } from '@/lib/schedule';
+import { hoursLabel, REQUEST_LABELS } from '@/lib/schedule';
 import { shortDay } from '@/lib/notices';
 import { formatWhen } from '@/lib/dates';
 import { useRun } from '@/features/people/bits';
-import { describeRequest } from '@/features/schedule/describe-request';
+import { describeRequest, requestStatusLabel } from '@/features/schedule/describe-request';
 
 function ShiftLine({ shift, children }: { readonly shift: MyShiftDto; readonly children?: ReactNode }) {
   return (
@@ -49,12 +49,12 @@ function SwapDialog({ shift, onClose }: { readonly shift: MyShiftDto; readonly o
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent size="sm">
-        <DialogHeader title="Ask to swap" description={`Your shift: ${shortDay(shift.workDate)}, ${shift.time}. Your supervisor approves the swap.`} />
+        <DialogHeader title="Ask to swap" description={`Your shift: ${shortDay(shift.workDate)}, ${shift.time}. Your coworker says yes first, then your supervisor approves it.`} />
         <DialogBody className="flex flex-col gap-3">
           {options === null ? (
             <p className="text-sm text-fg-muted">Loading shifts...</p>
           ) : options.length === 0 ? (
-            <p className="text-sm text-fg-muted">No coworker shifts to swap with in the next two weeks.</p>
+            <p className="text-sm text-fg-muted">No coworker shifts to swap with in the next two weeks. Coworkers need a Crew login to say yes.</p>
           ) : (
             <Field label="Swap with">
               {({ inputId }) => (
@@ -69,7 +69,7 @@ function SwapDialog({ shift, onClose }: { readonly shift: MyShiftDto; readonly o
             loading={pending === 'swap'}
             disabled={!chosen}
             onClick={async () => {
-              if (chosen && (await run('swap', () => requestSwapAction({ shiftId: shift.id, toShiftId: chosen.shiftId, toPersonId: chosen.personId, note: note || null }), { success: 'Swap asked for' }))) onClose();
+              if (chosen && (await run('swap', () => requestSwapAction({ shiftId: shift.id, toShiftId: chosen.shiftId, toPersonId: chosen.personId, note: note || null }), { success: 'Swap asked for. Your coworker answers first.' }))) onClose();
             }}
           >
             Ask to swap
@@ -109,6 +109,31 @@ export function MeView({ work }: { readonly work: MyWorkDto }) {
         )}
       </Panel>
 
+      {work.asks.length > 0 ? (
+        <Panel title="Swaps coworkers asked for" className="lg:col-span-2">
+          <ul className="divide-y divide-border-subtle" data-testid="swap-asks">
+            {work.asks.map((request) => (
+              <li key={request.id} className="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid="swap-ask">
+                <span className="text-fg">{describeRequest(request)}</span>
+                {request.note ? <span className="text-fg-secondary">Their note: {request.note}</span> : null}
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  {request.peerAnswer === 'agreed' ? (
+                    <Badge tone="success">You said yes. Your supervisor decides next.</Badge>
+                  ) : (
+                    <Button size="sm" leadingIcon={<Check aria-hidden />} loading={pending === `yes-${request.id}`} onClick={() => void run(`yes-${request.id}`, () => answerSwapAction({ requestId: request.id, agree: true }), { success: 'You said yes. Your supervisor decides next.', failure: 'Could not answer' })} data-testid="swap-yes">
+                      Yes, swap
+                    </Button>
+                  )}
+                  <Button size="sm" variant="secondary" leadingIcon={<X aria-hidden />} loading={pending === `no-${request.id}`} onClick={() => void run(`no-${request.id}`, () => answerSwapAction({ requestId: request.id, agree: false }), { success: 'You said no', failure: 'Could not answer' })} data-testid="swap-no">
+                    {request.peerAnswer === 'agreed' ? 'Take it back' : 'No'}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+
       <Panel title="Open shifts I can pick up">
         {work.open.length === 0 ? (
           <p className="text-sm text-fg-muted">No open shifts at your site right now.</p>
@@ -140,7 +165,7 @@ export function MeView({ work }: { readonly work: MyWorkDto }) {
           <ul className="divide-y divide-border-subtle">
             {work.requests.map((request) => (
               <li key={request.id} className="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid="my-request">
-                <Badge tone={request.status === 'approved' ? 'success' : request.status === 'pending' ? 'warning' : 'neutral'}>{`${REQUEST_LABELS[request.kind]}: ${REQUEST_STATUS_LABELS[request.status]}`}</Badge>
+                <Badge tone={request.status === 'approved' ? 'success' : request.status === 'pending' ? 'warning' : 'neutral'}>{`${REQUEST_LABELS[request.kind]}: ${requestStatusLabel(request)}`}</Badge>
                 <span className="text-fg">{describeRequest(request)}</span>
                 {request.decisionNote ? <span className="text-fg-secondary">Note: {request.decisionNote}</span> : null}
                 {request.status === 'pending' ? (

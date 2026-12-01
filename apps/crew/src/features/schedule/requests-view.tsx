@@ -6,14 +6,15 @@ import { Teach } from '@/components/crew/teach';
 import { Badge, Button, Input } from '@/components/ui';
 import { decideRequestAction } from '@/server/actions/schedule';
 import type { RequestDto } from '@/server/domain/shift-requests';
-import { REQUEST_LABELS, REQUEST_STATUS_LABELS } from '@/lib/schedule';
+import { REQUEST_LABELS } from '@/lib/schedule';
 import { formatWhen } from '@/lib/dates';
 import { useRun } from '@/features/people/bits';
-import { describeRequest } from './describe-request';
+import { describeRequest, requestStatusLabel } from './describe-request';
 
 function PendingRow({ request }: { readonly request: RequestDto }) {
   const { run, pending, fields } = useRun();
   const [note, setNote] = useState('');
+  const needsCoworker = request.kind === 'swap' && request.peerAnswer !== 'agreed';
   const decide = (approve: boolean) => run(approve ? 'yes' : 'no', () => decideRequestAction({ requestId: request.id, approve, note: note.trim() || null }), { success: approve ? 'Approved' : 'Declined' });
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border-subtle p-3" data-testid="request-row">
@@ -21,8 +22,11 @@ function PendingRow({ request }: { readonly request: RequestDto }) {
         <Badge tone="info">{REQUEST_LABELS[request.kind]}</Badge>
         <span className="text-sm text-fg">{describeRequest(request)}</span>
         <span className="text-xs text-fg-muted">{request.siteName}</span>
+        {request.kind === 'swap' ? <Badge tone={needsCoworker ? 'warning' : 'success'}>{requestStatusLabel(request)}</Badge> : null}
       </div>
       {request.note ? <p className="text-sm text-fg-secondary">Their note: {request.note}</p> : null}
+      {needsCoworker ? <p className="text-sm text-fg-secondary">You can approve this after {request.toName ?? 'the coworker'} says yes in My work.</p> : null}
+      {request.unsent ? <p className="text-sm text-warning-text">This shift has changes that were not sent. Send changes on the schedule, then decide.</p> : null}
       {request.full ? <p className="text-sm text-warning-text">This shift is full now. Add a slot on the schedule before you approve.</p> : null}
       {request.warnings.length > 0 ? (
         <ul className="flex flex-col gap-1" data-testid="request-warnings">
@@ -36,7 +40,7 @@ function PendingRow({ request }: { readonly request: RequestDto }) {
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Input aria-label="Note to the person" placeholder={request.needsReason ? 'Reason, needed to approve' : 'Note to the person (optional)'} value={note} invalid={Boolean(fields.overrideReason)} onChange={(event) => setNote(event.target.value)} containerClassName="w-80" />
-        <Button size="sm" leadingIcon={<Check aria-hidden />} loading={pending === 'yes'} disabled={request.full || (request.needsReason && note.trim().length < 3)} onClick={() => void decide(true)} data-testid="request-approve">
+        <Button size="sm" leadingIcon={<Check aria-hidden />} loading={pending === 'yes'} disabled={needsCoworker || request.unsent || request.full || (request.needsReason && note.trim().length < 3)} onClick={() => void decide(true)} data-testid="request-approve">
           Approve
         </Button>
         <Button size="sm" variant="secondary" leadingIcon={<X aria-hidden />} loading={pending === 'no'} onClick={() => void decide(false)} data-testid="request-decline">
@@ -66,7 +70,7 @@ export function RequestsView({ pending, recent }: { readonly pending: readonly R
           <ul className="divide-y divide-border-subtle">
             {recent.map((request) => (
               <li key={request.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-                <Badge tone={request.status === 'approved' ? 'success' : 'neutral'}>{REQUEST_STATUS_LABELS[request.status]}</Badge>
+                <Badge tone={request.status === 'approved' ? 'success' : 'neutral'}>{requestStatusLabel(request)}</Badge>
                 <span className="text-fg">{describeRequest(request)}</span>
                 {request.decisionNote ? <span className="text-fg-secondary">Note: {request.decisionNote}</span> : null}
                 <span className="ml-auto text-xs text-fg-muted">{formatWhen(request.decidedAt ?? request.createdAt)}</span>

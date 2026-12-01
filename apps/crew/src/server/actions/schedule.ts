@@ -10,7 +10,7 @@ import { deliverScheduleEmail, markNoticesRead } from '@/server/domain/notices';
 import { swapOptions } from '@/server/domain/my-work';
 import { publishPreview, publishWeek } from '@/server/domain/publish';
 import { addShiftsFromTemplates, assignPeopleToTemplate, assignPerson, clearDraft, copyLastWeek, createShift, removeShift, unassignPerson, updateShift } from '@/server/domain/schedule';
-import { cancelRequest, decideShiftRequest, requestDrop, requestPickup, requestSwap } from '@/server/domain/shift-requests';
+import { answerSwap, cancelRequest, decideShiftRequest, requestDrop, requestPickup, requestSwap } from '@/server/domain/shift-requests';
 import { archiveTemplate, createTemplate, updateTemplate } from '@/server/domain/templates';
 import { runAction } from './_action';
 
@@ -141,6 +141,10 @@ export async function swapOptionsAction(input: z.input<typeof shiftIdSchema>) {
 const requestIdSchema = z.object({ requestId: id });
 export async function cancelRequestAction(input: z.input<typeof requestIdSchema>) {
   return runAction(requestIdSchema, input, (data, ctx) => cancelRequest(ctx, data.requestId));
+}
+const answerSchema = z.object({ requestId: id, agree: z.boolean() });
+export async function answerSwapAction(input: z.input<typeof answerSchema>) {
+  return runAction(answerSchema, input, (data, ctx) => answerSwap(ctx, data));
 }
 const decideSchema = z.object({ requestId: id, approve: z.boolean(), note });
 export async function decideRequestAction(input: z.input<typeof decideSchema>) {

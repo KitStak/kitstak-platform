@@ -3,7 +3,7 @@
  * customers, entitlements) merged with this app's `ledger` schema. Single pool per process, reused
  * across dev hot reloads via a global slot (portal/CRM pattern).
  *
- * THE DATABASE GUARD (`LEDGER_DB_GUARD=1`, CONTRACTS section 12, rule 13)
+ * THE DATABASE GUARD (always on in production, `LEDGER_DB_GUARD=1` elsewhere; CONTRACTS section 12, rule 13)
  *
  * The login role owns the `ledger` tables, and an owner skips row level security. With the guard
  * on, `db` never runs a statement as the owner. Every statement and every transaction opens with
@@ -16,16 +16,17 @@
  * handle for better auth is `src/server/db/system.ts`.
  *
  * A statement with no scope at all is refused (`DbGuardError`), so a forgotten scope is an error,
- * never a query as the owner. With the guard off, `db` is the plain pool and nothing changes.
+ * never a query as the owner. With the guard off (never in production), `db` is the plain pool and nothing changes.
  *
  * WHEN THE PLAIN ROLE CANNOT BE USED. Before the first guarded statement, and again after a
  * refusal, the app tries what it is about to do (`checkGuardRole`: SET LOCAL ROLE ledger_app, the
  * workspace setting, a read of ledger.accounts and core.member, then ROLLBACK). If that fails, the
- * flag is on but the guard is not in force: statements run as the login role, the same as with
- * the flag off, and every failed check writes a loud error line with the reason. It checks again
- * every 30 seconds, so a grant made by hand takes effect without a redeploy. This keeps the app up
- * (the org filter in every domain query is still the first guard) instead of failing every
- * request. `GET /api/health` answers 503 "degraded" while this lasts.
+ * guard is not in force and every failed check writes a loud error line with the reason.
+ *   In production every workspace statement is refused (`DbGuardError`): no page shows workspace data
+ *   until it is fixed. Cross workspace work (`asSystem`, better auth) still runs.
+ *   Outside production statements run as the login role, the same as with the flag off.
+ * It checks again every 30 seconds, so a grant made by hand takes effect without a redeploy.
+ * `GET /api/health` answers 503 "degraded" while this lasts.
  *
  * TWO LOGINS (optional, CONTRACTS section 12, rule 13). With `LEDGER_OWNER_DATABASE_URL` set,
  * guarded statements use `DATABASE_URL` (a login that owns nothing and may only become ledger_app)
@@ -37,7 +38,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
 import { createPgPool } from '@kitstak/db/client-pg';
 import * as ledgerSchema from '@/server/db/schema';
-import { DB_GUARD_ROLE, DbGuardError, dbGuardOn, guardSetup, notePermissionDenied } from '@/server/db/scope';
+import { DB_GUARD_ROLE, DbGuardError, dbGuardOn, dbGuardRequired, guardSetup, notePermissionDenied } from '@/server/db/scope';
 import { env } from '@/server/env';
 
 export const schema = { ...coreSchema, ...ledgerSchema };
@@ -167,8 +168,8 @@ function guardRoleState(pool: pg.Pool): GuardRoleState {
 
 function logGuardNotInForce(check: GuardRoleCheck): void {
   console.error(
-    `[ledger] THE DATABASE GUARD IS NOT IN FORCE. LEDGER_DB_GUARD is on, but ${check.reason ?? 'the plain role cannot be used.'} ` +
-      'Until this is fixed every query runs as the login role, the same as with the flag off. ' +
+    `[ledger] THE DATABASE GUARD IS NOT IN FORCE. The guard is on, but ${check.reason ?? 'the plain role cannot be used.'} ` +
+      (dbGuardRequired() ? 'Until this is fixed every workspace query is refused. ' : 'Until this is fixed every query runs as the login role, the same as with the flag off. ') +
       'Ledger checks again every 30 seconds. GET /api/health with the health token shows the reason.',
   );
 }
@@ -229,7 +230,7 @@ export function dbGuardInForce(pool: pg.Pool = getPool()): { requested: boolean;
  * What Drizzle gets in place of the pool. A single statement runs inside its own short
  * transaction (it was its own transaction before, too). `connect()` is what Drizzle calls to
  * start `db.transaction`: the setup runs right after its `begin`. Statements that may run as the
- * owner (guard off, `asSystem`, the plain role not usable) go to the owner pool.
+ * owner (`asSystem`; outside production also the guard off or the plain role not usable) go to the owner pool.
  */
 class GuardedPool extends pg.Pool {
   readonly #inner: pg.Pool;
@@ -241,11 +242,13 @@ class GuardedPool extends pg.Pool {
     this.#owner = owner;
   }
 
-  /** The opening statement for this call chain, or null when it runs as the owner. Throws with no scope. */
+  /** The opening statement for this call chain, or null when it runs as the owner. Throws with no scope, and in production when the plain role cannot be used. */
   async #setup(): Promise<string | null> {
     const setup = guardSetup();
     if (setup === null) return null;
-    return (await guardRoleUsable(this.#inner)) ? setup : null;
+    if (await guardRoleUsable(this.#inner)) return setup;
+    if (dbGuardRequired()) throw new DbGuardError('The database guard is not in force, so Ledger refuses to read or write workspace data. GET /api/health with the health token shows the reason.');
+    return null;
   }
 
   /** One promise based signature stands in for the overloads of pg.Pool.query (Drizzle only uses this form). */
@@ -334,8 +337,8 @@ export function getPool(): pg.Pool {
 }
 
 /**
- * The pool for work that runs as the owner: `asSystem`, better auth, and everything while the
- * guard is off or not in force. The same pool as `getPool()` unless `LEDGER_OWNER_DATABASE_URL`
+ * The pool for work that runs as the owner: `asSystem`, better auth, and (outside production)
+ * everything while the guard is off or not in force. The same pool as `getPool()` unless `LEDGER_OWNER_DATABASE_URL`
  * is set (the two login setup, CONTRACTS section 12, rule 13).
  */
 export function getOwnerPool(): pg.Pool {

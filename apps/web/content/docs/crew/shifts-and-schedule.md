@@ -31,7 +31,7 @@ The plan for the schedule:
 ## Open shifts, swaps and pickups
 
 - An open shift has no one on it yet. People who can work it see it and can ask for it.
-- A swap trades a shift between two people. A supervisor approves it.
+- A swap trades a shift between two people. The coworker says yes first, then a supervisor approves it.
 - A pickup is someone taking an open shift or a shift another person gave up.
 
 ## Publish and notify

@@ -4,7 +4,8 @@
  * the database guard and `tookMs`. Never returns secrets or org data.
  *
  *   200 `ok`        the database answers, and the guard is off or in force.
- *   503 `degraded`  CREW_DB_GUARD is on but the plain role cannot be used.
+ *   503 `degraded`  the guard is on (always in production) but the plain role cannot be used: in
+ *                   production workspace statements are refused until it works.
  *   503 `down`      the database does not answer.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';

@@ -52,8 +52,8 @@ const envSchema = z.object({
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(5),
   /**
    * `1` turns the database guard on: every query runs as the plain role `crew_app` with the
-   * workspace set, so row level security applies to the app (the PULSE_DB_GUARD rule). Off when
-   * unset. Read straight from `process.env` in `src/server/db/scope.ts`; listed here so it is documented.
+   * workspace set, so row level security applies to the app (the PULSE_DB_GUARD rule). Production
+   * has it always on, whatever this says; elsewhere off when unset. Read straight from `process.env` in `src/server/db/scope.ts`; listed here so it is documented.
    */
   CREW_DB_GUARD: z.string().optional(),
   /** Optional, the two login setup (same as PULSE_OWNER_DATABASE_URL): the owner login for asSystem and better auth. */

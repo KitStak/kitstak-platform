@@ -3,7 +3,9 @@
  * each person whose shifts changed, once. In app notices go to people with a login; email goes
  * through the outbox to people with an email address and email notices on, when the org has
  * schedule email on. A second publish with nothing new tells nobody ("notices go once per publish").
- * After a publish, any edit marks the week "changed since publish"; publishing again is "Send changes".
+ * After a publish, any edit marks the week "changed since publish" and stays with the people who build
+ * the schedule; publishing again is "Send changes", which replaces the copy everyone else reads
+ * (`published.ts`).
  */
 import 'server-only';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
@@ -18,6 +20,7 @@ import { requireCrew } from './access';
 import { assertVersion, inTx, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { addNotices, queueEmails, type EmailInput, type NoticeInput } from './notices';
+import { publishedByPerson, sendWeek, weekHasUnsent } from './published';
 import { findWeek, loadSite, requireSiteScope, type SiteRecord, type WeekRecord } from './schedule-core';
 import { loadSettings } from './settings';
 
@@ -45,7 +48,9 @@ async function weekByPerson(executor: Executor, orgId: string, site: SiteRecord,
   const notice = new Map<string, NoticeShift[]>();
   const counts = new Map<string, number>();
   const byId = new Map(rowsFound.map((row) => [row.shift.id, row]));
-  for (const row of assigned) {
+  // Shifts come back in start order; the people on them do not.
+  const order = new Map(ids.map((id, index) => [id, index]));
+  for (const row of [...assigned].sort((a, b) => order.get(a.shiftId)! - order.get(b.shiftId)!)) {
     const found = byId.get(row.shiftId);
     if (!found) continue;
     counts.set(row.shiftId, (counts.get(row.shiftId) ?? 0) + 1);
@@ -69,9 +74,8 @@ export interface PublishPreview {
   readonly upToDate: boolean;
 }
 
-function preview(week: WeekRecord | null, data: WeekShiftsByPerson): PublishPreview {
+function preview(week: WeekRecord | null, data: WeekShiftsByPerson, previous: Readonly<Record<string, string>>, unsent: boolean): PublishPreview {
   const next = buildSnapshot(data.snapshot);
-  const previous = week?.publishedSnapshot ?? {};
   const diff = changedPeople(previous, next);
   const firstPublish = !week || week.publishCount === 0;
   return {
@@ -81,7 +85,7 @@ function preview(week: WeekRecord | null, data: WeekShiftsByPerson): PublishPrev
     people: Object.keys(next).length,
     toTell: diff.changed.length + diff.removed.length,
     removed: diff.removed.length,
-    upToDate: !firstPublish && week?.status === 'published' && diff.changed.length === 0 && diff.removed.length === 0,
+    upToDate: !firstPublish && week?.status === 'published' && !unsent,
   };
 }
 
@@ -91,8 +95,8 @@ export const publishPreview = scoped(async function publishPreview(ctx: DomainCo
   requireSiteScope(access, input.siteId);
   const site = await loadSite(db, ctx.orgId, input.siteId);
   const weekStart = weekStartOf(input.weekStart, site.weekStart);
-  const [week, data] = await Promise.all([findWeek(db, ctx.orgId, site.id, weekStart), weekByPerson(db, ctx.orgId, site, weekStart)]);
-  return preview(week, data);
+  const [week, data, sent, unsent] = await Promise.all([findWeek(db, ctx.orgId, site.id, weekStart), weekByPerson(db, ctx.orgId, site, weekStart), publishedByPerson(db, ctx.orgId, site.id, weekStart), weekHasUnsent(db, ctx.orgId, site.id, weekStart)]);
+  return preview(week, data, buildSnapshot(sent), unsent);
 });
 
 export interface PublishResult {
@@ -121,8 +125,9 @@ export const publishWeek = scoped(async function publishWeek(ctx: DomainContext,
     const data = await weekByPerson(tx, ctx.orgId, site, weekStart);
     if (data.shiftCount === 0 && week.publishCount === 0) throw invalid('Add shifts to this week before you publish it.');
     const next = buildSnapshot(data.snapshot);
-    const diff = changedPeople(week.publishedSnapshot ?? {}, next);
-    if (week.status === 'published' && diff.changed.length === 0 && diff.removed.length === 0) {
+    const previous = buildSnapshot(await publishedByPerson(tx, ctx.orgId, site.id, weekStart));
+    const diff = changedPeople(previous, next);
+    if (week.status === 'published' && !(await weekHasUnsent(tx, ctx.orgId, site.id, weekStart))) {
       // Edits that were undone, or a second press: nothing to send, nobody is told again.
       if (week.changedSincePublish) await tx.update(scheduleWeeks).set({ changedSincePublish: false, updatedAt: new Date() }).where(eq(scheduleWeeks.id, week.id));
       return { publishCount: week.publishCount, unchanged: true, told: 0, notices: 0, emails: 0 };
@@ -131,15 +136,15 @@ export const publishWeek = scoped(async function publishWeek(ctx: DomainContext,
     const now = new Date();
     await tx
       .update(scheduleWeeks)
-      .set({ status: 'published', publishCount, publishedAt: now, publishedBy: ctx.actorKind === 'user' ? ctx.userId : null, changedSincePublish: false, publishedSnapshot: next, version: week.version + 1, updatedAt: now })
+      .set({ status: 'published', publishCount, publishedAt: now, publishedBy: ctx.actorKind === 'user' ? ctx.userId : null, changedSincePublish: false, version: week.version + 1, updatedAt: now })
       .where(eq(scheduleWeeks.id, week.id));
+    await sendWeek(tx, ctx.orgId, site, weekStart);
 
     const tell = [...diff.changed, ...diff.removed];
     const settings = await loadSettings(ctx.orgId, tx);
     const who = tell.length
       ? await tx.select({ id: people.id, userId: people.userId, email: people.email, notifyEmail: people.notifyEmail, status: people.status, isSample: people.isSample }).from(people).where(and(eq(people.orgId, ctx.orgId), inArray(people.id, tell), isNull(people.deletedAt)))
       : [];
-    const previous = week.publishedSnapshot ?? {};
     const notices: NoticeInput[] = [];
     const emails: EmailInput[] = [];
     for (const person of who) {

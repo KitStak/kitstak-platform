@@ -36,6 +36,7 @@ import {
   type ShiftRecord,
   type SiteRecord,
 } from './schedule-core';
+import { loadPublishedWeek } from './published';
 import { scheduleSight, toWeekBody, type RawPerson, type ScheduleWeekBody, type WeekState } from './schedule-dto';
 import { listTemplates, type TemplateRow } from './templates';
 
@@ -64,7 +65,7 @@ export interface ScheduleWeekDto extends ScheduleWeekBody {
   readonly state: { readonly exists: boolean; readonly status: 'draft' | 'published'; readonly version: number; readonly publishCount: number; readonly publishedAt: string | null; readonly changedSincePublish: boolean };
   readonly templates: readonly TemplateRow[];
   readonly areas: readonly { readonly id: string; readonly code: string; readonly name: string }[];
-  /** Pickups, swaps and drops waiting at this site, for readers who decide them. */
+  /** Pickups, drops and agreed swaps waiting at this site, for readers who decide them. */
   readonly pendingRequests: number;
   readonly canPublish: boolean;
 }
@@ -109,11 +110,15 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(ctx: Domain
   const sight = scheduleSight(access, siteInScope(access, site.id), { draft });
   const week = await findWeek(db, ctx.orgId, site.id, weekStart);
   const state: WeekState = week
-    ? { exists: true, status: week.status === 'published' ? 'published' : 'draft', version: week.version, publishCount: week.publishCount, publishedAt: week.publishedAt, changedSincePublish: week.changedSincePublish }
+    ? { exists: true, status: week.status === 'published' ? 'published' : 'draft', version: week.version, publishCount: week.publishCount, publishedAt: week.publishedAt, changedSincePublish: sight.seeDraft && week.changedSincePublish }
     : { exists: false, status: 'draft', version: 0, publishCount: 0, publishedAt: null, changedSincePublish: false };
   const visible = state.status === 'published' || sight.seeDraft;
-  const rawShifts = visible ? await loadRawShifts(db, ctx.orgId, { siteId: site.id, weekStart }) : [];
-  const assignments = rawShifts.length
+  // Builders see the working week; everyone else reads the copy that was last sent.
+  const sent = visible && !sight.seeDraft ? await loadPublishedWeek(db, ctx.orgId, site.id, weekStart) : null;
+  const rawShifts = sent ? sent.shifts : visible ? await loadRawShifts(db, ctx.orgId, { siteId: site.id, weekStart }) : [];
+  const assignments = sent
+    ? sent.assignments
+    : rawShifts.length
     ? await db
         .select({ id: shiftAssignments.id, shiftId: shiftAssignments.shiftId, personId: shiftAssignments.personId, overrideReason: shiftAssignments.overrideReason })
         .from(shiftAssignments)
@@ -131,7 +136,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(ctx: Domain
           .select({ n: sql<number>`count(*)::int` })
           .from(shiftRequests)
           .innerJoin(shifts, and(eq(shifts.orgId, shiftRequests.orgId), eq(shifts.id, shiftRequests.shiftId)))
-          .where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.status, 'pending'), eq(shifts.siteId, site.id), sql`${shifts.startAt} > now()`))
+          .where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.status, 'pending'), or(ne(shiftRequests.kind, 'swap'), eq(shiftRequests.peerAnswer, 'agreed')), eq(shifts.siteId, site.id), sql`${shifts.startAt} > now()`))
       : Promise.resolve([{ n: 0 }]),
   ]);
   return {
@@ -342,7 +347,7 @@ function clockOf(instant: Date, timezone: string): string {
   return `${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`;
 }
 
-/** Removes a shift and takes everyone off it. Pending requests on it are cancelled. */
+/** Removes a shift and takes everyone off it. Requests on it close when the change is sent (`published.ts`). */
 export const removeShift = scoped(async function removeShift(ctx: DomainContext, shiftId: string): Promise<void> {
   const access = await requireCrew(ctx, 'schedule:draft');
   await inTx(async (tx) => {
@@ -350,7 +355,6 @@ export const removeShift = scoped(async function removeShift(ctx: DomainContext,
     requireSiteScope(access, shift.siteId);
     const now = new Date();
     await tx.update(shiftAssignments).set({ deletedAt: now, updatedAt: now }).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.shiftId, shift.id), isNull(shiftAssignments.deletedAt)));
-    await tx.update(shiftRequests).set({ status: 'cancelled', updatedAt: now }).where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.status, 'pending'), or(eq(shiftRequests.shiftId, shift.id), eq(shiftRequests.toShiftId, shift.id))));
     await tx.update(shifts).set({ deletedAt: now, updatedAt: now, version: sql`${shifts.version} + 1` }).where(and(eq(shifts.orgId, ctx.orgId), eq(shifts.id, shift.id)));
     await markChanged(tx, ctx.orgId, shift.siteId, shift.weekStart);
     await logActivity(tx, ctx, { verb: 'shift.removed', entityType: 'shift', entityId: shift.id, before: { workDate: shift.workDate, startAt: shift.startAt.toISOString() } });
@@ -388,7 +392,7 @@ export const assignPerson = scoped(async function assignPerson(ctx: DomainContex
   });
 });
 
-/** Takes a person off a shift (the slot opens again). */
+/** Takes a person off a shift (the slot opens again). Their requests on it close when the change is sent. */
 export const unassignPerson = scoped(async function unassignPerson(ctx: DomainContext, assignmentId: string): Promise<void> {
   const access = await requireCrew(ctx, 'schedule:draft');
   if (!isUuid(assignmentId)) throw notFound('That assignment');
@@ -397,7 +401,6 @@ export const unassignPerson = scoped(async function unassignPerson(ctx: DomainCo
     if (!row) throw notFound('That assignment');
     requireSiteScope(access, row.shift.siteId);
     await tx.update(shiftAssignments).set({ deletedAt: new Date(), updatedAt: new Date() }).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.id, assignmentId)));
-    await tx.update(shiftRequests).set({ status: 'cancelled', updatedAt: new Date() }).where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.status, 'pending'), or(and(eq(shiftRequests.shiftId, row.shift.id), eq(shiftRequests.fromPersonId, row.assignment.personId)), and(eq(shiftRequests.toShiftId, row.shift.id), eq(shiftRequests.toPersonId, row.assignment.personId)))));
     await markChanged(tx, ctx.orgId, row.shift.siteId, row.shift.weekStart);
     await logActivity(tx, ctx, { verb: 'shift.unassigned', entityType: 'shift', entityId: row.shift.id, before: { personId: row.assignment.personId } });
   });

@@ -11,7 +11,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { member, user, vendors } from '@kitstak/db/schema';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { activity, areas, laborClasses, people, personPay, personPrivate, personWages, settings, shiftAssignments, sites } from '@/server/db/schema';
+import { activity, areas, laborClasses, people, personPay, personPrivate, personWages, publishedAssignments, settings, shiftAssignments, sites } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { canCrew, type CrewAction } from '@/lib/permissions';
 import { isRealDate } from '@/lib/dates';
@@ -663,7 +663,8 @@ export const removePerson = scoped(async function removePerson(ctx: DomainContex
     const [led] = await tx.select({ n: sql<number>`count(*)::int` }).from(people).where(and(eq(people.orgId, ctx.orgId), eq(people.leadPersonId, personId), isNull(people.deletedAt)));
     if ((led?.n ?? 0) > 0) throw conflict('This person leads other people. Pick a new lead for them first.');
     const [scheduled] = await tx.select({ n: sql<number>`count(*)::int` }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.personId, personId), isNull(shiftAssignments.deletedAt)));
-    if ((scheduled?.n ?? 0) > 0) throw conflict('This person is on the schedule. Set an end date for them, or take them off their shifts first.');
+    const [sent] = await tx.select({ n: sql<number>`count(*)::int` }).from(publishedAssignments).where(and(eq(publishedAssignments.orgId, ctx.orgId), eq(publishedAssignments.personId, personId)));
+    if ((scheduled?.n ?? 0) + (sent?.n ?? 0) > 0) throw conflict('This person is on the schedule. Set an end date for them, or take them off their shifts and send the changes first.');
     await tx.update(people).set({ deletedAt: new Date(), userId: null, badgeHash: null, updatedAt: new Date(), version: sql`${people.version} + 1` }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId)));
     await logActivity(tx, ctx, { verb: 'person.removed', entityType: 'person', entityId: personId, before: { number: person.number, name: `${person.firstName} ${person.lastName}` } });
   });

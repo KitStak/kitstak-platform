@@ -1,4 +1,4 @@
-/** 5.3 Schedule: shift templates, site weeks, shifts, assignments and shift requests (migration 0002). */
+/** 5.3 Schedule: shift templates, site weeks, shifts, assignments and shift requests (migration 0002), and the copy people were sent (0003). */
 import { boolean, date, integer, jsonb, smallint, text, time, uuid } from 'drizzle-orm/pg-core';
 import { base, crewSchema, deletedAt, tstz, version } from './_shared';
 
@@ -24,9 +24,6 @@ export const shiftTemplates = crewSchema.table('shift_templates', {
   updatedBy: uuid('updated_by'),
 });
 
-/** Per person, a hash of the shifts that were last published to them. */
-export type PublishedSnapshot = Record<string, string>;
-
 export const scheduleWeeks = crewSchema.table('schedule_weeks', {
   ...base(),
   siteId: uuid('site_id').notNull(),
@@ -36,7 +33,6 @@ export const scheduleWeeks = crewSchema.table('schedule_weeks', {
   publishedBy: uuid('published_by'),
   publishCount: integer('publish_count').notNull().default(0),
   changedSincePublish: boolean('changed_since_publish').notNull().default(false),
-  publishedSnapshot: jsonb('published_snapshot').$type<PublishedSnapshot>().notNull().default({}),
   isSample: boolean('is_sample').notNull().default(false),
   version: version(),
 });
@@ -79,6 +75,30 @@ export const shiftAssignments = crewSchema.table('shift_assignments', {
   deletedAt: deletedAt(),
 });
 
+/** A shift as it was last sent (one row per shift of a published week). */
+export const publishedShifts = crewSchema.table('published_shifts', {
+  ...base(),
+  shiftId: uuid('shift_id').notNull(),
+  siteId: uuid('site_id').notNull(),
+  weekStart: date('week_start').notNull(),
+  areaId: uuid('area_id'),
+  templateId: uuid('template_id'),
+  workDate: date('work_date').notNull(),
+  startAt: tstz('start_at').notNull(),
+  endAt: tstz('end_at').notNull(),
+  unpaidBreakMinutes: smallint('unpaid_break_minutes').notNull(),
+  headcount: smallint('headcount').notNull(),
+  leadPersonId: uuid('lead_person_id'),
+  status: text('status').notNull(),
+});
+
+/** Who was sent that shift. */
+export const publishedAssignments = crewSchema.table('published_assignments', {
+  ...base(),
+  shiftId: uuid('shift_id').notNull(),
+  personId: uuid('person_id').notNull(),
+});
+
 export const shiftRequests = crewSchema.table('shift_requests', {
   ...base(),
   kind: text('kind').notNull(),
@@ -92,5 +112,8 @@ export const shiftRequests = crewSchema.table('shift_requests', {
   decidedAt: tstz('decided_at'),
   note: text('note'),
   decisionNote: text('decision_note'),
+  /** Swaps: the coworker's answer. Null while they have not answered. */
+  peerAnswer: text('peer_answer'),
+  peerAnsweredAt: tstz('peer_answered_at'),
   isSample: boolean('is_sample').notNull().default(false),
 });

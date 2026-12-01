@@ -32,8 +32,18 @@ const scopeStore = (globalSlot.__kitstakCrewScope ??= new AsyncLocalStorage<DbSc
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** True when `CREW_DB_GUARD` is 1, true or on. Read on every call, so a test can flip it. */
+/**
+ * Production never runs a workspace statement outside the plain role (owner decision 2026-12-01):
+ * no flag turns the guard off there, and `db.ts` refuses a statement instead of falling back to the
+ * login role.
+ */
+export function dbGuardRequired(): boolean {
+  return process.env.NODE_ENV === 'production';
+}
+
+/** Always true in production; elsewhere when `CREW_DB_GUARD` is 1, true or on. Read on every call, so a test can flip it. */
 export function dbGuardOn(): boolean {
+  if (dbGuardRequired()) return true;
   const flag = process.env.CREW_DB_GUARD?.trim().toLowerCase();
   return flag === '1' || flag === 'true' || flag === 'on';
 }

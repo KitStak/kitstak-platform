@@ -169,7 +169,7 @@ export function PublishDialog({ open, onOpenChange, week }: { readonly open: boo
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
-        <DialogHeader title={first ? `Publish the week of ${formatDate(week.weekStart)}?` : 'Send the changes?'} description={first ? 'Everyone on the schedule gets a notice in Crew, and an email when they have one.' : 'Only the people whose shifts changed get a notice.'} />
+        <DialogHeader title={first ? `Publish the week of ${formatDate(week.weekStart)}?` : 'Send the changes?'} description={first ? 'Everyone on the schedule gets a notice in Crew, and an email when they have one.' : 'People keep seeing the week as it was last sent until you send. Only the people whose shifts changed get a notice.'} />
         <DialogBody>
           {preview ? (
             <ul className="flex flex-col gap-1 text-sm text-fg" data-testid="publish-preview">

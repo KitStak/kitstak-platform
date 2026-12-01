@@ -638,7 +638,8 @@ House rules (as Pulse 5):
   org on every write; a trigger on the money tables refuses a `customer_id` or `vendor_id` whose `org_id` differs.
 - User columns (`*_by`, `owner_id`, `approver_id`, `submitted_by`) reference `core."user"(id) ON DELETE SET NULL`.
 - **R13, the database guard** (Pulse CONTRACTS 12 rule 13, copied from day one): RLS on every table with one policy `ledger_org_isolation` on
-  `org_id = current_setting('ledger.org_id')::uuid`; with `LEDGER_DB_GUARD=1` every statement runs as the plain role `ledger_app` with the workspace set.
+  `org_id = current_setting('ledger.org_id')::uuid`; with the guard on (always in production, `LEDGER_DB_GUARD=1` elsewhere) every
+  statement runs as the plain role `ledger_app` with the workspace set, and production refuses workspace statements when that role cannot be used (decided 2026-12-01).
   `asSystem(reason, fn)` is the only way around it, for the same list of reasons as Pulse plus the sync worker and the public invoice page lookup.
   `db-guard.test.ts` lists every allowed caller.
 - **SD** = soft delete `deleted_at` (drafts only; posted documents are never deleted, they are voided). **V** = `version int NOT NULL DEFAULT 1`, bumped on
