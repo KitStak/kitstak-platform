@@ -119,7 +119,6 @@ export function WmsCard({ itemId }: { readonly itemId: string }) {
       id="crm-wms-card"
       testId="crm-wms-card"
       title="Warehouse (WMS)"
-      description={query.data?.customer ? 'Linked WMS client' : undefined}
       bodyClassName="p-2 sm:p-3"
     >
       {query.isPending ? (

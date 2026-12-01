@@ -168,7 +168,7 @@ function CreateTaskForm({
             <ProjectsMark size={20} />
           </span>
         }
-        title="Create a task in Projects"
+        title="New task in Projects"
         description={
           <>
             Linked to the {term.toLowerCase()} <span className="font-medium text-fg">{recordName}</span>.

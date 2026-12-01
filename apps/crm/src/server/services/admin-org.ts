@@ -34,7 +34,7 @@ import {
   type KitstakMetadata,
 } from './admin-policy';
 
-export const DATA_REGION = 'United States (us-east) · local development';
+export const DATA_REGION = 'United States (us-east)';
 
 // ---------------------------------------------------------------------------------------------
 // Metadata read / locked read-modify-write

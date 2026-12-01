@@ -160,7 +160,7 @@ export function WorkspaceSwitcher({
                 }}
               >
                 <Plus aria-hidden className="!text-primary-text" />
-                Add workspace
+                New workspace
               </button>
             </div>
           ) : null}

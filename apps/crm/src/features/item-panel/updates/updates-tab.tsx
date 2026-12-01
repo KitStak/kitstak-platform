@@ -70,7 +70,6 @@ export function UpdatesTab({
   const react = useToggleReaction(itemId, me?.id ?? '');
   const { mutate: markItemRead } = useMarkItemUpdatesRead(itemId);
   const now = useNow();
-  const [focusSignal, setFocusSignal] = useState(0);
   const [lightbox, setLightbox] = useState<{ files: readonly FileDto[]; index: number } | null>(null);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [announcement, setAnnouncement] = useState('');
@@ -145,7 +144,7 @@ export function UpdatesTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <Composer key={itemId} itemId={itemId} boardId={boardId} users={users} me={me} readOnly={!canWrite} post={(body) => mutations.post(body)} focusSignal={focusSignal} />
+      <Composer key={itemId} itemId={itemId} boardId={boardId} users={users} me={me} readOnly={!canWrite} post={(body) => mutations.post(body)} />
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
@@ -162,15 +161,8 @@ export function UpdatesTab({
       ) : threads.length === 0 ? (
         <EmptyState
           visual={<UpdatesArt />}
+          // The box above is the prompt; the empty state does not ask again.
           title="No updates yet"
-          description="@mention a teammate to loop them in."
-          actions={
-            canWrite ? (
-              <Button variant="secondary" size="sm" onClick={() => setFocusSignal((value) => value + 1)}>
-                Write the first update
-              </Button>
-            ) : null
-          }
         />
       ) : (
         <div className="flex flex-col gap-3" data-testid="updates-list">

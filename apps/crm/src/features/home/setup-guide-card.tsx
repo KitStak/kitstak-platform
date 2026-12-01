@@ -40,7 +40,7 @@ const CTA_LABELS: Readonly<Record<SetupStepKey, string>> = {
   crm_workspace: 'Browse templates',
   crm_first_deal: 'Open your pipeline',
   invite_team: 'Invite teammates',
-  crm_dashboard: 'Create a dashboard',
+  crm_dashboard: 'New dashboard',
 };
 
 const DASHBOARD_DISABLED_REASON =

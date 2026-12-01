@@ -68,8 +68,6 @@ export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'a
   };
 
   const crumbs = [
-    { label: 'Home', href: routes.home(org.slug) },
-    { label: 'CRM', href: `/${org.slug}/crm/pipeline` },
     record ? { label: record.board.name, href: routes.board(org.slug, record.board.id) } : { label },
     ...(record ? [{ label: record.name }] : []),
   ];

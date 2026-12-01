@@ -65,7 +65,7 @@ export function FilterChips({ state, columns, users, onOpenFilter }: FilterChips
   if (!hasAny) return null;
   const conj = working.filters.conjunction === 'or' ? 'Any of' : null;
   return (
-    <div className="flex items-start gap-2 px-8 pb-2 max-md:px-4" data-testid="filter-chips">
+    <div className="order-last flex basis-full items-start gap-2 pb-2" data-testid="filter-chips">
       <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" aria-label="Active filters">
         {conj && working.filters.rules.length + groups.length > 1 ? <li className="text-sm text-fg-muted">{conj}:</li> : null}
         {search ? <FilterChip icon={<Search aria-hidden />} label={`“${search}”`} onRemove={() => table.setSearch('')} /> : null}

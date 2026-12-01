@@ -1,26 +1,24 @@
 'use client';
 
 /**
- * Board toolbar (TB-001…009): New ‹noun› split button · Search · Person · Filter · Sort · Hide ·
- * Group by · "…" (row height, export, header) · "Save to this view". Responsive by its own
- * width: full labels → icon-only → overflow into the "…" menu. Cmd/Ctrl+F focuses search.
+ * Board toolbar (TB-001…009): Search · Person · Filter · Sort · Hide · Group by · "…" (row height,
+ * export, view actions) · "Save to this view". Shares a row with the view tabs and is responsive by
+ * its own width: full labels → icon-only → overflow into the "…" menu. Cmd/Ctrl+F focuses search.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
+  Copy,
   Download,
   EyeOff,
-  FolderPlus,
+  Link2,
   ListFilter,
   MoreHorizontal,
-  PanelTopClose,
-  PanelTopOpen,
-  Plus,
+  Pencil,
   Rows3,
   RotateCcw,
   Save,
   Search,
-  Upload,
   UserRound,
   Group,
 } from 'lucide-react';
@@ -37,37 +35,41 @@ import {
   DropdownMenuTrigger,
   IconButton,
   SearchInput,
-  SplitButton,
   Tooltip,
   cn,
 } from '@/components/ui';
 import type { CellDensity } from '@/features/cells';
-import type { ColumnDto, ItemDto, UserSummaryDto, ViewType } from '@/server/services/contracts/dto';
+import type { ColumnDto, ItemDto, UserSummaryDto, ViewDto, ViewType } from '@/server/services/contracts/dto';
 import type { WorkingState } from '../hooks/use-working-state';
 import { countRules } from '../lib/filter-model';
+import { toolbarLayout } from '../lib/toolbar-layout';
 import { FilterChips } from './filter-chips';
 import { FilterPanel } from './filter-panel';
 import { GroupByPanel, HidePanel, PersonPanel, SortPanel } from './toolbar-panels';
 import { ToolbarPopover, type ToolbarDisplay } from './toolbar-popover';
+import { pluralOf } from '@/lib/plural';
 
 type Panel = 'person' | 'filter' | 'sort' | 'hide' | 'group';
+
+/** What the tab menu offers for a view; used here when the board has one view and no tab strip. */
+export interface SingleViewActions {
+  readonly setRenamingId: (viewId: string | null) => void;
+  readonly duplicate: (view: ViewDto) => void;
+  readonly copyLink: (view: ViewDto) => void;
+}
 
 export interface BoardToolbarProps {
   readonly viewType: ViewType;
   readonly noun: string;
-  readonly canEdit: boolean;
   readonly columns: readonly ColumnDto[];
   readonly users: readonly UserSummaryDto[];
   readonly items: readonly ItemDto[];
   readonly visibleCount: number;
   readonly state: WorkingState;
   readonly canSave: boolean;
-  readonly creating: boolean;
-  readonly headerCollapsed: boolean;
-  readonly onToggleHeader: () => void;
-  readonly onNewItem: () => void;
-  readonly onNewGroup: () => void;
-  readonly onImport: () => void;
+  /** The board's only view, when its tab is not drawn. */
+  readonly singleView: ViewDto | null;
+  readonly viewActions: SingleViewActions;
   readonly onExport: (format: 'csv' | 'xlsx') => void;
 }
 
@@ -119,6 +121,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const people = usePeople(props.items, props.columns, props.users);
   const isTable = viewType === 'table';
+  const nouns = pluralOf(noun.toLowerCase());
+  const singleView = props.singleView;
   const search = table.state.search;
 
   // Cmd/Ctrl+F focuses board search (only when focus isn't in another editor).
@@ -135,8 +139,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const compact = width < 720;
-  const iconOnly = width < 1080;
+  const { basis, compact, iconOnly } = toolbarLayout({ width, isTable, isDirty: state.isDirty });
   const display = (priority: 1 | 2): ToolbarDisplay => (compact && priority === 2 ? 'menu' : iconOnly && priority === 2 ? 'icon' : 'full');
   const open = (name: Panel) => panel === name;
   const toggle = (name: Panel) => (next: boolean) => setPanel(next ? name : null);
@@ -258,46 +261,16 @@ export function BoardToolbar(props: BoardToolbarProps) {
   ];
 
   return (
-    <div className="flex flex-col">
+    <>
       <div
         ref={rootRef}
         role="toolbar"
         aria-label="Board tools"
         data-testid="board-toolbar"
         data-compact={compact || undefined}
-        className="relative flex h-12 items-center gap-2 px-8 max-md:px-4"
+        className="relative flex h-12 min-w-0 items-center gap-2"
+        style={{ flex: `${isTable ? 1 : 0} 1 ${basis}px` }}
       >
-        {props.canEdit && viewType !== 'form' ? (
-          <SplitButton
-            onClick={props.onNewItem}
-            loading={props.creating}
-            leadingIcon={compact ? <Plus aria-hidden /> : undefined}
-            menuLabel={`More ways to add ${noun.toLowerCase()}s`}
-            className="shrink-0"
-            renderMenu={(trigger) => (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-60" data-testid="new-item-menu">
-                  <DropdownMenuItem icon={<Plus aria-hidden />} onSelect={props.onNewItem}>
-                    New {noun.toLowerCase()}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem icon={<FolderPlus aria-hidden />} onSelect={props.onNewGroup} data-testid="new-group">
-                    New group of {noun.toLowerCase()}s
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem icon={<Upload aria-hidden />} onSelect={props.onImport}>
-                    Import {noun.toLowerCase()}s
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          >
-            <span data-testid="new-item">{compact ? 'New' : `New ${noun.toLowerCase()}`}</span>
-          </SplitButton>
-        ) : null}
-
-        <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border-subtle max-[480px]:hidden" />
-
         {/* Other view types render their own search in their view bar. */}
         {isTable ? (
           <>
@@ -312,17 +285,17 @@ export function BoardToolbar(props: BoardToolbarProps) {
                   setSearchOpen(false);
                 }}
                 onBlur={() => !search && setSearchOpen(false)}
-                aria-label={`Search ${noun.toLowerCase()}s`}
+                aria-label={`Search ${nouns}`}
                 placeholder="Search"
                 data-testid="board-search"
                 containerClassName={cn(
                   'shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none',
-                  compact ? 'w-40' : search ? 'w-[280px]' : 'w-[200px] focus-within:w-[280px]',
+                  compact ? 'w-40' : iconOnly ? 'w-[180px]' : search ? 'w-[240px]' : 'w-[180px] focus-within:w-[240px]',
                 )}
               />
             ) : (
               <IconButton
-                label={`Search ${noun.toLowerCase()}s`}
+                label={`Search ${nouns}`}
                 icon={<Search aria-hidden />}
                 onClick={() => {
                   setSearchOpen(true);
@@ -402,19 +375,26 @@ export function BoardToolbar(props: BoardToolbarProps) {
               <DropdownMenuItem icon={<Rows3 aria-hidden />} onSelect={() => props.onExport('csv')}>
                 Export view to CSV
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                icon={props.headerCollapsed ? <PanelTopOpen aria-hidden /> : <PanelTopClose aria-hidden />}
-                onSelect={props.onToggleHeader}
-              >
-                {props.headerCollapsed ? 'Expand board header' : 'Collapse board header'}
-              </DropdownMenuItem>
+              {singleView ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem icon={<Pencil aria-hidden />} disabled={!props.canSave} onSelect={() => props.viewActions.setRenamingId(singleView.id)}>
+                    Rename view
+                  </DropdownMenuItem>
+                  <DropdownMenuItem icon={<Copy aria-hidden />} disabled={!props.canSave} onSelect={() => props.viewActions.duplicate(singleView)}>
+                    Duplicate view
+                  </DropdownMenuItem>
+                  <DropdownMenuItem icon={<Link2 aria-hidden />} onSelect={() => props.viewActions.copyLink(singleView)}>
+                    Copy link to view
+                  </DropdownMenuItem>
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
       <FilterChips state={state} columns={props.columns} users={props.users} onOpenFilter={() => setPanel('filter')} />
-    </div>
+    </>
   );
 }
 

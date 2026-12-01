@@ -17,6 +17,7 @@ import type {
   UserSummaryDto,
 } from '@/server/services/contracts/dto';
 import { cellDisplay, type CellDisplay } from './cell-display';
+import { countOf } from '@/lib/plural';
 
 const MAX_VISIBLE_COLUMNS = 10;
 const NAME_COLUMN_WIDTH = 320;
@@ -91,7 +92,7 @@ function GroupSection({ group, items, columns, users, terminology }: GroupSectio
           {group.title}
         </span>
         <span className="text-sm text-fg-muted">
-          {items.length} {items.length === 1 ? terminology.toLowerCase() : `${terminology.toLowerCase()}s`}
+          {countOf(items.length, terminology.toLowerCase())}
         </span>
       </div>
       <div
@@ -237,7 +238,7 @@ export function BoardOverview({ boardId }: { readonly boardId: string }) {
         <h1 className="text-2xl font-semibold text-fg">{info.name}</h1>
         {info.description ? <p className="max-w-3xl text-sm text-fg-secondary">{info.description}</p> : null}
         <p className="text-xs text-fg-muted">
-          {board.data.totalItems.toLocaleString('en-US')} {info.itemTerminology.toLowerCase()}s
+          {countOf(board.data.totalItems, info.itemTerminology.toLowerCase())}
           {board.data.nextCursor ? ` · showing first ${board.data.items.length}` : ''}
         </p>
       </header>

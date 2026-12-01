@@ -52,6 +52,29 @@ export function contentRows(tree: WorkspaceTreeDto): ContentRow[] {
   ];
 }
 
+/** A list this short is read at a glance: search, filter and sort would be bigger than the list. */
+export const SHORT_LIST = 8;
+
+export interface ContentTools {
+  readonly visible: boolean;
+  /** Types that are actually in the list, in menu order; a filter with one choice is no filter. */
+  readonly types: readonly Exclude<ContentType, 'all'>[];
+}
+
+/** Which list tools are worth drawing. An active filter always keeps its controls. */
+export function contentTools(rows: readonly ContentRow[], isFiltered: boolean): ContentTools {
+  const order: readonly Exclude<ContentType, 'all'>[] = ['board', 'dashboard', 'folder'];
+  return {
+    visible: isFiltered || rows.length > SHORT_LIST,
+    types: order.filter((type) => rows.some((row) => row.type === type)),
+  };
+}
+
+/** The Folder column is drawn only when something is in a folder. */
+export function contentColumns(rows: readonly ContentRow[]): { readonly hasFolderColumn: boolean } {
+  return { hasFolderColumn: rows.some((row) => row.folderName !== null) };
+}
+
 /** Folder that directly contains the row (null: workspace root). */
 export function parentFolderId(row: ContentRow): string | null {
   if (row.type === 'board') return row.board.folderId;

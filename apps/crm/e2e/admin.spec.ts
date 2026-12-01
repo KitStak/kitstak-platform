@@ -25,7 +25,7 @@ test.describe('admin center', () => {
     const base = await orgBase(page);
     await page.goto(`${base}/admin`);
     await expect(page.getByTestId('admin-center')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(/administration/i);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(/settings/i);
     await expect(page.getByTestId('admin-org-name')).toHaveValue(/.+/);
     const sections: [string, RegExp][] = [
       ['users', /^Users$/],
@@ -258,7 +258,10 @@ test('trash page shows retention and filters', async ({ page, diagnostics }) => 
   await expect(page.getByRole('heading', { level: 1, name: 'Trash' })).toBeVisible();
   await expect(page.getByTestId('trash-retention')).toContainText('30 days');
   await waitForSettled(page);
-  await page.getByTestId('trash-search').fill('zz-no-such-entry-zz');
+  // An empty trash has nothing to search: the empty state stands alone.
+  const search = page.getByTestId('trash-search');
+  await expect(search.or(page.getByText(/trash is empty/i)).first()).toBeVisible();
+  if (await search.isVisible()) await search.fill('zz-no-such-entry-zz');
   await expect(page.getByText(/nothing matches|trash is empty/i).first()).toBeVisible();
   expect(diagnostics.errors).toEqual([]);
 });

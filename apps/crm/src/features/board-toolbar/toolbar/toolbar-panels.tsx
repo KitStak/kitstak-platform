@@ -10,6 +10,7 @@ import type { ColumnDto, UserSummaryDto } from '@/server/services/contracts/dto'
 import { DATE_BUCKETS, type DateBucket, type GroupBySpec } from '../lib/draft';
 import { isDateLike, isGroupable } from '../lib/group-by';
 import { PanelHeader } from './toolbar-popover';
+import { pluralOf } from '@/lib/plural';
 
 // Person ----------------------------------------------------------------------------------------
 
@@ -43,7 +44,7 @@ export function PersonPanel({ people, selected, onSelect, noun }: PersonPanelPro
           size="sm"
           visual={<UserRound aria-hidden className="size-7 text-icon" />}
           title="No one is assigned yet"
-          description={`Assign people to ${noun.toLowerCase()}s to filter by them.`}
+          description={`Assign people to ${pluralOf(noun.toLowerCase())} to filter by them.`}
         />
       ) : (
         <ul className="flex max-h-72 flex-wrap gap-2 overflow-y-auto px-4 py-3" aria-label="People">

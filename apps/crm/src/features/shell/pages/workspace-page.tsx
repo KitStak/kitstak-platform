@@ -1,17 +1,16 @@
 'use client';
 /**
- * Workspace overview: breadcrumb, editable header (tile color, name, description), member stack,
- * Add menu and tabs — Content (searchable / filterable / sortable list of folders, boards and
+ * Workspace overview: editable header (tile color, name, description), member stack, Add menu and
+ * tabs, which share a row with the content tools: Content (searchable / filterable / sortable list of folders, boards and
  * dashboards with the same "…" menus as the sidebar) and Members.
  */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Lock, Users } from 'lucide-react';
 import {
   AvatarGroup,
   Badge,
-  Breadcrumbs,
   Button,
   ColorPicker,
   EmptyState,
@@ -214,16 +213,18 @@ function Header({ workspace }: { readonly workspace: WorkspaceDto }) {
             />
           </h1>
         </div>
-        <InlineEdit
-          label="Workspace description"
-          value={workspace.description ?? ''}
-          placeholder={canWrite ? 'Add workspace description' : 'No description'}
-          disabled={!canWrite}
-          multiline
-          onSave={(description) => void update(workspace, { description: description || null })}
-          className="line-clamp-2 text-base leading-6 text-fg-secondary"
-          inputClassName="text-base leading-6 text-fg"
-        />
+        {canWrite || workspace.description ? (
+          <InlineEdit
+            label="Workspace description"
+            value={workspace.description ?? ''}
+            placeholder="Add workspace description"
+            disabled={!canWrite}
+            multiline
+            onSave={(description) => void update(workspace, { description: description || null })}
+            className="line-clamp-2 text-base leading-6 text-fg-secondary"
+            inputClassName="text-base leading-6 text-fg"
+          />
+        ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <Badge tone={workspace.kind === 'closed' ? 'warning' : 'neutral'} icon={workspace.kind === 'closed' ? <Lock /> : <Users />}>
             {workspace.kind === 'closed' ? 'Closed workspace' : 'Open to everyone in the org'}
@@ -271,19 +272,11 @@ export function WorkspacePage({ workspaceId }: { readonly workspaceId: string })
   const [view, setView] = useWorkspaceUrlState();
   const tab = view.tab;
   const setTab = (next: string) => setView({ tab: next as WorkspaceTab });
-  const crumbs = useMemo(
-    () => [
-      { label: 'Home', href: routes.home(org.slug) },
-      { label: 'Workspaces', href: routes.home(org.slug) },
-      { label: tree.data?.workspace.name ?? 'Workspace' },
-    ],
-    [org.slug, tree.data?.workspace.name],
-  );
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
 
   return (
     <div className="h-full overflow-y-auto" data-testid="workspace-page">
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 py-5 sm:px-8 sm:py-6">
-        <Breadcrumbs items={crumbs} />
         {tree.isPending ? (
           <HeaderSkeleton />
         ) : tree.isError && isNotFound(tree.error) ? (
@@ -319,12 +312,15 @@ export function WorkspacePage({ workspaceId }: { readonly workspaceId: string })
           <>
             <Header workspace={tree.data.workspace} />
             <Tabs value={tab} onValueChange={setTab}>
-              <TabsList variant="underline" aria-label="Workspace sections">
-                <TabsTrigger value="content">Content</TabsTrigger>
-                <TabsTrigger value="members">Members &amp; permissions</TabsTrigger>
-              </TabsList>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <TabsList variant="underline" aria-label="Workspace sections">
+                  <TabsTrigger value="content">Content</TabsTrigger>
+                  <TabsTrigger value="members">Members &amp; permissions</TabsTrigger>
+                </TabsList>
+                <div ref={setToolsSlot} className="empty:hidden" />
+              </div>
               <TabsContent value="content" className="pt-5">
-                <WorkspaceContentTab tree={tree.data} view={view} onViewChange={setView} />
+                <WorkspaceContentTab tree={tree.data} view={view} onViewChange={setView} toolsSlot={toolsSlot} />
               </TabsContent>
               <TabsContent value="members" className="pt-5">
                 <WorkspaceMembersTab workspace={tree.data.workspace} />

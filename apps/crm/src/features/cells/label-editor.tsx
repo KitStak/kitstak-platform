@@ -32,6 +32,7 @@ import {
 import type { Label } from '@/server/db/schema/column-types';
 import { LABEL_PALETTE_ORDER, moveLabel, newLabelId, nextLabelColor, normalizePositions, setDoneLabel, validateLabels } from './lib/labels';
 import type { LabelChange } from './types';
+import { pluralFor } from '@/lib/plural';
 
 export interface LabelEditorProps {
   readonly kind: 'status' | 'dropdown';
@@ -370,7 +371,7 @@ interface DeleteWarningProps {
 }
 
 function DeleteWarning({ label, count, itemNoun, options, replacement, onReplacementChange, onConfirm, onCancel }: DeleteWarningProps) {
-  const noun = count === 1 ? itemNoun.toLowerCase() : `${itemNoun.toLowerCase()}s`;
+  const noun = pluralFor(itemNoun.toLowerCase(), count);
   return (
     <div role="alertdialog" aria-label={`Delete ${label.name || 'label'}`} className="rounded-md border border-warning bg-warning-subtle p-3" data-testid="label-delete-warning">
       <p className="flex items-start gap-2 text-sm text-fg">

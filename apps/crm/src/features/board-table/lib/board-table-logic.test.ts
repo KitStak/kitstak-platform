@@ -248,6 +248,34 @@ describe('row model', () => {
     expect(model.ranges).toHaveLength(2);
   });
 
+  it('gives an empty group no column header and no footer', () => {
+    const model = buildRowModel(base);
+    expect(model.rows.filter((row) => 'groupId' in row && row.groupId === 'g2').map((row) => row.kind)).toEqual([
+      'group-header',
+      'add-item',
+    ]);
+    expect(model.ranges.map((range) => range.hasColumns)).toEqual([true, false]);
+  });
+
+  it('draws the first header on an empty board that is being set up', () => {
+    const model = buildRowModel({ ...base, itemsByGroup: new Map(), showFirstHeader: true });
+    const headers = model.rows.filter((row) => row.kind === 'column-header');
+    expect(headers.map((row) => 'groupId' in row && row.groupId)).toEqual(['g1']);
+  });
+
+  it('draws a footer only when there is something to sum over two rows or more', () => {
+    const kinds = (overrides: Partial<Parameters<typeof buildRowModel>[0]>) =>
+      buildRowModel({ ...base, ...overrides }).rows.map((row) => row.kind);
+    expect(kinds({})).toContain('footer');
+    expect(kinds({ hasFooter: () => false })).not.toContain('footer');
+    expect(kinds({ itemsByGroup: new Map([['g1', ITEMS.slice(0, 1)]]) })).not.toContain('footer');
+  });
+
+  it('does not pin a header for an empty group', () => {
+    const model = buildRowModel({ ...base, itemsByGroup: new Map() });
+    expect(stickyGroupAt(model, rowOffsets(model.rows), LAYOUT.gapFirst + 50, 80)).toBeNull();
+  });
+
   it('collapses groups, expands subitems and hides empty groups when filtering', () => {
     const model = buildRowModel({
       ...base,

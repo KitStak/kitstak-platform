@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * Toolbar: Add widget (split), connected boards, search, person, date range, refresh, present.
+ * Toolbar: Add widget (split), connected boards, search, person, date range, refresh. An empty
+ * dashboard keeps only its boards: there is nothing to filter, and the empty state has the button.
  * One row at every width: below ~900px of toolbar width the search, person and date filters
  * collapse into a single "Filters" popover. The Clear slot is always reserved so activating a
  * filter never reflows the toolbar or shifts the grid.
  */
 import { useEffect, useState } from 'react';
-import { AlertTriangle, FilterX, LayoutGrid, ListFilter, Lock, Plus, RefreshCw, Tv } from 'lucide-react';
+import { AlertTriangle, FilterX, LayoutGrid, ListFilter, Lock, Plus, RefreshCw } from 'lucide-react';
 import {
   Button,
   DropdownMenu,
@@ -54,7 +55,7 @@ export interface DashboardToolbarProps {
   readonly onAutoIncludeChange: (value: boolean) => void;
   readonly onFiltersChange: (next: DashboardFilterState) => void;
   readonly onRefresh: () => void;
-  readonly onPresent: () => void;
+  readonly isEmpty: boolean;
   readonly onUnlock: () => void;
 }
 
@@ -165,7 +166,7 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
       data-testid="dashboard-toolbar"
       data-compact={compact || undefined}
     >
-      {canEdit ? <AddWidgetButton short={compact && size.width < 420} onAddWidget={props.onAddWidget} /> : null}
+      {canEdit && !props.isEmpty ? <AddWidgetButton short={compact && size.width < 420} onAddWidget={props.onAddWidget} /> : null}
       <BoardsPicker
         boards={props.boards}
         connected={props.connected}
@@ -174,7 +175,7 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
         onChange={props.onBoardsChange}
         onAutoIncludeChange={props.onAutoIncludeChange}
       />
-      {compact ? (
+      {props.isEmpty ? null : compact ? (
         <Popover>
           <PopoverTrigger asChild>
             <button
@@ -234,7 +235,7 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
             </Button>
           </Tooltip>
         ) : null}
-        {size.width >= SHOW_UPDATED ? (
+        {size.width >= SHOW_UPDATED && !props.isEmpty ? (
           <span className="flex w-[112px] justify-end text-xs text-fg-muted" aria-live="polite" data-testid="dashboard-updated">
             {updated ?? <span aria-label="Loading" className="h-3 w-20 animate-pulse rounded-sm bg-skeleton" />}
           </span>
@@ -253,8 +254,9 @@ export function DashboardToolbar(props: DashboardToolbarProps) {
             </Button>
           </Tooltip>
         ) : null}
-        <IconButton label="Refresh all widgets" icon={<RefreshCw className={cn(props.refreshing && 'animate-spin')} />} onClick={props.onRefresh} data-testid="dashboard-refresh" />
-        <IconButton label="Present (TV mode)" icon={<Tv />} onClick={props.onPresent} shortcut={['P']} data-testid="dashboard-present" />
+        {props.isEmpty ? null : (
+          <IconButton label="Refresh all widgets" icon={<RefreshCw className={cn(props.refreshing && 'animate-spin')} />} onClick={props.onRefresh} data-testid="dashboard-refresh" />
+        )}
       </div>
     </div>
   );

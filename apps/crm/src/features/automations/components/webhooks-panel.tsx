@@ -78,6 +78,7 @@ export function WebhooksPanel({
   const [logFor, setLogFor] = useState<WebhookDto | null>(null);
   const [deleting, setDeleting] = useState<WebhookDto | null>(null);
   const canWrite = canManage && canEditBoard;
+  const hasWebhooks = (webhooks.data?.length ?? 0) > 0;
 
   const sendTest = (webhook: WebhookDto) =>
     mutations.test.mutate(webhook.id, {
@@ -123,14 +124,15 @@ export function WebhooksPanel({
           header.
         </p>
       </div>
-      {canManage ? (
+      {canManage && hasWebhooks ? (
         <Button
+          variant="secondary"
           leadingIcon={<Plus aria-hidden />}
           onClick={() => setCreating(true)}
           disabled={!canWrite}
           data-testid="webhook-add"
         >
-          Add webhook
+          New webhook
         </Button>
       ) : null}
     </div>
@@ -178,11 +180,13 @@ export function WebhooksPanel({
           <h3 className="text-base font-semibold text-fg">No webhooks on this board</h3>
           <Button
             className="mt-2"
+            variant="secondary"
             leadingIcon={<Plus aria-hidden />}
             onClick={() => setCreating(true)}
             disabled={!canWrite}
+            data-testid="webhook-add"
           >
-            Add webhook
+            New webhook
           </Button>
         </div>
       ) : (
@@ -382,7 +386,7 @@ function CreateWebhookBody({
   return (
     <DialogContent size="md" data-testid="webhook-create-dialog">
       <DialogHeader
-        title="Add a webhook"
+        title="New webhook"
         description="KitStak POSTs a signed JSON payload to this URL when a selected event happens."
       />
       <form

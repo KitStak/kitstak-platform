@@ -261,7 +261,7 @@ export function TimelineView({ boardId, view, onOpenItem, initialSettingsOpen, c
           description={`Bars are drawn from a timeline (start → end) or a date. Add one to plan your ${pluralNoun(noun, 2)}.`}
           actions={
             canEdit ? (
-              <Button loading={createColumn.isPending} onClick={() => createColumn.mutate({ title: 'Timeline', type: 'timeline' }, { onSuccess: (created) => save({ columnKey: created.key }, { immediate: true }) })}>
+              <Button variant="secondary" loading={createColumn.isPending} onClick={() => createColumn.mutate({ title: 'Timeline', type: 'timeline' }, { onSuccess: (created) => save({ columnKey: created.key }, { immediate: true }) })}>
                 Add column
               </Button>
             ) : undefined

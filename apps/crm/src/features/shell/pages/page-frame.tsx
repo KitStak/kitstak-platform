@@ -5,8 +5,7 @@
  * (docs/design/UI-CLEANUP.md, "Surfaces").
  */
 import type { ReactNode } from 'react';
-import { cn, type BreadcrumbItem } from '@/components/ui';
-import { PageCrumbs } from './page-crumbs';
+import { Breadcrumbs, cn, type BreadcrumbItem } from '@/components/ui';
 
 export interface PageFrameProps {
   readonly title: string;
@@ -15,8 +14,11 @@ export interface PageFrameProps {
   readonly actions?: ReactNode;
   readonly children: ReactNode;
   readonly width?: 'default' | 'wide';
-  /** Custom breadcrumb trail; defaults to Home › title. Pass `false` to hide it. */
-  readonly breadcrumbs?: readonly BreadcrumbItem[] | false;
+  /**
+   * Trail to the parent list, for records and nested pages only. A page the navigation links to has
+   * none: the active nav item already says where you are (docs/design/UI-NOISE.md, rule 1).
+   */
+  readonly breadcrumbs?: readonly BreadcrumbItem[];
 }
 
 export function PageFrame({
@@ -36,11 +38,11 @@ export function PageFrame({
           width === 'wide' ? 'max-w-[1440px]' : 'max-w-[1120px]',
         )}
       >
-        {breadcrumbs === false ? null : (
+        {breadcrumbs?.length ? (
           <div className="-mb-4">
-            <PageCrumbs title={title} items={breadcrumbs} />
+            <Breadcrumbs items={breadcrumbs} />
           </div>
-        )}
+        ) : null}
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             {icon ? (

@@ -131,28 +131,33 @@ export function TrashPage() {
         </p>
 
         <SettingsCard padded={false} testId="trash-card">
-          <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-3 sm:px-5">
-            <SearchInput value={q} onValueChange={setQ} placeholder="Search the trash" containerClassName="w-full sm:w-64" aria-label="Search the trash" data-testid="trash-search" />
-            <ToggleGroup<'all' | TrashType>
-              label="Filter by type"
-              size="sm"
-              value={type}
-              onValueChange={setType}
-              options={[
-                { value: 'all', label: trash.data ? `All ${counts.all}` : 'All' },
-                { value: 'board', label: trash.data ? `Boards ${counts.board}` : 'Boards' },
-                { value: 'group', label: trash.data ? `Groups ${counts.group}` : 'Groups' },
-                { value: 'item', label: trash.data ? `Items ${counts.item}` : 'Items' },
-              ]}
-            />
-            <Select
-              aria-label="Filter by board"
-              className="w-full sm:ml-auto sm:w-56"
-              value={boardId}
-              onValueChange={setBoardId}
-              options={[{ value: 'all', label: 'All boards' }, ...boards.map((board) => ({ value: board.id, label: board.name }))]}
-            />
-          </div>
+          {trash.isSuccess && all.length === 0 ? null : (
+            <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-3 sm:px-5">
+              <SearchInput value={q} onValueChange={setQ} placeholder="Search the trash" containerClassName="w-full sm:w-64" aria-label="Search the trash" data-testid="trash-search" />
+              <ToggleGroup<'all' | TrashType>
+                label="Filter by type"
+                size="sm"
+                value={type}
+                onValueChange={setType}
+                options={[
+                  { value: 'all' as const, label: trash.data ? `All ${counts.all}` : 'All', count: 1 },
+                  { value: 'board' as const, label: trash.data ? `Boards ${counts.board}` : 'Boards', count: counts.board },
+                  { value: 'group' as const, label: trash.data ? `Groups ${counts.group}` : 'Groups', count: counts.group },
+                  { value: 'item' as const, label: trash.data ? `Items ${counts.item}` : 'Items', count: counts.item },
+                ]
+                  // Nothing at zero: a type with nothing in it is not a choice, unless it is the active one.
+                  .filter((option) => !trash.data || option.count > 0 || option.value === type)
+                  .map(({ value, label }) => ({ value, label }))}
+              />
+              <Select
+                aria-label="Filter by board"
+                className="w-full sm:ml-auto sm:w-56"
+                value={boardId}
+                onValueChange={setBoardId}
+                options={[{ value: 'all', label: 'All boards' }, ...boards.map((board) => ({ value: board.id, label: board.name }))]}
+              />
+            </div>
+          )}
 
           {chosen.length > 0 ? (
             <div role="toolbar" aria-label="Bulk actions" data-testid="trash-bulk-bar" className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-primary-subtle px-4 py-2 animate-fade-in sm:px-5">

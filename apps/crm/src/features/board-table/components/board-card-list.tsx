@@ -7,7 +7,7 @@
  * tapping a card opens the item panel; editing happens there.
  */
 import { useMemo } from 'react';
-import { AvatarGroup, cn } from '@/components/ui';
+import { AvatarGroup, Button, cn } from '@/components/ui';
 import { LabelChip, labelsFromSettings, useMediaQuery } from '@/features/cells';
 import { formatCurrencyValue, formatNumberValue, type NumberFormatSettings } from '@/features/cells/lib/format';
 import { readCurrency, readNumber } from '@/features/cells/lib/values';
@@ -17,6 +17,7 @@ import { itemsByGroup } from '../lib/filter-sort';
 import { countLabel } from '../lib/terminology';
 import { useBoardTableState } from '../state/use-board-table-state';
 import { groupColorVar, type OpenItemOptions } from '../table-context';
+import { pluralOf } from '@/lib/plural';
 
 /** Below this width the board table renders as cards (matches the Tailwind `md` breakpoint). */
 export const MOBILE_TABLE_QUERY = '(max-width: 767px)';
@@ -105,7 +106,7 @@ export interface BoardCardListProps {
 }
 
 export function BoardCardList({ boardId, payload, items, view, onOpenItem }: BoardCardListProps) {
-  const { state, hasFilters } = useBoardTableState(boardId, view);
+  const { state, hasFilters, clearFilters } = useBoardTableState(boardId, view);
   const terminology = payload.board.itemTerminology || 'Item';
 
   const groups = useMemo(
@@ -157,11 +158,18 @@ export function BoardCardList({ boardId, payload, items, view, onOpenItem }: Boa
       data-testid="board-card-list"
     >
       {visibleTotal === 0 ? (
-        <p role="status" className="px-1 py-10 text-center text-base text-fg-secondary">
-          {hasFilters
-            ? `No ${terminology.toLowerCase()}s match this view.`
-            : `No ${terminology.toLowerCase()}s yet.`}
-        </p>
+        <div role="status" className="flex flex-col items-center gap-3 px-1 py-10 text-center text-base text-fg-secondary">
+          <p>
+            {hasFilters
+              ? `No ${pluralOf(terminology.toLowerCase())} match this view.`
+              : `No ${pluralOf(terminology.toLowerCase())} yet.`}
+          </p>
+          {hasFilters ? (
+            <Button variant="secondary" size="sm" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {groups.map((group) => {
         const list = buckets.get(group.id) ?? [];

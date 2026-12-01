@@ -90,9 +90,11 @@ export interface GroupRange {
   readonly groupId: string;
   /** Index of the group-header row (or the collapsed row). */
   readonly headerIndex: number;
-  /** Index of the last row of the group (footer). */
+  /** Index of the last row of the group (its footer, or the last row when there is none). */
   readonly endIndex: number;
   readonly collapsed: boolean;
+  /** False for an empty group: it has no column header, so nothing is pinned for it. */
+  readonly hasColumns: boolean;
 }
 
 export interface RowModel {
@@ -114,6 +116,10 @@ export interface RowModelInput {
   /** Hide groups without matching items (a filter or search is active). */
   readonly hideEmptyGroups?: boolean;
   readonly canEdit?: boolean;
+  /** Is there anything to sum for these items? Default: a group of two or more. */
+  readonly hasFooter?: (items: readonly ItemDto[]) => boolean;
+  /** Draw the column header on the first group even when it is empty (setting up a new board). */
+  readonly showFirstHeader?: boolean;
   /** Extra space at the bottom while the bulk bar is open. */
   readonly bottomPadding?: number;
 }
@@ -122,17 +128,22 @@ export const itemRowKey = (itemId: string) => `item:${itemId}`;
 export const subitemRowKey = (itemId: string) => `sub:${itemId}`;
 export const addRowKey = (groupId: string) => `add:${groupId}`;
 
+/** A footer over one row only repeats that row. */
+const MIN_FOOTER_ITEMS = 2;
+
 export function buildRowModel(input: RowModelInput): RowModel {
   const rows: TableRow[] = [];
   const ranges: GroupRange[] = [];
   const itemHeight = ROW_HEIGHTS[input.density];
   const canEdit = input.canEdit ?? true;
+  const hasFooter = input.hasFooter ?? (() => true);
   let first = true;
 
   for (const group of input.groups) {
     const items = input.itemsByGroup.get(group.id) ?? [];
     if (input.hideEmptyGroups && items.length === 0) continue;
     rows.push({ kind: 'gap', key: `gap:${group.id}`, height: first ? LAYOUT.gapFirst : LAYOUT.gap });
+    const hasColumns = items.length > 0 || (first && input.showFirstHeader === true);
     first = false;
     const collapsed = Boolean(input.collapseAll) || input.collapsedGroupIds.has(group.id);
     if (collapsed) {
@@ -143,7 +154,7 @@ export function buildRowModel(input: RowModelInput): RowModel {
         height: LAYOUT.collapsed,
         groupId: group.id,
       });
-      ranges.push({ groupId: group.id, headerIndex: index, endIndex: index, collapsed: true });
+      ranges.push({ groupId: group.id, headerIndex: index, endIndex: index, collapsed: true, hasColumns });
       continue;
     }
     const headerIndex = rows.length;
@@ -153,12 +164,14 @@ export function buildRowModel(input: RowModelInput): RowModel {
       height: LAYOUT.groupHeader,
       groupId: group.id,
     });
-    rows.push({
-      kind: 'column-header',
-      key: `cols:${group.id}`,
-      height: LAYOUT.columnHeader,
-      groupId: group.id,
-    });
+    if (hasColumns) {
+      rows.push({
+        kind: 'column-header',
+        key: `cols:${group.id}`,
+        height: LAYOUT.columnHeader,
+        groupId: group.id,
+      });
+    }
     items.forEach((item, index) => {
       rows.push({
         kind: 'item',
@@ -174,8 +187,9 @@ export function buildRowModel(input: RowModelInput): RowModel {
       rows.push({ kind: 'add-item', key: addRowKey(group.id), height: itemHeight, groupId: group.id });
     else if (items.length === 0)
       rows.push({ kind: 'empty-group', key: `empty:${group.id}`, height: itemHeight, groupId: group.id });
-    rows.push({ kind: 'footer', key: `footer:${group.id}`, height: LAYOUT.footer, groupId: group.id });
-    ranges.push({ groupId: group.id, headerIndex, endIndex: rows.length - 1, collapsed: false });
+    if (items.length >= MIN_FOOTER_ITEMS && hasFooter(items))
+      rows.push({ kind: 'footer', key: `footer:${group.id}`, height: LAYOUT.footer, groupId: group.id });
+    ranges.push({ groupId: group.id, headerIndex, endIndex: rows.length - 1, collapsed: false, hasColumns });
   }
   if (rows.length)
     rows.push({ kind: 'gap', key: 'gap:end', height: LAYOUT.gap + (input.bottomPadding ?? 0) });
@@ -229,7 +243,7 @@ export function stickyGroupAt(
   overlayHeight: number,
 ): { groupId: string; push: number } | null {
   for (const range of model.ranges) {
-    if (range.collapsed) continue;
+    if (range.collapsed || !range.hasColumns) continue;
     const start = offsets[range.headerIndex] ?? 0;
     const endRow = model.rows[range.endIndex];
     const end = (offsets[range.endIndex] ?? 0) + (endRow?.height ?? 0);

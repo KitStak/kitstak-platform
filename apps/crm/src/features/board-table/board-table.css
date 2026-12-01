@@ -80,6 +80,11 @@
   .bt-row[data-kind='sub-status'] {
     background: color-mix(in srgb, var(--surface-sunken) 60%, transparent);
   }
+  /* An empty group starts with its add row: no column header above it to draw the top edge. */
+  .bt-row[data-kind='add-item'][data-first='true'] .bt-sticky-cell,
+  .bt-row[data-kind='add-item'][data-first='true'] .bt-body {
+    border-top: 1px solid var(--border-subtle);
+  }
   .bt-row[data-pending='true'] {
     opacity: 0.72;
   }

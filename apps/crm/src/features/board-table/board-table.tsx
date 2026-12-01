@@ -21,6 +21,8 @@ export interface BoardTableProps {
   readonly readOnly?: boolean;
   /** Subscribe to realtime board events (default true). */
   readonly realtime?: boolean;
+  /** The caller draws the empty state; show the grid even when the board has no items. */
+  readonly showWhenEmpty?: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function BoardTable({
   currentUserId,
   readOnly,
   realtime = true,
+  showWhenEmpty,
 }: BoardTableProps) {
   const { payload, items, loadingMore } = useBoardData(boardId, { currentUserId, realtime });
   const mobile = useMobileTable();
@@ -87,6 +90,7 @@ export function BoardTable({
       onOpenItem={open}
       loadingMore={loadingMore}
       readOnly={readOnly}
+      showWhenEmpty={showWhenEmpty}
     />
   );
 }

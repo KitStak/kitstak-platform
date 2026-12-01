@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysFrom, formatDay, formatMoney, formatMonth, formatPercent, initials, noun, plural, relativeDay } from './format';
+import { daysFrom, formatDay, formatMoney, formatMonth, formatPercent, initials, noun, pipelineTiles, plural, relativeDay } from './format';
 
 const TODAY = new Date('2026-11-05T10:00:00Z');
 
@@ -46,5 +46,23 @@ describe('crm format', () => {
     expect(initials('Harbor Distribution')).toBe('HD');
     expect(initials('Acme')).toBe('AC');
     expect(initials('  ')).toBe('?');
+  });
+});
+
+describe('pipelineTiles', () => {
+  const none = { openCount: 0, weighted: 0, wonCount: 0, lostCount: 0, avgDealSize: null };
+
+  it('draws no tile for nothing', () => {
+    expect(pipelineTiles(none, 0).any).toBe(false);
+  });
+
+  it('draws the tiles that say something', () => {
+    const tiles = pipelineTiles({ ...none, openCount: 2, lostCount: 1 }, 0);
+    expect(tiles).toMatchObject({ open: true, weighted: false, won: false, winRate: true, average: false, atRisk: false, any: true });
+  });
+
+  it('leaves out an average of one deal: the Won tile is that number', () => {
+    expect(pipelineTiles({ ...none, wonCount: 1, avgDealSize: 500 }, 0).average).toBe(false);
+    expect(pipelineTiles({ ...none, wonCount: 2, avgDealSize: 500 }, 0).average).toBe(true);
   });
 });

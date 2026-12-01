@@ -2,8 +2,9 @@
 
 /**
  * Numbers (KPI) widget. Every card has the same anatomy so a row of KPIs lines up: headline
- * value, one caption row (delta, or the item count), and one bottom slot (goal bar, sparkline,
- * or an equal-height spacer).
+ * value, one caption row (delta, or how the value is worked out when it is not a plain total), and
+ * one bottom slot (goal bar, sparkline, or an equal-height spacer). A total of nothing says so in
+ * words instead of a large 0.
  */
 import { useId } from 'react';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
@@ -11,6 +12,8 @@ import { Tooltip, cn, toLabelColor } from '@/components/ui';
 import { cssColor } from '../lib/colors';
 import { describeAggregate, formatCompact, formatExact, percentChange, resolveFormat } from '../lib/format';
 import type { WidgetRenderProps } from './types';
+import { countOf } from '@/lib/plural';
+import { isNothingYet, numbersCaption } from '../lib/quiet';
 
 /** A sparkline only tells a story with at least three non-zero points. */
 export function sparklineIsMeaningful(values: readonly number[]): boolean {
@@ -88,37 +91,35 @@ export function NumbersWidget({ insight, settings, filtered }: WidgetRenderProps
   const progress = goal ? Math.min(insight.total / goal, 1) : 0;
   const exact = formatExact(insight.total, format);
   const noMatch = filtered && insight.itemCount === 0;
+  const nothingYet = !noMatch && isNothingYet({ total: insight.total, hasGoal: Boolean(goal), hasComparison: Boolean(insight.comparison) });
+  const caption = numbersCaption(aggregate, insight.valueColumn);
   const sparkValues = insight.sparkline.map((point) => point.value);
   const showSpark = !goal && settings.showSparkline && sparklineIsMeaningful(sparkValues);
   return (
     <div className="flex h-full min-h-0 flex-col [container-type:size]" data-no-match={noMatch || undefined}>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
-        <Tooltip content={noMatch ? 'No items match the dashboard filters' : `${exact} · ${describeAggregate(aggregate, insight.valueColumn, insight.boards)} · ${insight.itemCount} items`}>
+        <Tooltip content={noMatch ? 'No items match the dashboard filters' : `${exact} · ${describeAggregate(aggregate, insight.valueColumn, insight.boards)} · ${countOf(insight.itemCount, 'item')}`}>
           <p
             tabIndex={0}
             className={cn(
               'max-w-full truncate rounded-sm font-medium leading-none tracking-[-0.02em] tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-              noMatch ? 'text-fg-muted' : 'text-fg',
+              noMatch || nothingYet ? 'text-fg-muted' : 'text-fg',
+              nothingYet && 'text-base',
             )}
-            style={{ fontSize: 'clamp(28px, min(16cqw, 34cqh), 60px)' }}
+            style={nothingYet ? undefined : { fontSize: 'clamp(28px, min(16cqw, 34cqh), 60px)' }}
             data-testid="numbers-value"
             aria-label={noMatch ? 'No matching items' : exact}
           >
-            {noMatch ? 'None' : formatCompact(insight.total, format)}
+            {noMatch ? 'None' : nothingYet ? 'Nothing yet' : formatCompact(insight.total, format)}
           </p>
         </Tooltip>
         {noMatch ? (
           <span className="text-xs text-fg-muted">No matching items</span>
         ) : insight.comparison ? (
           <Delta current={insight.comparison.current} previous={insight.comparison.previous} label={insight.comparison.label} />
-        ) : (
-          /* Without a comparison, say what the number is (not just a repeated item count), so
-             two KPIs over the same items still read as different metrics. */
-          <span className="max-w-full truncate px-2 text-xs text-fg-muted">
-            {aggregate !== 'count' && insight.valueColumn ? `${describeAggregate(aggregate, insight.valueColumn, [])} · ` : ''}
-            {insight.itemCount.toLocaleString('en-US')} {insight.itemCount === 1 ? 'item' : 'items'}
-          </span>
-        )}
+        ) : caption && !nothingYet ? (
+          <span className="max-w-full truncate px-2 text-xs text-fg-muted">{caption}</span>
+        ) : null}
       </div>
       <div className={cn(BOTTOM_SLOT, 'mt-2 hidden flex-col justify-end [@container(min-height:116px)]:flex')}>
         {goal && !noMatch ? (

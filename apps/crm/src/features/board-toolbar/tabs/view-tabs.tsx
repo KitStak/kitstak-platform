@@ -38,9 +38,16 @@ export interface ViewTabsProps {
   readonly onSetDefault: (view: ViewDto) => void;
   readonly onCopyLink: (view: ViewDto) => void;
   readonly onReorder: (from: number, to: number) => void;
+  /** Leave out the strip when there is one view: its name says nothing the title does not. */
+  readonly hideSingle?: boolean;
 }
 
+/** Room for the "N more" menu and the add button next to the visible tabs. */
 const RESERVED = 128;
+/** Room for the add button alone, when every tab fits. */
+const ADD_WIDTH = 40;
+const TAB_GAP = 2;
+const DEFAULT_TAB_WIDTH = 120;
 
 function ViewIcon({ view, className }: { readonly view: ViewDto; readonly className?: string }) {
   const meta = viewTypeMeta(view.type);
@@ -208,19 +215,21 @@ export function ViewTabs(props: ViewTabsProps) {
   }, []);
 
   /** Ids that fit; the active tab always stays visible. */
+  const naturalWidth = views.reduce((sum, view) => sum + (widths[view.id] ?? DEFAULT_TAB_WIDTH) + TAB_GAP, 0) + ADD_WIDTH;
   const visibleIds = useMemo(() => {
+    if (naturalWidth <= available) return new Set(views.map((view) => view.id));
     const ids: string[] = [];
     let used = 0;
     const budget = available - RESERVED;
     for (const view of views) {
-      const width = widths[view.id] ?? 120;
+      const width = widths[view.id] ?? DEFAULT_TAB_WIDTH;
       if (used + width > budget && ids.length > 0) break;
       ids.push(view.id);
-      used += width + 2;
+      used += width + TAB_GAP;
     }
     if (activeId && !ids.includes(activeId) && ids.length > 0) ids[ids.length - 1] = activeId;
     return new Set(ids);
-  }, [activeId, available, views, widths]);
+  }, [activeId, available, naturalWidth, views, widths]);
   const overflow = views.filter((view) => !visibleIds.has(view.id));
 
   const onDragEnd = (event: DragEndEvent) => {
@@ -231,8 +240,21 @@ export function ViewTabs(props: ViewTabsProps) {
     if (from >= 0 && to >= 0) props.onReorder(from, to);
   };
 
+  const showStrip = views.length > 1 || props.renamingId !== null || !props.hideSingle;
+  if (!showStrip) {
+    return canEdit ? (
+      <div className="flex h-10 items-center" data-testid="view-tabs">
+        <AddViewMenu onAdd={props.onAdd} pending={props.adding} labeled />
+      </div>
+    ) : null;
+  }
+
   return (
-    <div className="flex h-10 items-center gap-1 border-b border-border-subtle px-8 max-md:px-4" data-testid="view-tabs">
+    <div
+      className="flex h-10 max-w-full min-w-0 items-center"
+      style={{ flex: `0 1 ${Math.ceil(naturalWidth) + TAB_GAP}px` }}
+      data-testid="view-tabs"
+    >
       <div ref={containerRef} className="flex min-w-0 flex-1 items-center gap-0.5">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={views.map((view) => view.id)} strategy={horizontalListSortingStrategy}>

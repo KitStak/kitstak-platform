@@ -1,4 +1,5 @@
 /** Pure formatting helpers for the home page (unit-tested). */
+import { pluralFor } from '@/lib/plural';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -47,10 +48,26 @@ export function proportions(counts: readonly number[]): number[] {
 
 /** Simple English plural for item terminology ("Deal" → "Deals", "Activity" → "Activities"). */
 export function pluralize(word: string, count: number): string {
-  if (count === 1) return word;
-  if (/[^aeiou]y$/i.test(word)) return `${word.slice(0, -1)}ies`;
-  if (/(s|x|ch|sh)$/i.test(word)) return `${word}es`;
-  return `${word}s`;
+  return pluralFor(word, count);
+}
+
+interface TemplateOffer {
+  readonly name: string;
+  readonly kind: string;
+  readonly category: string;
+}
+
+/** Templates worth offering: not the blank board, and not a board the org already has. */
+export function unusedTemplates<T extends TemplateOffer>(
+  templates: readonly T[],
+  boards: readonly { readonly name: string; readonly kind: string }[],
+): T[] {
+  const names = new Set(boards.map((board) => board.name.trim().toLowerCase()));
+  const kinds = new Set(boards.map((board) => board.kind).filter((kind) => kind !== 'custom'));
+  return templates.filter(
+    (template) =>
+      template.category !== 'blank' && !kinds.has(template.kind) && !names.has(template.name.trim().toLowerCase()),
+  );
 }
 
 /** How many cards of at least `minWidth` fit side by side in `width` with `gap` between them. */

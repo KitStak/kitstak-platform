@@ -31,25 +31,21 @@ export function BoardPageSkeleton() {
   return (
     <div className="flex h-full flex-col" aria-busy="true" aria-label="Loading board" data-skeleton data-testid="board-skeleton">
       <div className="flex flex-col gap-2 px-8 pt-4 pb-2 max-md:px-4">
-        <Skeleton width={180} height={10} rounded="full" />
         <div className="flex h-12 items-center gap-3">
           <Skeleton width={32} height={32} rounded="md" />
           <Skeleton width={240} height={22} rounded="full" />
           <div className="ml-auto flex gap-2">
             <Skeleton width={84} height={32} rounded="sm" className="max-md:hidden" />
-            <Skeleton width={84} height={32} rounded="sm" />
             <Skeleton width={32} height={32} rounded="sm" />
+            <Skeleton width={116} height={32} rounded="sm" />
           </div>
         </div>
       </div>
-      <div className="flex h-10 items-center gap-3 border-b border-border-subtle px-8 max-md:px-4">
+      <div className="flex h-12 items-center gap-3 border-b border-border-subtle px-8 max-md:px-4">
         <Skeleton width={96} height={14} rounded="full" />
         <Skeleton width={72} height={14} rounded="full" />
-        <Skeleton width={84} height={14} rounded="full" />
-      </div>
-      <div className="flex h-12 items-center gap-2 px-8 max-md:px-4">
-        <Skeleton width={116} height={32} rounded="sm" />
-        <Skeleton width={200} height={28} rounded="sm" className="max-sm:hidden" />
+        <Skeleton width={84} height={14} rounded="full" className="mr-4" />
+        <Skeleton width={180} height={28} rounded="sm" className="max-sm:hidden" />
         <Skeleton width={72} height={28} rounded="sm" />
         <Skeleton width={72} height={28} rounded="sm" />
       </div>

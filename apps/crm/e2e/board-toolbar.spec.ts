@@ -44,7 +44,11 @@ test.describe('board page: header, tabs and toolbar', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Deals');
     await expect(page.getByRole('grid').first()).toBeVisible();
     await expect(page.getByTestId('view-tab').first()).toBeVisible();
-    await expect(page.getByTestId('board-breadcrumb')).toBeVisible();
+    // The nav shows where the board lives: no breadcrumb, and the description is in Board info.
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(0);
+    await page.getByTestId('board-info-trigger').click();
+    await expect(page.getByTestId('board-info')).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // Search applies live, shows a chip and lands in the URL.
     await page.getByTestId('board-search').fill('Meridian');

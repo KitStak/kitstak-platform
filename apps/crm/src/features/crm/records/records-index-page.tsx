@@ -1,14 +1,15 @@
 'use client';
 /**
  * /crm/accounts and /crm/contacts index: a flat, searchable list of every record on the
- * primary board, each row linking into its 360 page. Chrome (PageFrame, breadcrumbs, the
- * "Open board" action) matches /crm/pipeline and /crm/duplicates.
+ * primary board, each row linking into its 360 page. Chrome (PageFrame, the "Open board" action)
+ * matches /crm/pipeline and /crm/duplicates.
  */
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Building2, ExternalLink, UserRound } from 'lucide-react';
 import {
+  Button,
   buttonVariants,
   EmptyState,
   SearchInput,
@@ -65,14 +66,8 @@ export function RecordsIndexPage({ kind }: { readonly kind: RecordsKind }) {
       width="wide"
       title={copy.title}
       icon={kind === 'contacts' ? <UserRound aria-hidden /> : <Building2 aria-hidden />}
-      description={data?.board ? `${data.board.name} · ${plural(data.board.itemCount, noun(term))}` : undefined}
-      breadcrumbs={[
-        { label: 'Home', href: routes.home(org.slug) },
-        { label: 'CRM', href: `/${org.slug}/crm/pipeline` },
-        { label: copy.title },
-      ]}
       actions={
-        data?.board ? (
+        data?.board && data.rows.length > 0 ? (
           <Link href={routes.board(org.slug, data.board.id)} className={buttonVariants({ variant: 'secondary' })}>
             <ExternalLink aria-hidden />
             Open board
@@ -98,7 +93,7 @@ export function RecordsIndexPage({ kind }: { readonly kind: RecordsKind }) {
         ) : data.rows.length === 0 ? (
           <EmptyState
             title={`No ${noun(term, 2)} yet`}
-            description={`${noun(term, 2).replace(/^./, (c) => c.toUpperCase())} added to ${data.board.name} show up here.`}
+            description={`Add ${noun(term, 2)} on the board and they show up here.`}
             actions={
               <Link href={routes.board(org.slug, data.board.id)} className={buttonVariants({ variant: 'primary' })}>
                 Open {data.board.name}
@@ -125,6 +120,11 @@ export function RecordsIndexPage({ kind }: { readonly kind: RecordsKind }) {
                 illustration="search"
                 title={`No ${noun(term, 2)} match “${search.trim()}”`}
                 description="Try a different name, email or owner."
+                actions={
+                  <Button variant="secondary" size="sm" onClick={() => setSearch('')}>
+                    Clear search
+                  </Button>
+                }
               />
             ) : (
               <RecordsTable kind={kind} rows={rows} orgSlug={org.slug} term={term} />

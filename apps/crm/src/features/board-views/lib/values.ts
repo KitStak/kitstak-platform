@@ -7,6 +7,7 @@ import { toLabelColor, type LabelColor } from '@/components/ui/label-color';
 import type { Label } from '@/server/db/schema/column-types';
 import type { ColumnDto, GroupDto, ItemDto } from '@/server/services/contracts/dto';
 import { isIsoDate, type IsoDate } from './dates';
+import { pluralFor } from '@/lib/plural';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -149,9 +150,5 @@ export function columnCurrency(column: ColumnDto | undefined): string | null {
 
 /** Item terminology helpers ("Deal" → "deals"). */
 export function pluralNoun(noun: string, count: number): string {
-  const lower = noun.toLowerCase();
-  if (count === 1) return lower;
-  if (/(s|x|ch|sh)$/.test(lower)) return `${lower}es`;
-  if (/[^aeiou]y$/.test(lower)) return `${lower.slice(0, -1)}ies`;
-  return `${lower}s`;
+  return pluralFor(noun.toLowerCase(), count);
 }

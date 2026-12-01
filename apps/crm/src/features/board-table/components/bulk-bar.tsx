@@ -97,7 +97,7 @@ export function BulkBar({ items }: { readonly items: readonly ItemDto[] }) {
         <span className="text-sm font-medium text-fg sm:hidden">selected</span>
         <span className="flex flex-col gap-1 max-sm:hidden">
           <span className="text-md font-medium whitespace-nowrap text-fg">
-            {ids.length === 1 ? terminology : `${terminology}s`} selected
+            {plural(terminology, ids.length)} selected
           </span>
           <span className="flex gap-1" aria-hidden>
             {chosen.slice(0, MAX_DOTS).map((item) => (

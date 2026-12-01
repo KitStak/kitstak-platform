@@ -3,6 +3,7 @@
  * item terminology and column titles ("probability", "close date"), ranked by relevance.
  */
 import type { GalleryCategory, TemplateGalleryEntry } from '@/server/services/wizards-gallery';
+import { pluralFor } from '@/lib/plural';
 
 export type GalleryNav = 'recommended' | 'all' | GalleryCategory;
 
@@ -111,7 +112,7 @@ export function navCounts(entries: readonly TemplateGalleryEntry[]): Record<Gall
 
 /** "1 view", "3 views". */
 export function countLabel(count: number, noun: string): string {
-  return `${count} ${count === 1 ? noun : `${noun}s`}`;
+  return `${count} ${pluralFor(noun, count)}`;
 }
 
 /** Boards, views and columns summary line for a card ("5 boards · 23 views"). */

@@ -2,7 +2,7 @@
 
 /** Building blocks shared by widget renderers: skeletons, empty states, legend and tooltip card. */
 import type { ReactNode } from 'react';
-import { AlertTriangle, Database, FilterX, SearchX, Settings2 } from 'lucide-react';
+import { AlertTriangle, Database, FilterX, Hourglass, SearchX, Settings2 } from 'lucide-react';
 import { Button, Skeleton, cn, type LabelColor } from '@/components/ui';
 import type { WidgetKind } from '@/server/services/contracts/dashboard-insights';
 import { cssColor } from '../lib/colors';
@@ -117,8 +117,7 @@ export function NoDataState({ filtered, onConfigure }: { readonly filtered: bool
   return (
     <WidgetState
       icon={<SearchX />}
-      title="No data to display yet"
-      description="Items will appear here as soon as the board has some."
+      title="No data yet"
       action={
         onConfigure ? (
           <Button size="sm" variant="ghost" leadingIcon={<Settings2 />} onClick={onConfigure}>
@@ -128,6 +127,11 @@ export function NoDataState({ filtered, onConfigure }: { readonly filtered: bool
       }
     />
   );
+}
+
+/** There is data, but too little for this kind of picture (one bar, one ranked person). */
+export function TooFewState({ title, description }: { readonly title: string; readonly description?: string }) {
+  return <WidgetState icon={<Hourglass />} title={title} description={description} />;
 }
 
 export function ErrorState({ onRetry }: { readonly onRetry: () => void }) {

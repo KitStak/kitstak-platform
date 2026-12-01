@@ -798,7 +798,7 @@ function PanelBody({
   const boardHref = org ? `/${org.slug}/boards/${data.boardId}` : null;
   const inner = expanded ? 'mx-auto w-full max-w-[880px]' : '';
   const panelTabs: StripTab[] = [
-    { value: 'updates', label: 'Updates', icon: <MessageSquare aria-hidden />, count: updateCount },
+    { value: 'updates', label: 'Updates', icon: <MessageSquare aria-hidden />, count: updateCount || undefined },
     { value: 'files', label: 'Files', icon: <Paperclip aria-hidden />, count: fileCount || undefined },
     { value: 'activity', label: 'Activity log', icon: <Activity aria-hidden /> },
     { value: 'card', label: `${data.term} card`, icon: <FileText aria-hidden /> },
@@ -860,7 +860,7 @@ function PanelBody({
                   data-testid="item-panel-prev"
                 />
                 <span className="hidden min-w-12 text-center text-xs text-fg-muted tabular-nums @min-[600px]:inline" aria-hidden>
-                  {data.neighbors.index} / {data.neighbors.total}
+                  {data.neighbors.index} of {data.neighbors.total}
                 </span>
                 <IconButton
                   size="sm"

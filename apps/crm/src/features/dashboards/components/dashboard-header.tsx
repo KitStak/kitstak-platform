@@ -1,10 +1,11 @@
 'use client';
 
-/** Dashboard header: inline-editable name and description, favorite, viewers, Share and "…" menu. */
+/** Dashboard header: inline-editable name, info (description), favorite, Share and "…" menu. */
 import { useState, type KeyboardEvent } from 'react';
 import {
   Copy,
   Globe2,
+  Info,
   LayoutDashboard,
   LayoutGrid,
   Link2,
@@ -19,7 +20,6 @@ import {
   Tv,
 } from 'lucide-react';
 import {
-  AvatarGroup,
   Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -33,17 +33,19 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   IconButton,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Tooltip,
   cn,
 } from '@/components/ui';
-import type { DashboardDto, UserSummaryDto } from '@/server/services/contracts/dto';
+import type { DashboardDto } from '@/server/services/contracts/dto';
 import type { DashboardSettings } from '@/server/services/contracts/dashboard-insights';
 
 export interface DashboardHeaderProps {
   readonly dashboard: DashboardDto;
   readonly canEdit: boolean;
   readonly favorite: boolean;
-  readonly viewers: readonly UserSummaryDto[];
   readonly settings: Required<Pick<DashboardSettings, 'privacy' | 'autoRefreshSec' | 'lockLayout'>>;
   readonly onRename: (name: string) => void;
   readonly onDescribe: (description: string | null) => void;
@@ -125,11 +127,35 @@ function InlineText({
   );
 }
 
-export function DashboardHeader(props: DashboardHeaderProps) {
-  const { dashboard, canEdit, favorite, viewers, settings } = props;
+/** The dashboard's own description: one click away instead of a line under every title. */
+function DashboardInfo({ dashboard, canEdit, onDescribe }: Pick<DashboardHeaderProps, 'dashboard' | 'canEdit' | 'onDescribe'>) {
+  if (!canEdit && !dashboard.description) return null;
   return (
-    <header className="flex flex-wrap items-start gap-x-4 gap-y-3">
-      <span aria-hidden className="mt-1 hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text sm:flex [&_svg]:size-5">
+    <Popover>
+      <PopoverTrigger asChild>
+        <IconButton label="About this dashboard" icon={<Info />} data-testid="dashboard-info" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(360px,calc(100vw-24px))]">
+        <p className="mb-1 text-xs font-semibold text-fg-muted">Description</p>
+        <InlineText
+          value={dashboard.description ?? ''}
+          placeholder="Add a description"
+          editable={canEdit}
+          multiline
+          label="Dashboard description"
+          className="text-base whitespace-pre-wrap text-fg-secondary"
+          onCommit={(description) => onDescribe(description || null)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function DashboardHeader(props: DashboardHeaderProps) {
+  const { dashboard, canEdit, favorite, settings } = props;
+  return (
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <span aria-hidden className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-text sm:flex [&_svg]:size-5">
         <LayoutDashboard />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -144,6 +170,7 @@ export function DashboardHeader(props: DashboardHeaderProps) {
               onCommit={(name) => name && props.onRename(name)}
             />
           </h1>
+          <DashboardInfo dashboard={dashboard} canEdit={canEdit} onDescribe={props.onDescribe} />
           <Tooltip content={favorite ? 'Remove from favorites' : 'Add to favorites'}>
             <button
               type="button"
@@ -162,36 +189,8 @@ export function DashboardHeader(props: DashboardHeaderProps) {
             </Tooltip>
           ) : null}
         </div>
-        <div className="-ml-1.5 min-w-0 max-w-3xl">
-          <InlineText
-            value={dashboard.description ?? ''}
-            placeholder="Add a description"
-            editable={canEdit}
-            multiline
-            label="Dashboard description"
-            className="text-base text-fg-secondary"
-            onCommit={(description) => props.onDescribe(description || null)}
-          />
-        </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {viewers.length > 0 ? (
-          <Tooltip content={settings.privacy === 'private' ? 'Only you can see this dashboard' : `${viewers.length} people can see this dashboard`}>
-            <span className="hidden md:inline-flex" tabIndex={0}>
-              <AvatarGroup
-                people={viewers.map((user) => ({ id: user.id, name: user.name, src: user.image }))}
-                max={4}
-                size="md"
-                className="-space-x-1 [&>span]:ring-[var(--surface-sunken)]"
-                renderOverflow={(hidden) => (
-                  <span className="flex size-full items-center justify-center rounded-full border border-border-default bg-panel text-xs font-semibold text-fg-secondary">
-                    +{hidden.length}
-                  </span>
-                )}
-              />
-            </span>
-          </Tooltip>
-        ) : null}
         <Button variant="secondary" leadingIcon={<Share2 />} onClick={props.onShare} data-testid="dashboard-share">
           <span className="hidden sm:inline">Share</span>
         </Button>
@@ -208,7 +207,7 @@ function DashboardMenu({ canEdit, settings, onDuplicate, onPresent, onDelete, on
         <IconButton label="Dashboard options" icon={<MoreHorizontal />} variant="outline" data-testid="dashboard-menu" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[232px]">
-        <DropdownMenuItem icon={<Tv />} onSelect={onPresent}>
+        <DropdownMenuItem icon={<Tv />} onSelect={onPresent} shortcut="P" data-testid="dashboard-present">
           Present (TV mode)
         </DropdownMenuItem>
         <DropdownMenuItem icon={<Link2 />} onSelect={onCopyLink}>

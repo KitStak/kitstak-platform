@@ -33,6 +33,7 @@ import {
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '../api';
 import { formatDate, relativeTime } from '../format';
 import { ErrorPanel, SectionHeader, SettingsCard, TABLE_CELL, TABLE_HEAD, TABLE_ROW, TableSkeleton } from '../ui';
+import { tokenTools } from '../token-tools';
 
 const STATUS_TONE = { active: 'success', expired: 'warning', revoked: 'neutral' } as const;
 
@@ -65,6 +66,8 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
     [all, showInactive],
   );
 
+  const tools = tokenTools({ allowOrgScope, isAdmin, isLoaded: tokens.isSuccess, count: all.length });
+
   return (
     <SettingsCard
       title="Personal API tokens"
@@ -81,7 +84,7 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
               data-testid="tokens-show-inactive"
             />
           ) : null}
-          {allowOrgScope && isAdmin ? (
+          {tools.showOwnerToggle ? (
             <ToggleGroup
               label="Token owner"
               size="sm"
@@ -93,9 +96,11 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
               ]}
             />
           ) : null}
-          <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="token-create-open">
-            New token
-          </Button>
+          {tools.showNewToken ? (
+            <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="token-create-open">
+              New token
+            </Button>
+          ) : null}
         </div>
       }
     >
@@ -126,7 +131,7 @@ export function ApiTokensPanel({ allowOrgScope = false }: { readonly allowOrgSco
           title="No API tokens yet"
           description="Create a token to connect a script, a BI tool or your own integration."
           actions={
-            <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)}>
+            <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="token-create-open">
               New token
             </Button>
           }

@@ -28,6 +28,7 @@ import {
   checkboxSummary,
   countSummary,
   dateRangeSummary,
+  hasColumnSummary,
   mirrorIsNumeric,
   numericSummary,
   numericValues,
@@ -54,7 +55,8 @@ export interface CellSummaryProps {
 export function CellSummary({ column, items, board, users = [], onFilterLabel, className, compact }: CellSummaryProps) {
   const kind = COLUMN_TYPE_REGISTRY[column.type].summary;
   let body: React.ReactNode = null;
-  if (column.type === 'checkbox') body = <CheckboxSummary column={column} items={items} />;
+  if (!hasColumnSummary(column, items, board?.columns)) body = null;
+  else if (column.type === 'checkbox') body = <CheckboxSummary column={column} items={items} />;
   else if (kind === 'battery') body = <Battery column={column} items={items} onFilterLabel={onFilterLabel} compact={compact} />;
   else if (column.type === 'mirror' && !mirrorIsNumeric(column, items)) body = <CountSummary column={column} items={items} />;
   else if (kind === 'numeric') body = <NumericSummary column={column} items={items} board={board} />;
@@ -93,7 +95,6 @@ function Battery({
   readonly compact?: boolean;
 }) {
   const summary = useMemo(() => batterySummary(column, items), [column, items]);
-  if (summary.total === 0) return <span className="h-6 w-full rounded-sm bg-[var(--label-gray)] opacity-60" aria-label="No items" />;
   return (
     <div
       role="group"

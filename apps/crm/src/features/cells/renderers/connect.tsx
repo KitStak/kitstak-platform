@@ -8,6 +8,7 @@ import { readIds } from '../lib/values';
 import { EmptyGhost, EmptyListMessage } from '../parts/common';
 import { useDebounced } from '../parts/use-debounced';
 import type { ConnectCandidate } from '../types';
+import { pluralOf } from '@/lib/plural';
 
 const UNAVAILABLE = 'Item unavailable';
 
@@ -165,7 +166,7 @@ function ConnectEditor({ ctx }: { readonly ctx: CellRenderContext }) {
           setQuery(next);
           setActive(0);
         }}
-        placeholder={`Search ${noun}s to link`}
+        placeholder={`Search ${pluralOf(noun)} to link`}
         aria-controls={listId}
         loading={results.isFetching && !results.isLoading}
       />
@@ -183,14 +184,14 @@ function ConnectEditor({ ctx }: { readonly ctx: CellRenderContext }) {
         ) : null}
         {results.isError ? (
           <li className="px-2 py-4 text-center text-sm text-danger-text">
-            Couldn&apos;t load {noun}s.{' '}
+            Couldn&apos;t load {pluralOf(noun)}.{' '}
             <button type="button" className="font-semibold underline" onClick={() => void results.refetch()}>
               Retry
             </button>
           </li>
         ) : null}
         {search && results.isSuccess && flat.length === 0 ? (
-          <EmptyListMessage>{debounced ? `No ${noun}s match “${debounced}”` : `No ${noun}s to link yet`}</EmptyListMessage>
+          <EmptyListMessage>{debounced ? `No ${pluralOf(noun)} match “${debounced}”` : `No ${pluralOf(noun)} to link yet`}</EmptyListMessage>
         ) : null}
         {groupResults(flat).map((group) => (
           <li key={group.key} role="presentation">

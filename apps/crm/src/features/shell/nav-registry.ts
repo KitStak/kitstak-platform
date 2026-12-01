@@ -89,10 +89,10 @@ export function buildNavCommands(input: NavRegistryInput): NavCommand[] {
     { id: 'go-automations', label: 'Automations', keywords: 'automations rules recipes workflows', href: `/${orgSlug}/automations`, icon: 'automations' },
     { id: 'go-import', label: 'Import', keywords: 'import csv excel upload data', href: routes.importData(orgSlug), icon: 'import' },
     { id: 'go-trash', label: 'Trash', keywords: 'trash deleted archive restore recycle bin', href: routes.trash(orgSlug), icon: 'trash' },
-    { id: 'go-settings', label: 'Profile settings', keywords: 'settings profile preferences account', href: routes.profile(orgSlug), icon: 'settings' },
+    { id: 'go-settings', label: 'My profile', keywords: 'settings profile preferences account', href: routes.profile(orgSlug), icon: 'settings' },
   );
   if (input.canAdmin) {
-    list.push({ id: 'go-admin', label: 'Admin', keywords: 'admin administration members users permissions security billing settings', href: routes.admin(orgSlug), icon: 'admin' });
+    list.push({ id: 'go-admin', label: 'Settings', keywords: 'admin administration members users permissions security billing settings', href: routes.admin(orgSlug), icon: 'admin' });
   }
   for (const workspace of input.workspaces ?? []) {
     list.push({

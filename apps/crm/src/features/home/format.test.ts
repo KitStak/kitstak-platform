@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDueLabel, formatRelativeTime, greetingFor, pluralize, proportions } from './format';
+import { formatDueLabel, formatRelativeTime, greetingFor, pluralize, proportions, unusedTemplates } from './format';
 
 describe('greetingFor', () => {
   it('returns a greeting for each part of the day', () => {
@@ -39,5 +39,26 @@ describe('home formatters', () => {
     expect(pluralize('activity', 3)).toBe('activities');
     expect(pluralize('deal', 1)).toBe('deal');
     expect(pluralize('box', 2)).toBe('boxes');
+  });
+});
+
+describe('unusedTemplates', () => {
+  const templates = [
+    { name: 'Deals', kind: 'deals', category: 'crm' },
+    { name: 'Projects', kind: 'custom', category: 'work' },
+    { name: 'Hiring', kind: 'custom', category: 'work' },
+    { name: 'Blank', kind: 'custom', category: 'blank' },
+  ];
+
+  it('leaves out boards the org already has, by kind or by name', () => {
+    const boards = [
+      { name: 'Pipeline 2026', kind: 'deals' },
+      { name: 'projects ', kind: 'custom' },
+    ];
+    expect(unusedTemplates(templates, boards).map((template) => template.name)).toEqual(['Hiring']);
+  });
+
+  it('offers everything but the blank board to a new org', () => {
+    expect(unusedTemplates(templates, []).map((template) => template.name)).toEqual(['Deals', 'Projects', 'Hiring']);
   });
 });

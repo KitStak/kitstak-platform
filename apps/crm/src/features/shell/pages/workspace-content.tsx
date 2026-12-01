@@ -1,6 +1,7 @@
 'use client';
 /** Workspace overview "Content" tab: search, type filter, sort and a list with row menus. */
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Lock, Plus, Share2, Upload, X } from 'lucide-react';
 import { Button, EmptyState, SearchInput, Select, ToggleGroup, cn } from '@/components/ui';
@@ -14,13 +15,16 @@ import { useShellStore } from '../store';
 import { useTreeActions } from '../sidebar/tree-actions';
 import { BoardMenu, DashboardMenu, FolderMenu } from '../sidebar/tree-menus';
 import {
+  contentColumns,
   contentRows,
+  contentTools,
   filterAndSort,
   type ContentRow,
   type ContentSort,
   type ContentType,
 } from './workspace-content-model';
 import type { WorkspaceUrlState } from './workspace-url-model';
+import { countOf } from '@/lib/plural';
 
 const TYPE_OPTIONS = [
   { value: 'all', label: 'All' },
@@ -35,7 +39,14 @@ const SORT_OPTIONS = [
   { value: 'type', label: 'Type' },
 ];
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_32px] items-center gap-4 px-4 md:grid-cols-[minmax(0,1fr)_120px_160px_120px_32px]';
+const ROW = 'grid grid-cols-[minmax(0,1fr)_32px] items-center gap-4 px-4';
+const ROW_PLAIN = 'md:grid-cols-[minmax(0,1fr)_120px_32px]';
+const ROW_FOLDER = 'md:grid-cols-[minmax(0,1fr)_160px_120px_32px]';
+
+function typeLabelOf(row: ContentRow): string {
+  if (row.type === 'board') return `${BOARD_KIND_META[row.board.kind].label} board`;
+  return row.type === 'dashboard' ? 'Dashboard' : 'Folder';
+}
 
 function RowName({
   row,
@@ -56,17 +67,15 @@ function RowName({
     );
   const content = (
     <>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken">{icon}</span>
+      <span role="img" aria-label={typeLabelOf(row)} title={typeLabelOf(row)} className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken">
+        {icon}
+      </span>
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium text-fg group-hover/link:text-primary-text" title={row.name}>
           {row.name}
         </span>
-        {row.type === 'board' && row.board.description ? (
-          <span className="truncate text-xs text-fg-muted">{row.board.description}</span>
-        ) : row.type === 'folder' ? (
-          <span className="text-xs text-fg-muted">
-            {row.childCount} {row.childCount === 1 ? 'item' : 'items'}
-          </span>
+        {row.type === 'folder' && row.childCount > 0 ? (
+          <span className="text-xs text-fg-muted">{countOf(row.childCount, 'item')}</span>
         ) : null}
       </span>
       {row.type === 'board' && row.board.privacy === 'private' ? <Lock aria-label="Private board" className="size-3.5 shrink-0 text-icon" /> : null}
@@ -98,9 +107,11 @@ export interface WorkspaceContentTabProps {
   readonly tree: WorkspaceTreeDto;
   readonly view: WorkspaceUrlState;
   readonly onViewChange: (patch: Partial<WorkspaceUrlState>) => void;
+  /** Where search, type filter and sort are drawn: the tab row, so they add no header row. */
+  readonly toolsSlot: HTMLElement | null;
 }
 
-export function WorkspaceContentTab({ tree, view, onViewChange }: WorkspaceContentTabProps) {
+export function WorkspaceContentTab({ tree, view, onViewChange, toolsSlot }: WorkspaceContentTabProps) {
   const { org } = useOrg();
   const actions = useTreeActions(org.id, tree.workspace.id);
   const requestCreate = useShellStore((state) => state.requestCreate);
@@ -117,13 +128,18 @@ export function WorkspaceContentTab({ tree, view, onViewChange }: WorkspaceConte
     [all, type, query, sort, folder?.id],
   );
   const filtered = Boolean(query.trim()) || type !== 'all' || folder !== null;
+  const tools = contentTools(all, filtered);
+  const { hasFolderColumn } = contentColumns(all);
+  const rowClass = cn(ROW, hasFolderColumn ? ROW_FOLDER : ROW_PLAIN);
+  const typeOptions = TYPE_OPTIONS.filter((option) => option.value === 'all' || tools.types.includes(option.value));
   const clearFilters = () => onViewChange({ q: '', type: 'all', folder: null });
 
   if (all.length === 0) {
     return (
       <EmptyState
         illustration="workspace"
-        title="Start by adding a board"
+        title="No boards yet"
+        description="Add a board to start tracking work here."
         actions={
           canCreate ? (
             <>
@@ -145,53 +161,58 @@ export function WorkspaceContentTab({ tree, view, onViewChange }: WorkspaceConte
 
   return (
     <div className="flex flex-col gap-4" data-testid="workspace-content">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-full sm:w-64">
-          <SearchInput
-            value={query}
-            onValueChange={setQuery}
-            placeholder="Search this workspace"
-            aria-label="Search this workspace"
-            size="sm"
-          />
-        </div>
-        <ToggleGroup label="Filter by type" value={type} onValueChange={setType} options={TYPE_OPTIONS} size="sm" />
-        {folder ? (
-          <span
-            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-sunken pr-1 pl-2.5 text-sm text-fg"
-            data-testid="workspace-folder-filter"
-          >
-            <FolderGlyph folderId={folder.id} open color={folder.color} className="size-3.5" />
-            <span className="max-w-40 truncate" title={folder.name}>
-              {folder.name}
-            </span>
-            <button
-              type="button"
-              aria-label={`Show all content, not only ${folder.name}`}
-              onClick={() => onViewChange({ folder: null })}
-              className="inline-flex size-5 items-center justify-center rounded-full text-icon transition-colors hover:bg-pressed hover:text-icon-strong focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              <X aria-hidden className="size-3.5" />
-            </button>
-          </span>
-        ) : null}
-        <div className="ml-auto flex items-center gap-2">
-          <span className="hidden text-sm text-fg-muted sm:inline">Sort</span>
-          <Select
-            value={sort}
-            onValueChange={(value) => setSort(value as ContentSort)}
-            options={SORT_OPTIONS}
-            size="sm"
-            aria-label="Sort content"
-            className="w-40"
-          />
-        </div>
-      </div>
+      {tools.visible && toolsSlot
+        ? createPortal(
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-full sm:w-56">
+                <SearchInput
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder="Search this workspace"
+                  aria-label="Search this workspace"
+                  size="sm"
+                />
+              </div>
+              {tools.types.length > 1 ? (
+                <ToggleGroup label="Filter by type" value={type} onValueChange={setType} options={typeOptions} size="sm" />
+              ) : null}
+              {folder ? (
+                <span
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border-default bg-sunken pr-1 pl-2.5 text-sm text-fg"
+                  data-testid="workspace-folder-filter"
+                >
+                  <FolderGlyph folderId={folder.id} open color={folder.color} className="size-3.5" />
+                  <span className="max-w-40 truncate" title={folder.name}>
+                    {folder.name}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Show all content, not only ${folder.name}`}
+                    onClick={() => onViewChange({ folder: null })}
+                    className="inline-flex size-5 items-center justify-center rounded-full text-icon transition-colors hover:bg-pressed hover:text-icon-strong focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <X aria-hidden className="size-3.5" />
+                  </button>
+                </span>
+              ) : null}
+              <div className="flex items-center gap-2">
+                <Select
+                  value={sort}
+                  onValueChange={(value) => setSort(value as ContentSort)}
+                  options={SORT_OPTIONS}
+                  size="sm"
+                  aria-label="Sort content"
+                  className="w-40"
+                />
+              </div>
+            </div>,
+            toolsSlot,
+          )
+        : null}
       <div className="overflow-hidden rounded-lg border border-border-subtle bg-panel">
-        <div className={cn(ROW, 'hidden h-9 border-b border-border-subtle bg-sunken text-xs font-semibold text-fg-muted md:grid')}>
+        <div className={cn(rowClass, 'h-9 border-b border-border-subtle bg-sunken text-xs font-semibold text-fg-muted', rows.length === 0 ? 'hidden' : 'hidden md:grid')}>
           <span>Name</span>
-          <span>Type</span>
-          <span>Folder</span>
+          {hasFolderColumn ? <span>Folder</span> : null}
           <span>Last updated</span>
           <span className="sr-only">Actions</span>
         </div>
@@ -220,10 +241,8 @@ export function WorkspaceContentTab({ tree, view, onViewChange }: WorkspaceConte
                   : row.type === 'dashboard'
                     ? routes.dashboard(org.slug, row.id)
                     : null;
-              const typeLabel =
-                row.type === 'board' ? BOARD_KIND_META[row.board.kind].label : row.type === 'dashboard' ? 'Dashboard' : 'Folder';
               return (
-                <li key={`${row.type}:${row.id}`} className={cn(ROW, 'group h-14 transition-colors hover:bg-hover')} data-testid="workspace-content-row">
+                <li key={`${row.type}:${row.id}`} className={cn(rowClass, 'group h-12 transition-colors hover:bg-hover')} data-testid="workspace-content-row">
                   {renamingId === row.id ? (
                     <input
                       autoFocus
@@ -250,10 +269,11 @@ export function WorkspaceContentTab({ tree, view, onViewChange }: WorkspaceConte
                   ) : (
                     <RowName row={row} href={href} onOpenFolder={(folderId) => onViewChange({ folder: folderId, type: 'all' })} />
                   )}
-                  <span className="hidden truncate text-sm text-fg-secondary md:block">{typeLabel}</span>
-                  <span className="hidden truncate text-sm text-fg-secondary md:block">{row.folderName ?? 'None'}</span>
+                  {hasFolderColumn ? (
+                    <span className="hidden truncate text-sm text-fg-secondary md:block">{row.folderName ?? ''}</span>
+                  ) : null}
                   <span className="hidden text-sm text-fg-muted tabular-nums md:block">
-                    {row.updatedAt ? formatRelativeTime(row.updatedAt) : 'None'}
+                    {row.updatedAt ? formatRelativeTime(row.updatedAt) : ''}
                   </span>
                   <span className="flex justify-end opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:has-[[data-state=open]]:opacity-100">
                     {row.type === 'board' ? (

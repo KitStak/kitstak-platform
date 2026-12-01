@@ -44,19 +44,19 @@ const COPY: Readonly<
   >
 > = {
   dashboard: {
-    title: 'Create dashboard',
+    title: 'New dashboard',
     label: 'Dashboard name',
     placeholder: 'e.g. Revenue overview',
     cta: 'Create dashboard',
   },
   folder: {
-    title: 'Create folder',
+    title: 'New folder',
     label: 'Folder name',
     placeholder: 'e.g. Enterprise accounts',
     cta: 'Create folder',
   },
   workspace: {
-    title: 'Create workspace',
+    title: 'New workspace',
     label: 'Workspace name',
     placeholder: 'e.g. EMEA Sales',
     cta: 'Create workspace',

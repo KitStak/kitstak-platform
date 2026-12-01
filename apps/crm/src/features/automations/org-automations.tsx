@@ -236,6 +236,8 @@ export function OrgAutomationsPage() {
     .slice()
     .sort((a, b) => b.runsThisMonth - a.runsThisMonth || a.name.localeCompare(b.name));
   const maxRuns = Math.max(1, ...rows.map((row) => row.runsThisMonth));
+  // Meters, filters and a table header over no automations are noise: the empty state stands alone.
+  const isEmpty = usage.isSuccess && rows.length === 0;
   const filtered = q !== '' || status !== 'all' || boardFilter !== 'all';
 
   return (
@@ -244,97 +246,105 @@ export function OrgAutomationsPage() {
       icon={<Zap />}
       width="wide"
     >
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <PageSection className="flex flex-col gap-5 p-5">
-          <div>
-            <h2 className="mb-3 text-md font-semibold text-fg">Runs this month</h2>
-            <UsageMeter usage={data} />
-          </div>
-          {data ? (
-            <div className="grid grid-cols-3 items-end gap-4 border-t border-border-subtle pt-4">
-              <Stat
-                label="Active automations"
-                value={rows.filter((row) => row.enabled).length.toLocaleString()}
-                href={routes.automations(org.slug, 'on')}
-              />
-              <Stat label="Boards" value={boards.length.toLocaleString()} />
-              <Stat
-                label="Failed runs"
-                value={data.failuresThisMonth.toLocaleString()}
-                tone={data.failuresThisMonth > 0 ? 'danger' : undefined}
-                href={routes.automations(org.slug, 'failing')}
-              />
+      {isEmpty ? null : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+          <PageSection className="flex flex-col gap-5 p-5">
+            <div>
+              <h2 className="mb-3 text-md font-semibold text-fg">Runs this month</h2>
+              <UsageMeter usage={data} />
             </div>
-          ) : (
-            <div
-              aria-hidden
-              className="grid grid-cols-3 items-end gap-4 border-t border-border-subtle pt-4"
-            >
-              {[0, 1, 2].map((index) => (
-                <div key={index} className="flex flex-col gap-0.5">
-                  <div className="flex h-4 items-center">
-                    <Skeleton width="70%" height={10} />
+            {data ? (
+              <div className="grid grid-cols-3 items-end gap-4 border-t border-border-subtle pt-4">
+                <Stat
+                  label="Active automations"
+                  value={rows.filter((row) => row.enabled).length.toLocaleString()}
+                  href={routes.automations(org.slug, 'on')}
+                />
+                <Stat label="Boards" value={boards.length.toLocaleString()} />
+                {data.failuresThisMonth > 0 ? (
+                  <Stat
+                    label="Failed runs"
+                    value={data.failuresThisMonth.toLocaleString()}
+                    tone="danger"
+                    href={routes.automations(org.slug, 'failing')}
+                  />
+                ) : null}
+              </div>
+            ) : (
+              <div
+                aria-hidden
+                className="grid grid-cols-3 items-end gap-4 border-t border-border-subtle pt-4"
+              >
+                {[0, 1, 2].map((index) => (
+                  <div key={index} className="flex flex-col gap-0.5">
+                    <div className="flex h-4 items-center">
+                      <Skeleton width="70%" height={10} />
+                    </div>
+                    <div className="flex h-7 items-center">
+                      <Skeleton width={40} height={20} />
+                    </div>
                   </div>
-                  <div className="flex h-7 items-center">
-                    <Skeleton width={40} height={20} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="text-xs text-fg-muted">
-            The allowance is informational in this workspace: automations keep running past it.
-          </p>
-        </PageSection>
-        <PageSection className="flex flex-col p-5">
-          {data ? <DailyBars usage={data} /> : <DailyBarsSkeleton />}
-        </PageSection>
-      </div>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-fg-muted">
+              The allowance is informational in this workspace: automations keep running past it.
+            </p>
+          </PageSection>
+          <PageSection className="flex flex-col p-5">
+            {data ? <DailyBars usage={data} /> : <DailyBarsSkeleton />}
+          </PageSection>
+        </div>
+      )}
 
       <PageSection>
-        <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-3">
-          <SearchInput
-            value={query}
-            onValueChange={setQuery}
-            placeholder="Search automations or boards"
-            aria-label="Search automations"
-            containerClassName="w-full sm:w-72"
-          />
-          <Select
-            aria-label="Filter by status"
-            value={status}
-            onValueChange={(value) => setStatus(value as StatusFilter)}
-            options={[
-              { value: 'all', label: 'All statuses' },
-              { value: 'on', label: 'On' },
-              { value: 'off', label: 'Off' },
-              { value: 'failing', label: 'Failing this month' },
-            ]}
-            className="w-44"
-          />
-          <Select
-            aria-label="Filter by board"
-            value={boardFilter}
-            onValueChange={setBoardFilter}
-            options={[
-              { value: 'all', label: 'All boards' },
-              ...boards.map(([id, name]) => ({ value: id, label: name })),
-            ]}
-            className="w-52"
-          />
-        </div>
-        <div
-          aria-hidden
-          className="hidden grid-cols-[48px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_96px_120px_40px] items-center gap-3 border-b border-border-subtle bg-sunken px-4 py-2 text-xs font-semibold text-fg-secondary md:grid"
-        >
-          <span>On</span>
-          <span>Automation</span>
-          <span>Board</span>
-          <span>Runs this month</span>
-          <span className="text-right">Failures</span>
-          <span>Last run</span>
-          <span />
-        </div>
+        {isEmpty ? null : (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-3">
+            <SearchInput
+              value={query}
+              onValueChange={setQuery}
+              placeholder="Search automations or boards"
+              aria-label="Search automations"
+              containerClassName="w-full sm:w-72"
+            />
+            <Select
+              aria-label="Filter by status"
+              value={status}
+              onValueChange={(value) => setStatus(value as StatusFilter)}
+              options={[
+                { value: 'all', label: 'All statuses' },
+                { value: 'on', label: 'On' },
+                { value: 'off', label: 'Off' },
+                { value: 'failing', label: 'Failing this month' },
+              ]}
+              className="w-44"
+            />
+            <Select
+              aria-label="Filter by board"
+              value={boardFilter}
+              onValueChange={setBoardFilter}
+              options={[
+                { value: 'all', label: 'All boards' },
+                ...boards.map(([id, name]) => ({ value: id, label: name })),
+              ]}
+              className="w-52"
+            />
+          </div>
+        )}
+        {usage.isSuccess && visible.length === 0 ? null : (
+          <div
+            aria-hidden
+            className="hidden grid-cols-[48px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_96px_120px_40px] items-center gap-3 border-b border-border-subtle bg-sunken px-4 py-2 text-xs font-semibold text-fg-secondary md:grid"
+          >
+            <span>On</span>
+            <span>Automation</span>
+            <span>Board</span>
+            <span>Runs this month</span>
+            <span className="text-right">Failures</span>
+            <span>Last run</span>
+            <span />
+          </div>
+        )}
         {usage.isPending ? (
           <div className="flex flex-col" aria-busy="true">
             {Array.from({ length: 6 }, (_, index) => (
@@ -364,7 +374,7 @@ export function OrgAutomationsPage() {
             description={
               filtered
                 ? 'Try clearing the search or filters.'
-                : 'Open any board and choose Automate to add your first recipe.'
+                : 'Open a board and choose Automations in its “…” menu to add the first one.'
             }
             actions={
               filtered ? (

@@ -254,7 +254,7 @@ export function FilesView({ boardId, view, onOpenItem, className }: BoardViewPro
           description="Files from file columns and updates collect here."
           actions={
             canEdit ? (
-              <Button leadingIcon={<Upload aria-hidden />} onClick={() => inputRef.current?.click()} disabled={allItems.length === 0}>
+              <Button variant="secondary" leadingIcon={<Upload aria-hidden />} onClick={() => inputRef.current?.click()} disabled={allItems.length === 0}>
                 Upload files
               </Button>
             ) : undefined
@@ -358,66 +358,68 @@ export function FilesView({ boardId, view, onOpenItem, className }: BoardViewPro
 
   return (
     <ViewCanvas testId="files-view" busy={!files.data} className={className}>
-      <ViewToolbar
-        search={model.search}
-        onSearch={model.setSearch}
-        searchLabel="Search files"
-        end={
-          <>
-            <ToggleGroup
+      {files.data?.length === 0 ? null : (
+        <ViewToolbar
+          search={model.search}
+          onSearch={model.setSearch}
+          searchLabel="Search files"
+          end={
+            <>
+              <ToggleGroup
+                size="sm"
+                label="Layout"
+                value={settings.layout}
+                onValueChange={(value) => save({ layout: value }, { immediate: true })}
+                options={[
+                  { value: 'grid', label: 'Grid', icon: <LayoutGrid aria-hidden />, iconOnly: true },
+                  { value: 'list', label: 'List', icon: <List aria-hidden />, iconOnly: true },
+                ]}
+              />
+              {canEdit ? (
+                <Button size="sm" variant="secondary" leadingIcon={<Upload aria-hidden />} onClick={() => inputRef.current?.click()} disabled={allItems.length === 0}>
+                  <span className="max-[480px]:sr-only">Add files</span>
+                </Button>
+              ) : null}
+            </>
+          }
+        >
+          <span className="w-36" data-testid="files-kind">
+            <Select
               size="sm"
-              label="Layout"
-              value={settings.layout}
-              onValueChange={(value) => save({ layout: value }, { immediate: true })}
+              aria-label="File type"
+              value={settings.kind}
+              onValueChange={(value) => save({ kind: value }, { immediate: true })}
               options={[
-                { value: 'grid', label: 'Grid', icon: <LayoutGrid aria-hidden />, iconOnly: true },
-                { value: 'list', label: 'List', icon: <List aria-hidden />, iconOnly: true },
+                { value: 'all', label: 'All types' },
+                { value: 'image', label: 'Images' },
+                { value: 'pdf', label: 'PDFs' },
+                { value: 'doc', label: 'Documents' },
+                { value: 'sheet', label: 'Spreadsheets' },
+                { value: 'other', label: 'Other' },
               ]}
             />
-            {canEdit ? (
-              <Button size="sm" leadingIcon={<Upload aria-hidden />} onClick={() => inputRef.current?.click()} disabled={allItems.length === 0}>
-                <span className="max-[480px]:sr-only">Add files</span>
-              </Button>
-            ) : null}
-          </>
-        }
-      >
-        <span className="w-36" data-testid="files-kind">
-          <Select
-            size="sm"
-            aria-label="File type"
-            value={settings.kind}
-            onValueChange={(value) => save({ kind: value }, { immediate: true })}
-            options={[
-              { value: 'all', label: 'All types' },
-              { value: 'image', label: 'Images' },
-              { value: 'pdf', label: 'PDFs' },
-              { value: 'doc', label: 'Documents' },
-              { value: 'sheet', label: 'Spreadsheets' },
-              { value: 'other', label: 'Other' },
-            ]}
-          />
-        </span>
-        <span className="w-36">
-          <Select
-            size="sm"
-            aria-label="Sort files"
-            value={settings.sort}
-            onValueChange={(value) => save({ sort: value }, { immediate: true })}
-            options={[
-              { value: 'newest', label: 'Newest first' },
-              { value: 'oldest', label: 'Oldest first' },
-              { value: 'name', label: 'Name' },
-              { value: 'size', label: 'Largest first' },
-            ]}
-          />
-        </span>
-        {files.data ? (
-          <span className="text-sm text-fg-secondary tabular-nums max-[640px]:hidden">
-            {visible.length} {visible.length === 1 ? 'file' : 'files'}
           </span>
-        ) : null}
-      </ViewToolbar>
+          <span className="w-36">
+            <Select
+              size="sm"
+              aria-label="Sort files"
+              value={settings.sort}
+              onValueChange={(value) => save({ sort: value }, { immediate: true })}
+              options={[
+                { value: 'newest', label: 'Newest first' },
+                { value: 'oldest', label: 'Oldest first' },
+                { value: 'name', label: 'Name' },
+                { value: 'size', label: 'Largest first' },
+              ]}
+            />
+          </span>
+          {files.data ? (
+            <span className="text-sm text-fg-secondary tabular-nums max-[640px]:hidden">
+              {visible.length} {visible.length === 1 ? 'file' : 'files'}
+            </span>
+          ) : null}
+        </ViewToolbar>
+      )}
       <div className="relative flex min-h-0 flex-1 flex-col bg-sunken" onDragEnter={onDragEnter} onDragOver={(event) => canEdit && event.preventDefault()} onDragLeave={onDragLeave} onDrop={onDrop}>
         {body}
         {dragOver ? (

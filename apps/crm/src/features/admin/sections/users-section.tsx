@@ -54,6 +54,7 @@ import {
   useTableSort,
 } from '../ui';
 import { InviteMembersDialog } from './invite-members-dialog';
+import { pluralOf } from '@/lib/plural';
 
 type UserSortKey = 'name' | 'role' | 'lastActive' | 'joined';
 const ROLE_ORDER: Readonly<Record<OrgRole, number>> = { owner: 0, admin: 1, member: 2, viewer: 3, guest: 4 };
@@ -192,6 +193,13 @@ export function UsersSection() {
 
   const showInvites = status === 'invited';
   const showInviteSection = status === 'all' && invites.length > 0 && permissions.includes('member:invite');
+  const tiles = (
+    [
+      ['Active', counts.active, 'active'],
+      ['Deactivated', counts.deactivated, 'deactivated'],
+      ['Invited', counts.invited, 'invited'],
+    ] as const
+  ).filter(([, value, key]) => value > 0 || status === key);
   const filtersActive = q !== '' || roleFilter !== 'all' || status !== 'all';
 
   return (
@@ -214,30 +222,26 @@ export function UsersSection() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-3">
-        {(
-          [
-            ['Active', counts.active, 'active'],
-            ['Deactivated', counts.deactivated, 'deactivated'],
-            ['Invited', counts.invited, 'invited'],
-          ] as const
-        ).map(([label, value, key]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={status === key}
-            onClick={() => setStatus(status === key ? 'all' : key)}
-            className={cn(
-              'flex flex-col items-start rounded-lg border bg-panel px-4 py-3 text-left shadow-xs transition-[border-color,background-color] duration-[var(--duration-fast)]',
-              'hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:bg-pressed',
-              status === key ? 'border-border-strong bg-selected' : 'border-border-subtle',
-            )}
-          >
-            <span className="text-sm text-fg-secondary">{label}</span>
-            <span className="text-xl font-semibold text-fg tabular-nums">{users.data ? value : '…'}</span>
-          </button>
-        ))}
-      </div>
+      {tiles.length > 1 ? (
+        <div className="grid grid-cols-3 gap-3">
+          {tiles.map(([label, value, key]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={status === key}
+              onClick={() => setStatus(status === key ? 'all' : key)}
+              className={cn(
+                'flex flex-col items-start rounded-lg border bg-panel px-4 py-3 text-left shadow-xs transition-[border-color,background-color] duration-[var(--duration-fast)]',
+                'hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:bg-pressed',
+                status === key ? 'border-border-strong bg-selected' : 'border-border-subtle',
+              )}
+            >
+              <span className="text-sm text-fg-secondary">{label}</span>
+              <span className="text-xl font-semibold text-fg tabular-nums">{users.data ? value : '…'}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <SettingsCard padded={false} testId="users-card">
         <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-3 sm:px-5">
@@ -378,7 +382,7 @@ export function UsersSection() {
             </table>
           </div>
         )}
-        {users.data && !showInvites && list.length > 0 ? (
+        {users.data && !showInvites && list.length > 0 && filtersActive ? (
           <p className="border-t border-border-subtle px-5 py-2.5 text-sm text-fg-muted" aria-live="polite">
             Showing {pluralize(list.length, 'user')}
             {users.data.users.length !== list.length ? ` of ${users.data.users.length}` : ''}
@@ -429,7 +433,7 @@ export function UsersSection() {
           roleConfirm ? (
             <span data-testid="role-confirm-description">
               {ROLE_POWERS[roleConfirm.role] ??
-                `${ROLE_LABEL[roleConfirm.role]}s lose admin rights: they can no longer manage members, security or org settings.`}{' '}
+                `${pluralOf(ROLE_LABEL[roleConfirm.role])} lose admin rights: they can no longer manage members, security or org settings.`}{' '}
               {roleConfirm.members.some((entry) => entry.role === 'owner' || entry.role === 'admin') && !ROLE_POWERS[roleConfirm.role]
                 ? `This removes admin access from ${roleConfirm.members.filter((entry) => entry.role === 'owner' || entry.role === 'admin').map((entry) => entry.name).join(', ')}.`
                 : 'You can undo this right after.'}

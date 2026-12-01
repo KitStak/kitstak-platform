@@ -7,7 +7,7 @@ export interface AdminSection {
   readonly segment: string;
   readonly label: string;
   readonly description: string;
-  readonly group: 'Organization' | 'Security' | 'Account';
+  readonly group: 'Organization' | 'Access' | 'Plan';
   readonly icon: 'building' | 'users' | 'teams' | 'permissions' | 'security' | 'audit' | 'api' | 'usage';
   readonly permission: Permission;
 }
@@ -17,10 +17,10 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { key: 'users', segment: 'users', label: 'Users', description: 'Roles, invitations and status', group: 'Organization', icon: 'users', permission: 'member:update' },
   { key: 'teams', segment: 'teams', label: 'Teams', description: 'Groups of people and their owners', group: 'Organization', icon: 'teams', permission: 'team:write' },
   { key: 'permissions', segment: 'permissions', label: 'Permissions', description: 'Role matrix and creation rules', group: 'Organization', icon: 'permissions', permission: 'org:update' },
-  { key: 'security', segment: 'security', label: 'Security', description: 'Sessions, sign-in and network rules', group: 'Security', icon: 'security', permission: 'org:update' },
-  { key: 'audit', segment: 'audit-log', label: 'Audit log', description: 'Every security-relevant event', group: 'Security', icon: 'audit', permission: 'audit:read' },
-  { key: 'api', segment: 'api', label: 'API', description: 'Personal API tokens', group: 'Security', icon: 'api', permission: 'api_token:manage' },
-  { key: 'usage', segment: 'usage', label: 'Usage & billing', description: 'Seats, content and plan', group: 'Account', icon: 'usage', permission: 'org:update' },
+  { key: 'security', segment: 'security', label: 'Security', description: 'Sessions, sign-in and network rules', group: 'Access', icon: 'security', permission: 'org:update' },
+  { key: 'audit', segment: 'audit-log', label: 'Audit log', description: 'Every security-relevant event', group: 'Access', icon: 'audit', permission: 'audit:read' },
+  { key: 'api', segment: 'api', label: 'API', description: 'Personal API tokens', group: 'Access', icon: 'api', permission: 'api_token:manage' },
+  { key: 'usage', segment: 'usage', label: 'Usage & billing', description: 'Seats, content and plan', group: 'Plan', icon: 'usage', permission: 'org:update' },
 ];
 
 export function adminHref(orgSlug: string, segment: string): string {

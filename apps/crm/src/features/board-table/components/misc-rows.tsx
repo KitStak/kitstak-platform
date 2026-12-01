@@ -7,6 +7,7 @@ import type { GroupDto, ItemDto } from '@/server/services/contracts/dto';
 import { LAYOUT } from '../lib/rows';
 import { useTableStore } from '../state/table-store';
 import { groupColorVar, useTable } from '../table-context';
+import { pluralOf } from '@/lib/plural';
 
 interface RowPosition {
   readonly index: number;
@@ -34,7 +35,8 @@ export const AddItemRow = memo(function AddItemRow({
   readonly position: RowPosition;
   readonly rowKey: string;
 }) {
-  const { actions, terminology, layout } = useTable();
+  const { actions, terminology, layout, visibleIdsByGroup } = useTable();
+  const isFirstRow = (visibleIdsByGroup.get(group.id)?.length ?? 0) === 0;
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const drop = useTableStore((state) => (state.drop?.rowKey === rowKey ? state.drop.side : null));
@@ -75,6 +77,7 @@ export const AddItemRow = memo(function AddItemRow({
       data-row-key={rowKey}
       data-drop="group-end"
       data-group-id={group.id}
+      data-first={isFirstRow || undefined}
       className="bt-row"
       style={rowStyle(position, group.color)}
     >
@@ -132,7 +135,7 @@ export const EmptyGroupRow = memo(function EmptyGroupRow({
           className="bt-sticky-cell px-3 text-fg-muted"
           style={{ width: layout.stickyWidth - LAYOUT.gutter - LAYOUT.stripe }}
         >
-          No {terminology.toLowerCase()}s in this group yet
+          No {pluralOf(terminology.toLowerCase())} in this group yet
         </div>
       </div>
     </div>
