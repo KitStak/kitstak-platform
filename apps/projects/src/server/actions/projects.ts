@@ -2,91 +2,41 @@
 import { z } from 'zod';
 import {
   addProjectMembers,
-  archiveProject,
-  createProject,
   deleteProject,
   duplicateProject,
-  instantiateTemplate,
   removeProjectMember,
   reorderProject,
   restoreProject,
   saveProjectAsTemplate,
   starProject,
   suggestKey,
-  updateProject,
   updateProjectMemberRole,
 } from '@/server/domain';
-import { runAction } from './_action';
 import {
-  color,
-  icon,
-  jsonObject,
-  name,
-  nullableDate,
-  projectHealth,
-  projectRole,
-  projectStatus,
-  projectVisibility,
-  rank,
-  richText,
-  uuid,
-} from './schemas';
+  key,
+  createSchema,
+  updateSchema,
+  archiveSchema,
+  createProjectOperation,
+  updateProjectOperation,
+  archiveProjectOperation,
+} from '@/server/operations/projects';
+import { runAction } from './_action';
+import { name, projectRole, rank, uuid } from './schemas';
 
-const key = z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9]{1,5}$/, 'Use 2-6 letters or numbers, starting with a letter.');
-
-const projectFields = {
-  name: name(120),
-  key: key.optional(),
-  description: richText.optional(),
-  spaceId: uuid.nullable().optional(),
-  ownerId: uuid.nullable().optional(),
-  status: projectStatus.optional(),
-  health: projectHealth.optional(),
-  startDate: nullableDate.optional(),
-  dueDate: nullableDate.optional(),
-  color: color.optional(),
-  icon: icon.optional(),
-  visibility: projectVisibility.optional(),
-  crmCustomerId: uuid.nullable().optional(),
-  crmItemId: uuid.nullable().optional(),
-  wmsRef: jsonObject.nullable().optional(),
-  members: z.array(z.object({ userId: uuid, role: projectRole })).max(200).optional(),
-};
-
-const createSchema = z.object({
-  ...projectFields,
-  /** `builtin:<slug>` or an org template id. Omit for a blank project. */
-  templateId: z.string().min(1).max(80).optional(),
-  includeTemplateTasks: z.boolean().optional(),
-});
 export type CreateProjectActionInput = z.input<typeof createSchema>;
 
 /** Create a blank project or one from a template. Returns ProjectDetail (navigate to /p/<key>). */
 export async function createProjectAction(input: CreateProjectActionInput) {
-  return runAction(createSchema, input, (data, ctx) => {
-    const { templateId, includeTemplateTasks, ...rest } = data;
-    return templateId
-      ? instantiateTemplate(ctx, templateId, { ...rest, includeTasks: includeTemplateTasks ?? true })
-      : createProject(ctx, rest);
-  });
+  return runAction(createProjectOperation.schema, input, createProjectOperation.run);
 }
 
-const updateSchema = z.object({
-  projectId: uuid,
-  patch: z.object({
-    ...projectFields,
-    name: name(120).optional(),
-    healthNote: z.string().max(500).nullable().optional(),
-    settings: jsonObject.optional(),
-  }).omit({ members: true }),
-});
 export async function updateProjectAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateProject(ctx, data.projectId, data.patch));
+  return runAction(updateProjectOperation.schema, input, updateProjectOperation.run);
 }
 
-const archiveSchema = z.object({ projectId: uuid, archived: z.boolean() });
 export async function archiveProjectAction(input: z.input<typeof archiveSchema>) {
-  return runAction(archiveSchema, input, (data, ctx) => archiveProject(ctx, data.projectId, data.archived));
+  return runAction(archiveProjectOperation.schema, input, archiveProjectOperation.run);
 }
 
 const idSchema = z.object({ projectId: uuid });

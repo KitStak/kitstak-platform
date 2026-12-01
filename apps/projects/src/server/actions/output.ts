@@ -1,13 +1,12 @@
 'use server';
 import { z } from 'zod';
-import { deleteOutput, logOutput, undoLogOutput } from '@/server/domain/programs';
-import { logOutputInputSchema } from '@/lib/program-types';
+import { deleteOutput, undoLogOutput } from '@/server/domain/programs';
+import { logSchema, logOutputOperation } from '@/server/operations/output';
 import { runAction } from './_action';
 import { containerKey, isoDate, qty, uuid, version } from './program-schemas';
 
-const logSchema = z.object({ key: containerKey }).and(logOutputInputSchema);
 export async function logOutputAction(input: z.input<typeof logSchema>) {
-  return runAction(logSchema, input, (data, ctx) => logOutput(ctx, data.key, { date: data.date, entries: data.entries, endOfDay: data.endOfDay }), { revalidate: false });
+  return runAction(logOutputOperation.schema, input, logOutputOperation.run, { revalidate: false });
 }
 
 const undoSchema = z.object({

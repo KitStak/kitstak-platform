@@ -3,7 +3,8 @@
  * the reasons are in `platform-token-model.ts`; `withApi` is the only caller.
  */
 import 'server-only';
-import { ApiTokenError, recordApiTokenEvent, resolveApiToken, scopeAllows, scopeRefusal, type ApiTokenLevel } from '@kitstak/db/api-tokens';
+import { recordTokenWrite } from '@kitstak/db/api-token-write';
+import { ApiTokenError, resolveApiToken, scopeAllows, scopeRefusal, type ApiTokenLevel } from '@kitstak/db/api-tokens';
 import { eq } from 'drizzle-orm';
 import { mustChangePassword } from '@/server/auth/password-change';
 import { db, type Database, type Executor } from '@/server/db';
@@ -12,10 +13,7 @@ import { ForbiddenError, UnauthenticatedError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { enforceRateLimit, rateLimitHeaders } from '@/server/rate-limit';
 import { tokenSession, type TokenPrincipal } from './admin-token-auth';
-import { collectIds, normalizeRoute, platformPermissions } from './platform-token-model';
-
-/** Ids per event row, well under the 4,096 character target limit of `core.api_token_events`. */
-const EVENT_IDS = 90;
+import { normalizeRoute, platformPermissions } from './platform-token-model';
 
 export interface PlatformTokenRoute {
   readonly level: ApiTokenLevel;
@@ -76,35 +74,20 @@ export interface PlatformWrite {
   readonly dryRun: boolean;
 }
 
-/**
- * One line in the token's log per write that was accepted or refused (W6); a large bulk write gets
- * one line per `EVENT_IDS` ids.
- */
 async function recordPlatformWrite(
   executor: Executor,
   input: PlatformWrite & { readonly data?: unknown; readonly errorCode?: string },
 ): Promise<void> {
-  const { path, ids } = collectIds(input.params, input.data);
-  const ok = input.errorCode === undefined;
-  // The ids of records a dry run made do not exist after it, so they are only counted.
-  const kept = input.dryRun ? [] : ids;
-  const parts = Math.max(1, Math.ceil(kept.length / EVENT_IDS));
-  for (let part = 0; part < parts; part += 1) {
-    await recordApiTokenEvent(executor, {
-      tokenId: input.token.tokenId,
-      orgId: input.token.orgId,
-      app: 'crm',
-      action: normalizeRoute(input.method, input.url, input.params),
-      ok,
-      dryRun: input.dryRun,
-      errorCode: input.errorCode ?? null,
-      target: {
-        ...path,
-        ...(ok && { count: ids.length, ids: kept.slice(part * EVENT_IDS, (part + 1) * EVENT_IDS) }),
-        ...(parts > 1 && { part: part + 1, parts }),
-      },
-    });
-  }
+  await recordTokenWrite(executor, {
+    tokenId: input.token.tokenId,
+    orgId: input.token.orgId,
+    app: 'crm',
+    action: normalizeRoute(input.method, input.url, input.params),
+    params: input.params,
+    dryRun: input.dryRun,
+    data: input.data,
+    errorCode: input.errorCode,
+  });
 }
 
 /** Logs a refusal or a dry run, which changed nothing. Best effort: it never fails the answer. */

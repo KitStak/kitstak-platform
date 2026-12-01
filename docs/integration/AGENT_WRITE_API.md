@@ -1,6 +1,6 @@
 # Agent write access: token API for CRM, Projects and Pulse, and MCP write tools
 
-Status: step 1 merged (2026-12-01), step 2 built (section 9). Plan of 2026-11-27. Owner: platform. Goal: let Claude create and change Team1 records in CRM, Projects and Pulse during the migration, through each app's own rules, from the existing KitStak MCP server (`tools/kitstak-mcp`).
+Status: steps 1 and 2 live (2026-12-01), step 3 built (section 10). Plan of 2026-11-27. Owner: platform. Goal: let Claude create and change Team1 records in CRM, Projects and Pulse during the migration, through each app's own rules, from the existing KitStak MCP server (`tools/kitstak-mcp`).
 
 Decided with the user 2026-11-27:
 
@@ -135,3 +135,21 @@ Code: `apps/crm/src/server/services/platform-token-model.ts` (rules), `platform-
 - **Automations, notifications and webhooks** run as they do for the same change in the CRM. Turn off a board's automations before a large import if they should not fire.
 - **New endpoints.** `GET /api/v1/platform-token`. `POST /api/v1/cells/boards/{boardId}/columns/{columnId}/labels` adds labels and never removes one (the existing `PUT` replaces the whole list). `POST /api/v1/boards` takes `empty: true` (no example rows).
 - **MCP.** `KITSTAK_MCP_API_TOKEN` and `KITSTAK_CRM_URL` (default `https://crm.kitstak.app`, https only). Write tools appear only for a `crm:write` token of the server's own organization; a token of another organization stops the server. Every tool is a dry run unless `dry_run: false`, which is refused until a dry run of exactly the same change has passed. A save uses that dry run up, so repeating it needs a new one.
+
+---
+
+## 10. Step 3 as built: Projects and Programs (2026-12-01)
+
+Code: `apps/projects/src/server/agent/` (allowlist, endpoint), `src/server/operations/` (what the screens and the endpoint both run), `src/server/db/unit-of-work.ts`, `packages/db/src/api-token-write.ts` (shared with the CRM), `tools/kitstak-mcp/src/{projects-api,projects-values,tools-projects-write,tools-programs-write}.ts`.
+
+- **One definition.** The server actions' schemas and handlers moved to `src/server/operations/*`; the action and the endpoint run the same one. An action not in `agent/actions.ts` is not reachable (frozen in `actions.test.ts`).
+- **Endpoint.** `POST /api/v1/agent/{action}` takes a platform token and never reads a cookie. `GET /api/v1/agent` says what the token is and may run. Reads a writer needs (`projects.get`, `programs.get`, ...) are actions too, with `projects:read`.
+- **Unit of work.** The domain code uses the app's shared `db` handle. Inside an agent write that handle is the write's transaction (`AsyncLocalStorage`), so every domain call, activity row, notification and automation commits or rolls back together. `db.transaction` inside becomes a savepoint, one at a time. Work that outlives the write (an `after()` callback, a detached promise) uses the pool again, so it is not part of a dry run. No listed operation starts any; keep it that way when you add one. The screens are not affected.
+- **Dry run** is the real run, rolled back, after the checks the database makes at commit. A real write and its `core.api_token_events` row are one transaction.
+- **Refused on purpose:** every delete (taking a link off deletes it, so `links: remove` of section 3 was left out), sharing (visibility, members, owners, private spaces, who may see money), replacing a description (activity does not keep the old text; a token may fill an empty one), a price override on one build, reassigning a build, a project's key, space, settings and linked records, linking a record the owner cannot open, files, month close and reopen, templates, forms, and Pulse (linking or unlinking a job, making one).
+- **Money that reaches Pulse.** A program that bills to a Pulse job posts its output, charges and prices to that job, as it does from the screens. So a Projects token can change what a linked job earns, by changing the program.
+- **Misspelled fields** are refused. The screens' schemas drop unknown fields without a word, which would make a wrong write look complete.
+- **Limits.** As for the CRM (section 9), and two writes of one token at once (each holds a database connection), a schedule line counts as 10 records, a write ends after 30 seconds without progress. Writes end at 60 seconds.
+- **Log, password, membership, plan:** as for the CRM (section 9). A batch logs the ids it named or made. Projects has no IP allow list of its own.
+- **Fixed on the way:** a schedule change that left fields out reset them to the create defaults (days, skipped dates, lead time, holidays). The schedule tab always sends every field, so people were not hit.
+- **Not reachable:** `links.add` and `records.link` need the id of a record in another app; the tools take ids, not names.
