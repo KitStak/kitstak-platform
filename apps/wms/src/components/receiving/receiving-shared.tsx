@@ -7,15 +7,6 @@
  */
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
-import { BarChart3, ChevronDown, ClipboardList, MoveRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import type { FilterFieldDef } from '@/components/grid';
 import { customFieldDefSchema, parseList, tagSchema } from '@/components/shared/contracts';
 import { toast } from '@/components/ui/toast';
@@ -418,49 +409,5 @@ export function slowLoadError(error: string | null, slow: boolean): string | nul
     (slow
       ? 'Loading is taking longer than usual. The server may still be starting; retry to load the list again.'
       : null)
-  );
-}
-
-/** "Putaway & reports" menu on the PO list and Receiving History headers. */
-export function ReceivingReportLinks() {
-  const router = useRouter();
-  const putaway = useCan('inventory.purchase_orders.view').allowed;
-  const poReport = useCan('reports.po_receiving_report.view').allowed;
-  const perf = useCan('analytics.labor_analytics.view').allowed;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="secondary">
-          Putaway &amp; reports
-          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[280px]">
-        <DropdownMenuItem
-          icon={MoveRight}
-          description="Received stock still in a receiving location"
-          disabledReason={putaway ? null : "You don't have permission to view purchase orders"}
-          onSelect={() => router.push('/receiving/putaway')}
-        >
-          Putaway worklist
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          icon={ClipboardList}
-          description="Ordered vs received per PO line (partial receipts)"
-          disabledReason={poReport ? null : "You don't have permission to view the PO receiving report"}
-          onSelect={() => router.push('/reports/po-receiving')}
-        >
-          PO receiving report
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          icon={BarChart3}
-          description="Units and lines received per user and hour"
-          disabledReason={perf ? null : "You don't have permission to view labor analytics"}
-          onSelect={() => router.push('/analytics/labor/receiving-performance')}
-        >
-          Receiving performance
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

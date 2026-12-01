@@ -378,7 +378,7 @@ export async function insertProject(tx: Executor, ctx: DomainContext, input: Cre
       .select({ id: customers.id })
       .from(customers)
       .where(and(eq(customers.id, input.crmCustomerId), eq(customers.orgId, ctx.orgId)));
-    if (!customer) throw invalid('That customer is not in this workspace.');
+    if (!customer) throw invalid('That client is not in this workspace.');
   }
   const kind: ProjectKind = input.kind ?? 'project';
   const ownerId = input.ownerId ?? ctx.userId;

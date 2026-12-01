@@ -14,8 +14,8 @@ A license plate (LP) is a container with its own number, such as a pallet, a tot
 
 ## Create an LP type
 
-1. Go to **Settings > Configuration > LP Types**.
-2. Select **Create LP type**.
+1. Go to **Settings > Configuration > LP types**.
+2. Select **New LP type**.
 3. Fill in the **General**, **Parameters** and **Other info** steps, then save.
 
 | Field | What it does | Required |
@@ -38,8 +38,8 @@ An LP type that still has LP numbers or location capacities can't be deleted.
 
 ## Create LP numbers
 
-1. Go to **Settings > Configuration > LP Numbers**.
-2. Select **Create LP number**.
+1. Go to **Settings > Configuration > LP numbers**.
+2. Select **New LP number**.
 3. Under **Type and location**, choose the **Warehouse**, the **LP type** and, if you want, a **Location**. Empty LPs start in the warehouse's default receiving location when you leave it blank.
 4. Choose **From sequence** to issue numbers from the LP type, and enter the **LP number count**. Turn on **SSCC18** for GS1 serial shipping container codes with a check digit; it needs a **Client**.
 5. Or choose **Custom numbers** and enter each **LP number**, with an optional **Alternate barcode** as a second scan code.
@@ -75,7 +75,7 @@ See [Receive a purchase order](/docs/wms/receive-purchase-order) and [Receive on
 ## Move an LP
 
 - On the **Putaway** worklist, tick **Move the whole LP** to move the LP with every SKU on it. See [Put away received stock](/docs/wms/putaway).
-- In **Inventory by Location**, select **Transfer LP/Loc > Transfer LP**. See [Move and transfer inventory](/docs/wms/transfer-inventory).
+- In **Inventory by location**, select **More > Transfer LP**. See [Move and transfer inventory](/docs/wms/transfer-inventory).
 
 ## Delete LP numbers
 

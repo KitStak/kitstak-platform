@@ -15,7 +15,7 @@ You can receive a purchase order in three ways. **Receive items** receives some 
 
 ## Receive items line by line
 
-1. Go to **Inventory > Purchase Orders** and open the PO.
+1. Go to **Inventory > Purchase orders** and open the PO.
 2. Select **Other actions > Receive items**. The **Receive items** drawer opens with every open line.
 3. Clear the checkbox of any line you are not receiving now.
 4. For each line, check or fill in the fields below.
@@ -74,9 +74,9 @@ Messages show your own codes in place of the examples below.
 
 ## What happens after receiving
 
-- The stock appears in **Inventory by Location** in the receiving location, on the LP if you chose one.
+- The stock appears in **Inventory by location** in the receiving location, on the LP if you chose one.
 - The PO line's received quantity goes up. The PO moves to **Started**, or to **Completed** when every line is fully received.
-- The receipt is listed in **Receiving History**.
+- The receipt is listed in **Receiving history**.
 - Stock in a receiving location appears on the **Putaway** worklist. See [Put away received stock](/docs/wms/putaway).
 
 ## Related pages

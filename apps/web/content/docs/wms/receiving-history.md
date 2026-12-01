@@ -5,7 +5,7 @@ section: Inbound
 order: 60
 ---
 
-**Receiving History** lists every receipt: from purchase orders, returns, work orders and inventory added by hand. Each row is one receipt of one SKU into one location, with who received it and when. From here you can open the receipt, see its ledger transaction, or cancel it.
+**Receiving history** lists every receipt: from purchase orders, returns, work orders and inventory added by hand. Each row is one receipt of one SKU into one location, with who received it and when. From here you can open the receipt, see its ledger transaction, or cancel it.
 
 ## Before you start
 
@@ -14,8 +14,8 @@ order: 60
 
 ## Open receiving history
 
-1. Go to **Inventory > Receiving History**.
-2. Or go to **Inventory > Purchase Orders** and open the **Receiving History** tab.
+1. Go to **Inventory > Receiving history**.
+2. Or go to **Inventory > Purchase orders** and open the **Receiving history** tab.
 3. Search with **Search by PO number, SKU or master ID**, or add filters.
 
 ## Columns

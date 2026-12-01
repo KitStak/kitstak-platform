@@ -133,7 +133,7 @@ export function trendsTable(data: TrendsDTO, info: ReadonlyMap<string, ProgramIn
   const byCustomer = new Map<string, { id: string; name: string; programs: TrendsLine[] }>();
   for (const line of lines) {
     const id = line.customer?.id ?? 'none';
-    const group = byCustomer.get(id) ?? { id, name: line.customer?.name ?? 'No customer', programs: [] };
+    const group = byCustomer.get(id) ?? { id, name: line.customer?.name ?? 'No client', programs: [] };
     group.programs.push(line);
     byCustomer.set(id, group);
   }

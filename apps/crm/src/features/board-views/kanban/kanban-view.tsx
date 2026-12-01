@@ -395,7 +395,7 @@ export function KanbanView({ boardId, view, onOpenItem, initialSettingsOpen, cla
               <span className="font-semibold text-fg">No {pluralNoun(noun, 2)} yet.</span> Add one in any lane and it shows up there.
             </span>
             {canEdit ? (
-              <Button size="sm" onClick={() => setAddLane(lanes[0]?.id ?? null)} data-testid="kanban-empty-new">
+              <Button size="sm" variant="secondary" onClick={() => setAddLane(lanes[0]?.id ?? null)} data-testid="kanban-empty-new">
                 New {noun.toLowerCase()}
               </Button>
             ) : null}

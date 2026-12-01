@@ -1,4 +1,5 @@
 /** CRM display formatting (pure, locale-aware via Intl). */
+import { pluralFor, pluralOf } from '@/lib/plural';
 
 export function formatMoney(value: number, currency = 'USD', options: { compact?: boolean } = {}): string {
   const compact = options.compact ?? Math.abs(value) >= 100_000;
@@ -57,17 +58,34 @@ export function relativeDay(isoDate: string | null | undefined, today = new Date
   return formatDay(isoDate, today);
 }
 
-export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+export function plural(count: number, singular: string, pluralForm = pluralOf(singular)): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? singular : pluralForm}`;
+}
+
+interface PipelineNumbers {
+  readonly openCount: number;
+  readonly weighted: number;
+  readonly wonCount: number;
+  readonly lostCount: number;
+  readonly avgDealSize: number | null;
+}
+
+/** Which pipeline tiles say something: a tile for 0 or $0 is left out (UI-NOISE.md, rule 4). */
+export function pipelineTiles(summary: PipelineNumbers, atRiskCount: number) {
+  const tiles = {
+    open: summary.openCount > 0,
+    weighted: summary.weighted > 0,
+    won: summary.wonCount > 0,
+    winRate: summary.wonCount + summary.lostCount > 0,
+    average: summary.avgDealSize !== null && summary.wonCount > 1,
+    atRisk: atRiskCount > 0,
+  };
+  return { ...tiles, any: Object.values(tiles).some(Boolean) };
 }
 
 /** Lowercase noun form of a board's item terminology ("Deal" → "deal", "deals"). */
 export function noun(term: string, count = 1): string {
-  const lower = term.toLowerCase();
-  if (count === 1) return lower;
-  if (/(s|x|ch|sh)$/.test(lower)) return `${lower}es`;
-  if (/[^aeiou]y$/.test(lower)) return `${lower.slice(0, -1)}ies`;
-  return `${lower}s`;
+  return pluralFor(term.toLowerCase(), count);
 }
 
 export function initials(name: string): string {

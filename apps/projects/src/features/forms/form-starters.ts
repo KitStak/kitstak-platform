@@ -79,7 +79,7 @@ export const FORM_STARTERS: readonly FormStarter[] = [
   {
     id: 'client',
     name: 'Client request',
-    blurb: 'For customers: company, order number and what they need.',
+    blurb: 'For clients: company, order number and what they need.',
     formName: 'Client request',
     description: 'Need something from our team? Send it here and we’ll take it from there.',
     fields: () => [

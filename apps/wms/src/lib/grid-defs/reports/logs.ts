@@ -71,7 +71,8 @@ export const CHANGE_LOG_MODULES: Readonly<Record<string, string>> = {
 
 export const CHANGE_LOG_DEF: ReportDef = {
   gridKey: 'report-change-log',
-  title: 'Change Log',
+  title: 'Change log',
+  exportTitle: 'Change Log',
   path: '/api/reports/change-log',
   permission: 'reports.change_log.view',
   fields: [
@@ -121,7 +122,8 @@ const fromTo = (stem: string, label: string, extra: Partial<ReportColumn> = {}):
 
 export const TRANSACTION_HISTORY_DEF: ReportDef = {
   gridKey: 'report-transaction-history',
-  title: 'Transaction History',
+  title: 'Transaction history',
+  exportTitle: 'Transaction History',
   path: '/api/reports/transaction-history',
   permission: 'reports.transaction_history.view',
   fields: [
@@ -238,7 +240,8 @@ export const TRANSACTION_HISTORY_DEF: ReportDef = {
 
 export const SERIAL_TRANSACTIONS_DEF: ReportDef = {
   gridKey: 'report-serial-transactions',
-  title: 'Serial Number Transaction History',
+  title: 'Serial number transaction history',
+  exportTitle: 'Serial Number Transaction History',
   path: '/api/reports/transaction-history/serial',
   permission: 'reports.serial_number_transaction_history.view',
   fields: [
@@ -295,7 +298,8 @@ export const SERIAL_TRANSACTIONS_DEF: ReportDef = {
 
 export const MISSING_LOG_DEF: ReportDef = {
   gridKey: 'report-missing-log',
-  title: 'Missing Log',
+  title: 'Missing log',
+  exportTitle: 'Missing Log',
   path: '/api/reports/missing-log',
   permission: 'reports.inventory_missing_log.view',
   fields: [
@@ -354,7 +358,8 @@ export const MISSING_LOG_DEF: ReportDef = {
 
 export const EXPORT_HISTORY_DEF: ReportDef = {
   gridKey: 'report-export-history',
-  title: 'Excel Export History',
+  title: 'Excel export history',
+  exportTitle: 'Excel Export History',
   path: '/api/reports/export-history',
   permission: 'reports.excel_export_history.view',
   helper: 'Files are kept for 7 days.',

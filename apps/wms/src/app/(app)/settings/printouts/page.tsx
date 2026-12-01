@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { PrintoutTypesPage } from '@/components/admin/printouts/types-page';
 import { requirePagePermission } from '@/server/auth/permissions';
 
-export const metadata: Metadata = { title: 'Printouts & Labels' };
+export const metadata: Metadata = { title: 'Printouts & labels' };
 
 async function Guard() {
   await requirePagePermission('settings.printouts_labels.view', '/settings/printouts');

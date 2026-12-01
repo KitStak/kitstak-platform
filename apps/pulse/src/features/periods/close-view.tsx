@@ -127,7 +127,7 @@ export function CloseView({
           title="No months to close yet"
           why="Closing a month locks its numbers. After that nobody can change an entry, a cost or a rate inside it by accident, so the profit you reported stays the profit you reported."
           points={['A checklist: every hour has a rate, every day has hours, payroll checked', 'One click to close, with who did it and when', 'An owner can reopen a month, with a reason that is kept on record']}
-          actions={shell.can('production:log') ? <ButtonLink href={routes.log()}>Log work</ButtonLink> : <ButtonLink href={routes.jobs()}>Open jobs</ButtonLink>}
+          actions={shell.can('production:log') ? <ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink> : <ButtonLink href={routes.jobs()}>Open jobs</ButtonLink>}
           footnote={board.canClose ? 'A month shows up here once it has at least one logged day.' : 'Only an admin or owner can close a month.'}
           testId="close-empty"
         />
@@ -227,6 +227,7 @@ export function CloseView({
 
       {selected && detail ? <MonthEntries month={selected} today={board.today} moneyHidden={board.moneyHidden} /> : null}
 
+      {eventsQuery.data.length > 0 ? (
       <section aria-labelledby="close-history" className="rounded-xl border border-border-subtle bg-panel shadow-xs">
         <header className="flex items-center gap-2 border-b border-border-subtle px-4 py-3">
           <History aria-hidden className="size-4 text-icon" />
@@ -234,9 +235,6 @@ export function CloseView({
             History
           </h3>
         </header>
-        {eventsQuery.data.length === 0 ? (
-          <p className="p-4 text-sm text-fg-secondary">No month has been closed yet. When one is, you will see who closed it and when. Nobody can edit this list.</p>
-        ) : (
           <ol className="divide-y divide-border-subtle" data-testid="close-history-list">
             {eventsQuery.data.map((event) => (
               <li key={event.id} className="flex items-start gap-3 px-4 py-3">
@@ -253,15 +251,8 @@ export function CloseView({
               </li>
             ))}
           </ol>
-        )}
-        <p className="border-t border-border-subtle px-4 py-2.5 text-xs text-fg-muted">
-          Every close and reopen is also in the{' '}
-          <Link href={routes.settingsAudit()} className="text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus">
-            audit log
-          </Link>
-          .
-        </p>
       </section>
+      ) : null}
 
       {dialog === 'close' && selected && detail ? <CloseDialog month={selected} detail={detail} onCancel={() => setDialog(null)} onConfirm={() => close(selected)} /> : null}
       {dialog === 'reopen' && selected ? <ReopenDialog month={selected} onCancel={() => setDialog(null)} onConfirm={(reason) => reopen(selected, reason)} /> : null}
@@ -410,7 +401,7 @@ function MonthHeader({ month, detail, board, onClose, onReopen }: { readonly mon
           <Figure label="Job cost" value={money(detail.costCents, hidden)} testId="close-job-cost" />
           <Figure
             className="col-span-2"
-            label="Job profit"
+            label="Profit"
             value={money(detail.profitCents, hidden)}
             sub={<>Job margin <span className="font-medium text-fg tabular-nums" data-testid="close-job-margin">{percent(detail.marginBp)}</span></>}
             testId="close-job-profit"
@@ -418,12 +409,12 @@ function MonthHeader({ month, detail, board, onClose, onReopen }: { readonly mon
             how={
               hasNumbers ? (
                 <How
-                  title={`Job profit in ${month.label}`}
+                  title={`Profit in ${month.label}`}
                   formula={`${detail.saved ? 'These are the numbers saved at the moment the month was closed. ' : ''}Revenue earned in the month, less the cost of its jobs: labor, material, other costs and the time not on a job that jobs carried. Job margin is job profit as a share of revenue. Overhead and paid time not on any job are not in it.`}
                   lines={[
                     { label: 'Revenue', value: money(detail.revenueCents, hidden), op: 'start' },
                     { label: 'Job cost', value: money(detail.costCents, hidden), op: 'minus' },
-                    { label: 'Job profit', value: money(detail.profitCents, hidden), op: 'total' },
+                    { label: 'Profit', value: money(detail.profitCents, hidden), op: 'total' },
                     { label: 'Job margin', value: percent(detail.marginBp), op: 'note' },
                   ]}
                   warnings={!closed && !detail.ready ? detail.items.filter((item) => item.state === 'fix').map((item) => item.detail) : []}
@@ -435,7 +426,7 @@ function MonthHeader({ month, detail, board, onClose, onReopen }: { readonly mon
         </dl>
 
         <div className="bg-panel px-4 py-3" data-testid="close-bridge">
-          <p className="flex h-6 items-center text-xs text-fg-muted">From job profit to company profit</p>
+          <p className="flex h-6 items-center text-xs text-fg-muted">From profit to company profit</p>
           {hidden ? (
             <p className="mt-1 text-sm text-fg-secondary">Money is hidden for your role.</p>
           ) : !hasNumbers ? (
@@ -455,7 +446,7 @@ function MonthHeader({ month, detail, board, onClose, onReopen }: { readonly mon
               </ul>
               <p className="mt-2 text-xs text-fg-muted">
                 {detail.bridge.hasCompanyCosts
-                  ? 'No job carried these costs, so they come off after job profit.'
+                  ? 'No job carried these costs, so they come off after profit.'
                   : `No company costs are typed in for ${month.label}, so Pulse trusts the overhead inside your hourly rates.`}
               </p>
             </>
@@ -474,9 +465,9 @@ function MonthHeader({ month, detail, board, onClose, onReopen }: { readonly mon
               hasNumbers ? (
                 <How
                   title={`Company profit in ${month.label}`}
-                  formula={`${detail.saved ? 'These are the numbers saved at the moment the month was closed. ' : ''}Company profit starts from job profit and takes away the costs no job carried. Company margin is company profit as a share of revenue. This is the number to report for the month.`}
+                  formula={`${detail.saved ? 'These are the numbers saved at the moment the month was closed. ' : ''}Company profit starts from profit and takes away the costs no job carried. Company margin is company profit as a share of revenue. This is the number to report for the month.`}
                   lines={[
-                    { label: 'Job profit', value: money(detail.profitCents, hidden), op: 'start' },
+                    { label: 'Profit', value: money(detail.profitCents, hidden), op: 'start' },
                     ...steps.map((step) => ({ label: step.label, value: formatMoney(Math.abs(step.cents)), op: step.adds ? ('plus' as const) : ('minus' as const) })),
                     { label: 'Company profit', value: money(detail.companyProfitCents, hidden), op: 'total' },
                     { label: 'Company margin', value: percent(detail.companyMarginBp), op: 'note' },

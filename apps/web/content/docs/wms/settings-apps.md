@@ -27,8 +27,8 @@ To deactivate, select **Activated** on the card and confirm with **Yes, deactiva
 
 | App | What it unlocks | Settings |
 | --- | --- | --- |
-| **Labor Analytics** | Average task, associate task, performance quadrant, associate and receiving analyses. | **Target units per hour** (1 to 5000), **Exclude idle gaps longer than** (1 to 240 minutes). |
-| **Operational Analytics** | Inbound and inventory, fulfillment, management and productivity dashboards. | **Dashboard refresh**: 5, 15, 30 or 60 minutes. |
+| **Labor analytics** | Average task, associate task, performance quadrant, associate and receiving analyses. | **Target units per hour** (1 to 5000), **Exclude idle gaps longer than** (1 to 240 minutes). |
+| **Operational analytics** | Inbound and inventory, fulfillment, management and productivity dashboards. | **Dashboard refresh**: 5, 15, 30 or 60 minutes. |
 | **Scale** | Live weight capture at the packing station with USB scales in Chrome and Edge, and weight variance warnings before a label prints. | **Scale unit**, **Variance warning above** (percent), **Capture automatically when the reading is stable**, **Baud rate**. |
 | **Custom Branding** | Your accent color across the app, on printouts and in emails, and your logo on printouts and a sign-in page message. | **Accent color**, **Use the accent color in the app**, **Show the company logo on printouts**, **Use the accent color for printout headings**, **Sign-in page message**, **Email footer**. |
 | **Single sign-on (SSO)** | The SSO button on the sign-in page, SAML 2.0 service provider metadata and the option to require SSO. | See [Single sign-on with OpenID Connect and SAML](/docs/wms/sso-single-sign-on). |
@@ -44,7 +44,7 @@ Once active, many cards show a link to the feature, such as **Open labor analyti
 | --- | --- |
 | **Accent color** | A hex color such as `#2F6FDE`. Used for buttons, links, active navigation and printout headings. |
 | **Use the accent color in the app** | Every user sees it after their next page load. |
-| **Show the company logo on printouts** | The logo comes from **Company Settings**. |
+| **Show the company logo on printouts** | The logo comes from **Company settings**. |
 | **Sign-in page message** | Shown under the sign-in form, such as your support contact. |
 | **Email footer** | Added to invites and password emails. |
 

@@ -366,22 +366,20 @@ export function ShipmentPackagesPage() {
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   const create = () => setWizard({ open: true, editId: null });
+  const newPackage = perms.create ? (
+    <Button variant="primary" onClick={create}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New shipment package
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Shipment Packages"
+        title="Shipment packages"
         helpHref="/locations/help#shipment-packages"
-        actions={
-          <>
-            <CustomFieldsLink entity="shipment_package" />
-            {perms.create ? (
-              <Button variant="primary" onClick={create}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create shipment package
-              </Button>
-            ) : null}
-          </>
-        }
+        actions={<CustomFieldsLink entity="shipment_package" />}
+        primary={newPackage}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -401,14 +399,7 @@ export function ShipmentPackagesPage() {
             ? 'Clear a filter or search for another code.'
             : 'Add the boxes your packers use so packing can suggest and track them.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={create}>
-              <Plus className="h-4 w-4" />
-              Create shipment package
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newPackage}
       />
       <ShipmentPackageWizardDrawer
         open={wizard.open}

@@ -12,6 +12,7 @@
 import * as React from 'react';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { useApiQuery } from '@/lib/query-client';
+import { isBareList } from '@/lib/list-state';
 import { useGridUrlState, type GridUrlState } from '@/lib/use-url-state';
 import { parseGridQuery, type GridQuery, type SortSpec } from '@/server/query/grid-query';
 import type { FilterFieldDef } from './grid-types';
@@ -27,6 +28,8 @@ export interface UseGridOptions {
   readonly extraQuery?: Readonly<Record<string, string>>;
   /** Apply the user's default saved view when the URL carries no grid state. Default true. */
   readonly applyDefaultView?: boolean;
+  /** True when `extraQuery` is a filter the viewer picked, so an empty list is "no match" and not "none yet". */
+  readonly filtered?: boolean;
   /** List request timeout (default 30 s); slow lists can raise it. */
   readonly timeoutMs?: number;
 }
@@ -60,6 +63,10 @@ export interface UseGridResult<T> {
   readonly selectedIds: readonly string[];
   readonly allMatchingSelected: boolean;
   readonly clearSelection: () => void;
+  /** A search or a filter narrows the list. */
+  readonly filtered: boolean;
+  /** Nothing exists yet: draw the empty state alone (docs/design/UI-NOISE.md rule 2). */
+  readonly bare: boolean;
   readonly views: ReturnType<typeof useSavedViews>;
   readonly activeView: SavedView | undefined;
   readonly applyView: (view: SavedView) => void;
@@ -84,6 +91,8 @@ export interface UseGridResult<T> {
     readonly allMatchingSelected: boolean;
     readonly onAllMatchingSelectedChange: (value: boolean) => void;
     readonly hideToolbar: true;
+    readonly filtered: boolean;
+    readonly onClearFilters: () => void;
   };
   readonly toolbarProps: {
     readonly grid: GridUrlState;
@@ -94,6 +103,8 @@ export interface UseGridResult<T> {
     readonly selectedIds: readonly string[];
     readonly onRefresh: () => void;
     readonly refreshing: boolean;
+    /** Nothing exists yet, so there is nothing to search or filter: the toolbar is not drawn. */
+    readonly bare: boolean;
   };
 }
 
@@ -129,6 +140,7 @@ function useGridCore<T>(
     fields = [],
     extraQuery,
     applyDefaultView = true,
+    filtered: extraFiltered = false,
     timeoutMs = GRID_TIMEOUT_MS,
   }: UseGridOptions,
 ): UseGridResult<T> {
@@ -167,6 +179,14 @@ function useGridCore<T>(
   const rows = (Array.isArray(list.data?.data) ? list.data.data : []) as T[];
   const total = list.data?.meta?.total ?? rows.length;
   const error = list.error ? list.error.message : null;
+  const filtered = extraFiltered || Boolean(grid.query.q) || grid.query.filters.length > 0;
+  const bare = isBareList({
+    total,
+    filtered,
+    loading: list.isPending,
+    error: error !== null,
+    stale: list.isPlaceholderData,
+  });
 
   return {
     grid,
@@ -179,6 +199,8 @@ function useGridCore<T>(
     selectedIds,
     allMatchingSelected: current.allMatching,
     clearSelection: () => setSelection({ base, rows: {}, allMatching: false }),
+    filtered,
+    bare,
     views,
     activeView,
     applyView,
@@ -202,6 +224,8 @@ function useGridCore<T>(
       allMatchingSelected: current.allMatching,
       onAllMatchingSelectedChange: (value) => setSelection({ base, rows: current.rows, allMatching: value }),
       hideToolbar: true,
+      filtered,
+      onClearFilters: grid.reset,
     },
     toolbarProps: {
       grid,
@@ -212,6 +236,7 @@ function useGridCore<T>(
       selectedIds,
       onRefresh: refetch,
       refreshing: list.isFetching,
+      bare,
     },
   };
 }

@@ -346,7 +346,7 @@ export function JobTypeDrawer({
       onOpenChange={(o) => (o ? onOpenChange(o) : close())}
       dirty={dirty}
       width={60}
-      title={editId ? `Edit job type ${d?.code ?? ''}`.trim() : 'Create new job type'}
+      title={editId ? `Edit job type ${d?.code ?? ''}`.trim() : 'New job type'}
       headerExtra={
         chosen ? (
           <span className="inline-flex w-fit rounded-full bg-primary-soft px-2 py-0.5 text-2xs font-semibold text-primary">

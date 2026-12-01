@@ -22,16 +22,19 @@ export function DealsCard({
   readonly orgSlug: string;
 }) {
   return (
-    <CrmCard id="crm-deals-card" testId="crm-deals-card" title="Deals" description={`${totals.count} linked`} bodyClassName="p-2 sm:p-3">
+    <CrmCard id="crm-deals-card" testId="crm-deals-card" title="Deals" description={totals.count > 0 ? `${totals.count} linked` : undefined} bodyClassName="p-2 sm:p-3">
       {deals.length === 0 ? (
         <EmptyState size="sm" illustration="board" title="No deals yet" description="Linked deals show up here." />
       ) : (
         <div className="flex flex-col gap-2">
-          <dl className="grid grid-cols-3 gap-2 px-2 pt-1 pb-2">
-            <Total label="Open" value={formatMoney(totals.openValue, currency)} exact={formatExactMoney(totals.openValue, currency)} />
-            <Total label="Weighted" value={formatMoney(totals.weighted, currency)} exact={formatExactMoney(totals.weighted, currency)} tone="primary" />
-            <Total label="Won" value={formatMoney(totals.wonValue, currency)} exact={formatExactMoney(totals.wonValue, currency)} tone="success" />
-          </dl>
+          {/* One deal is its own total, and a total of $0 says nothing. */}
+          {deals.length > 1 && (totals.openValue > 0 || totals.wonValue > 0) ? (
+            <dl className="grid grid-cols-3 gap-2 px-2 pt-1 pb-2">
+              {totals.openValue > 0 ? <Total label="Open" value={formatMoney(totals.openValue, currency)} exact={formatExactMoney(totals.openValue, currency)} /> : null}
+              {totals.weighted > 0 ? <Total label="Weighted" value={formatMoney(totals.weighted, currency)} exact={formatExactMoney(totals.weighted, currency)} tone="primary" /> : null}
+              {totals.wonValue > 0 ? <Total label="Won" value={formatMoney(totals.wonValue, currency)} exact={formatExactMoney(totals.wonValue, currency)} tone="success" /> : null}
+            </dl>
+          ) : null}
           <ul className="flex flex-col">
             {deals.map((deal) => (
               <li key={deal.id}>

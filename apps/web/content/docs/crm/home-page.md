@@ -12,22 +12,22 @@ Home is the first page you see after you sign in. It brings together what you op
 | Area | What it holds |
 | --- | --- |
 | Greeting | The date, your organization and a greeting with your first name |
-| Quick actions | **Invite**, **Import** and **New board**, each shown when your role allows it |
+| Quick actions | **Import** and **New board**, each shown when your role allows it |
 | **Getting started** | The setup guide checklist, until it is done or dismissed |
 | **Recently visited** | Cards for the boards, dashboards and workspaces you opened last |
 | **My work due this week** | Items assigned to you that are due this week, with overdue ones flagged |
-| **Latest updates** | New updates on items you follow |
-| **Inbox** | Your unread count and an **Open** link |
-| **Favorites** | Starred boards, dashboards and folders |
-| **Start from a template** | Shortcuts into the template center |
+| **Latest updates** | New updates on items you follow, when there are any |
+| **Inbox** | Your unread count and an **Open inbox** link, when there is something in it |
+| **Favorites** | Starred boards and dashboards, when you have some |
+| **Start from a template** | Templates for boards you don’t have yet |
 
-When nothing is due, **My work due this week** says **You're all caught up** and **Nothing assigned to you is due before the weekend.** Select **See all** to open My work.
+When nothing is due, **My work due this week** says **You're all caught up** and **Nothing assigned to you is due before the weekend.** Select **See everything assigned to you** to open My work.
 
 ## Work through the setup guide
 
 The **Getting started** card lists four steps. Each one opens the place where you do it, and checks itself off when the work is done.
 
-1. Select a step to open it: **Browse templates**, **Open your pipeline**, **Invite teammates** or **Create a dashboard**.
+1. Select a step to open it: **Browse templates**, **Open your pipeline**, **Invite teammates** or **New dashboard**.
 2. To leave a step for later, select **Skip**. The step shows **Skipped. You can finish this any time.** Select **Undo skip** to bring it back.
 3. When every step is done, the card shows **All set**. Select **Dismiss** to hide it.
 

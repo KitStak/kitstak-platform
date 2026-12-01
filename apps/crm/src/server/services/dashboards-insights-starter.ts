@@ -8,6 +8,7 @@ import {
   type DashboardSourceBoard,
   type WidgetKind,
 } from './contracts/dashboard-insights';
+import { pluralOf } from '@/lib/plural';
 
 export interface StarterWidget {
   readonly type: WidgetType;
@@ -61,10 +62,9 @@ export function starterWidgets(boards: readonly DashboardSourceBoard[]): Starter
     widget('numbers', 'Average deal size', { ...base, ...money, aggregate: 'average', ...(stage ? { filter: { columnKey: stage.key, labelIds: lost, exclude: true } } : {}) }, { x: 9, y: 0, w: 3, h: 4 }),
     widget('forecast', 'Forecast by close month', { ...base, groupByColumnKey: stage?.key, valueColumnKey: value?.key, probabilityColumnKey: probability?.key, dateColumnKey: close?.key, excludeLabelIds: lost, months: 6 }, { x: 0, y: 4, w: 8, h: 9 }),
     widget('funnel', 'Pipeline funnel', { ...base, groupByColumnKey: stage?.key, valueColumnKey: value?.key, aggregate: 'sum', excludeLabelIds: lost }, { x: 8, y: 4, w: 4, h: 9 }),
-    widget('battery', 'Deal stage mix', { ...base, groupByColumnKey: stage?.key }, { x: 0, y: 13, w: 12, h: 4 }),
-    widget('leaderboard', 'Top performers', { ...base, groupByColumnKey: owner?.key, valueColumnKey: value?.key, aggregate: 'sum', format: 'currency', ...(stage ? { filter: { columnKey: stage.key, labelIds: won, exclude: false } } : {}) }, { x: 0, y: 17, w: 4, h: 9 }),
-    widget('chart', 'Pipeline by owner and stage', { ...base, ...open, chartType: 'stacked_bar', groupByColumnKey: owner?.key, stackByColumnKey: stage?.key, valueColumnKey: value?.key, aggregate: 'sum', format: 'currency' }, { x: 4, y: 17, w: 8, h: 9 }),
-    widget('table', 'Largest open deals', { ...base, ...open, valueColumnKey: value?.key, sortBy: 'value_desc', limit: 25, columnKeys: [stage?.key, owner?.key, value?.key, close?.key].filter(Boolean) }, { x: 0, y: 26, w: 12, h: 10 }),
+    widget('leaderboard', 'Top performers', { ...base, groupByColumnKey: owner?.key, valueColumnKey: value?.key, aggregate: 'sum', format: 'currency', ...(stage ? { filter: { columnKey: stage.key, labelIds: won, exclude: false } } : {}) }, { x: 0, y: 13, w: 4, h: 9 }),
+    widget('chart', 'Pipeline by owner and stage', { ...base, ...open, chartType: 'stacked_bar', groupByColumnKey: owner?.key, stackByColumnKey: stage?.key, valueColumnKey: value?.key, aggregate: 'sum', format: 'currency' }, { x: 4, y: 13, w: 8, h: 9 }),
+    widget('table', 'Largest open deals', { ...base, ...open, valueColumnKey: value?.key, sortBy: 'value_desc', limit: 25, columnKeys: [stage?.key, owner?.key, value?.key, close?.key].filter(Boolean) }, { x: 0, y: 22, w: 12, h: 10 }),
   ];
 }
 
@@ -74,7 +74,7 @@ function genericStarter(boards: readonly DashboardSourceBoard[]): StarterWidget[
   const status = first(board.columns, 'status');
   const base = { boardIds: [board.id] };
   return [
-    widget('numbers', `Total ${board.itemTerminology.toLowerCase()}s`, { ...base, aggregate: 'count' }, { x: 0, y: 0, w: 4, h: 4 }),
+    widget('numbers', `Total ${pluralOf(board.itemTerminology.toLowerCase())}`, { ...base, aggregate: 'count' }, { x: 0, y: 0, w: 4, h: 4 }),
     widget('battery', 'Progress', { ...base, groupByColumnKey: status?.key }, { x: 4, y: 0, w: 8, h: 4 }),
     widget('chart', 'By status', { ...base, chartType: 'donut', groupByColumnKey: status?.key }, { x: 0, y: 4, w: 6, h: 9 }),
     widget('table', 'Items', { ...base }, { x: 6, y: 4, w: 6, h: 9 }),

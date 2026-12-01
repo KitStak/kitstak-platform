@@ -14,11 +14,11 @@ The **Products** page lists every SKU you store, for every client you can see. F
 
 ## Open the product list
 
-1. Go to **Settings > Master Data > Products**, or press `G` then `P`.
+1. Go to **Settings > Master data > Products**, or press `G` then `P`.
 2. Type in **Search by SKU, name or barcode** and press `Enter`, or add filters.
 3. Select a row to open the product detail page.
 
-The page has two tabs: **Products** and **Product Listings**.
+The page has two tabs: **Products** and **Product listings**.
 
 ## Product categories
 
@@ -36,7 +36,7 @@ See [Create a product](/docs/wms/create-product).
 
 | Button | What it does |
 | --- | --- |
-| **Create new product** | Opens the product wizard. |
+| **New product** | Opens the product wizard. |
 | **Bulk import/update** | Opens an importer: **Products**, **Pack types & barcodes**, **Warehouse replenishment levels**, **SKU based inventory allocation** under **Import**, and **Products** and **Kit-components** under **Update**. See [Import data from Excel](/docs/wms/excel-imports). |
 | **Status** | **Activate** or **Deactivate** the selected products. |
 | **Delete** | Deletes the selected products that can be deleted. |

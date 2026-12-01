@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Location Zone › "Match With Product Groups" (Logiwa parity): one row per zone (grouped by
+ * Location Zone › "Match with product groups" (Logiwa parity): one row per zone (grouped by
  * warehouse) with a multi-select of product groups. Saves only the zones that changed, with a
  * change-log entry per zone. Put-away and picking rules read `meta.productGroupIds`.
  */
@@ -113,7 +113,7 @@ export function ZoneGroupsDialog({
     >
       <DialogContent size="lg">
         <DialogHeader
-          title="Match With Product Groups"
+          title="Match with product groups"
           description="Choose the product groups each zone stores. Put-away suggests these zones for products in the matched groups."
         />
         <DialogBody className="flex flex-col gap-4">

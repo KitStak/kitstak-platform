@@ -50,7 +50,6 @@ import { aliasProductListParams } from '@/lib/grid-defs/products/list-query';
 import type { ProductFormValues } from '@/lib/grid-defs/products/product-form';
 import {
   bulkToast,
-  CATALOG_CRUMBS,
   CatalogViewGate,
   SlowGridNotice,
   errorMessage,
@@ -340,8 +339,9 @@ function ProductsGrid() {
 
   const none = g.selectedIds.length === 0 ? 'Select at least one product' : null;
 
+  // Bulk actions: drawn once rows are selected.
   const trailing = (
-    <div className="flex items-center gap-2">
+    <div className={none ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
       {can.edit ? (
         <DropdownMenu>
           <DisabledReason reason={none}>
@@ -414,6 +414,13 @@ function ProductsGrid() {
     </div>
   );
 
+  const newProduct = can.create ? (
+    <Button variant="primary" onClick={() => setCreateOpen(true)}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New product
+    </Button>
+  ) : null;
+
   const deletable = (delDialog?.rows ?? []).filter((r) => !r.reason);
   const blocked = (delDialog?.rows ?? []).filter((r) => r.reason);
   const blockedActive = blocked.filter((r) => r.status === 'Active');
@@ -443,19 +450,9 @@ function ProductsGrid() {
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
       <PageHeader
         title="Products"
-        breadcrumbs={[CATALOG_CRUMBS[0], { label: 'Products' }]}
         tabs="products"
-        actions={
-          <>
-            {can.imp ? <BulkImportMenu /> : null}
-            {can.create ? (
-              <Button variant="primary" onClick={() => setCreateOpen(true)}>
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Create new product
-              </Button>
-            ) : null}
-          </>
-        }
+        actions={can.imp ? <BulkImportMenu /> : null}
+        primary={newProduct}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -477,16 +474,9 @@ function ProductsGrid() {
             getRowId={(row) => row.id}
             rowActions={rowActions}
             onRowClick={(row) => router.push(`/products/${row.id}`)}
-            emptyTitle="No products match this view"
-            emptyDescription="Clear the filters, import products from Excel, or create one."
-            emptyAction={
-              can.create ? (
-                <Button variant="primary" onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-3.5 w-3.5" aria-hidden />
-                  Create new product
-                </Button>
-              ) : undefined
-            }
+            emptyTitle="No products yet"
+            emptyDescription="Add your first product, or import them from Excel."
+            emptyAction={newProduct}
           />
         </NewProductContext.Provider>
       </GridFetchFrame>

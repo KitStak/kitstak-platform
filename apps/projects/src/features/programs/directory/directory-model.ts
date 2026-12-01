@@ -28,7 +28,7 @@ export type TableColumn =
   | 'updated';
 
 export const TABLE_COLUMNS: readonly { readonly id: TableColumn; readonly label: string; readonly money?: boolean }[] = [
-  { id: 'customer', label: 'Customer' },
+  { id: 'customer', label: 'Client' },
   { id: 'status', label: 'Status' },
   { id: 'health', label: 'Health' },
   { id: 'today', label: 'Today' },
@@ -276,17 +276,18 @@ export function directoryTotals(list: readonly ProgramListItemDTO[]): DirectoryT
  */
 export function directorySubtitle(list: readonly ProgramListItemDTO[]): string {
   const live = list.filter((program) => !program.archivedAt);
-  if (live.length === 0) return 'No programs yet';
-  const running = live.filter((program) => program.status === 'active').length;
+  if (live.length === 0) return '';
   const paused = live.filter((program) => program.status === 'on_hold').length;
   const setup = live.filter((program) => program.status === 'planning').length;
-  const parts: string[] = [`${running} running`];
+  // How many are running is the count beside Programs in the navigation.
+  const parts: string[] = [];
   if (paused) parts.push(`${paused} paused`);
   if (setup) parts.push(`${setup} setting up`);
   const hidden = live.some((program) => program.moneyHidden);
   if (!hidden) {
     const total = live.reduce((sum, program) => sum + big(program.month.revenueCents), BigInt(0));
-    parts.push(`${formatCents(total)} this month`);
+    // One program's card already says its own month.
+    if (live.length > 1 && total > BigInt(0)) parts.push(`${formatCents(total)} this month`);
     const below = live.filter((program) => program.month.targetBp !== null && program.month.targetBp < 10000).length;
     if (below) parts.push(`${below} below target`);
   }
@@ -322,7 +323,7 @@ function csvCell(value: string): string {
 /** The selected rows as CSV (Export CSV in the bulk bar). Money columns only with money access. */
 export function programsCsv(list: readonly ProgramListItemDTO[]): string {
   const money = !list.some((program) => program.moneyHidden);
-  const header = ['Key', 'Name', 'Customer', 'Status', 'Health', 'Builds today', 'Done today', 'Units this month', 'Unit', ...(money ? ['Revenue this month', 'Forecast', 'Target', '% of target', 'Below minimum so far'] : []), 'Pulse job', 'Owner'];
+  const header = ['Key', 'Name', 'Client', 'Status', 'Health', 'Builds today', 'Done today', 'Units this month', 'Unit', ...(money ? ['Revenue this month', 'Forecast', 'Target', '% of target', 'Below minimum so far'] : []), 'Pulse job', 'Owner'];
   const status: Readonly<Record<ProjectStatus, string>> = { planning: 'Setting up', active: 'Running', on_hold: 'Paused', completed: 'Ended', archived: 'Archived' };
   const health: Readonly<Record<Health, string>> = { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' };
   const dollars = (cents: string | null) => (cents === null ? '' : fromScaled(big(cents), 2));

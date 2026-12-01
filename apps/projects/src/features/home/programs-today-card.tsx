@@ -218,12 +218,13 @@ export function ProgramsTodayCard() {
   const builds = running.reduce((sum, program) => sum + program.today.builds, 0);
   const done = running.reduce((sum, program) => sum + program.today.done, 0);
   const floorHref = floorTodayHref(date);
-  const summary = builds === 0 ? 'No builds today' : `${doneOfText(done, builds)} across ${running.length === 1 ? '1 program' : `${running.length} programs`}`;
+  const summary = builds === 0 ? 'No builds today' : `${doneOfText(done, builds)} across ${running.length} programs`;
 
   return (
     <DashSection
       title="Programs today"
-      description={<span className="tabular-nums">{summary}</span>}
+      // One program already says its own builds; the total is worth a line only across several.
+      description={running.length > 1 ? <span className="tabular-nums">{summary}</span> : undefined}
       action={floorHref ? { label: 'Open Floor today', href: floorHref } : { label: 'All programs', href: routes.programs() }}
       flush
       data-testid="home-programs"

@@ -10,10 +10,12 @@ import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataGrid, GridToolbar, useGrid, type FilterFieldDef, type RowAction } from '@/components/grid';
-import { PageHeader, type Crumb } from '@/components/layout/page-header';
+import { PageHeader } from '@/components/layout/page-header';
 import type { PageTabGroupKey } from '@/config/page-tabs';
 import type { GridFilter } from '@/server/query/grid-query';
-import type { GridRow } from './jobs-client';
+import { NO_MATCH_HINT } from '@/lib/list-state';
+import { plural, type GridRow } from './jobs-client';
+import { exportTitleOf } from '@/lib/grid-defs/reports/types';
 import { useApiQuery } from '@/lib/query-client';
 import { Count } from '@kitstak/ui/dashboard';
 import { cn } from '@/lib/utils';
@@ -37,10 +39,12 @@ export interface ListShellContext<T> {
 
 export interface ListShellProps<T extends GridRow> {
   readonly title: string;
-  readonly helper?: string;
+  /** File name of the export when it is not the title. */
+  readonly exportTitle?: string;
   readonly tabs?: PageTabGroupKey;
   readonly actions?: React.ReactNode;
-  readonly banner?: React.ReactNode;
+  /** The page's one crimson action (see PageHeader `primary`); pass it as `emptyAction` too. */
+  readonly primary?: React.ReactNode;
   readonly gridKey: string;
   readonly path: string;
   readonly fields: readonly FilterFieldDef[];
@@ -59,8 +63,6 @@ export interface ListShellProps<T extends GridRow> {
   /** Lets the page re-render live cells (e.g. countdowns) without refetching. */
   readonly children?: (ctx: ListShellContext<T>) => React.ReactNode;
   readonly noun: string;
-  /** Explicit crumbs; the "jobs" tab group defaults to a stable Fulfillment > Jobs > <title> trail. */
-  readonly breadcrumbs?: readonly Crumb[];
   readonly quickFilters?: readonly QuickFilter[];
 }
 
@@ -81,6 +83,8 @@ function QuickFilterButton({
     { timeoutMs: 30_000, retry: false },
   );
   const n = countQ.data?.meta?.total;
+  // Nothing at zero (docs/design/UI-NOISE.md rule 2): an empty quick filter is drawn only while it is on.
+  if (!active && typeof n === 'number' && n === 0) return null;
   const danger = qf.tone === 'danger' && typeof n === 'number' && n > 0;
   return (
     <button
@@ -118,9 +122,12 @@ const JOBS_SHELL_CSS = `
 @media (max-width: 1023px) { [data-ks-jobs-shell] input[type="search"] { width: 11rem; } }
 `;
 
-/** One breadcrumb root for every page in the Jobs tab group (critic R1: roots jumped between Fulfillment / Automation / Reports). */
-export function jobsGroupCrumbs(title: string): readonly Crumb[] {
-  return [{ label: 'Fulfillment' }, { label: 'Jobs', href: '/jobs' }, { label: title }];
+/** True while the only filters are the ones the page opens with ("Job status in Pending, Started"). */
+export function isDefaultFilterOnly(
+  filters: readonly GridFilter[],
+  defaults: readonly GridFilter[] | undefined,
+): boolean {
+  return Boolean(defaults?.length) && JSON.stringify(filters) === JSON.stringify(defaults);
 }
 
 function useDefaultFilters<T>(
@@ -169,7 +176,8 @@ export function ListShell<T extends GridRow>(props: ListShellProps<T>) {
     [g.refetch, g.clearSelection],
   );
   const ctx: ListShellContext<T> = { selected, refresh, rows: g.rows };
-  const hasState = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  // The default filters are not the viewer's: their empty list keeps the page's own words ("No open jobs").
+  const onlyDefaults = !g.grid.query.q && isDefaultFilterOnly(g.grid.query.filters, props.defaultFilters);
   const extra = props.extraQuery ? new URLSearchParams(props.extraQuery).toString() : '';
 
   return (
@@ -181,17 +189,13 @@ export function ListShell<T extends GridRow>(props: ListShellProps<T>) {
       <style href="ks-jobs-shell" precedence="default">
         {JOBS_SHELL_CSS}
       </style>
-      <PageHeader
-        breadcrumbs={props.breadcrumbs ?? (props.tabs === 'jobs' ? jobsGroupCrumbs(props.title) : undefined)}
-        title={props.title}
-        helper={props.helper}
-        tabs={props.tabs}
-        actions={props.actions ?? (props.tabs ? <span aria-hidden className="block h-8" /> : undefined)}
-      />
-      {props.banner}
-      {props.quickFilters && props.quickFilters.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 px-6 pb-2" role="group" aria-label="Quick filters">
-          <span className="text-2xs font-semibold text-faint">Quick filters</span>
+      <PageHeader title={props.title} tabs={props.tabs} actions={props.actions} primary={props.primary} />
+      {props.quickFilters && props.quickFilters.length > 0 && !g.bare ? (
+        <div
+          className="flex flex-wrap items-center gap-2 px-6 pt-2 empty:hidden"
+          role="group"
+          aria-label="Quick filters"
+        >
           {props.quickFilters.map((qf) => {
             const active = g.grid.query.filters.some((f) => f.field === qf.filter.field);
             return (
@@ -216,7 +220,12 @@ export function ListShell<T extends GridRow>(props: ListShellProps<T>) {
         {...g.toolbarProps}
         searchPlaceholder={props.searchPlaceholder}
         onRefresh={() => refresh()}
-        trailing={props.trailing ? props.trailing(ctx) : null}
+        trailing={
+          // Bulk actions show once rows are selected; they stay mounted so an open dialog survives the refresh.
+          props.trailing ? (
+            <span className={selected.length > 0 ? 'contents' : 'hidden'}>{props.trailing(ctx)}</span>
+          ) : null
+        }
       />
       <div className="flex min-h-0 flex-1 flex-col">
         <DataGrid<T>
@@ -228,7 +237,7 @@ export function ListShell<T extends GridRow>(props: ListShellProps<T>) {
               : g.gridProps.queryString
           }
           exportColumns={props.exportColumns}
-          exportName={props.title}
+          exportName={exportTitleOf(props)}
           columns={props.columns}
           getRowId={(row) => row.id}
           rowActions={props.rowActions ? (row: T) => props.rowActions?.(row, ctx) ?? [] : undefined}
@@ -240,14 +249,19 @@ export function ListShell<T extends GridRow>(props: ListShellProps<T>) {
                 }
               : undefined
           }
-          emptyTitle={hasState ? `Could not find any ${props.noun}` : props.emptyTitle}
-          emptyDescription={hasState ? 'Try changing the filters or search term.' : props.emptyDescription}
-          emptyAction={hasState ? undefined : props.emptyAction}
+          emptyTitle={props.emptyTitle}
+          emptyDescription={props.emptyDescription}
+          filteredEmpty={
+            onlyDefaults
+              ? { title: props.emptyTitle, description: props.emptyDescription }
+              : { title: `No ${plural(2, props.noun).slice(2)} match`, description: NO_MATCH_HINT }
+          }
+          emptyAction={props.emptyAction}
         />
       </div>
       {props.children?.(ctx)}
       <span className="sr-only" aria-live="polite">
-        {g.isFetching ? `Loading ${props.noun}s` : `${g.total} ${props.noun}s`}
+        {g.isFetching ? `Loading ${props.title.toLowerCase()}` : plural(g.total, props.noun)}
       </span>
     </div>
   );

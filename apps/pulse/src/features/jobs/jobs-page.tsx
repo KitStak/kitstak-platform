@@ -72,10 +72,10 @@ export async function JobsPage({
   return (
     <Page
       title="Jobs"
-      subtitle="Every job, with the ones at risk or losing money first."
       width="full"
       actions={
-        canManage ? (
+        // An empty list has the same two actions in its empty state, so the header leaves them out.
+        canManage && jobs?.length !== 0 ? (
           <>
             <ButtonLink
               href={routes.newImport('jobs')}

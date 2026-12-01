@@ -289,7 +289,7 @@ export const CollapsedGroupRow = memo(function CollapsedGroupRow({
             className="bt-cell flex-col border-t border-t-border-subtle"
             style={{ width: entry.width }}
           >
-            {entry.collapsed ? null : (
+            {entry.collapsed || items.length === 0 ? null : (
               <>
                 <span className="truncate px-2 pt-1.5 text-center text-xs text-fg-muted">
                   {entry.column.title}

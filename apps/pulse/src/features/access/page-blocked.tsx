@@ -18,7 +18,7 @@ export function PageBlocked({ title, role }: { readonly title: string; readonly 
           why={`Your Pulse role is ${PULSE_ROLE_LABELS[role]}. This page shows money, so only people who were given that right can open it. Ask an admin of your workspace if you need it.`}
           actions={
             canLog ? (
-              <ButtonLink href={routes.log()} icon={<ClipboardPen aria-hidden />}>
+              <ButtonLink href={routes.log()} variant="secondary" icon={<ClipboardPen aria-hidden />}>
                 Go to Log work
               </ButtonLink>
             ) : (

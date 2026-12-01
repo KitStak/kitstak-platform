@@ -5,14 +5,14 @@ section: Admin and permissions
 order: 10
 ---
 
-The admin center is where owners and admins run the organization: its profile, its people, teams, permissions, security, audit log, API tokens and usage. This page covers the organization settings, users, invitations and usage.
+**Settings** is where owners and admins run the organization: its profile, its people, teams, permissions, security, audit log, API tokens and usage. This page covers the organization settings, users, invitations and usage.
 
 ## Before you start
 
-- Open the admin center from your avatar menu with **Administration**. Only owners and admins see it.
-- Each admin section needs its own permission. Owners can do everything, including billing, deleting the organization and managing other owners. Admins can manage members, teams, security policy, API tokens and every board in the organization.
+- Open it from your avatar menu with **Settings**. Only owners and admins see it.
+- Each section needs its own permission. Owners can do everything, including billing, deleting the organization and managing other owners. Admins can manage members, teams, security policy, API tokens and every board in the organization.
 
-## Admin sections
+## Settings sections
 
 | Group | Section | What it holds |
 | --- | --- | --- |
@@ -20,25 +20,25 @@ The admin center is where owners and admins run the organization: its profile, i
 | Organization | **Users** | Roles, invitations and status |
 | Organization | **Teams** | Groups of people and their owners |
 | Organization | **Permissions** | Role matrix and creation rules |
-| Security | **Security** | Sessions, sign-in and network rules |
-| Security | **Audit log** | Every security-relevant event |
-| Security | **API** | Personal API tokens |
-| Account | **Usage & billing** | Seats, content and plan |
+| Access | **Security** | Sessions, sign-in and network rules |
+| Access | **Audit log** | Every security-relevant event |
+| Access | **API** | Personal API tokens |
+| Plan | **Usage & billing** | Seats, content and plan |
 
 ## Edit the organization profile
 
-1. Open **Administration > General**.
+1. Open **Settings > General**.
 2. Under **Organization profile**, change the **Logo**, the **Organization name** (2 to 80 characters) or the **Organization URL**.
 3. Pick a **Default workspace**, where new members land after their first sign-in, or **No default (home page)**.
 4. Select **Save changes**, or **Discard**.
 
 > **Important:** Changing the organization URL breaks links people have bookmarked.
 
-**Data & region** shows the **Data region**, set when the organization was created, the **Created** date and the organization ID used by API integrations.
+**Data & region** shows the **Data region**, set when the organization was created, the **Created** date and the **Organization ID** that API integrations ask for.
 
 ## Invite people
 
-1. Select **Invite members** in the top bar, or **Invite people** in **Administration > Users**.
+1. Select **Invite members** in the top bar, or **Invite people** in **Settings > Users**.
 2. Type or paste email addresses. Press `Enter` or a comma after each one. You can paste a whole list, up to 50 at a time.
 3. Pick the role for new invitees: **Member** (create and edit boards), **Viewer** (read-only access), **Guest** (only boards shared with them) or **Admin** (manage members and settings).
 4. Optionally pick a team in **Add to team**.
@@ -50,7 +50,7 @@ If an admin set **Allowed email domains**, only those domains can be invited. Se
 
 ## Manage users
 
-**Administration > Users** lists everyone with their **Role**, **Teams**, **Last active**, **Joined** date and **Status**.
+**Settings > Users** lists everyone with their **Role**, **Teams**, **Last active**, **Joined** date and **Status**.
 
 - Search with **Search name, email or title**, and filter by role (**All roles**) and status: **All statuses**, **Active**, **Deactivated** or **Pending invitations**.
 - Change a role with the role menu on the row. A toast offers **Undo**.
@@ -76,7 +76,7 @@ The **Pending invitations** table shows the **Email**, **Role**, **Invited by** 
 
 ## Check usage
 
-**Administration > Usage & billing** shows:
+**Settings > Usage & billing** shows:
 
 | Area | What it shows |
 | --- | --- |

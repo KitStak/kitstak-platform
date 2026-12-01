@@ -124,9 +124,9 @@ test.describe('dashboards', () => {
       const panel = page.getByTestId('widget-settings-panel');
       await ui(panel).toBeVisible();
       await expect(page.getByTestId('dashboard-page')).toHaveAttribute('data-settings-open', 'true');
-      const present = await page.getByTestId('dashboard-present').boundingBox();
+      const refresh = await page.getByTestId('dashboard-refresh').boundingBox();
       const panelBox = await panel.boundingBox();
-      expect((present?.x ?? 0) + (present?.width ?? 0)).toBeLessThanOrEqual(panelBox?.x ?? 0);
+      expect((refresh?.x ?? 0) + (refresh?.width ?? 0)).toBeLessThanOrEqual(panelBox?.x ?? 0);
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();
       await expect(kpi.getByRole('button', { name: 'Widget settings' })).toBeFocused();
@@ -174,7 +174,8 @@ test.describe('dashboards', () => {
       await ui(page.getByRole('heading', { level: 1 })).toContainText(name);
 
       // Add a Numbers widget through the gallery + configure step, Large size.
-      await page.getByTestId('add-widget').click({ timeout: 90_000 });
+      // Empty: the empty state's button is the only one; the toolbar's takes over afterwards.
+      await page.getByRole('button', { name: 'Add widget' }).click({ timeout: 90_000 });
       const wizard = page.getByTestId('add-widget-dialog');
       await wizard.getByTestId('widget-tile-numbers').click();
       await ui(wizard.getByRole('region', { name: 'Live preview' }).getByTestId('numbers-value')).toHaveText(/\d/);

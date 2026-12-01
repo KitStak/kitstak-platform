@@ -1,11 +1,7 @@
 /** Blind-judge repair round 1 (M06): kit execution entry points, kit-type segment, import details, filters, header widths. */
 import { describe, expect, it } from 'vitest';
 import { kitBuildDeltas, kitBuildShortages } from '@/components/kits/kit-build-preview-drawer';
-import {
-  disassembleReason,
-  kitTypeSegment,
-  KIT_INVENTORY_HELPER,
-} from '@/components/kits/kit-inventory-page';
+import { disassembleReason, kitTypeSegment, KIT_TYPE_OPTIONS } from '@/components/kits/kit-inventory-page';
 import { parseImportDetails } from '@/components/shared/import-details-drawer';
 import {
   draftToFilter,
@@ -65,9 +61,8 @@ describe('Create Kit preview', () => {
 });
 
 describe('Kit Inventory page', () => {
-  it('explains both kit types in the helper', () => {
-    expect(KIT_INVENTORY_HELPER).toMatch(/Kit to Stock/);
-    expect(KIT_INVENTORY_HELPER).toMatch(/Kit to Order/);
+  it('explains every kit type in its tooltip', () => {
+    expect(KIT_TYPE_OPTIONS.map((o) => o.tip.length > 10)).toEqual([true, true, true]);
   });
   it('maps the Kit Type filter to a segment', () => {
     expect(kitTypeSegment([])).toBe('all');

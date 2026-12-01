@@ -17,7 +17,7 @@ import { updatePrefsAction } from '@/server/actions/prefs';
 import { useUsedSearch } from '@/features/command/usage-flags';
 import { useShell } from '@/features/shell/shell-context';
 import { useShellStore } from '@/features/shell/store';
-import { gettingStartedSteps, requiredSteps, type GettingStartedStepId } from './home-model';
+import { gettingStartedSteps, optionalSteps, requiredSteps, type GettingStartedStepId } from './home-model';
 import { usePrograms } from '@/lib/hooks/use-programs';
 import { useHydrated } from '@/features/programs/kit/use-hydrated';
 import { newProgramHref } from '@/features/programs/kit/live-pages';
@@ -79,6 +79,7 @@ export function GettingStartedCard({
     canCreateProgram: can('project:create') && newProgram !== null,
   });
   const required = requiredSteps(steps);
+  const extras = optionalSteps(steps);
   const doneCount = required.filter((step) => step.done).length;
   if (hidden || (doneCount === required.length && !force)) return null;
 
@@ -99,7 +100,7 @@ export function GettingStartedCard({
     due: { label: 'Add a dated task', run: () => openQuickAdd({ assigneeId: user.id, dueDate: addDaysIso(todayIso(), 1) }) },
     done: { label: 'Open My work', run: () => router.push(routes.myWork()) },
     search: { label: 'Try search', run: () => openPalette() },
-    program: can('project:create') && newProgram ? { label: 'Set up a program', run: () => router.push(newProgram) } : null,
+    program: can('project:create') && newProgram ? { label: 'New program', run: () => router.push(newProgram) } : null,
     team: { label: 'Invite people', run: () => window.open(withThemeParam(`${appUrls.portal}/settings/organization`), '_blank', 'noopener') },
   };
 
@@ -121,7 +122,7 @@ export function GettingStartedCard({
         <IconButton label="Hide checklist" icon={<X aria-hidden />} onClick={() => void hide()} data-testid="getting-started-hide" />
       </header>
       <ol className="grid gap-2 px-3 pb-3 sm:grid-cols-2 xl:grid-cols-3">
-        {steps.map((step) => {
+        {required.map((step) => {
           const action = actions[step.id];
           return (
             <li
@@ -141,7 +142,6 @@ export function GettingStartedCard({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className={cn('text-sm font-medium', step.done ? 'text-fg-muted line-through decoration-1' : 'text-fg')}>
                   {step.title}
-                  {step.optional ? <span className="ml-1.5 rounded-sm bg-muted px-1.5 py-px align-[1px] text-2xs font-medium text-fg-muted no-underline">Optional</span> : null}
                   <span className="sr-only">{step.done ? ' (done)' : ' (to do)'}</span>
                 </span>
                 <span className="text-xs text-fg-muted">{step.description}</span>
@@ -155,6 +155,17 @@ export function GettingStartedCard({
           );
         })}
       </ol>
+      {extras.map((step) => {
+        const action = actions[step.id];
+        return action ? (
+          <p key={step.id} className="flex flex-wrap items-center gap-x-2 border-t border-border-subtle px-5 py-2 text-xs text-fg-muted" data-testid={`getting-started-extra-${step.id}`}>
+            <span>Optional. {step.description}</span>
+            <Button variant="ghost" size="sm" className="text-fg-link" trailingIcon={<ArrowRight aria-hidden />} onClick={action.run}>
+              {action.label}
+            </Button>
+          </p>
+        ) : null;
+      })}
     </section>
   );
 }

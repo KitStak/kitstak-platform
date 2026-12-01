@@ -9,15 +9,14 @@
  */
 import * as React from 'react';
 import { OrderStatusPill } from '../order-status-pill';
-import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { useApiQuery } from '@/lib/query-client';
 import { useCan, usePermissionSet } from '@/lib/permissions-client';
 import { CHECKING_PERMISSIONS, useOrderPermissions } from '../use-order-permissions';
 import { ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
-import { buttonVariants, Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
@@ -45,12 +44,20 @@ import { OrderWizardProvider, type OrderLocks } from '../wizard/order-wizard-con
 import { OrderWizardShell } from '../wizard/order-wizard-shell';
 import type { WizardController } from '@/components/ui/wizard';
 import { UnderlineTabs } from '@/components/ui/tabs';
-import { DocumentsCards, JobsCard, OrderActionsMenu, SummaryCard } from './order-detail-rail';
+import {
+  CopyWarehouse,
+  DocumentsCards,
+  JobsCard,
+  OrderActionsMenu,
+  OrderPrintouts,
+  SummaryCard,
+} from './order-detail-rail';
 import { ProjectTasksCard } from '@/components/projects/project-tasks-card';
 import {
   OrderLinesTab,
   OrderOverviewCards,
   OrderShipmentsTab,
+  TERMINAL_ORDER_STATUSES,
   type OrderDetailTab,
 } from './order-detail-tabs';
 
@@ -83,8 +90,6 @@ export function canViewChangeLog(permissions: ReadonlySet<string>): boolean {
   return permissions.has(ORDER_PERMISSIONS.changeLog) || permissions.has(ORDER_PERMISSIONS.view);
 }
 import { CHANGE_LOG_PAGE_SIZE } from '@/components/shared/change-log-drawer';
-
-export const SHOW_DOCUMENTS_EVENT = 'order:show-documents';
 
 const TERMINAL = new Set(['Shipped', 'Partially Shipped', 'Delivered', 'Cancelled']);
 
@@ -196,6 +201,7 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
   const initialValues = React.useMemo(() => valuesFromDetail(detail), [detail]);
   const wizardRef = React.useRef<WizardController<OrderFormValues> | null>(null);
   const locks = orderLocks(detail, canEdit, perms.ready);
+  const terminal = TERMINAL_ORDER_STATUSES.has(detail.order.status);
   const [tab, setTabState] = React.useState<OrderDetailTab>('overview');
   // The active tab lives in `?tab=` so it survives reloads and can be linked to.
   const setTab = React.useCallback((next: OrderDetailTab) => {
@@ -231,19 +237,6 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
       staleTime: 15_000,
     },
   );
-  React.useEffect(() => {
-    const show = () => {
-      setTab('overview');
-      window.setTimeout(
-        () =>
-          document.getElementById('order-documents')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-        30,
-      );
-    };
-    window.addEventListener(SHOW_DOCUMENTS_EVENT, show);
-    return () => window.removeEventListener(SHOW_DOCUMENTS_EVENT, show);
-  }, [setTab]);
-
   const refresh = React.useCallback(async () => {
     await qc.invalidateQueries({ queryKey: key });
     await invalidate();
@@ -282,19 +275,13 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
       <PageHeader
         title={`Shipment order ${detail.order.code}`}
         breadcrumbs={orderCrumbs(orderListCrumb(detail.order.status), detail.order.code)}
-        helper={`${detail.clientName} · ${detail.warehouseLabel}`}
-        actions={
-          <>
-            <OrderStatusPill status={detail.order.status} />
-            <Link
-              href={orderListCrumb(detail.order.status).href ?? '/orders'}
-              className={buttonVariants({ variant: 'secondary' })}
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-              Back to list
-            </Link>
-          </>
+        helper={
+          <span className="inline-flex items-center gap-1">
+            {detail.clientName} · {detail.warehouseLabel}
+            <CopyWarehouse label={detail.warehouseLabel} />
+          </span>
         }
+        actions={<OrderStatusPill status={detail.order.status} />}
       />
       <div className="flex flex-col gap-4 px-6">
         <WorkflowBanner detail={detail} onChanged={onChanged} />
@@ -332,27 +319,31 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
             attention={(v) => (addressNeedsAttention(v) ? ['customer'] : [])}
             rail={(values, wizard) => (
               <>
-                <StatusCard
-                  percent={requiredCompletion(values)}
-                  subtitle={
-                    (perms.ready ? locks.header : null) ??
-                    (!canEdit
-                      ? 'Read only: you can view this order'
-                      : requiredCompletion(values) >= 100
-                        ? 'All required fields are complete'
-                        : 'Some required fields are missing')
-                  }
-                  saveLabel="Save shipment order"
-                  // Save lives on the Edit tab only, and only for roles that can edit.
-                  onSave={tab === 'edit' && canEdit ? () => void wizard.submit() : undefined}
-                  saving={wizard.submitting}
-                  disabledReason={
-                    perms.reason(
-                      ORDER_PERMISSIONS.edit,
-                      "You don't have permission to edit shipment orders",
-                    ) ?? wizard.saveDisabledReason
-                  }
-                />
+                {/* A closed order has nothing left to complete; Save still shows on its Edit tab. */}
+                {terminal && tab !== 'edit' ? null : (
+                  <StatusCard
+                    hideProgress={terminal}
+                    percent={requiredCompletion(values)}
+                    subtitle={
+                      (perms.ready ? locks.header : null) ??
+                      (!canEdit
+                        ? 'Read only: you can view this order'
+                        : requiredCompletion(values) >= 100
+                          ? 'All required fields are complete'
+                          : 'Some required fields are missing')
+                    }
+                    saveLabel="Save shipment order"
+                    // Save lives on the Edit tab only, and only for roles that can edit.
+                    onSave={tab === 'edit' && canEdit ? () => void wizard.submit() : undefined}
+                    saving={wizard.submitting}
+                    disabledReason={
+                      perms.reason(
+                        ORDER_PERMISSIONS.edit,
+                        "You don't have permission to edit shipment orders",
+                      ) ?? wizard.saveDisabledReason
+                    }
+                  />
+                )}
                 <OrderActionsMenu detail={detail} onChanged={onChanged} />
                 <SummaryCard detail={detail} />
                 <JobsCard detail={detail} onChanged={onChanged} />
@@ -368,15 +359,14 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
                   active={tab}
                   onChange={(k) => setTab(k as OrderDetailTab)}
                   tabs={[
-                    // Capitalised so the accessible name matches the uppercase visual label.
-                    { key: 'overview', label: 'OVERVIEW', count: detail.lines.length },
+                    { key: 'overview', label: 'Overview', count: detail.lines.length },
                     {
                       key: 'edit',
-                      label: canEdit && (!perms.ready || !locks.header) ? 'EDIT ORDER' : 'ORDER DETAILS',
+                      label: canEdit && (!perms.ready || !locks.header) ? 'Edit order' : 'Order details',
                     },
                     // Jobs and packages both live on this tab, so the badge counts both.
-                    { key: 'shipments', label: 'JOBS & SHIPMENTS', count: jobsAndShipmentsCount(detail) },
-                    { key: 'activity', label: 'ACTIVITY' },
+                    { key: 'shipments', label: 'Jobs & shipments', count: jobsAndShipmentsCount(detail) },
+                    { key: 'activity', label: 'Activity' },
                   ]}
                 />
               </div>
@@ -407,21 +397,22 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
                             entityId={detail.order.id}
                             canEdit={permissions.has(ORDER_PERMISSIONS.documentsUpload)}
                           />
+                          <OrderPrintouts detail={detail} />
                         </div>
                       </div>
                     </>
                   ) : tab === 'shipments' ? (
-                    <RailCard title="Jobs & shipments">
+                    <section className="rounded-lg border border-border bg-surface p-4 shadow-xs">
                       <OrderShipmentsTab detail={detail} />
-                    </RailCard>
+                    </section>
                   ) : (
-                    <RailCard title="Activity">
+                    <section className="rounded-lg border border-border bg-surface p-4 shadow-xs">
                       <ActivityTimeline
                         entityType="shipment_order"
                         entityId={detail.order.id}
                         ledgerPath={`/api/orders/${encodeURIComponent(detail.order.id)}/ledger`}
                       />
-                    </RailCard>
+                    </section>
                   )}
                 </div>
               )

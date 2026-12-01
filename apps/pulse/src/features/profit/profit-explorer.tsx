@@ -18,7 +18,7 @@ import { cn } from '@/components/ui/cn';
 import { ScrollX } from '@/components/ui/scroll-x';
 import { PROFIT_GROUPS, type ProfitGroup } from '@/lib/constants';
 import type { CsvCell } from '@/lib/csv/write';
-import { formatMoney, formatMoneyWhole, formatPace, formatPercentBp, formatPercentWhole } from '@/lib/format';
+import { formatMoneyWhole, formatPace, formatPercentBp, formatPercentWhole } from '@/lib/format';
 import { apiPath } from '@/lib/api-client';
 import { reportQuery, useCompanyBridge, useJob, useProfit, useProfitPivot, useVasServices, type ProfitParams } from '@/lib/hooks/use-data';
 import { COMPARE_MODE_SHORT, rangeLabel, type RangePreset } from '@/lib/reports';
@@ -37,8 +37,6 @@ import {
   PIVOT_MEASURES,
   PROFIT_COLUMNS,
   VIEW_LABELS,
-  VIEW_NOUN,
-  withArticle,
   compareOne,
   compareRows,
   contribution,
@@ -64,13 +62,13 @@ import {
 import { LoadError, Section, TableSkeleton, comparable, moneyDelta, numberDelta, pointsDelta } from './profit-ui';
 import { CHART_MEASURES, ChartView, ContributionView, ParetoView, PivotView, ServeView, TableView, type ChartMeasure } from './profit-views';
 import { useQueryState } from './use-query-state';
-import { companyMarginBp, companySentence, companyWords } from '@/features/home/company-margin';
+import { companyMarginBp, companySentence } from '@/features/home/company-margin';
 import { ViewsMenu } from './views-menu';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const EMPTY_COPY: Readonly<Record<ProfitGroup, { title: string; why: string }>> = {
-  job: { title: 'No job profit yet', why: 'Once a job has a price and some logged work, it shows here with its revenue, labor, materials, other costs, profit and margin.' },
+  job: { title: 'No profit yet', why: 'Once a job has a price and some logged work, it shows here with its revenue, labor, materials, other costs, profit and margin.' },
   client: { title: 'No client profit yet', why: 'See which clients make you money and which ones cost you. Each client adds up the revenue and cost of all its jobs and extra services.' },
   type: { title: 'No profit by job type yet', why: 'Group your jobs by the kind of work, like kitting or relabeling, to see which kind pays best and where your pace is strongest.' },
   service: { title: 'No profit from extra services yet', why: 'Extra services are the small billable things around a job, like labeling or rework. Each one has its own revenue, cost and margin here.' },
@@ -182,7 +180,6 @@ export function ProfitExplorer({ by, today, weekStart, targetMarginBp, sites, cl
   if (filters.jobTypeId) crumbs.push({ key: 'jobType', label: typeName ?? 'One job type', clear: { jobType: null } });
   if (filters.clientId) crumbs.push({ key: 'client', label: clientName ?? 'One client', clear: { client: null } });
   if (jobId) crumbs.push({ key: 'job', label: job.data ? `${job.data.number} ${job.data.name}` : 'One job', clear: { job: null } });
-  const scopeWords = [crumbs.map((crumb) => crumb.label).join(', '), rangeLabel(period)].filter(Boolean).join(', ');
 
   /* ---- export exactly what is on screen ---- */
   const exportView = () => {
@@ -291,12 +288,13 @@ export function ProfitExplorer({ by, today, weekStart, targetMarginBp, sites, cl
         <LoadError what="the profit numbers" message={main.error instanceof Error ? main.error.message : undefined} onRetry={() => void main.refetch()} />
       ) : empty ? (
         <div className="rounded-xl border border-border-subtle bg-panel">
-          {filtered || period.preset !== 'this_month' ? (
+          {/* A workspace with clients is not new: only this period is empty. */}
+          {filtered || period.preset !== 'this_month' || clients.length > 0 ? (
             <Teach
               testId="profit-empty-filtered"
               icon={SearchX}
-              title="Nothing matches these filters"
-              why={`No work, revenue or cost is dated ${rangeLabel(period)} for the filters you picked. Try a longer period or clear the filters.`}
+              title={filtered ? 'Nothing matches these filters' : 'No profit in this period'}
+              why={filtered ? `No work, revenue or cost is dated ${rangeLabel(period)} for the filters you picked. Try a longer period or clear the filters.` : `No work, revenue or cost is dated ${rangeLabel(period)}. Try a longer period.`}
               actions={
                 <>
                   <Button onClick={() => url.replaceAll({ by: by === 'job' ? null : by, range: 'last_90' })} data-testid="profit-empty-widen">
@@ -320,7 +318,7 @@ export function ProfitExplorer({ by, today, weekStart, targetMarginBp, sites, cl
                 <>
                   {can('job:manage') ? (
                     <ButtonLink href={routes.newJob()} icon={<PackagePlus aria-hidden />}>
-                      Add a job
+                      New job
                     </ButtonLink>
                   ) : null}
                   <Button variant="secondary" onClick={() => set({ range: 'last_90' })}>
@@ -336,61 +334,26 @@ export function ProfitExplorer({ by, today, weekStart, targetMarginBp, sites, cl
         </div>
       ) : (
         <>
-          {/* Totals for what is on screen */}
-          <StatRow label="Totals for what is on screen" data-testid="profit-tiles">
-            {[
-              ...(seesMoney
-                ? [
-                    <ProfitTile key="revenue" loading={!total} label="Revenue" value={statValue(total ? formatMoneyWhole(total.revenueCents) : null)} delta={total ? moneyDelta(total.revenueCents, prior?.revenueCents, 'up', compareLabel) : undefined} explain={<ExplainNumber metric="revenue" scope={scope} />} />,
-                    <ProfitTile key="cost" loading={!total} label="Cost" value={statValue(total ? formatMoneyWhole(total.costCents) : null)} delta={total ? moneyDelta(total.costCents, prior?.costCents, 'down', compareLabel) : undefined} explain={<ExplainNumber metric="cost" scope={scope} />} />,
-                    <ProfitTile key="profit" loading={!total} label="Profit" value={statValue(total ? formatMoneyWhole(total.profitCents) : null)} delta={total ? moneyDelta(total.profitCents, prior?.profitCents, 'up', compareLabel) : undefined} explain={<ExplainNumber metric="profit" scope={scope} />} />,
-                    <ProfitTile key="margin" loading={!total} label="Job margin" value={statValue(total ? formatPercentBp(total.marginBp, { empty: 'No revenue' }) : null)} delta={total ? pointsDelta(total.marginBp, prior?.marginBp, 'up', compareLabel) : undefined} explain={<ExplainNumber metric="margin" scope={scope} />} caption={!comparing && total?.marginBp !== null && total ? <span>Target {formatPercentWhole(targetMarginBp)}</span> : undefined} />,
-                    // The company margin only exists for the whole company: a client or a job type has no overhead of its own.
-                    ...(wholeCompany
-                      ? [
-                          <ProfitTile
-                            key="company"
-                            data-testid="profit-company-margin"
-                            loading={!total || bridge.isLoading}
-                            label="Company margin"
-                            value={statValue(total && bridge.data ? (companyMargin === null ? null : formatPercentBp(companyMargin)) : null, bridge.isError ? 'Could not load' : 'No revenue')}
-                            explain={<ExplainNumber metric="company_profit" scope={{ from: period.from, to: period.to, siteId: filters.siteId, spread }} label="How we got company profit" />}
-                            caption={companyMargin !== null && bridge.data ? <span data-testid="profit-company-margin-words">{companyWords(bridge.data).tile}</span> : undefined}
-                          />,
-                        ]
-                      : []),
-                  ]
-                : []),
-              <ProfitTile key="uph" loading={!total} label="Units per person per hour" value={statValue(total ? formatPace(total.uph, { empty: 'No hours yet' }) : null)} delta={total ? numberDelta(total.uph === null ? null : Number(total.uph), prior ? (prior.uph === null ? null : Number(prior.uph)) : undefined, 'up', compareLabel, 1) : undefined} explain={<ExplainNumber metric="uph" scope={scope} />} />,
-            ]}
-          </StatRow>
-
-          {/* Jobs are not the company: say what the company made */}
-          {wholeCompany && seesMoney && bridge.data && total && bridge.data.companyProfitCents !== null ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border-subtle bg-sunken px-4 py-2.5 text-sm text-fg-secondary" data-testid="company-bridge">
-              <span>
-                Your jobs made <strong className="font-semibold text-fg tabular-nums">{formatMoneyWhole(total.profitCents)}</strong>. {sentence?.lead}{' '}
-                <strong className={cn('font-semibold tabular-nums', bridge.data.companyProfitCents < 0 ? 'text-danger-text' : 'text-fg')}>{formatMoneyWhole(bridge.data.companyProfitCents)}</strong>.
-                {sentence?.reason ? <span data-testid="company-bridge-reason"> {sentence.reason}</span> : null}
-                {sentence?.note ? <span data-testid="company-cost-note"> {sentence.note}</span> : null}
-              </span>
-              <ExplainNumber metric="company_profit" scope={{ from: period.from, to: period.to, siteId: filters.siteId, spread }} label="How we got company profit" align="start" />
-              {bridge.data.hasCompanyCosts && bridge.data.companyCostPartial ? (
-                <button
-                  type="button"
-                  className="text-sm font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus print:hidden"
-                  onClick={() => set({ spread: bridge.data!.companyCostSpread === 'work_days' ? 'calendar' : 'work_days' })}
-                  data-testid="company-cost-spread-switch"
-                >
-                  {bridge.data.companyCostSpread === 'work_days' ? 'Share company costs by calendar day' : 'Share company costs by work day'}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+          {/* The table ends in its totals, so the tiles are for the views that have none. */}
+          {mode === 'table' ? null : (
+            <StatRow label="Totals for what is on screen" data-testid="profit-tiles">
+              {[
+                ...(seesMoney
+                  ? [
+                      <ProfitTile key="revenue" loading={!total} label="Revenue" value={statValue(total ? formatMoneyWhole(total.revenueCents) : null)} delta={total ? moneyDelta(total.revenueCents, prior?.revenueCents, 'up', compareLabel) : undefined} explain={<ExplainNumber metric="revenue" scope={scope} />} />,
+                      <ProfitTile key="cost" loading={!total} label="Cost" value={statValue(total ? formatMoneyWhole(total.costCents) : null)} delta={total ? moneyDelta(total.costCents, prior?.costCents, 'down', compareLabel) : undefined} explain={<ExplainNumber metric="cost" scope={scope} />} />,
+                      <ProfitTile key="profit" loading={!total} label="Profit" value={statValue(total ? formatMoneyWhole(total.profitCents) : null)} delta={total ? moneyDelta(total.profitCents, prior?.profitCents, 'up', compareLabel) : undefined} explain={<ExplainNumber metric="profit" scope={scope} />} />,
+                      <ProfitTile key="margin" loading={!total} label="Job margin" value={statValue(total ? formatPercentBp(total.marginBp, { empty: 'No revenue' }) : null)} delta={total ? pointsDelta(total.marginBp, prior?.marginBp, 'up', compareLabel) : undefined} explain={<ExplainNumber metric="margin" scope={scope} />} caption={!comparing && total?.marginBp !== null && total ? <span>Target {formatPercentWhole(targetMarginBp)}</span> : undefined} />,
+                    ]
+                  : [
+                      <ProfitTile key="uph" loading={!total} label="Units per person per hour" value={statValue(total ? formatPace(total.uph, { empty: 'No hours yet' }) : null)} delta={total ? numberDelta(total.uph === null ? null : Number(total.uph), prior ? (prior.uph === null ? null : Number(prior.uph)) : undefined, 'up', compareLabel, 1) : undefined} explain={<ExplainNumber metric="uph" scope={scope} />} />,
+                    ]),
+              ]}
+            </StatRow>
+          )}
 
           <Section
-            title={`${VIEW_LABELS[by]}${data ? `, ${data.rows.length}` : ''}`}
-            hint={scopeWords}
+            title={VIEW_LABELS[by]}
             testId="profit-section"
             bodyClassName={mode === 'table' ? 'p-0' : 'p-4'}
             action={
@@ -452,10 +415,33 @@ export function ProfitExplorer({ by, today, weekStart, targetMarginBp, sites, cl
             )}
           </Section>
           {comparing && before.isError ? <p className="text-sm text-danger-text">We could not load the period to compare with. The change columns are blank.</p> : null}
-          {data && mode === 'table' ? (
-            <p className="text-xs text-fg-muted">
-              {by === 'program' ? 'Each program adds up the jobs it feeds. Open a program to see it by variant and by day.' : `Click ${withArticle(VIEW_NOUN[by])} to go one level down. The total of each level matches the row you clicked.`} {seesMoney ? `Profit on this page is ${formatMoney(total?.profitCents ?? null)}.` : ''}
-            </p>
+          {/* Jobs are not the company: the company line under the totals. A client or a job type has no overhead of its own. */}
+          {wholeCompany && seesMoney && bridge.data && total && bridge.data.companyProfitCents !== null ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-fg-secondary" data-testid="company-bridge">
+              <span>
+                {sentence?.lead}{' '}
+                <strong className={cn('font-semibold tabular-nums', bridge.data.companyProfitCents < 0 ? 'text-danger-text' : 'text-fg')}>{bridge.data.companyProfitCents === total.profitCents ? 'the same' : formatMoneyWhole(bridge.data.companyProfitCents)}</strong>
+                {companyMargin !== null && companyMargin !== total.marginBp ? (
+                  <span data-testid="profit-company-margin">
+                    {' '}
+                    at a <strong className="font-semibold text-fg tabular-nums">{formatPercentBp(companyMargin)}</strong> company margin
+                  </span>
+                ) : null}
+                .{bridge.data.companyProfitCents !== total.profitCents && sentence?.reason ? <span data-testid="company-bridge-reason"> {sentence.reason}</span> : null}
+                {sentence?.note ? <span data-testid="company-cost-note"> {sentence.note}</span> : null}
+              </span>
+              <ExplainNumber metric="company_profit" scope={{ from: period.from, to: period.to, siteId: filters.siteId, spread }} label="How we got company profit" align="start" />
+              {bridge.data.hasCompanyCosts && bridge.data.companyCostPartial ? (
+                <button
+                  type="button"
+                  className="text-sm font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus print:hidden"
+                  onClick={() => set({ spread: bridge.data!.companyCostSpread === 'work_days' ? 'calendar' : 'work_days' })}
+                  data-testid="company-cost-spread-switch"
+                >
+                  {bridge.data.companyCostSpread === 'work_days' ? 'Share company costs by calendar day' : 'Share company costs by work day'}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </>
       )}

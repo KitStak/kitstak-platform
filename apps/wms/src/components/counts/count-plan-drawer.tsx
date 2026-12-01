@@ -188,7 +188,7 @@ export interface CountPlanDrawerProps {
 export function CountPlanDrawer(props: CountPlanDrawerProps) {
   const [dirty, setDirty] = React.useState(false);
   const title =
-    props.mode === 'create' ? 'Create New Count' : props.mode === 'edit' ? 'Edit Count' : 'Show Details';
+    props.mode === 'create' ? 'New count' : props.mode === 'edit' ? 'Edit count' : 'Show details';
   return (
     <Drawer
       open={props.open}
@@ -1098,7 +1098,7 @@ function TasksStep({
                       ) : null}
                       {i.reasons ? (
                         <span
-                          title={i.reasons.join(' · ') || 'Suggested by AI Count Plan'}
+                          title={i.reasons.join(' · ') || 'Suggested by AI count plan'}
                           className="inline-flex items-center gap-0.5 rounded bg-primary-soft px-1.5 py-px text-2xs font-semibold text-primary"
                         >
                           <Sparkles className="h-2.5 w-2.5" aria-hidden />
@@ -1400,7 +1400,7 @@ function LocationPicker({
       }
       open={open}
       onOpenChange={onOpenChange}
-      title="Add Location"
+      title="Add location"
       description="Pick the locations to count. Locations already in this plan or in another open count are greyed out."
       gridKey="count-pick-locations"
       path="/api/counts/pickers/locations"
@@ -1435,7 +1435,7 @@ function ProductPicker({
     <CountPickerModal<PickProduct>
       open={open}
       onOpenChange={onOpenChange}
-      title="Add Product"
+      title="Add product"
       description="Pick the SKUs to count. On hand is for the selected warehouse. SKUs already in another open count are greyed out."
       gridKey="count-pick-products"
       path="/api/counts/pickers/products"
@@ -1521,7 +1521,7 @@ function LpPicker({ open, onOpenChange, warehouseId, exclude, onAdd, planId }: P
     <CountPickerModal<PickLp>
       open={open}
       onOpenChange={onOpenChange}
-      title="Add License Plate"
+      title="Add license plate"
       description="Pick the license plates to count. Only license plates placed in a location are listed."
       gridKey="count-pick-lps"
       path="/api/counts/pickers/lps"

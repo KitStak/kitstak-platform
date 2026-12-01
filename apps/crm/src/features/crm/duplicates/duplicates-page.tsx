@@ -26,7 +26,6 @@ export function DuplicatesPage() {
       title="Duplicates"
       icon={<CopyCheck aria-hidden />}
       description="Relations and history move to the record you keep."
-      breadcrumbs={[{ label: 'Home', href: routes.home(org.slug) }, { label: 'CRM', href: `/${org.slug}/crm/pipeline` }, { label: 'Duplicates' }]}
     >
       <div className="flex flex-col gap-5" data-testid="crm-duplicates">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -68,7 +67,7 @@ export function DuplicatesPage() {
               </span>
             }
             title="No duplicates found"
-            description={`All ${plural(data.scanned, kind === 'contacts' ? 'contact' : 'account')} look unique. We match on email, website domain and name, and never pair people at different companies.`}
+            description={`Every ${kind === 'contacts' ? 'contact' : 'account'} looks unique. We match on email, website domain and name, and never pair people at different companies.`}
           />
         ) : (
           <ClusterList data={data} kind={kind} orgSlug={org.slug} />

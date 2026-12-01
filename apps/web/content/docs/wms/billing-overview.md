@@ -11,13 +11,13 @@ KitStak bills each client for the work your warehouse did for it. You describe t
 
 | Part | What it is | Where |
 | --- | --- | --- |
-| Billing form | One client's rates for one warehouse, with a start date and a billing period. Also called a contract. | **Settings > Client Setup > 3PL Billing** |
+| Billing form | One client's rates for one warehouse, with a start date and a billing period. Also called a contract. | **Settings > Client setup > 3PL billing** |
 | Fee | One rate on a billing form, for one operation type, such as receiving per unit or storage per LP. | Inside the billing form |
 | Billing period | Monthly, weekly, daily, every 2 months, twice a month or every 2 weeks, counted from the start date. | On the billing form |
-| Bill | The result of one calculation: one bill per billing form and period, with consolidated and detailed lines. | **Settings > Client Setup > Billing Report** |
-| VAS operation | A value-added service you log by hand, such as relabeling, billed by a VAS fee. | **Settings > Client Setup > VAS Operations** |
+| Bill | The result of one calculation: one bill per billing form and period, with consolidated and detailed lines. | **Settings > Client setup > Billing report** |
+| VAS operation | A value-added service you log by hand, such as relabeling, billed by a VAS fee. | **Settings > Client setup > VAS operations** |
 
-The three pages share the tabs **3PL Billing**, **Billing Report** and **VAS Operations**.
+The three pages share the tabs **3PL billing**, **Billing report** and **VAS operations**.
 
 ## The flow
 
@@ -25,7 +25,7 @@ The three pages share the tabs **3PL Billing**, **Billing Report** and **VAS Ope
 2. Add its fees. See [Add fees to a billing form](/docs/wms/billing-fees).
 3. **Approve** the billing form. Its fees lock and the scheduler starts billing it.
 4. Every hour, the scheduler bills each approved billing form whose period has closed and has no bill for that period yet.
-5. Review the draft bill in **Billing Report**, then approve it to lock it for invoicing. See [Calculate, review and approve bills](/docs/wms/billing-calculate-and-approve-bills).
+5. Review the draft bill in **Billing report**, then approve it to lock it for invoicing. See [Calculate, review and approve bills](/docs/wms/billing-calculate-and-approve-bills).
 
 You can also select **Calculate** at any time to bill the last closed period, the current period to date, or a custom date range.
 
@@ -48,9 +48,9 @@ Only the client's activity in the billing form's warehouse counts.
 
 | Page | Actions |
 | --- | --- |
-| **3PL Billing** | **View**, **Create**, **Edit**, **Delete**, **Change Log**, **Calculate**, **Copy** |
-| **Billing Report** | **View**, **Delete**, **Approve**, **Cancel** |
-| **VAS Operations** | **View**, **Create**, **Edit**, **Delete**, **Import File** |
+| **3PL billing** | **View**, **Create**, **Edit**, **Delete**, **Change log**, **Calculate**, **Copy** |
+| **Billing report** | **View**, **Delete**, **Approve**, **Cancel** |
+| **VAS operations** | **View**, **Create**, **Edit**, **Delete**, **Import File** |
 
 The built-in **Viewer** role can view all three billing pages. The **Warehouse Clerk** role has no billing access. See [Roles and permissions](/docs/wms/role-roles-and-permissions).
 

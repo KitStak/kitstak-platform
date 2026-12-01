@@ -351,7 +351,7 @@ function CanvasInner(p: RuleCanvasProps) {
       : [
           {
             key: 'conditions',
-            label: 'Order Conditions',
+            label: 'Order conditions',
             hint: 'Which orders use the rule',
             tone: 'condition',
             join: 'AND',
@@ -359,7 +359,7 @@ function CanvasInner(p: RuleCanvasProps) {
           },
           {
             key: 'inventoryConditions',
-            label: 'Inventory Conditions',
+            label: 'Inventory conditions',
             hint: 'Which stock is eligible',
             tone: 'inventory',
             join: 'AND',
@@ -490,7 +490,7 @@ function CanvasInner(p: RuleCanvasProps) {
             tone: s.tone,
             kicker: 'New',
             label:
-              s.key === 'orderBy' ? 'Add Order By' : s.key === 'actions' ? 'Add action' : 'Add condition',
+              s.key === 'orderBy' ? 'Add order by' : s.key === 'actions' ? 'Add action' : 'Add condition',
             placeholder: true,
             readOnly,
             onAddAfter: () => setEditing({ section: s.key, index: i, insert: true } as Editing),
@@ -597,17 +597,17 @@ function CanvasInner(p: RuleCanvasProps) {
           {p.dirty ? 'Unsaved rule changes' : 'Rule saved to the list'}
         </span>
         <Button variant="secondary" onClick={p.onCancel} disabled={readOnly || !p.dirty}>
-          Cancel Rule
+          Cancel rule
         </Button>
         {p.onTest ? (
           <DisabledReason reason={p.testReason}>
             <Button variant="secondary" onClick={p.onTest} disabled={Boolean(p.testReason)}>
-              Test Rule
+              Test rule
             </Button>
           </DisabledReason>
         ) : null}
         <Button variant="primary" onClick={p.onSave} disabled={readOnly || !p.dirty}>
-          Save Rule
+          Save rule
         </Button>
       </div>
       <ConditionModal

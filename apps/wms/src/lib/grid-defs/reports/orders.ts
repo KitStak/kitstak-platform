@@ -4,7 +4,8 @@ import { CLIENT_FIELD, WAREHOUSE_FIELD, bool, col, date, enumOf, num, text, type
 
 export const CHANNEL_SALES_DEF: ReportDef = {
   gridKey: 'report-channel-sales',
-  title: 'Channel Sales Report',
+  title: 'Channel sales report',
+  exportTitle: 'Channel Sales Report',
   path: '/api/reports/channel-sales',
   permission: 'reports.channel_sales_report.view',
   fields: [
@@ -62,7 +63,8 @@ export const CHANNEL_SALES_DEFAULT_FILTER = 'f.hasSales=bool:true';
 
 export const ORDER_INVENTORY_DEF: ReportDef = {
   gridKey: 'report-order-inventory',
-  title: 'Order Inventory',
+  title: 'Order inventory',
+  exportTitle: 'Order Inventory',
   path: '/api/reports/order-inventory',
   permission: 'reports.order_inventory_report.view',
   fields: [

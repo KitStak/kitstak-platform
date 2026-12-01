@@ -9,13 +9,13 @@ Most orders reach KitStak WMS from a sales channel or an import. When you need t
 
 ## Before you start
 
-- You need permission to create shipment orders. Without it the **Create shipment order** button does not show.
+- You need permission to create shipment orders. Without it the **New shipment order** button does not show.
 - The client must have products. The warehouse must have an order type set up in Data Setup.
 
 ## Create an order
 
-1. Go to **Fulfillment > Shipment Orders**.
-2. Select **Create shipment order**. On a phone the button reads **New order**.
+1. Go to **Fulfillment > Shipment orders**.
+2. Select **New shipment order**.
 3. Fill in each step and select **Next step**. Use **Back** to return to an earlier step.
 4. On **Confirm**, check each card. Select the edit icon on a card to jump back to that step.
 5. Select **Save order** in the right rail. The rail shows **Ready to save** once every required field is complete.

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Company Settings (`/settings/company?section=info|defaults|security|email`): company information
+ * Company settings (`/settings/company?section=info|defaults|security|email`): company information
  * with logo upload (JPG/PNG < 2 MB, shown in the shell and on printouts), account defaults
  * (currency, units, date format) and security (password policy, expiry, lockout).
  */
@@ -45,6 +45,7 @@ import { EntityChangeLogDrawer, NO_PERMISSION, usePagePerms } from '../admin-sha
 import { NumberField, SelectField, TextInput, YesNoField } from '../form-controls';
 import { useShell } from '@/components/layout/shell-context';
 import { MailSection } from './mail-section';
+import { companyNames } from './company-names';
 
 type Section = 'info' | 'defaults' | 'security' | 'email';
 const SECTIONS: readonly {
@@ -267,12 +268,15 @@ function InfoSection({
 }) {
   const initial: CompanyInfoValues = { displayName: company.displayName, fullName: company.fullName };
   const form = useZodForm(companyInfoSchema, initial);
+  // One name for most companies: the second field shows when documents use another one.
+  const [hasLegalName, setHasLegalName] = React.useState(company.fullName !== company.displayName);
   const { save, conflict } = useSave<CompanyInfoValues>('info', onSaved);
   return (
     <Form
       form={form}
       onSubmit={async (v) => {
-        const r = await save(form, v, company.version);
+        const values = companyNames(v, hasLegalName);
+        const r = await save(form, values, company.version);
         if (r) form.reset({ displayName: r.displayName, fullName: r.fullName });
       }}
       className="flex flex-col gap-5"
@@ -282,21 +286,30 @@ function InfoSection({
       <FormGrid>
         <TextInput<CompanyInfoValues>
           name="displayName"
-          label="Company display name"
+          label={hasLegalName ? 'Company display name' : 'Company name'}
           required
           maxLength={60}
           disabled={!canEdit}
-          info="Short name used in the header and emails"
+          info={
+            hasLegalName ? 'Short name used in the header and emails' : 'Used in the header, in emails and on documents'
+          }
         />
-        <TextInput<CompanyInfoValues>
-          name="fullName"
-          label="Company full name"
-          required
-          maxLength={160}
-          disabled={!canEdit}
-          info="Legal name printed on documents"
-        />
+        {hasLegalName ? (
+          <TextInput<CompanyInfoValues>
+            name="fullName"
+            label="Company full name"
+            required
+            maxLength={160}
+            disabled={!canEdit}
+            info="Legal name printed on documents"
+          />
+        ) : null}
       </FormGrid>
+      {canEdit && !hasLegalName ? (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setHasLegalName(true)}>
+          Use another name on documents
+        </Button>
+      ) : null}
       <LogoBlock company={company} canEdit={canEdit} onChanged={onSaved} />
       {canEdit ? (
         <SubmitBar
@@ -561,8 +574,8 @@ export function CompanyPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        breadcrumbs={[{ label: 'Settings' }, { label: 'Company Settings' }]}
-        title="Company Settings"
+        breadcrumbs={[{ label: 'Settings' }, { label: 'Company settings' }]}
+        title="Company settings"
         actions={
           <Button variant="secondary" onClick={() => setLog(true)}>
             <History className="h-4 w-4" aria-hidden />
@@ -575,10 +588,11 @@ export function CompanyPage() {
           aria-labelledby="company-section-title"
           className="rounded-xl border border-border bg-surface p-5 shadow-xs"
         >
-          <h2 id="company-section-title" className="text-md font-semibold text-foreground">
+          {/* The active section in the menu beside it is the visible title. */}
+          <h2 id="company-section-title" className="sr-only">
             {meta.title}
           </h2>
-          <div className="mt-5">
+          <div>
             {section === 'email' ? (
               <MailSection canEdit={perms.update} defaultTo={user?.email ?? ''} />
             ) : q.isPending ? (

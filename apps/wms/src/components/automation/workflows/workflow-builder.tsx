@@ -28,7 +28,6 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   CheckCircle2,
-  ChevronLeft,
   CircleSlash,
   FlaskConical,
   GripVertical,
@@ -459,17 +458,10 @@ function Body({ detail }: { readonly detail: WorkflowDetail | null }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <UnsavedChangesGuard when={dirty && !saving && !opening} />
       <PageHeader
-        title={isEdit ? detail.name : 'Create Workflow'}
-        crumbLabel={isEdit ? 'Workflow Details' : 'Create Workflow'}
+        title={isEdit ? detail.name : 'New workflow'}
+        crumbLabel={isEdit ? detail.name : 'New workflow'}
         actions={
           <div className="flex items-center gap-2">
-            <Link
-              href="/automation/workflows"
-              className="inline-flex items-center gap-1 text-sm text-secondary hover:text-primary"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Workflows
-            </Link>
             <Button variant="secondary" onClick={() => router.push('/automation/workflows')}>
               Cancel
             </Button>

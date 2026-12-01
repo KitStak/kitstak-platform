@@ -29,7 +29,7 @@ export function PreferencesTab({ profile }: { readonly profile: ProfileDto | und
     );
   }
   const prefs = profile.prefs;
-  const save = (patch: UpdateProfileInput) => update.mutate(patch, { onSuccess: () => toast.success('Preferences saved') });
+  const save = (patch: UpdateProfileInput) => update.mutate(patch, { onSuccess: () => toast.success('Settings saved') });
 
   return (
     <div className="flex flex-col gap-6" data-testid="profile-preferences">

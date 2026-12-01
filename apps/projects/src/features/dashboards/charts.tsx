@@ -185,7 +185,7 @@ export function DonutChart({
         </div>
       </div>
       <ul className="flex w-full min-w-0 flex-col gap-0.5">
-        {slices.map((slice) => {
+        {visible.map((slice) => {
           const percent = total ? Math.round((slice.value / total) * 100) : 0;
           return (
             <li key={slice.id}>

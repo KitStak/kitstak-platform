@@ -76,7 +76,7 @@ test.describe('production', () => {
     await page.getByRole('option', { name: 'Cleanup' }).click();
     await strip.getByLabel('Labor hours').fill('1.5');
     await strip.getByLabel('Note').fill(note);
-    await strip.getByRole('button', { name: 'Add', exact: true }).click();
+    await strip.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByText('Other time added')).toBeVisible();
     await page.reload();
     const item = page.getByTestId('other-time').locator('li').filter({ hasText: note });
@@ -91,11 +91,11 @@ test.describe('production', () => {
     await signIn(page);
     await page.goto('/labor?tab=rates');
     const name = `E2E class ${Date.now().toString().slice(-6)}`;
-    await page.getByRole('button', { name: 'Add a labor class' }).click();
+    await page.getByRole('button', { name: 'New labor class' }).click();
     await page.getByRole('dialog').getByLabel('Name').fill(name);
-    await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByText(`Added ${name}`)).toBeVisible();
-    await page.getByRole('button', { name: 'Add a rate' }).first().click();
+    await page.getByRole('button', { name: 'New rate' }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Wage for an hour').fill('16.00');
     await dialog.getByLabel('Payroll taxes and workers comp').fill('9');
@@ -107,7 +107,7 @@ test.describe('production', () => {
     await expect(dialog.getByTestId('loaded-rate')).toHaveText('$21.76');
     await expect(dialog.getByTestId('rate-readout')).toContainText('$30.48');
     await expect(dialog.getByTestId('rate-preview')).toContainText(/No logged work|This changes/);
-    await dialog.getByRole('button', { name: 'Add the rate' }).click();
+    await dialog.getByRole('button', { name: 'Create rate' }).click();
     // The dialog closes once the rate is saved (its own title also reads "New rate for ...").
     await expect(dialog).toBeHidden();
     await expect(page.getByTestId('rate-row')).toHaveCount(1);
@@ -126,11 +126,11 @@ test.describe('production', () => {
     await signIn(page);
     await page.goto('/target-pace');
     const note = `E2E target ${Date.now().toString().slice(-6)}`;
-    await page.getByRole('button', { name: 'Add a target' }).click();
+    await page.getByRole('button', { name: 'New target pace' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Units per person per hour').fill('41.5');
     await dialog.getByLabel('Note').fill(note);
-    await dialog.getByRole('button', { name: 'Add the target' }).click();
+    await dialog.getByRole('button', { name: 'Create target pace' }).click();
     await expect(page.getByText('Target added')).toBeVisible();
     await page.reload();
     const row = page.getByTestId('standard-row').filter({ hasText: note });

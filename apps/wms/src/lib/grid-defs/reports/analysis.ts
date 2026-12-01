@@ -37,7 +37,8 @@ export const AGING_TIP =
 
 export const AGING_DEF: ReportDef = {
   gridKey: 'report-inventory-aging',
-  title: 'Inventory Aging Report',
+  title: 'Inventory aging report',
+  exportTitle: 'Inventory Aging Report',
   path: '/api/reports/inventory-aging',
   permission: 'inventory.total_inventory.view',
   fields: [
@@ -152,7 +153,8 @@ export function formatUtilizationPct(pct: number | null | undefined): string {
 
 export const UTILIZATION_DEF: ReportDef = {
   gridKey: 'report-location-utilization',
-  title: 'Location Utilization Report',
+  title: 'Location utilization report',
+  exportTitle: 'Location Utilization Report',
   path: '/api/reports/location-utilization',
   permission: 'settings.locations.view',
   fields: [

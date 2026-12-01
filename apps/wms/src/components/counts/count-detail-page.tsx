@@ -355,7 +355,7 @@ function Loaded({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[240px]">
           <DropdownMenuItem icon={Eye} onSelect={() => setDialog({ kind: 'view' })}>
-            Show Details
+            Show details
           </DropdownMenuItem>
           <DropdownMenuItem icon={History} onSelect={() => setLog(true)}>
             Change log
@@ -411,7 +411,7 @@ function Loaded({
       {can.job && !reasons.job ? (
         <Button variant="primary" onClick={() => setDialog({ kind: 'job' })}>
           <ClipboardList className="h-3.5 w-3.5" aria-hidden />
-          {plan.status === 'Pending' ? 'Create Job' : 'Re-create job'}
+          {plan.status === 'Pending' ? 'Create job' : 'Re-create job'}
         </Button>
       ) : null}
       {can.update && !finished ? (
@@ -721,7 +721,7 @@ function Loaded({
                           }
                         >
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                          Create Recount
+                          Create recount
                         </Button>
                       </DisabledReason>
                     ) : null}

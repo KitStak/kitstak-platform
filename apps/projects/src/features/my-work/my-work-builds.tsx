@@ -56,7 +56,6 @@ export function MyWorkBuilds({ userId, collapsed, onToggle }: { readonly userId:
           Builds
           <span className="font-normal tabular-nums">{loading ? '' : count}</span>
         </button>
-        <span className="hidden text-xs text-fg-disabled sm:inline">Yours for today and earlier, by run</span>
       </h2>
       {collapsed ? null : loading ? (
         <Skeleton height={88} rounded="lg" />

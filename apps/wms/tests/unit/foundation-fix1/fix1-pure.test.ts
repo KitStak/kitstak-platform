@@ -82,7 +82,7 @@ describe('shortcuts sheet', () => {
 
   it('lists go-to sequences and Esc, and resolves sequence targets', () => {
     expect(STATIC_SHORTCUTS.map((s) => s.description)).toEqual(
-      expect.arrayContaining(['Go to Dashboard', 'Go to Shipment Orders', 'Close a dialog, menu or drawer']),
+      expect.arrayContaining(['Go to Dashboard', 'Go to shipment orders', 'Close a dialog, menu or drawer']),
     );
     expect(gotoTarget('D')).toBe('/dashboard');
     expect(gotoTarget('o')).toBe('/orders');
@@ -93,7 +93,7 @@ describe('shortcuts sheet', () => {
 describe('404 back target', () => {
   it('derives the list from the first URL segment', () => {
     expect(backTargetFor('/orders/does-not-exist-xyz')).toEqual({
-      label: 'Back to Shipment Orders',
+      label: 'Back to Shipment orders',
       href: '/orders',
     });
     expect(backTargetFor('/nope/thing')).toBeNull();

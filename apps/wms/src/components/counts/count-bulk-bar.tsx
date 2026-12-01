@@ -44,7 +44,8 @@ export function CountBulkBar({
   readonly selectedIds: readonly string[];
   readonly noun: string;
 }) {
-  if (actions.length === 0) return null;
+  // Bulk actions are drawn only when something is selected (docs/design/UI-NOISE.md rule 2).
+  if (actions.length === 0 || selectedIds.length === 0) return null;
   return (
     <>
       <div className="hidden items-center gap-1.5 lg:flex" role="group" aria-label="Bulk actions">

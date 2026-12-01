@@ -1,11 +1,11 @@
 'use client';
 /**
  * My work: every task on your plate across projects, grouped by when it's due (Overdue, Today,
- * Upcoming, Later, No date) or by project. Sort, filter, check off in one click, reschedule in
+ * Next 7 days, Later, No date) or by project. Sort, filter, check off in one click, reschedule in
  * place or by dragging a task onto another group, and Focus mode for one-at-a-time work.
  * Layout choices live in the URL (?scope=&group=&sort=&done=1&project=&when=) so they're shareable.
  * `when` narrows the list to one due-date group (Home's number tiles link here with it).
- * Keys: J/K move · Enter open · D done · T due today · M due tomorrow.
+ * Keys (listed behind "?"): J/K move, Enter open, D due date, T today, Shift+T tomorrow, F focus mode.
  */
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react';
@@ -14,8 +14,6 @@ import {
   Button,
   Checkbox,
   EmptyState,
-  Kbd,
-  useModKey,
   SearchInput,
   Select,
   Skeleton,
@@ -31,10 +29,13 @@ import { EntityIcon } from '@/components/pm';
 import { Page } from '@/components/layout/page';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import { useMyTasks, useProjects } from '@/lib/hooks/use-data';
+import { countOf } from '@/lib/noise';
 import { useHotkey } from '@/lib/hooks/use-hotkeys';
+import { usePrograms } from '@/lib/hooks/use-programs';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import { useTaskMutations } from '@/lib/hooks/use-task-mutations';
 import type { TaskSummary } from '@/lib/types';
+import { useHydrated } from '@/features/programs/kit/use-hydrated';
 import { useShell } from '@/features/shell/shell-context';
 import { useShellStore } from '@/features/shell/store';
 import { FocusMode } from './focus-mode';
@@ -48,6 +49,8 @@ import {
   groupByWhen,
   matchesText,
   matchesWhen,
+  showsBuildsToggle,
+  showsFilters,
   type MyWorkSort,
   type TaskGroup,
   type WhenGroup,
@@ -76,7 +79,6 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
   const openQuickAdd = useShellStore((state) => state.openQuickAdd);
   const { openTask } = useTaskDrawer();
   const { updateTask } = useTaskMutations();
-  const mod = useModKey();
   const complete = useCompleteTask();
 
   const scope = pick(params.get('scope'), ['assigned', 'created', 'watching'] as const, 'assigned');
@@ -116,6 +118,9 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
   // Builds have their own group below (by run); task groups and Focus mode hold tasks only.
   const all = useMemo(() => (tasks.data ?? []).filter((task) => task.kind !== 'build'), [tasks.data]);
   const showBuilds = params.get('builds') !== '0';
+  const programs = usePrograms({}, { staleTime: 60_000 });
+  const hydrated = useHydrated();
+  const runsPrograms = hydrated && (programs.data ?? []).some((program) => !program.archivedAt && program.status === 'active');
   const keepIds = useMemo(
     () => new Set(all.filter((t) => t.statusCategory === 'done' && t.completedAt && t.completedAt >= sessionStart).map((t) => t.id)),
     [all, sessionStart],
@@ -233,23 +238,23 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
     });
 
   const filtersActive = Boolean(text || projectFilter || whenFilter !== 'all');
+  const filterRow = showsFilters(all.length, filtersActive || grouping !== 'when' || sort !== 'due');
+  const buildsToggle = scope === 'assigned' && showsBuildsToggle(tasks.data ?? [], runsPrograms, showBuilds);
+  const hasToolbar = filterRow || all.length > 0 || buildsToggle;
 
   return (
     <Page
       title="My work"
       actions={
-        <>
-          <Tooltip content={queue.length ? `Work through ${queue.length} task${queue.length === 1 ? '' : 's'} due today or overdue (F)` : 'Nothing due today or overdue'}>
+        queue.length > 0 ? (
+          <Tooltip content={`Work through ${countOf(queue.length, 'task', 'tasks')} due today or overdue (F)`}>
             <span>
-              <Button variant="secondary" leadingIcon={<Crosshair aria-hidden />} onClick={startFocus} disabled={!queue.length} data-testid="focus-start">
-                Focus mode{queue.length ? <span className="ml-0.5 text-fg-muted tabular-nums">{queue.length}</span> : null}
+              <Button variant="secondary" leadingIcon={<Crosshair aria-hidden />} onClick={startFocus} data-testid="focus-start">
+                Focus mode
               </Button>
             </span>
           </Tooltip>
-          <Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ assigneeId: user.id })} data-testid="my-work-new">
-            New task
-          </Button>
-        </>
+        ) : undefined
       }
       tabs={
         <Tabs value={scope} onValueChange={(value) => setParam({ scope: value === 'assigned' ? null : value })}>
@@ -263,45 +268,51 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
         </Tabs>
       }
     >
-      <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="my-work-toolbar">
-        <SearchInput value={text} onValueChange={setText} placeholder="Filter tasks" aria-label="Filter tasks" containerClassName="w-full sm:w-56" />
-        <Select
-          aria-label="Project"
-          className="w-full sm:w-52"
-          value={projectFilter ?? 'all'}
-          onValueChange={(value) => setParam({ project: value === 'all' ? null : value })}
-          options={[
-            { value: 'all', label: 'All projects' },
-            ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name, icon: <EntityIcon icon={p.icon} color={p.color} size={16} /> })),
-          ]}
-        />
-        <Select
-          aria-label="Due"
-          className="w-full sm:w-40"
-          value={whenFilter}
-          onValueChange={(value) => setParam({ when: value === 'all' ? null : value })}
-          options={WHEN_FILTERS.map((entry) => ({ value: entry.value, label: entry.label }))}
-        />
-        <ToggleGroup
-          label="Group by"
-          size="sm"
-          value={grouping}
-          onValueChange={(value) => setParam({ group: value === 'when' ? null : value })}
-          options={[
-            { value: 'when', label: 'By due date' },
-            { value: 'project', label: 'By project' },
-          ]}
-        />
-        <Select
-          aria-label="Sort by"
-          className="w-44"
-          value={sort}
-          onValueChange={(value) => setParam({ sort: value === 'due' ? null : value })}
-          options={SORTS.map((value) => ({ value, label: `Sort: ${SORT_LABELS[value]}` }))}
-        />
-        <Checkbox label="Show done" checked={showDone} onCheckedChange={(value) => setParam({ done: value === true ? '1' : null })} className="ml-1" />
-        {scope === 'assigned' ? <Checkbox label="Show builds" checked={showBuilds} onCheckedChange={(value) => setParam({ builds: value === true ? null : '0' })} className="ml-1" /> : null}
-      </div>
+      {hasToolbar ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="my-work-toolbar">
+          {filterRow ? (
+            <>
+              <SearchInput value={text} onValueChange={setText} placeholder="Filter tasks" aria-label="Filter tasks" containerClassName="w-full sm:w-56" />
+              <Select
+                aria-label="Project"
+                className="w-full sm:w-52"
+                value={projectFilter ?? 'all'}
+                onValueChange={(value) => setParam({ project: value === 'all' ? null : value })}
+                options={[
+                  { value: 'all', label: 'All projects' },
+                  ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name, icon: <EntityIcon icon={p.icon} color={p.color} size={16} /> })),
+                ]}
+              />
+              <Select
+                aria-label="Due"
+                className="w-full sm:w-40"
+                value={whenFilter}
+                onValueChange={(value) => setParam({ when: value === 'all' ? null : value })}
+                options={WHEN_FILTERS.map((entry) => ({ value: entry.value, label: entry.label }))}
+              />
+              <ToggleGroup
+                label="Group by"
+                size="sm"
+                value={grouping}
+                onValueChange={(value) => setParam({ group: value === 'when' ? null : value })}
+                options={[
+                  { value: 'when', label: 'By due date' },
+                  { value: 'project', label: 'By project' },
+                ]}
+              />
+              <Select
+                aria-label="Sort by"
+                className="w-44"
+                value={sort}
+                onValueChange={(value) => setParam({ sort: value === 'due' ? null : value })}
+                options={SORTS.map((value) => ({ value, label: `Sort: ${SORT_LABELS[value]}` }))}
+              />
+            </>
+          ) : null}
+          <Checkbox label="Show done" checked={showDone} onCheckedChange={(value) => setParam({ done: value === true ? '1' : null })} className="ml-1" />
+          {buildsToggle ? <Checkbox label="Show builds" checked={showBuilds} onCheckedChange={(value) => setParam({ builds: value === true ? null : '0' })} className="ml-1" /> : null}
+        </div>
+      ) : null}
 
       {tasks.isPending ? (
         <div className="flex flex-col gap-2">
@@ -318,7 +329,7 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
               ? 'Follow a task from its details panel to keep an eye on it here.'
               : 'Add a task and it shows up here. Try typing “Call the supplier tomorrow !high”.'
           }
-          actions={<Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ assigneeId: user.id })}>Add a task</Button>}
+          actions={<Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ assigneeId: user.id })}>New task</Button>}
         />
       ) : groups.length === 0 ? (
         <EmptyState
@@ -337,7 +348,6 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
       ) : (
         <div ref={listRef} className="flex flex-col gap-5" data-testid="my-work-groups">
           {groups.map((group) => {
-            const meta = WHEN_GROUPS.find((g) => g.key === group.key);
             const project = grouping === 'project' ? projectMap.get(group.key) : undefined;
             const isCollapsed = collapsed.has(group.key);
             const handlers = dropHandlers(group.key);
@@ -359,7 +369,6 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
                     {group.label}
                     <span className="font-normal tabular-nums">{group.tasks.length}</span>
                   </button>
-                  {meta && meta.key !== 'overdue' && meta.key !== 'done' ? <span className="hidden text-xs text-fg-disabled sm:inline">{meta.hint}</span> : null}
                 </h2>
                 {!isCollapsed ? (
                   <ul
@@ -393,12 +402,6 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
             );
           })}
           {showBuilds && scope === 'assigned' ? <MyWorkBuilds userId={user.id} collapsed={collapsed.has('builds')} onToggle={() => toggleGroup('builds')} /> : null}
-          <p className="hidden flex-wrap items-center gap-1 px-1 text-xs text-fg-muted md:flex">
-            <Kbd>J</Kbd>
-            <Kbd>K</Kbd> move · <Kbd>Enter</Kbd> open · <Kbd>{mod}</Kbd>
-            <Kbd>Enter</Kbd> done · <Kbd>D</Kbd> due date · <Kbd>T</Kbd> due today · <Kbd>Shift</Kbd>
-            <Kbd>T</Kbd> due tomorrow · <Kbd>F</Kbd> focus mode · <Kbd>?</Kbd> all shortcuts · drag a task onto a group to reschedule it
-          </p>
         </div>
       )}
 

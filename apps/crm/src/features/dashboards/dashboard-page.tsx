@@ -389,7 +389,6 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
             dashboard={data}
             canEdit={canEdit}
             favorite={isFavorite}
-            viewers={settings.privacy === 'private' ? users.filter((person) => person.id === (data.createdBy ?? user.id)) : users}
             settings={settings}
             onRename={(name) => actions.update.mutate({ name })}
             onDescribe={(description) => actions.update.mutate({ description })}
@@ -446,7 +445,7 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
               onAutoIncludeChange={(value) => saveSettings({ autoIncludeBoards: value })}
               onFiltersChange={setFilters}
               onRefresh={() => void refreshAll()}
-              onPresent={() => setPresenting(true)}
+              isEmpty={widgets.length === 0}
               onUnlock={() => saveSettings({ lockLayout: false })}
             />
           </div>
@@ -458,8 +457,8 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
                     <LayoutDashboard aria-hidden className="size-8" />
                   </span>
                 }
-                title="Your dashboard is ready for widgets"
-                description={connected.length === 0 ? 'Connect a board, then add KPIs, charts, a forecast or a team leaderboard.' : 'Add KPIs, charts, a forecast or a team leaderboard. Each one updates live as your boards change.'}
+                title="No widgets yet"
+                description={connected.length === 0 ? 'Connect a board, then add numbers, charts, a forecast or a leaderboard.' : 'Add numbers, charts, a forecast or a leaderboard. They update as your boards change.'}
                 actions={
                   canEdit ? (
                     <>

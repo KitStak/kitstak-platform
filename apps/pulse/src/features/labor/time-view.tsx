@@ -23,6 +23,7 @@ import {
   toast,
 } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
+import { worthACard } from '@/lib/noise';
 import { BarChart } from '@/components/charts/cartesian';
 import { StatRow, StatTile } from '@kitstak/ui/dashboard';
 import { statValue } from '@/components/charts/stats';
@@ -142,7 +143,7 @@ export function TimeView({
           <Teach
             icon={Clock}
             title="No hours in these days"
-            why="This tab shows where paid time goes: on jobs, on things like meetings and cleanup, or nowhere at all. The less time that goes missing, the more your job profit can be trusted."
+            why="This tab shows where paid time goes: on jobs, on things like meetings and cleanup, or nowhere at all. The less time that goes missing, the more your profit can be trusted."
             points={[
               'Hours on jobs against time not on a job, day by day',
               'Share of paid time spent on jobs',
@@ -150,7 +151,7 @@ export function TimeView({
             ]}
             actions={
               <>
-                {shell.can('production:log') ? <ButtonLink href={routes.log()}>Log work</ButtonLink> : null}
+                {shell.can('production:log') ? <ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink> : null}
                 {shell.can('import:run') ? (
                   <ButtonLink href={routes.newImport('paid_hours')} variant="secondary">
                     Import paid hours
@@ -174,8 +175,8 @@ export function TimeView({
                 />
               }
               value={statValue(formatHours(bridge.directHours, { maxDigits: 0, style: 'unit' }))}
-              caption={<span>Production and extra services</span>}
             />
+            {worthACard(bridge.indirectHours) ? (
             <StatTile
               label="Time not on a job"
               href={null}
@@ -190,11 +191,13 @@ export function TimeView({
               caption={
                 <span>
                   {bridge.indirectCents !== null
-                    ? `${formatMoney(bridge.indirectCents, { cents: false })} of meetings, cleanup and waiting`
+                    ? `${formatMoney(bridge.indirectCents, { cents: false })} of pay`
                     : 'Meetings, cleanup and waiting'}
                 </span>
               }
             />
+            ) : null}
+            {hasPaid && worthACard(bridge.missingHours) ? (
             <StatTile
               label="Paid time not on any job"
               href={paidTimeHref}
@@ -241,17 +244,12 @@ export function TimeView({
                 </Explain>
               }
             />
+            ) : null}
+            {bridge.utilizationBp !== null ? (
             <StatTile
               label="Share of paid time on jobs"
               href={paidTimeHref}
               value={statValue(bridge.utilizationBp === null ? null : formatPercentBp(bridge.utilizationBp))}
-              caption={
-                <span>
-                  {hasPaid
-                    ? 'Hours on jobs divided by paid hours'
-                    : 'Hours on jobs divided by all logged hours'}
-                </span>
-              }
               explain={
                 <Explain label="How we got the share of paid time on jobs">
                   <p>
@@ -266,10 +264,12 @@ export function TimeView({
                 </Explain>
               }
             />
+            ) : null}
           </StatRow>
 
           <PayrollCheck data={data} settings={settings} />
 
+          {data.byDay.length > 1 ? (
           <Panel title="Where the hours went, day by day">
             <BarChart
               title="Hours by day"
@@ -296,15 +296,11 @@ export function TimeView({
               emptyTitle="No hours on these days"
             />
           </Panel>
+          ) : null}
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className={cn('grid grid-cols-1 gap-4', data.byReason.length > 0 && data.byClass.length > 1 && 'lg:grid-cols-2')}>
+            {data.byReason.length > 0 ? (
             <Panel title="Time not on a job, by reason" bodyClassName="p-0">
-              {data.byReason.length === 0 ? (
-                <p className="px-4 py-6 text-sm text-fg-muted">
-                  Nothing is logged off the jobs in these days. If the crew met, cleaned up or waited on
-                  parts, add it under Other time below.
-                </p>
-              ) : (
                 <Table>
                   <TableHead>
                     <TableRow className="hover:bg-transparent">
@@ -337,8 +333,9 @@ export function TimeView({
                     ))}
                   </TableBody>
                 </Table>
-              )}
             </Panel>
+            ) : null}
+            {data.byClass.length > 1 || data.byClass.some((row) => Number(row.overtimeHours) > 0) ? (
             <Panel title="Hours by labor class" bodyClassName="p-0">
               <Table>
                 <TableHead>
@@ -363,6 +360,7 @@ export function TimeView({
                 </TableBody>
               </Table>
             </Panel>
+            ) : null}
           </div>
         </>
       )}

@@ -358,7 +358,7 @@ export function AnalyticsPage({
             <AnalyticsChartCard
               key={c.id}
               chart={c}
-              fileStem={`${meta.title} ${data.range.from} to ${data.range.to}`}
+              fileStem={`${meta.exportTitle} ${data.range.from} to ${data.range.to}`}
             />
           ))}
         </div>

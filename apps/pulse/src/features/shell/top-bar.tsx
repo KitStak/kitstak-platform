@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { Bell, BookOpen, CircleHelp, ClipboardPen, Keyboard, LayoutGrid, LifeBuoy, Rocket, Search } from 'lucide-react';
 import { AppSwitcher } from '@kitstak/ui/app-switcher';
@@ -19,6 +19,7 @@ import {
 import { routes } from '@/lib/routes';
 import { Logo, PulseMark } from './logo';
 import { MobileNav } from './mobile-nav';
+import { onLogWork } from './nav-model';
 import { OrgSwitcher } from './org-switcher';
 import { useShell } from './shell-context';
 import { useShellStore } from './store';
@@ -67,6 +68,7 @@ export function TopBar() {
   const openPalette = useShellStore((state) => state.openPalette);
   const alerts = badges?.openAlerts ?? 0;
   const hasAccess = pulseRole !== 'none';
+  const pathname = usePathname() ?? '/';
 
   return (
     <header
@@ -116,7 +118,7 @@ export function TopBar() {
           </button>
         </Tooltip>
         <OrgSwitcher />
-        {can('production:log') ? (
+        {can('production:log') && !onLogWork(pathname) ? (
           <Tooltip
             content={
               <span className="flex items-center gap-1.5">
@@ -128,7 +130,7 @@ export function TopBar() {
               href={routes.log()}
               data-testid="topbar-log-work"
               aria-keyshortcuts="L"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-primary px-2.5 text-sm font-medium text-primary-fg transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-3"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-input bg-panel px-2.5 text-sm font-medium text-fg transition-colors hover:border-border-input-hover hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-3"
             >
               <ClipboardPen aria-hidden className="size-4" />
               {/* Icon only on phones and where the top nav needs the room (lg to xl). */}

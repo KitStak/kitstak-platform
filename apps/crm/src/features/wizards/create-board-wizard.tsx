@@ -33,14 +33,9 @@ import {
 } from './model/board-setup';
 import { navForTemplateId, type GalleryNav } from './model/gallery';
 import { deniedMessage } from './model/permissions';
+import { pluralOf } from '@/lib/plural';
 
 export type CreateBoardStart = 'setup' | 'templates';
-
-function pluralize(noun: string): string {
-  if (/(s|x|ch|sh)$/.test(noun)) return `${noun}es`;
-  if (/[^aeiou]y$/.test(noun)) return `${noun.slice(0, -1)}ies`;
-  return `${noun}s`;
-}
 
 export interface CreateBoardWizardProps {
   readonly open: boolean;
@@ -217,7 +212,7 @@ export function CreateBoardWizard({
           toast.success(
             `“${board.name}” is ready`,
             withSampleData && resolved !== 'blank'
-              ? `Sample ${pluralize(noun)} included. Delete them any time.`
+              ? `Sample ${pluralOf(noun)} included. Delete them any time.`
               : `Add your first ${noun} to get going.`,
           );
           onClose();

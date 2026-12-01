@@ -9,13 +9,13 @@ A fee is one rate on a billing form. You choose the operation type it charges, w
 
 ## Before you start
 
-- You need the **Edit** action on **3PL Billing**.
+- You need the **Edit** action on **3PL billing**.
 - The billing form must be in **Draft**. On an approved form, select **Cancel approval** first.
 - For a VAS fee, the VAS type must exist. See [Log value-added services (VAS)](/docs/wms/billing-vas-operations).
 
 ## Create a fee
 
-1. Open the billing form from **Settings > Client Setup > 3PL Billing**.
+1. Open the billing form from **Settings > Client setup > 3PL billing**.
 2. In **Fees**, select **Create fee**.
 3. Under **Operation type**, pick one of the eight cards. No operation is preselected.
 4. In **Fee**, enter the **Fee name**. KitStak suggests one, such as `Receiving fee` or `Monthly account fee`.

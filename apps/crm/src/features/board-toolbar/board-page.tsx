@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from 'next/link';
 import { Archive } from 'lucide-react';
 import { Button, ConfirmDialog, EmptyState, buttonVariants, toast } from '@/components/ui';
-import { BoardTable, filterItems, type OpenItemOptions } from '@/features/board-table';
-import { BoardView, hasBoardViewComponent } from '@/features/board-views';
+import { BoardTable, EmptyBoard, filterItems, hasActiveFilters, type OpenItemOptions } from '@/features/board-table';
+import { BoardView, ViewToolbarSlot, hasBoardViewComponent } from '@/features/board-views';
 import { ImportDialog } from '@/features/import-export';
 import { ItemPanelRoute, useItemPanelUrlState } from '@/features/item-panel';
 import { usePrefetchItemProjects } from '@/features/item-panel/projects/api';
@@ -41,6 +41,8 @@ import { useViewActions } from './hooks/use-view-actions';
 import { useWorkingState } from './hooks/use-working-state';
 import { ViewTabs } from './tabs/view-tabs';
 import { BoardToolbar } from './toolbar/board-toolbar';
+import { NewItemButton } from './toolbar/new-item-button';
+import { countOf } from '@/lib/plural';
 
 const HEADER_KEY = 'kitstak.board.header-collapsed';
 
@@ -214,6 +216,15 @@ function BoardWorkspace({
   );
 
   const isTable = !active || active.type === 'table';
+  const isForm = active?.type === 'form';
+  const canAdd = board.canEdit && !board.archivedAt;
+
+  // A board with nothing on it shows its empty state alone, until someone asks to set it up.
+  const [settingUp, setSettingUp] = useState(false);
+  const isFiltered = hasActiveFilters({ ...state.table.state, ...state.working });
+  const showEmpty =
+    state.ready && !isForm && !settingUp && !isFiltered && topItems.length === 0 && payload.nextCursor === null && !createItem.isPending;
+  const [viewToolbarSlot, setViewToolbarSlot] = useState<HTMLElement | null>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   useSearchHighlight(canvasRef, search);
@@ -223,8 +234,19 @@ function BoardWorkspace({
 
   const canvas = (() => {
     if (!state.ready) return <CanvasSkeleton />;
+    if (showEmpty) {
+      return (
+        <EmptyBoard
+          noun={noun}
+          canEdit={canAdd}
+          onAdd={newItem}
+          onImport={() => setImportOpen(true)}
+          onSetUp={() => setSettingUp(true)}
+        />
+      );
+    }
     if (isTable) {
-      if (state.groupBy && payload) {
+      if (state.groupBy && payload && topItems.length > 0) {
         return (
           <GroupedTable
             boardId={boardId}
@@ -236,11 +258,12 @@ function BoardWorkspace({
             widths={state.table.state.columnWidths}
             onOpenItem={openItem}
             onClearGroupBy={() => state.setGroupBy(null)}
+            onClearFilters={state.table.clearFilters}
           />
         );
       }
       // realtime={false}: the page owns the board's single stream (useBoardRealtime).
-      return <BoardTable boardId={boardId} view={null} currentUserId={user.id} onOpenItem={openItem} realtime={false} />;
+      return <BoardTable boardId={boardId} view={null} currentUserId={user.id} onOpenItem={openItem} realtime={false} showWhenEmpty />;
     }
     if (active && state.effectiveView && hasBoardViewComponent(active.type)) {
       return (
@@ -291,11 +314,19 @@ function BoardWorkspace({
         collapsed={headerCollapsed}
         editingName={editingName}
         onEditingNameChange={setEditingName}
-        automationsHref={automationsHref}
-        integrationsHref={integrationsHref}
         onShare={() => setDialog('share')}
-        onActivity={() => setActivityOpen(true)}
         onSettings={() => setDialog('settings')}
+        primary={
+          canAdd && !isForm && !showEmpty ? (
+            <NewItemButton
+              noun={noun}
+              creating={createItem.isPending}
+              onNewItem={newItem}
+              onNewGroup={newGroup}
+              onImport={() => setImportOpen(true)}
+            />
+          ) : null
+        }
         menu={
           <BoardMenu
             board={board}
@@ -316,44 +347,43 @@ function BoardWorkspace({
           />
         }
       />
-      <ViewTabs
-        views={orderedViews}
-        activeId={active?.id ?? null}
-        canEdit={board.canEdit}
-        onSelect={viewApi.select}
-        onAdd={actions.add}
-        adding={actions.adding}
-        renamingId={actions.renamingId}
-        onRenamingChange={actions.setRenamingId}
-        onRename={actions.rename}
-        onDuplicate={actions.duplicate}
-        onDelete={actions.remove}
-        onSetDefault={actions.setDefault}
-        onCopyLink={actions.copyLink}
-        onReorder={actions.reorder}
-      />
-      {active?.type === 'form' ? null : (
-        <BoardToolbar
-          viewType={active?.type ?? 'table'}
-          noun={noun}
-          canEdit={board.canEdit && !board.archivedAt}
-          columns={columns}
-          users={payload.users}
-          items={topItems}
-          visibleCount={visibleCount}
-          state={state}
-          canSave={board.canEdit && Boolean(active)}
-          creating={createItem.isPending}
-          headerCollapsed={headerCollapsed}
-          onToggleHeader={toggleHeader}
-          onNewItem={newItem}
-          onNewGroup={newGroup}
-          onImport={() => setImportOpen(true)}
-          onExport={exportView}
+      <div className="flex flex-wrap items-center gap-x-4 border-b border-border-subtle px-8 max-md:px-4" data-testid="board-bar">
+        <ViewTabs
+          views={orderedViews}
+          hideSingle={!isForm}
+          activeId={active?.id ?? null}
+          canEdit={board.canEdit}
+          onSelect={viewApi.select}
+          onAdd={actions.add}
+          adding={actions.adding}
+          renamingId={actions.renamingId}
+          onRenamingChange={actions.setRenamingId}
+          onRename={actions.rename}
+          onDuplicate={actions.duplicate}
+          onDelete={actions.remove}
+          onSetDefault={actions.setDefault}
+          onCopyLink={actions.copyLink}
+          onReorder={actions.reorder}
         />
-      )}
+        {isForm || showEmpty ? null : (
+          <BoardToolbar
+            viewType={active?.type ?? 'table'}
+            noun={noun}
+            columns={columns}
+            users={payload.users}
+            items={topItems}
+            visibleCount={visibleCount}
+            state={state}
+            canSave={board.canEdit && Boolean(active)}
+            singleView={orderedViews.length === 1 && active ? active : null}
+            viewActions={actions}
+            onExport={exportView}
+          />
+        )}
+        {isTable || isForm || showEmpty ? null : <div ref={setViewToolbarSlot} className="min-w-0 flex-auto empty:hidden" data-testid="view-toolbar-slot" />}
+      </div>
       <div ref={canvasRef} key={active?.id ?? 'table'} className="flex min-h-0 flex-1 flex-col animate-fade-in" data-testid="board-canvas">
-        {canvas}
+        <ViewToolbarSlot value={viewToolbarSlot}>{canvas}</ViewToolbarSlot>
       </div>
 
       <ItemPanelRoute boardId={boardId} />
@@ -389,7 +419,7 @@ function BoardWorkspace({
         onOpenChange={setConfirmDelete}
         destructive
         title={`Delete “${board.name}”?`}
-        description={`The board and its ${payload.totalItems.toLocaleString('en-US')} ${noun.toLowerCase()}s move to the trash. You can undo this right after, or restore it from the trash for 30 days.`}
+        description={`The board and its ${countOf(payload.totalItems, noun.toLowerCase())} move to the trash. You can undo this right after, or restore it from the trash for 30 days.`}
         confirmLabel="Delete board"
         loading={commands.removing}
         onConfirm={() => {

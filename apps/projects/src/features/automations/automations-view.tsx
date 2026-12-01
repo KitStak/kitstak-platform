@@ -46,6 +46,7 @@ import {
 } from '@/components/ui';
 import { EntityIcon } from '@/components/pm';
 import { Page } from '@/components/layout/page';
+import { ENOUGH_TO_FILTER, countOf } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import { StatRow, StatTile } from '@kitstak/ui/dashboard';
 import { SCHEDULED_TRIGGER_TYPES } from '@/lib/automation-types';
@@ -66,6 +67,7 @@ import { SampleProjectButton } from '@/features/onboarding/sample-project-button
 import { AutomationBuilder, blankDraft, draftFromRule, type AutomationDraft } from './automation-builder';
 import { RECIPES, RECIPE_CATEGORIES, actsOnBuilds, buildWords, triggerOption, type Recipe, type RecipeCategory } from './catalog';
 import { RunHistoryList, useRunHistory, type RunFilter } from './run-history';
+import { hasRunHistory } from './run-history-model';
 
 export interface AutomationRow extends AutomationDTO {
   readonly sentence: string;
@@ -232,13 +234,15 @@ function RuleCard({
               )}
               {project ? (project.isProgram ? `${project.name} (program)` : project.name) : 'Every project'}
             </span>
-            <button
-              type="button"
-              onClick={onHistory}
-              className="tabular-nums hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              Ran {rule.runCount} {rule.runCount === 1 ? 'time' : 'times'}
-            </button>
+            {rule.runCount > 0 ? (
+              <button
+                type="button"
+                onClick={onHistory}
+                className="tabular-nums hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                Ran {countOf(rule.runCount, 'time', 'times')}
+              </button>
+            ) : null}
             {rule.lastRunAt ? (
               <span className="inline-flex items-center gap-1.5">
                 <span
@@ -254,7 +258,6 @@ function RuleCard({
             ) : (
               <span className="text-fg-muted">Hasn’t run yet</span>
             )}
-            {!rule.enabled ? <Badge>Off</Badge> : null}
           </div>
         </div>
       </div>
@@ -373,11 +376,13 @@ export function AutomationsView({
     [rules, localEnabled],
   );
   const runs = useRunHistory(null, runFilter, runFilter === 'all' ? initialRuns : undefined);
+  // The unfiltered runs, refreshed while the page is open (the same query when no result is picked).
+  const allRuns = useRunHistory(null, 'all', initialRuns).data ?? initialRuns;
   const lastRunByRule = useMemo(() => {
     const map = new Map<string, AutomationRunRowDTO>();
-    for (const run of initialRuns) if (!map.has(run.automationId)) map.set(run.automationId, run);
+    for (const run of allRuns) if (!map.has(run.automationId)) map.set(run.automationId, run);
     return map;
-  }, [initialRuns]);
+  }, [allRuns]);
 
   const q = query.trim().toLowerCase();
   const visible = list.filter((rule) => {
@@ -390,7 +395,7 @@ export function AutomationsView({
     return true;
   });
   const [weekAgo] = useState(() => Date.now() - 7 * 86_400_000);
-  const runsThisWeek = initialRuns.filter((run) => new Date(run.createdAt).getTime() >= weekAgo);
+  const runsThisWeek = allRuns.filter((run) => new Date(run.createdAt).getTime() >= weekAgo);
   const stoppedThisWeek = runsThisWeek.filter((run) => run.status === 'failed').length;
   const hasScheduled = list.some(
     (rule) => rule.enabled && SCHEDULED_TRIGGER_TYPES.includes(rule.trigger.type),
@@ -516,6 +521,13 @@ export function AutomationsView({
   const recipeList = RECIPES.filter(
     (recipe) => recipeCategory === 'All' || recipe.categories.includes(recipeCategory),
   );
+  const rulesEmpty = list.length === 0;
+  const filtersInUse = q !== '' || projectFilter !== 'all' || stateFilter !== 'all';
+  const showFilters = filtersInUse || list.length >= ENOUGH_TO_FILTER;
+  const showRunsTile = runsThisWeek.length > 0 && list.length >= ENOUGH_TO_FILTER;
+  // Nothing has ever run: no history to open yet (each rule's menu still has its own).
+  const everRan = hasRunHistory(list, allRuns.length);
+  const showHistoryTab = everRan || tab === 'history';
   const historyRule = historyFor ? list.find((rule) => rule.id === historyFor) : undefined;
 
   const filterOptions = [
@@ -554,7 +566,8 @@ export function AutomationsView({
               </Button>
             </Tooltip>
           ) : null}
-          {canAdd ? (
+          {/* While the empty state is showing, its button is the primary. */}
+          {canAdd && !(tab === 'rules' && rulesEmpty) ? (
             <Button leadingIcon={<Plus aria-hidden />} onClick={openNew} data-testid="automation-new">
               New automation
             </Button>
@@ -565,10 +578,10 @@ export function AutomationsView({
         <Tabs value={tab} onValueChange={(value) => set({ tab: value === 'rules' ? null : value })}>
           <div className="-mx-1 overflow-x-auto px-1 max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)]">
             <TabsList aria-label="Automations sections" className="min-w-max [&>button]:whitespace-nowrap">
-              <TabsTrigger value="rules" count={list.length} data-testid="automations-tab-rules">
+              <TabsTrigger value="rules" count={rulesEmpty ? undefined : list.length} data-testid="automations-tab-rules">
                 Your automations
               </TabsTrigger>
-              <TabsTrigger value="recipes" count={RECIPES.length} data-testid="automations-tab-recipes">
+              <TabsTrigger value="recipes" data-testid="automations-tab-recipes">
                 Recipes
               </TabsTrigger>
               {integrations.crm || integrations.wms ? (
@@ -576,23 +589,25 @@ export function AutomationsView({
                   From CRM and WMS
                 </TabsTrigger>
               ) : null}
-              <TabsTrigger value="history" data-testid="automations-tab-history">
-                Run history
-              </TabsTrigger>
+              {showHistoryTab ? (
+                <TabsTrigger value="history" data-testid="automations-tab-history">
+                  Run history
+                </TabsTrigger>
+              ) : null}
             </TabsList>
           </div>
         </Tabs>
       }
     >
       {tab === 'rules' ? (
-        projects.length === 0 && list.length === 0 ? (
+        projects.length === 0 && rulesEmpty ? (
           <EmptyState
             illustration="workspace"
             title="Automations need a project to work in"
             description="Create a project first, or try the sample one."
             actions={<SampleProjectButton variant="primary" />}
           />
-        ) : list.length === 0 ? (
+        ) : rulesEmpty ? (
           <div className="flex flex-col gap-6">
             <EmptyState
               visual={
@@ -605,7 +620,7 @@ export function AutomationsView({
               actions={
                 canAdd ? (
                   <Button leadingIcon={<Plus aria-hidden />} onClick={openNew}>
-                    Build my own
+                    New automation
                   </Button>
                 ) : null
               }
@@ -630,39 +645,41 @@ export function AutomationsView({
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <StatRow label="Automation totals">
-              <StatTile label="Turned on" value={list.filter((r) => r.enabled).length} href={routes.automations({ state: 'on' })} />
-              <StatTile label="Turned off" value={list.filter((r) => !r.enabled).length} href={routes.automations({ state: 'off' })} />
-              <StatTile label="Runs in the last 7 days" value={runsThisWeek.length} href={routes.automations({ tab: 'history' })} />
-              <StatTile label="Stopped with a problem" value={stoppedThisWeek} href={routes.automations({ tab: 'history', result: 'failed' })} />
-            </StatRow>
-            <div className="flex flex-wrap items-center gap-2">
-              <SearchInput
-                value={query}
-                onValueChange={setQuery}
-                placeholder="Search automations"
-                aria-label="Search automations"
-                containerClassName="w-full sm:w-64"
-              />
-              <Select
-                value={projectFilter}
-                onValueChange={(value) => set({ project: value === 'all' ? null : value })}
-                options={filterOptions}
-                aria-label="Project"
-                className="w-full sm:w-56"
-              />
-              <ToggleGroup
-                label="Show"
-                className="[&>button]:whitespace-nowrap"
-                value={stateFilter}
-                onValueChange={(value) => setStateFilter(value as StateFilter)}
-                options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'on', label: 'On' },
-                  { value: 'off', label: 'Off' },
-                ]}
-              />
-            </div>
+            {showRunsTile || stoppedThisWeek > 0 ? (
+              <StatRow label="Automation totals">
+                {showRunsTile ? <StatTile label="Runs in the last 7 days" value={runsThisWeek.length} href={routes.automations({ tab: 'history' })} /> : null}
+                {stoppedThisWeek > 0 ? <StatTile label="Stopped with a problem" value={stoppedThisWeek} href={routes.automations({ tab: 'history', result: 'failed' })} /> : null}
+              </StatRow>
+            ) : null}
+            {showFilters ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchInput
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder="Search automations"
+                  aria-label="Search automations"
+                  containerClassName="w-full sm:w-64"
+                />
+                <Select
+                  value={projectFilter}
+                  onValueChange={(value) => set({ project: value === 'all' ? null : value })}
+                  options={filterOptions}
+                  aria-label="Project"
+                  className="w-full sm:w-56"
+                />
+                <ToggleGroup
+                  label="Show"
+                  className="[&>button]:whitespace-nowrap"
+                  value={stateFilter}
+                  onValueChange={(value) => setStateFilter(value as StateFilter)}
+                  options={[
+                    { value: 'all', label: 'All' },
+                    { value: 'on', label: 'On' },
+                    { value: 'off', label: 'Off' },
+                  ]}
+                />
+              </div>
+            ) : null}
             {visible.length === 0 ? (
               <EmptyState
                 size="sm"
@@ -675,8 +692,7 @@ export function AutomationsView({
                     size="sm"
                     onClick={() => {
                       setQuery('');
-                      setStateFilter('all');
-                      set({ project: null });
+                      set({ project: null, state: null });
                     }}
                   >
                     Clear filters
@@ -740,14 +756,6 @@ export function AutomationsView({
                 }
               />
             ))}
-            {canAdd ? (
-              <li className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong p-6 text-center">
-                <p className="font-semibold text-fg">Something else in mind?</p>
-                <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={openNew}>
-                  Build my own
-                </Button>
-              </li>
-            ) : null}
           </ul>
         </div>
       ) : null}
@@ -756,9 +764,10 @@ export function AutomationsView({
 
       {tab === 'history' ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {everRan || runFilter !== 'all' ? (
             <ToggleGroup
               label="Result"
+              className="self-start"
               value={runFilter}
               onValueChange={(value) => setRunFilter(value as RunFilter)}
               options={[
@@ -767,8 +776,7 @@ export function AutomationsView({
                 { value: 'failed', label: 'Stopped' },
               ]}
             />
-            <p className="text-xs text-fg-muted">Newest first · refreshes on its own</p>
-          </div>
+          ) : null}
           <div className="overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs">
             <RunHistoryList
               runs={runs.data ?? []}
@@ -841,10 +849,12 @@ function RuleHistory({ rule }: { readonly rule: AutomationRow }) {
   return (
     <div>
       <div className="grid grid-cols-2 gap-3 border-b border-border-subtle px-6 py-4">
-        <div>
-          <p className="text-xs text-fg-muted">Runs so far</p>
-          <p className="text-xl font-semibold text-fg tabular-nums">{rule.runCount}</p>
-        </div>
+        {rule.runCount > 0 ? (
+          <div>
+            <p className="text-xs text-fg-muted">Runs so far</p>
+            <p className="text-xl font-semibold text-fg tabular-nums">{rule.runCount}</p>
+          </div>
+        ) : null}
         <div>
           <p className="text-xs text-fg-muted">Starts when</p>
           <p className="text-sm font-medium text-fg">

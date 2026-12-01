@@ -26,7 +26,7 @@ Go to **Jobs**. The tabs across the top are:
 
 ## Filter by status
 
-Above the list, one chip per status shows how many jobs have it. Select a chip to show only those jobs. Select more than one to combine them. The chips are, in order:
+Above the list, one chip per status shows how many jobs have it. A status with no jobs has no chip. Select a chip to show only those jobs. Select more than one to combine them. The chips are, in order:
 
 1. **Losing money**
 2. **At risk**
@@ -43,7 +43,7 @@ What each status means, and the exact rules, are in [How Pulse judges a job](/do
 
 ## Quick add a job
 
-The **Quick add a job** row at the top is the fast way in.
+Select **Quick add** above the list for the fast way in.
 
 1. Pick the client, or type a new client name.
 2. Type the job name, the **Units to make** and the **Price each**.
@@ -64,7 +64,7 @@ The two layout buttons switch between **List** and **Board**. The board has one 
 ## Save a view
 
 1. Set the search, filters, sort, grouping, columns and layout you want.
-2. Open **Views** and select **Save this view**.
+2. Select **Save view**.
 3. Give the view a name. Turn on **Share with everyone in this workspace** to share it.
 
 A view can be updated, renamed or deleted from its options menu. A deleted view can be brought back with **Undo**.

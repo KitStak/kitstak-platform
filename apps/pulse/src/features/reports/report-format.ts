@@ -76,7 +76,7 @@ function csvHeader(label: string, kind: ReportCellKind): string {
 
 /** The report as CSV text: one header row, the rows as shown, then the total row when there is one. */
 export function reportToCsv(report: Pick<ReportDTO, 'columns' | 'rows' | 'total'>): string {
-  const headers = report.columns.map((column) => csvHeader(column.label, column.kind));
+  const headers = report.columns.map((column) => csvHeader(column.csvLabel ?? column.label, column.kind));
   const lines: CsvCell[][] = report.rows.map((row) => report.columns.map((column) => reportCellCsv(row.cells[column.key] ?? null, column.kind)));
   if (report.total) {
     const total = report.total;

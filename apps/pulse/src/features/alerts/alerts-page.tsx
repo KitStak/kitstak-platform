@@ -16,7 +16,6 @@ function Frame({ view, children }: { readonly view: 'inbox' | 'rules'; readonly 
   return (
     <Page
       title="Alerts"
-      subtitle="Things that need you, with what happened and the next step."
       tabs={
         <RouteTabs
           label="Alert views"

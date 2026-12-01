@@ -29,7 +29,7 @@ The request waits in the project's Triage until someone accepts it into a task.
 
 ## Decide on a request
 
-Use **Show** to pick **Waiting**, **Snoozed** or **Done**. Select a request to see its details, then pick a decision. Each button shows its key.
+Use **Show** to pick **Waiting**, **Snoozed** (when there are any) or **Done**. Select a request to see its details, then pick a decision. Each button shows its key.
 
 | Decision | Key | What happens |
 | --- | --- | --- |

@@ -475,11 +475,11 @@ export function TriageView() {
   return (
     <div className="flex flex-col gap-4 px-6 py-5" data-testid="triage-view">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[min(100%,320px)] flex-1">
-          <h2 className="text-base font-semibold text-fg">Triage</h2>
-        </div>
+        {/* The Triage tab is the visible heading. */}
+        <h2 className="sr-only">Triage</h2>
         <ToggleGroup
           label="Show"
+          className="mr-auto"
           value={filter}
           onValueChange={(value) => {
             setFilter(value);
@@ -487,12 +487,13 @@ export function TriageView() {
           }}
           options={[
             { value: 'open', label: `Waiting${counts?.pending ? ` (${counts.pending})` : ''}` },
-            { value: 'snoozed', label: `Snoozed${counts?.snoozed ? ` (${counts.snoozed})` : ''}` },
+            ...(counts?.snoozed || filter === 'snoozed' ? [{ value: 'snoozed' as const, label: counts?.snoozed ? `Snoozed (${counts.snoozed})` : 'Snoozed' }] : []),
             { value: 'decided', label: 'Done' },
           ]}
         />
-        {canRequest ? (
-          <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDialog('new')} data-testid="triage-new">
+        {/* Accept is the primary while there are requests; the empty queue offers New request itself. */}
+        {canRequest && !(filter === 'open' && items.length === 0 && !queue.isPending) ? (
+          <Button variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={() => setDialog('new')} data-testid="triage-new">
             New request
           </Button>
         ) : null}
@@ -515,7 +516,7 @@ export function TriageView() {
                   ? 'Snoozed requests come back to Waiting on the day you pick.'
                   : 'Accepted, merged and declined requests are listed here.'
             }
-            actions={filter === 'open' && canRequest ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDialog('new')}>New request</Button> : null}
+            actions={filter === 'open' && canRequest ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDialog('new')} data-testid="triage-new">New request</Button> : null}
           />
         </div>
       ) : (
@@ -526,9 +527,6 @@ export function TriageView() {
                 <RequestRow key={item.id} item={item} selected={selected?.id === item.id} onSelect={() => setSelectedId(item.id)} />
               ))}
             </ul>
-            <p className="border-t border-border-subtle px-3 py-2 text-2xs text-fg-muted">
-              <Kbd>J</Kbd> <Kbd>K</Kbd> to move between requests
-            </p>
           </Panel>
           <div className="rounded-xl border border-border-subtle bg-panel shadow-xs">{selected ? <RequestDetail item={selected} onAction={setDialog} /> : null}</div>
         </div>

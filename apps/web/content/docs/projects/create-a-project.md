@@ -1,6 +1,6 @@
 ---
 title: Create a project
-description: Start a project from a built-in template, your team's template or a blank board, set its key, dates and visibility, add people and link a customer.
+description: Start a project from a built-in template, your team's template or a blank board, set its key, dates and visibility, add people and link a client.
 section: Projects and tasks
 order: 10
 ---
@@ -10,7 +10,7 @@ A project holds one piece of work: a launch, a client go-live, a sprint. The **N
 ## Before you start
 
 - You need the Member, Admin or Owner role in the workspace. Viewers and guests see **You can’t create projects in this workspace**. See [roles and permissions](/docs/projects/roles-and-permissions).
-- To link a customer or CRM deal, your organization needs KitStak CRM. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
+- To link a client or CRM deal, your organization needs KitStak CRM. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
 
 ## Step 1: Start
 
@@ -36,7 +36,7 @@ A project holds one piece of work: a launch, a client go-live, a sprint. The **N
 ## Step 3: People & links
 
 1. Under **Who’s working on it?**, select **Add people** and pick teammates. Each one gets a role, **Editor** to start. Teammates you add get a note in their inbox.
-2. Optional: under **Connect it to your customer**, pick a customer from the shared customer list used by CRM and the warehouse.
+2. Optional: under **Connect it to your client**, pick a client from the shared client list used by CRM and the warehouse.
 3. Optional, with CRM: under **CRM record**, choose **Deal** or **Account** and pick one. If nothing matches, select **Link an account instead**, or **Create a deal in CRM** to open the CRM.
 4. Check the **Summary** and select **Create project**.
 
@@ -56,7 +56,7 @@ If the key was taken while you were filling in the wizard, Projects sends you ba
 
 ## Start a project from a CRM deal
 
-In KitStak CRM, open a deal, go to its **Projects** tab and select **Start a project**. The wizard opens with the **Client onboarding** template, the deal name, the customer and the deal already filled in.
+In KitStak CRM, open a deal, go to its **Projects** tab and select **Start a project**. The wizard opens with the **Client onboarding** template, the deal name, the client and the deal already filled in.
 
 ## Try a sample project
 

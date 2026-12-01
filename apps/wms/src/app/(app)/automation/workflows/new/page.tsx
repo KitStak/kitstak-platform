@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { WorkflowBuilder } from '@/components/automation/workflows/workflow-builder';
 import { requirePagePermission } from '@/server/auth/permissions';
 
-export const metadata: Metadata = { title: 'Create Workflow' };
+export const metadata: Metadata = { title: 'New workflow' };
 
 /** Server-side gate: roles without create permission land on /forbidden (the API also rejects the save). */
 async function Gated() {

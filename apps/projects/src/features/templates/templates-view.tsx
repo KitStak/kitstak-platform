@@ -68,6 +68,7 @@ function durationText(days: number | undefined): string | null {
 
 function TemplateCard({
   template,
+  showCategory,
   canUse,
   canManage,
   onPreview,
@@ -75,6 +76,8 @@ function TemplateCard({
   onDelete,
 }: {
   readonly template: TemplateDTO;
+  /** The picked category chip already says it. */
+  readonly showCategory: boolean;
   readonly canUse: boolean;
   readonly canManage: boolean;
   readonly onPreview: () => void;
@@ -102,7 +105,7 @@ function TemplateCard({
               {template.name}
             </button>
             <p className="mt-0.5 truncate text-xs text-fg-muted">
-              {[template.category, describeTemplateTaskCounts({ tasks: template.taskCount, subtasks: template.subtaskCount ?? 0 }), durationText(payload.durationDays)]
+              {[showCategory ? template.category : null, describeTemplateTaskCounts({ tasks: template.taskCount, subtasks: template.subtaskCount ?? 0 }), durationText(payload.durationDays)]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -145,9 +148,12 @@ function TemplateCard({
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-border-subtle px-4 py-3">
-        <Button size="sm" variant="ghost" leadingIcon={<Eye aria-hidden />} onClick={onPreview}>
-          Preview
-        </Button>
+        {/* The whole card opens the preview; people who cannot use the template still get a button for it. */}
+        {canUse ? null : (
+          <Button size="sm" variant="ghost" leadingIcon={<Eye aria-hidden />} onClick={onPreview}>
+            Preview
+          </Button>
+        )}
         <span className="flex-1" />
         {canManage && !template.builtIn ? (
           <DropdownMenu>
@@ -172,7 +178,7 @@ function TemplateCard({
         {canUse ? (
           <Link
             href={routes.newProject({ template: template.id })}
-            className={buttonVariants({ size: 'sm' })}
+            className={buttonVariants({ size: 'sm', variant: 'secondary' })}
             data-testid="template-use-card"
           >
             Use template <ArrowRight aria-hidden className="size-3.5" />
@@ -375,7 +381,7 @@ export function TemplatesView({
     <Page
       title="Templates"
       actions={
-        canManage ? (
+        canManage && !(category === TEAM && visible.length === 0) ? (
           <Button
             variant="secondary"
             leadingIcon={<LayoutTemplate aria-hidden />}
@@ -432,7 +438,7 @@ export function TemplatesView({
                   setParam('category', null);
                 }}
               >
-                Show all templates
+                Clear filters
               </Button>
             )
           }
@@ -443,6 +449,7 @@ export function TemplatesView({
             <TemplateCard
               key={template.id}
               template={template}
+              showCategory={category === 'All' || category === TEAM}
               canUse={canUse}
               canManage={canManage}
               onPreview={() => setParam('preview', template.id)}
@@ -450,25 +457,6 @@ export function TemplatesView({
               onDelete={() => void remove(template)}
             />
           ))}
-          {canManage && category !== TEAM && !q ? (
-            <li className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong p-6 text-center">
-              <span className="inline-flex size-10 items-center justify-center rounded-lg bg-sunken text-icon">
-                <LayoutTemplate aria-hidden className="size-5" />
-              </span>
-              <p className="font-semibold text-fg">Make your own</p>
-              <p className="max-w-60 text-xs text-fg-muted">
-                Save any project as a template.
-              </p>
-              <Button
-                size="sm"
-                variant="secondary"
-                leadingIcon={<Plus aria-hidden />}
-                onClick={() => setSaveOpen(true)}
-              >
-                Save a project as template
-              </Button>
-            </li>
-          ) : null}
         </ul>
       )}
 

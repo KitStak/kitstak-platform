@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Export As Excel for M13 report grids not yet in the shared export registry. Posts to
+ * Export as Excel for M13 report grids not yet in the shared export registry. Posts to
  * `POST /api/reports/exports` (same body as `/api/exports`); the file lands in the
  * Transactions tray and in Excel Export History exactly like every other export.
  */
@@ -79,7 +79,7 @@ export function ReportExportButton({
         ) : (
           <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
         )}
-        Export As Excel
+        Export as Excel
       </Button>
     </DisabledReason>
   );

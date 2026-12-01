@@ -20,9 +20,10 @@ import {
 import type { InsightPoint, InsightStack } from '@/server/services/contracts/dashboard-insights';
 import { cssColor, seriesColor } from '../lib/colors';
 import { formatCompact, formatExact, resolveFormat, type ValueFormat } from '../lib/format';
-import { Legend, NoDataState, TooltipCard } from './shared';
+import { Legend, NoDataState, TooFewState, TooltipCard } from './shared';
 import type { WidgetRenderProps } from './types';
 import { useElementSize } from './use-element-size';
+import { visiblePoints } from '../lib/quiet';
 
 const AXIS_TICK = { fill: 'var(--text-muted)', fontSize: 12 };
 const ANIMATION_MS = 400;
@@ -91,7 +92,13 @@ export function ChartWidget({ insight, settings, filtered, onConfigure }: Widget
   const points = insight.series;
   const type = settings.chartType;
   const colorFor = (point: InsightPoint, index: number) => seriesColor(point.color, index, settings.colorOverrides, point.key);
-  if (points.length === 0) return <NoDataState filtered={filtered} onConfigure={onConfigure} />;
+  const visible = visiblePoints(type, points);
+  if (visible.length === 0) return <NoDataState filtered={filtered} onConfigure={onConfigure} />;
+  // One bar or one slice is a sentence, not a chart. A stacked bar still compares its parts.
+  if (visible.length === 1 && type !== 'stacked_bar') {
+    const only = visible[0];
+    return <TooFewState title={only ? `${only.label}: ${formatCompact(only.value, format)}` : 'Not enough to chart yet'} description="A chart needs at least two groups." />;
+  }
   const stacked = type === 'stacked_bar' && insight.stacks.length > 0;
   const legend = stacked
     ? insight.stacks.map((stack, index) => ({ key: stack.key, label: stack.label, color: seriesColor(stack.color, index, settings.colorOverrides, stack.key) }))

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Generic record picker (BUILD_PLAN F4.4): "Add Location" / "Add Product" modal with
+ * Generic record picker (BUILD_PLAN F4.4): "Add location" / "Add product" modal with
  * the full toolbar (search mode, filter builder, chips) over any list endpoint, and
  * checkbox selection that survives paging. Grid state stays in memory (no URL change).
  */

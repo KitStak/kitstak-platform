@@ -19,7 +19,7 @@ Access in KitStak CRM works in layers. Every person has one organization role. W
 
 ## The permission matrix
 
-**Administration > Permissions** shows **Role permissions**, the permissions granted to each organization role. Use **Highlight role** to focus on one. Board privacy and board-level permissions apply on top.
+**Settings > Permissions** shows **Role permissions**, the permissions granted to each organization role. Use **Highlight role** to focus on one. Board privacy and board-level permissions apply on top.
 
 | Permission | Owner | Admin | Member | Viewer | Guest |
 | --- | --- | --- | --- | --- | --- |
@@ -63,14 +63,14 @@ Guests see only the boards they were added to. A member’s board role still lim
 
 ## Limit who can create
 
-1. Open **Administration > Permissions**.
+1. Open **Settings > Permissions**.
 2. Under **Who can create**, set **Workspaces** and **Boards** to **Members and above** or **Admins only**.
 
 Changes apply immediately. The boards rule applies to every workspace, including boards created from templates.
 
 ## Create a team
 
-1. Open **Administration > Teams**.
+1. Open **Settings > Teams**.
 2. Type a name in **New team name, e.g. Enterprise Sales** and select **Create team**.
 
 Team names must be unique. If a name is taken, you see **A team with this name already exists**.

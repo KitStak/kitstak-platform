@@ -170,7 +170,7 @@ export function RecordChip({
 }
 
 const LINKED_TYPE_LABELS: Readonly<Record<LinkedRecordDTO['type'], string>> = {
-  core_customer: 'Customer',
+  core_customer: 'Client',
   core_item: 'Item',
   crm_deal: 'CRM deal',
   crm_account: 'CRM account',

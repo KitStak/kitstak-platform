@@ -87,7 +87,7 @@ export const PROJECTS_CATALOG = {
     },
     {
       "type": "core_customer",
-      "label": "Customer",
+      "label": "Client",
       "app": "core"
     },
     {
@@ -508,7 +508,7 @@ export const PROJECTS_CATALOG = {
       "kind": "crm_deal_won",
       "app": "crm",
       "title": "Deal won, start the project",
-      "description": "When a CRM deal moves to Won, create a project from a template, linked to the deal and its customer."
+      "description": "When a CRM deal moves to Won, create a project from a template, linked to the deal and its client."
     },
     {
       "kind": "wms_receipt_discrepancy",

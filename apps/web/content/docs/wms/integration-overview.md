@@ -12,11 +12,11 @@ Integrations connect KitStak WMS to the stores your clients sell on and the carr
 - Connecting, editing and deleting need the **Create Setup**, **Edit Setup** and **Delete Setup** actions on **Integrations**.
 - Logs need **Integration Logs**. Channel monitoring needs **Integration Monitoring**. Carrier errors need **Carrier Monitoring**.
 
-## Open Integration Management
+## Open the integration pages
 
-Go to **Integrations > Plugin Integrations > Channel Integrations** or **Carrier Integrations**. The left menu switches between **All**, **Channel Integrations** and **Carrier Integrations**, and the search box filters the cards.
+Go to **Integrations > Channels and carriers > Channel integrations** or **Carrier integrations**. The tabs switch between **Channel integrations** and **Carrier integrations**, and the search box filters the cards.
 
-Each card shows the logo and description, a **Learn more** link to the Integration Help Center, and one of these:
+Each card shows the logo and description, a **Learn more** link to the integration help center, and one of these:
 
 | Button | Meaning |
 | --- | --- |
@@ -73,11 +73,11 @@ Credentials are stored encrypted. After you save them, only the last 4 character
 
 | Page | Menu | What it shows |
 | --- | --- | --- |
-| Channel logs | **Integrations > Channel Logs** | Every scheduled method, each run and each API call. See [Channel methods and logs](/docs/wms/channel-methods-and-logs). |
-| Channel monitoring | **Integrations > Channel Monitoring** | Health per store, missing orders, errors, blocked orders and listing exceptions. See [Channel health and monitoring](/docs/wms/channel-health-and-monitoring). |
-| Carrier errors | **Integrations > Carrier Monitoring > Carrier Errors** | Failed label, rate and void calls. See [Carrier errors](/docs/wms/carrier-errors). |
+| Channel logs | **Integrations > Channel logs** | Every scheduled method, each run and each API call. See [Channel methods and logs](/docs/wms/channel-methods-and-logs). |
+| Channel monitoring | **Integrations > Channel monitoring** | Health per store, missing orders, errors, blocked orders and listing exceptions. See [Channel health and monitoring](/docs/wms/channel-health-and-monitoring). |
+| Carrier errors | **Integrations > Carrier monitoring > Carrier errors** | Failed label, rate and void calls. See [Carrier errors](/docs/wms/carrier-errors). |
 
-The **Integration Help Center** has a section per channel and carrier with its status and how to connect. Open it from **Learn more** on any card or the help link on integration pages.
+The **integration help center** has a section per channel and carrier with its status and how to connect. Open it from **Learn more** on any card or the help link on integration pages.
 
 ## Related
 

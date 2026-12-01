@@ -4,9 +4,10 @@
 import { Avatar, Tooltip, cn, toLabelColor } from '@/components/ui';
 import { cssColor, cssFg, seriesColor } from '../lib/colors';
 import { formatCompact, formatExact, formatPercent, resolveFormat } from '../lib/format';
-import { Legend, NoDataState } from './shared';
+import { Legend, NoDataState, TooFewState } from './shared';
 import type { WidgetRenderProps } from './types';
 import { useElementSize } from './use-element-size';
+import { rankedRows } from '../lib/quiet';
 
 export function BatteryWidget({ insight, settings, filtered, onConfigure }: WidgetRenderProps) {
   const [ref, size] = useElementSize<HTMLDivElement>();
@@ -146,8 +147,11 @@ export function FunnelWidget({ insight, settings, filtered, onConfigure }: Widge
         })}
       </ol>
       {last && top > 0 ? (
-        <p className="border-t border-border-subtle pt-2 text-xs text-fg-muted">
-          <span className="hidden @[420px]/widget:inline">Bars: deals that reached each stage · </span>Overall conversion <span className="font-semibold text-fg tabular-nums">{formatPercent(last.count / top, 1)}</span> from {stages[0]?.label} to {last.label}
+        <p className="border-t border-border-subtle pt-2 text-xs text-fg-muted" data-testid="funnel-note">
+          {/* The counts add up as you go: an item in stage 3 also counts in stages 1 and 2. */}
+          Each bar counts everything that got that far, not what is there now.
+          <br />
+          Overall conversion <span className="font-semibold text-fg tabular-nums">{formatPercent(last.count / top, 1)}</span> from {stages[0]?.label} to {last.label}
         </p>
       ) : null}
     </div>
@@ -161,8 +165,11 @@ const BATTERY_BREAKDOWN_MIN = 150;
 
 export function LeaderboardWidget({ insight, settings, filtered, onConfigure }: WidgetRenderProps) {
   const [ref, size] = useElementSize<HTMLOListElement>();
-  const rows = insight.series;
+  const rows = rankedRows(insight.series);
   if (rows.length === 0) return <NoDataState filtered={filtered} onConfigure={onConfigure} />;
+  if (rows.length === 1) {
+    return <TooFewState title="Not enough to rank yet" description={`Only ${rows[0]?.label ?? 'one person'} has a result so far.`} />;
+  }
   const format = resolveFormat(settings, insight.valueColumn, settings.valueColumnKey ? settings.aggregate : 'count');
   const max = Math.max(...rows.map((row) => row.value), 1);
   const accent = cssColor(toLabelColor(settings.color, 'blue'));

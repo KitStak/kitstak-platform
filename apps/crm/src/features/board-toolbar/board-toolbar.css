@@ -5,8 +5,7 @@
 }
 
 @media print {
-  [data-testid='board-toolbar'],
-  [data-testid='view-tabs'],
+  [data-testid='board-bar'],
   [data-testid='board-header-actions'] {
     display: none !important;
   }

@@ -26,7 +26,7 @@ import { isGridKey } from '@/server/exports/grid-keys';
 import type { ExportColumn, ExportRow } from '@/server/exports/types';
 import { AGING_DEF, UTILIZATION_DEF } from '@/lib/grid-defs/reports/analysis';
 import { ORDER_LINES_DEF } from '@/lib/grid-defs/reports/order-lines';
-import { exportColumnsOf, type ReportDef } from '@/lib/grid-defs/reports/types';
+import { exportColumnsOf, exportTitleOf, type ReportDef } from '@/lib/grid-defs/reports/types';
 import type { ReportLister } from './reports-api';
 import { reportZoneOffset } from './reports-grid';
 import { listAging, listUtilization } from './reports-analysis';
@@ -70,7 +70,7 @@ export async function queueLocalExport(
       .insert(backgroundTasks)
       .values({
         kind: 'export',
-        title: `${entry.def.title} export`,
+        title: `${exportTitleOf(entry.def)} export`,
         gridKey: entry.def.gridKey,
         query: input.query,
         status: 'queued',
@@ -131,9 +131,9 @@ export async function runLocalExport(
       .filter((c) => known.has(c.key))
       .map((c) => sheetColumns.find((s) => s.key === c.key) ?? c);
     const columns = requested.length > 0 ? requested : sheetColumns;
-    const bytes = await buildXlsx({ name: entry.def.title, columns, rows });
+    const bytes = await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
     const file = await (deps.store ?? fileStore()).store(db, {
-      name: exportFileName(entry.def.title, now(), deps.timeZone),
+      name: exportFileName(exportTitleOf(entry.def), now(), deps.timeZone),
       bytes,
       purpose: 'export',
       ownerEntityType: 'background_task',

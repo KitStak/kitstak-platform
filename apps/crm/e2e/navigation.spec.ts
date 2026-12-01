@@ -19,8 +19,8 @@ const DESTINATIONS: readonly { path: string; heading: RegExp }[] = [
   { path: '/inbox', heading: /inbox/i },
   { path: '/inbox?tab=notifications', heading: /inbox/i },
   { path: '/import', heading: /import data/i },
-  { path: '/admin', heading: /administration/i },
-  { path: '/admin/members', heading: /members/i },
+  { path: '/admin', heading: /settings/i },
+  { path: '/admin/members', heading: /settings: users and members/i },
   { path: '/settings/profile', heading: /my profile/i },
   { path: '/trash', heading: /trash/i },
 ];

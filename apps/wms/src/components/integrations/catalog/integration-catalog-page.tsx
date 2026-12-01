@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Integration Management (`/integrations/channels`, `/integrations/carriers`; spec 06 §7):
- * left category menu (All / Channel Integrations / Carrier Integrations) and logo cards with
- * a Connected (N) badge with Manage / Add, or Connect (beta / coming soon flagged honestly).
+ * Channel and carrier integrations (`/integrations/channels`, `/integrations/carriers`; spec 06 §7):
+ * left category menu and logo cards in groups: connected first, then ready, beta (said once, on the
+ * group) and coming soon. Cards never carry a primary button (docs/design/UI-NOISE.md rule 3).
  */
 import * as React from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { CheckCircle2, Clock, Plug, Search } from 'lucide-react';
 import { useApiQuery } from '@/lib/query-client';
 import { svgDataUri } from '@/lib/channel-catalog';
@@ -20,9 +20,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TextField } from '@/components/ui/text-field';
 import { DisabledReason } from '@/components/ui/tooltip';
-import { VerticalNav } from '@/components/ui/tabs';
 import type { CatalogCard } from '@/server/repositories/channels';
 import { NO_PERMISSION, usePagePerms } from '@/components/integrations/shared/shared';
+import { catalogGroups, isBetaCard } from './catalog-groups';
 
 const CREATE_PERMS = ['create_setup'] as const;
 const SANDBOX_ONLY: Readonly<Record<'channel' | 'carrier', string>> = {
@@ -35,7 +35,11 @@ const SANDBOX_ONLY: Readonly<Record<'channel' | 'carrier', string>> = {
 /** Live adapter not yet exercised against a real account here: honest Beta, not "Live API". */
 const UNVERIFIED =
   "Live adapter built to the provider's published API, not yet validated against a live account in this workspace. It switches to Live API after a connected account completes a successful call (Run on Channel Methods, or a rate/label call). Connecting already checks the credentials against the provider's API.";
-const noApi = (card: CatalogCard) => card.key === 'kitstaks-sandbox' || card.key === 'custom-carrier';
+
+const TITLES: Readonly<Record<'channel' | 'carrier', string>> = {
+  channel: 'Channel integrations',
+  carrier: 'Carrier integrations',
+};
 
 function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCreate: boolean }) {
   const router = useRouter();
@@ -45,11 +49,11 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
   const noun =
     card.kind === 'channel'
       ? card.connected === 1
-        ? 'Integrated Channel'
-        : 'Integrated Channels'
+        ? 'connected channel'
+        : 'connected channels'
       : card.connected === 1
-        ? 'Integrated Carrier'
-        : 'Integrated Carriers';
+        ? 'connected carrier'
+        : 'connected carriers';
   return (
     <article
       className={cn(
@@ -58,7 +62,8 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
       )}
     >
       <span className="absolute right-3 top-3 flex gap-1">
-        {card.availability === 'beta' || (card.hasLiveApi && !card.liveVerified && !noApi(card)) ? (
+        {/* The Beta group says it for the rest; a connected card stands outside that group. */}
+        {card.connected > 0 && isBetaCard(card) ? (
           <Badge tone="warning" title={card.hasLiveApi && !card.liveVerified ? UNVERIFIED : undefined}>
             Beta
           </Badge>
@@ -76,7 +81,7 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
             No API
           </Badge>
         ) : null}
-        {card.liveVerified && !noApi(card) ? (
+        {card.liveVerified && card.key !== 'custom-carrier' && card.key !== 'kitstaks-sandbox' ? (
           <Badge
             tone="success"
             title="Verified: a connected account in this workspace has completed successful live API calls"
@@ -118,7 +123,7 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
               <Link
                 href={href}
                 className={buttonVariants({ size: 'sm', variant: 'secondary' })}
-                aria-label={`Manage ${card.connected} ${noun.toLowerCase()} for ${card.name}`}
+                aria-label={`Manage ${card.connected} ${noun} for ${card.name}`}
               >
                 Manage
               </Link>
@@ -150,26 +155,19 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
             </Button>
           </DisabledReason>
         ) : (
-          <>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => router.push(`${href}?connect=1`)}
-              aria-label={
-                sandboxOnly
-                  ? `Connect ${card.name} as a simulated sandbox ${card.kind === 'carrier' ? 'carrier' : 'store'}`
-                  : `Connect ${card.name}`
-              }
-            >
-              <Plug className="h-3.5 w-3.5" />
-              {sandboxOnly ? 'Connect sandbox' : 'Connect'}
-            </Button>
-            {sandboxOnly ? (
-              <span className="text-2xs leading-3 text-secondary" title={SANDBOX_ONLY[card.kind]}>
-                No live connection yet · simulated {card.kind === 'carrier' ? 'carrier' : 'store'}
-              </span>
-            ) : null}
-          </>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => router.push(`${href}?connect=1`)}
+            aria-label={
+              sandboxOnly
+                ? `Connect ${card.name} as a simulated sandbox ${card.kind === 'carrier' ? 'carrier' : 'store'}`
+                : `Connect ${card.name}`
+            }
+          >
+            <Plug className="h-3.5 w-3.5" />
+            {sandboxOnly ? 'Connect sandbox' : 'Connect'}
+          </Button>
         )}
       </div>
     </article>
@@ -177,43 +175,21 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
 }
 
 export function IntegrationCatalogPage({ kind }: { readonly kind: 'channel' | 'carrier' }) {
-  const params = useSearchParams();
   const perms = usePagePerms('integrations.integrations', CREATE_PERMS);
-  const all = params.get('category') === 'all';
   const [q, setQ] = React.useState('');
   const data = useApiQuery<CatalogCard[]>(['integration-catalog'], '/api/channels/catalog', {
     staleTime: 15_000,
   });
   const cards = (data.data?.data ?? []).filter(
-    (c) => (all || c.kind === kind) && c.name.toLowerCase().includes(q.trim().toLowerCase()),
+    (c) => c.kind === kind && c.name.toLowerCase().includes(q.trim().toLowerCase()),
   );
-  const sorted = [...cards].sort(
-    (a, b) =>
-      Number(b.connected > 0) - Number(a.connected > 0) ||
-      Number(a.availability === 'coming-soon') - Number(b.availability === 'coming-soon'),
-  );
+  const groups = catalogGroups(cards);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Integration Management"
-        tabs="integrations"
-        helpHref="/integrations/help"
-        helper={kind === 'carrier' && !all ? undefined : 'Every channel also offers a KitStak Sandbox store.'}
-      />
-      <div className="flex flex-1 gap-6 px-6 pb-6">
-        <aside className="w-56 shrink-0">
-          <VerticalNav
-            ariaLabel="Integration categories"
-            active={all ? 'all' : kind}
-            items={[
-              { key: 'all', label: 'All', href: `/integrations/channels?category=all` },
-              { key: 'channel', label: 'Channel Integrations', href: '/integrations/channels' },
-              { key: 'carrier', label: 'Carrier Integrations', href: '/integrations/carriers' },
-            ]}
-          />
-        </aside>
+      <PageHeader title={TITLES[kind]} tabs="integrations" helpHref="/integrations/help" />
+      <div className="flex flex-1 gap-6 px-6 pb-6 pt-4">
         <section className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <TextField
               aria-label="Search integrations"
               placeholder="Search integrations"
@@ -222,11 +198,11 @@ export function IntegrationCatalogPage({ kind }: { readonly kind: 'channel' | 'c
               leading={<Search className="h-4 w-4" />}
               wrapperClassName="w-72"
             />
-            {data.isPending ? null : (
-              <span className="text-xs text-secondary">
-                {sorted.filter((c) => c.connected > 0).length} connected · {sorted.length} shown
-              </span>
-            )}
+            {kind === 'channel' ? (
+              <p className="min-w-0 text-xs text-secondary">
+                Every channel also offers a KitStak Sandbox store.
+              </p>
+            ) : null}
           </div>
           {data.isPending ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -240,7 +216,7 @@ export function IntegrationCatalogPage({ kind }: { readonly kind: 'channel' | 'c
               description={data.error.message}
               action={<Button onClick={() => void data.refetch()}>Retry</Button>}
             />
-          ) : sorted.length === 0 ? (
+          ) : groups.length === 0 ? (
             <EmptyState
               title="No integrations match"
               description={`Nothing matches “${q}”.`}
@@ -251,14 +227,19 @@ export function IntegrationCatalogPage({ kind }: { readonly kind: 'channel' | 'c
               }
             />
           ) : (
-            <>
-              {all ? <h2 className="text-xs font-semibold text-secondary">Channels &amp; carriers</h2> : null}
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {sorted.map((c) => (
-                  <Card key={`${c.kind}-${c.key}`} card={c} canCreate={perms.create_setup} />
-                ))}
-              </div>
-            </>
+            groups.map((group) => (
+              <section key={group.key} aria-labelledby={`integrations-${group.key}`} data-group={group.key}>
+                <h2 id={`integrations-${group.key}`} className="text-sm font-semibold text-foreground">
+                  {group.title}
+                </h2>
+                {group.note ? <p className="mt-0.5 text-xs text-secondary">{group.note}</p> : null}
+                <div className="mt-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {group.cards.map((c) => (
+                    <Card key={`${c.kind}-${c.key}`} card={c} canCreate={perms.create_setup} />
+                  ))}
+                </div>
+              </section>
+            ))
           )}
         </section>
       </div>

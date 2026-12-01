@@ -1,5 +1,5 @@
 /**
- * Integration Help Center (`/integrations/help`, M12). Static, server-rendered: one anchored
+ * Integration help center (`/integrations/help`, M12). Static, server-rendered: one anchored
  * section per channel and carrier (status, how to connect, provider docs), plus logs,
  * monitoring, carrier errors and workflow triggers. Page headers deep-link to the anchors.
  */
@@ -75,7 +75,7 @@ function status(e: HelpEntry): { label: string; tone: 'success' | 'neutral' | 'w
   if (e.key === 'kitstaks-sandbox') return { label: 'Sandbox', tone: 'neutral' };
   if (e.availability === 'coming-soon') return { label: 'Coming soon · not available yet', tone: 'neutral' };
   if (e.key === 'custom-carrier') return { label: 'No API · manual tracking', tone: 'neutral' };
-  // A live adapter is Beta until a connected account completes a successful call in this workspace (the Integration Management card then reads Live API).
+  // A live adapter is Beta until a connected account completes a successful call in this workspace (the integration card then reads Live API).
   if (e.live) return { label: 'Live adapter · Beta', tone: 'warning' };
   return { label: 'Sandbox only · no live API yet', tone: 'warning' };
 }
@@ -114,11 +114,11 @@ export function IntegrationHelpCenter({
   return (
     <div className="pb-10">
       <PageHeader
-        title="Integration Help Center"
+        title="Integration help center"
         breadcrumbs={[
           { label: 'Integrations' },
-          { label: 'Integration Management', href: '/integrations/channels' },
-          { label: 'Help Center' },
+          { label: 'Channel integrations', href: '/integrations/channels' },
+          { label: 'Help center' },
         ]}
       />
       <div className="mt-4 grid gap-6 px-6 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -147,7 +147,7 @@ export function IntegrationHelpCenter({
             <p>
               Every integration is set up from{' '}
               <Link className="text-primary hover:underline" href="/integrations/channels">
-                Integration Management
+                Channel integrations
               </Link>
               . A store connection belongs to one client; link each store location to a warehouse, then turn
               on the methods you want. Credentials are encrypted at rest and only the last four characters are
@@ -156,7 +156,7 @@ export function IntegrationHelpCenter({
             <p>
               <strong>Live adapter · Beta</strong> integrations call the provider&apos;s real API with your
               credentials, but are marked Beta until a connected account in this workspace completes a
-              successful call; the Integration Management card then reads <strong>Live API</strong>.
+              successful call; the integration card then reads <strong>Live API</strong>.
               Connecting checks the credentials against the provider&apos;s API; a <strong>Run</strong> on
               Channel Methods (or a rate or label call for a carrier) then verifies it end to end.{' '}
               <strong>Sandbox only</strong> integrations don&apos;t have a live adapter yet: connecting
@@ -220,7 +220,7 @@ export function IntegrationHelpCenter({
                       className="text-primary hover:underline"
                       href={`/integrations/channels/${e.key}?connect=1`}
                     >
-                      Connect Store
+                      Connect store
                     </Link>
                     , choose Custom App and paste the values.
                   </p>

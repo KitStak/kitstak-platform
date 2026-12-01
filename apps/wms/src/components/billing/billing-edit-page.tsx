@@ -761,7 +761,7 @@ export function BillingEditPage({ id }: { readonly id: string }) {
                 className="text-sm font-semibold text-primary hover:underline"
                 href={`/billing/reports?f.contractName=eq:${encodeURIComponent(c.name)}`}
               >
-                Open in Billing Report
+                Open in billing report
               </Link>
             ) : null}
           </div>

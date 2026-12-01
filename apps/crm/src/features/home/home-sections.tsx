@@ -68,12 +68,14 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
             </span>
           </span>
           <span className="mt-auto flex flex-col gap-1.5">
-            <span className="text-sm text-fg-secondary tabular-nums">
-              <span className="font-semibold text-fg">{recent.count.toLocaleString()}</span>{' '}
-              {pluralize(noun.toLowerCase(), recent.count)}
-            </span>
-            {/* Same bar slot on every card (dashboards get an empty track) so metric lines align. */}
-            <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-sunken" aria-hidden>
+            {/* Nothing at zero: an empty board is a plain link, with no "0 deals" and no empty track. */}
+            {recent.count > 0 ? (
+              <span className="text-sm text-fg-secondary tabular-nums">
+                <span className="font-semibold text-fg">{recent.count.toLocaleString()}</span>{' '}
+                {pluralize(noun.toLowerCase(), recent.count)}
+              </span>
+            ) : null}
+            <span className={cn('flex h-1.5 w-full overflow-hidden rounded-full', isBoard && recent.count > 0 && 'bg-sunken')} aria-hidden>
               {isBoard
                 ? recent.groups.map((group, index) => (
                     <span
@@ -88,7 +90,7 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
             </span>
           </span>
         </span>
-        {isBoard && recent.groups.length > 0 ? (
+        {isBoard && recent.count > 0 && recent.groups.length > 0 ? (
           <span
             aria-hidden
             className={cn(
@@ -101,7 +103,7 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
               'group-focus-visible:visible group-focus-visible:translate-y-0 group-focus-visible:opacity-100',
             )}
           >
-            {recent.groups.slice(0, 4).map((group, index) => (
+            {recent.groups.filter((group) => group.count > 0).slice(0, 4).map((group, index) => (
               <span key={`${group.title}-${index}`} className="flex items-center gap-2 text-xs">
                 <span className="size-2 shrink-0 rounded-full" style={{ background: `var(--label-${toLabelColor(group.color)})` }} />
                 <span className="min-w-0 flex-1 truncate text-fg-secondary">{group.title}</span>
@@ -348,6 +350,7 @@ export function UpdatesSection({
   readonly onRetry?: () => void;
 }) {
   const { org } = useOrg();
+  if (!loading && !error && updates.length === 0) return null;
   return (
     <DashSection title="Latest updates" flush>
       {loading ? (
@@ -360,10 +363,6 @@ export function UpdatesSection({
         <div className={UPDATES_BODY_MIN}>
           <SectionError what="updates" onRetry={() => onRetry?.()} />
         </div>
-      ) : updates.length === 0 ? (
-        <EmptyNote action={{ label: 'Open your work to post one', href: routes.myWork(org.slug) }}>
-          No updates yet. Comments your team posts on items will appear here.
-        </EmptyNote>
       ) : (
         <ul className={cn('flex flex-col divide-y divide-border-subtle', UPDATES_BODY_MIN)}>
           {updates.map((update) => (

@@ -5,7 +5,7 @@ section: Returns
 order: 10
 ---
 
-A return order, or RMA, records what a customer is sending back: which shipped order, which lines and how many units. The **Return Orders** list shows one row per RMA line, so you can follow each SKU from the request to the return station. Receiving happens at the **Return Station**.
+A return order, or RMA, records what a customer is sending back: which shipped order, which lines and how many units. The **Return orders** list shows one row per RMA line, so you can follow each SKU from the request to the return station. Receiving happens at the **Return station**.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ A return order, or RMA, records what a customer is sending back: which shipped o
 
 ## Find a return
 
-1. Go to **Fulfillment > Return Orders**.
+1. Go to **Fulfillment > Return orders**.
 2. Use the status pills to filter by status. Counts are return lines: one grid row per RMA line.
 3. Search by RMA, order, tracking or SKU.
 4. Select a row to open the RMA.
@@ -71,7 +71,7 @@ The RMA goes back to **Started** so the rest can be received at the return stati
 
 ## Return labels
 
-Open **Label** on the list, or **Return label** on the RMA:
+Select lines and open **Label** on the list, or **Return label** on the RMA:
 
 - **Create return label**: a prepaid label for the customer. On an RMA that already has one, **Create new return label** buys a new label and replaces the tracking number.
 - **Reprint return label**: opens the label file.
@@ -81,9 +81,9 @@ Manual returns have no shipment order, so they can't get a return label.
 
 ## Other actions
 
-- **Bulk update return info** sets the return carrier, shipping option, cost and tracking numbers for several returns.
+- Select lines, then **Bulk update return info** sets the return carrier, shipping option, cost and tracking numbers for several returns.
 - **Tag** adds tags to the selected lines.
-- **Return station** opens the station. **Receive at station** in the row menu opens it on that RMA.
+- **Receive at station** in the row menu opens the return station on that RMA.
 
 ## Related pages
 

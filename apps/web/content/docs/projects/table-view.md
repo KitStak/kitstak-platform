@@ -28,7 +28,7 @@ The **Table** tab shows a project's tasks as a spreadsheet. Every field is a col
 | **Subtasks** | How many subtasks are done |
 | **Cycle** | The cycle it is in |
 | **Linked to** | Linked CRM and WMS records |
-| **Customer** | The linked customer |
+| **Client** | The linked client |
 | **Created** and **Updated** | When it was made and last changed |
 | Custom fields | One column per custom field, under **Custom** |
 

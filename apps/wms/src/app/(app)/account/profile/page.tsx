@@ -11,7 +11,7 @@ import { AccountShell } from '@/components/layout/account/account-shell';
 import { ProfileForm } from '@/components/admin/account/profile-form';
 import { SkeletonText } from '@/components/ui/skeleton';
 
-export const metadata: Metadata = { title: 'My Profile' };
+export const metadata: Metadata = { title: 'My profile' };
 
 const ROUTE = '/account/profile';
 
@@ -44,7 +44,7 @@ async function ProfileBody() {
 export default function ProfilePage() {
   return (
     <>
-      <PageHeader title="My Profile" />
+      <PageHeader title="My profile" />
       <AccountShell
         active="profile"
         title="My profile"

@@ -265,7 +265,7 @@ export function MaterialLedger({ jobId, jobRef, clientId, from, to, today, title
           <span className="flex items-center gap-2">
             {pullButton}
             {canEdit ? (
-              <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="usage-add">
+              <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="usage-add">
                 Add parts used
               </Button>
             ) : null}
@@ -294,7 +294,7 @@ export function MaterialLedger({ jobId, jobRef, clientId, from, to, today, title
             actions={
               <>
                 {canEdit ? (
-                  <Button onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />} data-testid="usage-add-empty">
+                  <Button variant="secondary" onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />} data-testid="usage-add-empty">
                     Add parts used
                   </Button>
                 ) : null}

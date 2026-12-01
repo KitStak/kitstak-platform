@@ -1,6 +1,6 @@
 ---
 title: Close a month
-description: Work the month close checklist, read job profit down to company profit, lock the month so its numbers stop moving, and reopen it with a reason when you must.
+description: Work the month close checklist, read profit down to company profit, lock the month so its numbers stop moving, and reopen it with a reason when you must.
 section: Month close
 order: 10
 ---
@@ -15,7 +15,7 @@ Closing a month locks its numbers. After that nobody can change an entry, a cost
 
 ## Find the month
 
-1. Go to **More > Settings** and open the **Month close** tab.
+1. Go to **More > Settings** and open **Month close**.
 2. The list shows each month with its status and, once closed, its company profit and company margin:
 
 | Status | What it means |
@@ -43,9 +43,9 @@ Each step says what it found and links to where to fix it. A step is marked **Fi
 
 ## Read the month's numbers
 
-**Job profit** shows revenue earned in the month, less the cost of its jobs: labor, material, other costs and the time not on a job that jobs carried. It shows the **Job margin**.
+**Profit** shows revenue earned in the month, less the cost of its jobs: labor, material, other costs and the time not on a job that jobs carried. It shows the **Job margin**.
 
-**Company profit** starts from job profit and takes away the costs no job carried:
+**Company profit** starts from profit and takes away the costs no job carried:
 
 - **Time not on a job that no job carried**
 - **Paid time not on any job**

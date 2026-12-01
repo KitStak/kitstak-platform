@@ -132,7 +132,7 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
             ]}
             actions={
               <>
-                <ButtonLink href={routes.log()}>Log work</ButtonLink>
+                <ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink>
                 <ButtonLink href={routes.labor('rates')} variant="secondary">
                   Set labor rates
                 </ButtonLink>
@@ -157,11 +157,6 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
                 />
               }
               value={statValue(formatMoney(totals.labor, { cents: false }))}
-              caption={
-                <span>
-                  {formatHours(totals.direct, { maxDigits: 0 })} labor hours
-                </span>
-              }
             />
             <StatTile
               label="Real cost of an hour, on average"
@@ -171,7 +166,6 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
                   empty: 'No hours',
                 }),
               )}
-              caption={<span>Labor cost divided by labor hours</span>}
               explain={
                 <Popover>
                   <PopoverTrigger asChild>
@@ -199,6 +193,7 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
                 </Popover>
               }
             />
+            {revenue !== null && revenue > 0 ? (
             <StatTile
               label="Labor as a share of revenue"
               href={routes.profit({ by: 'job', from: state.from, to: state.to })}
@@ -214,14 +209,9 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
                 />
               }
               value={statValue(revenue !== null && revenue > 0 ? formatPercentBp(ratioBp(totals.labor, revenue)) : null, 'No revenue yet')}
-              caption={
-                <span>
-                  {revenue !== null
-                    ? `Of ${formatMoney(revenue, { cents: false })} earned`
-                    : 'Labor cost divided by earned revenue'}
-                </span>
-              }
             />
+            ) : null}
+            {totals.overtime > 0 ? (
             <StatTile
               label="Overtime share"
               href={entriesHref}
@@ -244,9 +234,13 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
                 </span>
               }
             />
+            ) : null}
           </StatRow>
 
+          {/* One labor class repeats the numbers above, unless some of its hours are off the jobs or have no rate. */}
+          {data.byClass.length > 1 || totals.indirect > 0 || data.byClass.some((row) => row.needsRate > 0) ? (
           <Panel title="Labor cost by labor class">
+            {data.byClass.length > 1 ? (
             <BarChart
               title="Labor cost by labor class"
               description="Money spent on hours on jobs and on time not on a job, for each labor class."
@@ -265,6 +259,7 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
                 },
               ]}
             />
+            ) : null}
             {/* Phones: one card per labor class, with the cost as label and value. */}
             <ul className="mt-4 flex flex-col divide-y divide-border-subtle border-t border-border-subtle sm:hidden" aria-label="Labor cost by labor class" data-testid="labor-class-cards">
               {data.byClass.map((row) => {
@@ -332,6 +327,7 @@ export function CostView({ sites, today }: { readonly sites: readonly SiteDTO[];
               </Table>
             </div>
           </Panel>
+          ) : null}
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <GroupTable
@@ -375,6 +371,8 @@ function GroupTable({
         .sort((a, b) => (b.laborCents ?? 0) - (a.laborCents ?? 0)),
     [rows],
   );
+  // One row would repeat the numbers above (docs/design/UI-NOISE.md rule 4).
+  if (!loading && !error && sorted.length < 2) return null;
   return (
     <Panel title={title} bodyClassName="p-0">
       {loading ? (
@@ -385,8 +383,6 @@ function GroupTable({
         <p role="alert" className="px-4 py-4 text-sm text-danger-text">
           We could not load this table. {error}
         </p>
-      ) : sorted.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-fg-muted">No labor cost in these days.</p>
       ) : (
         <>
         <ul className="flex flex-col divide-y divide-border-subtle sm:hidden" aria-label={title} data-testid="labor-group-cards">

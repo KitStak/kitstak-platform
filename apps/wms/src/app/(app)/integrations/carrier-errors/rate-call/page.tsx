@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { CarrierErrorsPage } from '@/components/integrations/carrier-errors/carrier-errors-page';
 
-export const metadata: Metadata = { title: 'Rate Call - Carrier Monitoring' };
+export const metadata: Metadata = { title: 'Rate call - carrier monitoring' };
 
 export default function Page() {
   return (

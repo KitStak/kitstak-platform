@@ -47,8 +47,8 @@ Migrations live in `apps/projects/drizzle` with its own runner (pattern: `packag
 
 ## Product surface (all must be real, working, persisted)
 
-1. **Home / My Work**: greeting, today/overdue/upcoming, my tasks across projects, recent projects, inbox preview, quick add.
-2. **Inbox** (notifications) with read/unread, archive, filters.
+1. **Home / My work**: greeting, today/overdue/upcoming, my tasks across projects, recent projects, inbox preview. "New task" lives in the top bar only (on Home and My work it starts assigned to you).
+2. **Inbox** (notifications) with read/unread, archive, filters (a filter with nothing in it is not drawn) and a reading pane once an item is picked.
 3. **Projects directory** (portfolio): cards + table, health, progress, owner, due, filters; create from blank or template (wizard).
 4. **Project views** (tabs, each saveable): Overview (description, health, milestones, progress, members, linked CRM/WMS), **Board** (drag between status columns, swimlanes by assignee/priority, WIP counts), **List** (grouped sections, inline edit, drag reorder, multi-select bulk edit), **Table** (spreadsheet: columns incl. custom fields, sort/filter/group, inline edit), **Timeline/Gantt** (bars drag/resize, dependencies arrows, milestones, today line, zoom day/week/month), **Calendar** (month/week, drag to reschedule), **Workload** (per assignee capacity), **Files**, **Activity**.
 5. **Task detail** (side drawer + full page, URL addressable `/p/OPS/42`): title, rich description, status, assignee, dates, priority, labels, custom fields, subtasks with progress, dependencies, attachments, comments with @mentions + reactions, activity history, time tracking timer, watchers, CRM/WMS links, copy link, duplicate, move, delete with undo.
@@ -61,13 +61,26 @@ Migrations live in `apps/projects/drizzle` with its own runner (pattern: `packag
 12. **Onboarding**: first-run guided tour + empty states that teach, sample project, helpful tooltips. Plain language everywhere.
 13. Responsive (works on phone), accessible (keyboard, ARIA, focus rings, contrast), light/dark.
 
+## On-screen text and noise
+
+`docs/design/UI-NOISE.md` is the contract for every page. How Projects applies it:
+
+- The top bar "New task" button is app chrome: secondary, never crimson. A page or a project view does not repeat it. A page's own create button ("New project", "New goal", "New cycle") is its primary; while a list is empty, the empty state carries that button instead of the header.
+- A project's or program's tab is its heading: the `h2` inside Files, Activity, Triage, Cycles, Variants, Schedule and Linked is for screen readers only. "Log output" is the primary on a program's Overview and Builds; the other program tabs have their own primary.
+- Numbers say their scope: "My open tasks" and "Done by me this week" (Home) against "All open tasks" and "Done by everyone this week" (Dashboards). The status donut counts open and done tasks and says so.
+- The weekly average and the typical time to finish live on their charts. A chart with one point and a per person list with one person are not drawn (`report-visibility.ts`).
+- Totals, search and filters wait for enough rows: three automations, three goals, six tasks in My work. They stay while a filter is in use.
+- The getting-started ring counts the steps in the list; the optional program step sits under it.
+- Shortcuts are listed behind `?`, not on the pages.
+- The company we work for is "Client" ("Client 360", "Client" fields, columns and filters). A CRM account stays "CRM account"; the person or store a warehouse order ships to stays "customer". Money from Pulse is "Profit". Forms open with "New", submit with "Create", and "Add" puts a thing inside another.
+
 ## Integrations (deep, two-way, graceful when a sibling app is not licensed)
 
 - **CRM**: link a project to a CRM account/deal (picker that reads `crm` schema items for the org); "Create project from deal" (button in CRM item panel -> opens Projects with prefilled template); CRM item panel shows linked projects/tasks + progress; task chips show live CRM item status.
 - **WMS**: link tasks to WMS orders, work orders/kitting jobs, receipts, counts (read `wms` schema directly via shared DB); WMS order/work-order pages show "Project tasks" panel + "Create task"; templates like "Warehouse go-live" and "Client onboarding" pull the `core.customers` client.
 - **Portal**: launcher tile "KitStak Projects", setup-guide steps, product stats (open tasks, projects at risk), command palette entry.
 - **App switcher** (`packages/ui/src/app-switcher`): add `projects` app (id, name "KitStak Projects", descriptor "Projects, tasks and timelines", icon); every app passes its URL + entitlement.
-- Shared customers: `core.customers` picker. Shared people: `core.member` of the active org.
+- Shared clients: `core.customers` picker (the screen word is "Client"). Shared people: `core.member` of the active org.
 - Integration reads go through `apps/projects/src/server/integrations/{crm,wms}.ts` with feature detection (if schema/table absent or not entitled, hide UI, never crash).
 
 ## Quality bar

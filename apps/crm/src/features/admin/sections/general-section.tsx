@@ -180,7 +180,7 @@ export function GeneralSection() {
                     )}
                   </Field>
                 </SettingRow>
-                <SettingRow label="Organization URL" description="Changing it breaks links people have bookmarked.">
+                <SettingRow label="Organization URL" description={slugChanged ? undefined : 'Changing it breaks links people have bookmarked.'}>
                   <Field label={<span className="sr-only">Organization URL</span>} error={errors.slug}>
                     {({ inputId, describedBy, invalid }) => (
                       <Input
@@ -232,11 +232,11 @@ export function GeneralSection() {
                     <span className="truncate">{query.data.region}</span>
                   </div>
                 </SettingRow>
-                <SettingRow label="Created" description="Organization ID is used by API integrations.">
-                  <div className="flex flex-col gap-0.5 text-base text-fg">
-                    <span>{formatDate(query.data.createdAt)}</span>
-                    <code className="truncate font-mono text-xs text-fg-muted">{query.data.id}</code>
-                  </div>
+                <SettingRow label="Created">
+                  <span className="text-base text-fg">{formatDate(query.data.createdAt)}</span>
+                </SettingRow>
+                <SettingRow label="Organization ID" description="API integrations ask for it.">
+                  <code className="block truncate font-mono text-sm text-fg-secondary">{query.data.id}</code>
                 </SettingRow>
               </>
             )}

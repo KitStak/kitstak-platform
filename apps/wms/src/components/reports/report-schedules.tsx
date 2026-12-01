@@ -7,7 +7,6 @@
  * and Delete. The Report Hub lists every schedule (`ScheduledReportsCard`).
  */
 import * as React from 'react';
-import Link from 'next/link';
 import { QueryClientContext } from '@tanstack/react-query';
 import { CalendarClock, Pause, Play, Send, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -392,6 +391,8 @@ export function ScheduleReportButton({
 export function ScheduledReportsCard() {
   const { q, refresh } = useSchedules();
   const list = q.data?.data ?? [];
+  // No schedules: no card. Each report has its own Schedule button.
+  if (list.length === 0) return null;
   return (
     <section
       aria-label="Scheduled reports"
@@ -401,30 +402,11 @@ export function ScheduledReportsCard() {
         <CalendarClock className="h-4 w-4 text-faint" aria-hidden />
         Scheduled reports
       </h2>
-      <p className="mt-0.5 text-xs text-faint">
-        Daily or weekly email deliveries of a saved report view. Open a report and use Schedule to add one.
-      </p>
-      {q.isPending ? (
-        <div className="mt-3 h-10 animate-pulse rounded-md bg-surface-sunken" aria-hidden />
-      ) : list.length === 0 ? (
-        <p className="mt-3 text-xs text-secondary">
-          No scheduled reports yet. Try{' '}
-          <Link className="text-primary hover:underline" href="/reports/inventory-snapshot">
-            Inventory Snapshot
-          </Link>{' '}
-          or{' '}
-          <Link className="text-primary hover:underline" href="/reports/transaction-history">
-            Transaction History
-          </Link>
-          .
-        </p>
-      ) : (
-        <ul className="mt-3 flex flex-col gap-1.5">
-          {list.map((s) => (
-            <ScheduleRow key={s.id} s={s} showReport onChanged={() => void refresh()} />
-          ))}
-        </ul>
-      )}
+      <ul className="mt-3 flex flex-col gap-1.5">
+        {list.map((s) => (
+          <ScheduleRow key={s.id} s={s} showReport onChanged={() => void refresh()} />
+        ))}
+      </ul>
     </section>
   );
 }

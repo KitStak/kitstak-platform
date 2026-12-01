@@ -11,7 +11,6 @@ import {
   Monitor,
   Moon,
   Settings,
-  Shield,
   Sun,
   Trash2,
   UserRound,
@@ -154,10 +153,10 @@ export function UserMenu() {
         </DropdownMenuLabel>
         {canAdmin ? (
           <DropdownMenuItem
-            icon={<Shield aria-hidden />}
+            icon={<Settings aria-hidden />}
             onSelect={() => router.push(routes.admin(org.slug))}
           >
-            Administration
+            Settings
           </DropdownMenuItem>
         ) : null}
         {canAdmin ? (
@@ -179,12 +178,6 @@ export function UserMenu() {
             Members &amp; teams
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem
-          icon={<Settings aria-hidden />}
-          onSelect={() => router.push(routes.profile(org.slug))}
-        >
-          Preferences
-        </DropdownMenuItem>
         <DropdownMenuItem icon={<Trash2 aria-hidden />} onSelect={() => router.push(routes.trash(org.slug))}>
           Trash
         </DropdownMenuItem>

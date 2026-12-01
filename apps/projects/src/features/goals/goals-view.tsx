@@ -51,6 +51,7 @@ import { GOAL_HEALTHS, GOAL_HEALTH_LABELS, PROJECT_HEALTH_LABELS, type GoalHealt
 import { healthProgressTone } from '@/lib/health';
 import { ProjectHealthMark } from '@/features/projects/health';
 import { formatRange } from '@/lib/dates';
+import { ENOUGH_TO_FILTER, countOf } from '@/lib/noise';
 import { useGoalCheckIns, useGoals, useProjects } from '@/lib/hooks/use-data';
 import { usePeopleMap } from '@/lib/hooks/use-people';
 import { qk } from '@/lib/query-keys';
@@ -559,6 +560,12 @@ export function GoalsView({ initialGoals, initialProjects }: { readonly initialG
   const projectById = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p])), [projects.data]);
   const periods = useMemo(() => [...new Set(list.map((g) => g.period).filter((p): p is string => Boolean(p)))].sort(), [list]);
   const filtersOn = query.trim() !== '' || period !== 'all' || health !== 'all' || mine;
+  const clearFilters = () => {
+    setQuery('');
+    setPeriod('all');
+    setHealth('all');
+    setMine(false);
+  };
   const matches = (goal: GoalDTO) =>
     (!query.trim() || goal.name.toLowerCase().includes(query.trim().toLowerCase())) && (period === 'all' || goal.period === period) && (health === 'all' || goal.health === health) && (!mine || goal.ownerId === user.id);
   // With filters on, show every matching goal flat; otherwise the tree from the top goals down.
@@ -608,25 +615,26 @@ export function GoalsView({ initialGoals, initialProjects }: { readonly initialG
     <Page
       title="Goals"
       actions={
-        canEdit ? (
+        canEdit && list.length > 0 ? (
           <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDialog({ kind: 'goal', goal: null })} data-testid="new-goal">
             New goal
           </Button>
         ) : null
       }
     >
-      {list.length > 0 ? (
+      {list.length >= ENOUGH_TO_FILTER || filtersOn ? (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="goal-summary">
             <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-panel p-4 shadow-xs">
               <ProgressRing percent={counts.average} size={44} strokeWidth={4} label="Average progress of top goals" />
               <div className="min-w-0">
                 <p className="text-xs text-fg-muted">Average progress</p>
-                <p className="text-sm font-semibold text-fg">{counts.total} {counts.total === 1 ? 'goal' : 'goals'}</p>
+                <p className="text-sm font-semibold text-fg">{countOf(counts.total, 'goal', 'goals')}</p>
               </div>
             </div>
             {(['on_track', 'at_risk', 'off_track'] as const).map((h) => {
               const count = counts.byHealth.find((c) => c.health === h)?.count ?? 0;
+              if (count === 0 && health !== h) return null;
               return (
                 <button
                   key={h}
@@ -655,7 +663,7 @@ export function GoalsView({ initialGoals, initialProjects }: { readonly initialG
               My goals
             </Button>
             {filtersOn ? (
-              <Button variant="ghost" onClick={() => { setQuery(''); setPeriod('all'); setHealth('all'); setMine(false); }}>
+              <Button variant="ghost" onClick={clearFilters}>
                 Clear filters
               </Button>
             ) : null}
@@ -668,10 +676,10 @@ export function GoalsView({ initialGoals, initialProjects }: { readonly initialG
           visual={<Target aria-hidden className="size-10 text-icon" />}
           title="Set your first goal"
           description="Add a few numbers to track and link the projects behind it."
-          actions={canEdit ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDialog({ kind: 'goal', goal: null })}>Create a goal</Button> : null}
+          actions={canEdit ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDialog({ kind: 'goal', goal: null })} data-testid="new-goal">New goal</Button> : null}
         />
       ) : roots.length === 0 ? (
-        <EmptyState illustration="search" size="sm" title="No goals match" description="Try another search or clear the filters." />
+        <EmptyState illustration="search" size="sm" title="No goals match" description="Try another search or clear the filters." actions={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>} />
       ) : (
         <ul className="flex flex-col gap-3" data-testid="goals-list">
           {roots.map((goal) => (

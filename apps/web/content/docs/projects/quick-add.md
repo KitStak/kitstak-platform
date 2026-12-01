@@ -15,7 +15,7 @@ Quick add is the **New task** box. Type a task as one sentence, such as `Order p
 
 - Press `C` anywhere.
 - Select **New task** in the top bar.
-- In a project, select **Add task** in the header. The task goes into that project.
+- In a project, **New task** in the top bar adds to that project.
 - In the command palette, type your task and select **New task “your words”**.
 
 ## Add a task
@@ -24,9 +24,9 @@ Quick add is the **New task** box. Type a task as one sentence, such as `Order p
 2. Check the chips under **We understood:**. Each chip shows a date, priority, person, label or project that was read out of your text.
 3. Optional: set or change **Project**, **Status**, **Assignee**, **Due date**, **Priority** and **Labels** with the pickers. A picker you change wins over the text, and the matching word leaves the name.
 4. Optional: select **Add details** and add notes, links or steps.
-5. Select **Add task**, or press `Enter`.
+5. Select **Create task**, or press `Enter`.
 
-To add the task and open it straight away, select **Add and open** or press `Ctrl` `Shift` `Enter`. Tick **Add another** to keep the box open for the next task.
+To create the task and open it straight away, select **Create and open** or press `Ctrl` `Shift` `Enter`. Tick **Add another** to keep the box open for the next task.
 
 ## Which project the task goes into
 

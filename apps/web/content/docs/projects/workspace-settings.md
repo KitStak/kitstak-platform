@@ -33,16 +33,16 @@ You can also switch with **Dark mode** and **Light mode** in the command palette
 
 ## Workspace
 
-The **Workspace** panel shows how many people are in the workspace, with **Invite or manage people** and **Plan and billing**. Both open the KitStak Portal.
+The top panel shows how many people are in the workspace, with **Invite or manage people** and **Plan and billing**. Both open the KitStak Portal.
 
 ### Spaces
 
 Spaces group projects by team or department, such as Operations or Marketing.
 
-1. Under **Spaces**, select **Add space**.
+1. Under **Spaces**, select **New space**.
 2. Enter the **Name** and **What happens here?**
 3. Pick a **Color** and **Icon**.
-4. Select **Add space**.
+4. Select **Create space**.
 
 Pick a space when you make a project, or move projects into it from their settings. To change a space, open its menu and select **Edit**. To delete one, select **Delete** then **Delete space**. Its projects stay and move to **Other projects** in the sidebar. Members and above can manage spaces.
 

@@ -164,11 +164,13 @@ authedTest.describe('shell', () => {
     await page.getByRole('menuitem', { name: 'Workspace overview' }).click();
     await expect(page.getByTestId('workspace-page')).toBeVisible({ timeout: 120_000 });
     await waitForSettled(page, 120_000);
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Content' })).toHaveAttribute('aria-selected', 'true');
     const rows = page.getByTestId('workspace-content-row');
     await expect(rows.first()).toBeVisible();
-    await page.getByRole('radio', { name: 'Folders' }).click();
+    // A short list has no filter controls; a filter in the link always shows them.
+    await page.goto(`${page.url().split('?')[0]}?type=folder`);
+    await expect(page.getByRole('radio', { name: 'Folders' })).toBeChecked({ timeout: 120_000 });
     await expect(rows.first()).toContainText(/item/);
     await page.getByRole('tab', { name: /members/i }).click();
     await expect(page.getByRole('heading', { name: /members/i }).first()).toBeVisible();

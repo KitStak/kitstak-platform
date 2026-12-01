@@ -50,17 +50,17 @@ A week has $100.00 of time not on a job. Three jobs logged 96.00, 40.00 and 24.5
 
 The left over cent goes to the row with the largest remainder, so the shares always add up to the pool exactly.
 
-## Job profit and company profit
+## Profit and company profit
 
 These are two numbers. Jobs carry the costs you put on them. The company also pays for rent, salaried staff and paid time nobody logged. Pulse shows the walk from one number to the other, line by line:
 
 | Line | What it is |
 | --- | --- |
-| **Profit on jobs** | Profit on jobs and on rows put on a client with no job. |
+| **Profit** | Profit on jobs and on rows put on a client with no job. |
 | **Time not on a job that no job carried** | Time not on a job that was not spread to a job. |
 | **Paid time not on any job** | Paid hours nobody logged to a job or a reason. Zero under the spread everything rule, because it is already on the jobs. |
 | **Overhead your hourly rate did not cover** | Company costs less the overhead your hourly rates already covered. When the rates covered more, the line reads **Your hourly rate covered more overhead than you spent** and adds to profit. |
-| **Company profit** | Profit on jobs less the lines above. **Company margin** is company profit as a share of revenue. |
+| **Company profit** | Profit less the lines above. **Company margin** is company profit as a share of revenue. |
 
 With no company costs typed for a month, Pulse trusts the overhead inside your hourly rates for that month, and the overhead line is left out.
 

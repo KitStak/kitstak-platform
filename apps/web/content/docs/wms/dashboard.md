@@ -17,7 +17,7 @@ The **Dashboard** is the first page after you sign in. It shows today's work for
 | Card | What it shows |
 | --- | --- |
 | **Progress for Today** | **Tasks** completed, **Order Lines** and **Orders Due Today**, with the day shift clock of the warehouse. |
-| **Unfulfilled Orders** | Open orders by order age, split into **Open** and **In Progress**, with **Total Orders** and **Total Pack Qty**. |
+| **Open orders** | Every order not shipped yet, split into **Not started**, **In progress** and **On hold, short or partly shipped**, with pack quantities and order age. |
 | **Order Breakdown by Status** | How many orders sit in each status. |
 | **Channels** | Orders ranked by sales channel. |
 | **Clients** | Orders ranked by client. |

@@ -13,7 +13,7 @@ The log reports are KitStak's memory. The Change Log records every create, updat
 
 ## Change Log
 
-Go to **Reports > Logs > Change Log**.
+Go to **Reports > Logs > Change log**.
 
 | Column | What it shows |
 | --- | --- |
@@ -34,7 +34,7 @@ Most grids also have a **Change log** row action that opens the same history for
 
 ## Transaction History
 
-Go to **Reports > Logs > Transaction History**. Every inventory move has a row.
+Go to **Reports > Logs > Transaction history**. Every inventory move has a row.
 
 Transaction types are **Allocation**, **Allocation Cancel**, **Attributes Change**, **Cancel Receiving**, **Count**, **Disassemble Kit**, **Inventory Adjustment**, **Inventory Movement**, **Kitting**, **Loading**, **Packing**, **Picking**, **Receiving**, **Replenishment**, **Return Receiving**, **Shipment**, **Sorting** and **Unloading**.
 
@@ -45,21 +45,21 @@ Transaction types are **Allocation**, **Allocation Cancel**, **Attributes Change
 | How much | Action UOM Quantity, Action Pack Quantity, On Hand Before, On Hand Change, On Hand After |
 | Why | Shipment Order Code, Purchase Order Code, Adjustment Reason, Count Plan Code, RMA Number, Work Order Code, Algorithm Name, Algorithm Rule Name, Note |
 
-To trace one movement, filter by SKU, LP, location or date. The **Serial Number Transaction History** tab shows the same ledger for serial tracked units, with **Primary Serial Number**, **Secondary Serial Number** and **Serial Status**.
+To trace one movement, filter by SKU, LP, location or date. The **Serial number transaction history** tab shows the same ledger for serial tracked units, with **Primary Serial Number**, **Secondary Serial Number** and **Serial Status**.
 
 ## Missing Log
 
-Go to **Reports > Logs > Missing Log**. One row for each time a picker reported stock missing.
+Go to **Reports > Logs > Missing log**. One row for each time a picker reported stock missing.
 
 Columns: **Wave ID**, **Job Code**, **Shipment Order Code**, **SKU**, **Product Name**, **Pack Type**, **Barcode**, **LPN**, **Parent LP**, **Parent LP Type**, **Missing Pack Quantity**, **Location**, **Inventory Quantity**, **Is Retain**, **Entry Date**, **Entered By**, **Notes**, **Warehouse** and **Client**. **Is Retain** shows whether the allocation was kept while the missing report is checked, which a client can turn on with **Retain allocation during missing**.
 
-## Integration Log
+## Channel history
 
-**Reports > Logs > Integration Log** opens **Channel History**. See [Channel methods and logs](/docs/wms/channel-methods-and-logs).
+**Reports > Logs > Channel history** opens **Channel history**. See [Channel methods and logs](/docs/wms/channel-methods-and-logs).
 
 ## Excel Export History
 
-Go to **Reports > Logs > Excel Export History**. Every Excel export you start, from any grid or report, and every scheduled delivery.
+Go to **Reports > Logs > Excel export history**. Every Excel export you start, from any grid or report, and every scheduled delivery.
 
 | Column | What it shows |
 | --- | --- |
@@ -76,6 +76,6 @@ The page refreshes every few seconds while a file is being prepared. Export file
 
 ## Related
 
-- [Report Hub and the list of reports](/docs/wms/analytics-hub-and-catalog)
+- [Report hub and the list of reports](/docs/wms/analytics-hub-and-catalog)
 - [Export and schedule reports](/docs/wms/analytics-export-and-schedule)
 - [Audit log and change logs](/docs/wms/admin-audit-log-and-change-logs)

@@ -5,7 +5,7 @@ section: Admin and permissions
 order: 30
 ---
 
-The **Security** section of the admin center controls how people sign in and from where. The **Audit log** records every security-relevant event in the organization, so you can see who did what and when.
+The **Security** section of Settings controls how people sign in and from where. The **Audit log** records every security-relevant event in the organization, so you can see who did what and when.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ The **Security** section of the admin center controls how people sign in and fro
 
 ## Review active sessions
 
-1. Open **Administration > Security**.
+1. Open **Settings > Security**.
 2. Under **Active sessions**, filter with **Filter by person or IP**.
 3. Each row shows the **Person**, the **Device**, the **IP address** and when the session was **Last refreshed**. Your own session shows **This device**.
 4. To end a session, select its sign-out action and confirm **Sign out session**.
@@ -48,7 +48,7 @@ When it is on, API and app requests from addresses outside these ranges are bloc
 
 ## Search the audit log
 
-1. Open **Administration > Audit log**. Entries can’t be edited or removed.
+1. Open **Settings > Audit log**. Entries can’t be edited or removed.
 2. Search with **Search action, person, target or IP**.
 3. Filter by category: **All events**, **Sign-in & access**, **Members**, **Teams**, **Boards**, **Items**, **Organization**, **API tokens**, **Security**, **Exports & imports** or **Trash**.
 4. Filter by person (**Anyone** or one person) and by date: **Any time**, **Last 24 hours**, **Last 7 days**, **Last 30 days**, **Last 90 days** or **Custom range…**.

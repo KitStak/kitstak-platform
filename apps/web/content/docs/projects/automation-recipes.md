@@ -19,7 +19,7 @@ A recipe is a ready-made automation. Start from one and change the parts you nee
 4. The builder opens as **Set up** and the recipe name, with every part filled in. Pick where it **Works in**, and change any underlined words.
 5. Select **Create automation**.
 
-If none fits, select **Build my own**. Recipes that need another app show **Uses KitStak CRM** or **Uses KitStak WMS**, with **(not connected)** when your workspace doesn't have it yet.
+If none fits, select **New automation** at the top. Recipes that need another app show **Uses KitStak CRM** or **Uses KitStak WMS**, with **(not connected)** when your workspace doesn't have it yet.
 
 ## Popular, reminders, hand-offs and tidy up
 

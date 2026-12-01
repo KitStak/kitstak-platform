@@ -242,7 +242,7 @@ export function StepProducts() {
                 disabled={Boolean(noClient) || !canCreateProduct}
               >
                 <PackagePlus className="h-3.5 w-3.5" aria-hidden />
-                Create new product
+                New product
               </Button>
             </DisabledReason>
           </div>

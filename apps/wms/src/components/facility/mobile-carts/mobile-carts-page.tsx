@@ -744,20 +744,16 @@ export function MobileCartsPage() {
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   const create = () => setWizard({ open: true, editId: null });
+  const newCart = perms.create ? (
+    <Button variant="primary" onClick={create}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New mobile cart
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Mobile Carts"
-        helpHref="/locations/help#mobile-carts"
-        actions={
-          perms.create ? (
-            <Button variant="primary" onClick={create}>
-              <Plus className="h-4 w-4" aria-hidden />
-              Create mobile cart
-            </Button>
-          ) : null
-        }
-      />
+      <PageHeader title="Mobile carts" helpHref="/locations/help#mobile-carts" primary={newCart} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search cart code"
@@ -776,14 +772,7 @@ export function MobileCartsPage() {
             ? 'Clear a filter or search for another code.'
             : 'Create a cart so pickers can sort several orders into its cells in one walk.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={create}>
-              <Plus className="h-4 w-4" />
-              Create mobile cart
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newCart}
       />
       <MobileCartWizardDrawer
         open={wizard.open}

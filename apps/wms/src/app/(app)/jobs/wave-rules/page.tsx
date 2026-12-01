@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Wave rules' };
 
 export default function Page() {
   return (
-    <Suspense fallback={<JobsPageSkeleton title="Job wave rules" />}>
+    <Suspense fallback={<JobsPageSkeleton title="Wave rules" />}>
       <WaveRulesPage />
     </Suspense>
   );

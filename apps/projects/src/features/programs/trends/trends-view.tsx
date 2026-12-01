@@ -1,7 +1,7 @@
 'use client';
 /**
  * Trends layout of the Programs directory (docs/programs/SPEC.md 5.19): months as columns (the
- * last 12, scrolling), programs as rows grouped by customer with a subtotal row, a totals row per
+ * last 12, scrolling), programs as rows grouped by client with a subtotal row, a totals row per
  * unit label, a metric toggle and Export CSV. A cell opens that program's statement for the month.
  */
 import Link from 'next/link';
@@ -143,7 +143,7 @@ export function TrendsView({ programs, month, metric, onMetricChange }: TrendsVi
     <div className="flex flex-col gap-3" data-testid="programs-trends">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-fg-secondary">
-          {monthLabel(range.from)} to {monthLabel(range.to)} · grouped by customer{moneyHidden ? ' · units only' : ''}
+          {monthLabel(range.from)} to {monthLabel(range.to)} · grouped by client{moneyHidden ? ' · units only' : ''}
         </p>
         <div className="flex items-center gap-2">
           {moneyHidden ? null : (

@@ -109,14 +109,14 @@ export function ChartGallery() {
       <Section id="stats" title="Stat helpers" note="StatTile, DeltaBadge, MarginPill and Sparkline.">
         <StatRow label="Sample tiles">
           <StatTile
-            label="Profit on jobs"
+            label="Profit"
             href="#stats"
             value={statValue(formatMoneyWhole(profitTotal))}
             delta={toDelta({ delta: 412_300, text: formatMoneyDelta(412_300, { cents: false }) })}
             trend={<StatSparkline values={profit30} label="Profit trend" format="money" />}
             explain={
               <Explain
-                title="Profit on jobs"
+                title="Profit"
                 rows={[
                   ['Revenue', formatMoneyWhole(revenueTotal)],
                   ['Cost', formatMoneyWhole(costTotal)],

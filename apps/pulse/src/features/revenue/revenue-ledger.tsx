@@ -178,7 +178,7 @@ export function RevenueLedger({ jobId, clientId, from, to, today, title = 'Invoi
       }
       action={
         canEdit && rows.length > 0 ? (
-          <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="revenue-add">
+          <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setBulk(true)} data-testid="revenue-add">
             Add rows
           </Button>
         ) : null
@@ -203,7 +203,7 @@ export function RevenueLedger({ jobId, clientId, from, to, today, title = 'Invoi
             title="No invoices, fees or credits yet"
             why="Pulse works out earned revenue from the work log: units done times the price. Add an invoice here to track what you have billed against what you earned, a fee for extra money like a rush charge, or a credit when you give money back."
             points={Object.entries(KIND_HELP).map(([kind, help]) => `${REVENUE_KIND_LABELS[kind as RevenueKind]}: ${help}`)}
-            actions={canEdit ? <Button onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />} data-testid="revenue-add-empty">Add rows</Button> : null}
+            actions={canEdit ? <Button variant="secondary" onClick={() => setBulk(true)} leadingIcon={<Plus aria-hidden />} data-testid="revenue-add-empty">Add rows</Button> : null}
             footnote={canEdit ? undefined : 'Ask a manager to add invoices and fees.'}
             testId="revenue-empty"
           />

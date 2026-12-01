@@ -283,7 +283,7 @@ export function AppsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader breadcrumbs={[{ label: 'Settings', href: '/settings' }, { label: 'Apps' }]} title="Apps" />
+      <PageHeader title="Apps" />
       {!perms.loading && !perms.update ? (
         <div className="mx-6 mt-2">
           <Callout variant="info" title="Read-only access">

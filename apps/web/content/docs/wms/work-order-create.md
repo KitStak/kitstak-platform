@@ -34,8 +34,8 @@ A work order tells the kitting team which kit to build and how many. It names th
 
 ## Create a work order
 
-1. Go to **Inventory > Work Orders**.
-2. Select **Create work order**.
+1. Go to **Inventory > Work orders**.
+2. Select **New work order**.
 3. Fill in **General**, **Kit**, **Advanced** and **Other Info**.
 4. Select **Save**.
 

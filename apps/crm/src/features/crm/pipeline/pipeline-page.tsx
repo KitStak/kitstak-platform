@@ -11,11 +11,12 @@ import { routes } from '@/features/shell/routes';
 import { PIPELINE_PERIODS, type PipelineDto, type PipelinePeriod } from '@/server/services/crm-contracts';
 import { usePipeline, useSavePipelineSettings, useCrmBoards } from '../api';
 import { CardSkeleton, CrmCard, ErrorBlock } from '../components/crm-ui';
-import { formatDay, formatExactMoney, formatMoney, formatPercent, noun, plural } from '../lib/format';
+import { formatDay, formatExactMoney, formatMoney, formatPercent, noun, pipelineTiles, plural } from '../lib/format';
 import { ForecastChart } from './forecast-chart';
 import { PipelineFunnel } from './funnel';
 import { AtRiskList, QuotaTable, VelocityStrip } from './pipeline-panels';
 import { PipelineSettingsDialog, type SettingsTab } from './settings-dialog';
+import { pluralOf } from '@/lib/plural';
 
 const PERIOD_LABELS: Readonly<Record<PipelinePeriod, string>> = {
   this_month: 'Month',
@@ -107,12 +108,6 @@ export function PipelinePage() {
       width="wide"
       title="Pipeline"
       icon={<Gauge aria-hidden />}
-      description={
-        data
-          ? `${data.board.name} · ${plural(data.board.itemCount, noun(data.board.itemTerminology))} · forecast weighted by stage probability`
-          : undefined
-      }
-      breadcrumbs={[{ label: 'Home', href: routes.home(org.slug) }, { label: 'CRM' }, { label: 'Pipeline' }]}
       actions={actions}
     >
       <div className="flex flex-col gap-6" data-testid="crm-pipeline">
@@ -194,51 +189,66 @@ function PipelineBody({
   const term = data.board.itemTerminology;
   const empty = summary.openCount + summary.wonCount + summary.lostCount === 0;
   const boardHref = routes.board(orgSlug, data.board.id);
+  const tiles = pipelineTiles(summary, data.atRisk.length);
   return (
     <div className={cn('flex flex-col gap-6 transition-opacity duration-[var(--duration-fast)]', stale && 'opacity-70')} aria-busy={stale || undefined}>
       {/*
         Each tile opens what it counts: deals and win rate the deals board, the forecast the stage
         funnel it is weighted by, won money the quota table, at risk the at risk list below.
       */}
-      <StatRow label="Pipeline summary">
-        <StatTile
-          data-testid="crm-metric-open"
-          label="Open pipeline"
-          href={boardHref}
-          value={formatMoney(summary.openValue, currency)}
-          help={formatExactMoney(summary.openValue, currency)}
-          caption={plural(summary.openCount, `open ${noun(term)}`, `open ${noun(term, 2)}`)}
-        />
-        <StatTile
-          data-testid="crm-metric-weighted"
-          label="Weighted forecast"
-          href="#crm-funnel-card"
-          value={formatMoney(summary.weighted, currency)}
-          help={formatExactMoney(summary.weighted, currency)}
-          caption="Value × stage probability"
-        />
-        <StatTile
-          label="Won"
-          href="#crm-quota-card"
-          value={formatMoney(summary.wonValue, currency)}
-          help={formatExactMoney(summary.wonValue, currency)}
-          caption={plural(summary.wonCount, `${noun(term)} won`, `${noun(term, 2)} won`)}
-        />
-        <StatTile label="Win rate" href={boardHref} value={formatPercent(summary.winRate)} caption={`${summary.wonCount} won · ${summary.lostCount} lost`} />
-        <StatTile
-          label="Avg won deal"
-          href="#crm-quota-card"
-          value={summary.avgDealSize !== null ? formatMoney(summary.avgDealSize, currency) : 'None'}
-          help={summary.avgDealSize !== null ? formatExactMoney(summary.avgDealSize, currency) : undefined}
-          caption="Closed won in period"
-        />
-        <StatTile
-          label="At risk"
-          href="#crm-risk-card"
-          value={String(data.atRisk.length)}
-          caption={`Stale ${data.settings.staleDays}d+ or overdue`}
-        />
-      </StatRow>
+      {tiles.any ? (
+        <StatRow label="Pipeline summary">
+          {tiles.open ? (
+            <StatTile
+              data-testid="crm-metric-open"
+              label="Open pipeline"
+              href={boardHref}
+              value={formatMoney(summary.openValue, currency)}
+              help={formatExactMoney(summary.openValue, currency)}
+              caption={plural(summary.openCount, `open ${noun(term)}`, `open ${noun(term, 2)}`)}
+            />
+          ) : null}
+          {tiles.weighted ? (
+            <StatTile
+              data-testid="crm-metric-weighted"
+              label="Weighted forecast"
+              href="#crm-funnel-card"
+              value={formatMoney(summary.weighted, currency)}
+              help={formatExactMoney(summary.weighted, currency)}
+              caption="Value × stage probability"
+            />
+          ) : null}
+          {tiles.won ? (
+            <StatTile
+              label="Won"
+              href="#crm-quota-card"
+              value={formatMoney(summary.wonValue, currency)}
+              help={formatExactMoney(summary.wonValue, currency)}
+              caption={plural(summary.wonCount, `${noun(term)} won`, `${noun(term, 2)} won`)}
+            />
+          ) : null}
+          {tiles.winRate ? (
+            <StatTile label="Win rate" href={boardHref} value={formatPercent(summary.winRate)} caption={`of ${summary.wonCount + summary.lostCount} closed`} />
+          ) : null}
+          {tiles.average ? (
+            <StatTile
+              label="Avg won deal"
+              href="#crm-quota-card"
+              value={summary.avgDealSize !== null ? formatMoney(summary.avgDealSize, currency) : 'None'}
+              help={summary.avgDealSize !== null ? formatExactMoney(summary.avgDealSize, currency) : undefined}
+              caption="Closed won in period"
+            />
+          ) : null}
+          {tiles.atRisk ? (
+            <StatTile
+              label="At risk"
+              href="#crm-risk-card"
+              value={String(data.atRisk.length)}
+              caption={`Stale ${data.settings.staleDays}d+ or overdue`}
+            />
+          ) : null}
+        </StatRow>
+      ) : null}
 
       {empty ? (
         <EmptyState
@@ -292,7 +302,7 @@ function PipelineBody({
         </CrmCard>
         <CrmCard
           id="crm-risk-card"
-          title={`${term}s at risk`}
+          title={`${pluralOf(term)} at risk`}
           description={`No activity in ${data.settings.staleDays}+ days or past the close date`}
           aside={
             data.canEdit ? (
@@ -317,10 +327,7 @@ function PipelineBody({
         <VelocityStrip stages={data.velocity} />
       </CrmCard>
       <p className="text-xs text-fg-muted">
-        Updated {new Date(data.generatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ·{' '}
-        <Link className="rounded-sm text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus" href={routes.board(orgSlug, data.board.id)}>
-          View all {noun(term, 2)}
-        </Link>
+        Updated {new Date(data.generatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
       </p>
     </div>
   );

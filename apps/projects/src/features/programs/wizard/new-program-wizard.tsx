@@ -287,7 +287,7 @@ export function NewProgramWizard({ data }: { readonly data: WizardData }) {
 
   if (quick) {
     return (
-      <Page title="Quick setup" subtitle="Name, kits and one rate on one page. Everything else takes its default." width="narrow" breadcrumbs={[{ label: 'Programs', href: routes.programs() }, { label: 'New program' }]} actions={headerActions}>
+      <Page title="Quick setup" subtitle="Everything not on this page takes its default." width="narrow" breadcrumbs={[{ label: 'Programs', href: routes.programs() }, { label: 'New program' }]} actions={headerActions}>
         <QuickSetup
           state={state}
           set={set}

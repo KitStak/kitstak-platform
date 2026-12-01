@@ -321,23 +321,21 @@ export function LpTypesPage() {
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newType = perms.create ? (
+    <Button variant="primary" onClick={() => setWizard({ open: true, editId: null })}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New LP type
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="LP Types"
+        title="LP types"
         helpHref="/locations/help#lp-types"
         tabs="lp"
-        actions={
-          <>
-            <CustomFieldsLink entity="lp_type" />
-            {perms.create ? (
-              <Button variant="primary" onClick={() => setWizard({ open: true, editId: null })}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create LP type
-              </Button>
-            ) : null}
-          </>
-        }
+        actions={<CustomFieldsLink entity="lp_type" />}
+        primary={newType}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -357,14 +355,7 @@ export function LpTypesPage() {
             ? 'Clear a filter or search for another code.'
             : 'Create a pallet or tote type before issuing LP numbers.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => setWizard({ open: true, editId: null })}>
-              <Plus className="h-4 w-4" />
-              Create LP type
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newType}
       />
       <LpTypeWizardDrawer
         open={wizard.open}

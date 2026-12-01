@@ -18,15 +18,15 @@ import { createWorld, orderInput, type World } from '../foundation/domain/fixtur
 
 describe('breadcrumbs match Return Orders (Home › Fulfillment › Outbound › …)', () => {
   it('lists, detail and wizard share the Outbound root', () => {
-    expect(orderCrumbs('Shipment Orders').map((c) => c.label)).toEqual([
+    expect(orderCrumbs('Shipment orders').map((c) => c.label)).toEqual([
       'Fulfillment',
       'Outbound',
-      'Shipment Orders',
+      'Shipment orders',
     ]);
     expect(orderCrumbs(orderListCrumb('Shipped'), 'SO1').map((c) => c.label)).toEqual([
       'Fulfillment',
       'Outbound',
-      'Shipped & Canceled Orders',
+      'Shipped and canceled orders',
       'SO1',
     ]);
     expect(orderListCrumb('Open').href).toBe('/orders');

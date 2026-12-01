@@ -92,8 +92,8 @@ const INTO_PULSE: Readonly<Record<SiblingApp, readonly Flow[]>> = {
 
 const BACK_TO_APP: Readonly<Record<SiblingApp, string>> = {
   crm: 'Deals and accounts get a Profit tab with the revenue, cost, profit and margin of their jobs.',
-  wms: 'Work orders get a Job profit card, and clients get a Client profit line.',
-  projects: 'The project overview shows Job profit for the jobs linked to it.',
+  wms: 'Work orders get a profit card, and clients get a profit line.',
+  projects: 'The project overview shows the profit of the jobs linked to it.',
 };
 
 const TOGGLE_LABEL: Readonly<Record<SwitchKey, string>> = {

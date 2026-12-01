@@ -213,20 +213,20 @@ export const DASHBOARD_ITEM: NavItem = item({
 });
 
 const shipmentHistory = item({
-  label: 'Shipment History',
+  label: 'Shipment history',
   href: '/shipments/history',
   permission: P.shipmentHistory,
   owner: 'M02',
 });
 const atp = item({
-  label: 'Available To Promise (ATP)',
+  label: 'Available to promise (ATP)',
   href: '/inventory/atp',
   permission: P.atp,
   owner: 'M06',
   aliases: ['atp'],
 });
 const receivingHistory = item({
-  label: 'Receiving History',
+  label: 'Receiving history',
   href: '/receiving/history',
   permission: P.receivingHistory,
   owner: 'M05',
@@ -243,42 +243,42 @@ export const NAV_MENUS: readonly NavMenu[] = [
         icon: 'outbound',
         items: [
           item({
-            label: 'Shipment Orders',
+            label: 'Shipment orders',
             href: '/orders',
             permission: P.shipmentOrders,
             owner: 'M01',
             aliases: ['orders', 'sales orders', 'backlog'],
           }),
           item({
-            label: 'Shipped & Canceled Orders',
+            label: 'Shipped and canceled orders',
             href: '/orders/shipped',
             permission: P.shipmentOrders,
             owner: 'M01',
             aliases: ['shipped orders', 'canceled orders'],
           }),
           item({
-            label: 'Return Orders',
+            label: 'Return orders',
             href: '/orders/returns',
             permission: P.returnOrders,
             owner: 'M04',
             aliases: ['returns', 'rma'],
           }),
           item({
-            label: 'Carrier Shipment Details',
+            label: 'Carrier shipment details',
             href: '/shipments',
             permission: P.carrierShipments,
             owner: 'M02',
             aliases: ['labels', 'tracking'],
           }),
           item({
-            label: 'End Of The Day',
+            label: 'End of the day',
             href: '/shipments/end-of-day',
             permission: P.endOfDay,
             owner: 'M02',
             aliases: ['eod', 'manifest'],
           }),
           item({
-            label: 'Packing Station',
+            label: 'Packing station',
             href: '/packing-station',
             permission: P.packingStation,
             owner: 'M04',
@@ -286,7 +286,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
           }),
           // One home for returns: Return Station sits with Return Orders and Packing Station (M04).
           item({
-            label: 'Return Station',
+            label: 'Return station',
             href: '/return-station',
             permission: P.returnStation,
             owner: 'M04',
@@ -295,31 +295,31 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Task Management',
+        heading: 'Task management',
         icon: 'task-management',
         items: [
           item({
-            label: 'Job Management',
+            label: 'Job management',
             href: '/jobs',
             permission: P.jobs,
             owner: 'M03',
             aliases: ['jobs', 'waves', 'picking'],
           }),
           item({
-            label: 'Order Operations Task Details',
+            label: 'Order operations task details',
             href: '/tasks/order-operations',
             permission: P.taskDetails,
             owner: 'M03',
             aliases: ['tasks'],
           }),
           item({
-            label: 'Count Task Details',
+            label: 'Count task details',
             href: '/tasks/count',
             permission: P.taskDetails,
             owner: 'M03',
           }),
           item({
-            label: 'Replenishment Task Details',
+            label: 'Replenishment task details',
             href: '/tasks/replenishment',
             permission: P.taskDetails,
             owner: 'M03',
@@ -332,7 +332,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
         items: [
           shipmentHistory,
           item({
-            label: 'Shipment Plan',
+            label: 'Shipment plans',
             href: '/shipment-plans',
             permission: P.shipmentPlan,
             owner: 'M02',
@@ -351,7 +351,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
         icon: 'inbound',
         items: [
           item({
-            label: 'Purchase Orders',
+            label: 'Purchase orders',
             href: '/receiving',
             permission: P.purchaseOrders,
             owner: 'M05',
@@ -359,7 +359,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
           }),
           receivingHistory,
           item({
-            label: 'Work Orders',
+            label: 'Work orders',
             href: '/work-orders',
             permission: P.workOrders,
             owner: 'M08',
@@ -372,14 +372,14 @@ export const NAV_MENUS: readonly NavMenu[] = [
         icon: 'inventory',
         items: [
           item({
-            label: 'Total Inventory',
+            label: 'Total inventory',
             href: '/inventory',
             permission: P.totalInventory,
             owner: 'M06',
             aliases: ['stock', 'on hand'],
           }),
           item({
-            label: 'Inventory by Location',
+            label: 'Inventory by location',
             href: '/inventory/by-location',
             permission: P.inventoryByLocation,
             owner: 'M06',
@@ -388,14 +388,14 @@ export const NAV_MENUS: readonly NavMenu[] = [
           atp,
           // Kit pages live in the Inventory tab strip, so they belong to the Inventory menu (Reports keeps shortcuts).
           item({
-            label: 'Kit Inventory',
+            label: 'Kit inventory',
             href: '/inventory/kits',
             permission: P.kitInventory,
             owner: 'M08',
             aliases: ['kit inventory report', 'kits'],
           }),
           item({
-            label: 'Kit Component Inventory',
+            label: 'Kit component inventory',
             href: '/inventory/kit-components',
             permission: P.kitComponents,
             owner: 'M08',
@@ -404,23 +404,23 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Count Operations',
+        heading: 'Count operations',
         icon: 'count',
         items: [
           item({
-            label: 'Count Plan',
+            label: 'Count plans',
             href: '/counts',
             permission: P.countPlans,
             owner: 'M07',
             aliases: ['cycle count'],
           }),
           item({
-            label: 'Count Location Details',
+            label: 'Count location details',
             href: '/counts/locations',
             permission: P.countLocations,
             owner: 'M07',
           }),
-          item({ label: 'Count SKU Details', href: '/counts/skus', permission: P.countSkus, owner: 'M07' }),
+          item({ label: 'Count SKU details', href: '/counts/skus', permission: P.countSkus, owner: 'M07' }),
         ],
       },
     ],
@@ -430,7 +430,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
     label: 'Automation',
     columns: [
       {
-        heading: 'Workflows & Algorithms',
+        heading: 'Workflows & algorithms',
         icon: 'automation',
         items: [
           item({
@@ -448,14 +448,14 @@ export const NAV_MENUS: readonly NavMenu[] = [
             aliases: ['rules'],
           }),
           item({
-            label: 'Rate Shopping',
+            label: 'Rate shopping',
             href: '/automation/rate-shopping',
             permission: P.rateShopping,
             owner: 'M12',
             aliases: ['rates'],
           }),
           item({
-            label: 'Wave Rules',
+            label: 'Wave rules',
             href: '/jobs/wave-rules',
             permission: P.waveRules,
             owner: 'M03',
@@ -470,18 +470,18 @@ export const NAV_MENUS: readonly NavMenu[] = [
     label: 'Integrations',
     columns: [
       {
-        heading: 'Plugin Integrations',
+        heading: 'Channels and carriers',
         icon: 'integration',
         items: [
           item({
-            label: 'Channel Integrations',
+            label: 'Channel integrations',
             href: '/integrations/channels',
             permission: P.integrationSetup,
             owner: 'M12',
             aliases: ['shopify', 'amazon', 'channels'],
           }),
           item({
-            label: 'Carrier Integrations',
+            label: 'Carrier integrations',
             href: '/integrations/carriers',
             permission: P.integrationSetup,
             owner: 'M12',
@@ -490,30 +490,30 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Channel Logs',
+        heading: 'Channel logs',
         icon: 'logs',
         items: [
           item({
-            label: 'Channel Methods',
+            label: 'Channel methods',
             href: '/integrations/logs/methods',
             permission: P.integrationLogs,
             owner: 'M12',
           }),
           item({
-            label: 'Channel History',
+            label: 'Channel history',
             href: '/integrations/logs/history',
             permission: P.integrationLogs,
             owner: 'M12',
             aliases: ['integration log'],
           }),
           item({
-            label: 'Orders and Shipments',
+            label: 'Orders and shipments',
             href: '/integrations/logs/orders',
             permission: P.integrationLogs,
             owner: 'M12',
           }),
           item({
-            label: 'Products and Inventory',
+            label: 'Products and inventory',
             href: '/integrations/logs/products',
             permission: P.integrationLogs,
             owner: 'M12',
@@ -521,41 +521,41 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Channel Monitoring',
+        heading: 'Channel monitoring',
         icon: 'monitoring',
         items: [
           item({
-            label: 'Channel Health Overview',
+            label: 'Channel health overview',
             href: '/integrations/monitoring',
             permission: P.integrationMonitoring,
             owner: 'M12',
           }),
           item({
-            label: 'Channel Setup Details',
+            label: 'Channel setup details',
             href: '/integrations/monitoring/setup',
             permission: P.integrationMonitoring,
             owner: 'M12',
           }),
           item({
-            label: 'Missing Shipment Orders',
+            label: 'Missing shipment orders',
             href: '/integrations/monitoring/missing-orders',
             permission: P.integrationMonitoring,
             owner: 'M12',
           }),
           item({
-            label: 'Recent Errors',
+            label: 'Recent errors',
             href: '/integrations/monitoring/recent-errors',
             permission: P.integrationMonitoring,
             owner: 'M12',
           }),
           item({
-            label: 'Workflow Blocked Shipment Orders',
+            label: 'Workflow blocked shipment orders',
             href: '/integrations/monitoring/workflow-blocked',
             permission: P.integrationMonitoring,
             owner: 'M12',
           }),
           item({
-            label: 'Product Listing Exceptions',
+            label: 'Product listing exceptions',
             href: '/integrations/monitoring/listing-exceptions',
             permission: P.integrationMonitoring,
             owner: 'M12',
@@ -563,11 +563,11 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Carrier Monitoring',
+        heading: 'Carrier monitoring',
         icon: 'carrier',
         items: [
           item({
-            label: 'Carrier Errors',
+            label: 'Carrier errors',
             href: '/integrations/carrier-errors/label-generation',
             permission: P.carrierMonitoring,
             owner: 'M12',
@@ -586,15 +586,15 @@ export const NAV_MENUS: readonly NavMenu[] = [
         icon: 'orders',
         items: [
           item({
-            label: 'Channel Sales Report',
+            label: 'Channel sales report',
             href: '/reports/channel-sales',
             permission: P.channelSales,
             owner: 'M13',
           }),
           shipmentHistory,
-          item({ label: 'Shortage Report', href: '/jobs/shortage', permission: P.shortage, owner: 'M03' }),
+          item({ label: 'Shortage report', href: '/jobs/shortage', permission: P.shortage, owner: 'M03' }),
           item({
-            label: 'Order Line Progress',
+            label: 'Order line progress',
             href: '/reports/order-lines',
             permission: P.shipmentOrders,
             owner: 'M13',
@@ -608,38 +608,38 @@ export const NAV_MENUS: readonly NavMenu[] = [
         items: [
           atp,
           item({
-            label: 'Kit Inventory Report',
+            label: 'Kit inventory',
             href: '/inventory/kits',
             permission: P.kitInventory,
             owner: 'M08',
           }),
           item({
-            label: 'Kit Component Inventory Availability Report',
+            label: 'Kit component inventory',
             href: '/inventory/kit-components',
             permission: P.kitComponents,
             owner: 'M08',
           }),
           item({
-            label: 'Serial Number Report',
+            label: 'Serial number report',
             href: '/reports/serial-numbers',
             permission: P.serialNumbers,
             owner: 'M13',
             aliases: ['serials'],
           }),
           item({
-            label: 'Order Inventory',
+            label: 'Order inventory',
             href: '/reports/order-inventory',
             permission: P.orderInventory,
             owner: 'M13',
           }),
           item({
-            label: 'Dynamic Replenishment Report',
+            label: 'Dynamic replenishment report',
             href: '/reports/replenishment',
             permission: P.replenishmentReport,
             owner: 'M13',
           }),
           item({
-            label: 'Inventory Snapshot Report',
+            label: 'Inventory snapshot report',
             href: '/reports/inventory-snapshot',
             permission: P.inventorySnapshot,
             owner: 'M13',
@@ -647,18 +647,18 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Inventory Analysis',
+        heading: 'Inventory analysis',
         icon: 'monitoring',
         items: [
           item({
-            label: 'Inventory Aging Report',
+            label: 'Inventory aging report',
             href: '/reports/inventory-aging',
             permission: 'inventory.total_inventory.view',
             owner: 'M13',
             aliases: ['aging', 'slow movers', 'stock age'],
           }),
           item({
-            label: 'Location Utilization Report',
+            label: 'Location utilization report',
             href: '/reports/location-utilization',
             permission: 'settings.locations.view',
             owner: 'M13',
@@ -671,47 +671,47 @@ export const NAV_MENUS: readonly NavMenu[] = [
         icon: 'logs',
         items: [
           item({
-            label: 'Change Log',
+            label: 'Change log',
             href: '/reports/change-log',
             permission: P.changeLog,
             owner: 'M13',
             aliases: ['audit', 'history'],
           }),
           item({
-            label: 'Transaction History',
+            label: 'Transaction history',
             href: '/reports/transaction-history',
             permission: P.transactionHistory,
             owner: 'M13',
             aliases: ['ledger', 'movements'],
           }),
           item({
-            label: 'Integration Log',
+            label: 'Channel history',
             href: '/integrations/logs/history',
             permission: P.integrationLogs,
             owner: 'M12',
           }),
           item({
-            label: 'Missing Log',
+            label: 'Missing log',
             href: '/reports/missing-log',
             permission: P.missingLog,
             owner: 'M13',
           }),
           item({
-            label: 'Serial Number Transaction History',
+            label: 'Serial number transaction history',
             href: '/reports/transaction-history/serial',
             permission: P.serialTransactions,
             owner: 'M13',
           }),
           item({
-            label: 'Allocation Exceptions',
+            label: 'Allocation exceptions',
             href: '/jobs/allocation-exceptions',
             permission: P.waveExceptions,
             owner: 'M03',
             aliases: ['wave exceptions'],
           }),
-          item({ label: 'Wave Log Report', href: '/jobs/wave-log', permission: P.waveLog, owner: 'M03' }),
+          item({ label: 'Wave log report', href: '/jobs/wave-log', permission: P.waveLog, owner: 'M03' }),
           item({
-            label: 'Excel Export History',
+            label: 'Excel export history',
             href: '/reports/export-history',
             permission: P.exportHistory,
             owner: 'M13',
@@ -724,7 +724,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
         icon: 'receiving',
         items: [
           item({
-            label: 'PO Receiving Report',
+            label: 'PO receiving report',
             href: '/reports/po-receiving',
             permission: P.poReceiving,
             owner: 'M13',
@@ -734,11 +734,11 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Warehouse Efficiency',
+        heading: 'Warehouse efficiency',
         icon: 'efficiency',
         items: [
           item({
-            label: 'User Performance Report',
+            label: 'User performance report',
             href: '/reports/user-performance',
             permission: P.userPerformance,
             owner: 'M13',
@@ -748,7 +748,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
       },
     ],
     footer: item({
-      label: 'Report Hub',
+      label: 'Report hub',
       href: '/reports',
       permission: ANY_REPORT,
       owner: 'M13',
@@ -761,39 +761,39 @@ export const NAV_MENUS: readonly NavMenu[] = [
     label: 'Analytics',
     columns: [
       {
-        heading: 'Labor Analytics',
+        heading: 'Labor analytics',
         icon: 'labor',
         items: [
           item({
-            label: 'Average Task Analysis',
+            label: 'Average task analysis',
             href: '/analytics/labor/average-task',
             permission: P.laborAnalytics,
             owner: 'M13',
             app: 'labor-analytics',
           }),
           item({
-            label: 'Associate Task Analysis',
+            label: 'Associate task analysis',
             href: '/analytics/labor/associate-task',
             permission: P.laborAnalytics,
             owner: 'M13',
             app: 'labor-analytics',
           }),
           item({
-            label: 'Performance Quadrant Analysis',
+            label: 'Performance quadrant analysis',
             href: '/analytics/labor/performance-quadrant',
             permission: P.laborAnalytics,
             owner: 'M13',
             app: 'labor-analytics',
           }),
           item({
-            label: 'Associate Analysis',
+            label: 'Associate analysis',
             href: '/analytics/labor/associate',
             permission: P.laborAnalytics,
             owner: 'M13',
             app: 'labor-analytics',
           }),
           item({
-            label: 'Receiving Performance Analysis',
+            label: 'Receiving performance analysis',
             href: '/analytics/labor/receiving-performance',
             permission: P.laborAnalytics,
             owner: 'M13',
@@ -802,32 +802,32 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Operational Analytics',
+        heading: 'Operational analytics',
         icon: 'operational',
         items: [
           item({
-            label: 'Inbound & Inventory Dashboard',
+            label: 'Inbound & inventory dashboard',
             href: '/analytics/operational/inbound-inventory',
             permission: P.operationalAnalytics,
             owner: 'M13',
             app: 'operational-analytics',
           }),
           item({
-            label: 'Fulfillment Dashboard',
+            label: 'Fulfillment dashboard',
             href: '/analytics/operational/fulfillment',
             permission: P.operationalAnalytics,
             owner: 'M13',
             app: 'operational-analytics',
           }),
           item({
-            label: 'Management Dashboard',
+            label: 'Management dashboard',
             href: '/analytics/operational/management',
             permission: P.operationalAnalytics,
             owner: 'M13',
             app: 'operational-analytics',
           }),
           item({
-            label: 'Productivity Dashboard',
+            label: 'Productivity dashboard',
             href: '/analytics/operational/productivity',
             permission: P.operationalAnalytics,
             owner: 'M13',
@@ -842,7 +842,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
     label: 'Settings',
     columns: [
       {
-        heading: 'Master Data',
+        heading: 'Master data',
         icon: 'master-data',
         items: [
           item({
@@ -853,7 +853,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
             aliases: ['sku', 'items', 'catalog'],
           }),
           item({
-            label: 'Product Listings',
+            label: 'Product listings',
             href: '/products/listings',
             permission: P.productListings,
             owner: 'M09',
@@ -899,44 +899,44 @@ export const NAV_MENUS: readonly NavMenu[] = [
             aliases: ['warehouses', 'facility'],
           }),
           item({
-            label: 'Mobile Carts',
+            label: 'Mobile carts',
             href: '/settings/mobile-carts',
             permission: P.mobileCarts,
             owner: 'M10',
             aliases: ['carts'],
           }),
           item({
-            label: 'LP Types',
+            label: 'LP types',
             href: '/settings/lp-types',
             permission: P.lpTypes,
             owner: 'M10',
             aliases: ['license plates', 'pallets'],
           }),
-          item({ label: 'LP Numbers', href: '/settings/lp-numbers', permission: P.lpNumbers, owner: 'M10' }),
+          item({ label: 'LP numbers', href: '/settings/lp-numbers', permission: P.lpNumbers, owner: 'M10' }),
           item({
-            label: 'Shipment Packages',
+            label: 'Shipment packages',
             href: '/settings/shipment-packages',
             permission: P.shipmentPackages,
             owner: 'M10',
             aliases: ['boxes', 'cartons'],
           }),
           item({
-            label: 'Printouts & Labels',
+            label: 'Printouts & labels',
             href: '/settings/printouts',
             permission: P.printouts,
             owner: 'M14',
             aliases: ['templates', 'labels'],
           }),
           item({
-            label: 'Data Setup',
+            label: 'Data setup',
             href: '/settings/data-setup/code-generation',
             permission: P.dataSetup,
             owner: 'M14',
             aliases: ['lookups', 'code generation'],
           }),
-          item({ label: 'Job Types', href: '/settings/job-types', permission: P.jobTypes, owner: 'M03' }),
+          item({ label: 'Job types', href: '/settings/job-types', permission: P.jobTypes, owner: 'M03' }),
           item({
-            label: 'Screen Configuration',
+            label: 'Screen configuration',
             href: '/settings/screen-configuration',
             permission: P.screenConfiguration,
             owner: 'M14',
@@ -944,7 +944,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
         ],
       },
       {
-        heading: 'Client Setup',
+        heading: 'Client setup',
         icon: 'client-setup',
         items: [
           item({
@@ -955,20 +955,20 @@ export const NAV_MENUS: readonly NavMenu[] = [
             aliases: ['depositors', '3pl clients'],
           }),
           item({
-            label: '3PL Billing',
+            label: '3PL billing',
             href: '/billing',
             permission: P.billing,
             owner: 'M11',
             aliases: ['invoices', 'billing'],
           }),
           item({
-            label: 'Billing Report',
+            label: 'Billing report',
             href: '/billing/reports',
             permission: P.billingReport,
             owner: 'M11',
           }),
           item({
-            label: 'VAS Operations',
+            label: 'VAS operations',
             href: '/billing/vas',
             permission: P.vas,
             owner: 'M11',
@@ -981,7 +981,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
         icon: 'company',
         items: [
           item({
-            label: 'Company Settings',
+            label: 'Company settings',
             href: '/settings/company',
             permission: P.companySettings,
             owner: 'M14',
@@ -1009,7 +1009,7 @@ export const NAV_MENUS: readonly NavMenu[] = [
             aliases: ['permissions'],
           }),
           item({
-            label: 'Audit Log',
+            label: 'Audit log',
             href: '/settings/audit',
             permission: P.users,
             owner: 'M14',
@@ -1031,28 +1031,28 @@ export const NAV_MENUS: readonly NavMenu[] = [
 /** User menu (Logiwa parity + Preferences). Sign out actions are rendered by the shell. */
 export const USER_MENU_ITEMS: readonly NavItem[] = [
   item({
-    label: 'My Profile',
+    label: 'My profile',
     href: '/account/profile',
     permission: P.myProfile,
     owner: 'M14',
     icon: 'profile',
   }),
   item({
-    label: 'Change Password',
+    label: 'Change password',
     href: '/account/password',
     permission: P.changePassword,
     owner: 'M14',
     icon: 'password',
   }),
   item({
-    label: 'Preferences',
+    label: 'My settings',
     href: '/account/preferences',
     owner: 'M14',
     icon: 'preferences',
     aliases: ['date format', 'theme'],
   }),
   item({
-    label: 'Company Settings',
+    label: 'Company settings',
     href: '/settings/company',
     permission: P.companySettings,
     owner: 'M14',

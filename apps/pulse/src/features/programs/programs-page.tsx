@@ -42,7 +42,7 @@ export async function ProgramsPage({ searchParams }: { readonly searchParams: Pr
   const needsClients = Boolean(list?.canTrack && list.notTracked.some((program) => !program.matchedClient));
   const clients = needsClients ? await soft<ClientDTO[]>(listClients(page.ctx, {})) : undefined;
   return (
-    <Page title="Programs" subtitle="Recurring work under one price card: kits, revenue and margin by month, with the plan and forecast from Projects." width="full" actions={<ProgramsMonthPicker currentMonth={currentMonth} />}>
+    <Page title="Programs" width="full" actions={list && list.programs.length === 0 && list.notTracked.length === 0 ? undefined : <ProgramsMonthPicker currentMonth={currentMonth} />}>
       <ProgramsView initialList={list} initialMonth={month} currentMonth={currentMonth} clients={clients ?? []} />
     </Page>
   );

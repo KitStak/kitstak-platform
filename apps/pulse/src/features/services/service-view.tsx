@@ -26,7 +26,7 @@ import { useServerAction } from '@/lib/hooks/use-action';
 import { useLaborClasses, useProfit, useProfitEntries, useVasEntries, useVasService } from '@/lib/hooks/use-data';
 import { suggestBucket } from '@/lib/profit/trends';
 import { qk } from '@/lib/query-keys';
-import { rangeLabel } from '@/lib/reports';
+import { hasTrend } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import type { ProfitResponse, VasEntryDTO, VasServiceDTO } from '@/lib/types';
 import { updateVasServiceAction } from '@/server/actions/catalog';
@@ -112,6 +112,8 @@ export function ServiceView({ service: initialService, today, weekStart, targetM
       }),
     );
 
+  const showTrend = !trend.data || hasTrend(points.map((row) => row.revenueCents || row.costCents || null));
+
   return (
     <div className="flex flex-col gap-4" data-testid="service-view">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -172,8 +174,9 @@ export function ServiceView({ service: initialService, today, weekStart, targetM
         </StatRow>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <Section title="Trend" hint={`${rangeLabel(period)}, by ${bucket}`} testId="service-trend">
+      <div className={cn('grid gap-4', showTrend && 'xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]')}>
+        {showTrend ? (
+        <Section title="Trend" hint={`By ${bucket}`} testId="service-trend">
           <ComboChart
             title={`Revenue, cost and margin for ${service.name}`}
             description="Bars show revenue and cost. The line on top is the margin, next to your target margin."
@@ -195,6 +198,7 @@ export function ServiceView({ service: initialService, today, weekStart, targetM
             emptyHint="Pick a longer period, or log this service on a job."
           />
         </Section>
+        ) : null}
 
         <Section title="Price and standard cost" hint={`${BILLING_LABELS[service.billing] ?? service.billing}, in ${service.unitLabel}`} testId="service-pricing">
           <dl className="flex flex-col text-sm tabular-nums">
@@ -237,7 +241,7 @@ export function ServiceView({ service: initialService, today, weekStart, targetM
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
-        <Section title="Clients using it" hint={rangeLabel(period)} bodyClassName="p-0" testId="service-clients">
+        <Section title="Clients using it" bodyClassName="p-0" testId="service-clients">
           {clients.isError ? (
             <div className="p-4">
               <LoadError what="the clients" onRetry={() => void clients.refetch()} compact />
@@ -281,12 +285,13 @@ export function ServiceView({ service: initialService, today, weekStart, targetM
         </Section>
 
         <Section
-          title={`Entries${entries.data ? `, ${shownEntries.length}` : ''}`}
-          hint={noPrice.length > 0 ? (noPrice.length === 1 ? '1 entry has no price and earns nothing yet.' : `${noPrice.length} entries have no price and earn nothing yet.`) : rangeLabel(period)}
+          title={`Entries${shownEntries.length > 0 ? `, ${shownEntries.length}` : ''}`}
+          hint={noPrice.length > 0 ? (noPrice.length === 1 ? '1 entry has no price and earns nothing yet.' : `${noPrice.length} entries have no price and earn nothing yet.`) : undefined}
           bodyClassName="p-0"
           testId="service-entries"
           action={
             <>
+              {noPrice.length > 0 || onlyNoPrice ? (
               <ToggleGroup
                 label="Which entries to show"
                 size="sm"
@@ -294,9 +299,10 @@ export function ServiceView({ service: initialService, today, weekStart, targetM
                 onValueChange={(value) => set({ entries: value === 'all' ? null : value })}
                 options={[
                   { value: 'all', label: 'All' },
-                  { value: 'no-price', label: `No price (${noPrice.length})` },
+                  { value: 'no-price', label: 'No price' },
                 ]}
               />
+              ) : null}
               <Button variant="ghost" size="sm" leadingIcon={<Download aria-hidden />} onClick={exportEntries} disabled={shownEntries.length === 0} data-testid="service-entries-export">
                 Export
               </Button>

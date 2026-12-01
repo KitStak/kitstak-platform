@@ -23,6 +23,8 @@ export interface DonutChartProps extends ChartBaseProps {
   readonly format?: ChartFormat;
   /** Small text under the total in the middle: "total cost". */
   readonly centerLabel?: string;
+  /** The total is already on the page (a tile): the middle stays empty until a slice is picked. */
+  readonly hideTotal?: boolean;
   /** Most slices to draw. Smaller ones fold into "Other". Default 6. */
   readonly maxSlices?: number;
   readonly size?: number;
@@ -35,7 +37,7 @@ function share(value: number, total: number): string {
   return percent > 0 && percent < 1 ? 'under 1%' : `${Math.round(percent)}%`;
 }
 
-export function DonutChart({ slices, format, centerLabel = 'total', maxSlices = 6, size = 168, thickness = 20, ...base }: DonutChartProps) {
+export function DonutChart({ slices, format, centerLabel = 'total', hideTotal = false, maxSlices = 6, size = 168, thickness = 20, ...base }: DonutChartProps) {
   const fmt = resolveFormat(format);
   const positive = slices.filter((slice) => slice.value > 0);
   const dropped = slices.length - positive.length;
@@ -115,8 +117,12 @@ export function DonutChart({ slices, format, centerLabel = 'total', maxSlices = 
               {activeArc && roving.byKeyboard ? <path d={arcPath(cx, cx, outer + 4, inner - 2, activeArc.start, activeArc.end)} fill="none" stroke="var(--focus-ring)" strokeWidth={1.5} pointerEvents="none" /> : null}
             </svg>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-              <span className="text-lg leading-tight font-semibold text-fg">{fmt.axis(activeArc ? activeArc.slice.value : total)}</span>
-              <span className="mt-0.5 line-clamp-2 text-2xs text-fg-muted">{activeArc ? activeArc.slice.label : centerLabel}</span>
+              {hideTotal && !activeArc ? null : (
+                <>
+                  <span className="text-lg leading-tight font-semibold text-fg">{fmt.axis(activeArc ? activeArc.slice.value : total)}</span>
+                  <span className="mt-0.5 line-clamp-2 text-2xs text-fg-muted">{activeArc ? activeArc.slice.label : centerLabel}</span>
+                </>
+              )}
             </div>
             <ChartTooltip model={tooltip} boxWidth={size} />
             <ChartLive text={roving.byKeyboard ? tooltipText(tooltip) : ''} />

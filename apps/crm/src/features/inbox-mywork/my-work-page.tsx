@@ -45,6 +45,8 @@ import {
   type MyWorkRow as Row,
   type MyWorkSection,
 } from './my-work-model';
+import { countOf } from '@/lib/plural';
+import { allDoneText } from './my-work-model';
 
 const LEAVE_MS = 180;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -411,6 +413,8 @@ export function MyWorkPage() {
   ];
   const filtered = Boolean(search.trim()) || Boolean(boardId);
   const assignedTotal = myWork.data?.items.length ?? 0;
+  // With nothing to list and nothing to clear, the empty state stands alone.
+  const showTools = !view || filtered || showDone || showRecords || view.sections.length > 0;
 
   return (
     <PageFrame
@@ -418,34 +422,36 @@ export function MyWorkPage() {
       icon={<CalendarCheck />}
       width="wide"
     >
-      <div className="-mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchInput
-          value={search}
-          onValueChange={(value) => setSearchParam(value || null)}
-          placeholder="Search my items"
-          aria-label="Search my items"
-          containerClassName="sm:w-72"
-        />
-        <Select
-          value={boardId ?? 'all'}
-          onValueChange={(value) => setBoardId(value === 'all' ? null : value)}
-          options={boardOptions}
-          aria-label="Filter by board"
-          className="sm:w-56"
-        />
-        <span className="hidden flex-1 sm:block" />
-        <div className="flex items-center justify-between gap-4 sm:justify-end">
-          <span className="text-sm text-fg-muted tabular-nums" aria-live="polite">
-            {view ? `${view.total} ${view.total === 1 ? 'item' : 'items'}` : ''}
-          </span>
-          <Switch
-            checked={showDone}
-            onCheckedChange={setShowDone}
-            label="Show done"
-            data-testid="my-work-show-done"
+      {showTools ? (
+        <div className="-mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <SearchInput
+            value={search}
+            onValueChange={(value) => setSearchParam(value || null)}
+            placeholder="Search my items"
+            aria-label="Search my items"
+            containerClassName="sm:w-72"
           />
+          <Select
+            value={boardId ?? 'all'}
+            onValueChange={(value) => setBoardId(value === 'all' ? null : value)}
+            options={boardOptions}
+            aria-label="Filter by board"
+            className="sm:w-56"
+          />
+          <span className="hidden flex-1 sm:block" />
+          <div className="flex items-center justify-between gap-4 sm:justify-end">
+            <span className="text-sm text-fg-muted tabular-nums" aria-live="polite">
+              {view && view.total > 0 ? countOf(view.total, 'item') : ''}
+            </span>
+            <Switch
+              checked={showDone}
+              onCheckedChange={setShowDone}
+              label={showDone || !view?.hiddenDone ? 'Show done' : `Show done (${view.hiddenDone})`}
+              data-testid="my-work-show-done"
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div aria-busy={myWork.isPending || undefined} className="flex flex-col gap-6">
         {myWork.isPending ? (
@@ -504,7 +510,7 @@ export function MyWorkPage() {
               title="You're all done"
               description={
                 view.hiddenDone > 0
-                  ? `All ${view.hiddenDone} assigned work items are done.`
+                  ? allDoneText(view.hiddenDone)
                   : 'Nothing with a due date is assigned to you right now.'
               }
               actions={
@@ -553,18 +559,6 @@ export function MyWorkPage() {
             </Section>
           ))
         )}
-        {view && view.hiddenDone > 0 && view.sections.length > 0 && !showDone ? (
-          <p className="text-center text-sm text-fg-muted">
-            {view.hiddenDone} done {view.hiddenDone === 1 ? 'item is' : 'items are'} hidden.{' '}
-            <button
-              type="button"
-              onClick={() => setShowDone(true)}
-              className="rounded-xs font-medium text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              Show done
-            </button>
-          </p>
-        ) : null}
         {view && view.sections.length > 0 ? (
           <RecordsNote
             hidden={view.hiddenRecords}

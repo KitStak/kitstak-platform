@@ -238,7 +238,7 @@ export function CalendarView({ boardId, view, onOpenItem, initialSettingsOpen, c
           description={`This board has no date or timeline column yet. Add one to plot ${pluralNoun(noun, 2)} by day.`}
           actions={
             canEdit ? (
-              <Button loading={createColumn.isPending} onClick={() => createColumn.mutate({ title: 'Date', type: 'date' }, { onSuccess: (column) => save({ dateColumnKey: column.key }, { immediate: true }) })}>
+              <Button variant="secondary" loading={createColumn.isPending} onClick={() => createColumn.mutate({ title: 'Date', type: 'date' }, { onSuccess: (column) => save({ dateColumnKey: column.key }, { immediate: true }) })}>
                 Add a date column
               </Button>
             ) : undefined
@@ -313,7 +313,7 @@ export function CalendarView({ boardId, view, onOpenItem, initialSettingsOpen, c
                 data-testid="unscheduled-toggle"
               >
                 <span className="max-[640px]:sr-only">Unscheduled</span>
-                <span className="tabular-nums">({unscheduled.length})</span>
+                {unscheduled.length > 0 ? <span className="tabular-nums">({unscheduled.length})</span> : null}
               </Button>
             ) : null
           }
@@ -344,11 +344,6 @@ export function CalendarView({ boardId, view, onOpenItem, initialSettingsOpen, c
               ]}
             />
           </div>
-          {dateColumn && unscheduled.length > 0 && !trayOpen ? (
-            <span className="truncate text-xs whitespace-nowrap text-fg-muted max-[1200px]:hidden">
-              {unscheduled.length} {pluralNoun(noun, unscheduled.length)} without {dateColumn.title.toLowerCase()} hidden
-            </span>
-          ) : null}
           <Tooltip
             content={
               <span className="flex flex-col gap-1 text-xs">

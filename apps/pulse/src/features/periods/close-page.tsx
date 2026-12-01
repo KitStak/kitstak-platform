@@ -1,6 +1,6 @@
 import { Page } from '@/components/layout/page';
-import { RouteTabs } from '@/components/pulse/route-tabs';
 import { PageBlocked } from '@/features/access/page-blocked';
+import { SettingsFrame } from '@/features/settings/settings-frame';
 import { routes } from '@/lib/routes';
 import { getCloseBoard, getCloseDetail, listCloseEvents } from '@/server/domain';
 import { pulsePage } from '@/server/page';
@@ -19,23 +19,10 @@ export async function ClosePage({ searchParams }: { readonly searchParams?: Sear
   const month = pickMonth(board.months, wanted);
   const detail = month ? await getCloseDetail(page.ctx, month) : null;
   return (
-    <Page
-      title="Settings"
-      subtitle="How Pulse is set up for your workspace."
-      tabs={
-        <RouteTabs
-          label="Settings sections"
-          active="close"
-          tabs={[
-            { id: 'all', label: 'Workspace', href: routes.settings() },
-            { id: 'close', label: 'Month close', href: routes.settingsClose() },
-            { id: 'apps', label: 'Connected apps', href: routes.settingsApps() },
-            { id: 'audit', label: 'Audit log', href: routes.settingsAudit() },
-          ]}
-        />
-      }
-    >
-      <CloseView initialBoard={board} initialMonth={month} initialDetail={detail} initialEvents={events} />
+    <Page title="Settings">
+      <SettingsFrame active="close">
+        <CloseView initialBoard={board} initialMonth={month} initialDetail={detail} initialEvents={events} />
+      </SettingsFrame>
     </Page>
   );
 }

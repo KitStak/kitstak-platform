@@ -49,7 +49,7 @@ export function PasswordChangeGate({
           Opening Change Password…
         </p>
         <Link href={PASSWORD_CHANGE_PATH} className="text-sm font-semibold text-primary hover:underline">
-          Go to Change Password
+          Go to change password
         </Link>
       </div>
     </div>

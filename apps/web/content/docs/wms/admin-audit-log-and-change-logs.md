@@ -5,7 +5,7 @@ section: Settings and admin
 order: 70
 ---
 
-KitStak WMS keeps two kinds of history. The **Audit Log** records security events: who signed in, who was refused, and who changed users, roles or company settings. Change logs record every create, update and delete on business records such as clients, products, orders and billing forms, field by field.
+KitStak WMS keeps two kinds of history. The **Audit log** records security events: who signed in, who was refused, and who changed users, roles or company settings. Change logs record every create, update and delete on business records such as clients, products, orders and billing forms, field by field.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ KitStak WMS keeps two kinds of history. The **Audit Log** records security event
 
 ## The Audit Log
 
-Go to **Settings > Users > Audit Log**.
+Go to **Settings > Users > Audit log**.
 
 Four counters on top cover the last 24 hours. Select one to filter the grid.
 
@@ -36,7 +36,7 @@ Four counters on top cover the last 24 hours. Select one to filter the grid.
 | **Details** | A summary. Select it for the full details. |
 | **IP address**, **Device** | Where it came from. |
 
-**Group repeats** is on by default: identical events on the same day show once with a count. Turn it off to see each one. Select a row to open the event with its event type, outcome, user, target, IP address and device. The grid has filters, saved views and **Export As Excel**.
+**Group repeats** is on by default: identical events on the same day show once with a count. Turn it off to see each one. Select a row to open the event with its event type, outcome, user, target, IP address and device. The grid has filters, saved views and **Export as Excel**.
 
 ### What is recorded
 
@@ -59,13 +59,13 @@ Most grids have a **Change log** row action, and record pages have a **Change lo
 | Billing forms, bills, VAS operations | **Show change log** or **Change log** on each. |
 | Store and carrier connections | **Change log** in the row menu. |
 | Users, roles, warehouses, apps | **Change log** in the row menu. |
-| Company settings | **Change log** on **Company Settings**. |
+| Company settings | **Change log** on **Company settings**. |
 
 Some changes write an extra line to a related record. When you deactivate a client, each of its approved billing forms gets a line saying automatic billing is paused.
 
 ## The Change Log report
 
-**Reports > Logs > Change Log** lists every change across all records, with filters by module, code, event type, property, source and date. Users without **View** on the **Users** page see only their own changes. See [Change log, transaction history and other logs](/docs/wms/analytics-logs-and-history).
+**Reports > Logs > Change log** lists every change across all records, with filters by module, code, event type, property, source and date. Users without **View** on the **Users** page see only their own changes. See [Change log, transaction history and other logs](/docs/wms/analytics-logs-and-history).
 
 ## Related
 

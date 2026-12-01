@@ -433,7 +433,7 @@ export const ACTIVITIES_TEMPLATE: BoardTemplate = {
     { type: 'calendar', name: 'Calendar', config: { dateColumnKey: 'date' } },
     {
       type: 'chart',
-      name: 'Activity mix',
+      name: 'Activities by type',
       config: { chart: { type: 'pie', xColumnKey: 'type', aggregate: 'count' } },
     },
   ],

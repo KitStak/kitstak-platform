@@ -33,27 +33,27 @@ describe('route-registry', () => {
   it('derives Logiwa-style breadcrumbs (menu text, linked parents, plain current page)', () => {
     expect(breadcrumbsFor('/orders/shipped')).toEqual([
       { label: 'Fulfillment' },
-      { label: 'Shipped & Canceled Orders' },
+      { label: 'Shipped and canceled orders' },
     ]);
     expect(breadcrumbsFor('/orders/abc', 'SO010421')).toEqual([
       { label: 'Fulfillment' },
-      { label: 'Shipment Orders', href: '/orders' },
+      { label: 'Shipment orders', href: '/orders' },
       { label: 'SO010421' },
     ]);
     expect(breadcrumbsFor('/automation/algorithms/putaway/new')).toEqual([
       { label: 'Automation' },
       { label: 'Algorithms', href: '/automation/algorithms' },
-      { label: 'Putaway Algorithm', href: '/automation/algorithms/putaway' },
-      { label: 'New Putaway Algorithm' },
+      { label: 'Putaway algorithms', href: '/automation/algorithms/putaway' },
+      { label: 'New putaway algorithm' },
     ]);
-    expect(breadcrumbsFor('/account/profile')).toEqual([{ label: 'Account' }, { label: 'My Profile' }]);
+    expect(breadcrumbsFor('/account/profile')).toEqual([{ label: 'Account' }, { label: 'My profile' }]);
     expect(breadcrumbsFor('/dashboard')).toEqual([{ label: 'Dashboard' }]);
     expect(breadcrumbsFor('/x/y', 'Fallback')).toEqual([{ label: 'Fallback' }]);
   });
 
   it('only echoes registered same-origin routes from query params', () => {
     expect(routeLabelFromParam('/settings/users')).toBe('Users');
-    expect(routeLabelFromParam(['/clients/abc'])).toBe('Client Details');
+    expect(routeLabelFromParam(['/clients/abc'])).toBe('Client details');
     expect(routeLabelFromParam('//evil.example.com')).toBeNull();
     expect(routeLabelFromParam('https://evil.example.com')).toBeNull();
     expect(routeLabelFromParam(undefined)).toBeNull();

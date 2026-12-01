@@ -9,8 +9,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, Maximize2, MessageCircle } from 'lucide-react';
-import { Avatar, EmptyState, Tooltip, cn } from '@/components/ui';
-import { countLabel, filterItems, sortItems, type OpenItemOptions } from '@/features/board-table';
+import { Avatar, Button, EmptyState, Tooltip, cn } from '@/components/ui';
+import { countLabel, filterItems, pluralize, sortItems, type OpenItemOptions } from '@/features/board-table';
 import { Cell, CellServicesProvider, useBoardCellServices, type CellBoard, type CellCommitValue, type CellDensity } from '@/features/cells';
 import { useUpdateCell } from '@/lib/hooks';
 import type { BoardPayloadDto, ColumnDto, ItemDto } from '@/server/services/contracts/dto';
@@ -39,6 +39,7 @@ export interface GroupedTableProps {
   readonly widths: Readonly<Record<string, number>>;
   readonly onOpenItem: (itemId: string, options?: OpenItemOptions) => void;
   readonly onClearGroupBy: () => void;
+  readonly onClearFilters: () => void;
 }
 
 export function GroupedTable(props: GroupedTableProps) {
@@ -72,7 +73,7 @@ export function GroupedTable(props: GroupedTableProps) {
     for (const bucket of buckets) {
       const isCollapsed = collapsed.has(bucket.key);
       out.push({ kind: 'group', bucket, collapsed: isCollapsed });
-      if (!isCollapsed) {
+      if (!isCollapsed && bucket.items.length > 0) {
         out.push({ kind: 'columns', bucket });
         for (const item of bucket.items) out.push({ kind: 'item', bucket, item });
       }
@@ -121,8 +122,13 @@ export function GroupedTable(props: GroupedTableProps) {
     return (
       <EmptyState
         illustration="search"
-        title={`No ${countLabel(0, noun).replace(/^0 /, '').toLowerCase()} match this view`}
-        description="Try clearing a filter or the search."
+        title={`No ${pluralize(noun.toLowerCase())} match this view`}
+        description="Try a different search, or clear the filters."
+        actions={
+          <Button variant="secondary" onClick={props.onClearFilters}>
+            Clear filters
+          </Button>
+        }
       />
     );
   }

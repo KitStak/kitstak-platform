@@ -42,7 +42,7 @@ Each group and section shows how many of its permissions are granted.
 
 ## Create a role
 
-1. Go to **Settings > Users > Roles** and select **Add role**.
+1. Go to **Settings > Users > Roles** and select **New role**.
 2. Enter the **Name**, up to 60 characters, and a **Description**, up to 250.
 3. Choose the **Role category**: **Operation** or **Client**. Client roles are meant for client users.
 4. Open a group and tick the actions. A page's checkbox grants or revokes all of its actions at once. Use **Search permissions, e.g. cancel** to find an action.

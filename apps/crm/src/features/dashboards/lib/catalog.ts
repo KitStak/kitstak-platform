@@ -23,6 +23,7 @@ import type { LabelColor } from '@/components/ui';
 import type { ColumnDto } from '@/server/services/contracts/dto';
 import type { DashboardSourceBoard, WidgetKind } from '@/server/services/contracts/dashboard-insights';
 import type { SizeLimits } from './layout';
+import { pluralOf } from '@/lib/plural';
 
 export type WidgetCategory = 'popular' | 'charts' | 'sales' | 'time' | 'content';
 
@@ -248,7 +249,7 @@ export function defaultWidget(
   const people = firstOf(columns, 'people');
   const lost = labelIdsMatching(status, /lost|cancel/i);
   const boardIds = board ? [board.id] : [];
-  const noun = board?.itemTerminology ? `${board.itemTerminology.toLowerCase()}s` : 'items';
+  const noun = pluralOf(board?.itemTerminology?.toLowerCase() ?? '');
   const base: Record<string, unknown> = { kind, ...(boardIds.length ? { boardIds } : {}) };
   switch (kind) {
     case 'numbers':

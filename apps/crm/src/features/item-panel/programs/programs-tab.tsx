@@ -236,7 +236,7 @@ function NotLicensed({ url }: { readonly url: string }) {
       <div>
         <p className="text-sm font-semibold text-fg">Add Projects to run programs</p>
         <p className="mt-1 text-xs text-fg-secondary">
-          Programs track repeat builds for a customer under one price card, with revenue that matches this deal to the cent.
+          Programs track repeat builds for a client under one price card, with revenue that matches this deal to the cent.
         </p>
       </div>
       <a href={url} {...EXTERNAL} className={buttonVariants({ variant: 'primary', size: 'sm' })}>

@@ -14,7 +14,7 @@ The location generator builds many locations from one pattern: aisles times rack
 
 ## Generate locations
 
-1. Go to **Settings > Master Data > Locations**.
+1. Go to **Settings > Master data > Locations**.
 2. Select **Generate locations**.
 3. Under **Pattern**, choose the **Warehouse** and enter the ranges.
 4. Under **Attributes**, set what every new location gets.

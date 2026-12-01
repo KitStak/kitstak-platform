@@ -12,7 +12,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { type } = await params;
-  return { title: getPrintType(type)?.name ?? 'Printouts & Labels' };
+  return { title: getPrintType(type)?.name ?? 'Printouts & labels' };
 }
 
 async function Body({ params }: Props) {

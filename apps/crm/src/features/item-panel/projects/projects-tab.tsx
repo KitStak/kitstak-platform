@@ -448,7 +448,7 @@ export function ProjectsTab({ itemId, recordName, term }: ProjectsTabProps) {
         onClick={() => setCreating({ projectId: null })}
         data-testid="crm-projects-create-task"
       >
-        Create task
+        New task
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -527,7 +527,7 @@ export function ProjectsTab({ itemId, recordName, term }: ProjectsTabProps) {
                 leadingIcon={<Plus aria-hidden />}
                 onClick={() => setCreating({ projectId: null })}
               >
-                Create task
+                New task
               </Button>
               {data.createProjectUrl ? (
                 <a

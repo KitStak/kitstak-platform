@@ -9,7 +9,6 @@
  * (read-only roles see no selection column); row actions that are blocked say why.
  */
 import * as React from 'react';
-import Link from 'next/link';
 import {
   ArrowRightLeft,
   CalendarClock,
@@ -21,7 +20,7 @@ import {
   Tag,
   Upload,
 } from 'lucide-react';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { DataGrid, GridToolbar, useGrid, type BulkAction } from '@/components/grid';
+import { MoreActions } from '@/components/layout/more-actions';
 import { PageHeader } from '@/components/layout/page-header';
 import { useCan } from '@/lib/permissions-client';
 import {
@@ -56,7 +56,6 @@ import { ChangeAttributesDrawer } from './change-attributes-drawer';
 import { AddInventoryDrawer } from './add-inventory-drawer';
 import { TransferContainerDrawer, type ContainerKind } from './transfer-container-drawer';
 import { BucketDrawer } from './bucket-drawer';
-import { InventoryReportsMenu } from './inventory-reports-menu';
 
 const NO_PERMISSION = "You don't have permission for this action";
 
@@ -65,10 +64,10 @@ const ATTRIBUTE_ITEMS: readonly {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { key: 'lotNumber', label: 'Change Lot/Batch Number', icon: Tag },
-  { key: 'expiryDate', label: 'Change Expiry Date', icon: CalendarClock },
-  { key: 'productionDate', label: 'Change Production Date', icon: Factory },
-  { key: 'damageReason', label: 'Change Damage Reason', icon: ShieldAlert },
+  { key: 'lotNumber', label: 'Change lot/batch number', icon: Tag },
+  { key: 'expiryDate', label: 'Change expiry date', icon: CalendarClock },
+  { key: 'productionDate', label: 'Change production date', icon: Factory },
+  { key: 'damageReason', label: 'Change damage reason', icon: ShieldAlert },
 ];
 
 function usePermissions() {
@@ -161,7 +160,7 @@ export function ByLocationPage() {
   const bulkActions: readonly BulkAction[] = [
     {
       key: 'transfer-product',
-      label: 'Transfer Product',
+      label: 'Transfer product',
       icon: Shuffle,
       disabledReason: transferReason,
       onSelect: (ids) => {
@@ -177,7 +176,7 @@ export function ByLocationPage() {
       <DisabledReason reason={attrReason}>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" disabled={attrReason !== null}>
-            Change Attributes
+            Change attributes
             <ChevronDown className="h-3.5 w-3.5" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
@@ -203,42 +202,40 @@ export function ByLocationPage() {
   // action is available. The server still refuses every write with 403.
   const canSelect = can.transfer || can.attributes;
   const headerActions = (
-    <>
-      <InventoryReportsMenu />
+    <MoreActions ariaLabel="More inventory actions">
       {can.transferLpLoc ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="secondary">
-              <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
-              Transfer LP/Loc
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[200px]">
-            <DropdownMenuItem onSelect={() => setContainer('lp')}>Transfer LP</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setContainer('location')}>Transfer Location</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <DropdownMenuItem icon={ArrowRightLeft} onSelect={() => setContainer('lp')}>
+          Transfer LP
+        </DropdownMenuItem>
+      ) : null}
+      {can.transferLpLoc ? (
+        <DropdownMenuItem icon={ArrowRightLeft} onSelect={() => setContainer('location')}>
+          Transfer location
+        </DropdownMenuItem>
       ) : null}
       {can.importFile ? (
-        <Link href="/imports/inventory" className={buttonVariants({ variant: 'secondary' })}>
-          <Upload className="h-3.5 w-3.5" aria-hidden />
+        <DropdownMenuItem icon={Upload} href="/imports/inventory">
           Import
-        </Link>
+        </DropdownMenuItem>
       ) : null}
-      {can.addByAttributes ? (
-        <Button variant="primary" onClick={() => setAdding(true)}>
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          Add Inventory
-        </Button>
-      ) : null}
-    </>
+    </MoreActions>
   );
+  const addInventory = can.addByAttributes ? (
+    <Button variant="primary" onClick={() => setAdding(true)}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      Add inventory
+    </Button>
+  ) : null;
 
   const hasState = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader title="Inventory by location" actions={headerActions} tabs="inventory" />
+      <PageHeader
+        title="Inventory by location"
+        actions={headerActions}
+        primary={addInventory}
+        tabs="inventory"
+      />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search SKU, location, LP or barcode"
@@ -247,7 +244,7 @@ export function ByLocationPage() {
         trailing={
           <>
             <SearchChip grid={g.grid} noun="SKU / location / LP" />
-            {can.attributes ? attributesMenu : null}
+            {can.attributes && selected.length > 0 ? attributesMenu : null}
           </>
         }
       />
@@ -266,14 +263,7 @@ export function ByLocationPage() {
               ? 'Try Starts With instead of Equal, or clear a filter.'
               : 'Receive a purchase order, import a file or add stock by hand to get started.'
           }
-          emptyAction={
-            hasState ? undefined : can.addByAttributes ? (
-              <Button variant="primary" onClick={() => setAdding(true)}>
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Add Inventory
-              </Button>
-            ) : undefined
-          }
+          emptyAction={addInventory}
         />
       </div>
 

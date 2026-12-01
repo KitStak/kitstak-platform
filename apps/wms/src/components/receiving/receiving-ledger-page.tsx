@@ -27,7 +27,12 @@ import { useCan } from './receiving-shared';
 export const RECEIVING_LEDGER_HELPER =
   'Every ledger transaction written by receiving: receipts, cancelled receipts, return receipts and kit builds. Filter by purchase order, SKU, user or transaction type; every column of the Transaction History is available.';
 
-const DEF = { ...TRANSACTION_HISTORY_DEF, title: 'Receiving transactions', helper: RECEIVING_LEDGER_HELPER };
+const DEF = {
+  ...TRANSACTION_HISTORY_DEF,
+  title: 'Receiving transactions',
+  exportTitle: 'Receiving transactions',
+  helper: RECEIVING_LEDGER_HELPER,
+};
 
 function Presets() {
   const router = useRouter();
@@ -81,7 +86,7 @@ export function ReceivingLedgerPage() {
         <Callout variant="attention" title="You don't have access to the transaction ledger">
           Ask an administrator for the Transaction History permission. Receipts are still listed in{' '}
           <Link className="text-primary hover:underline" href="/receiving/history">
-            Receiving History
+            Receiving history
           </Link>
           .
         </Callout>

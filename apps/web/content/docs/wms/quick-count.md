@@ -14,8 +14,8 @@ A quick count checks one location without planning a count first. You scan the l
 
 ## Run a quick count
 
-1. Go to **Inventory > Count Plan**.
-2. Select **Quick count**. The **Quick count** dialog opens.
+1. Go to **Inventory > Count plans**.
+2. Select **More > Quick count**. The **Quick count** dialog opens.
 3. Pick the **Warehouse**, then scan or type the **Location** and select **Find**.
 4. For each SKU and lot, enter the **Counted** quantity. The **System** and **Difference** columns update as you type. You can also mark units as **Damaged**.
 5. Leave **Update inventory now** on to post differences right away, or turn it off to leave them on the plan for **Update Inv.**

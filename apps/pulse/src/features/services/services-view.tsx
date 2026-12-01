@@ -29,7 +29,6 @@ import { rawCell } from '@/lib/csv/write';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useLaborClasses, useProfit, useVasEntries, useVasServices } from '@/lib/hooks/use-data';
 import { qk } from '@/lib/query-keys';
-import { rangeLabel } from '@/lib/reports';
 import { routes } from '@/lib/routes';
 import type { ProfitResponse, VasServiceDTO } from '@/lib/types';
 import { deleteVasServiceAction, restoreVasServiceAction, updateVasServiceAction } from '@/server/actions/catalog';
@@ -209,7 +208,7 @@ export function ServicesView({ initialServices, initialProfit, today, weekStart,
             <>
               {canManage ? (
                 <Button leadingIcon={<Plus aria-hidden />} onClick={openNew} data-testid="services-add-first">
-                  Add your first service
+                  New service
                 </Button>
               ) : null}
               {canImport ? (
@@ -236,7 +235,7 @@ export function ServicesView({ initialServices, initialProfit, today, weekStart,
           </Button>
           {canManage ? (
             <Button leadingIcon={<Plus aria-hidden />} onClick={openNew} data-testid="services-add">
-              Add a service
+              New service
             </Button>
           ) : null}
         </div>
@@ -276,7 +275,7 @@ export function ServicesView({ initialServices, initialProfit, today, weekStart,
         )}
         {!services.data || !profit.data ? (
           <StatTileLoading label="Underpriced" />
-        ) : (
+        ) : underpriced.length === 0 ? null : (
         <StatTile
           label="Underpriced"
           href={listHref('underpriced')}
@@ -291,7 +290,7 @@ export function ServicesView({ initialServices, initialProfit, today, weekStart,
             />
           }
           value={statValue(formatNumber(underpriced.length))}
-          caption={underpriced.length > 0 ? <span>Under your {formatPercentBp(targetMarginBp)} target margin</span> : <span>Every price holds your {formatPercentBp(targetMarginBp)} target</span>}
+          caption={<span>Under your {formatPercentBp(targetMarginBp)} target margin</span>}
         />
         )}
       </StatRow>
@@ -300,8 +299,8 @@ export function ServicesView({ initialServices, initialProfit, today, weekStart,
         <NoPriceEntries month={noPriceAt} services={services.data ?? []} onShowAll={() => set({ show: null, month: null })} />
       ) : (
       <Section
-        title={`Services, ${shown.length}`}
-        hint={`Activity for ${rangeLabel(period)}. Target margin ${formatPercentBp(targetMarginBp)}.`}
+        title="Services"
+        hint={underpriced.length > 0 ? undefined : `Target margin ${formatPercentBp(targetMarginBp)}.`}
         bodyClassName="p-0"
         testId="services-section"
         action={
@@ -312,9 +311,9 @@ export function ServicesView({ initialServices, initialProfit, today, weekStart,
             onValueChange={(value) => set({ show: value === 'all' ? null : value, month: null })}
             options={[
               { value: 'all', label: 'Active' },
-              { value: 'underpriced', label: `Underpriced (${underpriced.length})` },
+              ...(underpriced.length > 0 || show === 'underpriced' ? [{ value: 'underpriced', label: 'Underpriced' }] : []),
               ...(unpricedCount > 0 ? [{ value: 'no-price', label: `Entries with no price (${unpricedCount})` }] : []),
-              { value: 'off', label: 'Turned off' },
+              ...(show === 'off' || (services.data ?? []).some((service) => !service.active) ? [{ value: 'off', label: 'Turned off' }] : []),
             ]}
           />
         }

@@ -116,7 +116,7 @@ async function listItems(executor: Executor, ctx: DomainContext, rows: readonly 
       healthBasis: override ? null : (stats.health?.basis ?? null),
       healthAuto: !override,
       customer: row.crmCustomerId
-        ? { kind: 'core', id: row.crmCustomerId, name: customerBy.get(row.crmCustomerId) ?? 'Customer' }
+        ? { kind: 'core', id: row.crmCustomerId, name: customerBy.get(row.crmCustomerId) ?? 'Client' }
         : accountEdge
           ? { kind: 'crm_account', id: accountEdge.to.type === 'crm_account' ? accountEdge.to.id : accountEdge.from.id, name: accountEdge.cachedTitle ?? 'CRM account' }
           : null,

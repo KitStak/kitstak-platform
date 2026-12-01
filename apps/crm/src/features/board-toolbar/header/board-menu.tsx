@@ -2,6 +2,7 @@
 
 /** The board "…" menu (TB-010): view, board, data, activity & integrations, danger. */
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import {
   Archive,
   ArrowRightLeft,
@@ -40,6 +41,8 @@ import {
   IconButton,
   toast,
 } from '@/components/ui';
+import { useApi, useOrgId } from '@/lib/hooks';
+import { queryKeys } from '@/lib/query-keys';
 import type { BoardDto } from '@/server/services/contracts/dto';
 import type { BoardCommands } from '../hooks/use-board-commands';
 
@@ -61,8 +64,22 @@ export interface BoardMenuProps {
   readonly onExport: (format: 'csv' | 'xlsx') => void;
 }
 
+/** How many automations are switched on for this board (null while it loads). */
+function useAutomationCount(boardId: string): number | null {
+  const api = useApi();
+  const orgId = useOrgId();
+  const query = useQuery({
+    queryKey: queryKeys.boardAutomations(orgId, boardId),
+    queryFn: () => api.automations.list(boardId),
+    staleTime: 60_000,
+  });
+  if (!Array.isArray(query.data)) return null;
+  return (query.data as { enabled?: boolean }[]).filter((entry) => entry.enabled !== false).length;
+}
+
 export function BoardMenu(props: BoardMenuProps) {
   const { board, commands } = props;
+  const automationCount = useAutomationCount(board.id);
   const router = useRouter();
   const canEdit = board.canEdit;
   const copyLink = () => {
@@ -152,7 +169,12 @@ export function BoardMenu(props: BoardMenuProps) {
           <DropdownMenuItem icon={<History aria-hidden />} onSelect={props.onActivity}>
             Activity log
           </DropdownMenuItem>
-          <DropdownMenuItem icon={<Bot aria-hidden />} onSelect={() => router.push(props.automationsHref)}>
+          <DropdownMenuItem
+            icon={<Bot aria-hidden />}
+            shortcut={automationCount ? `${automationCount} on` : undefined}
+            onSelect={() => router.push(props.automationsHref)}
+            data-testid="board-automate"
+          >
             Automations
           </DropdownMenuItem>
           <DropdownMenuItem icon={<Plug aria-hidden />} onSelect={() => router.push(props.integrationsHref)}>

@@ -22,6 +22,15 @@ describe('Page frame', () => {
     expect(headerClass(html.narrow!)).toBe(headerClass(html.full!));
   });
 
+  it('leaves the title out of the trail, and keeps the link to the parent list', () => {
+    const withTrail = renderToStaticMarkup(<Page title="Job profit" breadcrumbs={[{ label: 'Reports', href: '/reports' }, { label: 'Job profit' }]}>body</Page>);
+    expect(withTrail.match(/Job profit/g)).toHaveLength(1);
+    expect(withTrail).toContain('href="/reports"');
+    const numbered = renderToStaticMarkup(<Page title="Gift kits" breadcrumbs={[{ label: 'Jobs', href: '/jobs' }, { label: 'J-1001' }]}>body</Page>);
+    expect(numbered).toContain('aria-current="page"');
+    expect(numbered).toContain('J-1001');
+  });
+
   it('a narrow page keeps its body under the title instead of centering it', () => {
     expect(html.narrow).toContain('max-w-[880px]');
     expect(html.narrow).not.toMatch(/mx-auto w-full max-w-\[880px\]/);

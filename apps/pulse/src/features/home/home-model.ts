@@ -1,0 +1,50 @@
+/**
+ * The words under the two line answer on Home. They agree with the alerts: Home never says that
+ * nothing needs you while an alert is open.
+ */
+export interface HomeAttentionInput {
+  readonly losing: number;
+  readonly atRisk: number;
+  readonly headsUp: number;
+  readonly noData: number;
+  readonly openAlerts: number;
+  /** Rows under "Things to fix". */
+  readonly fixes: number;
+  /** Paid hours nobody logged, for the days shown. */
+  readonly missingHours: number;
+  /** Money earned and not billed yet. Null when money is hidden. */
+  readonly notBilledCents: number | null;
+}
+
+export interface HomeAttentionWords {
+  /** "3 jobs need you.": the jobs in the list below it (losing money, at risk or not enough data). Null with none. */
+  readonly jobs: string | null;
+  /** "1 alert is open.", the one place on Home that counts the alerts. Null with none open. */
+  readonly alerts: string | null;
+  /** The line when no job needs you, or null when one does. */
+  readonly calm: string | null;
+  /** True when nothing on the page is waiting for anyone: the line gets its check mark. */
+  readonly allClear: boolean;
+}
+
+export function homeAttention(input: HomeAttentionInput): HomeAttentionWords {
+  const needYou = input.losing + input.atRisk + input.noData;
+  const waiting = [needYou, input.headsUp, input.openAlerts, input.fixes, input.missingHours, input.notBilledCents ?? 0];
+  const allClear = waiting.every((count) => count <= 0);
+  const calm = allClear ? 'No job needs you right now.' : 'No job is losing money or at risk.';
+  return {
+    jobs: needYou > 0 ? `${needYou} ${needYou === 1 ? 'job needs' : 'jobs need'} you.` : null,
+    alerts: input.openAlerts > 0 ? `${input.openAlerts} ${input.openAlerts === 1 ? 'alert is' : 'alerts are'} open.` : null,
+    calm: needYou > 0 ? null : calm,
+    allClear,
+  };
+}
+
+const WHEN_LISTED = 'Jobs show up here when they are losing money, far under your target margin or missing data.';
+
+/** The empty "Jobs that need you" list, in words that agree with the alerts and the heads ups. */
+export function homeEmptyJobs(input: { readonly headsUp: number; readonly openAlerts: number }): { readonly title: string; readonly detail: string } {
+  if (input.openAlerts > 0) return { title: 'Nothing here, but look at your alerts', detail: `An alert rule can ask for more than your target margin does. ${WHEN_LISTED}` };
+  if (input.headsUp > 0) return { title: 'No job is in trouble', detail: `Some jobs have a heads up. They are under All open jobs. ${WHEN_LISTED}` };
+  return { title: 'Every open job is on track', detail: WHEN_LISTED };
+}

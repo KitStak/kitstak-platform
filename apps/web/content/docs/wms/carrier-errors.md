@@ -5,7 +5,7 @@ section: Integrations
 order: 90
 ---
 
-Every call KitStak makes to a carrier is logged: rating a shipment, creating a label and voiding or canceling one. **Carrier Errors** lists the calls that failed, so when a packer can't print a label you can see exactly what the carrier answered and why.
+Every call KitStak makes to a carrier is logged: rating a shipment, creating a label and voiding or canceling one. **Carrier errors** lists the calls that failed, so when a packer can't print a label you can see exactly what the carrier answered and why.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ Every call KitStak makes to a carrier is logged: rating a shipment, creating a l
 
 ## Open Carrier Errors
 
-1. Go to **Integrations > Carrier Monitoring > Carrier Errors**.
+1. Go to **Integrations > Carrier monitoring > Carrier errors**.
 2. Pick the tab for the step: **Label Generation**, **Rate Call** or **Void/Cancel Label**.
 3. Filter by carrier setup, carrier connection, client, warehouse, date, status or other fields.
 

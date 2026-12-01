@@ -130,7 +130,7 @@ export function AlgorithmsPage({ slug }: { readonly slug: AlgorithmSlug }) {
       ? [
           {
             key: 'test',
-            label: 'Test Algorithm',
+            label: 'Test algorithm',
             icon: FlaskConical,
             onSelect: (ids: readonly string[]) => {
               const row = selected(ids)[0];
@@ -194,19 +194,19 @@ export function AlgorithmsPage({ slug }: { readonly slug: AlgorithmSlug }) {
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   const createHref = `/automation/algorithms/${slug}/new`;
   const kindLabel = isPutaway ? 'putaway' : 'allocation';
+  const newAlgorithm = perms.create ? (
+    <Button variant="primary" onClick={() => router.push(createHref)}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New {kindLabel} algorithm
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Algorithms"
+        title={isPutaway ? 'Putaway algorithms' : 'Allocation algorithms'}
         tabs="algorithms"
-        actions={
-          perms.create ? (
-            <Button variant="primary" onClick={() => router.push(createHref)}>
-              <Plus className="h-4 w-4" aria-hidden />
-              Create {isPutaway ? 'Putaway' : 'Allocation'} Algorithm
-            </Button>
-          ) : undefined
-        }
+        primary={newAlgorithm}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -228,14 +228,7 @@ export function AlgorithmsPage({ slug }: { readonly slug: AlgorithmSlug }) {
             ? 'Clear a filter or search for another name.'
             : `Create a ${kindLabel} algorithm to control ${isPutaway ? 'where stock is put away' : 'which stock orders reserve'}.`
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => router.push(createHref)}>
-              <Plus className="h-4 w-4" />
-              Create {kindLabel} algorithm
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newAlgorithm}
       />
       <PutawayTestDialog target={test} onOpenChange={(o) => !o && setTest(null)} />
       <DryRunDialog target={dry} onOpenChange={(o) => !o && setDry(null)} />

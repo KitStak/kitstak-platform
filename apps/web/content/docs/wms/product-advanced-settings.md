@@ -14,7 +14,7 @@ The **Advanced** step of the product wizard holds the settings that change how a
 
 ## Open the Advanced step
 
-1. Go to **Settings > Master Data > Products**.
+1. Go to **Settings > Master data > Products**.
 2. Create a product, or open one and select **Edit**.
 3. Go to the **Advanced** step. Each group opens and closes on its own.
 

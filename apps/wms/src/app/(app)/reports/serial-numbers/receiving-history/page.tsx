@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { SerialReceiptsReport } from '@/components/reports/report-pages';
 
-export const metadata: Metadata = { title: 'Serial Number Receiving History' };
+export const metadata: Metadata = { title: 'Serial number receiving history' };
 
 /** The grid reads its state from the URL (useSearchParams), so it renders inside Suspense. */
 export default function Page() {

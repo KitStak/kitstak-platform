@@ -53,14 +53,14 @@ const FORMULAS: Readonly<Record<ExplainMetric, string>> = {
   shared: 'Time not on a job is paid time for meetings, cleanup and waiting. Pulse spreads it over the jobs that ran in the same period.',
   cost: 'Cost is labor, plus material, plus other costs, plus the time not on a job these jobs carry.',
   profit: 'Profit is revenue less cost.',
-  margin: 'Job margin is profit on jobs as a share of revenue. Overhead and paid time on no job are not in it. The company margin takes those out too.',
+  margin: 'Job margin is profit as a share of revenue. Overhead and paid time on no job are not in it. The company margin takes those out too.',
   margin_before_shared: 'This is the job margin with time not on a job left out. It shows what the work itself made.',
   labor_pct: 'Labor as % of revenue is labor cost as a share of revenue. Lower is better.',
   uph: 'Units per person per hour is good units over all labor hours.',
   cost_per_unit: 'Cost per unit is all cost over good units.',
   units: 'Units are the good units logged on the work log. Scrap is left out.',
   hours: 'Labor hours are people times hours each, added up over every entry.',
-  company_profit: 'Company profit starts from profit on jobs and takes away the costs no job carried.',
+  company_profit: 'Company profit starts from profit and takes away the costs no job carried.',
   not_billed: 'Not billed yet is work you earned that is not on an invoice yet.',
 };
 
@@ -248,7 +248,7 @@ export const explain = scoped(async function explain(ctx: DomainContext, metric:
     // A step below zero adds to profit. It reads "plus" with the amount above zero, never "less" with a minus sign.
     const step = (takes: string, adds: string, cents: number | null): Line => (cents !== null && cents < 0 ? line(adds, -cents, 'money', 'plus') : line(takes, cents, 'money', 'minus'));
     lines = [
-      line('Profit on jobs', bridge.workProfitCents, 'money', 'start'),
+      line('Profit', bridge.workProfitCents, 'money', 'start'),
       // Left out at zero, so it does not sit as an empty twin above "Paid time not on any job".
       ...(bridge.sharedGapCents === 0 ? [] : [step('Time not on a job that no job carried', 'Jobs carried more time not on a job than was logged', bridge.sharedGapCents)]),
       step('Paid time not on any job', 'Paid time not on any job', bridge.missingCostCents),

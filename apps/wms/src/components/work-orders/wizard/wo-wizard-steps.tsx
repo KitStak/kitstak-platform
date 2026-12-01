@@ -240,7 +240,7 @@ export function GeneralStep({
         <Select
           id="type"
           value={form.type}
-          placeholder="Select Work Order Type"
+          placeholder="Select work order type"
           disabled={lockCore}
           invalid={Boolean(errors.type)}
           onChange={(v) => onChange({ type: (v as WorkOrderType | null) ?? null })}
@@ -300,7 +300,7 @@ export function GeneralStep({
                 : undefined
             }
             onChange={(v, o) => onChange({ shipmentOrderId: v, shipmentOrderCode: o?.label ?? null })}
-            placeholder="Select Shipment Order"
+            placeholder="Select shipment order"
             disabled={!form.clientId}
             invalid={Boolean(errors.shipmentOrderId)}
             emptyText="No open orders for this client"

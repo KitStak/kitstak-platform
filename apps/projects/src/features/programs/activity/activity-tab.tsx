@@ -112,8 +112,9 @@ export function ActivityTab() {
   return (
     <div className="mx-auto flex w-full max-w-[880px] flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5" data-testid="activity-tab">
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold text-fg">Activity</h2>
-        <Select aria-label="Show" value={filter} onValueChange={(value) => setFilter(value as ActivityFilter)} options={(Object.keys(ACTIVITY_FILTERS) as ActivityFilter[]).map((id) => ({ value: id, label: ACTIVITY_FILTERS[id].label }))} className="w-44" />
+        {/* The Activity tab is the visible heading. */}
+        <h2 className="sr-only">Activity</h2>
+        {rows.length === 0 && filter === 'all' ? null : <Select aria-label="Show" value={filter} onValueChange={(value) => setFilter(value as ActivityFilter)} options={(Object.keys(ACTIVITY_FILTERS) as ActivityFilter[]).map((id) => ({ value: id, label: ACTIVITY_FILTERS[id].label }))} className="w-44" />}
         {capabilities.canManage && rows.length > 0 ? (
           <Button variant="secondary" className="ml-auto" onClick={exportCsv}>
             <Download aria-hidden />
@@ -129,7 +130,7 @@ export function ActivityTab() {
       ) : activity.isError ? (
         <EmptyState illustration="error" size="sm" title="We couldn't load activity" description={activity.error.message} actions={<Button variant="secondary" onClick={() => void activity.refetch()}>Try again</Button>} />
       ) : rows.length === 0 && !activity.hasNextPage ? (
-        <EmptyState visual={<ActivityIcon aria-hidden className="size-10 text-icon" />} title={filter === 'all' ? 'Nothing has happened yet' : 'Nothing like that yet'} description="Output, prices, variants, schedules and links show up here as they change." />
+        <EmptyState visual={<ActivityIcon aria-hidden className="size-10 text-icon" />} title={filter === 'all' ? 'Nothing has happened yet' : 'No changes match'} description={filter === 'all' ? 'Output, prices, variants, schedules and links show up here as they change.' : undefined} actions={filter === 'all' ? null : <Button variant="secondary" onClick={() => setFilter('all')}>Clear filters</Button>} />
       ) : (
         <div className="flex flex-col gap-6">
           {groups.map((group) => (
@@ -190,9 +191,7 @@ export function ActivityTab() {
             <Button variant="secondary" className="self-center" loading={activity.isFetchingNextPage} onClick={() => void activity.fetchNextPage()}>
               Show older activity
             </Button>
-          ) : (
-            <p className="text-center text-xs text-fg-muted">That is everything.</p>
-          )}
+          ) : null}
         </div>
       )}
     </div>

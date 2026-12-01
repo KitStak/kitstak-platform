@@ -52,7 +52,6 @@ export async function LaborPage({
   return (
     <Page
       title="Labor"
-      subtitle="What an hour really costs, where paid time goes, and what labor adds up to."
       actions={
         <>
           {tab === 'rates' ? <ExportStreamLink stream="labor_rates" /> : null}

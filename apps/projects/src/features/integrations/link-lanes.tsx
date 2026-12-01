@@ -1,6 +1,6 @@
 'use client';
 /**
- * Board swimlanes by linked CRM / WMS data: "CRM customer" groups cards by the deal, account or
+ * Board swimlanes by linked CRM / WMS data: "Client or deal" groups cards by the deal, account or
  * customer they are linked to; "WMS status" groups them by the live status of their linked WMS
  * record (Pending, Picking, Shipped, Shortage…). Lanes come from the task links the board
  * already loads, so they stay as fresh as the chips.
@@ -64,7 +64,7 @@ export interface LinkLaneMeta {
   createDefaults(): Record<string, never>;
 }
 
-/** Lane meta for CRM customer / WMS status swimlanes, or null for any other lane. */
+/** Lane meta for "Client or deal" / WMS status swimlanes, or null for any other lane. */
 export function useLinkLaneMeta(lane: string, linksByTask: ReadonlyMap<string, readonly IntegrationLinkDTO[]>): LinkLaneMeta | null {
   return useMemo(() => {
     if (lane !== 'crm' && lane !== 'wms') return null;

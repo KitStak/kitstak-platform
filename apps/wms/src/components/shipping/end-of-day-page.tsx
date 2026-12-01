@@ -5,6 +5,7 @@
  * warehouse. Rows follow the labels live (create +1, void −1). Bulk: Print custom report,
  * Print end of the day report (confirm → close → PDF) and Reprint.
  */
+import { carrierLabel } from '@/lib/carrier-label';
 import * as React from 'react';
 import {
   AlarmClock,
@@ -26,7 +27,6 @@ import {
   reprintBlockReason,
 } from '@/lib/grid-defs/shipping/end-of-day';
 
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusPill } from '@/components/ui/status-pill';
 import { toast } from '@/components/ui/toast';
@@ -38,6 +38,8 @@ import {
   type BulkAction,
   type RowAction,
 } from '@/components/grid';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { MoreActions } from '@/components/layout/more-actions';
 import { PageHeader } from '@/components/layout/page-header';
 import type { EodRow } from '@/server/repositories/end-of-day';
 import { ExportHistoryButton } from './export-history-button';
@@ -116,12 +118,12 @@ const SPECS: readonly ColumnSpec<EodRow>[] = [
         className="flex min-w-0 items-center gap-1.5"
         title={
           r.carrierName && r.carrierName !== r.carrierCode
-            ? `${r.carrierCode} · ${r.carrierName}`
-            : r.carrierCode
+            ? `${carrierLabel(r.carrierCode)} · ${r.carrierName}`
+            : carrierLabel(r.carrierCode)
         }
       >
         <span className="shrink-0">
-          <CarrierMark code={r.carrierCode} title={r.carrierCode} />
+          <CarrierMark code={r.carrierCode} />
         </span>
         {r.carrierName && r.carrierName !== r.carrierCode ? (
           <>
@@ -419,7 +421,26 @@ export function EndOfDayPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader title="End of the day" tabs="shipments" />
+      <PageHeader
+        title="End of the day"
+        tabs="shipments"
+        actions={
+          <MoreActions ariaLabel="More end of the day actions">
+            <DropdownMenuItem
+              icon={AlarmClock}
+              onSelect={() => setAutoOpen(true)}
+              data-testid="eod-auto-close"
+            >
+              Auto-close
+            </DropdownMenuItem>
+            {canCustom ? (
+              <DropdownMenuItem icon={FileBarChart} onSelect={() => setCustomOpen(true)}>
+                Print custom report
+              </DropdownMenuItem>
+            ) : null}
+          </MoreActions>
+        }
+      />
       <OverdueBanner
         canClose={canClose}
         onShow={() => {
@@ -434,21 +455,7 @@ export function EndOfDayPage() {
         bulkActions={bulkActions}
         selectedIds={g.selectedIds}
         bulkNoun="manifest"
-        trailing={
-          <>
-            <Button variant="secondary" onClick={() => setAutoOpen(true)} data-testid="eod-auto-close">
-              <AlarmClock className="h-3.5 w-3.5" aria-hidden />
-              Auto-close
-            </Button>
-            <ExportHistoryButton gridKey="end-of-day" />
-            {canCustom ? (
-              <Button variant="secondary" onClick={() => setCustomOpen(true)}>
-                <FileBarChart className="h-3.5 w-3.5" aria-hidden />
-                Print custom report
-              </Button>
-            ) : null}
-          </>
-        }
+        persistent={<ExportHistoryButton gridKey="end-of-day" />}
       />
       <CustomReportDialog open={customOpen} onOpenChange={setCustomOpen} selected={selected} />
       <SchedulePickupDialog rows={pickupRows} onClose={() => setPickupRows(null)} onDone={refresh} />
@@ -491,7 +498,7 @@ export function EndOfDayPage() {
                 ],
                 rows: closing.map((r) => ({
                   prefix: r.carrierPrefix,
-                  carrier: r.carrierCode,
+                  carrier: carrierLabel(r.carrierCode),
                   from: r.warehouseCode,
                   date: shipDay(r.shipDate),
                   total: r.totalPackages,

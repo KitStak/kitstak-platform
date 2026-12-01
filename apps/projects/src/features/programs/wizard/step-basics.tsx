@@ -127,9 +127,9 @@ export function StepBasics({ state, set, data, problems, showErrors, onChangeSta
   const takenSet = useMemo(() => new Set(data.taken.map((row) => row.key)), [data.taken]);
   const patch = (change: Partial<typeof b>) => set((s) => ({ ...s, basics: { ...s.basics, ...change } }));
   const keyTaken = takenSet.has(b.key.toUpperCase()) ? takenMessages(data.taken, b.name).get(b.key.toUpperCase()) : null;
-  const customerOptions = data.customers.map((customer) => ({ value: `${customer.kind}:${customer.id}`, label: customer.name, description: customer.kind === 'core' ? 'Customer' : 'CRM account', icon: customer.kind === 'core' ? <Building2 aria-hidden /> : <Handshake aria-hidden /> }));
+  const customerOptions = data.customers.map((customer) => ({ value: `${customer.kind}:${customer.id}`, label: customer.name, description: customer.kind === 'core' ? 'Client' : 'CRM account', icon: customer.kind === 'core' ? <Building2 aria-hidden /> : <Handshake aria-hidden /> }));
   const customerValue = b.customer ? `${b.customer.kind}:${b.customer.id}` : null;
-  if (b.customer && !customerOptions.some((option) => option.value === customerValue)) customerOptions.unshift({ value: customerValue!, label: b.customer.name, description: b.customer.kind === 'core' ? 'Customer' : 'CRM account', icon: b.customer.kind === 'core' ? <Building2 aria-hidden /> : <Handshake aria-hidden /> });
+  if (b.customer && !customerOptions.some((option) => option.value === customerValue)) customerOptions.unshift({ value: customerValue!, label: b.customer.name, description: b.customer.kind === 'core' ? 'Client' : 'CRM account', icon: b.customer.kind === 'core' ? <Building2 aria-hidden /> : <Handshake aria-hidden /> });
   const mode = state.start.mode;
   const deal = data.deal;
 
@@ -192,14 +192,14 @@ export function StepBasics({ state, set, data, problems, showErrors, onChangeSta
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Customer" hint="Optional. The shared customer list and CRM accounts.">
+        <Field label="Client" hint="Optional. The shared client list and CRM accounts.">
           {({ inputId }) => (
             <Combobox
               id={inputId}
-              options={[{ value: 'none', label: 'No customer' }, ...customerOptions]}
+              options={[{ value: 'none', label: 'No client' }, ...customerOptions]}
               value={customerValue ?? 'none'}
-              placeholder="No customer"
-              searchPlaceholder="Search customers and accounts"
+              placeholder="No client"
+              searchPlaceholder="Search clients and accounts"
               onValueChange={(value) => {
                 if (!value || value === 'none') return patch({ customer: null });
                 const [kind, ...rest] = value.split(':');

@@ -56,13 +56,13 @@ Open **Display** in the filter bar.
 
 | Option | Choices |
 | --- | --- |
-| **Swimlanes** | **No swimlanes**, **Assignee**, **Priority**, **Label**, and **CRM customer** or **WMS status** when tasks are linked to those records |
+| **Swimlanes** | **No swimlanes**, **Assignee**, **Priority**, **Label**, and **Client or deal** or **WMS status** when tasks are linked to those records |
 | **Order cards by** | **Manual (drag to reorder)**, **Priority**, **Due date**, **Newest first**, **Name (A to Z)** |
 | **Done tasks** | Show or hide cards in done columns |
 | **Subtasks as cards** | Show subtasks as their own cards |
 | **Only done in the last 14 days** | Hides done cards finished more than 14 days ago |
 
-With swimlanes on, dragging a card into another lane changes that field too, such as its assignee. Lanes by a linked CRM customer or WMS status are for looking only: cards can't move between them, and each lane has **Show only this**.
+With swimlanes on, dragging a card into another lane changes that field too, such as its assignee. Lanes by a linked client or deal, or by WMS status, are for looking only: cards can't move between them, and each lane has **Show only this**.
 
 ## Related
 

@@ -13,13 +13,13 @@ The **Labor** page has three tabs. **Rates** builds the real cost of an hour (se
 
 ## The Time tab
 
-The less time that goes missing, the more your job profit can be trusted.
+The less time that goes missing, the more your profit can be trusted.
 
 | Tile | What it shows |
 | --- | --- |
 | **Hours on jobs** | People times hours each on every work log row, plus the labor hours typed on extra service entries. |
 | **Time not on a job** | Hours typed as cleaning, meetings, training and waiting on parts, with their cost. |
-| **Paid time not on any job** | Paid hours minus all logged hours, with the cost of those hours. Shows **Type paid hours to see this** until paid hours exist. |
+| **Paid time not on any job** | Paid hours minus all logged hours, with the cost of those hours. Shown once paid hours are typed and some are not on any job. |
 | **Share of paid time on jobs** | Hours on jobs divided by paid hours. With no paid hours for the days, it is hours on jobs divided by hours on jobs plus time not on a job. |
 
 Below the tiles:

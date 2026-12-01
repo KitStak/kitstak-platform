@@ -77,7 +77,7 @@ export function ImportDetailsDrawer({
                 download
                 className={buttonVariants({ variant: 'secondary' })}
               >
-                Download Original File
+                Download original file
               </a>
             ) : null}
             {current.errorFileId ? (
@@ -86,7 +86,7 @@ export function ImportDetailsDrawer({
                 download
                 className={buttonVariants({ variant: 'secondary' })}
               >
-                Download Error File
+                Download error file
               </a>
             ) : null}
           </div>

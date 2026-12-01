@@ -15,16 +15,16 @@ An allocation algorithm decides which stock an order reserves: which locations, 
 ## Open the allocation algorithms
 
 1. Go to **Automation > Algorithms**.
-2. Choose **Allocation Algorithm** (decide which stock an order reserves). The page also has a **Putaway Algorithm** tab.
+2. Choose **Allocation algorithms** (decide which stock an order reserves). The page also has a **Putaway algorithms** tab.
 
 The list shows **Name**, **Type**, **Warehouse**, **Active**, **Rule quantity** and **Last updated**.
 
 ## Create an allocation algorithm
 
-1. Select **Create Allocation Algorithm**.
-2. On **Primary Information**, enter the name, choose the **Warehouse** and set **Algorithm status** to **Active** or **Passive**. The warehouse can't change after you save.
+1. Select **New allocation algorithm**.
+2. On **Primary information**, enter the name, choose the **Warehouse** and set **Algorithm status** to **Active** or **Passive**. The warehouse can't change after you save.
 3. Open **Rules** and select **Create New** to add the first rule.
-4. Build the rule on the canvas (see below) and select **Save Rule**.
+4. Build the rule on the canvas (see below) and select **Save rule**.
 5. Add more rules. Drag rules to change their order.
 6. Select **Save**.
 
@@ -36,15 +36,15 @@ The first rule reads **If**, the next ones **1. If else**, **2. If else** and so
 
 | Section | Question it answers | Examples |
 | --- | --- | --- |
-| **Order Conditions** | Which orders use the rule | **Client**, **Channel**, **Order Type**, **Carrier**, **Priority**, **Country**, **SKU**, **Is Back Order** |
-| **Inventory Conditions** | Which stock is eligible | **Area Type**, **Location Zone**, **Location Group**, **ABC Code**, **Inventory Lot Batch Number**, **Inventory Expiry Date**, **Free Inventory** |
+| **Order conditions** | Which orders use the rule | **Client**, **Channel**, **Order Type**, **Carrier**, **Priority**, **Country**, **SKU**, **Is Back Order** |
+| **Inventory conditions** | Which stock is eligible | **Area Type**, **Location Zone**, **Location Group**, **ABC Code**, **Inventory Lot Batch Number**, **Inventory Expiry Date**, **Free Inventory** |
 | **Order By** | Which stock goes first | **Expiry Date**, **Receiving Date**, **Walking Path Priority**, **Free Inventory**, **Aisle**, **Level** |
 
-Add a condition with **Add condition**, and an ordering with **Add Order By**. An empty order conditions section reads **Applied to all**. Hover a node to edit, delete or add before or after it.
+Add a condition with **Add condition**, and an ordering with **Add order by**. An empty order conditions section reads **Applied to all**. Hover a node to edit, delete or add before or after it.
 
-**Inventory Conditions** also has three preferences: **Prioritize Same Pack Type**, **Prioritize Higher Pack Type** and **Only Allocate Full LPs**.
+**Inventory conditions** also has three preferences: **Prioritize Same Pack Type**, **Prioritize Higher Pack Type** and **Only Allocate Full LPs**.
 
-The canvas footer has **Cancel Rule**, **Test Rule** and **Save Rule**. Save or cancel the open rule before you switch to another rule or save the algorithm.
+The canvas footer has **Cancel rule**, **Test rule** and **Save rule**. Save or cancel the open rule before you switch to another rule or save the algorithm.
 
 ## Dry run an order
 
@@ -59,7 +59,7 @@ The dry run uses the unsaved rules on the real allocation engine, then rolls eve
 - Each line with its **Qty** and the **Buckets chosen**: location, LP, lot and expiry. Lines with no stock read **Nothing eligible**.
 - Any **Allocation exceptions**, with the same explanations the wave log records.
 
-To commit the allocation, allocate the order from **Job Management** or the order backlog.
+To commit the allocation, allocate the order from **Job management** or the order backlog.
 
 ## Delete algorithms
 

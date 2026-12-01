@@ -4,7 +4,7 @@
  * Grid toolbar (BUILD_PLAN 0.3): search mode (Equal / Starts With) + search box,
  * Filter ▾ (New/Saved), chips with +N overflow, Save filter, Views (save/apply), Clear
  * — all on one non-wrapping row — then bulk actions
- * (disabled with a reason until rows are selected), Refresh.
+ * (drawn while rows are selected), Refresh.
  *
  * Legacy `GridSearch` / `FilterButton` remain exported for pages not yet migrated.
  */
@@ -109,6 +109,10 @@ export interface GridToolbarProps {
   readonly bulkNoun?: string;
   readonly onRefresh?: () => void;
   readonly refreshing?: boolean;
+  /** Nothing exists yet (see useGrid): only `persistent` and Refresh are drawn, quietly on the right. */
+  readonly bare?: boolean;
+  /** Controls about the page and not its rows (export history, recalculate): they stay while the list is empty. */
+  readonly persistent?: React.ReactNode;
   /** Extra controls rendered before Refresh (e.g. primary CTA, column chooser). */
   readonly trailing?: React.ReactNode;
   /** Bulk actions rendered as buttons before the rest collapse into "Actions" (default 2; 0 = all in the menu). */
@@ -128,10 +132,34 @@ export function GridToolbar({
   onRefresh,
   refreshing,
   trailing,
+  persistent,
   bulkInline,
+  bare = false,
 }: GridToolbarProps) {
   const { query } = grid;
   const hasState = Boolean(query.q) || query.filters.length > 0 || query.sort.length > 0;
+  const refreshButton = onRefresh ? (
+    // Phones reach Refresh through the page's overflow menu; the icon stays desktop-only.
+    <Tooltip content="Refresh">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Refresh"
+        onClick={onRefresh}
+        className="max-md:hidden"
+      >
+        <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} aria-hidden />
+      </Button>
+    </Tooltip>
+  ) : null;
+  // Nothing to search, filter or select yet (docs/design/UI-NOISE.md rule 2). What does not need rows stays.
+  if (bare)
+    return persistent || onRefresh ? (
+      <div className="flex flex-wrap items-center justify-end gap-2 px-6 pt-2">
+        {persistent}
+        {refreshButton}
+      </div>
+    ) : null;
   const applyView = (view: SavedView) => onApplyView?.(view);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-6 py-2 md:py-3">
@@ -179,20 +207,8 @@ export function GridToolbar({
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         <BulkActions actions={bulkActions} selectedIds={selectedIds} noun={bulkNoun} inline={bulkInline} />
         {trailing}
-        {onRefresh ? (
-          // Phones reach Refresh through the page's overflow menu; the icon stays desktop-only.
-          <Tooltip content="Refresh">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Refresh"
-              onClick={onRefresh}
-              className="max-md:hidden"
-            >
-              <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} aria-hidden />
-            </Button>
-          </Tooltip>
-        ) : null}
+        {persistent}
+        {refreshButton}
       </div>
     </div>
   );

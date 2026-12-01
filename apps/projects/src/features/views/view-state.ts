@@ -72,7 +72,7 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   assignee: 'Assignee',
   label: 'Label',
   custom: 'Custom field',
-  crm: 'CRM customer',
+  crm: 'Client or deal',
   wms: 'WMS status',
 };
 

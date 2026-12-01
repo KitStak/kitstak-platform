@@ -236,7 +236,12 @@ export function FilterPopover({
             <ListFilter className="h-3.5 w-3.5" aria-hidden />
             {/* Phones: icon + count only, so search + filter share one toolbar row. */}
             <span className="hidden md:inline">Filter</span>
-            {count > 0 ? <Count value={count} label="applied" /> : null}
+            {/* From md up the chips beside the button already show each filter. */}
+            {count > 0 ? (
+              <span className="contents md:hidden">
+                <Count value={count} label="applied" />
+              </span>
+            ) : null}
           </Button>
         )}
       </PopoverTrigger>
@@ -247,7 +252,7 @@ export function FilterPopover({
             ariaLabel="Filter mode"
             tabs={[
               { key: 'new', label: 'New', icon: Plus },
-              { key: 'saved', label: 'Saved', count: savedViews.length },
+              { key: 'saved', label: 'Saved', count: savedViews.length || undefined },
             ]}
             active={tab}
             onChange={(k) => setTab(k as Tab)}

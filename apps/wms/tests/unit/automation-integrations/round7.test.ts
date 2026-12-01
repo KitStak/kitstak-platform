@@ -104,7 +104,7 @@ describe('carrier connection label', () => {
   it('does not repeat the carrier when the setup is named after it', () => {
     expect(connectionLabelOf('KitStak Sandbox', 'kitstaks-sandbox')).toBe('KitStak Sandbox');
     expect(connectionLabelOf('Main', 'ups')).toBe('Main - UPS');
-    expect(connectionLabelOf('', 'fedex')).toBe('FEDEX');
+    expect(connectionLabelOf('', 'fedex')).toBe('FedEx');
   });
 });
 

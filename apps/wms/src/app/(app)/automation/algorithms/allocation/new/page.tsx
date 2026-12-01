@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { AlgorithmEditor } from '@/components/automation/algorithms/algorithm-editor';
 import { requirePagePermission } from '@/server/auth/permissions';
 
-export const metadata: Metadata = { title: 'Create Allocation Algorithm' };
+export const metadata: Metadata = { title: 'New allocation algorithm' };
 
 /** Server-side gate: roles without create permission land on /forbidden (the API also rejects the save). */
 async function Gated() {

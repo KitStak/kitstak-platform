@@ -14,7 +14,7 @@ import { programAlertCount, programAlertHref, programAlertSeverity, type Program
 
 const SEVERITY = {
   critical: { label: 'Urgent', icon: CircleAlert, chip: 'bg-danger-subtle text-danger-text', tone: 'danger' },
-  warning: { label: 'Heads up', icon: TriangleAlert, chip: 'bg-warning-subtle text-warning-text', tone: 'warning' },
+  warning: { label: 'Warning', icon: TriangleAlert, chip: 'bg-warning-subtle text-warning-text', tone: 'warning' },
   info: { label: 'Good to know', icon: Info, chip: 'bg-muted text-icon-strong', tone: 'neutral' },
 } as const;
 

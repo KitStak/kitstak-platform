@@ -10,7 +10,7 @@ A rule is one plain sentence, like "Tell me when a job's margin is heading under
 ## Before you start
 
 - Changing rules needs a manager, admin or owner. Everyone else can read them.
-- Go to **Alerts** and open the **Alert rules** tab.
+- Go to **Alerts** and open the **Rules** tab.
 
 ## Rules that come with Pulse
 
@@ -38,7 +38,7 @@ The days for "nothing logged" come from **Settings > Cost rules > Nothing logged
 1. On **Alert rules**, select **New rule**.
 2. Under **1. Tell me when**, pick **What to watch**. If the rule has a line, type it, like 15 for a margin line.
 3. For job rules, pick **Which jobs**: **All jobs**, **Jobs of one client**, **Jobs of one type** or **Jobs at one site**.
-4. Under **2. Who gets told**, tick the **Roles that get told** and **Add people**. Pick **How loud the alert is**: **Urgent**, **Heads up** or **Good to know**.
+4. Under **2. Who gets told**, tick the **Roles that get told** and **Add people**. Pick **How loud the alert is**: **Urgent**, **Warning** or **Good to know**.
 5. Under **3. Quiet hours**, turn on **Stay quiet at set times** if you want, with **Quiet from** and **Until**, and **Also quiet all day on Saturday and Sunday**. Nothing is lost: what happens in quiet hours shows at the next check after they end.
 6. Read the preview: **Alerts per day, last 30 days** and **What it would have said**.
 7. Select **Add the rule**.

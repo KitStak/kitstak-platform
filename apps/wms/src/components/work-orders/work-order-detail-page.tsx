@@ -369,7 +369,7 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
           >
             <Button variant="secondary" onClick={() => setKitOpen(true)}>
               <Boxes className="h-3.5 w-3.5" aria-hidden />
-              Create kit
+              Build kits
               <span className="ml-1 rounded-full bg-warning-soft px-1.5 text-2xs font-semibold tabular-nums text-warning">
                 {picks.done}/{picks.total} picked
               </span>
@@ -384,7 +384,7 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
               onClick={() => setKitOpen(true)}
             >
               <Boxes className="h-3.5 w-3.5" aria-hidden />
-              Create kit
+              Build kits
             </Button>
           </DisabledReason>
         )
@@ -491,7 +491,7 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
     <div className="flex flex-col pb-8">
       <Breadcrumbs
         className="px-6 pt-4"
-        items={[{ label: 'Inventory' }, { label: 'Work Orders', href: '/work-orders' }, { label: wo.code }]}
+        items={[{ label: 'Work orders', href: '/work-orders' }, { label: wo.code }]}
       />
       {/* Stable header: actions always top-right; a long meta line wraps under the title, never pushes them down. */}
       <header className="flex items-start gap-3 px-6 pt-2 pb-4 lg:pr-10">
@@ -676,7 +676,7 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
             {tab === 'job' ? <JobTab data={data} /> : null}
             {tab === 'receipts' ? (
               <SimpleTable
-                empty="No receipts yet. Create kit and Disassemble kit post Kitting and DisassembleKit receipts here."
+                empty="No receipts yet. Build kits and Disassemble kit post Kitting and DisassembleKit receipts here."
                 head={['Receipt', 'Type', 'SKU', 'Qty', 'Location', 'Lot', 'Received', 'By']}
                 rows={receipts.map((r) => [
                   <span key="m" className="font-semibold text-foreground">

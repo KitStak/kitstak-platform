@@ -3,7 +3,7 @@
 /**
  * `/integrations/channels/[provider]` — Connection List (spec 06 §7a): Store name · Client ·
  * Warehouse · Status · Connection · Methods, row ⋯ Show details · Edit · Change log · Run download ·
- * Delete; Connect Store drawer; Edit Store Connection drawer.
+ * Delete; Connect store drawer; Edit Store Connection drawer.
  */
 import * as React from 'react';
 import { pauseLabel } from '@/lib/grid-defs/integrations/monitoring';
@@ -262,8 +262,8 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title={`${name} Connection List`}
-        crumbLabel={`${name} Connections`}
+        title={`${name} connections`}
+        crumbLabel={`${name} connections`}
         helpHref={`/integrations/help#${provider}`}
         actions={
           <div className="flex items-center gap-3">
@@ -272,9 +272,10 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
               className="inline-flex items-center gap-1 text-sm text-secondary hover:text-primary"
             >
               <ChevronLeft className="h-4 w-4" />
-              Go back to integration list
+              Channel integrations
             </Link>
-            {perms.create_setup ? (
+            {/* The empty state has the button until the first store is connected. */}
+            {perms.create_setup && rows.length > 0 ? (
               <DisabledReason
                 reason={entry.availability === 'coming-soon' ? "This integration isn't available yet" : null}
               >
@@ -284,7 +285,7 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
                   onClick={() => setConnect(true)}
                 >
                   <Plus className="h-4 w-4" />
-                  Connect Store
+                  Connect store
                 </Button>
               </DisabledReason>
             ) : null}
@@ -347,9 +348,9 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
           </Link>
           {list.isPending ? (
             <Skeleton className="h-5 w-24 rounded-full" aria-label="Loading connections" />
-          ) : list.isError ? null : (
-            <Badge tone={rows.length > 0 ? 'success' : 'neutral'}>{rows.length} connected</Badge>
-          )}
+          ) : !list.isError && rows.length > 0 ? (
+            <Badge tone="success">{rows.length} connected</Badge>
+          ) : null}
         </div>
         {list.isPending ? (
           <SkeletonTable rows={4} columns={6} />
@@ -365,10 +366,10 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
             title={`No ${name} stores connected`}
             description="Connect a store with a custom app, or try the flow with a KitStak Sandbox store."
             action={
-              perms.create_setup ? (
+              perms.create_setup && entry.availability !== 'coming-soon' ? (
                 <Button variant="primary" onClick={() => setConnect(true)}>
                   <Plus className="h-4 w-4" />
-                  Connect Store
+                  Connect store
                 </Button>
               ) : undefined
             }

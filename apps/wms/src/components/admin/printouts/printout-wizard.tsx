@@ -447,12 +447,11 @@ export function PrintoutWizardPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title={editId ? `Edit ${title}${d ? ` · ${d.name}` : ''}` : `Create ${title}`}
+        title={editId ? `Edit ${title}${d ? ` · ${d.name}` : ''}` : `New ${title}`}
         breadcrumbs={[
-          { label: 'Settings' },
-          { label: 'Printouts & Labels', href: '/settings/printouts' },
+          { label: 'Printouts & labels', href: '/settings/printouts' },
           { label: title, href: `/settings/printouts/${typeKey}` },
-          { label: editId ? 'Edit' : 'Create' },
+          { label: editId ? 'Edit' : 'New' },
         ]}
       />
       {editId && q.isError ? (

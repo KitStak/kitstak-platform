@@ -16,7 +16,7 @@ import { useFormat } from '@/lib/format';
 import { parseGridQuery, type QuickSearchMode } from '@/server/query/grid-query';
 import type { GridUrlState } from '@/lib/use-url-state';
 import { isGridKey } from '@/server/exports/grid-keys';
-import { exportColumnsOf, type ReportDef, type ReportField } from '@/lib/grid-defs/reports/types';
+import { exportColumnsOf, exportTitleOf, type ReportDef, type ReportField } from '@/lib/grid-defs/reports/types';
 import { buildReportColumns, chooserGutterColumn, type ReportRow } from './report-cells';
 import { ReportExportButton } from './report-export-button';
 import { ScheduleReportButton } from './report-schedules';
@@ -238,7 +238,7 @@ export function ReportGridPage({
           getRowId={(r) => String(r[def.rowKey])}
           selectable={false}
           exportColumns={exportColumns}
-          exportName={def.title}
+          exportName={exportTitleOf(def)}
           // Async Export As Excel needs the grid key in the export registry; until it is
           // registered the footer offers a client-side CSV of the page instead of a dead button.
           queryString={exportRegistered ? g.gridProps.queryString : undefined}

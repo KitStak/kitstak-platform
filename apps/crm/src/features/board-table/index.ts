@@ -26,4 +26,5 @@ export {
 export { filterItems, sortItems } from './lib/filter-sort';
 export { cellText, toCsv } from './lib/cell-text';
 export { countLabel, plural, pluralize } from './lib/terminology';
+export { EmptyBoard, type EmptyBoardProps } from './components/table-states';
 export { ColumnCenter, AddColumnButton, QUICK_COLUMN_TYPES } from './components/column-center';

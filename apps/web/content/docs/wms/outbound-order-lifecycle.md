@@ -15,7 +15,7 @@ Every outbound order in KitStak WMS is a shipment order. It starts **Open**, get
 
 ## The order lifecycle at a glance
 
-1. **Create.** An order arrives from a sales channel, an import or **Create shipment order**. It is **Open**. See [Create and edit a shipment order](/docs/wms/order-create-shipment-order).
+1. **Create.** An order arrives from a sales channel, an import or **New shipment order**. It is **Open**. See [Create and edit a shipment order](/docs/wms/order-create-shipment-order).
 2. **Screen.** Active workflows run on the new order. They can block it, set its carrier service, add tags and more. See [Build workflows and test them against an order](/docs/wms/workflow-rules).
 3. **Allocate and batch.** A wave rule or **Picking / job operations** allocates stock and puts the order into a picking job. Fully allocated orders become **Ready to Pick**. Orders without enough stock become **Shortage**. See [Create and run wave rules](/docs/wms/wave-rules) and [Create picking jobs from orders](/docs/wms/job-create-picking-jobs).
 4. **Pick.** Pickers execute the picking tasks. The order moves to **Picking Started**. See [Execute picking tasks and handle pick shorts](/docs/wms/pick-execute-picking-tasks).
@@ -57,15 +57,15 @@ The steps after picking follow the job type. A job type with **Create sorting ta
 
 ## Where to find orders
 
-- **Fulfillment > Shipment Orders** opens the **Order Backlog** tab with every order that has not shipped.
-- **Fulfillment > Shipped & Canceled Orders** lists closed orders. It opens filtered to the last 7 days of actual shipment date.
-- **Fulfillment > Return Orders** lists RMAs. See [Return orders and RMA statuses](/docs/wms/return-orders-overview).
+- **Fulfillment > Shipment orders** lists every order that has not shipped.
+- **Fulfillment > Shipped and canceled orders** lists closed orders. It opens filtered to the last 7 days of actual shipment date.
+- **Fulfillment > Return orders** lists RMAs. See [Return orders and RMA statuses](/docs/wms/return-orders-overview).
 
-On a phone, the backlog shows each order as a card. The header keeps a compact **New order** button and a **More order actions** menu with **Refresh** and the imports.
+On a phone, the list shows each order as a card. The header keeps the **New shipment order** button and a **More order actions** menu with **Refresh** and the imports.
 
 ## Related pages
 
 - [Hold, release, cancel and delete orders](/docs/wms/order-holds-and-cancellations)
 - [Shortages and backorders](/docs/wms/order-shortages-and-backorders)
-- [Manage jobs in Job Management](/docs/wms/job-management)
+- [Manage jobs in Job management](/docs/wms/job-management)
 - [Plan truck loads with shipment plans](/docs/wms/ship-shipment-plans)

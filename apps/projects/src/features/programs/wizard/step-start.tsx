@@ -110,7 +110,7 @@ export function StepStart({ state, set, data, onPickDeal, onPickTemplate, onPick
       <div role="radiogroup" aria-label="How to start" className="grid gap-3 sm:grid-cols-2">
         <StartCard mode="scratch" current={mode} onPick={pick} icon={<Sparkles aria-hidden />} title="Start from scratch" text="Set up variants, rates and a schedule yourself." />
         {data.crmOn ? (
-          <StartCard mode="deal" current={mode} onPick={pick} icon={<Handshake aria-hidden />} title="From a won CRM deal" text="Use the deal's customer, value and rates." disabled={data.wonDeals.length === 0} tip="No won deals yet" />
+          <StartCard mode="deal" current={mode} onPick={pick} icon={<Handshake aria-hidden />} title="From a won CRM deal" text="Use the deal's client, value and rates." disabled={data.wonDeals.length === 0} tip="No won deals yet" />
         ) : null}
         <StartCard mode="template" current={mode} onPick={pick} icon={<LayoutTemplate aria-hidden />} title="From a template" text="Start from a saved program template." />
         <StartCard mode="copy" current={mode} onPick={pick} icon={<Copy aria-hidden />} title="Copy a program" text="Copy variants, rates and schedules from another program." disabled={data.programs.length === 0} tip="No programs to copy yet" />

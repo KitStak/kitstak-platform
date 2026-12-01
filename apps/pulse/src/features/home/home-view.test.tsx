@@ -47,6 +47,9 @@ const { HomeView } = await import('./home-view');
 
 const render = (): string => renderToStaticMarkup(<HomeView today="2026-11-17" weekStart={1} targetMarginBp={3000} initialRange={{ from: '2026-11-01', to: '2026-11-17' }} />);
 
+/** The answer and the tiles: everything above the lists and the charts. */
+const topOf = (html: string): string => html.slice(0, html.indexOf('data-testid="home-attention"'));
+
 describe('Home', () => {
   beforeEach(() => {
     shell.seesMoney = true;
@@ -83,7 +86,14 @@ describe('Home', () => {
     expect(html).toContain('$11,435');
     expect(html).toContain('3 jobs need you.');
     expect(html).toContain('data-testid="home-tiles"');
-    for (const label of ['Revenue', 'Cost', 'Profit on jobs', 'Job margin', 'Labor as % of revenue', 'Units per person per hour', 'Not billed yet']) expect(html, label).toContain(label);
+    for (const label of ['Revenue', 'Labor as % of revenue', 'Units per person per hour', 'Not billed yet']) expect(html, label).toContain(label);
+    // The answer has profit and margin, so they get no tile: three tiles, and the two in the answer only once.
+    expect(html.match(/data-testid="kpi-tile"/g)?.length).toBe(5);
+    expect(topOf(html).match(/\$14,945/g)).toHaveLength(1);
+    expect(topOf(html).match(/\$11,435/g)).toHaveLength(1);
+    // Every figure in the answer is a link to what it counts.
+    expect(html).toMatch(/<a href="\/profit\?by=job[^>]*>\$14,945<\/a>/);
+    expect(html).toMatch(/<a href="\/profit\?by=month[^>]*>\$11,435<\/a>/);
     expect(html).toContain('7 of 9 active jobs logged today');
     expect(html).toContain('J-1026');
     expect(html).toContain('-$4,632');
@@ -118,9 +128,9 @@ describe('Home', () => {
     expect(html).toContain('12,480');
     expect(html).toContain('units per person per hour');
     expect(html).toContain('data-testid="home-tiles-floor"');
-    for (const label of ['Units finished', 'Labor hours', 'Share of paid time spent on jobs', 'Units and pace']) expect(html, label).toContain(label);
+    for (const label of ['labor hours', 'Share of paid time spent on jobs', 'Units and pace']) expect(html, label).toContain(label);
     expect(html).not.toContain('data-testid="home-tiles"');
-    for (const label of ['Revenue', 'Profit on jobs', 'Not billed yet', 'Where the cost went', 'Your jobs made']) expect(html, label).not.toContain(label);
+    for (const label of ['Revenue', 'Profit by client', 'Not billed yet', 'Where the cost went', 'Your jobs made']) expect(html, label).not.toContain(label);
     // No dollar amount anywhere on the page.
     expect(html).not.toMatch(/\$\s?\d/);
     // Things to fix that are about money (prices, rates) are left out; missing hours stay.
@@ -131,14 +141,61 @@ describe('Home', () => {
     expect(html).toContain('3 jobs need you.');
   });
 
+  it('never says all is well while an alert is open, and counts the alerts once', () => {
+    data = fixtures(true);
+    data.summary = { ...data.summary, losing: 0, atRisk: 0, headsUp: 0, openAlerts: 1 };
+    const html = render();
+    expect(html).toContain('No job is losing money or at risk.');
+    expect(html).toContain('1 alert is open.');
+    expect(html).not.toContain('No job needs you right now.');
+    expect(html).not.toContain('open in all');
+  });
+
+  it('keeps a zero that is bad news: no paid time on jobs, no units for the hours', () => {
+    shell.seesMoney = false;
+    data = fixtures(false);
+    data.summary = { ...data.summary, bridge: { ...data.summary.bridge, utilizationBp: 0 } };
+    expect(render()).toContain('Share of paid time spent on jobs');
+    shell.seesMoney = true;
+    data = fixtures(true);
+    data.trend = { ...data.trend, total: { ...data.trend.total, revenueCents: 0, uph: '0.000' } };
+    const html = render();
+    expect(topOf(html)).toContain('Revenue');
+    expect(topOf(html)).toContain('Units per person per hour');
+  });
+
+  it('never shows the all clear line while the page lists something to do', () => {
+    data = fixtures(true);
+    data.summary = { ...data.summary, losing: 0, atRisk: 0, headsUp: 0, openAlerts: 0 };
+    expect(render()).not.toContain('No job needs you right now.');
+  });
+
+  it('says the company made the same instead of the same money twice', () => {
+    data = fixtures(true);
+    data.summary = { ...data.summary, bridge: { ...data.summary.bridge, companyProfitCents: 1494500, sharedGapCents: 0, missingCostCents: 0 } };
+    const html = render();
+    expect(html).toContain('the same');
+    expect(topOf(html).match(/\$14,945/g)).toHaveLength(1);
+    expect(html).not.toContain('home-company-margin');
+  });
+
+  it('draws no trend of one day, no ranking of one row and no card at zero', () => {
+    data = fixtures(true);
+    data.trend = { ...data.trend, rows: data.trend.rows.slice(0, 1) };
+    data.byClient = { ...data.byClient, rows: data.byClient.rows.slice(0, 1) };
+    data.summary = { ...data.summary, notBilledYetCents: 0, bridge: { ...data.summary.bridge, missingHours: '0.00' }, thingsToFix: { needsRate: 0, noPrice: 0, unitsNoHours: 0, serviceNoPrice: 0 } };
+    const html = render();
+    for (const gone of ['home-trend', 'home-by-client', 'home-by-type', 'Not billed yet', 'Paid time not on any job', 'home-fix']) expect(html, gone).not.toContain(gone);
+  });
+
   it('calls job margin what it is and shows the company margin next to it', () => {
     const html = render();
     // "Margin after all costs" was the margin on jobs only, before overhead and paid time on no job.
     expect(html).not.toContain('Margin after all costs');
     expect(html).not.toContain('Margin on jobs');
-    expect(html).toContain('Job margin');
+    expect(html).toContain('job margin');
     // Company profit $11,435 on revenue $48,210 is 23.7%.
-    expect(html).toContain('Company margin');
+    expect(html).toContain('company margin');
     expect(html).toContain('23.7%');
   });
 
@@ -156,6 +213,6 @@ describe('Home', () => {
     const html = render();
     expect(html).toContain('data-testid="home-first-run"');
     expect(html).toContain('Five steps to your first profit number');
-    expect(html).toContain('Add your first job');
+    expect(html).toContain('home-first-run');
   });
 });

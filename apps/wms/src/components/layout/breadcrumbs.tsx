@@ -4,15 +4,18 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { breadcrumbsFor, type Crumb } from '@/config/route-registry';
+import { trailFor } from '@/config/breadcrumb-trail';
+import { breadcrumbsFor, resolveRoute, type Crumb } from '@/config/route-registry';
 import { cn } from '@/lib/utils';
 
 export type { Crumb };
 
 /**
- * `Home › …items`. "Home" and crumbs with `href` link; the rest are plain text.
- * Phones (below `md`): the full trail costs a line of the first viewport, so it collapses
- * to a back chevron + the nearest linkable ancestor ("‹ Shipment Orders", else "‹ Home").
+ * The trail to a record's parent list (docs/design/UI-NOISE.md rule 1). Nothing is drawn for a
+ * page the navigation or a tab strip links to: `trailFor` is empty there. "Home" is drawn only
+ * when a nested page has no other way back.
+ * Phones (below `md`): the trail collapses to a back chevron and the nearest linkable parent
+ * ("< Shipment orders").
  */
 export function Breadcrumbs({
   items,
@@ -21,33 +24,26 @@ export function Breadcrumbs({
   readonly items: readonly Crumb[];
   readonly className?: string;
 }) {
-  const parent = items
-    .slice(0, -1)
-    .reverse()
-    .find((c) => Boolean(c.href));
+  const pathname = usePathname();
+  const trail = trailFor(items, pathname);
+  const parents = items.length > 0 ? trail.slice(0, -1) : trail;
+  const parent = [...parents].reverse().find((c) => Boolean(c.href));
+  if (!parent?.href) return null;
   return (
     <nav aria-label="Breadcrumb" className={cn('text-xs text-fg-muted', className)}>
       <Link
-        href={parent?.href ?? '/dashboard'}
+        href={parent.href}
         className="flex w-fit items-center gap-0.5 rounded font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 md:hidden"
       >
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-        {parent?.label ?? 'Home'}
+        {parent.label}
       </Link>
       <ol className="hidden flex-wrap items-center gap-1 md:flex">
-        <li>
-          <Link
-            href="/dashboard"
-            className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30"
-          >
-            Home
-          </Link>
-        </li>
-        {items.map((item, index) => {
-          const last = index === items.length - 1;
+        {trail.map((item, index) => {
+          const last = items.length > 0 && index === trail.length - 1;
           return (
             <li key={`${item.label}-${index}`} className="flex items-center gap-1">
-              <ChevronRight className="h-3 w-3" aria-hidden />
+              {index > 0 ? <ChevronRight className="h-3 w-3" aria-hidden /> : null}
               {item.href && !last ? (
                 <Link
                   href={item.href}
@@ -71,20 +67,21 @@ export function Breadcrumbs({
   );
 }
 
-/** The route "Home" links to; its own breadcrumb would be self-referential. */
-const HOME_PATH = '/dashboard';
-
 /** Breadcrumbs derived from the nav config for the current route. */
 export function AutoBreadcrumbs({
   currentLabel,
+  fallbackLabel,
   className,
 }: {
   readonly currentLabel?: string;
+  /** Name of the page when the route registry does not know it (the page title). */
+  readonly fallbackLabel?: string;
   readonly className?: string;
 }) {
   const pathname = usePathname();
-  const items = React.useMemo(() => breadcrumbsFor(pathname, currentLabel), [pathname, currentLabel]);
-  // "Home › Dashboard" on the home route says nothing: suppress the trail there.
-  if (pathname === HOME_PATH) return null;
+  const items = React.useMemo(() => {
+    const label = currentLabel ?? (resolveRoute(pathname ?? '') ? undefined : fallbackLabel);
+    return breadcrumbsFor(pathname ?? '', label);
+  }, [pathname, currentLabel, fallbackLabel]);
   return <Breadcrumbs items={items} className={className} />;
 }

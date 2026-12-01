@@ -75,7 +75,7 @@ At the lowest level, open the entries behind a number to see each row: day, job,
 
 ## Job margin and company margin
 
-The top of the page shows **Job margin** and **Company margin** side by side. Select **How we got company profit** to see each step from profit on jobs to company profit. A button switches how company costs are shared for a part of a month: **Share company costs by work day** or **Share company costs by calendar day**. See [How Pulse does the math](/docs/pulse/how-pulse-does-the-math).
+**Job margin** is in the total row of the table, and the line under the table says what the company made and its company margin. Select **How we got company profit** to see each step from profit to company profit. A button switches how company costs are shared for a part of a month: **Share company costs by work day** or **Share company costs by calendar day**. See [How Pulse does the math](/docs/pulse/how-pulse-does-the-math).
 
 ## Save a view and export
 

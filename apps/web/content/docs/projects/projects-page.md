@@ -5,7 +5,7 @@ section: Projects and tasks
 order: 20
 ---
 
-The **Projects** page lists every project you can see. Its subtitle counts your active projects and says how many are off track, at risk or need a status check. From here you filter, sort, star, copy, archive and delete projects.
+The **Projects** page lists every project you can see. Its subtitle says how many are off track, at risk or need a status check. From here you filter, sort, star, copy, archive and delete projects.
 
 ## Before you start
 
@@ -23,7 +23,7 @@ The **Projects** page lists every project you can see. Its subtitle counts your 
 | **Status** | **Any status**, **Planning**, **In progress** or **On hold** (on the **Completed** tab: **Done**) |
 | **Health** | **Any health**, **On track**, **At risk**, **Off track** |
 | **Starred** | Shows only the projects you starred |
-| **Show** | **Active**, **Completed** or **Archived** |
+| **Show** | **Active**, **Completed** (when there are any) or **Archived** |
 
 Select **Clear filters** to remove them all.
 

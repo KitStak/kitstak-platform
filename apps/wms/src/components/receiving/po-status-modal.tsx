@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Change Purchase Order Status" (rail pencil). Logiwa parity: the four statuses as radio
+ * "Change purchase order status" (rail pencil). Logiwa parity: the four statuses as radio
  * pills with the current one marked and the ones the state machine forbids disabled (with
  * the reason). KitStaks adds a required reason, written to the change log.
  */
@@ -157,7 +157,7 @@ export function PoStatusModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
         <DialogHeader
-          title="Change Purchase Order Status"
+          title="Change purchase order status"
           description={`${po.code} is ${po.status}. Statuses the order can't move to are disabled.`}
         />
         <Form form={form} onSubmit={save}>

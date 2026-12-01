@@ -1,7 +1,7 @@
 'use client';
 /** Recipe gallery: search + category chips + sentence cards ("When status changes to …"). */
 import { useMemo, useState } from 'react';
-import { ArrowRight, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { Badge, Button, EmptyState, SearchInput, cn } from '@/components/ui';
 import type { ColumnDto } from '@/server/services/contracts/dto';
 import {
@@ -22,7 +22,6 @@ export interface RecipeGalleryProps {
   readonly columns: readonly ColumnDto[];
   readonly canEdit: boolean;
   readonly onUse: (recipe: Recipe) => void;
-  readonly onCustom: () => void;
 }
 
 type Filter = RecipeCategory | 'popular' | 'all';
@@ -34,7 +33,7 @@ const TYPE_NAMES: Readonly<Record<string, string>> = {
   number: 'number',
 };
 
-export function RecipeGallery({ term, columns, canEdit, onUse, onCustom }: RecipeGalleryProps) {
+export function RecipeGallery({ term, columns, canEdit, onUse }: RecipeGalleryProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('popular');
   const resolver = useMemo(() => genericResolver(term, columns), [term, columns]);
@@ -80,15 +79,6 @@ export function RecipeGallery({ term, columns, canEdit, onUse, onCustom }: Recip
           aria-label="Search recipes"
           containerClassName="w-full sm:w-80"
         />
-        <Button
-          variant="secondary"
-          leadingIcon={<Wand2 aria-hidden />}
-          onClick={onCustom}
-          disabled={!canEdit}
-          className="sm:ml-auto"
-        >
-          Build from scratch
-        </Button>
       </div>
       <div
         role="group"
@@ -129,16 +119,11 @@ export function RecipeGallery({ term, columns, canEdit, onUse, onCustom }: Recip
           illustration="search"
           size="sm"
           title="No recipes match"
-          description="Try another word, or build your own automation from scratch."
+          description="Try another word, or build your own with New automation."
           actions={
-            <>
-              <Button variant="secondary" onClick={() => setQuery('')}>
-                Clear search
-              </Button>
-              <Button onClick={onCustom} disabled={!canEdit}>
-                Build from scratch
-              </Button>
-            </>
+            <Button variant="secondary" onClick={() => setQuery('')}>
+              Clear search
+            </Button>
           }
         />
       ) : (

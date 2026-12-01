@@ -5,6 +5,7 @@ import { Button, ColorPicker, Input, Select, Switch, Textarea, ToggleGroup } fro
 import { ColumnTypeIcon } from '@/features/cells';
 import type { ColumnDto, GroupDto } from '@/server/services/contracts/dto';
 import { labelsOf, NAME_QUESTION_KEY, type FormCondition, type FormQuestion, type FormSettings } from '@/server/services/board-views-form-model';
+import { pluralOf } from '@/lib/plural';
 
 function Field({ label, children, hint }: { readonly label: string; readonly children: React.ReactNode; readonly hint?: string }) {
   return (
@@ -183,7 +184,7 @@ export function SettingsPanel({
       </section>
       <section className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold text-fg-muted ">Responses</h3>
-        <Field label={`New ${noun.toLowerCase()}s go to`}>
+        <Field label={`New ${pluralOf(noun.toLowerCase())} go to`}>
           <Select size="sm" aria-label="Target group" value={settings.groupId ?? 'first'} onValueChange={(value) => onChange({ groupId: value === 'first' ? null : value })} options={[{ value: 'first', label: 'Top group' }, ...groups.map((group) => ({ value: group.id, label: group.title }))]} />
         </Field>
         <p className="text-sm text-fg-secondary tabular-nums">

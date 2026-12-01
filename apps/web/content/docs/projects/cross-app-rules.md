@@ -16,7 +16,7 @@ Three workspace rules watch records in KitStak CRM and KitStak WMS and start wor
 
 | Rule | App | What it does |
 | --- | --- | --- |
-| **Deal won, start the work** | CRM | When a CRM deal moves to Won, start a project from a template, or a program with the deal's rates, linked to the deal and its customer |
+| **Deal won, start the work** | CRM | When a CRM deal moves to Won, start a project from a template, or a program with the deal's rates, linked to the deal and its client |
 | **Receipt discrepancy, urgent task** | WMS | When a WMS receipt comes in short, over or damaged, create an urgent task for the receiving lead |
 | **Count variance, open a task** | WMS | When a cycle count is off by more than the limit you set, open a task to investigate |
 
@@ -26,7 +26,7 @@ Three workspace rules watch records in KitStak CRM and KitStak WMS and start wor
 2. On **Deal won, start the work**, select **Use this recipe**.
 3. Check the **Name**.
 4. Under **When the deal is won**, pick **Start a project** or **Start a program**.
-5. For a project, pick the template under **Create the project from** and the **Project owner**. The new project is named after the deal and linked to it and its customer.
+5. For a project, pick the template under **Create the project from** and the **Project owner**. The new project is named after the deal and linked to it and its client.
 6. For a program, pick how to **Start the program from**: **The deal lines**, **A template** (pick a **Program template**) or **Another program** (pick the **Program to copy**). Then pick the **Program owner**. When the deal has prices, the deal prices win.
 7. Optional: tick **Also start projects for deals won in the last 7 days** (or programs) to catch up on recent wins.
 8. Select **Turn it on**.

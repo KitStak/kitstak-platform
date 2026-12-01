@@ -1,11 +1,11 @@
 ---
 title: Link CRM and WMS records
-description: Link tasks and projects to CRM deals, accounts, shared customers and WMS orders, work orders, receipts and cycle counts, with live status on every link.
+description: Link tasks and projects to CRM deals, accounts, shared clients and WMS orders, work orders, receipts and cycle counts, with live status on every link.
 section: Links to CRM and WMS
 order: 10
 ---
 
-A task or project can be linked to the record it is about: the CRM deal it is for, the customer, or the warehouse order that has to ship. Each link shows that record's status now, and opens it in its own app. The same links show up in KitStak CRM and KitStak WMS, so both teams see the same progress.
+A task or project can be linked to the record it is about: the CRM deal it is for, the client, or the warehouse order that has to ship. Each link shows that record's status now, and opens it in its own app. The same links show up in KitStak CRM and KitStak WMS, so both teams see the same progress.
 
 ## Before you start
 
@@ -19,7 +19,7 @@ A task or project can be linked to the record it is about: the CRM deal it is fo
 | --- | --- | --- |
 | **CRM deal** | CRM | Deal name |
 | **CRM account** | CRM | Account name |
-| **Customer** | Shared by every app | Name or code |
+| **Client** | Shared by every app | Name or code |
 | **WMS order** | WMS | Order number (`SO` codes) or customer |
 | **WMS work order** | WMS | Work order number (`WO` codes), for kitting and assembly jobs |
 | **WMS receipt** | WMS | PO number (`PO` codes) |
@@ -46,27 +46,29 @@ In quick add, type a WMS code in the task name, such as `SO10482` or `PO2240`, a
 2. Under **Linked records**, pick the kind of record under **What to link**.
 3. Search and pick the record.
 
-You can also link a customer and a CRM deal or account on the last step of the **New project** wizard. A project with no links says **Connect the customer, CRM deal or warehouse orders this project is for.**
+You can also link a client and a CRM deal or account on the last step of the **New project** wizard. A project with no links says **Connect the client, CRM deal or warehouse orders this project is for.**
 
 ## See linked records across a project
 
 | Place | What you see |
 | --- | --- |
-| Board | **Swimlanes** by **CRM customer** or **WMS status** when tasks are linked |
-| Table | The **Linked to** and **Customer** columns |
-| Overview | The customer strip and **Linked records** |
+| Board | **Swimlanes** by **Client or deal** or **WMS status** when tasks are linked |
+| Table | The **Linked to** and **Client** columns |
+| Overview | **Client 360** and **Linked records** |
 | Automations | Triggers for **a linked CRM deal changes stage** and **a linked WMS order ships** |
 
-## The customer strip
+## Client 360
 
-When a project is linked to a customer or CRM deal, the top of its **Overview** shows what the other apps know:
+When a project is linked to a client or CRM deal, the top of its **Overview** shows what the other apps know:
 
 - From CRM: the deal **Stage**, **Value**, **Close date**, **Owner**, **Next step**, **Contacts** and **Other deals**, with **Open in CRM**.
-- From the warehouse: **Open orders**, **Shipped, 7 days**, the **Latest receipt**, **SKUs received** and **Exceptions** such as shortages and holds, with **Open in WMS**.
+- From the warehouse: **Open orders**, **Open receipts**, **Shipped, 7 days**, the **Latest receipt**, **SKUs received** and **Exceptions** such as shortages and holds, with **Open in WMS**.
 
-Late receipts and inventory exceptions are listed as customer notes on the health chip. They never change the project's health.
+A field that is empty, or a count of 0, is not shown.
 
-With KitStak Pulse, a second strip shows revenue, cost, profit and margin so far for the jobs linked to the project.
+Late receipts and inventory exceptions are listed as client notes on the health chip. They never change the project's health.
+
+With KitStak Pulse, the **Profit** strip shows revenue, cost, profit and margin so far for the jobs linked to the project.
 
 ## See project work from CRM and WMS
 

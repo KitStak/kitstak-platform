@@ -48,7 +48,7 @@ const ROLES = [
   { id: 'manager', label: 'Managers' },
   { id: 'supervisor', label: 'Supervisors' },
 ] as const;
-const SEVERITY_LABEL: Readonly<Record<AlertSeverity, string>> = { info: 'Good to know', warning: 'Heads up', critical: 'Urgent' };
+const SEVERITY_LABEL: Readonly<Record<AlertSeverity, string>> = { info: 'Good to know', warning: 'Warning', critical: 'Urgent' };
 const SEVERITY_TONE: Readonly<Record<AlertSeverity, 'neutral' | 'warning' | 'danger'>> = { info: 'neutral', warning: 'warning', critical: 'danger' };
 
 interface Draft {
@@ -214,11 +214,14 @@ export function RulesView({ initialRules, canManage, options, facts = {} }: { re
                 {quietSentence(quiet)}
               </Badge>
             ) : null}
-            <span data-testid="rule-state">
-              <Badge tone={rule.enabled ? 'success' : 'neutral'}>
-                {rule.enabled ? 'On' : 'Off'}
-              </Badge>
-            </span>
+            {/* A manager has the switch: the words are for people who cannot change it. */}
+            {canManage ? null : (
+              <span data-testid="rule-state">
+                <Badge tone={rule.enabled ? 'success' : 'neutral'}>
+                  {rule.enabled ? 'On' : 'Off'}
+                </Badge>
+              </span>
+            )}
           </div>
         </div>
         {canManage && known ? (
@@ -235,18 +238,20 @@ export function RulesView({ initialRules, canManage, options, facts = {} }: { re
 
   return (
     <div className="flex flex-col gap-5" data-testid="rules">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {canManage ? (
+        // With no rule of your own, the empty state below has the button.
+        mine.length > 0 ? (
+          <div className="flex justify-end">
+            <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDraft(NEW_DRAFT)} data-testid="rule-add">
+              New rule
+            </Button>
+          </div>
+        ) : null
+      ) : (
         <p className="max-w-2xl text-sm text-fg-secondary" data-testid="rules-intro">
-          {canManage
-            ? 'A rule is one plain sentence. When it comes true, an alert lands in the inbox and the people you picked get a message.'
-            : 'These are the rules that watch the work. When one comes true, an alert lands in the inbox and the people it names get a message. You can read them here. A manager or an admin can change them.'}
+          You can read the rules here. A manager or an admin can change them.
         </p>
-        {canManage ? (
-          <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDraft(NEW_DRAFT)} data-testid="rule-add">
-            New rule
-          </Button>
-        ) : null}
-      </div>
+      )}
 
       {rulesQuery.isError ? <p role="alert" className="rounded-lg bg-danger-subtle px-3 py-2 text-sm text-danger-text">We could not refresh the rules. You are looking at the last list we loaded.</p> : null}
 
@@ -261,12 +266,12 @@ export function RulesView({ initialRules, canManage, options, facts = {} }: { re
             size="sm"
             icon={ListChecks}
             title="No rules of your own yet"
-            why="The rules that come with Pulse watch for the usual trouble. Add your own when you have a line that matters to you, like: tell me when a job's margin is heading under 15 percent."
+            why="A rule is one plain sentence. When it comes true, an alert lands in the inbox. The rules that come with Pulse watch for the usual trouble. Add your own when you have a line that matters to you, like: tell me when a job's margin is heading under 15 percent."
             points={['Pick the number and which jobs it covers', 'Pick who gets told, and when to stay quiet', 'See what it would have said in the last 30 days before you save']}
             actions={
               canManage ? (
-                <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDraft(NEW_DRAFT)} data-testid="rule-add-empty">
-                  Write your first rule
+                <Button leadingIcon={<Plus aria-hidden />} onClick={() => setDraft(NEW_DRAFT)} data-testid="rule-add">
+                  New rule
                 </Button>
               ) : (
                 <ButtonLink href={routes.alerts()} variant="secondary">
@@ -524,7 +529,7 @@ function RuleBuilder({
                 Cancel
               </Button>
               <Button type="submit" loading={saving} data-testid="rule-save">
-                {start.id ? 'Save the rule' : 'Add the rule'}
+                {start.id ? 'Save the rule' : 'Create rule'}
               </Button>
             </div>
           </footer>

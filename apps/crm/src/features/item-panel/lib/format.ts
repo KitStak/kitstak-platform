@@ -2,6 +2,7 @@
  * Pure formatting helpers for the item panel (relative time, day buckets, byte sizes, file kinds).
  * Everything takes an explicit `now` so tests and SSR are deterministic.
  */
+import { pluralOf } from '@/lib/plural';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -107,6 +108,6 @@ export function fileExtension(name: string): string {
   return (parts.pop() ?? '').slice(0, 4).toUpperCase();
 }
 
-export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+export function pluralize(count: number, singular: string, plural = pluralOf(singular)): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }

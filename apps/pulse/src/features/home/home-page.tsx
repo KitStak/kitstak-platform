@@ -58,12 +58,11 @@ export async function HomePage({ searchParams }: { readonly searchParams?: Promi
   return (
     <Page
       title={name ? `Hello, ${name}` : 'Home'}
-      subtitle={page.access.seesMoney ? `How ${page.context.org.name} is doing, and which jobs need you.` : `How the floor at ${page.context.org.name} is doing, and which jobs need you.`}
       width="full"
       actions={
         <>
           <HomePeriodPicker today={today} weekStart={weekStart} />
-          {/* Secondary: the top bar already holds the one primary action (Log work). */}
+          {/* Secondary: Home answers first, it does not ask for a new job. */}
           {page.can('job:manage') ? (
             <ButtonLink href={routes.newJob()} variant="secondary" icon={<PackagePlus aria-hidden />} testId="home-new-job">
               New job

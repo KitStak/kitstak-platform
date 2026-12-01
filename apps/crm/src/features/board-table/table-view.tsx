@@ -43,6 +43,8 @@ import { ColumnHeaderRow } from './components/column-header-row';
 import { DeleteGroupDialog, MoveToBoardDialog, type MoveTarget } from './components/board-dialogs';
 import { GroupHeaderRow } from './components/group-rows';
 import { EmptyBoard } from './components/table-states';
+import { pluralOf } from '@/lib/plural';
+import { hasColumnSummary } from '@/features/cells/lib/summary';
 
 const OVERSCAN = 10;
 const NARROW = 720;
@@ -60,6 +62,8 @@ export interface TableViewProps {
   readonly onOpenItem: (itemId: string, options?: OpenItemOptions) => void;
   readonly loadingMore: boolean;
   readonly readOnly?: boolean;
+  /** The page draws its own empty state: always show the grid, with its column header. */
+  readonly showWhenEmpty?: boolean;
 }
 
 export function TableView(props: TableViewProps) {
@@ -124,6 +128,7 @@ function TableViewInner({
   onOpenItem,
   loadingMore,
   readOnly,
+  showWhenEmpty = false,
 }: TableViewProps) {
   const storeApi = useTableStoreApi();
   const viewState = useBoardTableState(boardId, view);
@@ -160,6 +165,9 @@ function TableViewInner({
   const users = payload.users;
   const usersById = useMemo(() => new Map(users.map((user) => [user.id, user])), [users]);
 
+  const filtering = viewState.hasFilters;
+  const isEmpty = items.length === 0 && !loadingMore && !filtering;
+  const showGrid = !isEmpty || showWhenEmpty;
   const [viewportWidth, setViewportWidth] = useState(0);
   useEffect(() => {
     const node = scrollerRef.current;
@@ -169,7 +177,7 @@ function TableViewInner({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [showGrid]);
   const maxNameWidth =
     viewportWidth && viewportWidth < NARROW
       ? Math.round(viewportWidth * NARROW_STICKY_SHARE) - LAYOUT.gutter - LAYOUT.stripe - LAYOUT.check
@@ -199,7 +207,12 @@ function TableViewInner({
     [buckets],
   );
   const subitems = useSubitemMap(expanded);
-  const filtering = viewState.hasFilters;
+  const summaryColumns = layout.columns;
+  const hasFooter = useCallback(
+    (groupItems: readonly ItemDto[]) =>
+      summaryColumns.some((entry) => !entry.collapsed && hasColumnSummary(entry.column, groupItems, columns)),
+    [columns, summaryColumns],
+  );
 
   const model = useMemo(
     () =>
@@ -213,6 +226,8 @@ function TableViewInner({
         collapseAll: dragKind === 'group',
         hideEmptyGroups: filtering,
         canEdit,
+        hasFooter,
+        showFirstHeader: isEmpty,
         bottomPadding: selectedCount > 0 ? LAYOUT.bulkPadding : 0,
       }),
     [
@@ -223,6 +238,8 @@ function TableViewInner({
       expanded,
       filtering,
       groups,
+      hasFooter,
+      isEmpty,
       selectedCount,
       state.density,
       subitems,
@@ -458,7 +475,7 @@ function TableViewInner({
     const root = rootRef.current;
     if (node && root)
       root.dataset.moreRight = node.scrollLeft + node.clientWidth < node.scrollWidth - 1 ? 'true' : 'false';
-  }, [layout.totalWidth]);
+  }, [layout.totalWidth, showGrid]);
 
   const totalItems = items.length;
   const width = Math.max(layout.totalWidth, subLayout.totalWidth);
@@ -476,7 +493,7 @@ function TableViewInner({
           {dragColumnKey ? (
             <style>{`[data-column-cell="${CSS.escape(dragColumnKey)}"]{opacity:.45}`}</style>
           ) : null}
-          {totalItems === 0 && !loadingMore && !filtering ? (
+          {!showGrid ? (
             <EmptyBoard
               noun={terminology}
               canEdit={canEdit}
@@ -495,7 +512,7 @@ function TableViewInner({
               <FilterX aria-hidden className="size-10 text-icon" />
               <div>
                 <p className="text-lg font-semibold text-fg">
-                  No {terminology.toLowerCase()}s match this view
+                  No {pluralOf(terminology.toLowerCase())} match this view
                 </p>
                 <p className="text-base text-fg-secondary">
                   Try a different search, or clear the filters to see every {terminology.toLowerCase()}.
@@ -506,133 +523,135 @@ function TableViewInner({
               </Button>
             </div>
           ) : null}
-          <DndContext
-            sensors={dnd.sensors}
-            collisionDetection={pointerWithin}
-            onDragStart={dnd.onDragStart}
-            onDragMove={dnd.onDragMove}
-            onDragEnd={dnd.onDragEnd}
-            onDragCancel={dnd.onDragCancel}
-          >
-            <div
-              ref={scrollerRef}
-              role="grid"
-              aria-label={`${board.name} table`}
-              aria-rowcount={model.rows.length}
-              aria-colcount={layout.columns.length + 2}
-              aria-multiselectable="true"
-              data-testid="board-table"
-              tabIndex={0}
-              className="bt-scroller focus-visible:shadow-[inset_0_0_0_2px_var(--focus-ring)]"
-              onScroll={onScroll}
-              onKeyDown={keyboard.onKeyDown}
-              onKeyDownCapture={keyboard.onKeyDownCapture}
-              onPaste={keyboard.onPaste}
-              onFocus={(event) => {
-                const here = keyboard.locate(event.target as HTMLElement);
-                if (here) {
-                  pinned.current = new Set([here.rowKey]);
-                  const current = storeApi.getState().focus;
-                  if (current?.rowKey !== here.rowKey || current.col !== here.col)
-                    storeApi.getState().setFocus({ rowKey: here.rowKey, col: here.col });
-                  return;
-                }
-                const rowKey = (event.target as HTMLElement).closest<HTMLElement>('[data-row-key]')?.dataset
-                  .rowKey;
-                if (rowKey) pinned.current = new Set([rowKey]);
-                const skip = event.currentTarget.dataset.skipAutofocus === 'true';
-                delete event.currentTarget.dataset.skipAutofocus;
-                if (
-                  !skip &&
-                  event.target === event.currentTarget &&
-                  event.currentTarget.matches(':focus-visible')
-                ) {
-                  const first =
-                    focus ??
-                    (model.rows.find((row) => row.kind === 'item')
-                      ? { rowKey: model.rows.find((row) => row.kind === 'item')?.key ?? '', col: 1 }
-                      : null);
-                  if (first) keyboard.focusCell(first.rowKey, first.col);
-                }
-              }}
+          {showGrid ? (
+            <DndContext
+              sensors={dnd.sensors}
+              collisionDetection={pointerWithin}
+              onDragStart={dnd.onDragStart}
+              onDragMove={dnd.onDragMove}
+              onDragEnd={dnd.onDragEnd}
+              onDragCancel={dnd.onDragCancel}
             >
-              <div style={{ height: virtualizer.getTotalSize(), width, position: 'relative' }}>
-                {sticky && stickyGroup ? (
-                  <div className="bt-sticky-overlay" style={{ width }} data-testid="sticky-group-header">
-                    <div
-                      className="bt-overlay-inner"
-                      style={{ transform: `translateY(${sticky.push}px)`, width }}
-                    >
-                      <GroupHeaderRow
-                        overlay
-                        group={stickyGroup}
-                        items={buckets.get(stickyGroup.id) ?? []}
-                        index={0}
-                        start={0}
-                        height={LAYOUT.groupHeader}
-                        width={width}
-                      />
-                      <ColumnHeaderRow
-                        sticky
-                        groupId={stickyGroup.id}
-                        groupColor={stickyGroup.color}
-                        scope="item"
-                        itemIds={visibleIdsByGroup.get(stickyGroup.id) ?? []}
-                        index={0}
-                        start={0}
-                        height={LAYOUT.columnHeader}
-                        width={layout.totalWidth}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-                {virtualItems.map((virtual) => {
-                  const row = model.rows[virtual.index];
-                  if (!row) return null;
-                  return (
-                    <RowRenderer
-                      key={row.key}
-                      row={row}
-                      index={virtual.index}
-                      start={virtual.start}
-                      width={width}
-                      buckets={buckets}
-                      subitems={subitems}
-                      dragDisabled={!canEdit}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            {typeof document !== 'undefined'
-              ? createPortal(
-                  <DragOverlay dropAnimation={null} zIndex={1500}>
-                    {dnd.ghost ? (
-                      <div className="bt-ghost" data-testid="drag-ghost">
-                        <span
-                          className="h-full w-1.5 shrink-0"
-                          style={{ background: groupColorVar(dnd.ghost.color) }}
+              <div
+                ref={scrollerRef}
+                role="grid"
+                aria-label={`${board.name} table`}
+                aria-rowcount={model.rows.length}
+                aria-colcount={layout.columns.length + 2}
+                aria-multiselectable="true"
+                data-testid="board-table"
+                tabIndex={0}
+                className="bt-scroller focus-visible:shadow-[inset_0_0_0_2px_var(--focus-ring)]"
+                onScroll={onScroll}
+                onKeyDown={keyboard.onKeyDown}
+                onKeyDownCapture={keyboard.onKeyDownCapture}
+                onPaste={keyboard.onPaste}
+                onFocus={(event) => {
+                  const here = keyboard.locate(event.target as HTMLElement);
+                  if (here) {
+                    pinned.current = new Set([here.rowKey]);
+                    const current = storeApi.getState().focus;
+                    if (current?.rowKey !== here.rowKey || current.col !== here.col)
+                      storeApi.getState().setFocus({ rowKey: here.rowKey, col: here.col });
+                    return;
+                  }
+                  const rowKey = (event.target as HTMLElement).closest<HTMLElement>('[data-row-key]')?.dataset
+                    .rowKey;
+                  if (rowKey) pinned.current = new Set([rowKey]);
+                  const skip = event.currentTarget.dataset.skipAutofocus === 'true';
+                  delete event.currentTarget.dataset.skipAutofocus;
+                  if (
+                    !skip &&
+                    event.target === event.currentTarget &&
+                    event.currentTarget.matches(':focus-visible')
+                  ) {
+                    const first =
+                      focus ??
+                      (model.rows.find((row) => row.kind === 'item')
+                        ? { rowKey: model.rows.find((row) => row.kind === 'item')?.key ?? '', col: 1 }
+                        : null);
+                    if (first) keyboard.focusCell(first.rowKey, first.col);
+                  }
+                }}
+              >
+                <div style={{ height: virtualizer.getTotalSize(), width, position: 'relative' }}>
+                  {sticky && stickyGroup ? (
+                    <div className="bt-sticky-overlay" style={{ width }} data-testid="sticky-group-header">
+                      <div
+                        className="bt-overlay-inner"
+                        style={{ transform: `translateY(${sticky.push}px)`, width }}
+                      >
+                        <GroupHeaderRow
+                          overlay
+                          group={stickyGroup}
+                          items={buckets.get(stickyGroup.id) ?? []}
+                          index={0}
+                          start={0}
+                          height={LAYOUT.groupHeader}
+                          width={width}
                         />
-                        <span className="min-w-0 flex-1 truncate">{dnd.ghost.label}</span>
-                        {dnd.ghost.count > 1 ? (
-                          <span className="rounded-full bg-primary px-2 text-xs font-semibold text-primary-fg tabular-nums">
-                            {dnd.ghost.count}
-                          </span>
-                        ) : null}
+                        <ColumnHeaderRow
+                          sticky
+                          groupId={stickyGroup.id}
+                          groupColor={stickyGroup.color}
+                          scope="item"
+                          itemIds={visibleIdsByGroup.get(stickyGroup.id) ?? []}
+                          index={0}
+                          start={0}
+                          height={LAYOUT.columnHeader}
+                          width={layout.totalWidth}
+                        />
                       </div>
-                    ) : null}
-                  </DragOverlay>,
-                  document.body,
-                )
-              : null}
-          </DndContext>
+                    </div>
+                  ) : null}
+                  {virtualItems.map((virtual) => {
+                    const row = model.rows[virtual.index];
+                    if (!row) return null;
+                    return (
+                      <RowRenderer
+                        key={row.key}
+                        row={row}
+                        index={virtual.index}
+                        start={virtual.start}
+                        width={width}
+                        buckets={buckets}
+                        subitems={subitems}
+                        dragDisabled={!canEdit}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+              {typeof document !== 'undefined'
+                ? createPortal(
+                    <DragOverlay dropAnimation={null} zIndex={1500}>
+                      {dnd.ghost ? (
+                        <div className="bt-ghost" data-testid="drag-ghost">
+                          <span
+                            className="h-full w-1.5 shrink-0"
+                            style={{ background: groupColorVar(dnd.ghost.color) }}
+                          />
+                          <span className="min-w-0 flex-1 truncate">{dnd.ghost.label}</span>
+                          {dnd.ghost.count > 1 ? (
+                            <span className="rounded-full bg-primary px-2 text-xs font-semibold text-primary-fg tabular-nums">
+                              {dnd.ghost.count}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </DragOverlay>,
+                    document.body,
+                  )
+                : null}
+            </DndContext>
+          ) : null}
           <span className="bt-fade-right" aria-hidden />
           {loadingMore ? (
             <span
               role="status"
               className="pointer-events-none absolute right-4 bottom-3 z-10 rounded-full border border-border-subtle bg-raised px-3 py-1 text-xs text-fg-secondary shadow-sm"
             >
-              Loading more {terminology.toLowerCase()}s… {countLabel(totalItems, terminology.toLowerCase())}{' '}
+              Loading more {pluralOf(terminology.toLowerCase())}… {countLabel(totalItems, terminology.toLowerCase())}{' '}
               so far
             </span>
           ) : null}

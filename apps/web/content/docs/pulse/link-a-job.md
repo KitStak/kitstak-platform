@@ -19,7 +19,7 @@ On the new job page, the **Start faster** panel can start a job from **A won dea
 
 ## Link an existing job
 
-1. Go to **More > Settings** and open the **Connected apps** tab.
+1. Go to **More > Settings** and open **Connected apps**.
 2. Under **Linked records**, select **Link a job**.
 3. Pick the job.
 4. Pick the **Kind of record**: **CRM deal**, **Work order** or **Project**.

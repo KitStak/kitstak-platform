@@ -7,12 +7,11 @@
  */
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Edit3, Eye, History, Play, Plus, Trash2, Workflow } from 'lucide-react';
+import { Edit3, Eye, History, Play, Plus, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LinkCell } from '@/components/grid/cells';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Spinner } from '@/components/ui/spinner';
 import { StatusPill } from '@/components/ui/status-pill';
 import { showToast, toast } from '@/components/ui/toast';
@@ -20,6 +19,7 @@ import { DisabledReason } from '@/components/ui/tooltip';
 import { RecordChangeLogDrawer } from '@/components/jobs/record-change-log-drawer';
 import { apiFetch, apiRequest } from '@/lib/api-client';
 import { usePermissionSet } from '@/components/jobs/use-permissions';
+import { WAVE_RULES_EXPORT_TITLE } from '@/lib/grid-defs/jobs/export-titles';
 import { WAVE_RULE_COLUMNS, exportColumns } from '@/lib/grid-defs/jobs/columns';
 import { WAVE_RULES_GRID } from '@/lib/grid-defs/jobs/reports';
 import { formatInZone, formatWaveCountdown } from '@/lib/grid-defs/jobs/schedule';
@@ -297,19 +297,20 @@ export function WaveRulesPage() {
     [canEdit, refreshGrid],
   );
 
+  const newButton = canCreate ? (
+    <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New wave rule
+    </Button>
+  ) : null;
+
   return (
     <NowProvider>
       <ListShell<GridRow>
-        title="Job wave rules"
+        title="Wave rules"
+        exportTitle={WAVE_RULES_EXPORT_TITLE}
         tabs="jobs"
-        actions={
-          canCreate ? (
-            <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              Create a new wave rule
-            </Button>
-          ) : null
-        }
+        primary={newButton}
         gridKey={WAVE_RULES_GRID.gridKey}
         path="/api/wave-rules"
         fields={WAVE_RULES_GRID.fields}
@@ -345,22 +346,7 @@ export function WaveRulesPage() {
         ]}
         emptyTitle="No wave rules yet"
         emptyDescription="A wave rule selects open orders and turns them into jobs."
-        emptyAction={
-          canCreate ? (
-            <EmptyState
-              compact
-              title=""
-              cards={[
-                {
-                  title: 'Create a new wave rule',
-                  description: 'Picking, cycle count, replenishment or order merge.',
-                  icon: Workflow,
-                  onClick: () => setDrawer({ open: true, editId: null }),
-                },
-              ]}
-            />
-          ) : undefined
-        }
+        emptyAction={newButton}
       />
       <WaveRuleDrawer
         open={drawer.open}

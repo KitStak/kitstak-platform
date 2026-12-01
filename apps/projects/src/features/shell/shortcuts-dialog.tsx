@@ -88,6 +88,9 @@ export const SHORTCUT_GROUPS: readonly { title: string; items: readonly { keys: 
   {
     title: 'Inbox',
     items: [
+      { keys: ['J'], label: 'Next notification' },
+      { keys: ['K'], label: 'Previous notification' },
+      { keys: ['Enter'], label: 'Open notification' },
       { keys: ['E'], label: 'Archive' },
       { keys: ['U'], label: 'Mark read or unread' },
       { keys: ['X'], label: 'Select' },
@@ -95,10 +98,21 @@ export const SHORTCUT_GROUPS: readonly { title: string; items: readonly { keys: 
     ],
   },
   {
+    title: 'Triage',
+    items: [
+      { keys: ['J'], label: 'Next request' },
+      { keys: ['K'], label: 'Previous request' },
+      { keys: ['A'], label: 'Accept' },
+      { keys: ['M'], label: 'Merge' },
+      { keys: ['S'], label: 'Snooze' },
+      { keys: ['D'], label: 'Decline' },
+    ],
+  },
+  {
     title: 'New task box',
     items: [
-      { keys: ['Enter'], label: 'Add the task' },
-      { keys: ['mod', 'Shift', 'Enter'], label: 'Add it and open it' },
+      { keys: ['Enter'], label: 'Create the task' },
+      { keys: ['mod', 'Shift', 'Enter'], label: 'Create it and open it' },
       { keys: ['tomorrow'], label: 'Due date (also “next fri”, “dec 5”)' },
       { keys: ['!high'], label: 'Priority (!urgent … !low)' },
       { keys: ['@name'], label: 'Assign someone' },

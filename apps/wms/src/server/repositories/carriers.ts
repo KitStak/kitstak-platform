@@ -113,7 +113,9 @@ const providerName = (p: string) =>
       ? 'Stamps.com'
       : p === 'shipstation'
         ? 'ShipStation'
-        : p.toUpperCase();
+        : p === 'fedex'
+          ? 'FedEx'
+          : p.toUpperCase();
 
 /** "Main UPS - UPS"; just the setup name when it already is the carrier name ("KitStak Sandbox", not "KitStak Sandbox - KitStak Sandbox"). */
 export function connectionLabelOf(setupName: string, provider: string): string {

@@ -48,6 +48,7 @@ import { useShell, usePlanReadOnly } from '@/features/shell/shell-context';
 import { useShellStore } from '@/features/shell/store';
 import { SmartTitleInput, UnderstoodChips, type SmartTitleInputHandle } from './smart-title-input';
 import { BuildQuickAddForm } from './build-quick-add';
+import { defaultAssignee } from './default-assignee';
 import { looksLikeBuild } from '@/lib/nl-parse-build';
 
 const LAST_PROJECT_KEY = 'kitstak-projects:last-quick-add-project';
@@ -148,7 +149,7 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
   const [createLabels, setCreateLabels] = useState<readonly string[]>([]);
   const [projectChoice, setProjectId] = useState<string | null>(() => defaults.projectId ?? null);
   const [statusChoice, setStatusId] = useState<string | undefined>(defaults.statusId);
-  const [assigneeChoice, setAssigneeId] = useState<string | null>(defaults.assigneeId === undefined ? null : defaults.assigneeId);
+  const [assigneeChoice, setAssigneeId] = useState<string | null>(() => defaultAssignee(defaults.assigneeId, pathname, user.id));
   const [dueChoice, setDueDate] = useState<string | null>(defaults.dueDate ?? null);
   const [priorityChoice, setPriority] = useState<Priority>('none');
   const [labelChoice, setLabelIds] = useState<readonly string[]>([]);
@@ -520,15 +521,15 @@ function QuickAddForm({ initialText, onBuildMode }: { readonly initialText?: str
         <Checkbox label="Add another" checked={another} onCheckedChange={(value) => setAnother(value === true)} />
         <div className="flex items-center gap-2">
           <span className={cn('hidden items-center gap-1 text-xs text-fg-muted lg:flex')}>
-            <Kbd>Enter</Kbd> add · <Kbd>{mod}</Kbd>
+            <Kbd>Enter</Kbd> create · <Kbd>{mod}</Kbd>
             <Kbd>⇧</Kbd>
-            <Kbd>Enter</Kbd> add and open
+            <Kbd>Enter</Kbd> create and open
           </span>
           <Button variant="secondary" onClick={() => void submit(true)} disabled={saving} data-testid="quick-add-open">
-            Add and open
+            Create and open
           </Button>
           <Button onClick={() => void submit()} loading={saving} data-testid="quick-add-submit">
-            Add task
+            Create task
           </Button>
         </div>
       </DialogFooter>

@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { IntegrationCatalogPage } from '@/components/integrations/catalog/integration-catalog-page';
 
-export const metadata: Metadata = { title: 'Carrier Integrations' };
+export const metadata: Metadata = { title: 'Carrier integrations' };
 
 export default function Page() {
   return (

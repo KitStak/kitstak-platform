@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskSummary } from '@/lib/types';
-import { compareTasks, dueDateForDrop, focusQueue, groupBuildsByRun, groupByProject, groupByWhen, matchesText, matchesWhen, whenGroup } from './my-work-model';
+import { compareTasks, dueDateForDrop, focusQueue, groupBuildsByRun, groupByProject, groupByWhen, matchesText, matchesWhen, showsBuildsToggle, showsFilters, whenGroup } from './my-work-model';
 
 const TODAY = '2026-11-11';
 
@@ -155,5 +155,31 @@ describe('matchesWhen', () => {
   it('keeps a task finished during this visit in the group it was in', () => {
     const finished = task('e', { statusCategory: 'done', dueDate: TODAY });
     expect(matchesWhen(finished, 'today', TODAY, new Set(['e']))).toBe(true);
+  });
+});
+
+describe('showsFilters', () => {
+  it('waits until the list is longer than a glance', () => {
+    expect(showsFilters(2, false)).toBe(false);
+    expect(showsFilters(6, false)).toBe(true);
+  });
+
+  it('stays while a filter is in use, so it can be turned off', () => {
+    expect(showsFilters(0, true)).toBe(true);
+  });
+});
+
+describe('showsBuildsToggle', () => {
+  it('shows with builds of any program, even a paused one', () => {
+    expect(showsBuildsToggle([{ kind: 'build' }], false, true)).toBe(true);
+    expect(showsBuildsToggle([], true, true)).toBe(true);
+  });
+
+  it('stays while builds are turned off', () => {
+    expect(showsBuildsToggle([], false, false)).toBe(true);
+  });
+
+  it('hides when there is nothing to show or hide', () => {
+    expect(showsBuildsToggle([{ kind: 'task' }], false, true)).toBe(false);
   });
 });

@@ -26,9 +26,11 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import { Download, RefreshCw } from 'lucide-react';
+import { emptyCopy, isBareList } from '@/lib/list-state';
 import { cn } from '@/lib/utils';
 import type { SortSpec } from '@/server/query/grid-query';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ColumnChooser, type ChooserColumn } from './column-chooser';
 import { DataGridBody } from './data-grid-body';
@@ -69,9 +71,17 @@ export interface DataGridProps<T> {
   readonly loading?: boolean;
   readonly error?: string | null;
   readonly onRetry?: () => void;
+  /** Words for "nothing exists yet" ("No return orders yet"). The filtered case is derived from them. */
   readonly emptyTitle?: string;
   readonly emptyDescription?: string;
+  /** The one action of the empty list. Pass the page's primary here and to `PageHeader` `primary`. */
   readonly emptyAction?: React.ReactNode;
+  /** A search or a filter narrows the list (useGrid sets it): an empty list is then "no match". */
+  readonly filtered?: boolean;
+  /** "Clear filters" in the filtered empty state (useGrid sets it). */
+  readonly onClearFilters?: () => void;
+  /** Own words for the filtered empty list, when the derived ones do not fit. */
+  readonly filteredEmpty?: { readonly title: string; readonly description?: string };
   readonly getRowId: (row: T) => string;
   readonly selection?: RowSelectionState;
   readonly onSelectionChange?: (next: RowSelectionState) => void;
@@ -146,7 +156,7 @@ function useHighlightRow(
 }
 
 /** Publishes the scroll box width as `--grid-visible-width` (expanded rows pin their panel to it). */
-function useVisibleWidthVar(scrollRef: React.RefObject<HTMLDivElement | null>) {
+function useVisibleWidthVar(scrollRef: React.RefObject<HTMLDivElement | null>, hasTable: boolean) {
   React.useEffect(() => {
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -155,7 +165,7 @@ function useVisibleWidthVar(scrollRef: React.RefObject<HTMLDivElement | null>) {
     const ro = new ResizeObserver(apply);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [scrollRef]);
+  }, [scrollRef, hasTable]);
 }
 
 function prefColumnsOf<T>(columns: readonly ColumnDef<T, unknown>[]): readonly PrefColumn[] {
@@ -341,8 +351,34 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   }));
 
   useHighlightRow(scrollRef, props.highlightRowId ?? null, data.length);
-  useVisibleWidthVar(scrollRef);
   const refreshing = Boolean(props.refreshing) && !loading;
+  const filtered = props.filtered ?? false;
+  const bare = isBareList({
+    total,
+    filtered,
+    loading: loading || data.length > 0,
+    error: Boolean(error),
+    stale: refreshing,
+  });
+  useVisibleWidthVar(scrollRef, !bare);
+  const empty =
+    filtered && props.filteredEmpty
+      ? props.filteredEmpty
+      : emptyCopy(filtered, {
+          title: props.emptyTitle ?? 'Nothing here yet',
+          description: props.emptyDescription,
+        });
+  const emptyAction = filtered ? (
+    props.onClearFilters ? (
+      <Button variant="secondary" size="sm" onClick={props.onClearFilters}>
+        Clear filters
+      </Button>
+    ) : null
+  ) : (
+    props.emptyAction
+  );
+  // Filters were just cleared: the old (empty) rows are not the answer yet.
+  const bodyLoading = loading || (refreshing && data.length === 0 && !filtered);
   const exportMode = props.exportMode ?? 'auto';
   const excelKey = props.exportGridKey ?? gridKey;
   const excelQuery = props.exportQuery ?? props.queryString;
@@ -356,6 +392,25 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         prefs.update({ pageSize: size });
       }
     : undefined;
+
+  if (bare)
+    return (
+      <div className={cn('flex min-h-0 flex-1 flex-col', props.className)}>
+        {!props.hideToolbar && (toolbarLeft || onRefresh) ? (
+          <div className="flex items-center justify-between gap-3 px-6 py-3">
+            <div className="flex flex-wrap items-center gap-2">{toolbarLeft}</div>
+            {onRefresh ? (
+              <Button variant="ghost" size="icon" aria-label="Refresh" title="Refresh" onClick={onRefresh}>
+                <RefreshCw className="h-4 w-4" aria-hidden />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="mx-6 mt-3 rounded-lg border border-border bg-surface">
+          <EmptyState list title={empty.title} description={empty.description} action={emptyAction} />
+        </div>
+      </div>
+    );
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col', props.className)}>
@@ -435,13 +490,12 @@ export function DataGrid<T>(props: DataGridProps<T>) {
                   renderCard={props.renderMobileCard}
                   onRowClick={onRowClick}
                   pendingRowId={props.pendingRowId}
-                  loading={loading}
+                  loading={bodyLoading}
                   error={error}
                   onRetry={onRetry}
-                  emptyTitle={props.emptyTitle ?? 'Nothing here yet'}
-                  emptyDescription={
-                    props.emptyDescription ?? 'Adjust your filters or create a new record to get started.'
-                  }
+                  emptyTitle={empty.title}
+                  emptyDescription={empty.description}
+                  emptyAction={emptyAction}
                   className={cn('transition-opacity', refreshing && 'opacity-60')}
                 />
               </div>
@@ -474,14 +528,12 @@ export function DataGrid<T>(props: DataGridProps<T>) {
                 <DataGridBody
                   table={table}
                   density={density}
-                  loading={loading}
+                  loading={bodyLoading}
                   error={error}
                   onRetry={onRetry}
-                  emptyTitle={props.emptyTitle ?? 'Nothing here yet'}
-                  emptyDescription={
-                    props.emptyDescription ?? 'Adjust your filters or create a new record to get started.'
-                  }
-                  emptyAction={props.emptyAction}
+                  emptyTitle={empty.title}
+                  emptyDescription={empty.description}
+                  emptyAction={emptyAction}
                   onRowClick={onRowClick}
                   renderExpanded={renderExpanded}
                   stickyRightOffset={stickyRightOffset}
@@ -494,41 +546,43 @@ export function DataGrid<T>(props: DataGridProps<T>) {
             </div>
           </div>
         </HeaderDndContext>
-        <GridFooter
-          loading={(loading || Boolean(error)) && data.length === 0}
-          showSelected={selectable}
-          // Below `md` the card list replaces the table, so Large/Small means nothing there.
-          hideDensityOnPhones={Boolean(props.renderMobileCard)}
-          total={total}
-          page={page}
-          pageSize={pageSize}
-          selectedCount={selectedCount}
-          density={density}
-          onDensityChange={setDensity}
-          onPageChange={onPageChange}
-          onPageSizeChange={changePageSize}
-          trailing={
-            exportMode === 'none' ? null : exportMode === 'auto' && excelKey && excelQuery !== undefined ? (
-              <ExportButton
-                gridKey={excelKey}
-                queryString={excelQuery}
-                columns={props.exportColumns}
-                total={total}
-                disabledReason={loading && data.length === 0 ? 'Wait for the rows to load' : null}
-              />
-            ) : (
-              <Button
-                variant="success-outline"
-                size="sm"
-                disabled={data.length === 0}
-                onClick={() => exportCsv(data, columns, props.exportName ?? 'export')}
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden />
-                Export CSV
-              </Button>
-            )
-          }
-        />
+        {total === 0 && data.length === 0 && !bodyLoading && !error ? null : (
+          <GridFooter
+            loading={(loading || Boolean(error)) && data.length === 0}
+            showSelected={selectable}
+            // Below `md` the card list replaces the table, so Large/Small means nothing there.
+            hideDensityOnPhones={Boolean(props.renderMobileCard)}
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            selectedCount={selectedCount}
+            density={density}
+            onDensityChange={setDensity}
+            onPageChange={onPageChange}
+            onPageSizeChange={changePageSize}
+            trailing={
+              exportMode === 'none' ? null : exportMode === 'auto' && excelKey && excelQuery !== undefined ? (
+                <ExportButton
+                  gridKey={excelKey}
+                  queryString={excelQuery}
+                  columns={props.exportColumns}
+                  total={total}
+                  disabledReason={loading && data.length === 0 ? 'Wait for the rows to load' : null}
+                />
+              ) : (
+                <Button
+                  variant="success-outline"
+                  size="sm"
+                  disabled={data.length === 0}
+                  onClick={() => exportCsv(data, columns, props.exportName ?? 'export')}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden />
+                  Export CSV
+                </Button>
+              )
+            }
+          />
+        )}
       </div>
     </div>
   );

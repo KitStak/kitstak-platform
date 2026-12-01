@@ -13,6 +13,7 @@ import {
   patchMyWorkItem,
   toIsoDay,
 } from './my-work-model';
+import { allDoneText } from './my-work-model';
 
 // Thursday, Nov 5 2026 (local)
 const now = new Date(2026, 10, 5, 10, 0);
@@ -237,5 +238,12 @@ describe('finished past-dates section', () => {
     };
     const view = buildMyWorkView(data, { boardId: null, search: '', showDone: true }, now);
     expect(view.sections[0]).toMatchObject({ id: 'overdue', title: 'Past dates', tone: 'danger' });
+  });
+});
+
+describe('allDoneText', () => {
+  it('reads right for one item and for many', () => {
+    expect(allDoneText(1)).toBe('Your 1 assigned item is done.');
+    expect(allDoneText(4)).toBe('All 4 of your assigned items are done.');
   });
 });

@@ -14,8 +14,8 @@ The purchase order wizard has five steps: **PO details**, **Products**, **Vendor
 
 ## Create a purchase order
 
-1. Go to **Inventory > Purchase Orders**.
-2. Select **Create purchase order**.
+1. Go to **Inventory > Purchase orders**.
+2. Select **New purchase order**.
 3. Fill in each step and select **Next**. **Next** stays disabled until the step is valid, and says why.
 4. On **Confirm**, review the order and select **Confirm purchase order**.
 
@@ -46,7 +46,7 @@ PO types in short: **Purchase Order** is standard inbound, put away after receiv
 4. Under **Receiving details**, add expected attributes if you know them: **Receiving location**, **Expiry date**, **Production date**, **Lot batch number**, **LP type**, **LP number** and **Line note**. Lot, expiry and production date apply to tracked products only.
 5. Save the line. Repeat for each product.
 
-Use **Find PO detail by SKU** to find a line on a long order. Each line's actions menu lets you show, edit or remove it. **Create new product** opens the product wizard without leaving the PO.
+Use **Find PO detail by SKU** to find a line on a long order. Each line's actions menu lets you show, edit or remove it. **New product** opens the product wizard without leaving the PO.
 
 Line rules:
 
@@ -77,7 +77,7 @@ Lines of a Completed or Cancelled PO can't change, and the product of a received
 
 ## Import purchase orders from Excel
 
-1. Go to **Inventory > Purchase Orders**.
+1. Go to **Inventory > Purchase orders**.
 2. Select **Import > Purchase orders**. The **Import purchase orders** page opens with a tab per import.
 3. Select **Import manual** to read every column with its rules, an example and notes.
 4. Select **Download our excel template**, fill it in and drop the file on the page.

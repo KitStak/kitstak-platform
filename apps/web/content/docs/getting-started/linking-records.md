@@ -51,8 +51,8 @@ The card counts **Linked orders**, **Linked work orders**, **Linked receipts** a
 Pulse reads the apps you connect and turns their records into job profit. Its connected apps screen shows each app as **Connected**, **Not set up yet** or **Not on your plan**.
 
 - Deals and accounts get a **Profit** tab with the revenue, cost, profit and margin of their jobs.
-- Work orders get a **Job profit** card, and WMS clients get a **Client profit** line.
-- A project's overview shows **Job profit** for the jobs linked to it.
+- Work orders get a **Profit** card, and WMS clients get a **Client profit** line.
+- A project's overview shows **Profit** for the jobs linked to it.
 - The stage of a linked deal shows on its job. When the deal value changes in the CRM, the job tells you the quote is different.
 - A work order that is short of parts marks its job, so it shows up as at risk.
 

@@ -18,7 +18,7 @@ import { routes } from '@/features/shell/routes';
 import { startRouteProgress } from '@/features/shell/route-progress';
 import { useShellStore } from '@/features/shell/store';
 import { weekWindow } from '@/server/services/shell-home-model';
-import { FavoritesCard, InboxPreview, TemplatesRail } from './home-rail';
+import { FavoritesCard, InboxPreview, TemplatesRail, useRailCards } from './home-rail';
 import { MyWorkSection, RecentSection, UpdatesSection } from './home-sections';
 import { SetupGuideCard } from './setup-guide-card';
 
@@ -95,6 +95,7 @@ export function HomePage() {
   // Loading until this page is live, so the first browser pass matches the server's placeholders.
   const hydrated = useHydrated();
   const loading = !hydrated || home.isPending;
+  const rail = useRailCards();
 
   return (
     <div className="mx-auto w-full max-w-[1680px] px-4 py-6 sm:px-8 sm:py-8" data-testid="home-page">
@@ -151,11 +152,13 @@ export function HomePage() {
             </>
           }
           rail={
-            <aside aria-label="Inbox, favorites and templates" className="flex min-w-0 flex-col gap-[var(--dash-gap)]">
-              <InboxPreview />
-              <FavoritesCard workspaceId={workspaceId} />
-              <TemplatesRail workspaceId={workspaceId} />
-            </aside>
+            rail.inbox || rail.favorites || rail.templates ? (
+              <aside aria-label="Inbox, favorites and templates" className="flex min-w-0 flex-col gap-[var(--dash-gap)]">
+                {rail.inbox ? <InboxPreview /> : null}
+                {rail.favorites ? <FavoritesCard /> : null}
+                {rail.templates ? <TemplatesRail workspaceId={workspaceId} /> : null}
+              </aside>
+            ) : undefined
           }
         />
       </DashboardFrame>

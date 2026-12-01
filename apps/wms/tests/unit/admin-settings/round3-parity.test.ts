@@ -240,14 +240,14 @@ describe('notification center', () => {
 describe('help panel content and feedback', () => {
   it('ships the 8 Logiwa collections with content', () => {
     expect(HELP_CATEGORIES.map((c) => c.title)).toEqual([
-      'Process Manuals',
+      'Process manuals',
       'Reports',
       'Integrations',
-      'Workflow Rules',
-      'Client Management',
+      'Workflow rules',
+      'Client management',
       'Setup',
-      'Release Notes',
-      'Account Management',
+      'Release notes',
+      'Account management',
     ]);
     const ids = HELP_CATEGORIES.flatMap((c) => c.articles.map((a) => a.id));
     expect(new Set(ids).size).toBe(ids.length);

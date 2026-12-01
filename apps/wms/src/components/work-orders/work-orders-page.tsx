@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DataGrid, GridToolbar, useGrid, type RowAction } from '@/components/grid';
+import { MoreActions } from '@/components/layout/more-actions';
 import { PageHeader } from '@/components/layout/page-header';
 import { ChangeLogDrawer, PrintOptionsModal, TagPopover } from '@/components/shared';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -83,6 +84,8 @@ import {
 } from './wo-client';
 import { WorkOrderWizard } from './wizard/work-order-wizard';
 import { WoStatusFilterPill, WoStatusPill } from './wo-status';
+import { StatusChipsLoading } from '@/components/ui/status-chip-row';
+import { statusChips } from '@/lib/list-state';
 import { statusLabel } from '@/lib/status-colors';
 
 /** True once `pending` has stayed true for `ms` (default 10 s). */
@@ -117,20 +120,23 @@ export function WoStatusPills({ grid }: { readonly grid: GridUrlState }) {
   const current = grid.query.filters.find((f) => f.field === 'status');
   const values = current && current.op === 'in' ? current.values : [];
   const only = values.length === 1 ? values[0] : null;
-  // The pills never hide behind loading (Logiwa parity): while counts load, or if they fail,
-  // every pill still renders and filters; only the count shows a skeleton (loading) or "—" (failed).
+  // Nothing at zero (docs/design/UI-NOISE.md rule 2): a status with no work orders has no chip. When the
+  // counts fail, every chip still renders and filters, and Retry asks again.
   const data = counts.data?.data;
   const failed = !data && counts.isError;
-  const fmt = (n: number | undefined): string | null =>
-    data ? (n ?? 0).toLocaleString() : counts.isPending ? null : 'None';
+  const fmt = (n: number | undefined): string => (data ? (n ?? 0).toLocaleString() : 'None');
   const countTitle = failed ? `Counts unavailable: ${counts.error?.message ?? 'request failed'}` : undefined;
   const total = data ? Object.values(data).reduce((s, n) => s + n, 0) : undefined;
+  if (counts.isPending) return <StatusChipsLoading />;
+  const chips = data
+    ? statusChips(WORK_ORDER_STATUSES, data, values)
+    : WORK_ORDER_STATUSES.map((status) => ({ status, active: values.includes(status) }));
+  if (chips.length === 0) return null;
   return (
     <div
       className="flex flex-wrap items-center gap-2 px-6 pt-3"
       role="group"
       aria-label="Filter by status"
-      aria-busy={counts.isPending || undefined}
       data-filters={filters.length}
     >
       <WoStatusFilterPill
@@ -144,7 +150,7 @@ export function WoStatusPills({ grid }: { readonly grid: GridUrlState }) {
           onClick: () => grid.removeFilter('status'),
         }}
       />
-      {WORK_ORDER_STATUSES.map((s) => (
+      {chips.map(({ status: s, active }) => (
         <WoStatusFilterPill
           key={s}
           item={{
@@ -153,7 +159,7 @@ export function WoStatusPills({ grid }: { readonly grid: GridUrlState }) {
             count: fmt(data?.[s]),
             countTitle,
             status: s,
-            active: only === s,
+            active,
             onClick: () =>
               only === s
                 ? grid.removeFilter('status')
@@ -182,52 +188,6 @@ export function WoStatusPills({ grid }: { readonly grid: GridUrlState }) {
 
 type Confirm = { kind: 'delete' | 'cancel' | 'cancelPicking'; rows: readonly WorkOrderRow[] } | null;
 type Wizard = { mode: 'create' | 'edit'; id?: string } | null;
-
-function HeaderActions({
-  canCreate,
-  canImport,
-  onCreate,
-  loading = false,
-}: {
-  readonly canCreate: boolean;
-  readonly canImport: boolean;
-  readonly onCreate: () => void;
-  readonly loading?: boolean;
-}) {
-  // While permissions load, reserve the buttons' space (disabled) so nothing pops in later.
-  if (loading) {
-    return (
-      <>
-        <Button variant="secondary" disabled aria-hidden tabIndex={-1}>
-          <Upload className="h-3.5 w-3.5" aria-hidden />
-          Import
-        </Button>
-        <DisabledReason reason="Checking permissions…">
-          <Button variant="primary" disabled tabIndex={-1}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Create work order
-          </Button>
-        </DisabledReason>
-      </>
-    );
-  }
-  return (
-    <>
-      {canImport ? (
-        <Link href="/imports/work-orders" className={buttonVariants({ variant: 'secondary' })}>
-          <Upload className="h-3.5 w-3.5" aria-hidden />
-          Import
-        </Link>
-      ) : null}
-      {canCreate ? (
-        <Button variant="primary" onClick={onCreate}>
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          Create work order
-        </Button>
-      ) : null}
-    </>
-  );
-}
 
 export function WorkOrdersPage() {
   const router = useRouter();
@@ -445,33 +405,9 @@ export function WorkOrdersPage() {
   const rCancelPick = selectionReason(selected, cancelPickingReason);
   const none = selected.length === 0 ? 'Select at least one work order' : null;
 
-  const trailing = permsLoading ? (
-    <div className="flex items-center gap-2" aria-hidden>
-      <Button variant="secondary" disabled tabIndex={-1}>
-        <TagIcon className="h-3.5 w-3.5" aria-hidden />
-        Tag
-      </Button>
-      <Button variant="secondary" disabled tabIndex={-1} className="hidden md:inline-flex">
-        <PackageOpen className="h-3.5 w-3.5" aria-hidden />
-        Disassemble kit
-      </Button>
-      <Button variant="secondary" disabled tabIndex={-1} className="hidden md:inline-flex">
-        <Boxes className="h-3.5 w-3.5" aria-hidden />
-        Create kit
-      </Button>
-      <Button variant="secondary" disabled tabIndex={-1}>
-        <Printer className="h-3.5 w-3.5" aria-hidden />
-        Print
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-      </Button>
-      <Button variant="secondary" disabled tabIndex={-1}>
-        <Warehouse className="h-3.5 w-3.5" aria-hidden />
-        Warehouse ops
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-      </Button>
-    </div>
-  ) : (
-    <div className="flex items-center gap-2">
+  // Bulk actions: drawn once rows are selected.
+  const trailing = (
+    <div className={none ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
       {can.tag ? (
         <TagPopover
           entityType={WO_ENTITY}
@@ -504,7 +440,7 @@ export function WorkOrdersPage() {
         </Button>
       ) : null}
       {can.createKit ? (
-        // Unavailable Create kit stays hoverable/focusable (aria-disabled, not disabled), so the reason
+        // Unavailable Build kits stays hoverable/focusable (aria-disabled, not disabled), so the reason
         // shows as a tooltip on hover or focus and as a toast on click (judge R1: WO000095 gave no reason).
         <Tooltip content={rKit ?? 'Build kits for the selected work order'}>
           <Button
@@ -515,19 +451,19 @@ export function WorkOrdersPage() {
             className={cn('hidden md:inline-flex', rKit && 'cursor-not-allowed opacity-50 hover:bg-surface')}
             onClick={() => {
               if (rKit) {
-                toast.info('Create kit unavailable', rKit);
+                toast.info('Build kits unavailable', rKit);
                 return;
               }
               setKitFor(selected[0]?.id ?? null);
             }}
           >
             <Boxes className="h-3.5 w-3.5" aria-hidden />
-            Create kit
+            Build kits
           </Button>
         </Tooltip>
       ) : null}
       {/* Narrow screens: every action stays reachable through More. Controls a role can never use are hidden. */}
-      {can.create || can.imp || can.createKit || can.disassemble ? (
+      {can.createKit || can.disassemble ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="secondary" className="md:hidden" aria-label="More actions">
@@ -536,23 +472,13 @@ export function WorkOrdersPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-[240px]">
-            {can.create ? (
-              <DropdownMenuItem icon={Plus} onSelect={() => setWizard({ mode: 'create' })}>
-                Create work order
-              </DropdownMenuItem>
-            ) : null}
-            {can.imp ? (
-              <DropdownMenuItem icon={Upload} onSelect={() => router.push('/imports/work-orders')}>
-                Import
-              </DropdownMenuItem>
-            ) : null}
             {can.createKit ? (
               <DropdownMenuItem
                 icon={Boxes}
                 disabledReason={rKit}
                 onSelect={() => setKitFor(selected[0]?.id ?? null)}
               >
-                Create kit
+                Build kits
               </DropdownMenuItem>
             ) : null}
             {can.disassemble ? (
@@ -638,6 +564,20 @@ export function WorkOrdersPage() {
     </div>
   );
 
+  const newWorkOrder = permsLoading ? (
+    <DisabledReason reason="Checking permissions…">
+      <Button variant="primary" disabled tabIndex={-1}>
+        <Plus className="h-3.5 w-3.5" aria-hidden />
+        New work order
+      </Button>
+    </DisabledReason>
+  ) : can.create ? (
+    <Button variant="primary" onClick={() => setWizard({ mode: 'create' })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New work order
+    </Button>
+  ) : null;
+
   const confirmRecords = confirm
     ? {
         columns: [
@@ -660,17 +600,26 @@ export function WorkOrdersPage() {
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
       <PageHeader
-        title="Work Orders"
-        crumbLabel="Work Orders"
-        tabs="work-orders"
+        title="Work orders"
         actions={
-          <HeaderActions
-            loading={permsLoading}
-            canCreate={can.create}
-            canImport={can.imp}
-            onCreate={() => setWizard({ mode: 'create' })}
-          />
+          <MoreActions ariaLabel="More work order actions">
+            {can.imp ? (
+              <DropdownMenuItem icon={Upload} href="/imports/work-orders">
+                Import
+              </DropdownMenuItem>
+            ) : null}
+            {can.disassemble ? (
+              <DropdownMenuItem
+                icon={PackageOpen}
+                description="Take kit-to-stock kits apart"
+                onSelect={() => setDisFor({ id: null })}
+              >
+                Disassemble kit
+              </DropdownMenuItem>
+            ) : null}
+          </MoreActions>
         }
+        primary={newWorkOrder}
       />
       <WoStatusPills grid={g.grid} />
       <GridToolbar
@@ -729,7 +678,7 @@ export function WorkOrdersPage() {
           >
             {gridStalled
               ? 'This is taking longer than usual. The toolbar and filters stay usable; Retry sends the request again. After 30 s the request stops and the grid shows the error.'
-              : 'Create work order and the toolbar actions turn on once your role is loaded. Retry asks the server again.'}
+              : 'New work order and the toolbar actions turn on once your role is loaded. Retry asks the server again.'}
           </Callout>
         </div>
       ) : null}
@@ -742,16 +691,9 @@ export function WorkOrdersPage() {
           getRowId={(row) => row.id}
           rowActions={rowActions}
           onRowClick={(row) => router.push(`/work-orders/${row.id}`)}
-          emptyTitle="No work orders match this view"
-          emptyDescription="Clear the filters, or create a work order to start kitting."
-          emptyAction={
-            can.create ? (
-              <Button variant="primary" onClick={() => setWizard({ mode: 'create' })}>
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Create work order
-              </Button>
-            ) : undefined
-          }
+          emptyTitle="No work orders yet"
+          emptyDescription="A work order turns components into kits."
+          emptyAction={newWorkOrder}
         />
       </div>
 

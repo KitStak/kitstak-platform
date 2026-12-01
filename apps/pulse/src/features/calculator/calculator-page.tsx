@@ -27,7 +27,7 @@ export async function CalculatorPage({ searchParams }: { readonly searchParams?:
     problem = isDomainError(error) ? (scenarioId ? 'That scenario is not here any more. It may have been deleted.' : `We could not find the job "${jobRef}". Check the job number and try again.`) : 'Something went wrong on our side. Please try again.';
   }
   return (
-    <Page title="Calculator" subtitle="Price a new job, or test a what if, before you say yes.">
+    <Page title="Calculator">
       {problem ? <CalculatorLoadError message={problem} /> : <CalculatorView initialSetup={setup} initialScenarios={scenarios} initialFromJob={fromJob} initialScenario={scenario} />}
     </Page>
   );

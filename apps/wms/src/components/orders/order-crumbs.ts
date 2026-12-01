@@ -1,8 +1,8 @@
 import type { Crumb } from '@/components/layout/breadcrumbs';
 
 /**
- * Breadcrumbs for every outbound order page, matching the nav tree and Return Orders:
- * Home › Fulfillment › Outbound › … (Home is added by the shared Breadcrumbs).
+ * Breadcrumbs for outbound order records. The section names have no page, so the shared
+ * Breadcrumbs draws only the parent list and the record.
  */
 export const OUTBOUND_ROOT: readonly Crumb[] = [{ label: 'Fulfillment' }, { label: 'Outbound' }];
 
@@ -10,9 +10,9 @@ export function orderCrumbs(...rest: readonly (Crumb | string)[]): readonly Crum
   return [...OUTBOUND_ROOT, ...rest.map((c) => (typeof c === 'string' ? { label: c } : c))];
 }
 
-/** List a detail page belongs to (closed orders live on Shipped & Canceled). */
+/** List a detail page belongs to (closed orders live on Shipped and canceled). */
 export function orderListCrumb(status: string): Crumb {
   return ['Shipped', 'Delivered', 'Cancelled'].includes(status)
-    ? { label: 'Shipped & Canceled Orders', href: '/orders/shipped' }
-    : { label: 'Shipment Orders', href: '/orders' };
+    ? { label: 'Shipped and canceled orders', href: '/orders/shipped' }
+    : { label: 'Shipment orders', href: '/orders' };
 }

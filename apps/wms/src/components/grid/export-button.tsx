@@ -104,8 +104,8 @@ export function ExportButton({ gridKey, queryString, columns, total, disabledRea
       <Button
         variant="success-outline"
         size="sm"
-        aria-label="Export As Excel"
-        title="Export As Excel"
+        aria-label="Export as Excel"
+        title="Export as Excel"
         disabled={pending || Boolean(reason)}
         onClick={() => void run()}
       >
@@ -114,7 +114,7 @@ export function ExportButton({ gridKey, queryString, columns, total, disabledRea
         ) : (
           <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
         )}
-        <span className="hidden lg:inline">Export As Excel</span>
+        <span className="hidden lg:inline">Export as Excel</span>
       </Button>
     </DisabledReason>
   );

@@ -14,8 +14,8 @@ Customers and retailers sit next to clients on the organization tabs. A customer
 
 ## Add a customer
 
-1. Go to **Settings > Master Data > Customers**, or select the **Customer** tab on the **Clients** page.
-2. Select **Create customer**.
+1. Go to **Settings > Master data > Customers**, or select the **Customer** tab on the **Clients** page.
+2. Select **New customer**.
 3. Fill in the **Customer** section and add at least one address.
 4. Select **Create customer**.
 
@@ -41,8 +41,8 @@ The customer list shows **Customer name**, **E-mail**, **Phone**, **Client**, **
 
 ## Add a retailer
 
-1. Go to **Settings > Master Data > Retailers**, or select the **Retailers** tab on the **Clients** page.
-2. Select **Create retailer**. The drawer has three steps: **General**, **Advanced** and **Other info**.
+1. Go to **Settings > Master data > Retailers**, or select the **Retailers** tab on the **Clients** page.
+2. Select **New retailer**. The drawer has three steps: **General**, **Advanced** and **Other info**.
 3. On **General**, enter the **Retailer details**, upload a **Retailer logo** and add the **Address**.
 4. On **Advanced**, set the label rules and upload documents.
 5. On **Other info**, fill in any custom fields, then save.
@@ -81,7 +81,7 @@ The **Vendors** tab lists the suppliers that send purchase orders. Vendors are p
 
 ## Export
 
-The **Customers** and **Retailers** lists have **Export As Excel**. The file covers every row that matches your filters and appears in **Excel Export History**.
+The **Customers** and **Retailers** lists have **Export as Excel**. The file covers every row that matches your filters and appears in **Excel export history**.
 
 ## Related
 

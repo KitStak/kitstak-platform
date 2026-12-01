@@ -93,8 +93,8 @@ export function OrderCreatePage() {
   return (
     <div className="flex flex-col gap-4 pb-8">
       <PageHeader
-        title="Create shipment order"
-        breadcrumbs={orderCrumbs({ label: 'Shipment Orders', href: '/orders' }, 'Create shipment order')}
+        title="New shipment order"
+        breadcrumbs={orderCrumbs({ label: 'Shipment orders', href: '/orders' }, 'New shipment order')}
         actions={
           created ? null : (
             <Button

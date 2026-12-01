@@ -14,7 +14,7 @@ A personal API token lets a script, a BI tool or your own integration use the Ki
 
 ## Create a token
 
-1. Open **My profile > API tokens**, or **Administration > API** if you are an admin.
+1. Open **My profile > API tokens**, or **Settings > API** if you are an admin.
 2. Select **New token**.
 3. Enter a **Name**, for example `Nightly BI sync`.
 4. Under **Scopes**, check what the token may do. See the table below.

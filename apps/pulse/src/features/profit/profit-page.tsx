@@ -29,7 +29,7 @@ export async function ProfitPage({ searchParams }: { readonly searchParams: Prom
   const [sites, clients, jobTypes, settings] = await Promise.all([soft<SiteDTO[]>(listSites(page.ctx)), soft<ClientDTO[]>(listClients(page.ctx, {})), soft<JobTypeDTO[]>(listJobTypes(page.ctx)), soft(getSettings(page.ctx))]);
   const site = sites?.find((item) => item.isDefault) ?? sites?.[0];
   return (
-    <Page title="Profit" subtitle="Revenue, cost and margin, any way you want to cut it." width="full" tabs={<ProfitTabs active={view} />}>
+    <Page title="Profit" width="full" tabs={<ProfitTabs active={view} />}>
       <ProfitExplorer key={view} by={view} today={site?.today ?? todayInZone(settings?.timezone ?? 'UTC')} weekStart={settings?.weekStart ?? 1} targetMarginBp={settings?.defaultTargetMarginBp ?? 3000} sites={sites ?? []} clients={clients ?? []} jobTypes={jobTypes ?? []} orgSlug={page.context.org.slug} />
     </Page>
   );

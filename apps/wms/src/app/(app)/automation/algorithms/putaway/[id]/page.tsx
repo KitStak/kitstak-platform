@@ -7,7 +7,7 @@ import { getAuthContext } from '@/server/auth/context';
 import { can } from '@/server/auth/permissions';
 import { getAlgorithm } from '@/server/repositories/algorithms';
 
-export const metadata: Metadata = { title: 'Edit Putaway Algorithm' };
+export const metadata: Metadata = { title: 'Edit putaway algorithm' };
 
 /**
  * The algorithm is read on the server and handed to the editor, so the shell, Primary Information
@@ -30,7 +30,7 @@ async function Content({ params }: { readonly params: Promise<{ id: string }> })
 
 export default function Page({ params }: { readonly params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<AlgorithmEditorSkeleton title="Edit Putaway Algorithm" />}>
+    <Suspense fallback={<AlgorithmEditorSkeleton title="Edit putaway algorithm" />}>
       <Content params={params} />
     </Suspense>
   );

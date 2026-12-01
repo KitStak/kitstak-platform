@@ -256,12 +256,13 @@ function Header({ data, title }: { readonly data: ItemPulseDto; readonly title: 
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         <PulseMark size={18} />
-        <h2 className="truncate text-base font-semibold text-fg">{title}</h2>
+        {/* The active tab already says it. */}
+        <h2 className="sr-only">{title}</h2>
       </div>
       <div className="flex items-center gap-1.5">
         {data.createJobUrl && (data.kind === 'account' || data.jobs.length > 0) ? (
           <LinkButton href={data.createJobUrl} icon={<Plus aria-hidden />} testId="crm-pulse-create-job-header">
-            {data.kind === 'deal' ? 'Another job' : 'New job'}
+            New job
           </LinkButton>
         ) : null}
       </div>
@@ -284,7 +285,7 @@ function DealView({ data, recordName }: { readonly data: ItemPulseDto; readonly 
         actions={
           data.createJobUrl ? (
             <LinkButton href={data.createJobUrl} variant="primary" icon={<Plus aria-hidden />} testId="crm-pulse-create-job">
-              Create Pulse job from this deal
+              New Pulse job from this deal
             </LinkButton>
           ) : (
             <LinkButton href={data.pulseUrl} icon={<ArrowUpRight aria-hidden />}>
@@ -305,7 +306,7 @@ function DealView({ data, recordName }: { readonly data: ItemPulseDto; readonly 
   const quotesDiffer = !data.moneyHidden && !single && dealValue !== null && quoted.length === data.jobs.length && quoteSum !== dealValue;
   return (
     <div className="flex flex-col gap-4">
-      <Header data={data} title="Job profit" />
+      <Header data={data} title="Profit" />
       {data.moneyHidden ? <MoneyHiddenNote /> : null}
       {!data.moneyHidden && totals && data.jobs.length > 1 ? (
         <dl className="grid grid-cols-2 gap-2 @min-[520px]:grid-cols-4" data-testid="crm-pulse-totals">
@@ -348,7 +349,7 @@ function AccountView({ data, client, recordName }: { readonly data: ItemPulseDto
         actions={
           data.createJobUrl ? (
             <LinkButton href={data.createJobUrl} variant="primary" icon={<Plus aria-hidden />} testId="crm-pulse-create-job">
-              Create a Pulse job for this account
+              New Pulse job for this account
             </LinkButton>
           ) : (
             <LinkButton href={data.pulseUrl} icon={<ArrowUpRight aria-hidden />}>
@@ -362,7 +363,7 @@ function AccountView({ data, client, recordName }: { readonly data: ItemPulseDto
   const risky = client.atRisk + client.losing;
   return (
     <div className="flex flex-col gap-4">
-      <Header data={data} title="Client profit" />
+      <Header data={data} title="Profit" />
       {data.moneyHidden ? (
         <MoneyHiddenNote />
       ) : (
@@ -451,7 +452,7 @@ export function PulseHealthLine({ data, onOpen }: { readonly data: ItemPulseDto;
         job.riskLabel ?? job.statusLabel,
         ...(marginBp === null ? [] : [`${formatMarginBp(marginBp)} margin`]),
       ]
-    : ['Won, no Pulse job yet', 'Create one'];
+    : ['Won, no Pulse job yet', 'New job'];
   return (
     <button
       type="button"

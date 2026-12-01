@@ -108,7 +108,7 @@ const CARRIER_SEEDS: readonly Seed[] = [
     'Rate and label through ShipStation carriers.',
   ],
   ['ups', 'UPS', 'available', '#5A3D1E', 'UPS', 'UPS rates, labels and tracking.'],
-  ['fedex', 'Fedex', 'available', '#4D148C', 'FX', 'FedEx rates, labels and tracking.'],
+  ['fedex', 'FedEx', 'available', '#4D148C', 'FX', 'FedEx rates, labels and tracking.'],
   ['stamps-com', 'Stamps.com', 'available', '#1E4E9C', 'ST', 'USPS through Stamps.com.'],
   ['easypost', 'EasyPost', 'available', '#1F4FBF', 'EP', 'Multi-carrier labels through EasyPost.'],
   ['techship', 'Techship', 'beta', '#0B3D5C', 'TS', 'European multi-carrier platform.'],

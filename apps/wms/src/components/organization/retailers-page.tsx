@@ -8,7 +8,7 @@
  * switch, print quantities, documents) · Other info (custom fields).
  */
 import * as React from 'react';
-import { Eye, FileText, History, ImageUp, Pencil, Plus, Settings2, Store, Trash2, X } from 'lucide-react';
+import { Eye, FileText, History, Pencil, Plus, Settings2, Store, Trash2, X } from 'lucide-react';
 import { useController, useFormContext, useWatch, type UseFormReturn } from 'react-hook-form';
 import {
   DataGrid,
@@ -594,7 +594,7 @@ function RetailerDrawer({
       dirty={dirty}
       width={60}
       bodyClassName="pb-0"
-      title={editId ? `Edit retailer ${detail.data?.data.name ?? ''}`.trim() : 'Create retailer'}
+      title={editId ? `Edit retailer ${detail.data?.data.name ?? ''}`.trim() : 'New retailer'}
     >
       {editId && detail.isError ? (
         <EmptyState
@@ -783,22 +783,16 @@ export function RetailersPage() {
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newRetailer = perms.create ? (
+    <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
+      <Plus className="h-4 w-4" aria-hidden />
+      New retailer
+    </Button>
+  ) : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="Retailers"
-        tabs="organization"
-        actions={
-          <>
-            {perms.create ? (
-              <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Create retailer
-              </Button>
-            ) : null}
-          </>
-        }
-      />
+      <PageHeader title="Retailers" tabs="organization" primary={newRetailer} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search retailer or business name"
@@ -817,14 +811,7 @@ export function RetailersPage() {
             ? 'Clear a filter or search for another name.'
             : 'Add the retailers you ship to with their label requirements.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => setDrawer({ open: true, editId: null })}>
-              <ImageUp className="h-4 w-4" />
-              Create retailer
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newRetailer}
       />
       <RetailerDrawer
         open={drawer.open}

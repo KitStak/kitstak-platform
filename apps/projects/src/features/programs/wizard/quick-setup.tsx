@@ -40,7 +40,7 @@ export function QuickSetup({ state, set, data, env, creating, onCreate, onFullSe
   const kitsProblem = variants.length === 0 ? `Add at least one ${unit.singular}.` : null;
   const qtyProblem = state.schedule.enabled && !/^\d{1,8}(\.\d{1,3})?$/.test(qty.trim()) ? 'Use a number like 100.' : null;
   const err = (message: string | null | undefined) => (tried ? (message ?? null) : null);
-  const customerOptions = data.customers.map((customer) => ({ value: `${customer.kind}:${customer.id}`, label: customer.name, description: customer.kind === 'core' ? 'Customer' : 'CRM account', icon: customer.kind === 'core' ? <Building2 aria-hidden /> : <Handshake aria-hidden /> }));
+  const customerOptions = data.customers.map((customer) => ({ value: `${customer.kind}:${customer.id}`, label: customer.name, description: customer.kind === 'core' ? 'Client' : 'CRM account', icon: customer.kind === 'core' ? <Building2 aria-hidden /> : <Handshake aria-hidden /> }));
 
   const submit = () => {
     setTried(true);
@@ -62,9 +62,9 @@ export function QuickSetup({ state, set, data, env, creating, onCreate, onFullSe
           </Field>
         </div>
         <div className="grid gap-4">
-          <Field label="Customer" hint="Optional">
+          <Field label="Client" hint="Optional">
             {({ inputId }) => (
-              <Combobox id={inputId} className="h-10" options={[{ value: 'none', label: 'No customer' }, ...customerOptions]} value={b.customer ? `${b.customer.kind}:${b.customer.id}` : 'none'} searchPlaceholder="Search customers and accounts" onValueChange={(value) => {
+              <Combobox id={inputId} className="h-10" options={[{ value: 'none', label: 'No client' }, ...customerOptions]} value={b.customer ? `${b.customer.kind}:${b.customer.id}` : 'none'} searchPlaceholder="Search customers and accounts" onValueChange={(value) => {
                 const found = data.customers.find((entry) => `${entry.kind}:${entry.id}` === value);
                 set((s) => ({ ...s, basics: { ...s.basics, customer: found ? { ...found } : null } }));
               }} />

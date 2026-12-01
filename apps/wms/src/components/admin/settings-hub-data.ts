@@ -40,54 +40,45 @@ export interface SettingsHubSection {
   readonly items: readonly (NavItem & { readonly description: string })[];
 }
 
-/** Extra account-level entries not in the mega-menu columns. */
+/** Settings pages that are not in the mega-menu, listed with the page they belong to. */
 const EXTRA: readonly {
   readonly label: string;
   readonly href: string;
   readonly permission: string;
-  readonly description: string;
+  readonly nextTo: string;
 }[] = [
   {
-    label: 'Company Settings',
-    href: '/settings/company',
-    permission: 'settings.company_settings.view',
-    description: 'Company name, logo, units, currency, date format and security policy.',
-  },
-  {
-    label: 'Apps',
-    href: '/settings/apps',
-    permission: 'settings.add_ons.view',
-    description: 'Activate add-ons and integrations.',
-  },
-  {
-    label: 'Custom Fields',
+    label: 'Custom fields',
     href: '/settings/custom-fields',
     permission: 'settings.company_settings.view',
-    description: 'Other Info fields on orders, products, LP types, packages and more.',
+    nextTo: '/settings/company',
   },
 ];
 
+const describe = <T extends { readonly href: string }>(it: T): T & { readonly description: string } => ({
+  ...it,
+  description: SETTINGS_DESCRIPTIONS[it.href] ?? '',
+});
+
 export function settingsHubSections(granted: GrantedPermissions): readonly SettingsHubSection[] {
   const menu = NAV_MENUS.find((m) => m.key === 'settings');
-  const sections: SettingsHubSection[] = (menu?.columns ?? [])
+  return (menu?.columns ?? [])
     .map((col) => ({
       heading: col.heading,
       icon: col.icon,
-      items: visibleItems(col.items, granted).map((it) => ({
-        ...it,
-        description: SETTINGS_DESCRIPTIONS[it.href] ?? '',
-      })),
+      items: [
+        ...visibleItems(col.items, granted),
+        ...EXTRA.filter((e) => granted.has(e.permission) && col.items.some((it) => it.href === e.nextTo)).map(
+          (e) => ({
+            label: e.label,
+            href: e.href,
+            permission: [e.permission],
+            owner: 'M14' as const,
+          }),
+        ),
+      ].map(describe),
     }))
     .filter((s) => s.items.length > 0);
-  const account = EXTRA.filter((e) => granted.has(e.permission)).map((e) => ({
-    label: e.label,
-    href: e.href,
-    permission: [e.permission],
-    owner: 'M14' as const,
-    description: e.description,
-  }));
-  if (account.length > 0) sections.push({ heading: 'Account', icon: 'company', items: account });
-  return sections;
 }
 
 /** Every permission that would show at least one hub card (used by the page guard). */

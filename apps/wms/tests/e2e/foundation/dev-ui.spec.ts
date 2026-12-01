@@ -55,7 +55,7 @@ async function openShowcase(page: Page): Promise<string[]> {
     if (msg.type() === 'error' && FATAL_CONSOLE.test(msg.text())) fatal.push(msg.text().slice(0, 300));
   });
   await page.goto('/dev/ui', { timeout: PAGE_LOAD_TIMEOUT_MS });
-  await expect(page.getByRole('heading', { name: 'UI Showcase', level: 1 })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'UI showcase', level: 1 })).toBeVisible({
     timeout: PAGE_LOAD_TIMEOUT_MS,
   });
   await expect(page.locator('#grid tbody tr').first()).toBeVisible({ timeout: PAGE_LOAD_TIMEOUT_MS });
@@ -122,9 +122,9 @@ test.describe('F8.4 /dev/ui showcase', () => {
     expect(await grid.locator('tbody tr').count()).toBeGreaterThanOrEqual(MIN_SEEDED_ROWS);
     await expect(grid.getByRole('button', { name: /^Search mode/ })).toBeVisible();
     await expect(grid.getByRole('button', { name: 'Views', exact: true })).toBeVisible();
-    await expect(grid.getByRole('button', { name: 'Actions', exact: true })).toBeVisible();
-    await expect(grid.getByRole('button', { name: 'Export As Excel', exact: true })).toBeVisible();
-    await expect(grid.getByText('Show 100 items')).toBeAttached();
+    // Bulk actions show once a row is selected.
+    await expect(grid.getByRole('button', { name: 'Actions', exact: true })).toHaveCount(0);
+    await expect(grid.getByRole('button', { name: 'Export as Excel', exact: true })).toBeVisible();
     await expect(grid.getByRole('button', { name: /^Move .* column$/ }).first()).toBeVisible();
 
     const filter = grid.getByRole('button', { name: 'Filter', exact: true });
@@ -137,6 +137,7 @@ test.describe('F8.4 /dev/ui showcase', () => {
     await grid.getByRole('checkbox', { name: 'Select row' }).first().check();
     await expect(grid.getByText(/Selected: 1/)).toBeVisible();
     await expect(grid.getByRole('button', { name: 'Create job' })).toBeEnabled();
+    await expect(grid.getByRole('button', { name: 'Actions', exact: true })).toBeVisible();
   });
 
   test('viewer without screen configuration lands on the 403 page', async ({ viewerPage }) => {

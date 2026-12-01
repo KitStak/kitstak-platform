@@ -6,7 +6,10 @@ import { Badge, Button, cn, Skeleton } from '@/components/ui';
 import type { OrgRole } from '@/server/rbac/permissions';
 import { ROLE_LABEL, sortRows, type SortDirection, type SortState } from './format';
 
-/** Page header inside the admin content column. */
+/**
+ * Page header inside the settings content column. The active section in the sub-nav is the title, so
+ * the heading is for screen readers only, unless it has actions or a fact to stand next to.
+ */
 export function SectionHeader({
   title,
   description,
@@ -16,6 +19,7 @@ export function SectionHeader({
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
 }) {
+  if (!description && !actions) return <h2 className="sr-only">{title}</h2>;
   return (
     <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
       <div className="min-w-0 md:flex-1">

@@ -147,7 +147,7 @@ describe('admin navigation', () => {
   });
 
   it('groups sections in order and every section has a unique route', () => {
-    expect(sectionsByGroup().map((group) => group.group)).toEqual(['Organization', 'Security', 'Account']);
+    expect(sectionsByGroup().map((group) => group.group)).toEqual(['Organization', 'Access', 'Plan']);
     expect(new Set(ADMIN_SECTIONS.map((section) => section.segment)).size).toBe(ADMIN_SECTIONS.length);
   });
 });

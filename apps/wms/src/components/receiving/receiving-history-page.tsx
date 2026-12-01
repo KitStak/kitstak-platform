@@ -19,13 +19,7 @@ import { useCancelReceipt } from './receipt-cancel';
 
 export { CANCEL_RECEIPT_TITLE, markReceiptCancelled, useCancelReceipt } from './receipt-cancel';
 
-import {
-  ReceivingReportLinks,
-  slowLoadError,
-  useCan,
-  useFilterFields,
-  useSlowLoad,
-} from './receiving-shared';
+import { slowLoadError, useCan, useFilterFields, useSlowLoad } from './receiving-shared';
 
 export function ReceivingHistoryPage() {
   const fields = useFilterFields(RECEIPT_GRID_FIELDS);
@@ -75,13 +69,10 @@ export function ReceivingHistoryPage() {
         title="Receiving history"
         tabs="receiving"
         actions={
-          <>
-            <Link href={receivingLedgerHref()} className={buttonVariants({ variant: 'secondary' })}>
-              <ScrollText className="h-3.5 w-3.5" aria-hidden />
-              Transactions
-            </Link>
-            <ReceivingReportLinks />
-          </>
+          <Link href={receivingLedgerHref()} className={buttonVariants({ variant: 'secondary' })}>
+            <ScrollText className="h-3.5 w-3.5" aria-hidden />
+            Transactions
+          </Link>
         }
       />
       <GridToolbar
@@ -99,8 +90,8 @@ export function ReceivingHistoryPage() {
           rowActions={rowActions}
           selectable={false}
           onRowClick={(row) => setOpenId(row.id)}
-          emptyTitle="There is no receiving history."
-          emptyDescription="Receipts appear here when purchase orders, returns or kits are received. Clear the filters to see every receipt."
+          emptyTitle="No receiving history yet"
+          emptyDescription="Receipts appear here when purchase orders, returns or kits are received."
           emptyAction={
             canCreatePo ? (
               <Link href="/receiving/new" className="text-sm font-medium text-primary hover:underline">

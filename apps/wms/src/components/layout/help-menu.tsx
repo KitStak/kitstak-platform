@@ -77,7 +77,7 @@ function ShortcutsSheet() {
 
 /**
  * Help center: the ? icon opens the Help panel (collections, page-aware articles, release notes,
- * feedback, screen recording, support). A slim "Feedback & Updates" side tab opens the panel on
+ * feedback, screen recording, support). A slim "Feedback & updates" side tab opens the panel on
  * feedback. `?` still opens the keyboard shortcuts sheet.
  */
 export function HelpMenu() {

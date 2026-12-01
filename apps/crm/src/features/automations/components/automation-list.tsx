@@ -14,7 +14,6 @@ import {
   Pencil,
   Sparkles,
   Trash2,
-  Wand2,
 } from 'lucide-react';
 import {
   Avatar,
@@ -48,7 +47,6 @@ export interface AutomationListProps {
   readonly onDuplicate: (automation: AutomationDto) => void;
   readonly onViewRuns: (automation: AutomationDto) => void;
   readonly onBrowse: () => void;
-  readonly onCustom: () => void;
   /** Ids hidden while a deferred delete is pending (shared with the tab count). */
   readonly pendingDeletes: ReadonlySet<string>;
   /** Deferred delete with Undo (owned by the center so tab switches don't cancel it). */
@@ -66,7 +64,6 @@ export function AutomationList({
   onDuplicate,
   onViewRuns,
   onBrowse,
-  onCustom,
   pendingDeletes,
   onDelete,
 }: AutomationListProps) {
@@ -98,17 +95,9 @@ export function AutomationList({
         illustration="board"
         title="No automations yet"
         actions={
-          <>
-            <Button onClick={onBrowse}>Browse recipes</Button>
-            <Button
-              variant="secondary"
-              leadingIcon={<Wand2 aria-hidden />}
-              onClick={onCustom}
-              disabled={!canEdit}
-            >
-              Create automation
-            </Button>
-          </>
+          <Button variant="secondary" onClick={onBrowse}>
+            Browse recipes
+          </Button>
         }
       />
     );

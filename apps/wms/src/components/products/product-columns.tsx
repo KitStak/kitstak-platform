@@ -135,7 +135,13 @@ export function buildProductColumns(): Col[] {
       header: 'Status',
       size: 100,
       meta: { clip: false },
-      cell: ({ row }) => <StatusPill status={row.original.status} domain="active" size="sm" />,
+      // Active is the normal state: a pill on every row says nothing. Only the exception gets one.
+      cell: ({ row }) =>
+        row.original.status === 'Active' ? (
+          <span className="text-secondary">Active</span>
+        ) : (
+          <StatusPill status={row.original.status} domain="active" size="sm" />
+        ),
     },
     flag('isFragile', 'Fragile'),
     flag('isOversized', 'Oversized'),

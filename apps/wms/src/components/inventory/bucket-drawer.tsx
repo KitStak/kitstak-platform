@@ -349,7 +349,7 @@ function Transactions({ detail }: { readonly detail: BucketDetail }) {
   return (
     <div className="flex flex-col gap-2">
       <nav
-        aria-label="Open in Transaction History"
+        aria-label="Open in transaction history"
         className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs"
       >
         <span className="text-secondary">Transaction History:</span>

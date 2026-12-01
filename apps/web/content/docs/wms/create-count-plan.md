@@ -14,8 +14,8 @@ A count plan has two steps: **General**, where you name it and choose the wareho
 
 ## Create a count plan
 
-1. Go to **Inventory > Count Plan**.
-2. Select **Create New Count**.
+1. Go to **Inventory > Count plans**.
+2. Select **New count**.
 3. Fill in the **General** step and select **Next**.
 4. On **Tasks**, pick the count type and add what to count.
 5. Select **Save**.
@@ -35,7 +35,7 @@ The plan is saved as **Pending**. Next, create count jobs. See [Create count job
 ## Tasks step
 
 1. Pick the count type: **Location Count**, **SKU Count** or **LP Count**.
-2. Select **Add**. The **Add Location**, **Add Product** or **Add License Plate** picker opens.
+2. Select **Add**. The **Add location**, **Add product** or **Add license plate** picker opens.
 3. Filter the picker, tick the rows and confirm.
 4. To take rows out, tick them and select **Remove**.
 
@@ -47,9 +47,9 @@ What the pickers show:
 
 | Picker | Columns |
 | --- | --- |
-| **Add Location** | **Location**, **Loc Type**, **Loc Group**, **Zone**, **ABC Code**, **Aisle**, **Rack**, **Level**, **Locked**, **Prevent Allocation**, **Last Counted**, **Num. of SKU**, **On hand** |
-| **Add Product** | **Product Code**, **Client**, **Item Type**, **Item Group**, **Kit**, **Lot / Serial / Expiry tracking**, **Status**, **Last Counted**, **On hand** |
-| **Add License Plate** | **LP Number**, **LP Type**, **Location**, **Client**, **Num. of SKU**, **On hand** |
+| **Add location** | **Location**, **Loc Type**, **Loc Group**, **Zone**, **ABC Code**, **Aisle**, **Rack**, **Level**, **Locked**, **Prevent Allocation**, **Last Counted**, **Num. of SKU**, **On hand** |
+| **Add product** | **Product Code**, **Client**, **Item Type**, **Item Group**, **Kit**, **Lot / Serial / Expiry tracking**, **Status**, **Last Counted**, **On hand** |
+| **Add license plate** | **LP Number**, **LP Type**, **Location**, **Client**, **Num. of SKU**, **On hand** |
 
 Locations and SKUs already in this plan, or in another open count, are greyed out. Only license plates placed in a location are listed.
 
@@ -59,7 +59,7 @@ Locations and SKUs already in this plan, or in another open count, are greyed ou
 2. Review the suggested locations or SKUs. Each has a **Count risk score (0 to 100)**.
 3. Tick the ones you want, or **Select all suggestions**, and add them.
 
-A plan built this way is saved as an AI Count Plan and shows **Yes** in the **AI Count Plan** column.
+A plan built this way is saved as an AI Count Plan and shows **Yes** in the **AI count plan** column.
 
 ## Validation messages
 
@@ -80,7 +80,7 @@ A plan built this way is saved as an AI Count Plan and shows **Yes** in the **AI
 
 ## Import count plans
 
-1. On **Inventory > Count Plan**, select **Import > Import location count plan** or **Import SKU count plan**.
+1. On **Inventory > Count plans**, select **Import > Import location count plan** or **Import SKU count plan**.
 2. Download the template and add one row per location or SKU. Rows with the same `Count Plan Name` in one warehouse form one plan.
 3. Drop the file on the page.
 
@@ -88,7 +88,7 @@ Lines can only be added to pending plans, and a row must match the plan's count 
 
 ## Recurring counts
 
-To create cycle counts on a schedule, select **Recurring counts** on the Count Plan page. It opens the Cycle Count wave rules.
+To create cycle counts on a schedule, select **More > Recurring counts** on the Count plans page. It opens the cycle count wave rules.
 
 ## Related pages
 

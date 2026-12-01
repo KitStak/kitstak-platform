@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { requirePagePermission } from '@/server/auth/permissions';
 import { BillingReportsPage } from '@/components/billing/billing-reports-page';
 
-export const metadata: Metadata = { title: 'Billing Report' };
+export const metadata: Metadata = { title: 'Billing report' };
 
 /** Server-side gate: roles without access go to /forbidden instead of seeing a retryable 403 grid. */
 async function Gated() {

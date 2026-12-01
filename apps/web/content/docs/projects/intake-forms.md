@@ -5,7 +5,7 @@ section: Forms
 order: 10
 ---
 
-An intake form is a link you share with anyone: customers, partners or teammates. Each response becomes a task in your project, or waits in the project's Triage queue first. No account is needed to fill in a public form.
+An intake form is a link you share with anyone: clients, partners or teammates. Each response becomes a task in your project, or waits in the project's Triage queue first. No account is needed to fill in a public form.
 
 ## Before you start
 
@@ -84,7 +84,7 @@ On the **Settings** tab:
 | --- | --- |
 | **New tasks** | **Start in status** (the project’s first status to start), **Section**, **Assign to**, **Priority** (used when no question sets it) and **Labels** |
 | **After someone sends it** | **Send responses to Triage first**, the **Thank-you message**, and **Tell these people about each response** |
-| **Who can fill it in** | **Anyone with the link** (customers, partners and teammates, no sign-in needed) or **Only people in** your organization (they sign in first, good for internal requests). With **Anyone with the link**, you can also **Ask for name and email** |
+| **Who can fill it in** | **Anyone with the link** (clients, partners and teammates, no sign-in needed) or **Only people in** your organization (they sign in first, good for internal requests). With **Anyone with the link**, you can also **Ask for name and email** |
 | **Form status** | **Accepting responses**. A form that is turned off shows a “not found” page until you turn it back on |
 
 With **Send responses to Triage first** on, responses wait in the project's **Triage** tab until someone accepts them. See [triage](/docs/projects/triage). Responses also set off **a task is created** automations.

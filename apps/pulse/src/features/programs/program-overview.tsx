@@ -132,7 +132,7 @@ export function ProgramOverview({ query, projectsHref }: { readonly query: UseQu
                 caption={
                   targetBp !== null ? (
                     <span data-testid="kpi-target">
-                      Target {formatPercentBp(targetBp, { digits: 0 })} for this customer
+                      Target {formatPercentBp(targetBp, { digits: 0 })} for this client
                       {target.clientPath ? (
                         <>
                           {' · '}

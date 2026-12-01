@@ -24,7 +24,8 @@ export function lineStateCaseSql(alias: string): string {
 
 export const ORDER_LINES_DEF: ReportDef = {
   gridKey: 'report-order-lines',
-  title: 'Order Line Progress',
+  title: 'Order line progress',
+  exportTitle: 'Order Line Progress',
   path: '/api/reports/order-lines',
   permission: 'fulfillment.shipment_orders.view',
   helper: 'Total always matches the dashboard number you opened it from.',

@@ -15,7 +15,7 @@ import { isAllowed } from '@/config/nav-access';
 import { usePermissionSet } from '@/lib/permissions-client';
 import { ANALYTICS_CATALOG } from '@/lib/grid-defs/reports/catalog';
 
-const SECTION_HEADING = { labor: 'Labor Analytics', operational: 'Operational Analytics' } as const;
+const SECTION_HEADING = { labor: 'Labor analytics', operational: 'Operational analytics' } as const;
 
 export function AnalyticsLanding({ section }: { readonly section?: 'labor' | 'operational' }) {
   const { permissions, isLoading } = usePermissionSet();

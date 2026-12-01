@@ -21,7 +21,7 @@ The Shopify connection downloads a client's open, unfulfilled orders and its pro
 
 ## Connect with a custom app
 
-1. Go to **Integrations > Plugin Integrations > Channel Integrations** and select **Connect** on **Shopify**.
+1. Go to **Integrations > Channels and carriers > Channel integrations** and select **Connect** on **Shopify**.
 2. Choose **Custom App**.
 3. Pick the **Client**.
 4. In **Your Shopify store name**, enter the handle, for example `harbor-lane`. KitStak connects to `harbor-lane.myshopify.com`.
@@ -69,7 +69,7 @@ If the install doesn't finish, the connection list shows **Shopify install didn'
 | KitStak to Shopify | Available or on hand quantity per linked location | Every hour |
 | KitStak to Shopify | Fulfillments with tracking numbers | Every 30 minutes |
 
-Orders whose SKUs don't exist go to **Missing Shipment Orders** with the reason, unless **Create nonexistent products when orders are downloaded** or **Partial orders** is on. See [Channel health and monitoring](/docs/wms/channel-health-and-monitoring).
+Orders whose SKUs don't exist go to **Missing shipment orders** with the reason, unless **Create nonexistent products when orders are downloaded** or **Partial orders** is on. See [Channel health and monitoring](/docs/wms/channel-health-and-monitoring).
 
 ## Related
 

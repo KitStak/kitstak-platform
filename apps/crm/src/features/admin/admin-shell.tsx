@@ -1,6 +1,6 @@
 'use client';
 /**
- * Admin center frame: org identity header, grouped left sub-nav (a horizontally scrolling tab
+ * Settings frame (`/admin`): org identity header, grouped left sub-nav (a horizontally scrolling tab
  * strip under 1024px) and the section content column. Nav items the caller lacks permission
  * for are hidden; the server still enforces every request.
  */
@@ -47,12 +47,12 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
             <div className="min-w-0">
               <p className="truncate text-sm text-fg-muted">{org.name}</p>
               <h1 className="text-md font-semibold text-fg">
-                Administration
+                Settings
                 <span className="sr-only">: {current.key === 'users' ? 'Users and members' : current.label}</span>
               </h1>
             </div>
           </div>
-          <nav aria-label="Admin sections" data-testid="admin-nav">
+          <nav aria-label="Settings sections" data-testid="admin-nav">
             {/* Mobile / tablet: horizontal strip */}
             <MobileStrip activeKey={current.key}>
               {visible.map((section) => (

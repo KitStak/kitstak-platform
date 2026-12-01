@@ -333,7 +333,7 @@ export function ReturnProcessPage() {
   const failed = seq.isError || rules.isError;
   return (
     <DataSetupShell>
-      <PageHeader title="Return Process" crumbLabel="Return Process" />
+      <PageHeader title="Return process" crumbLabel="Return process" />
       <div className="flex flex-col gap-5 px-6 pb-6 pt-4">
         {failed ? (
           <EmptyState

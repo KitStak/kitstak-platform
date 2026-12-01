@@ -1,11 +1,11 @@
 ---
 title: End of the day manifests and carrier pickup
-description: Close each carrier's daily manifest, print the End Of The Day report for the driver, schedule a carrier pickup, and set manifests to close automatically.
+description: Close each carrier's daily manifest, print the End of the day report for the driver, schedule a carrier pickup, and set manifests to close automatically.
 section: Packing and shipping
 order: 70
 ---
 
-Every label you create joins an open manifest for its carrier setup and ship day. At the end of the day you close the manifest and print the End Of The Day report to hand to the carrier. You can also book a carrier pickup for the packages on a manifest, and set a cutoff time so manifests close on their own.
+Every label you create joins an open manifest for its carrier setup and ship day. At the end of the day you close the manifest and print the End of the day report to hand to the carrier. You can also book a carrier pickup for the packages on a manifest, and set a cutoff time so manifests close on their own.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ Every label you create joins an open manifest for its carrier setup and ship day
 
 ## Find manifests
 
-1. Go to **Fulfillment > End Of The Day**.
+1. Go to **Fulfillment > End of the day**.
 2. Filter by carrier, status or ship date.
 
 | Column | What it shows |
@@ -25,7 +25,7 @@ Every label you create joins an open manifest for its carrier setup and ship day
 | **Close date** | When the manifest was closed, in the warehouse's time zone. |
 | **Report printed?** | Whether the report was printed. |
 | **Scheduled pickup** | The booked pickup time. |
-| **Total package** | Active packages. Select the number to see them in **Carrier Shipment Details**. |
+| **Total package** | Active packages. Select the number to see them in **Carrier shipment details**. |
 | **Voided packages** | Packages voided from this manifest. |
 
 ## Close a manifest and print the report
@@ -53,11 +53,11 @@ KitStak books a pickup with the carrier for the packages and stamps **Scheduled 
 
 ## Close manifests automatically
 
-1. Select **Auto-close** in the toolbar.
+1. Select **More > Auto-close**.
 2. In **Close of day automation**, choose a **Carrier setup** and a **Cutoff time**.
 3. Select **Add rule**.
 
-Every day at the cutoff time, in the warehouse's time zone, the carrier setup's open manifests close. The End Of The Day report is printed and stored as if you closed it by hand. Turn a rule off with its switch, or remove it. Each carrier setup takes one rule.
+Every day at the cutoff time, in the warehouse's time zone, the carrier setup's open manifests close. The End of the day report is printed and stored as if you closed it by hand. Turn a rule off with its switch, or remove it. Each carrier setup takes one rule.
 
 ## Related pages
 

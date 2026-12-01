@@ -14,7 +14,7 @@ Every picking job is made of tasks. A picking task names an order, a SKU, a sour
 
 ## Execute picking tasks
 
-1. Go to **Fulfillment > Order Operations Task Details**.
+1. Go to **Fulfillment > Order operations task details**.
 2. Filter by job code or task type, and select the tasks.
 3. Open **Task operations** and choose **Execute** (force-complete from the desktop).
 4. Choose the **Target location**, for example the packing station or a staging location.
@@ -36,7 +36,7 @@ When you enter less than the remaining quantity, the drawer shows **Partial exec
 
 - A missing log row is written.
 - The order's Pick Short Status becomes Open and the order is flagged **Pick short**.
-- The job shows an open pick short badge in **Job Management**.
+- The job shows an open pick short badge in **Job management**.
 
 ## Create a resolution job
 
@@ -54,7 +54,7 @@ The switch stays off, with the reason, when:
 
 ## Resolve a pick short on the order
 
-1. Go to **Fulfillment > Shipment Orders** and select the orders.
+1. Go to **Fulfillment > Shipment orders** and select the orders.
 2. Open **Warehouse ops** and choose **Resolve pick short**.
 3. Confirm with **Resolve**.
 
@@ -63,7 +63,7 @@ Short lines are reallocated from other locations that have stock. Lines that sti
 ## Print what the floor needs
 
 - **Print > Pick / pack short label** on the backlog prints an issue label for orders with an open or resolved pick or pack short.
-- **Print > Print pick short consolidation** in **Job Management** lists the short lines to re-pick.
+- **Print > Print pick short consolidation** in **Job management** lists the short lines to re-pick.
 
 ## Cancel or change picking tasks
 
@@ -72,6 +72,6 @@ Short lines are reallocated from other locations that have stock. Lines that sti
 
 ## Related pages
 
-- [Manage jobs in Job Management](/docs/wms/job-management)
+- [Manage jobs in Job management](/docs/wms/job-management)
 - [Mobile carts and totes for picking](/docs/wms/pick-mobile-carts-and-totes)
 - [Report a pack issue and use hospital locations](/docs/wms/pack-report-issue-and-hospitals)

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip } from '@/components/ui/tooltip';
 import { toast } from '@/components/ui/toast';
 import { DateCell } from '@/components/grid';
 import { isAllowed } from '@/config/nav-access';
@@ -101,15 +102,15 @@ function ReportCard({
   return (
     <div className="group relative flex items-start gap-3 rounded-lg border border-border bg-surface p-3.5 transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-sm focus-within:border-primary/50">
       <div className="min-w-0 flex-1">
-        <Link
-          href={item.href}
-          className="text-base font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary/40"
-        >
-          {item.label}
-        </Link>
-        <p className="mt-0.5 text-xs leading-[18px] text-secondary">
-          {item.description || 'Open the report.'}
-        </p>
+        {/* The description shows on hover and on keyboard focus of the link, the same on every card. */}
+        <Tooltip content={item.description} side="bottom">
+          <Link
+            href={item.href}
+            className="text-base font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary/40"
+          >
+            {item.label}
+          </Link>
+        </Tooltip>
       </div>
       <button
         type="button"
@@ -144,6 +145,8 @@ function RecentExports() {
         : false,
   });
   const rows = (q.data?.data ?? []).slice(0, 6);
+  // Nothing exported yet: no card. The Export button of each report says where its file goes.
+  if (rows.length === 0 && !q.error) return null;
   return (
     <section aria-labelledby="recent-exports" className="rounded-lg border border-border bg-surface">
       <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
@@ -154,22 +157,12 @@ function RecentExports() {
           View all
         </Link>
       </div>
-      {q.isPending ? (
-        <div className="space-y-2 px-4 pb-4">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-9 w-full" />
-          ))}
-        </div>
-      ) : q.error ? (
+      {q.error ? (
         <p className="px-4 pb-4 text-xs text-danger">
           Could not load your exports.{' '}
           <button type="button" className="font-medium underline" onClick={() => void q.refetch()}>
             Retry
           </button>
-        </p>
-      ) : rows.length === 0 ? (
-        <p className="px-4 pb-4 text-xs text-secondary">
-          No exports yet. Use Export As Excel at the bottom of any report and the file lands here.
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -267,9 +260,9 @@ export function ReportsHub({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col pb-10">
-      <PageHeader title="Report Hub" />
-      <div className="mx-6 mt-4 grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-5">
+      <PageHeader title="Report hub" />
+      <div className="mx-6 mt-4 flex flex-col gap-5 xl:flex-row">
+        <div className="min-w-0 flex-1 space-y-5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full max-w-[420px]">
               <Search
@@ -297,17 +290,19 @@ export function ReportsHub({
                 </button>
               ) : null}
             </div>
-            <SegmentedControl<View>
-              ariaLabel="Show"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'all', label: 'All reports' },
-                { value: 'favorites', label: `Favorites (${favoriteItems.length})` },
-              ]}
-            />
+            {favoriteItems.length > 0 || view === 'favorites' ? (
+              <SegmentedControl<View>
+                ariaLabel="Show"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'all', label: 'All reports' },
+                  { value: 'favorites', label: 'Favorites' },
+                ]}
+              />
+            ) : null}
             <span className="ml-auto text-xs text-faint" aria-live="polite">
-              {isLoading ? '' : `${total} report${total === 1 ? '' : 's'}`}
+              {term && !isLoading ? `${total} ${total === 1 ? 'report' : 'reports'}` : ''}
             </span>
           </div>
 
@@ -343,13 +338,8 @@ export function ReportsHub({
                     id={`grp-${g.heading}`}
                     className="mb-2 flex items-center gap-2 text-xs font-semibold text-secondary"
                   >
-                    <span className="grid h-6 w-6 place-items-center rounded-md bg-primary/10 text-primary">
-                      <Icon className="h-3.5 w-3.5" aria-hidden />
-                    </span>
+                    <Icon className="h-4 w-4 text-faint" aria-hidden />
                     {g.heading}
-                    <span className="font-normal normal-case tracking-normal text-faint">
-                      · {g.items.length}
-                    </span>
                   </h2>
                   <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                     {g.items.map((i) => (
@@ -366,21 +356,19 @@ export function ReportsHub({
             })
           )}
         </div>
-        <aside className="space-y-5">
-          <section
-            aria-labelledby="fav-list"
-            className="rounded-lg border border-border bg-surface px-4 py-3.5"
-          >
-            <h2
-              id="fav-list"
-              className="mb-2 flex items-center gap-1.5 text-base font-semibold text-foreground"
+        <aside className="shrink-0 space-y-5 empty:hidden xl:w-[340px]">
+          {favoriteItems.length > 0 ? (
+            <section
+              aria-labelledby="fav-list"
+              className="rounded-lg border border-border bg-surface px-4 py-3.5"
             >
-              <Star className="h-4 w-4 text-warning" fill="currentColor" aria-hidden />
-              Favorites
-            </h2>
-            {favoriteItems.length === 0 ? (
-              <p className="text-xs text-secondary">Star a report to pin it here.</p>
-            ) : (
+              <h2
+                id="fav-list"
+                className="mb-2 flex items-center gap-1.5 text-base font-semibold text-foreground"
+              >
+                <Star className="h-4 w-4 text-warning" fill="currentColor" aria-hidden />
+                Favorites
+              </h2>
               <ul className="space-y-1">
                 {favoriteItems.map((i) => (
                   <li key={i.href}>
@@ -394,8 +382,8 @@ export function ReportsHub({
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          ) : null}
           <RecentExports />
           <ScheduledReportsCard />
         </aside>

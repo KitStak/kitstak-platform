@@ -551,13 +551,15 @@ export const getSummary = scoped(async function getSummary(ctx: DomainContext, f
   const weekStartDay = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() - settings.weekStart + 7) % 7));
   let workDays = 0;
   for (let day = weekStartDay; day < today; day = addDays(day, 1)) if (settings.workingDays.includes(new Date(`${day}T00:00:00Z`).getUTCDay())) workDays += 1;
+  const hidePrograms = await programsReady(ctx);
   const workingDayList = sql`ARRAY[${sql.join(settings.workingDays.map((d) => sql`${d}`), sql`, `)}]::int[]`;
   const [profit, bridge, counts, progress, fix, alerts, serviceNoPrice] = await Promise.all([
     getProfit(ctx, 'month', filters, { comparePrior: true }),
     getCompanyBridge(ctx, filters),
-    rows<{ risk: string | null; n: number }>(
+    // `listed` are the jobs of the Jobs list and "Jobs that need you": program jobs live under Programs.
+    rows<{ risk: string | null; n: number; listed: number }>(
       db,
-      sql`SELECT st.risk_status AS risk, count(*)::int AS n FROM pulse.jobs j LEFT JOIN pulse.job_stats st ON st.job_id = j.id
+      sql`SELECT st.risk_status AS risk, count(*)::int AS n, (count(*) FILTER (WHERE NOT (j.program_job AND ${hidePrograms})))::int AS listed FROM pulse.jobs j LEFT JOIN pulse.job_stats st ON st.job_id = j.id
            WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.archived_at IS NULL AND j.status IN ('active', 'on_hold') ${siteFilter} GROUP BY st.risk_status`,
     ),
     rows<{ active: number; logged: number; reviewed: number; unbilled: string }>(
@@ -587,7 +589,7 @@ export const getSummary = scoped(async function getSummary(ctx: DomainContext, f
     // Every unpriced extra service entry in an open month, on a job or on a client: the count month close uses.
     countServiceEntriesNoPrice(db, ctx.orgId, { siteId: filters.siteId ?? null }),
   ]);
-  const byRisk = new Map(counts.map((row) => [row.risk ?? 'none', row.n]));
+  const byRisk = new Map(counts.map((row) => [row.risk ?? 'none', row.listed]));
   const totalPrior = profit.total.prior;
   return {
     from: filters.from,

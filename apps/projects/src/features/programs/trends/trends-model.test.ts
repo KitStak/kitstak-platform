@@ -38,7 +38,7 @@ describe('trends model', () => {
 
   it('groups by customer with a subtotal and totals per unit label', () => {
     const table = trendsTable(data, info);
-    expect(table.groups.map((group) => group.name)).toEqual(['Gripwell', 'No customer']);
+    expect(table.groups.map((group) => group.name)).toEqual(['Gripwell', 'No client']);
     expect(table.groups[0]!.subtotal?.cells[1]).toEqual({ month: '2026-11', units: '14372.000', revenueCents: '3017040' });
     expect(table.groups[1]!.subtotal).toBeNull();
     expect(table.totals.map((line) => line.name)).toEqual(['Total kits', 'Total orders']);

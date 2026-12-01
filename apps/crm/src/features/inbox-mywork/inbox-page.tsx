@@ -28,14 +28,14 @@ const FILTER_LABEL: Readonly<Record<InboxFilter, string>> = {
 
 const EMPTY: Readonly<Record<InboxFilter, { title: string; description?: string }>> = {
   all: {
-    title: 'Inbox zero',
+    title: 'No updates yet',
     description: 'Updates on items you own, follow or are mentioned in land here.',
   },
   mentions: {
     title: 'No mentions',
     description: 'When someone @mentions you in an update, it shows up here.',
   },
-  unread: { title: "You're all caught up" },
+  unread: { title: 'No unread updates' },
 };
 
 function isFilter(value: string | null): value is InboxFilter {
@@ -133,6 +133,9 @@ export function InboxPage() {
     [replyAsync, markReadMutate],
   );
 
+  const isFiltered = filter !== 'all' || boardId !== undefined;
+  // Filters over nothing are noise: an empty inbox shows its empty state alone.
+  const showFilters = isFiltered || threads.length > 0 || feed.isPending;
   const boardOptions = [
     { value: 'all', label: 'All boards' },
     ...(boards.data ?? []).map((board) => ({ value: board.id, label: board.name })),
@@ -144,29 +147,31 @@ export function InboxPage() {
       icon={<InboxIcon />}
     >
       <div className="-mt-3 flex w-full max-w-[800px] flex-col gap-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <Tabs value={filter} onValueChange={(value) => setFilterParam(value === 'all' ? null : value)}>
-            <TabsList aria-label="Filter inbox" className="gap-5">
-              {INBOX_FILTERS.map((option) => (
-                <TabsTrigger
-                  key={option}
-                  value={option}
-                  count={option === 'unread' && unreadCount > 0 ? unreadCount : undefined}
-                  data-testid={`inbox-filter-${option}`}
-                >
-                  {FILTER_LABEL[option]}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          <Select
-            value={boardId ?? 'all'}
-            onValueChange={(value) => setBoardParam(value === 'all' ? null : value)}
-            options={boardOptions}
-            aria-label="Filter by board"
-            className="sm:w-56"
-          />
-        </div>
+        {showFilters ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <Tabs value={filter} onValueChange={(value) => setFilterParam(value === 'all' ? null : value)}>
+              <TabsList aria-label="Filter inbox" className="gap-5">
+                {INBOX_FILTERS.map((option) => (
+                  <TabsTrigger
+                    key={option}
+                    value={option}
+                    count={option === 'unread' && unreadCount > 0 ? unreadCount : undefined}
+                    data-testid={`inbox-filter-${option}`}
+                  >
+                    {FILTER_LABEL[option]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            <Select
+              value={boardId ?? 'all'}
+              onValueChange={(value) => setBoardParam(value === 'all' ? null : value)}
+              options={boardOptions}
+              aria-label="Filter by board"
+              className="sm:w-56"
+            />
+          </div>
+        ) : null}
 
         <div
           aria-busy={feed.isPending || feed.isPlaceholderData || undefined}
@@ -209,7 +214,7 @@ export function InboxPage() {
               title={boardId ? 'No updates on this board' : EMPTY[filter].title}
               description={boardId ? 'Try another board or clear the filter.' : EMPTY[filter].description}
               actions={
-                boardId || filter !== 'all' ? (
+                isFiltered ? (
                   <Button
                     variant="secondary"
                     onClick={() => {
@@ -217,7 +222,7 @@ export function InboxPage() {
                       setBoardParam(null);
                     }}
                   >
-                    Show all updates
+                    Clear filters
                   </Button>
                 ) : undefined
               }

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Header "Add Inventory" drawer (spec 04 §2.4). Cascades Warehouse → Location (3+
+ * Header "Add inventory" drawer (spec 04 §2.4). Cascades Warehouse → Location (3+
  * chars) / LP → Client → Product → Pack Type; changing a parent clears its children.
  * Lot / expiry / production date appear only when the product tracks them.
  */
@@ -153,7 +153,7 @@ export function AddInventoryDrawer({
     <Drawer
       open={open}
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title="Add Inventory"
+      title="Add inventory"
       description="Adds stock as an Inventory Adjustment in the ledger."
       width={45}
     >

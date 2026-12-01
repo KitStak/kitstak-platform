@@ -14,11 +14,11 @@ A purchase order (PO) tells the warehouse what stock to expect: which client, wh
 
 ## Open the purchase order list
 
-1. Go to **Inventory > Purchase Orders**, or press `G` then `R`.
+1. Go to **Inventory > Purchase orders**, or press `G` then `R`.
 2. Search with **Search by code or reference**, or add filters.
 3. Select a row to open the purchase order.
 
-The page has four tabs: **Purchase Order**, **Vendors**, **Receiving History** and **Putaway**.
+The page has four tabs: **Purchase Order**, **Vendors**, **Receiving history** and **Putaway**.
 
 Main columns: **PO number**, **Status**, **Vendor**, **Reference number**, **Purchase price**, **Total quantity**, **PO type**, **Tags**, **Client**, **Warehouse**, **Created date**, **Planned receiving date**, **Actual receiving date**, **Planned arrival date** and **Actual arrival date**.
 
@@ -39,9 +39,8 @@ Select one or more purchase orders, then use the buttons above the grid.
 
 | Button | What it does |
 | --- | --- |
-| **Create purchase order** | Opens the PO wizard. See [Create a purchase order](/docs/wms/create-purchase-order). |
+| **New purchase order** | Opens the PO wizard. See [Create a purchase order](/docs/wms/create-purchase-order). |
 | **Import** | **Purchase orders** or **Serial numbers** from Excel. |
-| **Putaway & reports** | Opens the **Putaway worklist**, the **PO receiving report** and **Receiving performance**. |
 | **Tag** | Adds tags to the selected purchase orders. |
 | **Label** | **Product label** per line or per unit, or the **Purchase order** document as a PDF. |
 | **Cancel order** | Cancels the selected Pending or Started orders. |
@@ -66,7 +65,7 @@ Lines of a Completed or Cancelled PO can't change.
 
 1. Open the purchase order.
 2. In **Summary**, select the **Change status** button next to the status.
-3. In **Change Purchase Order Status**, pick an available **New status**. Unavailable ones show why.
+3. In **Change purchase order status**, pick an available **New status**. Unavailable ones show why.
 4. Enter a **Reason** of at least 3 characters.
 5. Select **Change status**.
 

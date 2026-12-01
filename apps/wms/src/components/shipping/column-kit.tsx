@@ -8,6 +8,7 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { DATE_TIME_COLUMN_WIDTH, DateCell, MoneyCell, QtyCell, YesNoPill } from '@/components/grid/cells';
 import { StatusPill, TonePill } from '@/components/ui/status-pill';
+import { carrierLabel } from '@/lib/carrier-label';
 import { formatGridDateTime } from '@/lib/format';
 import { Tag } from '@kitstak/ui/dashboard';
 import { statusLabel, statusTone } from '@/lib/status-colors';
@@ -76,7 +77,7 @@ export function CarrierMark({ code, title }: { readonly code: string; readonly t
     text: key.slice(0, 2) || '?',
   };
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" title={title ?? code}>
+    <span className="inline-flex min-w-0 items-center gap-1.5" title={title ?? carrierLabel(code)}>
       <span
         aria-hidden
         style={{ backgroundColor: mark.bg, color: mark.fg }}
@@ -85,9 +86,9 @@ export function CarrierMark({ code, title }: { readonly code: string; readonly t
         {mark.text}
       </span>
       {mark.text.toUpperCase() === key ? (
-        <span className="sr-only">{code}</span>
+        <span className="sr-only">{carrierLabel(code)}</span>
       ) : (
-        <span className="shrink-0 whitespace-nowrap">{code}</span>
+        <span className="shrink-0 whitespace-nowrap">{carrierLabel(code)}</span>
       )}
     </span>
   );

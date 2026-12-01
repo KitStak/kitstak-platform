@@ -20,6 +20,8 @@ export interface EmptyStateProps {
   /** CTA cards ("Create order", "Import file", …). */
   readonly cards?: readonly EmptyStateAction[];
   readonly compact?: boolean;
+  /** The page's whole list is empty: the page header hides its copy of `action` (PageHeader `primary`). */
+  readonly list?: boolean;
   readonly className?: string;
 }
 
@@ -89,10 +91,12 @@ export function EmptyState({
   action,
   cards,
   compact,
+  list,
   className,
 }: EmptyStateProps) {
   return (
     <div
+      data-list-empty={list ? '' : undefined}
       className={cn(
         'flex flex-col items-center justify-center text-center',
         compact ? 'px-4 py-8' : 'px-6 py-14',

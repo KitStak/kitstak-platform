@@ -12,6 +12,7 @@ import { PersonAvatar } from '@/components/pm';
 import { MAX_ATTACHMENT_BYTES } from '@/lib/constants';
 import { useProjectFiles, useProjectTasks } from '@/lib/hooks/use-data';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
+import { countOf } from '@/lib/noise';
 import { qk } from '@/lib/query-keys';
 import type { AttachmentDTO } from '@/lib/types';
 import { deleteAttachmentAction, restoreAttachmentAction, uploadAttachmentAction } from '@/server/actions/attachments';
@@ -139,15 +140,18 @@ export function ProjectFiles() {
     <div className="relative mx-auto min-h-full w-full max-w-[1240px] px-4 py-5 sm:px-6" data-testid="project-files" {...dropProps}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="mr-auto">
-          <h2 className="text-md font-semibold text-fg">Files</h2>
-          <p className="text-xs text-fg-muted">{all.length ? `${all.length} ${all.length === 1 ? 'file' : 'files'} · ${size(totalBytes)}` : 'Everything attached to this project and its tasks'}</p>
+          {/* The Files tab is the visible heading. */}
+          <h2 className="sr-only">Files</h2>
+          {all.length ? <p className="text-xs text-fg-muted">{countOf(all.length, 'file', 'files')} · {size(totalBytes)}</p> : null}
         </div>
         {canUpload ? (
           <>
             <input ref={input} type="file" multiple hidden onChange={(event) => { void upload(event.target.files); event.target.value = ''; }} data-testid="files-input" />
-            <Button leadingIcon={<Upload aria-hidden />} loading={uploading > 0} onClick={() => input.current?.click()}>
-              {uploading > 0 ? `Uploading ${uploading}…` : 'Upload files'}
-            </Button>
+            {all.length > 0 || uploading > 0 ? (
+              <Button leadingIcon={<Upload aria-hidden />} loading={uploading > 0} onClick={() => input.current?.click()}>
+                {uploading > 0 ? `Uploading ${uploading}…` : 'Upload files'}
+              </Button>
+            ) : null}
           </>
         ) : null}
       </div>
@@ -187,11 +191,11 @@ export function ProjectFiles() {
             illustration="board"
             title="No files yet"
             description={canUpload ? 'Drag files here, or upload them. Files attached to tasks show up here too.' : 'Files attached to this project and its tasks show up here.'}
-            actions={canUpload ? <Button leadingIcon={<Upload aria-hidden />} onClick={() => input.current?.click()}>Upload files</Button> : null}
+            actions={canUpload && uploading === 0 ? <Button leadingIcon={<Upload aria-hidden />} onClick={() => input.current?.click()}>Upload files</Button> : null}
           />
         </div>
       ) : list.length === 0 ? (
-        <EmptyState illustration="search" size="sm" title="No files match" description="Try another name or pick All." />
+        <EmptyState illustration="search" size="sm" title="No files match" description="Try another name or pick All." actions={<Button variant="secondary" onClick={() => { setQuery(''); setKind('all'); }}>Clear filters</Button>} />
       ) : layout === 'list' ? (
         <ul className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs" data-testid="files-list">
           {list.map((file) => (

@@ -9,13 +9,13 @@ A rate shopping preset tells KitStak how to choose a carrier service when it buy
 
 ## Before you start
 
-- The client needs access to a carrier setup in **Carrier Integrations** at the warehouse. Otherwise the client list reads "No client has carrier services at this warehouse."
+- The client needs access to a carrier setup in **Carrier integrations** at the warehouse. Otherwise the client list reads "No client has carrier services at this warehouse."
 - You need the Rate Shopping view permission, and edit permission to change presets.
 
 ## Create a preset
 
-1. Go to **Automation > Rate Shopping**.
-2. Select **Create Rate Shopping Preset**.
+1. Go to **Automation > Rate shopping**.
+2. Select **New rate shopping preset**.
 3. Fill in **General**, **Settings** and **Shipment methods**.
 4. Select **Save**.
 
@@ -50,7 +50,7 @@ Keep **Use all available services.** on to compare every service the client has.
 - On the order wizard **Shipping** step, choose it in **Rate shopping preset**.
 - In a workflow, add the **Set Rate Shopping Preset** action. See [Build workflows and test them against an order](/docs/wms/workflow-rules).
 
-Labels bought with a preset show **Rate shopping** and the **Rate shopping name** in **Carrier Shipment Details**.
+Labels bought with a preset show **Rate shopping** and the **Rate shopping name** in **Carrier shipment details**.
 
 ## Edit or delete
 

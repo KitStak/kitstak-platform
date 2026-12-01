@@ -14,8 +14,8 @@ A webhook sends a JSON message to a web address you choose each time something h
 
 ## Add a webhook
 
-1. Open the board and select **Integrate** in the header, or open the **Integrations** tab of the board’s automations.
-2. Under **Webhooks**, select **Add webhook**.
+1. Open the board, then **More board actions > Integrations**, or open the **Integrations** tab of the board’s automations.
+2. Under **Webhooks**, select **New webhook**.
 3. Enter the **Endpoint URL**, for example `https://example.com/hooks/kitstak`.
 4. Under **Events**, pick what to send. See the table below.
 5. Select **Create webhook**.

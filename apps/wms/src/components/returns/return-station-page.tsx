@@ -10,11 +10,11 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ClipboardList, Hand, ListChecks, MapPin, ScanLine, Warehouse } from 'lucide-react';
+import { ClipboardList, Hand, MapPin, ScanLine, Warehouse } from 'lucide-react';
 import { useStationMemory } from '@/components/packing/station-memory';
 import { PageHeader } from '@/components/layout/page-header';
 import { Avatar } from '@/components/ui/avatar';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Callout } from '@/components/ui/callout';
 import { Card } from '@/components/ui/card';
@@ -228,16 +228,7 @@ export function ReturnStationPage() {
   return (
     <div className="pb-8">
       {mode !== 'home' ? <StickyFooterToastOffset /> : null}
-      <PageHeader
-        title="Return station"
-        breadcrumbs={[{ label: 'Fulfillment' }, { label: 'Outbound' }, { label: 'Return Station' }]}
-        actions={
-          <Link href="/orders/returns" className={buttonVariants({ variant: 'secondary' })}>
-            <ListChecks className="h-3.5 w-3.5" aria-hidden />
-            Return orders
-          </Link>
-        }
-      />
+      <PageHeader title="Return station" />
       <div className="grid gap-4 px-6 pt-4 xl:grid-cols-[300px_minmax(0,1fr)_280px]">
         <Card className="flex flex-col gap-4 self-start p-4">
           <h2 className="flex items-center gap-2 text-sm font-semibold">

@@ -9,6 +9,7 @@
 import * as React from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Gauge, Truck } from 'lucide-react';
+import { carrierLabel } from '@/lib/carrier-label';
 import { apiFetch } from '@/lib/api-client';
 import { useFormat } from '@/lib/format';
 import { BILLING_PARTY_TYPES, EXPORT_REASONS } from '@/lib/enums';
@@ -150,7 +151,7 @@ export function StepShipping() {
   const carrierOptions = carriers.map((c) => ({
     value: c.connectionId,
     label: c.label,
-    description: c.carrierCode,
+    description: carrierLabel(c.carrierCode),
   }));
   const serviceOptions = (connection?.services ?? []).map((s) => ({
     value: s.id,

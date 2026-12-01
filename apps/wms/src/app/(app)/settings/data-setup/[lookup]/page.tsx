@@ -12,7 +12,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lookup } = await params;
-  return { title: lookupBySlug(lookup)?.title ?? 'Data Setup' };
+  return { title: lookupBySlug(lookup)?.title ?? 'Data setup' };
 }
 
 async function Body({ params }: Props) {

@@ -284,7 +284,7 @@ export function CountSheet({
         {pending && onCreateJob ? (
           <Button variant="primary" className="mt-2" onClick={onCreateJob}>
             <ClipboardList className="h-3.5 w-3.5" aria-hidden />
-            Create Job
+            Create job
           </Button>
         ) : null}
       </div>

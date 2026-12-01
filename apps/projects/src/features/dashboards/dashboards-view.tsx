@@ -21,7 +21,17 @@ import { ProjectHealthBadge, healthMismatch } from '@/features/projects/health';
 import { healthProgressTone } from '@/lib/health';
 import { ProgressRing } from './charts';
 import { ProgramsSection, type ProgramsDashboardData } from './program-panels';
-import { BurnPanel, CompletedPanel, CycleTimePanel, KpiTiles, OverduePanel, StatusPanel, VelocityPanel, WorkloadPanel } from './report-panels';
+import {
+  BurnPanel,
+  CompletedPanel,
+  CycleTimePanel,
+  KpiTiles,
+  OverduePanel,
+  StatusPanel,
+  VelocityPanel,
+  WorkloadPanel,
+} from './report-panels';
+import { showsBurn, showsCycleTime, showsOverdueByPerson, showsVelocity, showsWorkload } from './report-visibility';
 
 export interface DashboardsFilters {
   readonly project?: string;
@@ -62,7 +72,7 @@ function PortfolioProjects({ projects, spaces }: { readonly projects: readonly P
           {counts.map((c) => (c.count ? <span key={c.health} style={{ width: `${(c.count / total) * 100}%`, background: HEALTH_TONE[c.health] }} /> : null))}
         </div>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary">
-          {counts.map((c) => (
+          {counts.filter((c) => c.count > 0).map((c) => (
             <li key={c.health} className="inline-flex items-center gap-1.5">
               <span aria-hidden className="size-2 rounded-full" style={{ background: HEALTH_TONE[c.health] }} />
               {PROJECT_HEALTH_LABELS[c.health]} <strong className="font-semibold text-fg tabular-nums">{c.count}</strong>
@@ -116,8 +126,8 @@ function PortfolioProjects({ projects, spaces }: { readonly projects: readonly P
 function ReportSkeleton() {
   return (
     <div className="flex flex-col gap-5" aria-busy="true" aria-label="Loading reports">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {Array.from({ length: 6 }, (_, i) => (
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} height={104} rounded="lg" />
         ))}
       </div>
@@ -248,24 +258,28 @@ export function DashboardsView({ initialReport, initialProjects, initialFilters,
         <EmptyState
           illustration="workspace"
           title="Reports fill in as you work"
-          description="Create a project and add a few tasks."
-          actions={can('project:create') ? <Link href={routes.newProject()}><Button>Create a project</Button></Link> : null}
+          description="Start a project and add a few tasks."
+          actions={can('project:create') ? <Link href={routes.newProject()}><Button>New project</Button></Link> : null}
         />
       ) : (
         <div className={cn('flex flex-col gap-5 transition-opacity duration-[var(--duration-fast)]', report.isPlaceholderData && 'opacity-60')} data-testid="report-body">
           <KpiTiles report={data} />
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            <BurnPanel report={data} />
+          <div className={cn('grid gap-5', showsBurn(data) && 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]')}>
+            {showsBurn(data) ? <BurnPanel report={data} /> : null}
             <StatusPanel report={data} />
           </div>
-          <div className="grid gap-5 lg:grid-cols-2">
-            <VelocityPanel report={data} />
-            <CycleTimePanel report={data} />
-          </div>
-          <div className="grid items-start gap-5 lg:grid-cols-2">
-            <WorkloadPanel report={data} personText={personText} />
-            <OverduePanel report={data} personText={personText} />
-          </div>
+          {showsVelocity(data) || showsCycleTime(data) ? (
+            <div className={cn('grid gap-5', showsVelocity(data) && showsCycleTime(data) && 'lg:grid-cols-2')}>
+              {showsVelocity(data) ? <VelocityPanel report={data} /> : null}
+              {showsCycleTime(data) ? <CycleTimePanel report={data} /> : null}
+            </div>
+          ) : null}
+          {showsWorkload(data) || showsOverdueByPerson(data) ? (
+            <div className={cn('grid items-start gap-5', showsWorkload(data) && showsOverdueByPerson(data) && 'lg:grid-cols-2')}>
+              {showsWorkload(data) ? <WorkloadPanel report={data} personText={personText} /> : null}
+              {showsOverdueByPerson(data) ? <OverduePanel report={data} personText={personText} /> : null}
+            </div>
+          ) : null}
           <div className={cn('grid gap-5', data.scope.kind === 'portfolio' && 'lg:grid-cols-2')}>
             {data.scope.kind === 'portfolio' ? <PortfolioProjects projects={portfolioProjects} spaces={spaceById} /> : null}
             <CompletedPanel report={data} taskHref={taskHref} />

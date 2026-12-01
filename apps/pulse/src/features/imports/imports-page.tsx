@@ -34,8 +34,6 @@ function allowedStreams(page: PulsePage): readonly StreamInfo[] {
   return STREAMS.filter((stream) => canImportStream(page.access.role, stream.id) && (stream.id !== 'labor_rates' || canPulse(page.access.role, 'rate:manage')));
 }
 
-const SUBTITLE = 'Bring in spreadsheets and download your data as CSV files. Pulse works with nothing else installed.';
-
 /** Import center: one card per data stream with its template, and the history of past imports. */
 export async function ImportsPage() {
   const page = await pulsePage(routes.importCenter(), 'import');
@@ -43,7 +41,7 @@ export async function ImportsPage() {
   const streams = allowedStreams(page);
   if (streams.length === 0) {
     return (
-      <Page title="Import and export" subtitle={SUBTITLE} tabs={<DataTabs active="import" />}>
+      <Page title="Import and export" tabs={<DataTabs active="import" />}>
         <Panel>
           <Teach icon={FileSpreadsheet} title="Your role cannot import files" why="Importing changes the numbers everyone sees, so it needs a supervisor or a manager. You can still download data from the Export tab." actions={<ButtonLink href={routes.exportCenter()}>Go to Export</ButtonLink>} />
         </Panel>
@@ -54,7 +52,6 @@ export async function ImportsPage() {
   return (
     <Page
       title="Import and export"
-      subtitle={SUBTITLE}
       tabs={<DataTabs active="import" />}
       actions={
         <ButtonLink href={routes.newImport()} icon={<Upload aria-hidden />} testId="import-new">
@@ -95,7 +92,7 @@ export async function NewImportPage({ searchParams }: { readonly searchParams: P
     );
   }
   return (
-    <Page title="New import" subtitle="Pick what you are bringing in. Each kind of data has its own simple file." breadcrumbs={breadcrumbs} width="narrow">
+    <Page title="New import" breadcrumbs={breadcrumbs} width="narrow">
       <Panel title="What are you bringing in?">
         <ul className="-my-1 flex flex-col divide-y divide-border-subtle">
           {streams.map((stream) => (

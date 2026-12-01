@@ -132,6 +132,8 @@ export function TopBar() {
           <Tooltip content={<span className="flex items-center gap-1.5">New task <Kbd>C</Kbd></span>}>
             <Button
               size="sm"
+              // App chrome is never the crimson button: the page keeps its one primary (UI-NOISE.md rule 3).
+              variant="secondary"
               leadingIcon={<Plus aria-hidden />}
               onClick={() => openQuickAdd()}
               data-testid="topbar-quick-add"
@@ -144,7 +146,7 @@ export function TopBar() {
           </Tooltip>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" aria-label="More ways to create" className="hidden h-8 rounded-l-none border-l border-l-white/30 px-1.5 sm:inline-flex" data-testid="topbar-create-menu">
+              <Button size="sm" variant="secondary" aria-label="More ways to create" className="-ml-px hidden h-8 rounded-l-none px-1.5 sm:inline-flex" data-testid="topbar-create-menu">
                 <ChevronDown aria-hidden />
               </Button>
             </DropdownMenuTrigger>
@@ -164,7 +166,7 @@ export function TopBar() {
                     New project
                   </DropdownMenuItem>
                   {newProgram ? (
-                    <DropdownMenuItem icon={<Repeat2 aria-hidden />} description="Repeat kitting for one customer" onSelect={() => router.push(newProgram)} data-testid="topbar-new-program">
+                    <DropdownMenuItem icon={<Repeat2 aria-hidden />} description="Repeat kitting for one client" onSelect={() => router.push(newProgram)} data-testid="topbar-new-program">
                       New program
                     </DropdownMenuItem>
                   ) : null}
@@ -194,11 +196,12 @@ export function TopBar() {
           </DropdownMenu>
         </div>
         <nav aria-label="Quick actions" className="flex shrink-0 items-center gap-0.5">
+          {/* The sidebar's Inbox link carries the unread count; the bell shows only where the sidebar is a drawer. */}
           <Link
             href={routes.inbox()}
             aria-label={count > 0 ? `Inbox (${count} unread)` : 'Inbox'}
             data-testid="topbar-inbox"
-            className="relative hidden size-8 items-center justify-center rounded-md text-icon sm:inline-flex hover:bg-hover hover:text-icon-strong focus-visible:outline-2 focus-visible:outline-focus"
+            className="relative hidden size-8 items-center justify-center rounded-md text-icon sm:inline-flex md:hidden hover:bg-hover hover:text-icon-strong focus-visible:outline-2 focus-visible:outline-focus"
           >
             <Bell aria-hidden className="size-[18px]" />
             {count > 0 ? (

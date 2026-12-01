@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { CarrierErrorsPage } from '@/components/integrations/carrier-errors/carrier-errors-page';
 
-export const metadata: Metadata = { title: 'Void/Cancel Label - Carrier Monitoring' };
+export const metadata: Metadata = { title: 'Void/cancel label - carrier monitoring' };
 
 export default function Page() {
   return (

@@ -14,7 +14,7 @@ A location is any place that holds stock: a bin, a shelf, a rack position, a rec
 
 ## Open the locations list
 
-1. Go to **Settings > Master Data > Locations**, or press `G` then `L`.
+1. Go to **Settings > Master data > Locations**, or press `G` then `L`.
 2. Search with **Search location code or barcode**, or add filters.
 3. Select a row to open the location detail page.
 
@@ -34,13 +34,13 @@ Location zones and location groups are lists you keep in **Setup**:
 
 | Button | What it does |
 | --- | --- |
-| **Create location** | Opens the location wizard. See [Create a location](/docs/wms/create-location). |
+| **New location** | Opens the location wizard. See [Create a location](/docs/wms/create-location). |
 | **Generate locations** | Builds many locations from a pattern. See [Generate a rack layout](/docs/wms/generate-locations). |
 | **Import** | **Bulk import locations** to add new ones, **Bulk update locations** to change existing ones by code. |
 | **Assign capacity** | Excel imports for product and LP capacity: **Bulk import product capacity**, **Bulk update product capacity**, **Bulk import LP capacity**, **Bulk update LP capacity**. |
 | **Setup** | Opens the location masters above. |
 
-On a phone, these fold into **More** next to **Create**.
+Everything but **New location** is under **More**.
 
 ## Lock or unlock a location
 

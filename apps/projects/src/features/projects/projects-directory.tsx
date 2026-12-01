@@ -51,6 +51,7 @@ import { SampleProjectButton } from '@/features/onboarding/sample-project-button
 import { PROJECT_HEALTHS, PROJECT_HEALTH_LABELS, PROJECT_STATUSES, PROJECT_STATUS_LABELS, type ProjectHealth, type ProjectStatus } from '@/lib/constants';
 import { useProjects, useSpaces } from '@/lib/hooks/use-data';
 import { qk } from '@/lib/query-keys';
+import { countOf, showsDirectoryToolbar } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import type { ProjectSummary, SpaceDTO } from '@/lib/types';
 import { archiveProjectAction, deleteProjectAction, duplicateProjectAction, restoreProjectAction, starProjectAction } from '@/server/actions/projects';
@@ -294,15 +295,19 @@ function ProjectCard({ project, space, ops, canCreate }: { readonly project: Pro
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <ProgressRing percent={project.progress.percent} size={48} strokeWidth={4.5} label={`${project.name} progress`} tone={ringTone(project.health)} />
+        {project.progress.total > 0 ? (
+          <Tooltip content={`${project.progress.done} of ${countOf(project.progress.total, 'task', 'tasks')} done`}>
+            <span tabIndex={0} className="relative z-[1] inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-focus">
+              <ProgressRing percent={project.progress.percent} size={48} strokeWidth={4.5} label={`${project.name} progress`} tone={ringTone(project.health)} />
+            </span>
+          </Tooltip>
+        ) : null}
         <div className="min-w-0 flex-1">
           <div className="mb-1">
             <ProjectHealthBadge project={project} size="sm" />
           </div>
-          <p className="truncate text-xs text-fg-secondary">
-            {project.progress.total === 0 ? 'No tasks yet' : `${project.progress.done} of ${project.progress.total} tasks done`}
-            {project.progress.overdue > 0 ? <span className="font-medium text-danger-text"> · {project.progress.overdue} overdue</span> : null}
-          </p>
+          {project.progress.total === 0 ? <p className="truncate text-xs text-fg-secondary">No tasks yet</p> : null}
+          {project.progress.overdue > 0 ? <p className="truncate text-xs font-medium text-danger-text">{project.progress.overdue} overdue</p> : null}
         </div>
       </div>
       {project.healthNote ? <p className="line-clamp-2 text-sm text-fg-secondary">{project.healthNote}</p> : null}
@@ -397,10 +402,8 @@ function ProjectTable({
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-2">
-                    <ProgressRing percent={project.progress.percent} size={28} strokeWidth={3} showLabel={false} label={`${project.name} progress`} tone={ringTone(project.health)} />
-                    <span className="text-xs text-fg-secondary tabular-nums">
-                      <strong className="font-semibold text-fg">{project.progress.percent}%</strong> · {project.progress.done}/{project.progress.total}
-                    </span>
+                    {project.progress.total > 0 ? <ProgressRing percent={project.progress.percent} size={28} strokeWidth={3} showLabel={false} label={`${project.name} progress`} tone={ringTone(project.health)} /> : null}
+                    <span className="text-xs text-fg-secondary tabular-nums">{project.progress.total === 0 ? 'No tasks yet' : `${project.progress.done} of ${project.progress.total}`}</span>
                     {project.progress.overdue ? <Badge tone="danger">{project.progress.overdue} late</Badge> : null}
                   </div>
                 </td>
@@ -440,7 +443,8 @@ function SpaceSection({ title, icon, count, children, defaultOpen = true, id }: 
           <ChevronDown aria-hidden className={cn('size-4 text-icon transition-transform duration-[var(--duration-fast)]', !open && '-rotate-90')} />
           {icon}
           {title}
-          <span className="rounded-full bg-sunken px-1.5 text-xs font-medium text-fg-muted tabular-nums">{count}</span>
+          {/* Open, the section shows its projects; folded, the count stands in for them. */}
+          {open ? null : <span className="rounded-full bg-sunken px-1.5 text-xs font-medium text-fg-muted tabular-nums">{count}</span>}
         </button>
       </h2>
       {open ? children : null}
@@ -487,7 +491,10 @@ export function ProjectsDirectory({
   const [show, setShow] = useState<'active' | 'completed' | 'archived'>('active');
   const archived = show === 'archived';
   const active = useProjects({}, { initialData: initialProjects });
-  const withArchived = useProjects({ archived: true }, { enabled: archived });
+  // Also read while nothing is active, so a workspace with only archived projects keeps the switch to them.
+  const noneActive = !(active.data ?? []).some((p) => !p.archivedAt && !p.isTemplate && p.status !== 'completed');
+  const withArchived = useProjects({ archived: true }, { enabled: archived || noneActive });
+  const archivedCount = (withArchived.data ?? []).filter((p) => p.archivedAt && !p.isTemplate).length;
   const spaces = useSpaces({ initialData: initialSpaces });
   const spaceById = useMemo(() => new Map((spaces.data ?? []).map((s) => [s.id, s])), [spaces.data]);
 
@@ -544,6 +551,10 @@ export function ProjectsDirectory({
     setHealth('all');
     setStarredOnly(false);
   };
+  // While the active list is empty, the empty state carries the primary button; the toolbar (with the
+  // Active / Completed / Archived switch) stays as long as there is a project in any state.
+  const activeEmpty = show === 'active' && !filtersOn && counts.total === 0;
+  const hasToolbar = showsDirectoryToolbar({ active: counts.total, completed: counts.completed, archived: archivedCount, inUse: show !== 'active' || filtersOn });
   const onSort = (key: SortKey) => setPrefs(prefs.sort === key ? { dir: prefs.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: 'asc' });
 
   const renderList = (list: readonly ProjectSummary[]) =>
@@ -561,151 +572,148 @@ export function ProjectsDirectory({
     <Page
       title="Projects"
       subtitle={
-        counts.total === 0 && !counts.completed ? undefined : (
-          <span>
-            {counts.total} active {counts.total === 1 ? 'project' : 'projects'}
-            {counts.offTrack ? <span className="text-danger-text"> · {counts.offTrack} off track</span> : null}
-            {counts.atRisk ? <span className="text-warning-text"> · {counts.atRisk} at risk</span> : null}
-            {!counts.offTrack && !counts.atRisk ? ' · all on track' : null}
+        // Only what the list does not say by itself: how many need help. The tabs carry the totals.
+        counts.offTrack || counts.atRisk || counts.review ? (
+          <span className="flex flex-wrap gap-x-2">
+            {counts.offTrack ? <span className="text-danger-text">{counts.offTrack} off track</span> : null}
+            {counts.atRisk ? <span className="text-warning-text">{counts.atRisk} at risk</span> : null}
             {counts.review ? (
               <span title="The owner's status and the numbers (time used vs tasks done) disagree. Look for the amber dot." data-testid="projects-review-count">
-                {' · '}
                 <span aria-hidden className="relative -top-px inline-block size-1.5 rounded-full bg-warning align-middle" /> {counts.review} {counts.review === 1 ? 'needs' : 'need'} a status check
               </span>
             ) : null}
-            {counts.completed ? <span> · {counts.completed} completed</span> : null}
           </span>
-        )
+        ) : undefined
       }
       actions={
-        <>
-          <Link href={routes.dashboards()} className="hidden sm:block">
-            <Button variant="secondary" leadingIcon={<BarChart3 aria-hidden />}>
-              Reports
+        canCreate && !activeEmpty ? (
+          <Link href={routes.newProject()}>
+            <Button leadingIcon={<Plus aria-hidden />} data-testid="new-project">
+              New project
             </Button>
           </Link>
-          {canCreate ? (
-            <Link href={routes.newProject()}>
-              <Button leadingIcon={<Plus aria-hidden />} data-testid="new-project">
-                New project
-              </Button>
-            </Link>
-          ) : null}
-        </>
+        ) : undefined
       }
     >
-      <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="projects-filters">
-        {customer ? (
-          <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-selected pr-1 pl-2.5 text-sm font-medium text-fg" data-testid="customer-filter">
-            Customer: {customer.name}
-            <button type="button" onClick={() => setCustomer(null)} aria-label={`Show projects for every customer`} className="inline-flex size-6 items-center justify-center rounded-sm hover:bg-hover">
-              <X aria-hidden className="size-3.5" />
-            </button>
-          </span>
-        ) : null}
-        <Input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setQuery('');
-          }}
-          placeholder="Find a project by name or key"
-          leadingIcon={<Search aria-hidden />}
-          aria-label="Find a project"
-          containerClassName="w-full sm:w-64"
-        />
-        <Select
-          aria-label="Space"
-          value={space}
-          onValueChange={setSpace}
-          options={[{ value: 'all', label: 'All spaces' }, ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name })), { value: 'none', label: 'Other projects' }]}
-          className="w-[calc(50%-4px)] sm:w-40"
-        />
-        <Select
-          aria-label="Status"
-          value={status}
-          onValueChange={(value) => setStatus(value as 'all' | ProjectStatus)}
-          options={[{ value: 'all', label: 'Any status' }, ...PROJECT_STATUSES.filter((s) => s !== 'archived' && (show === 'archived' || (show === 'completed' ? s === 'completed' : s !== 'completed'))).map((s) => ({ value: s, label: PROJECT_STATUS_LABELS[s] }))]}
-          className="w-[calc(50%-4px)] sm:w-36"
-        />
-        <Select
-          aria-label="Health"
-          value={health}
-          onValueChange={(value) => setHealth(value as 'all' | ProjectHealth)}
-          options={[{ value: 'all', label: 'Any health' }, ...PROJECT_HEALTHS.map((h) => ({ value: h, label: PROJECT_HEALTH_LABELS[h] }))]}
-          className="w-[calc(50%-4px)] sm:w-36"
-        />
-        <Button
-          variant={starredOnly ? 'secondary' : 'ghost'}
-          size="md"
-          aria-pressed={starredOnly}
-          leadingIcon={<Star aria-hidden className={cn(starredOnly && 'fill-warning text-warning')} />}
-          onClick={() => setStarredOnly(!starredOnly)}
-          className="w-[calc(50%-4px)] sm:w-auto"
-        >
-          Starred{counts.starred ? ` (${counts.starred})` : ''}
-        </Button>
-        {filtersOn ? (
-          <Button variant="ghost" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        ) : null}
-      </div>
-      <div className="mb-5 flex flex-wrap items-center gap-2" data-testid="projects-view-options">
-        <p className="mr-auto text-sm text-fg-muted" aria-live="polite">
-          {loading ? 'Loading…' : `${filtered.length} ${filtered.length === 1 ? 'project' : 'projects'}${filtersOn ? ' match' : ''}`}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup
-            label="Show"
-            value={show}
-            onValueChange={(value) => {
-              setShow(value);
-              setStatus('all');
-            }}
-            options={[
-              { value: 'active', label: `Active${counts.total ? ` (${counts.total})` : ''}` },
-              { value: 'completed', label: `Completed${counts.completed ? ` (${counts.completed})` : ''}` },
-              { value: 'archived', label: 'Archived' },
-            ]}
-          />
-          <ToggleGroup
-            label="Group"
-            value={prefs.grouped ? 'space' : 'none'}
-            onValueChange={(value) => setPrefs({ grouped: value === 'space' })}
-            options={[
-              { value: 'space', label: 'By space' },
-              { value: 'none', label: 'One list' },
-            ]}
-          />
-          <ToggleGroup
-            label="Layout"
-            value={prefs.layout}
-            onValueChange={(layout) => setPrefs({ layout })}
-            className="ml-auto sm:ml-0"
-            options={[
-              { value: 'cards', label: 'Cards', icon: <LayoutGrid aria-hidden />, iconOnly: true },
-              { value: 'table', label: 'Table', icon: <List aria-hidden />, iconOnly: true },
-            ]}
-          />
-          {prefs.layout === 'cards' ? (
-            <Select
-              aria-label="Sort by"
-              size="md"
-              value={prefs.sort}
-              onValueChange={(value) => setPrefs({ sort: value as SortKey, dir: 'asc' })}
-              options={[
-                { value: 'health', label: 'Needs attention first' },
-                { value: 'due', label: 'Due soonest' },
-                { value: 'progress', label: 'Least progress' },
-                { value: 'name', label: 'Name A to Z' },
-                { value: 'updated', label: 'Recently updated' },
-              ]}
-              className="w-44"
+      {hasToolbar ? (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="projects-filters">
+            {customer ? (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-selected pr-1 pl-2.5 text-sm font-medium text-fg" data-testid="customer-filter">
+                Client: {customer.name}
+                <button type="button" onClick={() => setCustomer(null)} aria-label={`Show projects for every client`} className="inline-flex size-6 items-center justify-center rounded-sm hover:bg-hover">
+                  <X aria-hidden className="size-3.5" />
+                </button>
+              </span>
+            ) : null}
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setQuery('');
+              }}
+              placeholder="Find a project by name or key"
+              leadingIcon={<Search aria-hidden />}
+              aria-label="Find a project"
+              containerClassName="w-full sm:w-64"
             />
-          ) : null}
-        </div>
-      </div>
+            <Select
+              aria-label="Space"
+              value={space}
+              onValueChange={setSpace}
+              options={[{ value: 'all', label: 'All spaces' }, ...(spaces.data ?? []).map((s) => ({ value: s.id, label: s.name })), { value: 'none', label: 'Other projects' }]}
+              className="w-[calc(50%-4px)] sm:w-40"
+            />
+            <Select
+              aria-label="Status"
+              value={status}
+              onValueChange={(value) => setStatus(value as 'all' | ProjectStatus)}
+              options={[{ value: 'all', label: 'Any status' }, ...PROJECT_STATUSES.filter((s) => s !== 'archived' && (show === 'archived' || (show === 'completed' ? s === 'completed' : s !== 'completed'))).map((s) => ({ value: s, label: PROJECT_STATUS_LABELS[s] }))]}
+              className="w-[calc(50%-4px)] sm:w-36"
+            />
+            <Select
+              aria-label="Health"
+              value={health}
+              onValueChange={(value) => setHealth(value as 'all' | ProjectHealth)}
+              options={[{ value: 'all', label: 'Any health' }, ...PROJECT_HEALTHS.map((h) => ({ value: h, label: PROJECT_HEALTH_LABELS[h] }))]}
+              className="w-[calc(50%-4px)] sm:w-36"
+            />
+            <Button
+              variant={starredOnly ? 'secondary' : 'ghost'}
+              size="md"
+              aria-pressed={starredOnly}
+              leadingIcon={<Star aria-hidden className={cn(starredOnly && 'fill-warning text-warning')} />}
+              onClick={() => setStarredOnly(!starredOnly)}
+              className="w-[calc(50%-4px)] sm:w-auto"
+            >
+              Starred{counts.starred ? ` (${counts.starred})` : ''}
+            </Button>
+            {filtersOn ? (
+              <Button variant="ghost" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            ) : null}
+          </div>
+          <div className="mb-5 flex flex-wrap items-center gap-2" data-testid="projects-view-options">
+            {/* The tabs say how many there are; a filter says how many match. */}
+            <p className="mr-auto text-sm text-fg-muted" aria-live="polite">
+              {loading ? 'Loading…' : filtersOn && filtered.length > 0 ? `${countOf(filtered.length, 'project', 'projects')} ${filtered.length === 1 ? 'matches' : 'match'}` : ''}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <ToggleGroup
+                label="Show"
+                value={show}
+                onValueChange={(value) => {
+                  setShow(value);
+                  setStatus('all');
+                }}
+                options={[
+                  { value: 'active', label: `Active${counts.total ? ` (${counts.total})` : ''}` },
+                  ...(counts.completed || show === 'completed' ? [{ value: 'completed' as const, label: counts.completed ? `Completed (${counts.completed})` : 'Completed' }] : []),
+                  { value: 'archived', label: 'Archived' },
+                ]}
+              />
+              {(spaces.data ?? []).length > 0 ? (
+                <ToggleGroup
+                  label="Group"
+                  value={prefs.grouped ? 'space' : 'none'}
+                  onValueChange={(value) => setPrefs({ grouped: value === 'space' })}
+                  options={[
+                    { value: 'space', label: 'By space' },
+                    { value: 'none', label: 'One list' },
+                  ]}
+                />
+              ) : null}
+              <ToggleGroup
+                label="Layout"
+                value={prefs.layout}
+                onValueChange={(layout) => setPrefs({ layout })}
+                className="ml-auto sm:ml-0"
+                options={[
+                  { value: 'cards', label: 'Cards', icon: <LayoutGrid aria-hidden />, iconOnly: true },
+                  { value: 'table', label: 'Table', icon: <List aria-hidden />, iconOnly: true },
+                ]}
+              />
+              {prefs.layout === 'cards' ? (
+                <Select
+                  aria-label="Sort by"
+                  size="md"
+                  value={prefs.sort}
+                  onValueChange={(value) => setPrefs({ sort: value as SortKey, dir: 'asc' })}
+                  options={[
+                    { value: 'health', label: 'Needs attention first' },
+                    { value: 'due', label: 'Due soonest' },
+                    { value: 'progress', label: 'Least progress' },
+                    { value: 'name', label: 'Name A to Z' },
+                    { value: 'updated', label: 'Recently updated' },
+                  ]}
+                  className="w-44"
+                />
+              ) : null}
+            </div>
+          </div>
+        </>
+      ) : null}
 
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading projects">
@@ -734,7 +742,7 @@ export function ProjectsDirectory({
             ) : canCreate && show === 'active' ? (
               <>
                 <Link href={routes.newProject()}>
-                  <Button leadingIcon={<Plus aria-hidden />}>Create a project</Button>
+                  <Button leadingIcon={<Plus aria-hidden />} data-testid="new-project">New project</Button>
                 </Link>
                 {/* Studio onboarding: a practice project to explore with. */}
                 <SampleProjectButton />

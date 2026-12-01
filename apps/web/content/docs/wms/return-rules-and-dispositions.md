@@ -14,7 +14,7 @@ Return rules decide what the return station accepts. They check every returned l
 
 ## Change the return rules
 
-1. Go to **Settings > Data Setup** and open **Return Process**. The **Return Process settings** link on the return station opens the same page.
+1. Go to **Settings > Data setup** and open **Return process**. The **Return Process settings** link on the return station opens the same page.
 2. Turn each rule on or off.
 3. Save.
 

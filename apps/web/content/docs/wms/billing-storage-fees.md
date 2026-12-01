@@ -10,7 +10,7 @@ Storage fees bill the inventory a client holds in the warehouse. KitStak takes a
 ## Before you start
 
 - The billing form must be in **Draft**.
-- Snapshots start the night after stock is received. You can see them in the **Inventory Snapshot Report**. See [Inventory reports](/docs/wms/analytics-inventory-grids).
+- Snapshots start the night after stock is received. You can see them in the **Inventory snapshot report**. See [Inventory reports](/docs/wms/analytics-inventory-grids).
 
 ## Create a storage fee
 

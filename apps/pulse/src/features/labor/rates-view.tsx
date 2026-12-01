@@ -41,6 +41,7 @@ import {
   toast,
 } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
+import { ExplainStatic } from '@/components/pulse/explain';
 import { Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { Teach } from '@/components/pulse/teach';
@@ -312,7 +313,7 @@ export function RatesView({
                 leadingIcon={<Plus aria-hidden />}
                 onClick={() => setClassDialog({ id: null, name: '', kind: 'employee' })}
               >
-                Add a labor class
+                New labor class
               </Button>
               <ButtonLink href={routes.newImport('labor_rates')} variant="secondary">
                 Import labor rates
@@ -338,7 +339,7 @@ export function RatesView({
         title="Labor classes"
         action={
           <IconButton
-            label="Add a labor class"
+            label="New labor class"
             icon={<Plus aria-hidden />}
             size="sm"
             variant="ghost"
@@ -402,13 +403,15 @@ export function RatesView({
             title={current.name}
             action={
               <div className="flex items-center gap-1.5">
-                <Button
-                  leadingIcon={<Plus aria-hidden />}
-                  onClick={() => newRate()}
-                  disabled={Boolean(current.archivedAt)}
-                >
-                  {live ? 'Change the rate' : 'Add a rate'}
-                </Button>
+                {live && live.wageCents !== null ? (
+                  <Button
+                    leadingIcon={<Plus aria-hidden />}
+                    onClick={() => newRate()}
+                    disabled={Boolean(current.archivedAt)}
+                  >
+                    Change the rate
+                  </Button>
+                ) : null}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <IconButton
@@ -546,8 +549,9 @@ export function RatesView({
                         <span className="font-semibold text-fg">
                           {formatMoneyPerHour(rate.loadedRateCents, { empty: 'Hidden' })}
                         </span>
-                        {rate.wageCents !== null
-                          ? ` = wage ${formatMoney(rate.wageCents)} + ${formatPercentBp((rate.payrollTaxBp ?? 0) + (rate.benefitsBp ?? 0) + (rate.otherBurdenBp ?? 0))} on top + ${formatMoney(rate.overheadPerHourCents)} overhead`
+                        {/* How the rate in use is made up is in the card above. */}
+                        {rate.wageCents !== null && rate.id !== live?.id
+                          ? ` = wage ${formatMoney(rate.wageCents)} + ${formatPercentBp((rate.payrollTaxBp ?? 0) + (rate.benefitsBp ?? 0) + (rate.otherBurdenBp ?? 0))} on top${rate.overheadPerHourCents ? ` + ${formatMoney(rate.overheadPerHourCents)} overhead` : ''}`
                           : ''}
                         {rate.note ? (
                           <span className="block truncate text-xs text-fg-muted">{rate.note}</span>
@@ -617,10 +621,10 @@ function NoRate({
         {name} has no rate yet.{' '}
         {defaultRateCents !== null && defaultRateCents > 0
           ? `Its hours are costed at the workspace default of ${formatMoneyPerHour(defaultRateCents)}.`
-          : 'Its hours cost nothing in Pulse until you add one, so job profit looks better than it is.'}
+          : 'Its hours cost nothing in Pulse until you add one, so profit looks better than it is.'}
       </p>
       <Button leadingIcon={<Plus aria-hidden />} onClick={onAdd}>
-        Add a rate
+        New rate
       </Button>
     </div>
   );
@@ -666,7 +670,7 @@ export function RateReadout({ rate, name }: { readonly rate: LoadedRate; readonl
         )}
       </div>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-3">
-        {PARTS.map((part) => (
+        {PARTS.filter((part) => part.key === 'wage' || values[part.key] > 0).map((part) => (
           <div
             key={part.key}
             className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:gap-0"
@@ -688,13 +692,17 @@ export function RateReadout({ rate, name }: { readonly rate: LoadedRate; readonl
           </div>
         ))}
       </dl>
-      <p className="text-sm text-fg-secondary">
+      <p className="flex flex-wrap items-center gap-x-1 text-sm text-fg-secondary">
         An overtime hour costs{' '}
         <span className="font-medium text-fg tabular-nums">
           {formatMoney(centsToNumber(rate.overtimeRateCents))}
         </span>
-        . Payroll taxes grow with overtime pay. Benefits and overhead do not: health insurance does not cost
-        more in hour 41.
+        .
+        <ExplainStatic
+          title="An overtime hour"
+          rule="Payroll taxes grow with overtime pay. Benefits and overhead do not: health insurance does not cost more in hour 41."
+          rows={[{ label: 'An overtime hour', value: formatMoney(centsToNumber(rate.overtimeRateCents)), kind: 'total' }]}
+        />
       </p>
     </div>
   );
@@ -744,7 +752,7 @@ function ClassDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="sm">
         <DialogHeader
-          title={state.id ? 'Edit the labor class' : 'Add a labor class'}
+          title={state.id ? 'Edit the labor class' : 'New labor class'}
           description="A kind of worker with its own cost for an hour."
           icon={<Users aria-hidden />}
         />
@@ -798,7 +806,7 @@ function ClassDialog({
               Cancel
             </Button>
             <Button type="submit" loading={create.pending || update.pending} disabled={!name.trim()}>
-              {state.id ? 'Save' : 'Add'}
+              {state.id ? 'Save' : 'Create'}
             </Button>
           </DialogFooter>
         </form>
@@ -1092,7 +1100,7 @@ function RateDialog({
               Cancel
             </Button>
             <Button type="submit" loading={create.pending || update.pending}>
-              {form.rateId ? 'Save the rate' : 'Add the rate'}
+              {form.rateId ? 'Save the rate' : 'Create rate'}
             </Button>
           </DialogFooter>
         </form>

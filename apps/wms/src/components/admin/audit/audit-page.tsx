@@ -281,7 +281,7 @@ export function AuditPage() {
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title="Audit Log" />
+      <PageHeader title="Audit log" />
       <StatTiles onFilter={filterTo} />
       <GridToolbar
         {...g.toolbarProps}

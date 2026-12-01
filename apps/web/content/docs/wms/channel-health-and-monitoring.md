@@ -14,7 +14,7 @@ Channel monitoring tells you whether each store connection is healthy and gives 
 
 ## Channel Health Overview
 
-Go to **Integrations > Channel Monitoring > Channel Health Overview**.
+Go to **Integrations > Channel monitoring > Channel health overview**.
 
 At the top, one card per channel shows its number of setups and how many are low performing. Pick a card to filter the grid, or filter it by client. A setup is low performing when its success rate in the last 24 hours is below 80%.
 
@@ -31,7 +31,7 @@ At the top, one card per channel shows its number of setups and how many are low
 
 ## Channel Setup Details
 
-Go to **Integrations > Channel Monitoring > Channel Setup Details**, then pick a **Setup name**. The header shows its **Channel**, **Client** and **Warehouses**. The page has these cards:
+Go to **Integrations > Channel monitoring > Channel setup details**, then pick a **Setup name**. The header shows its **Channel**, **Client** and **Warehouses**. The page has these cards:
 
 | Card | What it shows |
 | --- | --- |
@@ -48,9 +48,9 @@ Each list card has **Show all**, which opens the full list filtered to this setu
 
 ## Items For Review
 
-The **Items For Review** tab holds four lists.
+The **Items for review** tab holds four lists.
 
-### Missing Shipment Orders
+### Missing shipment orders
 
 Orders the store has that KitStak couldn't import. Columns: **Order code**, **Last error code**, **Status**, **Last updated**, **Channel setup**, **Channel order #**, **Channel**, **Client** and **Order date**. **Status** is **Error**, **Retrying** or **Resolved**.
 
@@ -64,7 +64,7 @@ Orders the store has that KitStak couldn't import. Columns: **Order code**, **La
 
 Errors grouped by reason. Columns: **Error reason**, **Channel setup**, **Channel**, **Client**, **Errors**, **Orders** and **Last occurrence**. **Show affected orders** lists the orders behind an error, and **Open in Missing Orders** takes you to them.
 
-### Workflow Blocked Shipment Orders
+### Workflow blocked shipment orders
 
 Orders a workflow stopped with **Block Order** or **Partially Block Order**. Columns: **Order code**, **Fully or partially**, **Channel setup name**, **Channel**, **Client**, **Order date**, **Workflow name**, **Action name** and **Warehouse**.
 
@@ -81,9 +81,9 @@ Columns: **KitStak SKU**, **Seller SKU**, **Channel setup name**, **Channel**, *
 
 ## A daily routine
 
-1. Open **Channel Health Overview** and look for low performing setups and **Paused** download status.
-2. Open **Missing Shipment Orders**, fix each cause and select **Retry download**.
-3. Open **Recent Errors** to spot a cause that affects many orders.
+1. Open **Channel health overview** and look for low performing setups and **Paused** download status.
+2. Open **Missing shipment orders**, fix each cause and select **Retry download**.
+3. Open **Recent errors** to spot a cause that affects many orders.
 4. Release workflow blocked orders that are ready to ship.
 
 ## Related

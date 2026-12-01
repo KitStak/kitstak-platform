@@ -21,7 +21,7 @@ import { refreshSessionCache } from './session-cache';
 
 const TABS = [
   { value: 'personal', label: 'Personal info', icon: <UserRound aria-hidden /> },
-  { value: 'preferences', label: 'Preferences', icon: <SlidersHorizontal aria-hidden /> },
+  { value: 'preferences', label: 'Settings', icon: <SlidersHorizontal aria-hidden /> },
   { value: 'notifications', label: 'Notifications', icon: <Bell aria-hidden /> },
   { value: 'security', label: 'Password & sessions', icon: <Lock aria-hidden /> },
   { value: 'api', label: 'API tokens', icon: <KeyRound aria-hidden /> },

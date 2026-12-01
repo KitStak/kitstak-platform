@@ -20,7 +20,7 @@ Widgets are the building blocks of a dashboard. Each one reads items from the bo
 4. Pick a size: **Small**, **Medium** or **Large**.
 5. Add it. It drops into the first free spot, and you can drag it anywhere afterwards.
 
-For a faster start, use **Quick add** in the toolbar, or **More widgets…** for the full gallery.
+For a faster start, open the arrow next to **Add widget** for **Quick add**, or **More widgets…** for the full gallery.
 
 ## Widgets
 
@@ -30,7 +30,7 @@ For a faster start, use **Quick add** in the toolbar, or **More widgets…** for
 | **Chart** | Bar, stacked, line, area, pie or donut over any column |
 | **Battery** | Progress at a glance: how items split across status labels |
 | **Table** | A filtered, sortable list of items across boards |
-| **Funnel** | Stage-by-stage conversion for a pipeline status column |
+| **Funnel** | Stage-by-stage conversion for a pipeline status column. Each bar counts everything that got that far |
 | **Forecast** | Pipeline, probability-weighted and won value by close month |
 | **Leaderboard** | Rank people by deals won, revenue or any number |
 | **Workload** | Who has too much on their plate, week by week against capacity |

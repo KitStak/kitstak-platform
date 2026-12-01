@@ -71,7 +71,7 @@ export const RECORD_TRIGGER_RECIPES: readonly RecordTriggerRecipe[] = [
     kind: 'crm_deal_won',
     app: 'crm',
     title: 'Deal won, start the project',
-    description: 'When a CRM deal moves to Won, create a project from a template, linked to the deal and its customer.',
+    description: 'When a CRM deal moves to Won, create a project from a template, linked to the deal and its client.',
     defaultName: 'Start a project when a deal is won',
   },
   {

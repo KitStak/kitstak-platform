@@ -50,16 +50,16 @@ Each row has these actions:
 | **Bulk Import Warehouse Replenishment Levels** | **Products > Bulk import/update > Warehouse replenishment levels** | Min and max quantity of a SKU in a warehouse |
 | **Bulk Import SKU Based Inventory Allocation** | **Products > Bulk import/update > SKU based inventory allocation** | An allocation percent or quantity of a SKU for a channel |
 | **Bulk Update Kit Components** | **Products > Bulk import/update > Kit-components** | A component SKU and quantity of a kit |
-| **Import Purchase Order** | **Purchase Orders > Import > Purchase orders** | A purchase order line |
-| **Import PO Serial Numbers** | **Purchase Orders > Import > Serial numbers** | A pre-advised serial number on a PO line |
-| **Import Inventory** | **Inventory by Location > Import** | Stock of a SKU in a location |
+| **Import Purchase Order** | **Purchase orders > Import > Purchase orders** | A purchase order line |
+| **Import PO Serial Numbers** | **Purchase orders > Import > Serial numbers** | A pre-advised serial number on a PO line |
+| **Import Inventory** | **Inventory by location > More > Import** | Stock of a SKU in a location |
 | **Bulk Import Locations** | **Locations > Import > Bulk import locations** | A new location |
 | **Bulk Update Locations** | **Locations > Import > Bulk update locations** | Fields on an existing location, matched by warehouse and code |
 | **Bulk Import Product Capacity** and **Bulk Update Product Capacity** | **Locations > Assign capacity** | Min and max quantity of a SKU in a location |
 | **Bulk Import LP Capacity** and **Bulk Update LP Capacity** | **Locations > Assign capacity** | How many LPs of a type a location holds |
-| **Import LP Number** | **LP Numbers > Import LP number** | A license plate number of an LP type |
-| **Import Location Count Plan** | **Count Plan > Import > Import location count plan** | A location to count on a count plan |
-| **Import SKU Count Plan** | **Count Plan > Import > Import SKU count plan** | A SKU to count on a count plan |
+| **Import LP Number** | **LP numbers > Import LP number** | A license plate number of an LP type |
+| **Import Location Count Plan** | **Count plans > Import > Import location count plan** | A location to count on a count plan |
+| **Import SKU Count Plan** | **Count plans > Import > Import SKU count plan** | A SKU to count on a count plan |
 
 ## Template columns
 

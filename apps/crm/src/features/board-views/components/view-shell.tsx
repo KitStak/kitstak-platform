@@ -3,7 +3,8 @@
  * Shared chrome for every board view: the in-view toolbar (search + view-specific controls +
  * the settings popover), section building blocks for settings, error / filtered-empty states.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -23,6 +24,15 @@ import {
 } from '@/components/ui';
 import { ColumnTypeIcon } from '@/features/cells';
 import type { ColumnDto } from '@/server/services/contracts/dto';
+
+/** `undefined`: no host, the toolbar sits in the view. `null`: a host that is not mounted yet. */
+const ViewToolbarSlotContext = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
+ * Where the view toolbar is drawn. The board page gives its tab row, so a view adds no third header
+ * row. Nothing is drawn until the host exists: moving the toolbar later would remount it and lose focus.
+ */
+export const ViewToolbarSlot = ViewToolbarSlotContext.Provider;
 
 export interface ViewToolbarProps {
   readonly search: string;
@@ -53,13 +63,17 @@ export function ViewToolbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const searchWrap = useRef<HTMLDivElement>(null);
   const expanded = searchOpen || search.length > 0;
+  const slot = useContext(ViewToolbarSlotContext);
   useEffect(() => {
     if (searchOpen) searchWrap.current?.querySelector('input')?.focus();
   }, [searchOpen]);
-  return (
+  const toolbar = (
     <div
       data-testid="view-toolbar"
-      className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border-subtle bg-panel px-4 py-2 max-[640px]:px-3"
+      className={cn(
+        'flex min-h-12 flex-wrap items-center gap-2',
+        slot ? 'py-1.5' : 'border-b border-border-subtle bg-panel px-4 py-2 max-[640px]:px-3',
+      )}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
       <div className="flex shrink-0 items-center gap-2">
@@ -116,6 +130,8 @@ export function ViewToolbar({
       </div>
     </div>
   );
+  if (slot === undefined) return toolbar;
+  return slot ? createPortal(toolbar, slot) : null;
 }
 
 export function SettingsSection({ title, children, hint }: { readonly title: string; readonly children: ReactNode; readonly hint?: ReactNode }) {

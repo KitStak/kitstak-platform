@@ -1,6 +1,6 @@
 'use client';
 /**
- * "Customer 360" card for the project Overview: the live CRM picture (headline deal with stage,
+ * "Client 360" card for the project Overview: the live CRM picture (headline deal with stage,
  * value, close date and owner, the customer's contacts, last touch) and the live WMS picture
  * (SKUs received, open orders, shipped this week, the receipt to watch, inventory exceptions)
  * for the customer this project serves, plus risks that only show up across apps ("Deal close
@@ -34,6 +34,7 @@ import type { IntegrationTargetType } from '@/lib/constants';
 import type { Customer360, Customer360Contact, Customer360Deal, Customer360Risk } from '@/server/integrations/customer360';
 import { LinkRecordDialog } from './link-record-dialog';
 import { RecordStatus, SiblingAppMark } from './record-chip';
+import { warehouseFacts, type WarehouseFact } from './warehouse-facts';
 
 export const customer360Key = (projectKey: string) => ['project', projectKey, 'customer-360'] as const;
 
@@ -174,7 +175,7 @@ function DealRow({ deal, currency }: { readonly deal: Customer360Deal; readonly 
         <span className="min-w-0 flex-1 truncate text-fg-secondary">{deal.name}</span>
         <RecordStatus status={deal.stage} />
         <span className="w-20 shrink-0 text-right text-xs text-fg-secondary tabular-nums">
-          {deal.amount !== null ? formatMoney(deal.amount, deal.currency ?? currency) : 'No value'}
+          {deal.amount !== null ? formatMoney(deal.amount, deal.currency ?? currency) : null}
         </span>
       </a>
     </li>
@@ -210,7 +211,7 @@ function CrmStrip({
   const crm = data.crm;
   const deal = crm?.headline ?? null;
   if (!crm || !deal) {
-    const who = data.account?.name ?? data.customer?.name ?? 'this customer';
+    const who = data.account?.name ?? data.customer?.name ?? 'this client';
     return (
       <div className="flex min-w-0 flex-col gap-2">
         <StripHeading app="crm" label="CRM" href={data.account?.url ?? data.urls.crm} linkLabel={data.account ? 'Open account in CRM' : 'Open CRM'} />
@@ -260,41 +261,46 @@ function CrmStrip({
         {deal.linked ? <span className="shrink-0 rounded-sm bg-primary-subtle px-1.5 py-px text-2xs font-semibold text-primary-text">This project</span> : null}
         <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/headline:opacity-100" />
       </a>
-      <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-        <Metric
-          label="Stage"
-          value={deal.stage ? <RecordStatus status={deal.stage} className="text-sm" /> : 'No stage'}
-          hint={deal.probability !== null && deal.outcome === 'open' ? `${deal.probability}% likely` : null}
-          href={deal.url}
-          testId="c360-stage"
-        />
-        <Metric
-          label="Value"
-          value={deal.amount !== null ? formatMoney(deal.amount, deal.currency ?? crm.currency) : 'Not set'}
-          href={deal.url}
-          tone={deal.outcome === 'won' ? 'success' : 'default'}
-          testId="c360-value"
-        />
-        <Metric
-          label="Close date"
-          icon={<CalendarClock aria-hidden className="size-3" />}
-          value={deal.closeDate ? dayLabel(deal.closeDate) : 'Not set'}
-          hint={deal.outcome !== 'open' ? 'Closed' : hint ? (hint.past ? `${hint.text}, still open` : hint.text) : null}
-          tone={hint?.past && deal.outcome === 'open' ? 'warning' : 'default'}
-          href={deal.url}
-          testId="c360-close"
-        />
-        <div className="flex min-w-0 flex-col gap-0.5 rounded-md px-2.5 py-2" data-testid="c360-owner">
-          <span className="text-xs font-medium text-fg-muted">Owner</span>
-          {deal.owner ? (
+      {/* A field nobody filled in is not drawn; the deal opens from its name. */}
+      <div className="grid grid-cols-2 gap-1 empty:hidden sm:grid-cols-4">
+        {deal.stage ? (
+          <Metric
+            label="Stage"
+            value={<RecordStatus status={deal.stage} className="text-sm" />}
+            hint={deal.probability !== null && deal.outcome === 'open' ? `${deal.probability}% likely` : null}
+            href={deal.url}
+            testId="c360-stage"
+          />
+        ) : null}
+        {deal.amount !== null ? (
+          <Metric
+            label="Value"
+            value={formatMoney(deal.amount, deal.currency ?? crm.currency)}
+            href={deal.url}
+            tone={deal.outcome === 'won' ? 'success' : 'default'}
+            testId="c360-value"
+          />
+        ) : null}
+        {deal.closeDate ? (
+          <Metric
+            label="Close date"
+            icon={<CalendarClock aria-hidden className="size-3" />}
+            value={dayLabel(deal.closeDate)}
+            hint={deal.outcome !== 'open' ? 'Closed' : hint ? (hint.past ? `${hint.text}, still open` : hint.text) : null}
+            tone={hint?.past && deal.outcome === 'open' ? 'warning' : 'default'}
+            href={deal.url}
+            testId="c360-close"
+          />
+        ) : null}
+        {deal.owner ? (
+          <div className="flex min-w-0 flex-col gap-0.5 rounded-md px-2.5 py-2" data-testid="c360-owner">
+            <span className="text-xs font-medium text-fg-muted">Owner</span>
             <span className="flex min-w-0 items-center gap-1.5">
               <Avatar name={deal.owner.name} src={deal.owner.image ?? undefined} size="xs" decorative />
               <span className="truncate text-sm font-medium text-fg">{deal.owner.name}</span>
             </span>
-          ) : (
-            <span className="text-sm text-fg-muted">No owner</span>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
       <ContactAvatars contacts={crm.contacts} />
       {deal.nextStep || crm.lastTouch ? (
@@ -339,6 +345,14 @@ function CrmStrip({
   );
 }
 
+const FACT_ICON: Readonly<Record<WarehouseFact['id'], ReactNode>> = {
+  skus: <Boxes aria-hidden className="size-3" />,
+  'open-orders': <PackageOpen aria-hidden className="size-3" />,
+  'open-receipts': <PackageCheck aria-hidden className="size-3" />,
+  shipped: <Truck aria-hidden className="size-3" />,
+  exceptions: <AlertTriangle aria-hidden className="size-3" />,
+};
+
 function WmsStrip({
   data,
   canEdit,
@@ -359,7 +373,7 @@ function WmsStrip({
           text={
             name
               ? `${name} is not set up as a client in WMS yet. Connect the client to see receipts, orders and shipments here.`
-              : 'No WMS client is connected to this project yet. Connect the customer to see receipts, orders and shipments here.'
+              : 'No WMS client is connected to this project yet. Connect the client to see receipts, orders and shipments here.'
           }
           action={
             name ? (
@@ -379,43 +393,15 @@ function WmsStrip({
     );
   }
   const receipt = wms.lastReceipt;
+  const facts = warehouseFacts(wms);
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="c360-wms">
       <StripHeading app="wms" label="Warehouse" href={wms.clientUrl} linkLabel="Open client in WMS" />
-      <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-        <Metric
-          label="SKUs received"
-          icon={<Boxes aria-hidden className="size-3" />}
-          value={wms.skusReceived30}
-          hint="Last 30 days"
-          href={wms.receivedUrl}
-          testId="c360-skus"
-        />
-        <Metric
-          label="Open orders"
-          icon={<PackageOpen aria-hidden className="size-3" />}
-          value={wms.openOrders}
-          hint={wms.openReceipts ? `${wms.openReceipts} receipt${wms.openReceipts === 1 ? '' : 's'} open` : 'No receipts open'}
-          href={wms.ordersUrl}
-          testId="c360-open-orders"
-        />
-        <Metric
-          label="Shipped, 7 days"
-          icon={<Truck aria-hidden className="size-3" />}
-          value={wms.shippedLast7}
-          hint={wms.lastShippedAt ? `Last ${formatRelative(wms.lastShippedAt)}` : 'Nothing shipped yet'}
-          href={wms.shippedUrl}
-          testId="c360-shipped"
-        />
-        <Metric
-          label="Exceptions"
-          icon={<AlertTriangle aria-hidden className="size-3" />}
-          value={wms.exceptions === 0 ? 'None' : wms.exceptions}
-          hint={wms.exceptions === 0 ? 'Inventory is clear' : 'Shortages and holds'}
-          href={wms.exceptionsUrl}
-          tone={wms.exceptions > 0 ? 'danger' : 'success'}
-          testId="c360-exceptions"
-        />
+      {facts.length === 0 && !receipt ? <p className="px-2.5 py-1 text-sm text-fg-muted">Nothing is open in the warehouse right now.</p> : null}
+      <div className="grid grid-cols-2 gap-1 empty:hidden sm:grid-cols-4">
+        {facts.map((fact) => (
+          <Metric key={fact.id} label={fact.label} icon={FACT_ICON[fact.id]} value={fact.value} hint={fact.hint} href={fact.href} tone={fact.id === 'exceptions' ? 'danger' : 'default'} testId={`c360-${fact.id}`} />
+        ))}
       </div>
       {receipt ? (
         <a
@@ -479,7 +465,7 @@ export function Customer360Strip({
   const [linking, setLinking] = useState<IntegrationTargetType | null>(null);
   if (query.isPending) {
     return (
-      <section aria-busy="true" aria-label="Loading customer" className="rounded-xl border border-border-subtle bg-panel p-4 shadow-xs lg:col-span-2">
+      <section aria-busy="true" aria-label="Loading client" className="rounded-xl border border-border-subtle bg-panel p-4 shadow-xs lg:col-span-2">
         <Skeleton width={180} height={14} />
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[0, 1, 2, 3].map((index) => (
@@ -493,7 +479,7 @@ export function Customer360Strip({
   // Hidden when the project serves no known customer (no customer, account or deal linked).
   if (!data || (!data.customer && !data.account && !data.crm)) return null;
   if (!data.available.crm && !data.available.wms) return null;
-  const name = data.customer?.name ?? data.account?.name ?? data.crm?.headline?.name ?? 'Customer';
+  const name = data.customer?.name ?? data.account?.name ?? data.crm?.headline?.name ?? 'Client';
   const editable = canEdit && Boolean(projectId);
   const sources = [data.available.crm ? 'CRM' : null, data.available.wms ? 'warehouse' : null].filter(Boolean).join(' and ');
 
@@ -511,7 +497,7 @@ export function Customer360Strip({
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
             <span className="relative inline-flex size-1.5 rounded-full bg-success" />
           </span>
-          Customer 360 · live from your {sources}
+          Client 360 · live from your {sources}
         </span>
         <span className="ml-auto flex items-center gap-1">
           <span className="hidden text-xs text-fg-muted sm:inline">Updated {formatRelative(data.checkedAt)}</span>

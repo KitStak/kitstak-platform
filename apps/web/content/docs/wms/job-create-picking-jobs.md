@@ -15,7 +15,7 @@ A picking job groups orders so one picker can collect their stock in one trip. W
 
 ## Create a new job
 
-1. Go to **Fulfillment > Shipment Orders**.
+1. Go to **Fulfillment > Shipment orders**.
 2. Select the orders. Only **Open**, **Shortage** or **Ready to Pick** orders without a job can join.
 3. Open **Warehouse ops** and choose **Picking / job operations**.
 4. Choose **Create new job** (batch the orders into new picking jobs).
@@ -64,6 +64,6 @@ Only pending picking jobs of the same warehouse are listed.
 
 ## Related pages
 
-- [Manage jobs in Job Management](/docs/wms/job-management)
+- [Manage jobs in Job management](/docs/wms/job-management)
 - [AI job batches and walk ordering](/docs/wms/job-ai-batches-and-walk-order)
 - [Execute picking tasks and handle pick shorts](/docs/wms/pick-execute-picking-tasks)

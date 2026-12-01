@@ -187,7 +187,7 @@ export const CUSTOM_FIELD_TYPE_LABELS: Readonly<Record<CustomFieldType, string>>
 export const INTEGRATION_TARGET_LABELS: Readonly<Record<IntegrationTargetType, string>> = {
   crm_item: 'CRM deal',
   crm_account: 'CRM account',
-  core_customer: 'Customer',
+  core_customer: 'Client',
   wms_order: 'WMS order',
   wms_work_order: 'WMS work order',
   wms_receipt: 'WMS receipt',

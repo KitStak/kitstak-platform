@@ -411,7 +411,7 @@ function LpsSection({ plan }: { readonly plan: PlanDetail }) {
           href={`/shipment-plans/lps?f.planCode=eq:${encodeURIComponent(plan.code)}`}
           className="text-xs text-primary hover:underline"
         >
-          Open in Plan LPs
+          Open in plan LPs
         </Link>
       </header>
       {loose.length > 0 ? (
@@ -490,7 +490,7 @@ export function PlanDetailPage({ id }: { readonly id: string }) {
           action={
             missing ? (
               <Link href="/shipment-plans" className="text-primary hover:underline">
-                Back to Shipment Plan
+                Back to shipment plans
               </Link>
             ) : (
               <Button onClick={() => void q.refetch()}>Retry</Button>
@@ -523,17 +523,9 @@ export function PlanDetailPage({ id }: { readonly id: string }) {
   return (
     <div className="flex flex-col gap-5 px-6 pb-10 pt-4">
       <div className="flex flex-col gap-1">
-        <Breadcrumbs
-          items={[
-            { label: 'Fulfillment' },
-            { label: 'Shipment Plan', href: '/shipment-plans' },
-            { label: p.code },
-          ]}
-        />
+        <Breadcrumbs items={[{ label: 'Shipment plans', href: '/shipment-plans' }, { label: p.code }]} />
         <DetailHeader
           title={p.code}
-          backHref="/shipment-plans"
-          backLabel="Shipment Plan"
           badges={
             <span className="flex flex-wrap items-center gap-2">
               <PlanStatusPopover

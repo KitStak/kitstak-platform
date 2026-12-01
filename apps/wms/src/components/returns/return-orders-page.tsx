@@ -40,6 +40,8 @@ import { DisabledReason } from '@/components/ui/tooltip';
 import { useApiQuery } from '@/lib/query-client';
 import { RETURN_STATUSES, type ReturnStatus } from '@/lib/enums';
 import { RETURN_ORDERS_GRID_KEY, RETURN_STATUS_HELP } from '@/lib/grid-defs/returns/return-orders';
+import { StatusChipsError, StatusChipsLoading } from '@/components/ui/status-chip-row';
+import { statusChips } from '@/lib/list-state';
 import { statusLabel, statusTone } from '@/lib/status-colors';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { BulkReturnInfoModal } from './bulk-return-info-modal';
@@ -60,31 +62,42 @@ import type { ReturnLineRow } from './return-types';
 /** Muted look for a disabled toolbar menu item (the reason shows as its description). */
 const MUTED_ITEM = 'opacity-60 [&_svg]:text-faint';
 
-function activeStatus(
+function activeStatuses(
   filters: readonly { field: string; op: string; values?: readonly string[] }[],
-): ReturnStatus | null {
-  const f = filters.find((x) => x.field === 'status' && x.op === 'in');
-  return f?.values?.length === 1 ? (f.values[0] as ReturnStatus) : null;
+): readonly string[] {
+  return filters.find((x) => x.field === 'status' && x.op === 'in')?.values ?? [];
 }
 
 function StatusPills({
   counts,
+  loading,
+  onRetry,
   active,
   onPick,
 }: {
   readonly counts: Readonly<Record<string, number>> | undefined;
-  readonly active: ReturnStatus | null;
+  readonly loading: boolean;
+  readonly onRetry: () => void;
+  /** Every status in the filter (a saved view can name several). */
+  readonly active: readonly string[];
   readonly onPick: (s: ReturnStatus | null) => void;
 }) {
-  const total = Object.values(counts ?? {}).reduce((s, n) => s + n, 0);
+  if (loading && !counts) return <StatusChipsLoading />;
+  if (!counts) return <StatusChipsError onRetry={onRetry} />;
+  const total = Object.values(counts).reduce((s, n) => s + n, 0);
+  // Nothing at zero (docs/design/UI-NOISE.md rule 2).
+  const chips = statusChips(RETURN_STATUSES, counts, active);
+  if (chips.length === 0) return null;
+  // Picking the only status in the filter takes the filter off.
+  const isOnly = (s: ReturnStatus) => active.length === 1 && active[0] === s;
   return (
     <div
       role="toolbar"
       aria-label="Filter by status"
-      className="flex flex-wrap items-center gap-1.5 px-6 pb-2"
+      className="flex flex-wrap items-center gap-1.5 px-6 pt-3"
     >
       <FilterChip
-        active={active === null}
+        active={active.length === 0}
         title="Counts are return lines: one grid row per RMA line"
         onClick={() => onPick(null)}
         label={
@@ -92,22 +105,19 @@ function StatusPills({
             <span className="sr-only">Counts are lines. </span>All lines
           </>
         }
-        count={counts ? total.toLocaleString() : '…'}
+        count={total.toLocaleString()}
       />
-      {RETURN_STATUSES.map((s) => {
-        const on = active === s;
-        return (
-          <FilterChip
-            key={s}
-            active={on}
-            title={RETURN_STATUS_HELP[s]}
-            onClick={() => onPick(on ? null : s)}
-            dot={statusTone(s, 'return').dot}
-            label={statusLabel(s)}
-            count={counts ? (counts[s] ?? 0).toLocaleString() : '…'}
-          />
-        );
-      })}
+      {chips.map((chip) => (
+        <FilterChip
+          key={chip.status}
+          active={chip.active}
+          title={RETURN_STATUS_HELP[chip.status]}
+          onClick={() => onPick(isOnly(chip.status) ? null : chip.status)}
+          dot={statusTone(chip.status, 'return').dot}
+          label={statusLabel(chip.status)}
+          count={chip.count.toLocaleString()}
+        />
+      ))}
     </div>
   );
 }
@@ -123,7 +133,7 @@ export function ReturnOrdersPage() {
   const summary = useApiQuery<Record<string, number>>(
     [...RETURN_KEYS.summary, summaryQs],
     `/api/returns/summary${summaryQs ? `?${summaryQs}` : ''}`,
-    { staleTime: 0 },
+    { staleTime: 0, placeholderData: (previous) => previous },
   );
   const perm = {
     status: useHydratedCan('inventory.return_orders.change_status'),
@@ -179,7 +189,7 @@ export function ReturnOrdersPage() {
     await invalidate();
   };
 
-  const status = activeStatus(g.grid.query.filters as never);
+  const statuses = activeStatuses(g.grid.query.filters as never);
   const pick = (s: ReturnStatus | null) => {
     if (s) g.grid.upsertFilter({ field: 'status', op: 'in', values: [s] });
     else g.grid.removeFilter('status');
@@ -311,8 +321,9 @@ export function ReturnOrdersPage() {
     await finish();
   };
 
+  // Bulk actions: drawn once rows are selected.
   const trailing = (
-    <div className="flex items-center gap-2">
+    <div className={none ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
       {show('label') && !can.label ? (
         <DisabledReason reason={checking('label')}>
           <Button variant="secondary" disabled>
@@ -381,6 +392,18 @@ export function ReturnOrdersPage() {
           </Button>
         </DisabledReason>
       ) : null}
+      {show('status') ? (
+        <DisabledReason reason={checking('status') ?? infoReason}>
+          <Button
+            variant="secondary"
+            disabled={!can.status || Boolean(infoReason)}
+            onClick={() => setInfoOpen(true)}
+          >
+            <PencilLine className="h-3.5 w-3.5" aria-hidden />
+            Bulk update return info
+          </Button>
+        </DisabledReason>
+      ) : null}
       {show('tag') && !can.tag ? (
         <DisabledReason reason={checking('tag')}>
           <Button variant="secondary" disabled>
@@ -407,64 +430,36 @@ export function ReturnOrdersPage() {
     </div>
   );
 
-  const actions = (
-    <>
-      {show('status') ? (
-        <DisabledReason reason={checking('status') ?? infoReason}>
-          <Button
-            variant="secondary"
-            disabled={!can.status || Boolean(infoReason)}
-            onClick={() => setInfoOpen(true)}
-          >
-            <PencilLine className="h-3.5 w-3.5" aria-hidden />
-            Bulk update return info
-          </Button>
-        </DisabledReason>
-      ) : null}
-      {can.station ? (
-        <Link href="/return-station" className={buttonVariants({ variant: 'secondary' })}>
-          <ScanLine className="h-3.5 w-3.5" aria-hidden />
-          Return station
-        </Link>
-      ) : show('station') ? (
-        <DisabledReason reason={checking('station')}>
-          <Button variant="secondary" disabled>
-            <ScanLine className="h-3.5 w-3.5" aria-hidden />
-            Return station
-          </Button>
-        </DisabledReason>
-      ) : null}
-      {can.create ? (
-        <Button variant="secondary" onClick={() => setImportOpen(true)} data-testid="returns-import-open">
-          <Download className="h-3.5 w-3.5" aria-hidden />
-          Import from Loop
-        </Button>
-      ) : null}
-      {can.create ? (
-        <Link href="/orders/returns/new" className={buttonVariants({ variant: 'primary' })}>
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          Create RMA
-        </Link>
-      ) : show('create') ? (
-        <DisabledReason reason={checking('create')}>
-          <Button variant="primary" disabled>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Create RMA
-          </Button>
-        </DisabledReason>
-      ) : null}
-    </>
-  );
+  const importButton = can.create ? (
+    <Button variant="secondary" onClick={() => setImportOpen(true)} data-testid="returns-import-open">
+      <Download className="h-3.5 w-3.5" aria-hidden />
+      Import from Loop
+    </Button>
+  ) : null;
+  const newRma = can.create ? (
+    <Link href="/orders/returns/new" className={buttonVariants({ variant: 'primary' })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New RMA
+    </Link>
+  ) : show('create') ? (
+    <DisabledReason reason={checking('create')}>
+      <Button variant="primary" disabled>
+        <Plus className="h-3.5 w-3.5" aria-hidden />
+        New RMA
+      </Button>
+    </DisabledReason>
+  ) : null;
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader
-        title="Return orders"
-        breadcrumbs={[{ label: 'Fulfillment' }, { label: 'Outbound' }, { label: 'Return Orders' }]}
-        tabs="orders"
-        actions={actions}
+      <PageHeader title="Return orders" tabs="orders" actions={importButton} primary={newRma} />
+      <StatusPills
+        counts={summary.data?.data}
+        loading={summary.isPending}
+        onRetry={() => void summary.refetch()}
+        active={statuses}
+        onPick={pick}
       />
-      <StatusPills counts={summary.data?.data} active={status} onPick={pick} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search by RMA, order, tracking or SKU"
@@ -478,16 +473,9 @@ export function ReturnOrdersPage() {
           getRowId={(row) => row.id}
           rowActions={rowActions}
           onRowClick={(row) => router.push(`/orders/returns/${row.returnOrderId}`)}
-          emptyTitle={status ? `No ${status.toLowerCase()} returns` : 'No return orders match this view'}
-          emptyDescription="Clear the filters, or create an RMA from a shipped order."
-          emptyAction={
-            can.create ? (
-              <Link href="/orders/returns/new" className={buttonVariants({ variant: 'primary' })}>
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Create RMA
-              </Link>
-            ) : undefined
-          }
+          emptyTitle="No return orders yet"
+          emptyDescription="Make an RMA from a shipped order, or import returns from Loop."
+          emptyAction={newRma}
         />
       </div>
       <ImportReturnsDialog

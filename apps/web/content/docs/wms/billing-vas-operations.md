@@ -9,14 +9,14 @@ Value-added services are jobs you do for a client outside the normal flow, such 
 
 ## Before you start
 
-- You need the **VAS Operations** page with **Create**, **Edit**, **Delete** or **Import File** as needed.
+- You need the **VAS operations** page with **Create**, **Edit**, **Delete** or **Import File** as needed.
 - The client's billing form needs a **VAS** fee for the VAS type. See [Add fees to a billing form](/docs/wms/billing-fees).
 
 ## Define a VAS type
 
 VAS types live in Data Setup.
 
-1. Go to **Settings > Configuration > Data Setup** and select **VAS Type**.
+1. Go to **Settings > Configuration > Data setup** and select **VAS type**.
 2. Select **Create new vas type**.
 3. Enter the name, for example `Case relabel`.
 4. Choose the **VAS calculation type**.
@@ -32,8 +32,8 @@ New VAS types start on **Total Price**.
 
 ## Log a VAS operation
 
-1. Go to **Settings > Client Setup > VAS Operations**.
-2. Select **Create a VAS operation**.
+1. Go to **Settings > Client setup > VAS operations**.
+2. Select **New VAS operation**.
 3. Fill in the **Operation** section, and optionally the **Reference** and **Note**.
 4. Save. KitStak bills it on the next calculation under the client's VAS fee.
 
@@ -50,7 +50,7 @@ New VAS types start on **Total Price**.
 
 ## Import VAS operations from Excel
 
-Select **Import** on the **VAS Operations** page. The file has these columns:
+Select **Import** on the **VAS operations** page. The file has these columns:
 
 ```csv
 Warehouse Code,Client Code,VAS Type,Order / PO Code,Quantity,Notes

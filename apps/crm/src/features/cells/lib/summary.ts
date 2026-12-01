@@ -16,6 +16,7 @@ import {
   readTimeline,
   isRecord,
 } from './values';
+import { COLUMN_TYPE_REGISTRY } from '@/server/db/schema/column-types';
 
 export type NumericFn = 'sum' | 'average' | 'median' | 'min' | 'max' | 'count' | 'none';
 export const NUMERIC_FNS: readonly NumericFn[] = ['sum', 'average', 'median', 'min', 'max', 'count', 'none'];
@@ -158,6 +159,27 @@ export function mirrorIsNumeric(column: Pick<ColumnDto, 'key' | 'type'>, items: 
     }
   }
   return numeric > 0;
+}
+
+/** Text columns have no summary; everything else falls back to a filled count. */
+const NO_SUMMARY_TYPES: ReadonlySet<string> = new Set(['name', 'text', 'long_text', 'link']);
+
+/** Is there anything to say under this column? Blank cells, $0 and 0 of 5 say nothing. */
+export function hasColumnSummary(
+  column: ColumnDto,
+  items: readonly ItemDto[],
+  columns: readonly Pick<ColumnDto, 'key' | 'type' | 'settings'>[] = [],
+): boolean {
+  if (items.length === 0) return false;
+  const kind = COLUMN_TYPE_REGISTRY[column.type].summary;
+  if (column.type === 'checkbox') return checkboxSummary(column.key, items).checked > 0;
+  if (kind === 'battery') return batterySummary(column, items).segments.some((segment) => segment.id !== '__empty__');
+  if (kind === 'numeric' && !(column.type === 'mirror' && !mirrorIsNumeric(column, items)))
+    return numericValues(column, items, columns).some((value) => value !== 0);
+  if (kind === 'date_range') return dateRangeSummary(column, items) !== null;
+  if (kind === 'people') return peopleSummary(column.key, items).length > 0;
+  if (kind !== 'count' && column.type !== 'mirror') return false;
+  return !NO_SUMMARY_TYPES.has(column.type) && countSummary(column, items).filled > 0;
 }
 
 /** Earliest → latest across date / timeline cells. */

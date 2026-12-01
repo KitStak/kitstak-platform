@@ -644,9 +644,6 @@ function DetailView({
         helper={`${po.clientName} · ${po.warehouseName} · created ${fmt.date(po.createdAt)}`}
         actions={
           <>
-            <Link href="/receiving" className={buttonVariants({ variant: 'ghost' })}>
-              Purchase orders
-            </Link>
             {can.receive && po.status !== 'Cancelled' && po.status !== 'Completed' ? (
               <DisabledReason reason={rReceive}>
                 <Button

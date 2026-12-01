@@ -28,14 +28,14 @@ describe('global search helpers', () => {
     const labels = matchPages(pages, 'ship', 20).map((p) => p.label);
     const prefix = labels.filter((l) => l.toLowerCase().startsWith('ship'));
     expect(labels.slice(0, prefix.length)).toEqual(prefix);
-    expect(labels.indexOf('Shipment Orders')).toBeLessThan(labels.indexOf('Shipment History'));
-    expect(matchPages(pages, 'ship').map((p) => p.label)).toContain('Workflow Blocked Shipment Orders');
+    expect(labels.indexOf('Shipment orders')).toBeLessThan(labels.indexOf('Shipment history'));
+    expect(matchPages(pages, 'ship').map((p) => p.label)).toContain('Workflow blocked shipment orders');
     expect(labels).toEqual(
       expect.arrayContaining([
-        'Carrier Shipment Details',
-        'Missing Shipment Orders',
-        'Workflow Blocked Shipment Orders',
-        'Orders and Shipments',
+        'Carrier shipment details',
+        'Missing shipment orders',
+        'Workflow blocked shipment orders',
+        'Orders and shipments',
       ]),
     );
   });

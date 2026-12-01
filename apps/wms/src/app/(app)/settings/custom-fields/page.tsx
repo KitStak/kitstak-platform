@@ -6,7 +6,7 @@ import { CUSTOM_FIELD_MANAGER_PERMISSIONS } from '@/lib/grid-defs/admin/custom-f
 import { requirePagePermission } from '@/server/auth/permissions';
 import type { PermissionKey } from '@/server/auth/permission-catalog';
 
-export const metadata: Metadata = { title: 'Custom Fields' };
+export const metadata: Metadata = { title: 'Custom fields' };
 
 async function Guard() {
   await requirePagePermission(

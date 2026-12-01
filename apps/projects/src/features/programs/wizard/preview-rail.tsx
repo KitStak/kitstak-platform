@@ -73,7 +73,7 @@ export function PreviewRail({ state, env, onGo }: { readonly state: WizardState;
           <p className="truncate text-xs text-fg-muted">
             {b.key ? <span className="font-key">{b.key}</span> : 'No key yet'}
             {' · '}
-            {b.customer?.name ?? 'No customer'}
+            {b.customer?.name ?? 'No client'}
           </p>
         </div>
       </div>

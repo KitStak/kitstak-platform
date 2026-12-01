@@ -81,7 +81,7 @@ export function ShareReportDialog({ programKey, target, onClose }: { readonly pr
             <label className="flex items-start justify-between gap-4 rounded-lg border border-border-subtle p-3">
               <span>
                 <span className="block text-sm font-medium text-fg">Include charges</span>
-                <span className="block text-xs text-fg-muted">Adds revenue by variant. Leave it off for a report you send to the floor or the customer.</span>
+                <span className="block text-xs text-fg-muted">Adds revenue by variant. Leave it off for a report you send to the floor or the client.</span>
               </span>
               <Switch checked={charges} onCheckedChange={setCharges} aria-label="Include charges" />
             </label>

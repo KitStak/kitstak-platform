@@ -43,7 +43,7 @@ The main button changes as you go:
 
 If no rate comes back, the screen says "No rate came back for this service. Change the service, or press F9 again to buy the label without a quote."
 
-If the carrier rejects the label after packing, the result shows **Label not created**. The order is packed; create the label from the order or from **Carrier Shipment Details**.
+If the carrier rejects the label after packing, the result shows **Label not created**. The order is packed; create the label from the order or from **Carrier shipment details**.
 
 ## Upload a pre-generated label
 

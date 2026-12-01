@@ -69,6 +69,9 @@ These work in List, Board, My work and the task panel.
 
 | Keys | What they do |
 | --- | --- |
+| `J` | Next notification |
+| `K` | Previous notification |
+| `Enter` | Open notification |
 | `E` | Archive |
 | `U` | Mark read or unread |
 | `X` | Select |
@@ -78,8 +81,8 @@ These work in List, Board, My work and the task panel.
 
 | Type or press | What it does |
 | --- | --- |
-| `Enter` | Add the task |
-| `Ctrl` `Shift` `Enter` | Add it and open it |
+| `Enter` | Create the task |
+| `Ctrl` `Shift` `Enter` | Create it and open it |
 | `tomorrow` | Due date (also `next fri`, `dec 5`) |
 | `!high` | Priority (`!urgent` to `!low`) |
 | `@name` | Assign someone |
@@ -110,7 +113,7 @@ See the [quick add syntax reference](/docs/projects/quick-add-syntax) for every 
 
 ## Triage
 
-On a project's **Triage** tab, the decision buttons show their keys: `A` to accept, `M` to merge, `S` to snooze and `D` to decline the open request.
+On a project's **Triage** tab, `J` and `K` move between requests, and the decision buttons show their keys: `A` to accept, `M` to merge, `S` to snooze and `D` to decline the open request.
 
 ## Related
 

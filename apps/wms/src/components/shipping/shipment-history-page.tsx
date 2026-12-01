@@ -147,7 +147,7 @@ export function ShipmentHistoryPage() {
         {...g.toolbarProps}
         searchPlaceholder="Order code, SKU, tracking or store order #"
         onRefresh={g.refetch}
-        trailing={<ExportHistoryButton gridKey="shipment-history" />}
+        persistent={<ExportHistoryButton gridKey="shipment-history" />}
       />
       <div className="flex min-h-0 flex-1 flex-col">
         <DataGrid<Row>

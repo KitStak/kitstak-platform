@@ -355,7 +355,7 @@ export function WaveRuleDrawer({
       onOpenChange={(o) => (o ? onOpenChange(o) : close())}
       dirty={dirty}
       width={60}
-      title={editId ? `Edit wave rule ${d?.name ?? ''}`.trim() : 'Create a new wave rule'}
+      title={editId ? `Edit wave rule ${d?.name ?? ''}`.trim() : 'New wave rule'}
       headerExtra={
         chosen ? (
           <span className="inline-flex w-fit rounded-full bg-primary-soft px-2 py-0.5 text-2xs font-semibold text-primary">

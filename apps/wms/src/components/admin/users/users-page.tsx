@@ -47,7 +47,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { StatusPill } from '@/components/ui/status-pill';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
-import { USER_FIELDS, USERS_GRID_KEY, USERS_ROLES_TITLE } from '@/lib/grid-defs/admin/users';
+import { USER_FIELDS, USERS_GRID_KEY } from '@/lib/grid-defs/admin/users';
 import type { UserRow } from '@/server/repositories/users';
 import {
   armDestructive,
@@ -359,26 +359,24 @@ export function UsersPage() {
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
   const add = () => setWizard({ open: true, editId: null });
+  const addUser = perms.loading ? (
+    <PermissionPending />
+  ) : (
+    <DisabledReason reason={perms.create ? null : NO_PERMISSION}>
+      <Button variant="primary" disabled={!perms.create} onClick={add}>
+        <Plus className="h-4 w-4" aria-hidden />
+        Add user
+      </Button>
+    </DisabledReason>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title={USERS_ROLES_TITLE}
+        title="Users"
         tabs="users"
-        actions={
-          <>
-            <BulkImportMenu allowed={perms.import_file} loading={perms.loading} />
-            {perms.loading ? (
-              <PermissionPending />
-            ) : (
-              <DisabledReason reason={perms.create ? null : NO_PERMISSION}>
-                <Button variant="primary" disabled={!perms.create} onClick={add}>
-                  <Plus className="h-4 w-4" aria-hidden />
-                  Add user
-                </Button>
-              </DisabledReason>
-            )}
-          </>
-        }
+        actions={<BulkImportMenu allowed={perms.import_file} loading={perms.loading} />}
+        primary={addUser}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -398,14 +396,7 @@ export function UsersPage() {
             ? 'Clear a filter or search for another email.'
             : 'Add the people who work in your warehouses.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={add}>
-              <Plus className="h-4 w-4" />
-              Add user
-            </Button>
-          ) : undefined
-        }
+        emptyAction={addUser}
       />
       <UserWizardDrawer
         open={wizard.open}

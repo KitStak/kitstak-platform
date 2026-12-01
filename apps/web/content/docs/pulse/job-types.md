@@ -16,9 +16,9 @@ Every workspace starts with the built in job type **General**. Quick add uses it
 ## Add a job type
 
 1. Go to **More > Settings** and open **Job types**.
-2. Select **Add a job type**.
+2. Select **New job type**.
 3. Fill in the fields below.
-4. Select **Add job type**.
+4. Select **Create job type**.
 
 | Field | What to type |
 | --- | --- |

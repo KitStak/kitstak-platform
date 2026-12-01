@@ -716,13 +716,8 @@ export function RmaCreatePage() {
   return (
     <div className="pb-8">
       <PageHeader
-        title="Create RMA"
-        breadcrumbs={[
-          { label: 'Fulfillment' },
-          { label: 'Outbound' },
-          { label: 'Return Orders', href: '/orders/returns' },
-          { label: 'Create RMA' },
-        ]}
+        title="New RMA"
+        breadcrumbs={[{ label: 'Return orders', href: '/orders/returns' }, { label: 'New RMA' }]}
       />
       <div
         className={

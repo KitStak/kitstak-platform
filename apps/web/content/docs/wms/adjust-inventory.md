@@ -15,8 +15,8 @@ Use inventory adjustments when the system quantity is wrong and you are not runn
 
 ## Add new stock
 
-1. Go to **Inventory > Inventory by Location**.
-2. Select **Add Inventory**. The drawer says it adds stock as an Inventory Adjustment in the ledger.
+1. Go to **Inventory > Inventory by location**.
+2. Select **Add inventory**. The drawer says it adds stock as an Inventory Adjustment in the ledger.
 3. Fill in the fields below.
 4. Select **Save**.
 
@@ -38,7 +38,7 @@ Use inventory adjustments when the system quantity is wrong and you are not runn
 
 ## Add to, adjust or remove from a row
 
-1. Go to **Inventory > Inventory by Location** and find the row.
+1. Go to **Inventory > Inventory by location** and find the row.
 2. In the row menu, select **Add**, **Adjust** or **Remove**.
 3. The drawer shows the **Current Quantity**. Enter **Quantity to Add**, **New Quantity** or **Quantity to Remove**.
 4. Choose the **Adjustment Reason**. When the warehouse doesn't require one, the field reads **Optional for this warehouse**.
@@ -58,11 +58,11 @@ Use inventory adjustments when the system quantity is wrong and you are not runn
 
 Some reasons only go one way. A decrease reason, such as one named "Damaged" or "Lost", can't be used to add stock, and an increase reason, such as "Found", can't be used to remove it. The message names the reason, for example **"Lost" is a decrease reason. Use it to remove or adjust stock down.**
 
-> **Important:** Setting **New Quantity** to 0, or removing every unit, deletes the inventory row from **Inventory by Location**. The callout **This deletes the inventory record** or **Removes every unit** warns you first.
+> **Important:** Setting **New Quantity** to 0, or removing every unit, deletes the inventory row from **Inventory by location**. The callout **This deletes the inventory record** or **Removes every unit** warns you first.
 
 ## Load opening stock in bulk
 
-To load existing stock for a new warehouse, use **Import** on **Inventory by Location**. See [Import data from Excel](/docs/wms/excel-imports).
+To load existing stock for a new warehouse, use **More > Import** on **Inventory by location**. See [Import data from Excel](/docs/wms/excel-imports).
 
 ## Related pages
 

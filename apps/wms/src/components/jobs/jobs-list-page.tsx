@@ -8,12 +8,9 @@
 import { Pill } from '@kitstak/ui/dashboard';
 import { statusLabel } from '@/lib/status-colors';
 import * as React from 'react';
-import Link from 'next/link';
-import { CalendarClock, Eye, ListChecks, Settings2, Sparkles, Workflow } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
-import { usePermissionSet } from './use-permissions';
+import { CalendarClock, Eye, ListChecks, Sparkles, Workflow } from 'lucide-react';
 import { LinkCell } from '@/components/grid/cells';
-import { EmptyState } from '@/components/ui/empty-state';
+import { ActionCards } from '@/components/ui/empty-state';
 import { JOB_COLUMNS, exportColumns } from '@/lib/grid-defs/jobs/columns';
 import { JOB_DEFAULT_FILTER, JOBS_GRID } from '@/lib/grid-defs/jobs/jobs';
 import { DateCell } from '@/components/grid/cells';
@@ -118,24 +115,11 @@ const COLUMNS = buildColumns<JobRow>(JOB_COLUMNS, {
 
 const EXPORT = exportColumns(JOB_COLUMNS);
 
-/** Job Types live under Settings; the Jobs hub links to them so they stay one click from Job Management. */
-function JobTypesLink() {
-  const { permissions } = usePermissionSet();
-  if (!permissions.has('settings.job_types.view')) return <span aria-hidden className="block h-8" />;
-  return (
-    <Link href="/settings/job-types" className={buttonVariants({ variant: 'secondary' })}>
-      <Settings2 className="h-3.5 w-3.5" aria-hidden />
-      Job types
-    </Link>
-  );
-}
-
 export function JobsListPage() {
   return (
     <ListShell<JobRow>
       title="Job management"
       tabs="jobs"
-      actions={<JobTypesLink />}
       gridKey={JOBS_GRID.gridKey}
       path="/api/jobs"
       fields={JOBS_GRID.fields}
@@ -167,9 +151,7 @@ export function JobsListPage() {
       emptyTitle="No open jobs"
       emptyDescription="Jobs are created when a wave rule runs or when orders are allocated manually."
       emptyAction={
-        <EmptyState
-          compact
-          title=""
+        <ActionCards
           cards={[
             {
               title: 'Run a wave rule',

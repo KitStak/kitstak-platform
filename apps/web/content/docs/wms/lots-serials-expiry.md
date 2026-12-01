@@ -41,7 +41,7 @@ Stock that expires today is still accepted.
 
 Your vendor can send serial numbers before the goods arrive. Import them onto the PO so receiving fills them in.
 
-1. Go to **Inventory > Purchase Orders**.
+1. Go to **Inventory > Purchase orders**.
 2. Select **Import > Serial numbers**.
 3. Download the template, fill in one row per serial with `PO Code`, `SKU` and `Serial Number`, and drop the file.
 
@@ -64,7 +64,7 @@ Only the pre-advice is removed. Serials already received stay on their receipts 
 
 ## Fix a lot or date after receiving
 
-Use **Inventory > Inventory by Location**, select the rows, then **Change Attributes** and pick **Change Lot/Batch Number**, **Change Expiry Date** or **Change Production Date**. See [Move and transfer inventory](/docs/wms/transfer-inventory).
+Use **Inventory > Inventory by location**, select the rows, then **Change attributes** and pick **Change lot/batch number**, **Change expiry date** or **Change production date**. See [Move and transfer inventory](/docs/wms/transfer-inventory).
 
 ## Mixing rules
 

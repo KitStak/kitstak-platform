@@ -124,12 +124,11 @@ export function SitesSection({ canEdit }: { readonly canEdit: boolean }) {
       action={
         canEdit ? (
           <Button size="sm" leadingIcon={<Plus aria-hidden className="size-4" />} onClick={() => open('new')} data-testid="site-add">
-            Add a site
+            New site
           </Button>
         ) : null
       }
     >
-      <p className="border-b border-border-subtle px-4 py-3 text-sm text-fg-secondary">Each building or floor you run. A site has its own time zone, so &quot;today&quot; on the log is right for the people who work there.</p>
       {sites.isError ? (
         <LoadFailed what="your sites" onRetry={() => void sites.refetch()} />
       ) : sites.isLoading ? (
@@ -180,7 +179,7 @@ export function SitesSection({ canEdit }: { readonly canEdit: boolean }) {
       )}
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
         <DialogContent size="sm" data-testid="site-dialog">
-          <DialogHeader title={editing === 'new' ? 'Add a site' : 'Edit site'} />
+          <DialogHeader title={editing === 'new' ? 'New site' : 'Edit site'} />
           <DialogBody>
             <form
               id="site-form"
@@ -206,7 +205,7 @@ export function SitesSection({ canEdit }: { readonly canEdit: boolean }) {
               Cancel
             </Button>
             <Button type="submit" form="site-form" loading={pending} data-testid="site-save">
-              {editing === 'new' ? 'Add site' : 'Save'}
+              {editing === 'new' ? 'Create site' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -284,14 +283,13 @@ export function JobTypesSection({ canEdit }: { readonly canEdit: boolean }) {
       title="Job types"
       bodyClassName="p-0"
       action={
-        canEdit ? (
+        canEdit && list.length > 0 ? (
           <Button size="sm" leadingIcon={<Plus aria-hidden className="size-4" />} onClick={() => open('new')} data-testid="job-type-add">
-            Add a job type
+            New job type
           </Button>
         ) : null
       }
     >
-      <p className="border-b border-border-subtle px-4 py-3 text-sm text-fg-secondary">The kinds of work you do, like kitting, relabeling or returns. A job type gives a new job its unit word, its usual pricing and its target margin, and lets you compare profit by kind of work.</p>
       {types.isError ? (
         <LoadFailed what="your job types" onRetry={() => void types.refetch()} />
       ) : types.isLoading ? (
@@ -299,7 +297,7 @@ export function JobTypesSection({ canEdit }: { readonly canEdit: boolean }) {
           <Skeleton height={96} />
         </div>
       ) : list.length === 0 ? (
-        <Teach size="sm" icon={Shapes} title="No job types yet" why="Add the kinds of work you do so you can see which kind earns the most." actions={canEdit ? <Button onClick={() => open('new')}>Add a job type</Button> : null} />
+        <Teach size="sm" icon={Shapes} title="No job types yet" why="The kinds of work you do, like kitting, relabeling or returns. A job type gives a new job its unit word, its usual pricing and its target margin, and lets you compare profit by kind of work." actions={canEdit ? <Button onClick={() => open('new')} data-testid="job-type-add">New job type</Button> : null} />
       ) : (
         <ul className="divide-y divide-border-subtle" data-testid="job-types-list">
           {list.map((type) => (
@@ -339,7 +337,7 @@ export function JobTypesSection({ canEdit }: { readonly canEdit: boolean }) {
       )}
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
         <DialogContent size="md" data-testid="job-type-dialog">
-          <DialogHeader title={editing === 'new' ? 'Add a job type' : 'Edit job type'} />
+          <DialogHeader title={editing === 'new' ? 'New job type' : 'Edit job type'} />
           <DialogBody>
             <form
               id="job-type-form"
@@ -377,7 +375,7 @@ export function JobTypesSection({ canEdit }: { readonly canEdit: boolean }) {
               Cancel
             </Button>
             <Button type="submit" form="job-type-form" loading={pending} data-testid="job-type-save">
-              {editing === 'new' ? 'Add job type' : 'Save'}
+              {editing === 'new' ? 'Create job type' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -489,9 +487,9 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
         <div className="min-w-0 flex-1 basis-56">
           <SearchInput value={q} onValueChange={setQ} placeholder="Find a client" aria-label="Find a client" />
         </div>
-        {canEdit ? (
+        {canEdit && (list.length > 0 || q) ? (
           <Button size="sm" leadingIcon={<Plus aria-hidden className="size-4" />} onClick={() => open('new')} data-testid="client-add">
-            Add a client
+            New client
           </Button>
         ) : null}
       </div>
@@ -507,7 +505,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
           icon={Users}
           title={q ? 'No client matches that' : 'No clients yet'}
           why={q ? 'Try a shorter word, or clear the search.' : 'A client is a company you do work for. Every job belongs to one, so profit can be added up by client.'}
-          actions={canEdit && !q ? <Button onClick={() => open('new')}>Add a client</Button> : null}
+          actions={canEdit && !q ? <Button onClick={() => open('new')} data-testid="client-add">New client</Button> : q ? <Button variant="secondary" onClick={() => setQ('')}>Clear the search</Button> : null}
         />
       ) : (
         <ul className="divide-y divide-border-subtle">
@@ -538,7 +536,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
       )}
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
         <DialogContent size="md" data-testid="client-dialog">
-          <DialogHeader title={editing === 'new' ? 'Add a client' : 'Edit client'} />
+          <DialogHeader title={editing === 'new' ? 'New client' : 'Edit client'} />
           <DialogBody>
             <form
               id="client-form"
@@ -591,7 +589,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
             {lookAlikeStands ? (
               <>
                 <Button variant="secondary" loading={pending} onClick={() => void save(true)} data-testid="client-save-new">
-                  {editing === 'new' ? 'Add as a new client' : 'Rename anyway'}
+                  {editing === 'new' ? 'Create as a new client' : 'Rename anyway'}
                 </Button>
                 {editing === 'new' ? (
                   closest ? (
@@ -607,7 +605,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
               </>
             ) : (
               <Button type="submit" form="client-form" loading={pending} data-testid="client-save">
-                {editing === 'new' ? 'Add client' : 'Save'}
+                {editing === 'new' ? 'Create client' : 'Save'}
               </Button>
             )}
           </DialogFooter>
@@ -663,9 +661,9 @@ function ItemsCatalog({ canEdit, seesMoney }: { readonly canEdit: boolean; reado
         <div className="min-w-0 flex-1 basis-56">
           <SearchInput value={q} onValueChange={setQ} placeholder="Find an item" aria-label="Find an item" />
         </div>
-        {canEdit ? (
+        {canEdit && (list.length > 0 || q) ? (
           <Button size="sm" leadingIcon={<Plus aria-hidden className="size-4" />} onClick={() => open('new')} data-testid="item-add">
-            Add an item
+            New item
           </Button>
         ) : null}
       </div>
@@ -681,7 +679,7 @@ function ItemsCatalog({ canEdit, seesMoney }: { readonly canEdit: boolean; reado
           icon={Boxes}
           title={q ? 'No item matches that' : 'No items yet'}
           why={q ? 'Try a shorter word, or clear the search.' : 'An item is a part or a material with a cost for one, like a box or a label. Material rows on a job use that cost, so you only type it once.'}
-          actions={canEdit && !q ? <Button onClick={() => open('new')}>Add an item</Button> : null}
+          actions={canEdit && !q ? <Button onClick={() => open('new')} data-testid="item-add">New item</Button> : q ? <Button variant="secondary" onClick={() => setQ('')}>Clear the search</Button> : null}
         />
       ) : (
         <ul className="divide-y divide-border-subtle">
@@ -705,7 +703,7 @@ function ItemsCatalog({ canEdit, seesMoney }: { readonly canEdit: boolean; reado
       )}
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
         <DialogContent size="md" data-testid="item-dialog">
-          <DialogHeader title={editing === 'new' ? 'Add an item' : 'Edit item'} />
+          <DialogHeader title={editing === 'new' ? 'New item' : 'Edit item'} />
           <DialogBody>
             <form
               id="item-form"
@@ -742,7 +740,7 @@ function ItemsCatalog({ canEdit, seesMoney }: { readonly canEdit: boolean; reado
               Cancel
             </Button>
             <Button type="submit" form="item-form" loading={pending} data-testid="item-save">
-              {editing === 'new' ? 'Add item' : 'Save'}
+              {editing === 'new' ? 'Create item' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>

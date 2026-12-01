@@ -1,6 +1,6 @@
 ---
 title: Add, edit and arrange columns
-description: Add columns from the quick picker or the Column Center, rename and describe them, change their type, resize, hide and read group summaries.
+description: Add columns from the quick picker or the Column center, rename and describe them, change their type, resize, hide and read group summaries.
 section: Items and columns
 order: 20
 ---
@@ -16,8 +16,8 @@ Columns describe your items: a deal’s stage, owner, value and close date are e
 
 1. Select **Add column** (the **+** at the right end of the column headers).
 2. Pick a common type from the list, such as **Status**, **Text**, **People** or **Date**.
-3. For anything else, select **More columns** to open the **Column Center**.
-4. In the Column Center, search with **Search column types** or pick a category, then select the type.
+3. For anything else, select **More columns** to open the **Column center**.
+4. In the Column center, search with **Search column types** or pick a category, then select the type.
 
 The column is added at the right end. To add one next to an existing column, open that column’s menu and use **Add column to the right**.
 
@@ -33,7 +33,7 @@ The column is added at the right end. To add one next to an existing column, ope
 | **Board power-ups** | **Connect boards**, **Mirror** |
 | **Tracking & automation** | **Last updated**, **Creation log**, **Item ID**, **Button** |
 
-The **Essentials** category in the Column Center shows the most used types: Status, Text, People, Date, Numbers and Dropdown. **Last updated**, **Creation log** and **Item ID** can be added only once per board.
+The **Essentials** category in the Column center shows the most used types: Status, Text, People, Date, Numbers and Dropdown. **Last updated**, **Creation log** and **Item ID** can be added only once per board.
 
 Each family has its own page:
 
@@ -91,7 +91,7 @@ Order, width and hidden columns are part of the view. Select **Save to this view
 
 ## Group summaries
 
-The footer of each group summarizes its columns:
+The footer of each group with two or more items summarizes the columns that have values:
 
 | Column type | Summary |
 | --- | --- |

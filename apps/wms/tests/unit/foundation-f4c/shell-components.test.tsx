@@ -56,7 +56,7 @@ describe('MegaMenuBar', () => {
         .map((a) => a.getAttribute('href')),
     ).toEqual(['/orders', '/orders/shipped']);
     expect(
-      within(panel).getByRole('link', { name: 'Shipped & Canceled Orders' }).getAttribute('aria-current'),
+      within(panel).getByRole('link', { name: 'Shipped and canceled orders' }).getAttribute('aria-current'),
     ).toBe('page');
   });
 });
@@ -76,45 +76,63 @@ function breadcrumb(): { trail: string | null; back: { label: string | null; hre
 }
 
 describe('PageHeader', () => {
-  it('derives breadcrumbs and filters route tabs by permission', () => {
+  const orders = (title: string, extra: Partial<React.ComponentProps<typeof PageHeader>> = {}) => (
+    <ShellProvider
+      user={{ id: 'u', name: 'Pat', email: 'p@x.io', role: 'operator' }}
+      permissions={['fulfillment.shipment_orders.view']}
+    >
+      <PageHeader title={title} tabs="orders" {...extra} />
+    </ShellProvider>
+  );
+
+  it('filters route tabs by permission and draws no breadcrumb on a nav page', () => {
     render(
-      <ShellProvider
-        user={{ id: 'u', name: 'Pat', email: 'p@x.io', role: 'operator' }}
-        permissions={['fulfillment.shipment_orders.view']}
-      >
-        <PageHeader
-          title="Shipped Orders"
-          tabs="orders"
-          helper="Helper text"
-          actions={<button type="button">Export</button>}
-        />
-      </ShellProvider>,
+      orders('Something else', { helper: 'Helper text', actions: <button type="button">Export</button> }),
     );
-    expect(breadcrumb()).toEqual({
-      trail: 'HomeFulfillmentShipped & Canceled Orders',
-      back: { label: 'Home', href: '/dashboard' },
-    });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Shipped Orders');
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.textContent).toBe('Something else');
+    expect(h1.className).not.toContain('sr-only');
     const tabs = screen.getByRole('navigation', { name: 'orders sections' });
     expect(
       within(tabs)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Order Backlog', 'Shipped & Canceled Orders']);
+    ).toEqual(['Shipment orders', 'Shipped and canceled orders']);
     expect(
-      within(tabs).getByRole('link', { name: 'Shipped & Canceled Orders' }).getAttribute('aria-current'),
+      within(tabs).getByRole('link', { name: 'Shipped and canceled orders' }).getAttribute('aria-current'),
     ).toBe('page');
   });
 
-  it('accepts explicit breadcrumbs and a current-crumb override', () => {
+  it('keeps one h1 for screen readers when the active tab says the title', () => {
+    render(orders('Shipped and canceled orders', { primary: <button type="button">New</button> }));
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]?.className).toContain('sr-only');
+    expect(screen.getByRole('button', { name: 'New' }).closest('[data-slot="page-primary"]')).not.toBeNull();
+  });
+
+  it('does not draw a strip with one tab', () => {
+    render(<PageHeader title="Only" tabs={[{ href: '/orders/shipped', label: 'Only' }]} />);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('sr-only');
+  });
+
+  it('keeps a trail to the parent list on records, without section names or Home', () => {
     pathname = '/orders/abc';
     const { rerender } = render(<PageHeader title="Order" crumbLabel="SO010421" />);
     expect(breadcrumb()).toEqual({
-      trail: 'HomeFulfillmentShipment OrdersSO010421',
-      back: { label: 'Shipment Orders', href: '/orders' },
+      trail: 'Shipment ordersSO010421',
+      back: { label: 'Shipment orders', href: '/orders' },
     });
     rerender(<PageHeader title="Custom" breadcrumbs={[{ label: 'A', href: '/a' }, { label: 'B' }]} />);
-    expect(breadcrumb()).toEqual({ trail: 'HomeAB', back: { label: 'A', href: '/a' } });
+    expect(breadcrumb()).toEqual({ trail: 'AB', back: { label: 'A', href: '/a' } });
+    // No linked parent: the nearest list in the address is the way back.
+    rerender(<PageHeader title="Custom" breadcrumbs={[{ label: 'A' }, { label: 'B' }]} />);
+    expect(breadcrumb()).toEqual({
+      trail: 'Shipment ordersB',
+      back: { label: 'Shipment orders', href: '/orders' },
+    });
   });
 });
 
@@ -140,7 +158,7 @@ describe('GlobalSearch', () => {
     const input = await screen.findByPlaceholderText(/Search pages/);
     await user.type(input, 'wave');
     await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(0));
-    const option = screen.getAllByRole('option').find((o) => o.textContent?.startsWith('Wave Rules'));
+    const option = screen.getAllByRole('option').find((o) => o.textContent?.startsWith('Wave rules'));
     if (!option)
       throw new Error(
         screen

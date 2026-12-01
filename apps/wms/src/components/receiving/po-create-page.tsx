@@ -4,7 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ChevronLeft, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -39,23 +39,17 @@ export function PoCreatePage() {
   return (
     <div className="flex flex-col gap-4 pb-8">
       <PageHeader
-        title={created ? 'Purchase order created' : 'Create purchase order'}
+        title={created ? 'Purchase order created' : 'New purchase order'}
         helper={
           created ? 'The order is Pending. Receive it from its detail page when the goods arrive.' : undefined
         }
         actions={
-          <>
-            <Link href="/receiving" className={buttonVariants({ variant: 'ghost' })}>
-              <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-              Purchase orders
+          created ? null : (
+            <Link href="/receiving" className={buttonVariants({ variant: 'secondary' })}>
+              <X className="h-3.5 w-3.5" aria-hidden />
+              Cancel order
             </Link>
-            {created ? null : (
-              <Link href="/receiving" className={buttonVariants({ variant: 'secondary' })}>
-                <X className="h-3.5 w-3.5" aria-hidden />
-                Cancel order
-              </Link>
-            )}
-          </>
+          )
         }
       />
       <div className="px-6">

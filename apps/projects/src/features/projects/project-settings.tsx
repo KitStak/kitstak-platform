@@ -225,7 +225,7 @@ function MembersSettings({ highlight }: { readonly highlight?: boolean }) {
                 if (ids.length) void run(addProjectMembersAction({ projectId: project.id, members: ids.map((userId) => ({ userId, role })) }), ids.length === 1 ? 'Added to the project' : `Added ${ids.length} people`);
               }}
               trigger={
-                <Button size="sm" leadingIcon={<UserPlus aria-hidden />} disabled={candidates.length === 0} data-testid="settings-add-people">
+                <Button variant="secondary" size="sm" leadingIcon={<UserPlus aria-hidden />} disabled={candidates.length === 0} data-testid="settings-add-people">
                   Add people
                 </Button>
               }

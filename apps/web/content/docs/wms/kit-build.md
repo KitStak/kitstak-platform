@@ -5,7 +5,7 @@ section: Work orders and kitting
 order: 20
 ---
 
-**Create kit** consumes the components of a work order and receives the finished kits into a target location. You can build every requested kit at once or build in parts; the work order completes when the last kit is built. The dialog checks that the components are where they should be before anything changes.
+**Build kits** consumes the components of a work order and receives the finished kits into a target location. You can build every requested kit at once or build in parts; the work order completes when the last kit is built. The dialog checks that the components are where they should be before anything changes.
 
 ## Before you start
 
@@ -29,8 +29,8 @@ Select exactly one work order to build kits.
 
 ## Build kits
 
-1. Go to **Inventory > Work Orders**.
-2. Select the work order and select **Create kit**.
+1. Go to **Inventory > Work orders**.
+2. Select the work order and select **Build kits**.
 3. On **Confirmation**, review the components. Each one shows **Component qty** (per kit), **Total qty** and where it comes from: **Reserved for this WO**, **In kitting area**, **Available at source** or **Usable (unlocked bins)**.
 4. When components are FEFO-picked, scan the bin or LP you are taking them from in **Source location / LP**.
 5. On **Information**, fill in the fields below.
@@ -48,7 +48,7 @@ Select exactly one work order to build kits.
 
 ## Partial builds
 
-Enter fewer kits than requested to build in parts. The work order stays **In Process** and the summary shows the finish as **Not set (partial build)**. The next **Create kit** continues from what is left. The build that reaches the requested quantity completes the work order.
+Enter fewer kits than requested to build in parts. The work order stays **In Process** and the summary shows the finish as **Not set (partial build)**. The next **Build kits** continues from what is left. The build that reaches the requested quantity completes the work order.
 
 ## Pending picks
 
@@ -58,9 +58,9 @@ For a work order with picking whose picks are not all done, a supervisor with pi
 
 On **Summary**, select **Print kit barcode** to print labels for the kits you just built.
 
-## Preview a build from Kit Inventory
+## Preview a build from Kit inventory
 
-In **Inventory > Kit Inventory**, choose **Create Kit (Preview)** on a kit to see what a build would need. Enter the **Quantity** and check the **Inventory preview**. Kit-to-order kits are built during fulfillment, not by work orders.
+In **Inventory > Kit inventory**, choose **Build kits (preview)** on a kit to see what a build would need. Enter the **Quantity** and check the **Inventory preview**. Kit-to-order kits are built during fulfillment, not by work orders.
 
 ## Related pages
 

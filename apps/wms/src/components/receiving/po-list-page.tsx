@@ -77,7 +77,6 @@ import {
   type BulkResult,
   type PoRow,
   useCan,
-  ReceivingReportLinks,
   slowLoadError,
   useSlowLoad,
 } from './receiving-shared';
@@ -135,71 +134,53 @@ export function removePoRows(qc: Qc, ids: readonly string[]): void {
   );
 }
 
-function HeaderActions({
-  canCreate,
+function ImportMenu({
   canImport,
   canImportSerials,
   loading,
 }: {
-  readonly canCreate: boolean;
   readonly canImport: boolean;
   readonly canImportSerials: boolean;
   readonly loading: boolean;
 }) {
-  // While permissions resolve, reserve the buttons (disabled) so the header never shifts.
-  if (loading) {
+  // While permissions resolve, reserve the button (disabled) so the header never shifts.
+  if (loading)
     return (
-      <>
-        <Button variant="secondary" disabled aria-busy>
+      <Button variant="secondary" disabled aria-busy>
+        <Upload className="h-3.5 w-3.5" aria-hidden />
+        Import
+        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+      </Button>
+    );
+  if (!canImport && !canImportSerials) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="secondary">
           <Upload className="h-3.5 w-3.5" aria-hidden />
           Import
           <ChevronDown className="h-3.5 w-3.5" aria-hidden />
         </Button>
-        <Button variant="primary" disabled aria-busy>
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          Create purchase order
-        </Button>
-      </>
-    );
-  }
-  return (
-    <>
-      {canImport || canImportSerials ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="secondary">
-              <Upload className="h-3.5 w-3.5" aria-hidden />
-              Import
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[220px]">
-            <DropdownMenuItem
-              href="/receiving/import"
-              icon={FileText}
-              disabledReason={canImport ? null : "You don't have permission to import purchase orders"}
-              description="Template, manual, upload and import history"
-            >
-              Purchase orders
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              href="/receiving/import?type=po-serials"
-              icon={FileText}
-              disabledReason={canImportSerials ? null : "You don't have permission to import serial numbers"}
-              description="Serial numbers per PO line"
-            >
-              Serial numbers
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-      {canCreate ? (
-        <Link href="/receiving/new" className={buttonVariants({ variant: 'primary' })}>
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          Create purchase order
-        </Link>
-      ) : null}
-    </>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[220px]">
+        <DropdownMenuItem
+          href="/receiving/import"
+          icon={FileText}
+          disabledReason={canImport ? null : "You don't have permission to import purchase orders"}
+          description="Template, manual, upload and import history"
+        >
+          Purchase orders
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          href="/receiving/import?type=po-serials"
+          icon={FileText}
+          disabledReason={canImportSerials ? null : "You don't have permission to import serial numbers"}
+          description="Serial numbers per PO line"
+        >
+          Serial numbers
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -362,8 +343,9 @@ export function PoListPage() {
     ...new Set((dialog?.rows ?? []).map((r) => r.receivingLocationCode ?? 'the default receiving location')),
   ];
 
+  // Bulk actions: drawn once rows are selected.
   const trailing = (
-    <div className="flex items-center gap-2">
+    <div className={none ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
       {can.tag || permsLoading ? (
         <TagPopover
           entityType="purchase_order"
@@ -490,6 +472,18 @@ export function PoListPage() {
     </div>
   );
 
+  const newOrder = permsLoading ? (
+    <Button variant="primary" disabled aria-busy>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New purchase order
+    </Button>
+  ) : can.create ? (
+    <Link href="/receiving/new" className={buttonVariants({ variant: 'primary' })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New purchase order
+    </Link>
+  ) : null;
+
   const confirmRecords = dialog
     ? {
         columns: [
@@ -512,17 +506,8 @@ export function PoListPage() {
       <PageHeader
         title="Purchase orders"
         tabs="receiving"
-        actions={
-          <>
-            <ReceivingReportLinks />
-            <HeaderActions
-              canCreate={can.create}
-              canImport={can.imp}
-              canImportSerials={can.impSerials}
-              loading={permsLoading}
-            />
-          </>
-        }
+        actions={<ImportMenu canImport={can.imp} canImportSerials={can.impSerials} loading={permsLoading} />}
+        primary={newOrder}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -539,16 +524,9 @@ export function PoListPage() {
           getRowId={(row) => row.id}
           rowActions={rowActions}
           onRowClick={(row) => router.push(`/receiving/${row.id}`)}
-          emptyTitle="No purchase orders match this view"
-          emptyDescription="Clear the filters or create a purchase order to start receiving."
-          emptyAction={
-            can.create ? (
-              <Link href="/receiving/new" className={buttonVariants({ variant: 'primary' })}>
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Create purchase order
-              </Link>
-            ) : undefined
-          }
+          emptyTitle="No purchase orders yet"
+          emptyDescription="A purchase order lists what a vendor is sending, so you can receive against it."
+          emptyAction={newOrder}
         />
       </div>
 

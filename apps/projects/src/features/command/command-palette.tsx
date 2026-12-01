@@ -446,7 +446,7 @@ export function CommandPalette() {
             Open Portal
           </Item>
           {modules.crm ? (
-            <Item value="open-crm" keywords={['crm', 'deals', 'sales', 'customers']} onSelect={() => openApp(`${appUrls.crm}/${org.slug}`)} icon={<ArrowUpRight aria-hidden className="size-4" />} meta="Deals, accounts and pipelines" external>
+            <Item value="open-crm" keywords={['crm', 'deals', 'sales', 'customers', 'clients']} onSelect={() => openApp(`${appUrls.crm}/${org.slug}`)} icon={<ArrowUpRight aria-hidden className="size-4" />} meta="Deals, accounts and pipelines" external>
               Open CRM
             </Item>
           ) : null}

@@ -68,6 +68,8 @@ export function DashboardsList() {
     const q = query.trim().toLowerCase();
     return !q || `${dashboard.name} ${dashboard.description ?? ''}`.toLowerCase().includes(q);
   });
+  const isFiltered = query.trim() !== '' || scope === 'favorites';
+  const isEmpty = dashboards.isSuccess && dashboards.data.length === 0;
   const workspaceName = (id: string | null) => workspaces.data?.find((workspace) => workspace.id === id)?.name ?? 'No workspace';
 
   return (
@@ -80,25 +82,31 @@ export function DashboardsList() {
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-semibold tracking-[-0.01em] text-fg">Dashboards</h1>
           </div>
-          {canEdit ? (
+          {canEdit && !isEmpty ? (
             <Button leadingIcon={<Plus />} onClick={() => setCreateOpen(true)} data-testid="new-dashboard">
               New dashboard
             </Button>
           ) : null}
         </header>
-        <div className="flex flex-wrap items-center gap-3">
-          <SearchInput value={query} onValueChange={setQuery} placeholder="Search dashboards" aria-label="Search dashboards" containerClassName="w-full sm:w-72" />
-          <ToggleGroup
-            label="Show"
-            value={scope}
-            onValueChange={setScope}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'favorites', label: 'Favorites', icon: <Star /> },
-            ]}
-          />
-          <span className="ml-auto text-sm text-fg-muted tabular-nums">{dashboards.data ? `${list.length} of ${dashboards.data.length}` : ''}</span>
-        </div>
+        {isEmpty ? null : (
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchInput value={query} onValueChange={setQuery} placeholder="Search dashboards" aria-label="Search dashboards" containerClassName="w-full sm:w-72" />
+            {favoriteIds.size > 0 || scope === 'favorites' ? (
+              <ToggleGroup
+                label="Show"
+                value={scope}
+                onValueChange={setScope}
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'favorites', label: 'Favorites', icon: <Star /> },
+                ]}
+              />
+            ) : null}
+            {dashboards.data && isFiltered ? (
+              <span className="ml-auto text-sm text-fg-muted tabular-nums">{`${list.length} of ${dashboards.data.length}`}</span>
+            ) : null}
+          </div>
+        )}
         {dashboards.isPending ? (
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-skeleton aria-busy="true">
             {[0, 1, 2].map((index) => (
@@ -114,14 +122,14 @@ export function DashboardsList() {
         ) : list.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border-default bg-panel">
             <EmptyState
-              illustration={query || scope === 'favorites' ? 'search' : 'board'}
-              title={query ? `No dashboards match “${query}”` : scope === 'favorites' ? 'No favorite dashboards yet' : 'Build your first dashboard'}
-              description={query || scope === 'favorites' ? 'Try another search or show all dashboards.' : 'Combine numbers from Deals, Leads and Activities into one live view.'}
+              illustration={isFiltered ? 'search' : 'board'}
+              title={query ? `No dashboards match “${query}”` : scope === 'favorites' ? 'No favorite dashboards match' : 'No dashboards yet'}
+              description={isFiltered ? 'Try another search, or clear the filters.' : 'Combine numbers from Deals, Leads and Activities into one live view.'}
               actions={
-                query || scope === 'favorites' ? (
-                  <Button variant="secondary" onClick={() => { setQuery(''); setScope('all'); }}>Show all</Button>
+                isFiltered ? (
+                  <Button variant="secondary" onClick={() => { setQuery(''); setScope('all'); }}>Clear filters</Button>
                 ) : canEdit ? (
-                  <Button leadingIcon={<Plus />} onClick={() => setCreateOpen(true)}>New dashboard</Button>
+                  <Button leadingIcon={<Plus />} onClick={() => setCreateOpen(true)} data-testid="new-dashboard">New dashboard</Button>
                 ) : undefined
               }
             />

@@ -1,6 +1,7 @@
-/** Pure Home logic: greeting, task buckets, summary stats and the getting-started checklist. */
+/** Pure Home logic: greeting, task buckets, the numbers and the getting-started checklist. */
 import type { PillTone } from '@kitstak/ui/dashboard';
 import { addDaysIso, diffDays, startOfWeekIso, todayIso, type IsoDate } from '@/lib/dates';
+import { dayOf } from '@/lib/report-math';
 import type { CustomerPulseRowDTO, TaskSummary } from '@/lib/types';
 import type { ProgramListItemDTO, RunDTO } from '@/lib/program-types';
 
@@ -50,18 +51,8 @@ export function homeStats(tasks: readonly TaskSummary[], today: IsoDate = todayI
     open: open.length,
     dueToday: open.filter((t) => t.dueDate === today).length,
     overdue: open.filter((t) => t.dueDate !== null && t.dueDate < today).length,
-    doneThisWeek: tasks.filter((t) => t.statusCategory === 'done' && t.completedAt && t.completedAt.slice(0, 10) >= weekStart).length,
+    doneThisWeek: tasks.filter((t) => t.statusCategory === 'done' && t.completedAt && dayOf(t.completedAt) >= weekStart).length,
   };
-}
-
-/** One sentence under the greeting. */
-export function summarySentence(stats: HomeStats): string {
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  if (stats.overdue && stats.dueToday) return `You have ${plural(stats.overdue, 'overdue task')} and ${stats.dueToday} due today.`;
-  if (stats.overdue) return `You have ${plural(stats.overdue, 'overdue task')}. Let’s get ${stats.overdue === 1 ? 'it' : 'them'} done.`;
-  if (stats.dueToday) return `You have ${plural(stats.dueToday, 'task')} due today.`;
-  if (stats.open) return `Nothing is due today. You have ${plural(stats.open, 'open task')} in total.`;
-  return 'Your plate is clear. Add a task or start a project to get going.';
 }
 
 export type GettingStartedStepId = 'project' | 'task' | 'due' | 'done' | 'search' | 'team' | 'program';
@@ -130,7 +121,7 @@ export function gettingStartedSteps(input: GettingStartedInput): GettingStartedS
           {
             id: 'program' as const,
             title: 'Set up a program',
-            description: 'For kits you build again and again for one customer, with one price card.',
+            description: 'For kits you build again and again for one client, with one price card.',
             done: false,
             optional: true,
           },
@@ -139,9 +130,14 @@ export function gettingStartedSteps(input: GettingStartedInput): GettingStartedS
   ];
 }
 
-/** Steps that count toward finishing the checklist (optional ones never do). */
+/** Steps that count toward finishing the checklist (optional ones never do): the list and the ring. */
 export function requiredSteps(steps: readonly GettingStartedStep[]): GettingStartedStep[] {
   return steps.filter((step) => !step.optional);
+}
+
+/** Extra steps, drawn under the list so the ring's total is always the number of steps in it. */
+export function optionalSteps(steps: readonly GettingStartedStep[]): GettingStartedStep[] {
+  return steps.filter((step) => step.optional);
 }
 
 /* Programs on Home ------------------------------------------------------------------------------ */

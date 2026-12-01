@@ -7,7 +7,7 @@ order: 20
 
 A job is one piece of work for one client, like building 5,000 holiday gift kits. One job has one kind of unit and one price. If you build three kit versions at three prices, make three jobs. The new job page takes you through three steps and shows the margin the job should earn before you save it.
 
-For the fastest way in, use **Quick add a job** at the top of the Jobs list. See [Use the Jobs list](/docs/pulse/jobs-list).
+For the fastest way in, use **Quick add** on the Jobs list. See [Use the Jobs list](/docs/pulse/jobs-list).
 
 ## Before you start
 

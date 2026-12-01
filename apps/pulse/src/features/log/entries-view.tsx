@@ -497,8 +497,13 @@ export function EntriesView({
             }
             why="Each row logged on the day grid, typed on the floor tablet or brought in from a spreadsheet is listed here. Filter by day, site or labor class, fix many rows at once, and export what you see."
             actions={
+              hasFilters ? (
+                <ButtonLink href={routes.logEntries()} variant="secondary">
+                  Clear filters
+                </ButtonLink>
+              ) : (
               <>
-                <ButtonLink href={routes.log()} icon={<ClipboardPen aria-hidden />}>
+                <ButtonLink href={routes.log()} variant="secondary" icon={<ClipboardPen aria-hidden />}>
                   Log today
                 </ButtonLink>
                 {canLog ? (
@@ -511,8 +516,9 @@ export function EntriesView({
                   </ButtonLink>
                 ) : null}
               </>
+              )
             }
-            footnote={hasFilters || removed ? 'Try a wider range of days, or clear the filters.' : undefined}
+            footnote={hasFilters ? 'Or try a wider range of days.' : undefined}
           />
         ) : (
           <>

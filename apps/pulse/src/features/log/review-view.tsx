@@ -178,7 +178,7 @@ export function ReviewView({
               'More hours logged than were paid',
               'Jobs that ran the day before but have nothing today',
             ]}
-            actions={<ButtonLink href={routes.log()}>Open today’s log</ButtonLink>}
+            actions={<ButtonLink href={routes.log()} variant="secondary">Open today’s log</ButtonLink>}
           />
         </Panel>
       ) : (
@@ -343,6 +343,8 @@ function DayCard({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {canReview && day.status !== 'approved' && !day.locked ? (
             <Button
+              // One card per day: a card never has the crimson button.
+              variant="secondary"
               leadingIcon={<CheckCircle2 aria-hidden />}
               onClick={() => void approve()}
               loading={review.pending}

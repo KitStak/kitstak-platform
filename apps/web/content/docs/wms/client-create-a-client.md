@@ -15,8 +15,8 @@ A client is a brand you store and ship for. Every product, order, purchase order
 
 ## Create a client
 
-1. Go to **Settings > Client Setup > Clients**.
-2. Select **Create client**. A drawer opens with four steps: **Information**, **Settings**, **Addresses** and **Others**.
+1. Go to **Settings > Client setup > Clients**.
+2. Select **New client**. A drawer opens with four steps: **Information**, **Settings**, **Addresses** and **Others**.
 3. On **Information**, enter the **Display name** and **Official name**. KitStak suggests a **Client code** from the display name and checks that it is free.
 4. Choose the **Status** and, if you like, the contact name, email and phone. Select **Next**.
 5. On **Settings**, choose the **Currency** and turn on the switches the client needs. See [Client operational settings](/docs/wms/client-settings).

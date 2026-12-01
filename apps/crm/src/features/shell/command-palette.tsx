@@ -289,7 +289,7 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
     if (canCreateBoard && activeWorkspaceId) {
       actions.push({
         id: 'new-board',
-        label: 'Create board',
+        label: 'New board',
         keywords: 'new board create add',
         icon: <Plus aria-hidden className="size-4" />,
         run: () => {

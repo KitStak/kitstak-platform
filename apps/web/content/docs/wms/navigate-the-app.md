@@ -25,7 +25,7 @@ On a phone or a handheld, the menus fold into one menu button at the left. **Tra
 
 1. Press `/` or `Ctrl+K`, or select the search box.
 2. Type a page name or a code. The search box reads **Search pages, orders, POs, SKUs, LPs, locations, users…**
-3. Pick a result. Results are grouped as **Pages**, **Orders**, **Purchase Orders**, **Products**, **License Plates**, **Locations**, **Jobs**, **Clients**, **Users** and **Roles**.
+3. Pick a result. Results are grouped as **Pages**, **Orders**, **Purchase orders**, **Products**, **License Plates**, **Locations**, **Jobs**, **Clients**, **Users** and **Roles**.
 
 Recent searches show when the box is empty. You can type a code with fewer zeros, such as `PO22`.
 
@@ -50,9 +50,9 @@ Your choice is remembered on this device.
 
 ## Your account menu
 
-Select your avatar to open the account menu. It lists **My Profile**, **Change Password** and **Preferences**, plus **Company Settings** and **Apps** when your role allows them. **Appearance** switches between **Light**, **Dark** and **Match system**. **Sign out** ends this session. **Sign out all sessions** ends every session on every device.
+Select your avatar to open the account menu. It lists **My profile**, **Change password** and **My settings**, plus **Company settings** and **Apps** when your role allows them. **Appearance** switches between **Light**, **Dark** and **Match system**. **Sign out** ends this session. **Sign out all sessions** ends every session on every device.
 
-In **Preferences** you choose the date, time and number formats used in every grid.
+In **My settings** you choose the date, time and number formats used in every grid.
 
 ## Keyboard shortcuts
 

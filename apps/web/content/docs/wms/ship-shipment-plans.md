@@ -14,8 +14,8 @@ A shipment plan is one truck load: the orders that go on it, the carrier, the tr
 
 ## Create a shipment plan
 
-1. Go to **Fulfillment > Shipment Plan**.
-2. Select **Create shipment plan**.
+1. Go to **Fulfillment > Shipment plans**.
+2. Select **New shipment plan**.
 3. Fill in **General**, then **Others**, then **Orders**.
 4. Select **Save plan**.
 
@@ -81,8 +81,8 @@ Ship is unavailable when the plan has no orders, when none of its orders are Rea
 
 ## Related tabs
 
-- **Shipment Plan Orders** lists every order on every plan.
-- **Shipment Plan LPs** lists the license plates used for plan orders.
+- **Shipment plan orders** lists every order on every plan.
+- **Shipment plan LPs** lists the license plates used for plan orders.
 
 ## Related pages
 

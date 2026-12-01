@@ -108,7 +108,6 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
   return (
     <Page
       title="New job"
-      subtitle="A job is one piece of work for one client, with one kind of unit and one price."
       breadcrumbs={breadcrumbs}
       actions={
         <ButtonLink

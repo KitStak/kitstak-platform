@@ -3,7 +3,8 @@ import { CLIENT_FIELD, WAREHOUSE_FIELD, bool, col, date, enumOf, num, text, type
 
 export const PO_RECEIVING_DEF: ReportDef = {
   gridKey: 'report-po-receiving',
-  title: 'PO Receiving Report',
+  title: 'PO receiving report',
+  exportTitle: 'PO Receiving Report',
   path: '/api/reports/po-receiving',
   permission: 'reports.po_receiving_report.view',
   fields: [
@@ -73,7 +74,8 @@ const metric = (id: string, label: string, tip: string) =>
 
 export const USER_PERFORMANCE_DEF: ReportDef = {
   gridKey: 'report-user-performance',
-  title: 'User Performance Report',
+  title: 'User performance report',
+  exportTitle: 'User Performance Report',
   path: '/api/reports/user-performance',
   permission: 'reports.user_performance_report.view',
   fields: [

@@ -1,6 +1,7 @@
 /** Pure formatting + filtering helpers for admin, profile and trash (unit tested). */
 import type { OrgRole } from '@/server/rbac/permissions';
 import type { AdminUserDto, TrashEntryDto } from '@/server/services/admin-contracts';
+import { pluralOf } from '@/lib/plural';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -158,7 +159,7 @@ export function trashKey(entry: { type: string; id: string }): string {
   return `${entry.type}:${entry.id}`;
 }
 
-export function pluralize(count: number, one: string, many = `${one}s`): string {
+export function pluralize(count: number, one: string, many = pluralOf(one)): string {
   return `${formatNumber(count)} ${count === 1 ? one : many}`;
 }
 

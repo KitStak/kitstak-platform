@@ -28,6 +28,7 @@ import { ServiceLedger } from '@/features/revenue/service-ledger';
 import { useShell } from '@/features/shell/shell-context';
 import { PRICING_MODEL_LABELS } from '@/lib/constants';
 import { formatMoney, formatMoneyPerHour, formatUnitPrice } from '@/lib/format';
+import { hasTrend, worthACard } from '@/lib/noise';
 import { shortDate } from '@/lib/profit/calendar';
 import { deleteJobPriceAction } from '@/server/actions/jobs';
 import { PriceDialog } from './forms/job-dialogs';
@@ -82,12 +83,12 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
 
   return (
     <div className="flex flex-col gap-5" data-testid="job-money-in">
+      {worthACard(stats.revenueCents) || worthACard(stats.billedCents) || worthACard(stats.unitsGood) ? (
       <StatRow label="Money in numbers">
         <StatTile
           label="Earned"
           href={null}
           value={statValue(formatMoney(stats.revenueCents, { cents: false }))}
-          caption={<span className="text-xs text-fg-muted">Revenue from the work done so far</span>}
           explain={
             <Explain
               title="Earned"
@@ -101,6 +102,7 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
             />
           }
         />
+        {worthACard(stats.billedCents) ? (
         <StatTile
           label="Billed"
           href={null}
@@ -117,6 +119,8 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
           value={statValue(formatMoney(stats.billedCents, { cents: false }))}
           caption={<span className="text-xs text-fg-muted">Approved invoices. Never counted as profit.</span>}
         />
+        ) : null}
+        {worthACard(stats.notBilledYetCents) ? (
         <StatTile
           label="Not billed yet"
           href={null}
@@ -145,7 +149,9 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
             />
           }
         />
+        ) : null}
       </StatRow>
+      ) : null}
 
       {job.program ? (
         <ProgramPricePanel job={job} program={program} />
@@ -226,6 +232,7 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
       </Panel>
       )}
 
+      {daily.isPending || daily.isError || hasTrend(earned.values) ? (
       <Panel title="Earned by day" bodyClassName="p-4 min-w-0">
         <BarChart
           title="Revenue earned each day"
@@ -242,6 +249,7 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
           tableToggle
         />
       </Panel>
+      ) : null}
 
       <div id="invoices" className="scroll-mt-24">
         <RevenueLedger jobId={job.id} today={today} />

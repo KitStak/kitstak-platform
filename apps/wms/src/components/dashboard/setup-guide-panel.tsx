@@ -227,6 +227,30 @@ function StepRow({ step, index, current, perms, canManage, busy, onAction }: Ste
   );
 }
 
+const CELEBRATED_KEY = 'kitstak.wms.setup-celebrated';
+
+/**
+ * The celebration is shown once per viewer and browser, as one line. Dismiss still hides it for
+ * the whole org (docs/integration/ONBOARDING.md); without it the line used to stay for good.
+ */
+function useCelebrateOnce(allDone: boolean, viewerId: string | undefined): boolean {
+  const [show, setShow] = React.useState(false);
+  const decided = React.useRef(false);
+  React.useEffect(() => {
+    if (!allDone || !viewerId || decided.current) return;
+    decided.current = true;
+    const key = `${CELEBRATED_KEY}.${viewerId}`;
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, '1');
+    } catch {
+      // Storage is blocked: the line cannot be remembered, so it is shown.
+    }
+    setShow(true);
+  }, [allDone, viewerId]);
+  return show;
+}
+
 /** All five steps DETECTED done — the only state that celebrates (skips never do). */
 function Celebration({
   canManage,
@@ -239,16 +263,12 @@ function Celebration({
 }) {
   return (
     <div
-      className="relative flex flex-col items-center gap-3 overflow-hidden px-6 py-8 text-center"
+      className="relative flex items-center gap-2 overflow-hidden px-4 py-1.5"
       data-testid="setup-celebration"
     >
       <ConfettiBurst />
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-success-subtle text-success-text">
-        <PartyPopper className="h-6 w-6" aria-hidden />
-      </span>
-      <div>
-        <p className="text-base font-semibold text-foreground">Your warehouse is ready</p>
-      </div>
+      <PartyPopper className="h-4 w-4 shrink-0 text-success-text" aria-hidden />
+      <p className="flex-1 text-sm font-medium text-foreground">Your warehouse is ready</p>
       {canManage ? (
         <Button variant="secondary" size="sm" disabled={busy} onClick={onDismiss}>
           Dismiss
@@ -299,6 +319,7 @@ function WrappedUp({
 
 export function SetupGuidePanel({ initial = null }: { readonly initial?: SetupGuide | null }) {
   const perms = usePermissionSet();
+  const viewerId = useMe().data?.data.user.id;
   const q = useApiQuery<SetupGuide | null>(GUIDE_KEY, '/api/setup-guide', {
     staleTime: 30_000,
     ...(initial ? { initialData: { data: initial }, initialDataUpdatedAt: Date.now() } : {}),
@@ -310,9 +331,10 @@ export function SetupGuidePanel({ initial = null }: { readonly initial?: SetupGu
     errorTitle: 'Setup guide',
   });
   const guide = q.data?.data;
+  const celebrate = useCelebrateOnce(Boolean(guide?.visible && guide.allDone), viewerId);
   // No placeholder while loading: the server-rendered path always has `initial`, and the
   // guide must never reserve space once dismissed, hidden by the rollout guard, or on error.
-  if (!guide || !guide.visible) return null;
+  if (!guide || !guide.visible || (guide.allDone && !celebrate)) return null;
 
   const canManage = allowed(perms, [MANAGE_PERMISSION]);
   const busy = mutation.isPending;

@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { PoCreatePage } from '@/components/receiving/po-create-page';
 import { requirePagePermission } from '@/server/auth/permissions';
 
-export const metadata: Metadata = { title: 'Create purchase order' };
+export const metadata: Metadata = { title: 'New purchase order' };
 
 /** Server-side gate: roles without PO create permission land on /forbidden (the API also rejects the POST). */
 async function Gated() {

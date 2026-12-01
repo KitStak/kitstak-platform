@@ -27,7 +27,8 @@ export interface MobileCardListProps<T> {
   readonly error?: string | null;
   readonly onRetry?: () => void;
   readonly emptyTitle: string;
-  readonly emptyDescription: string;
+  readonly emptyDescription?: string;
+  readonly emptyAction?: React.ReactNode;
   readonly className?: string;
 }
 
@@ -46,6 +47,7 @@ export function MobileCardList<T>({
   onRetry,
   emptyTitle,
   emptyDescription,
+  emptyAction,
   className,
 }: MobileCardListProps<T>) {
   if (loading) {
@@ -87,7 +89,8 @@ export function MobileCardList<T>({
           <Inbox className="h-5 w-5 text-faint" aria-hidden />
         </span>
         <p className="text-base font-semibold text-foreground">{emptyTitle}</p>
-        <p className="max-w-sm text-xs text-faint">{emptyDescription}</p>
+        {emptyDescription ? <p className="max-w-sm text-xs text-faint">{emptyDescription}</p> : null}
+        {emptyAction}
       </CenteredState>
     );
   }

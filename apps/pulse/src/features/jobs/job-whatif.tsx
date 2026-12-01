@@ -326,10 +326,10 @@ export function JobWhatIf({
           className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-sunken p-4"
           aria-live="polite"
         >
+          {/* As it runs now, profit, margin and finish are in the verdict at the top of the page. */}
+          {changed ? (
           <div>
-            <p className="text-xs text-fg-muted">
-              {changed ? 'Profit at finish, with your changes' : 'Profit at finish, as it runs now'}
-            </p>
+            <p className="text-xs text-fg-muted">Profit at finish, with your changes</p>
             <p
               className={cn(
                 'text-xl font-semibold tracking-tight tabular-nums',
@@ -339,7 +339,6 @@ export function JobWhatIf({
             >
               {formatMoney(result.projectedProfitCents, { cents: false })}
             </p>
-            {changed ? (
               <p
                 className={cn(
                   'mt-0.5 text-sm font-medium tabular-nums',
@@ -354,14 +353,16 @@ export function JobWhatIf({
                 {formatMoneyDelta(delta, { cents: false })} against{' '}
                 {formatMoney(baseline.projectedProfitCents, { cents: false })} now
               </p>
-            ) : null}
           </div>
+          ) : null}
           <dl className="flex flex-col gap-1.5 text-sm tabular-nums">
-            <Row
-              label="Margin at finish"
-              value={formatPercentBp(result.projectedMarginBp, { empty: 'No revenue' })}
-              was={changed ? formatPercentBp(baseline.projectedMarginBp, { empty: 'No revenue' }) : undefined}
-            />
+            {changed ? (
+              <Row
+                label="Margin at finish"
+                value={formatPercentBp(result.projectedMarginBp, { empty: 'No revenue' })}
+                was={formatPercentBp(baseline.projectedMarginBp, { empty: 'No revenue' })}
+              />
+            ) : null}
             <Row
               label="Revenue at finish"
               value={formatMoney(result.revenueAtFinishCents, { cents: false })}
@@ -377,13 +378,13 @@ export function JobWhatIf({
               value={formatHours(result.projectedLaborHours, { maxDigits: 0 })}
               was={changed ? formatHours(baseline.projectedLaborHours, { maxDigits: 0 }) : undefined}
             />
-            <Row
-              label="Finish date"
-              value={result.projectedFinishDate ? shortDate(result.projectedFinishDate) : 'Not known yet'}
-              was={
-                changed && baseline.projectedFinishDate ? shortDate(baseline.projectedFinishDate) : undefined
-              }
-            />
+            {changed ? (
+              <Row
+                label="Finish date"
+                value={result.projectedFinishDate ? shortDate(result.projectedFinishDate) : 'Not known yet'}
+                was={baseline.projectedFinishDate ? shortDate(baseline.projectedFinishDate) : undefined}
+              />
+            ) : null}
           </dl>
           {job.dueDate && result.projectedFinishDate && result.projectedFinishDate > job.dueDate ? (
             <p className="text-xs text-danger-text">That is after the due date, {shortDate(job.dueDate)}.</p>

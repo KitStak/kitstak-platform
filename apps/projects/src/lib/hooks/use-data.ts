@@ -63,6 +63,8 @@ export interface InboxPage {
   readonly items: readonly NotificationDTO[];
   readonly nextCursor: string | null;
   readonly unread: number;
+  /** Notifications per Inbox tab (a tab with none is not drawn). */
+  readonly counts: Readonly<Record<'all' | 'unread' | 'mentions' | 'assigned' | 'comments' | 'due' | 'programs' | 'archived', number>>;
 }
 
 export interface DependencyRow {

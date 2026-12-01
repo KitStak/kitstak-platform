@@ -14,7 +14,7 @@ Each client has a currency and 28 switches in four groups. The switches change h
 
 ## Change the settings
 
-1. Go to **Settings > Client Setup > Clients** and open the client.
+1. Go to **Settings > Client setup > Clients** and open the client.
 2. Select the **Settings** tab.
 3. Choose the **Currency**. Bills and VAS prices for this client use it.
 4. Turn switches on or off. Each group shows how many are on, for example **3 / 17 on**, and a **Turn all on** or **Turn all off** button.

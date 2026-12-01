@@ -101,9 +101,9 @@ function AppCard({
             </li>
           ))}
         </ul>
-        {state === 'connected' && stats?.length ? (
+        {state === 'connected' && stats?.some((stat) => stat.value > 0) ? (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {stats.map((stat) => (
+            {stats.filter((stat) => stat.value > 0).map((stat) => (
               <Stat key={stat.label} {...stat} />
             ))}
           </div>

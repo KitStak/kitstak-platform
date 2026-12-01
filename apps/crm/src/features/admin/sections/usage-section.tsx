@@ -14,6 +14,7 @@ import { ORG_ROLES } from '@/server/rbac/permissions';
 import { useUsage } from '../api';
 import { formatBytes, formatNumber, formatStorage, meterTone, percent, pluralize, ROLE_LABEL } from '../format';
 import { ErrorPanel, SectionHeader, SettingsCard } from '../ui';
+import { pluralOf } from '@/lib/plural';
 
 function UsageMeter({ label, used, limit, format = formatNumber }: { readonly label: string; readonly used: number; readonly limit: number; readonly format?: (value: number) => string }) {
   const pct = percent(used, limit);
@@ -74,11 +75,19 @@ export function UsageSection({ planCard = null }: { readonly planCard?: ReactNod
           <StatRow label="Content">
             <StatTile data-testid="usage-boards" label="Boards" href={boardsHref} value={data ? formatNumber(data.boards) : '…'} caption={data ? `Across ${pluralize(data.workspaces, 'workspace')}` : '\u00a0'} />
             <StatTile data-testid="usage-items" label="Items" href={boardsHref} value={data ? formatNumber(data.items) : '…'} caption="On live boards, excluding trash" />
-            <StatTile label="Automations" href={routes.automations(org.slug)} value={data ? formatNumber(data.automations.total) : '…'} caption={data ? `${formatNumber(data.automations.enabled)} on · ${pluralize(data.automationRuns.failedThisMonth, 'failed run')} this month` : '\u00a0'} />
-            <StatTile label="Dashboards" href={routes.dashboards(org.slug)} value={data ? formatNumber(data.dashboards) : '…'} caption={data ? `Shared views over ${pluralize(data.boards, 'board')}` : '\u00a0'} />
+            {data && data.automations.total === 0 ? null : (
+              <StatTile label="Automations" href={routes.automations(org.slug)} value={data ? formatNumber(data.automations.total) : '…'} caption={data ? `${formatNumber(data.automations.enabled)} on${data.automationRuns.failedThisMonth > 0 ? ` · ${pluralize(data.automationRuns.failedThisMonth, 'failed run')} this month` : ''}` : '\u00a0'} />
+            )}
+            {data && data.dashboards === 0 ? null : (
+              <StatTile label="Dashboards" href={routes.dashboards(org.slug)} value={data ? formatNumber(data.dashboards) : '…'} />
+            )}
             {/* Files are listed per board (each board's Files view); there is no org wide list to open. */}
-            <StatTile label="Files" href={null} value={data ? formatNumber(data.files.count) : '…'} caption={data ? `${formatStorage(data.files.bytes)} used` : '\u00a0'} />
-            <StatTile data-testid="usage-tokens" label="Active API tokens" href={routes.apiTokens(org.slug)} value={data ? formatNumber(data.apiTokens) : '…'} caption={data ? `${pluralize(data.apiTokensRevokedThisMonth, 'token')} revoked this month` : '\u00a0'} />
+            {data && data.files.count === 0 ? null : (
+              <StatTile label="Files" href={null} value={data ? formatNumber(data.files.count) : '…'} caption={data ? `${formatStorage(data.files.bytes)} used` : '\u00a0'} />
+            )}
+            {data && data.apiTokens === 0 && data.apiTokensRevokedThisMonth === 0 ? null : (
+              <StatTile data-testid="usage-tokens" label="Active API tokens" href={routes.apiTokens(org.slug)} value={data ? formatNumber(data.apiTokens) : '…'} caption={data && data.apiTokensRevokedThisMonth > 0 ? `${pluralize(data.apiTokensRevokedThisMonth, 'token')} revoked this month` : undefined} />
+            )}
           </StatRow>
 
           <SettingsCard title="Seats by role" description="Deactivated members don’t use a seat.">
@@ -86,16 +95,18 @@ export function UsageSection({ planCard = null }: { readonly planCard?: ReactNod
               <Skeleton height={48} rounded="md" />
             ) : (
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
-                {ORG_ROLES.map((role) => (
+                {ORG_ROLES.filter((role) => data.seats.byRole[role] > 0).map((role) => (
                   <div key={role}>
-                    <dt className="text-sm text-fg-muted">{ROLE_LABEL[role]}s</dt>
+                    <dt className="text-sm text-fg-muted">{pluralOf(ROLE_LABEL[role])}</dt>
                     <dd className="text-lg font-semibold text-fg tabular-nums">{data.seats.byRole[role]}</dd>
                   </div>
                 ))}
-                <div>
-                  <dt className="text-sm text-fg-muted">Pending invites</dt>
-                  <dd className="text-lg font-semibold text-fg tabular-nums">{data.seats.pendingInvites}</dd>
-                </div>
+                {data.seats.pendingInvites > 0 ? (
+                  <div>
+                    <dt className="text-sm text-fg-muted">Pending invites</dt>
+                    <dd className="text-lg font-semibold text-fg tabular-nums">{data.seats.pendingInvites}</dd>
+                  </div>
+                ) : null}
               </dl>
             )}
           </SettingsCard>

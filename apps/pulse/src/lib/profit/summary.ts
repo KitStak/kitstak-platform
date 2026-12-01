@@ -163,7 +163,7 @@ export function companyBridge(input: CompanyBridgeInput): CompanyBridge {
   const overheadGapCents = showsOverheadGap ? companyCost - toCents(input.overheadAbsorbedCents) : ZERO;
   const companyProfitCents = workProfitCents - sharedGapCents - missingCents - overheadGapCents;
   const lines: CompanyBridgeLine[] = [
-    { key: 'work_profit', label: 'Profit on jobs', amountCents: workProfitCents },
+    { key: 'work_profit', label: 'Profit', amountCents: workProfitCents },
     { key: 'shared_gap', label: 'Time not on a job that no job carried', amountCents: -sharedGapCents },
     { key: 'missing_time', label: 'Paid time not on any job', amountCents: -missingCents },
   ];

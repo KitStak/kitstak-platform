@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Order detail right rail (spec 01 §3): Other actions ▾, Summary (status, change log,
- * totals), Assigned jobs (+ / unassign), Billing charges, Printouts, Packages & tracking.
+ * Order detail right rail (spec 01 §3): Other actions ▾, Summary (what the header does not say),
+ * Assigned jobs (+ / unassign), Billing charges, Packages & tracking; and the print rows of the
+ * Documents panel.
  * Every action is gated by the domain reason (tooltip) and the user's permission.
  */
 import * as React from 'react';
-import { OrderStatusPill } from '../order-status-pill';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -16,7 +16,6 @@ import {
   Copy,
   Download,
   ExternalLink,
-  FileText,
   History,
   MoreHorizontal,
   PauseCircle,
@@ -130,11 +129,19 @@ const BUSY_LABEL: Readonly<Record<string, string>> = {
   duplicate: 'Duplicating…',
 };
 
-function Availability({ ok }: { readonly ok: boolean }) {
+/** Copies the warehouse name next to it in the page header. */
+export function CopyWarehouse({ label }: { readonly label: string }) {
   return (
-    <span className={ok ? 'text-xs font-semibold text-success' : 'text-xs text-faint'}>
-      {ok ? 'Available' : 'Not available'}
-    </span>
+    <Tooltip content="Copy warehouse">
+      <button
+        type="button"
+        aria-label="Copy warehouse"
+        className="rounded p-0.5 text-faint hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        onClick={() => void navigator.clipboard?.writeText(label).then(() => toast.success('Copied', label))}
+      >
+        <Copy className="h-3 w-3" aria-hidden />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -208,7 +215,7 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
     if (partial && result.failed.length === 0)
       toast.warning(
         'Order partially shipped',
-        `${o.code}: ${partial}. It stays in the backlog as Partially Shipped.`,
+        `${o.code}: ${partial}. It stays in Open orders as Partially Shipped.`,
       );
     else bulkToast(result, 'shipped', codes);
     onChanged();
@@ -315,8 +322,8 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
           shipNote === undefined
             ? `${o.code} will be shipped. Checking packed quantities…`
             : shipNote
-              ? `${o.code} is only partly packed. ${shipNote}. The packed units ship and the order becomes Partially Shipped, staying in the backlog.`
-              : `${o.code} will move to Shipped & Canceled Orders and its inventory leaves the warehouse.`
+              ? `${o.code} is only partly packed. ${shipNote}. The packed units ship and the order becomes Partially Shipped and stays in Open orders.`
+              : `${o.code} will move to Shipped and canceled orders and its inventory leaves the warehouse.`
         }
         cancelLabel="No"
         confirmLabel="Yes"
@@ -391,6 +398,41 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
   );
 }
 
+/** Price and discount only when they differ from the total; nothing for an order without prices. */
+function OrderTotals({
+  price,
+  discount,
+  total,
+}: {
+  readonly price: number;
+  readonly discount: number;
+  readonly total: number;
+}) {
+  const fmt = useFormat();
+  if (price === 0 && discount === 0 && total === 0) return null;
+  const rows: readonly (readonly [string, number])[] =
+    discount === 0
+      ? []
+      : [
+          ['Price', price],
+          ['Discount', discount],
+        ];
+  return (
+    <dl className="flex flex-col gap-1.5 border-t border-border pt-2 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between">
+          <dt className="text-secondary">{label}</dt>
+          <dd className="tabular-nums">{fmt.money(value, 'USD', 'summary')}</dd>
+        </div>
+      ))}
+      <div className="flex justify-between font-semibold">
+        <dt>Total</dt>
+        <dd className="tabular-nums">{fmt.money(total, 'USD', 'summary')}</dd>
+      </div>
+    </dl>
+  );
+}
+
 export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
   const fmt = useFormat();
   const perms = useOrderPermissions();
@@ -415,39 +457,8 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
       : "You don't have permission to view the change log";
   return (
     <RailCard title="Summary">
-      <div className="flex items-start justify-between gap-2">
-        <p
-          className="min-w-0 truncate text-lg font-semibold tracking-[-0.01em] text-foreground"
-          title={o.code}
-        >
-          {o.code}
-        </p>
-        <OrderStatusPill status={o.status} />
-      </div>
       <div className="flex flex-col gap-1.5">
-        <Row
-          label="Warehouse"
-          value={detail.warehouseLabel}
-          action={
-            <Tooltip content="Copy warehouse">
-              <button
-                type="button"
-                aria-label="Copy warehouse"
-                className="rounded p-0.5 text-faint hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                onClick={() =>
-                  void navigator.clipboard
-                    ?.writeText(detail.warehouseLabel)
-                    .then(() => toast.success('Copied', detail.warehouseLabel))
-                }
-              >
-                <Copy className="h-3 w-3" aria-hidden />
-              </button>
-            </Tooltip>
-          }
-        />
-        <Row label="Client" value={detail.clientName} />
-        <Row label="Order type" value={detail.orderTypeName} />
-        <Row label="Store order #" value={o.storeOrderNumber ?? 'None'} />
+        {o.storeOrderNumber ? <Row label="Store order #" value={o.storeOrderNumber} /> : null}
         <Row label="Last update" value={fmt.dateTime(o.updatedAt)} />
         {detail.masterOrderCode ? (
           <Row
@@ -476,9 +487,6 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
             ))}
           />
         ) : null}
-        {o.status === 'Cancelled' ? (
-          <Row label="Cancel reason" value={detail.cancelReasonName ?? 'None'} />
-        ) : null}
       </div>
       <DisabledReason reason={logReason}>
         <Button
@@ -492,20 +500,7 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
           Show change log
         </Button>
       </DisabledReason>
-      <dl className="flex flex-col gap-1.5 border-t border-border pt-2 text-sm">
-        <div className="flex justify-between">
-          <dt className="text-secondary">Price</dt>
-          <dd className="tabular-nums">{fmt.money(t.price, 'USD', 'summary')}</dd>
-        </div>
-        <div className="flex justify-between">
-          <dt className="text-secondary">Discount</dt>
-          <dd className="tabular-nums">{fmt.money(t.discount, 'USD', 'summary')}</dd>
-        </div>
-        <div className="flex justify-between font-semibold">
-          <dt>Total</dt>
-          <dd className="tabular-nums">{fmt.money(t.total, 'USD', 'summary')}</dd>
-        </div>
-      </dl>
+      <OrderTotals price={t.price} discount={t.discount} total={t.total} />
       <ChangeLogDrawer
         open={logOpen}
         onOpenChange={setLogOpen}
@@ -529,40 +524,36 @@ export function JobsCard({ detail, onChanged }: OrderDetailRailProps) {
       detail.actions.jobs ??
       (o.jobId ? 'This order already has a picking job. Unassign it first.' : null));
   const removeReason = perms.reason(ORDER_PERMISSIONS.jobs);
+  // A closed order that never had a job has nothing to show and nothing to add.
+  if (terminal && detail.jobs.length === 0) return null;
+  const emptyAdd = detail.jobs.length === 0 && !addReason;
   return (
     <RailCard
       title="Assigned jobs"
       action={
-        <DisabledReason reason={addReason}>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label="Assign a job"
-            disabled={Boolean(addReason)}
-            onClick={() => setModal(true)}
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-          </Button>
-        </DisabledReason>
+        emptyAdd ? undefined : (
+          <DisabledReason reason={addReason}>
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              aria-label="Assign a job"
+              disabled={Boolean(addReason)}
+              onClick={() => setModal(true)}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+          </DisabledReason>
+        )
       }
     >
       {detail.jobs.length === 0 ? (
         <div className="flex flex-col items-center gap-1 rounded-md border border-dashed border-border px-3 py-4 text-center">
           <ClipboardList className="h-5 w-5 text-faint" aria-hidden />
           <p className="text-sm font-semibold text-foreground">No job assigned</p>
-          <p className="text-xs text-secondary">
-            {terminal
-              ? o.status === 'Cancelled'
-                ? 'The order is cancelled, so no job can be assigned.'
-                : `The order is ${o.status}; it was fulfilled without a job on record.`
-              : o.status === 'Ready to Pick'
-                ? 'Stock is allocated. Create a picking job to start picking and print the picking list.'
-                : 'Press the + button to assign a new job.'}
-          </p>
-          {!addReason ? (
+          {emptyAdd ? (
             <Button variant="secondary" size="sm" className="mt-1" onClick={() => setModal(true)}>
               <Plus className="h-3.5 w-3.5" aria-hidden />
-              Create picking job
+              New picking job
             </Button>
           ) : null}
         </div>
@@ -635,8 +626,8 @@ interface Charge {
   readonly reportCode: string;
 }
 
-export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
-  const fmt = useFormat();
+/** The papers KitStak prints for an order, under the uploaded documents. Only what can be printed now. */
+export function OrderPrintouts({ detail }: { readonly detail: OrderDetail }) {
   const perms = useOrderPermissions();
   const [print, setPrint] = React.useState<{
     typeKey: string;
@@ -644,7 +635,6 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
     title: string;
   } | null>(null);
   const [guard, setGuard] = React.useState<GuardState | null>(null);
-  const [voiding, setVoiding] = React.useState<{ shipmentId: string; tracking: string } | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const o = detail.order;
   const label = detail.shipments.find((s) => s.labelStatus === 'Active' && s.labelType === 'Shipping Label');
@@ -661,6 +651,116 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
         : hasJob
           ? 'unreleased'
           : 'nojob';
+
+  const printType = async (type: 'packing-slip' | 'picking-list', title: string) => {
+    setBusy(type);
+    try {
+      const res = await fetchPrintRecords(type, [o.id]);
+      if (res.records.length === 0)
+        setGuard({
+          title: 'Warning',
+          message: res.ineligible[0]?.reason ?? 'Nothing to print for this order.',
+        });
+      else setPrint({ typeKey: res.typeKey, records: res.records, title });
+    } catch (error) {
+      toast.error('Print failed', errorMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const perm = (k: string) => perms.reason(k);
+  const iconButton = (
+    reason: string | null | undefined,
+    ariaLabel: string,
+    onClick: () => void,
+    working = false,
+  ): React.ReactNode => (
+    <DisabledReason reason={reason ?? null}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={ariaLabel}
+        disabled={working || Boolean(reason)}
+        onClick={onClick}
+      >
+        <Printer className="h-3.5 w-3.5" aria-hidden />
+      </Button>
+    </DisabledReason>
+  );
+  const rows = [
+    label?.labelFileId ? (
+      <Row
+        key="label"
+        label="Shipment label"
+        value={null}
+        action={iconButton(perm(ORDER_PERMISSIONS.reprintLabel), 'Reprint shipment label', () =>
+          label.labelFileId ? openFiles([label.labelFileId]) : undefined,
+        )}
+      />
+    ) : null,
+    cancelled ? null : (
+      <Row
+        key="slip"
+        label="Packing slip"
+        value={null}
+        action={iconButton(
+          perm(ORDER_PERMISSIONS.printPackingSlip),
+          'Print packing slip',
+          () => void printType('packing-slip', 'Print packing slip'),
+          busy === 'packing-slip',
+        )}
+      />
+    ),
+    pickListState === 'na' ? null : (
+      <Row
+        key="pick"
+        label="Picking list"
+        value={
+          pickListState === 'ready' ? null : (
+            <span className="text-xs font-normal text-secondary">
+              {pickListState === 'unreleased' ? 'After the job is released' : 'Needs a job'}
+            </span>
+          )
+        }
+        action={
+          pickListState === 'ready'
+            ? iconButton(
+                perm(ORDER_PERMISSIONS.printPickList),
+                'Print picking list',
+                () => void printType('picking-list', 'Print picking list'),
+                busy === 'picking-list',
+              )
+            : undefined
+        }
+      />
+    ),
+  ].filter(Boolean);
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3" data-testid="order-printouts">
+      {rows}
+      <GuardModal state={guard} onClose={() => setGuard(null)} />
+      <PrintOptionsModal
+        open={Boolean(print)}
+        onOpenChange={(v) => !v && setPrint(null)}
+        typeKeys={print ? [print.typeKey] : []}
+        records={print?.records ?? []}
+        clientId={o.clientId}
+        title={print?.title ?? 'Print options'}
+      />
+    </div>
+  );
+}
+
+export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
+  const fmt = useFormat();
+  const perms = useOrderPermissions();
+  const [voiding, setVoiding] = React.useState<{ shipmentId: string; tracking: string } | null>(null);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const o = detail.order;
+  const perm = (k: string) => perms.reason(k);
 
   const downloadCharges = async () => {
     setBusy('billing');
@@ -713,153 +813,22 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
     }
   };
 
-  const printType = async (type: 'packing-slip' | 'picking-list', title: string) => {
-    setBusy(type);
-    try {
-      const res = await fetchPrintRecords(type, [o.id]);
-      if (res.records.length === 0)
-        setGuard({
-          title: 'Warning',
-          message: res.ineligible[0]?.reason ?? 'Nothing to print for this order.',
-        });
-      else setPrint({ typeKey: res.typeKey, records: res.records, title });
-    } catch (error) {
-      toast.error('Print failed', errorMessage(error));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const perm = (k: string) => perms.reason(k);
-
   return (
     <>
-      <RailCard title="Billing charges">
-        <DisabledReason reason={perm(ORDER_PERMISSIONS.billing)}>
-          <Button
-            variant="secondary"
-            className="w-full"
-            onClick={() => void downloadCharges()}
-            disabled={busy === 'billing' || Boolean(perm(ORDER_PERMISSIONS.billing))}
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden />
-            Download billing charges
-          </Button>
-        </DisabledReason>
-      </RailCard>
+      <DisabledReason reason={perm(ORDER_PERMISSIONS.billing)}>
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() => void downloadCharges()}
+          disabled={busy === 'billing' || Boolean(perm(ORDER_PERMISSIONS.billing))}
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden />
+          Download billing charges
+        </Button>
+      </DisabledReason>
 
-      <RailCard title="Printouts">
-        <div className="flex flex-col gap-2">
-          <Row
-            label="Shipment label"
-            value={<Availability ok={Boolean(label)} />}
-            action={
-              <DisabledReason
-                reason={
-                  label?.labelFileId
-                    ? perm(ORDER_PERMISSIONS.reprintLabel)
-                    : 'This order has no label to reprint.'
-                }
-              >
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Reprint shipment label"
-                  disabled={!label?.labelFileId || Boolean(perm(ORDER_PERMISSIONS.reprintLabel))}
-                  onClick={() => label?.labelFileId && openFiles([label.labelFileId])}
-                >
-                  <Printer className="h-3.5 w-3.5" aria-hidden />
-                </Button>
-              </DisabledReason>
-            }
-          />
-          <Row
-            label="Packing slip"
-            value={<Availability ok={!cancelled} />}
-            action={
-              <DisabledReason
-                reason={
-                  cancelled ? 'Not available on a cancelled order' : perm(ORDER_PERMISSIONS.printPackingSlip)
-                }
-              >
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Print packing slip"
-                  disabled={
-                    cancelled || busy === 'packing-slip' || Boolean(perm(ORDER_PERMISSIONS.printPackingSlip))
-                  }
-                  onClick={() => void printType('packing-slip', 'Print packing slip')}
-                >
-                  <Printer className="h-3.5 w-3.5" aria-hidden />
-                </Button>
-              </DisabledReason>
-            }
-          />
-          <Row
-            label="Picking list"
-            value={
-              pickListState === 'ready' ? (
-                <Availability ok />
-              ) : pickListState === 'na' ? (
-                <Availability ok={false} />
-              ) : (
-                <span className="text-xs text-warning">
-                  {pickListState === 'unreleased' ? 'Job not released' : 'Needs a job'}
-                </span>
-              )
-            }
-            action={
-              <DisabledReason
-                reason={
-                  pickListState === 'na'
-                    ? `Not available on a ${o.status} order`
-                    : !hasJob
-                      ? 'Available once a picking job exists'
-                      : !pickListReady
-                        ? 'The picking list is available once the job is released.'
-                        : perm(ORDER_PERMISSIONS.printPickList)
-                }
-              >
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Print picking list"
-                  disabled={
-                    pickListState !== 'ready' ||
-                    busy === 'picking-list' ||
-                    Boolean(perm(ORDER_PERMISSIONS.printPickList))
-                  }
-                  onClick={() => void printType('picking-list', 'Print picking list')}
-                >
-                  <Printer className="h-3.5 w-3.5" aria-hidden />
-                </Button>
-              </DisabledReason>
-            }
-          />
-          <Row
-            label="Other documents"
-            value={<span className="text-xs text-secondary">Upload or view</span>}
-            action={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Go to documents"
-                onClick={() => window.dispatchEvent(new CustomEvent('order:show-documents'))}
-              >
-                <FileText className="h-3.5 w-3.5" aria-hidden />
-              </Button>
-            }
-          />
-        </div>
-      </RailCard>
-
-      <RailCard title="Packages & tracking">
-        {detail.shipments.length === 0 ? (
-          <p className="text-xs text-secondary">
-            No labels yet. Labels appear here once the order is packed and labeled.
-          </p>
-        ) : (
+      {detail.shipments.length > 0 ? (
+        <RailCard title="Packages & tracking">
           <ul className="flex flex-col gap-2">
             {detail.shipments.map((s) => (
               <li key={s.id} className="flex flex-col gap-1 rounded-md border border-border px-2.5 py-2">
@@ -917,18 +886,9 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
               </li>
             ))}
           </ul>
-        )}
-      </RailCard>
+        </RailCard>
+      ) : null}
 
-      <GuardModal state={guard} onClose={() => setGuard(null)} />
-      <PrintOptionsModal
-        open={Boolean(print)}
-        onOpenChange={(v) => !v && setPrint(null)}
-        typeKeys={print ? [print.typeKey] : []}
-        records={print?.records ?? []}
-        clientId={o.clientId}
-        title={print?.title ?? 'Print options'}
-      />
       <ConfirmDialog
         open={Boolean(voiding)}
         onOpenChange={(v) => !v && setVoiding(null)}

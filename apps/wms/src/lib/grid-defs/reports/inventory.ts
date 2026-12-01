@@ -8,7 +8,8 @@ import { CLIENT_FIELD, WAREHOUSE_FIELD, bool, col, date, enumOf, num, text, type
 const SERIAL_PERMISSION = 'reports.serial_number_tracking_report.view';
 export const SERIAL_TRACKING_DEF: ReportDef = {
   gridKey: 'report-serial-numbers',
-  title: 'Serial Number Report',
+  title: 'Serial number report',
+  exportTitle: 'Serial Number Report',
   path: '/api/reports/serial-numbers',
   permission: SERIAL_PERMISSION,
   fields: [
@@ -49,7 +50,8 @@ export const SERIAL_TRACKING_DEF: ReportDef = {
 
 export const SERIAL_SHIPMENTS_DEF: ReportDef = {
   gridKey: 'report-serial-shipments',
-  title: 'Serial Number Shipment History',
+  title: 'Serial number shipment history',
+  exportTitle: 'Serial Number Shipment History',
   path: '/api/reports/serial-numbers/shipment-history',
   permission: SERIAL_PERMISSION,
   fields: [
@@ -98,7 +100,8 @@ export const SERIAL_SHIPMENTS_DEF: ReportDef = {
 
 export const SERIAL_RECEIPTS_DEF: ReportDef = {
   gridKey: 'report-serial-receipts',
-  title: 'Serial Number Receiving History',
+  title: 'Serial number receiving history',
+  exportTitle: 'Serial Number Receiving History',
   path: '/api/reports/serial-numbers/receiving-history',
   permission: SERIAL_PERMISSION,
   fields: [
@@ -157,7 +160,8 @@ export const TO_REPLENISH_TIP =
 
 export const REPLENISHMENT_DEF: ReportDef = {
   gridKey: 'report-replenishment',
-  title: 'Dynamic Replenishment Report',
+  title: 'Dynamic replenishment report',
+  exportTitle: 'Dynamic Replenishment Report',
   path: '/api/reports/replenishment',
   permission: 'reports.dynamic_replenishment_report.view',
   fields: [
@@ -221,7 +225,8 @@ export const SNAPSHOT_BACKFILL_PERMISSION = 'settings.warehouse.edit';
 
 export const SNAPSHOT_DEF: ReportDef = {
   gridKey: 'report-inventory-snapshot',
-  title: 'Inventory Snapshot Report',
+  title: 'Inventory snapshot report',
+  exportTitle: 'Inventory Snapshot Report',
   path: '/api/reports/inventory-snapshot',
   permission: 'reports.inventory_snapshot_report.view',
   helper: 'Taken nightly at 00:02 warehouse time. Filter on Snapshot Day for history.',

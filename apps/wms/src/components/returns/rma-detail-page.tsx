@@ -140,20 +140,10 @@ export function RmaDetailPage({ id }: { readonly id: string }) {
     return (
       <div className="pb-8" aria-busy="true">
         <Breadcrumbs
-          items={[
-            { label: 'Fulfillment' },
-            { label: 'Outbound' },
-            { label: 'Return Orders', href: '/orders/returns' },
-            { label: 'Loading…' },
-          ]}
+          items={[{ label: 'Return orders', href: '/orders/returns' }, { label: 'Loading…' }]}
           className="px-6 pt-3"
         />
-        <DetailHeader
-          title="Return Order"
-          backHref="/orders/returns"
-          backLabel="Return orders"
-          meta={<Skeleton className="h-4 w-72" />}
-        />
+        <DetailHeader title="Return order" meta={<Skeleton className="h-4 w-72" />} />
         <UnderlineTabs
           ariaLabel="Return order sections"
           tabs={DETAIL_TABS}
@@ -377,18 +367,11 @@ export function RmaDetailPage({ id }: { readonly id: string }) {
   return (
     <div className="pb-8">
       <Breadcrumbs
-        items={[
-          { label: 'Fulfillment' },
-          { label: 'Outbound' },
-          { label: 'Return Orders', href: '/orders/returns' },
-          { label: r.rmaCode },
-        ]}
+        items={[{ label: 'Return orders', href: '/orders/returns' }, { label: r.rmaCode }]}
         className="px-6 pt-3"
       />
       <DetailHeader
-        title={`Return Order ${r.rmaCode}`}
-        backHref="/orders/returns"
-        backLabel="Return orders"
+        title={`Return order ${r.rmaCode}`}
         status={r.status}
         statusDomain="return"
         badges={

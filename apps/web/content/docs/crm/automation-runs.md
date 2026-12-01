@@ -9,7 +9,7 @@ Before you rely on an automation, test it on a real item. Afterwards, run histor
 
 ## Test an automation
 
-1. Open the board and select **Automate**.
+1. Open the board, then **More board actions > Automations**.
 2. On **Board automations**, open **More actions for** the automation and select **Test with an item…**.
 3. In **Test with an item**, choose an item. Search with **Search by name**.
 4. Read the preview. **Conditions** shows whether each condition holds. **It would** lists the actions it would take. If a condition fails, the list reads **It would have**.

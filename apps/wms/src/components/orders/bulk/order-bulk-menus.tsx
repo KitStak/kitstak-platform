@@ -772,7 +772,7 @@ export function OrderBulkMenus({
       <DisabledReason reason={reasonFor(P.createRma, null)}>
         <Button variant="secondary" disabled={Boolean(reasonFor(P.createRma, null))} onClick={createRma}>
           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-          Create RMA
+          New RMA
         </Button>
       </DisabledReason>
       <MenuButton

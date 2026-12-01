@@ -14,7 +14,7 @@ A board is a table of items, such as deals, leads or support tickets, arranged i
 
 ## Create a board
 
-1. Open **Workspaces** in the top bar, select the add button (**Add to workspace**) and choose **New board**. You can also use **New board** on Home or the command **Create board** in search.
+1. Open **Workspaces** in the top bar, select the add button (**Add to workspace**) and choose **New board**. You can also use **New board** on Home or the command **New board** in search.
 2. Enter a **Board name**, for example `Q3 enterprise pipeline`.
 3. Under **What are you managing in this board?**, pick an **Item type**: **Deals**, **Leads**, **Contacts**, **Accounts**, **Activities**, **Projects**, **Tasks**, **Items** or **Custom…**.
 4. If you picked **Custom…**, enter a **Custom name for one row**, for example `Shipment`.

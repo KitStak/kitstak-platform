@@ -9,7 +9,7 @@ The Inbox is a feed of the conversations that concern you. Updates on items you 
 
 ## Open the Inbox
 
-Select **Inbox** in the top bar, or press `G` then `I`. Home also shows your unread count with an **Open** link.
+Select **Inbox** in the top bar, or press `G` then `I`. Home also shows your unread count with an **Open inbox** link.
 
 ## Filter the Inbox
 
@@ -19,7 +19,7 @@ Select **Inbox** in the top bar, or press `G` then `I`. Home also shows your unr
 | **Mentions** | Updates where someone @mentioned you |
 | **Unread** | Updates you haven’t read yet |
 
-Use the board filter (**All boards** or one board) to narrow the feed. Scroll down to load older updates.
+The tabs and filters show when there is something to filter. Use the board filter (**All boards** or one board) to narrow the feed. Scroll down to load older updates.
 
 ## Read and reply
 
@@ -40,10 +40,10 @@ Unread updates and replies are marked on the card. Select **Mark as read** or **
 
 | Message | Meaning |
 | --- | --- |
-| **Inbox zero** | Nothing concerns you yet |
+| **No updates yet** | Nothing concerns you yet |
 | **No mentions** | No one has @mentioned you |
-| **You're all caught up** | You have read everything |
-| **No updates on this board** | Try another board or clear the filter |
+| **No unread updates** | You have read everything |
+| **No updates on this board** | Try another board, or select **Clear filters** |
 
 ## Related pages
 

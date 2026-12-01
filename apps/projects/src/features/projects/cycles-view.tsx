@@ -36,6 +36,7 @@ import { Panel } from '@/components/layout/page';
 import { cycleDaysLeft } from '@/lib/cycle-math';
 import { addDaysIso, diffDays, formatRange, startOfWeekIso, todayIso } from '@/lib/dates';
 import { useCycle, useCycles, useProjectTasks } from '@/lib/hooks/use-data';
+import { countOf } from '@/lib/noise';
 import { qk } from '@/lib/query-keys';
 import { shortDate } from '@/lib/report-math';
 import type { CycleDTO, TaskSummary } from '@/lib/types';
@@ -239,7 +240,7 @@ function CycleDialog({
       <DialogContent size="md">
         <DialogHeader
           icon={<Repeat aria-hidden className="size-5 text-icon" />}
-          title={cycle ? `Edit ${cycleName(cycle)}` : 'Plan a cycle'}
+          title={cycle ? `Edit ${cycleName(cycle)}` : 'New cycle'}
           description="A short round of work, usually one or two weeks."
         />
         <DialogBody className="flex flex-col gap-4 pb-4">
@@ -281,7 +282,7 @@ function CycleDialog({
             Cancel
           </Button>
           <Button onClick={() => void save()} loading={saving} disabled={!form.startDate || !form.endDate || Boolean(dateError)} data-testid="cycle-save">
-            {cycle ? 'Save' : 'Plan cycle'}
+            {cycle ? 'Save' : 'Create cycle'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -381,15 +382,18 @@ function BacklogPicker({ cycle, backlog, onAdded }: { readonly cycle: CycleDTO; 
   };
   return (
     <Panel
-      title={`Backlog (${backlog.length})`}
+      title={backlog.length ? `Backlog (${backlog.length})` : 'Backlog'}
       action={
-        <Button size="sm" leadingIcon={<Plus aria-hidden />} disabled={picked.size === 0} loading={saving} onClick={() => void add()} data-testid="cycle-add-tasks">
-          {picked.size ? `Add ${picked.size} to cycle` : 'Add to cycle'}
-        </Button>
+        picked.size > 0 ? (
+          <Button size="sm" variant="secondary" leadingIcon={<Plus aria-hidden />} loading={saving} onClick={() => void add()} data-testid="cycle-add-tasks">
+            Add {picked.size} to cycle
+          </Button>
+        ) : null
       }
     >
-      <p className="mb-2 text-sm text-fg-secondary">Open tasks that are not in a cycle yet.</p>
-      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a task" aria-label="Find a backlog task" leadingIcon={<Search aria-hidden />} size="sm" containerClassName="mb-2" />
+      {backlog.length > 0 ? (
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a task" aria-label="Find a backlog task" leadingIcon={<Search aria-hidden />} size="sm" containerClassName="mb-2" />
+      ) : null}
       {shown.length ? (
         <ul className="flex max-h-[360px] flex-col overflow-y-auto" aria-label="Backlog tasks">
           {shown.map((task) => (
@@ -437,6 +441,7 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
   const daysLeft = cycleDaysLeft(cycle.endDate, today);
   const todayIndex = report.days.findIndex((d) => d.date === today);
   const scopeChange = report.addedAfterStart - report.removedAfterStart;
+  const hasScopeChange = report.addedAfterStart > 0 || report.removedAfterStart > 0;
   const sortedTasks = [...tasks].sort((a, b) => Number(a.statusCategory === 'done') - Number(b.statusCategory === 'done') || a.number - b.number);
 
   const removeTask = async (task: TaskSummary) => {
@@ -505,7 +510,7 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
               Edit
             </Button>
             {cycle.state !== 'done' ? (
-              <Button size="sm" leadingIcon={<CheckCircle2 aria-hidden />} onClick={() => setClosing(true)} data-testid="cycle-close">
+              <Button variant="secondary" size="sm" leadingIcon={<CheckCircle2 aria-hidden />} onClick={() => setClosing(true)} data-testid="cycle-close">
                 Close cycle
               </Button>
             ) : null}
@@ -516,40 +521,45 @@ function CycleDetail({ cycleId, backlog, onDeleted, onSelect }: { readonly cycle
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={<CheckCircle2 aria-hidden />} label="Done" value={`${report.percent}%`} hint={`${report.done} of ${report.scope} tasks`} />
-        <Stat icon={<CircleDashed aria-hidden />} label="Left to do" value={String(report.remaining)} hint={report.points ? `${report.points - report.donePoints} of ${report.points} points` : 'Add points to tasks to see effort'} />
-        <Stat
-          icon={<ArrowRight aria-hidden />}
-          label="Scope change"
-          value={scopeChange === 0 ? 'None' : `${scopeChange > 0 ? '+' : ''}${scopeChange}`}
-          hint={`Planned ${report.plannedScope} · ${report.addedAfterStart} added · ${report.removedAfterStart} taken out`}
-        />
-        <Stat icon={<RefreshCcw aria-hidden />} label="Rolled over" value={String(report.rolledOver)} hint={cycle.state === 'done' ? 'Moved on when it closed' : 'Moves on if still open at the end'} />
+        {report.points ? <Stat icon={<CircleDashed aria-hidden />} label="Points left" value={String(report.points - report.donePoints)} hint={`of ${report.points} points`} /> : null}
+        {hasScopeChange ? (
+          <Stat
+            icon={<ArrowRight aria-hidden />}
+            label="Scope change"
+            value={scopeChange === 0 ? 'Even' : `${scopeChange > 0 ? '+' : ''}${scopeChange}`}
+            hint={`Planned ${report.plannedScope} · ${report.addedAfterStart} added · ${report.removedAfterStart} taken out`}
+          />
+        ) : null}
+        {report.rolledOver > 0 ? <Stat icon={<RefreshCcw aria-hidden />} label="Rolled over" value={String(report.rolledOver)} hint={cycle.state === 'done' ? 'Moved on when it closed' : 'Moves on if still open at the end'} /> : null}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Burndown">
-          <p className="mb-3 text-sm text-fg-secondary">Staying under the dashed line means the cycle is on pace.</p>
-          <LineChart title={`${cycleName(cycle)} burndown`} series={burnSeries} labels={report.days.map((d) => d.date)} formatLabel={shortDate} markerIndex={todayIndex >= 0 && todayIndex < report.days.length - 1 ? todayIndex : null} valueSuffix=" tasks" />
-        </Panel>
-        <Panel title="Scope changes">
-          <p className="mb-3 text-sm text-fg-secondary">Tasks added (up) or taken out (down) after the cycle started.</p>
-          <ScopeChangeChart
-            title={`${cycleName(cycle)} scope changes`}
-            days={report.days.map((d) => ({
-              date: d.date,
-              // Day of the month keeps two-week cycles readable; the full date is in the description.
-              label: String(Number(d.date.slice(8))),
-              added: d.future ? 0 : d.added,
-              removed: d.future ? 0 : d.removed,
-              description: `${shortDate(d.date)}: ${d.added} added, ${d.removed} taken out, ${d.scope} in the cycle`,
-              today: d.date === today,
-            }))}
-          />
-        </Panel>
+      {/* A chart needs something to draw: no burndown for an empty cycle, no scope chart without a change. */}
+      <div className={cn('grid gap-4 empty:hidden', hasScopeChange && 'xl:grid-cols-2')}>
+        {report.scope > 0 ? (
+          <Panel title="Burndown">
+            <LineChart title={`${cycleName(cycle)} burndown`} series={burnSeries} labels={report.days.map((d) => d.date)} formatLabel={shortDate} markerIndex={todayIndex >= 0 && todayIndex < report.days.length - 1 ? todayIndex : null} valueSuffix=" tasks" />
+          </Panel>
+        ) : null}
+        {hasScopeChange ? (
+          <Panel title="Scope changes">
+            <ScopeChangeChart
+              title={`${cycleName(cycle)} scope changes`}
+              days={report.days.map((d) => ({
+                date: d.date,
+                // Day of the month keeps two-week cycles readable; the full date is in the description.
+                label: String(Number(d.date.slice(8))),
+                added: d.future ? 0 : d.added,
+                removed: d.future ? 0 : d.removed,
+                description: `${shortDate(d.date)}: ${d.added} added, ${d.removed} taken out, ${d.scope} in the cycle`,
+                today: d.date === today,
+              }))}
+            />
+          </Panel>
+        ) : null}
       </div>
 
       <div className={cn('grid gap-4', canEdit && cycle.state !== 'done' ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]' : '')}>
-        <Panel title={`In this cycle (${tasks.length})`}>
+        <Panel title="In this cycle">
           {sortedTasks.length ? (
             <ul className="flex flex-col" aria-label="Tasks in this cycle">
               {sortedTasks.map((task) => (
@@ -624,17 +634,15 @@ export function CyclesView() {
 
   return (
     <div className="flex flex-col gap-4 px-6 py-5" data-testid="cycles-view">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[min(100%,320px)] flex-1">
-          <h2 className="text-base font-semibold text-fg">Cycles</h2>
-          <p className="text-sm text-fg-muted">Unfinished work rolls into the next cycle by itself.</p>
-        </div>
-        {canEdit ? (
+      {/* The Cycles tab is the visible heading; the empty state carries the button itself. */}
+      <h2 className="sr-only">Cycles</h2>
+      {canEdit && list.length > 0 ? (
+        <div className="flex justify-end">
           <Button leadingIcon={<Plus aria-hidden />} onClick={() => setPlanning(true)} data-testid="cycle-new">
-            Plan a cycle
+            New cycle
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {cycles.isPending ? (
         <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -646,8 +654,8 @@ export function CyclesView() {
           <EmptyState
             illustration="board"
             title="Plan your first cycle"
-            description={`${cycles.data?.backlogCount ?? 0} open tasks are waiting in the backlog.`}
-            actions={canEdit ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setPlanning(true)}>Plan a cycle</Button> : null}
+            description={`A cycle is a short round of work. What is not finished rolls into the next one by itself.${cycles.data?.backlogCount ? ` ${countOf(cycles.data.backlogCount, 'open task waits', 'open tasks wait')} in the backlog.` : ''}`}
+            actions={canEdit ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => setPlanning(true)} data-testid="cycle-new">New cycle</Button> : null}
           />
         </div>
       ) : (
@@ -663,7 +671,6 @@ export function CyclesView() {
                 </ul>
               </div>
             ))}
-            <p className="border-t border-border-subtle px-2 pt-2 pb-1 text-xs text-fg-muted">{cycles.data?.backlogCount ?? 0} open tasks in the backlog</p>
           </nav>
           {selectedId ? <CycleDetail key={selectedId} cycleId={selectedId} backlog={backlog} onDeleted={() => select(null)} onSelect={select} /> : null}
         </div>

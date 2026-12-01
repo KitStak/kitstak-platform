@@ -16,6 +16,8 @@ export interface RouteTab {
  * Same look as the `underline` Tabs variant. Server component: the page passes the active id.
  */
 export function RouteTabs({ tabs, active, label }: { readonly tabs: readonly RouteTab[]; readonly active: string; readonly label: string }) {
+  // A strip with one tab says what the title says (docs/design/UI-NOISE.md rule 1).
+  if (tabs.length < 2) return null;
   return (
     <nav aria-label={label} className="-mb-px min-w-0">
       {/* On a phone the tabs scroll sideways: the fade says there are more, and each tab is its own tab stop. */}

@@ -16,7 +16,7 @@ import { PINNED_CELL_SURFACE, Table, TableBody, TableCell, TableHead, TableHeade
 import { ToggleGroup } from '@/components/ui/toggle-group';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/components/ui/cn';
-import { PROFIT_GROUPS, type ProfitGroup } from '@/lib/constants';
+import { PROFIT_GROUPS, type ExplainMetric, type ProfitGroup } from '@/lib/constants';
 import { formatMoney, formatMoneyDelta, formatPercentBp, formatPointsDelta } from '@/lib/format';
 import { useProfitPivot, useReport, type ProfitParams, type ReportParams } from '@/lib/hooks/use-data';
 import { centsToNumber } from '@/lib/money';
@@ -158,6 +158,9 @@ function RowName({ by, row, onDrill, range }: { readonly by: ProfitGroup; readon
   );
 }
 
+/** The totals that explain themselves: "How we got this" sits in the total row. */
+const TOTAL_EXPLAIN: Readonly<Record<string, ExplainMetric>> = { revenue: 'revenue', cost: 'cost', profit: 'profit', margin: 'margin', uph: 'uph' };
+
 /** An extra service row with revenue and no cost logged: its margin, cost and profit read in words. */
 const noCostYet = rowNoCost;
 
@@ -252,7 +255,7 @@ export function TableView({ by, rows, total, columns, compared, totalCompared, c
         })}
         <li className="flex items-center justify-between gap-3 bg-sunken px-4 py-3 text-sm font-semibold tabular-nums">
           <span>Total</span>
-          <span>{seesMoney ? (total.costMissing ? 'Profit not known' : `${formatMoney(total.profitCents)} profit`) : `${formatValue(Number(total.unitsGood), 'number')} units`}</span>
+          <span className="inline-flex items-center gap-1">{seesMoney ? <ExplainNumber metric="profit" scope={scope} /> : null}{seesMoney ? (total.costMissing ? 'Profit not known' : `${formatMoney(total.profitCents)} profit`) : `${formatValue(Number(total.unitsGood), 'number')} units`}</span>
         </li>
       </ul>
       <div className="hidden overflow-x-auto md:block">
@@ -311,7 +314,7 @@ export function TableView({ by, rows, total, columns, compared, totalCompared, c
             })}
           </TableBody>
           <tfoot>
-            <tr className="h-10 border-t-2 border-border-strong bg-sunken font-semibold" data-testid="profit-total">
+            <tr className="group h-10 border-t-2 border-border-strong bg-sunken font-semibold" data-testid="profit-total">
               <TableCell className="sticky left-0 z-[1] bg-sunken">
                 Total, {rows.length} {rows.length === 1 ? VIEW_NOUN[by] : `${VIEW_NOUN[by]}s`}
               </TableCell>
@@ -320,7 +323,10 @@ export function TableView({ by, rows, total, columns, compared, totalCompared, c
                 const pinnedHere = pin(column.id, 'bg-sunken');
                 return (
                   <TableCell key={column.id} numeric style={pinnedHere?.style} className={cn('whitespace-nowrap', toneFor(column, value), pinnedHere?.className)}>
-                    {noCostYet(total, column.id) ? <NoCostYet words={noCostWords(total, column.id)} /> : formatValue(value, column.kind)}
+                    <span className="inline-flex items-center justify-end gap-0.5">
+                      {TOTAL_EXPLAIN[column.id] && (seesMoney || !column.money) ? <ExplainNumber metric={TOTAL_EXPLAIN[column.id]!} scope={scope} label={`How we got the total of ${column.label}`} /> : null}
+                      {noCostYet(total, column.id) ? <NoCostYet words={noCostWords(total, column.id)} /> : formatValue(value, column.kind)}
+                    </span>
                   </TableCell>
                 );
               })}

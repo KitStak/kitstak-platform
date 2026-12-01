@@ -11,9 +11,9 @@ const SECTIONS: readonly {
   readonly href: string;
   readonly icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { key: 'profile', label: 'My Profile', href: '/account/profile', icon: UserRound },
-  { key: 'password', label: 'Change Password', href: '/account/password', icon: KeyRound },
-  { key: 'preferences', label: 'Preferences', href: '/account/preferences', icon: SlidersHorizontal },
+  { key: 'profile', label: 'My profile', href: '/account/profile', icon: UserRound },
+  { key: 'password', label: 'Change password', href: '/account/password', icon: KeyRound },
+  { key: 'preferences', label: 'My settings', href: '/account/preferences', icon: SlidersHorizontal },
 ];
 
 interface AccountShellProps {

@@ -5,7 +5,7 @@ section: Accounts and pipelines
 order: 60
 ---
 
-When your organization uses other KitStak apps, CRM records connect to them. An account can show its warehouse client, and deals and accounts can show the projects, programs and job profit that come after the sale. Each connection appears only when your plan includes that app.
+When your organization uses other KitStak apps, CRM records connect to them. An account can show its warehouse client, and deals and accounts can show the projects, programs and profit that come after the sale. Each connection appears only when your plan includes that app.
 
 ## Before you start
 
@@ -28,7 +28,7 @@ When your plan includes [KitStak Projects](/docs/projects), deals, accounts and 
 
 | Action | What it does |
 | --- | --- |
-| **Create task** | Opens **Create a task in Projects**: **Task name**, **Project**, **Status**, **Priority**, **Assignee**, **Due date** and **Notes** |
+| **New task** | Opens **New task in Projects**: **Task name**, **Project**, **Status**, **Priority**, **Assignee**, **Due date** and **Notes** |
 | **Start a project** | Opens the Projects wizard, filled in from this record |
 | **Link a project** | Connects a project you already have. Its progress shows here |
 | **Open in Projects** | Opens a linked project in KitStak Projects |
@@ -40,12 +40,12 @@ Tasks you create here land in KitStak Projects and stay linked to the record. Tu
 
 On deals and accounts, the **Programs** tab shows programs from KitStak Projects that track repeat builds under one price card. Each program shows what was built this month, a forecast for the month and today’s builds. A won deal with no program yet offers **Start a program**. Select **Open in Projects** to see a program in full.
 
-## See job profit from KitStak Pulse
+## See profit from KitStak Pulse
 
 When your plan includes [KitStak Pulse](/docs/pulse) and you have a Pulse role, deals and accounts get a **Profit** tab.
 
-- On a deal, **Job profit** shows each Pulse job made from the deal, with **Revenue so far**, **Cost so far**, **Profit so far** and **Margin**, and **Margin by month**. Select **Create Pulse job from this deal** if your Pulse role can add jobs.
-- On an account, **Client profit** shows profit for the **Last 90 days** and **Last 12 months**, and the client’s **Open jobs**.
+- On a deal, **Profit** shows each Pulse job made from the deal, with **Revenue so far**, **Cost so far**, **Profit so far** and **Margin**, and **Margin by month**. Select **New Pulse job from this deal** if your Pulse role can add jobs.
+- On an account, **Profit** shows profit for the **Last 90 days** and **Last 12 months**, and the client’s **Open jobs**.
 
 The numbers are the same ones you see in KitStak Pulse, read when the tab loads. Select **Open KitStak Pulse** to see every entry behind them.
 

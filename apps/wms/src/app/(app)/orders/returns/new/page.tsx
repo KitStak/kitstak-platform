@@ -5,7 +5,7 @@ import { RmaCreatePage } from '@/components/returns/rma-create-page';
 import { requirePagePermission } from '@/server/auth/permissions';
 import { RETURN_PERMISSIONS } from '@/server/repositories/returns';
 
-export const metadata: Metadata = { title: 'Create RMA' };
+export const metadata: Metadata = { title: 'New RMA' };
 
 const ROUTE = '/orders/returns/new';
 

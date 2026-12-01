@@ -46,7 +46,7 @@ export async function programTrends(ctx: DomainContext, input: { readonly from: 
   const groups = new Map<string, { id: string; key: string | null; name: string; unit: string; programIds: string[] }>();
   for (const program of programs) {
     const groupId = input.groupBy === 'customer' ? (program.customer?.id ?? 'none') : program.id;
-    const name = input.groupBy === 'customer' ? (program.customer?.name ?? 'No customer') : program.name;
+    const name = input.groupBy === 'customer' ? (program.customer?.name ?? 'No client') : program.name;
     const group = groups.get(groupId) ?? { id: groupId, key: input.groupBy === 'program' ? program.key : null, name, unit: program.unit.plural, programIds: [] };
     group.programIds.push(program.id);
     groups.set(groupId, group);

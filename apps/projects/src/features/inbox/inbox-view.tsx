@@ -5,9 +5,9 @@
  * multi-select bulk actions, archive with Undo, "Load older" paging and keyboard control:
  * J/K move · Enter open · E archive · U read/unread · X select.
  *
- * Wide screens (1200px and up) split the page: the list on the left and the selected item's task
- * (details, comments, reply box) on the right, so J/K triage never leaves the inbox. E archives and
- * the next item slides into the preview.
+ * Wide screens (1200px and up) split the page once an item is picked: the list on the left and the
+ * item's task (details, comments, reply box) on the right, so J/K triage never leaves the inbox. E
+ * archives and the next item slides into the preview. The keys are listed behind "?".
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { BellRing, ChevronDown, ChevronUp } from 'lucide-react';
@@ -18,7 +18,6 @@ import {
   Checkbox,
   EmptyState,
   IconButton,
-  Kbd,
   Skeleton,
   Tabs,
   TabsList,
@@ -31,6 +30,7 @@ import { Page } from '@/components/layout/page';
 import { routes } from '@/lib/routes';
 import { apiGet, apiPath } from '@/lib/api-client';
 import { formatRelative } from '@/lib/dates';
+import { visibleChips } from '@/lib/noise';
 import { useProjects, useUnreadCount, type InboxPage } from '@/lib/hooks/use-data';
 import { useHotkey } from '@/lib/hooks/use-hotkeys';
 import type { NotificationDTO } from '@/lib/types';
@@ -122,6 +122,13 @@ export function InboxView({
     lastCount.current = unreadCount;
   }, [unreadCount, queryClient]);
 
+  const counts = inbox.data?.pages[0]?.counts ?? initial.counts;
+  const tabs = visibleChips(
+    FILTERS.map((entry) => ({ ...entry, count: entry.value === 'unread' ? unreadCount : counts[entry.value] })),
+    filter,
+    'all',
+  );
+
   const groups = useMemo(() => groupByDate(items), [items]);
   const selectedItems = items.filter((item) => selected.has(item.id));
   const allSelected = items.length > 0 && selectedItems.length === items.length;
@@ -198,46 +205,46 @@ export function InboxView({
   };
 
   const bulk = selectedItems.length > 0;
+  // The reading pane is drawn once there is something to read.
+  const reading = split && active !== undefined;
   return (
     <Page
       title="Inbox"
       width={split ? 'full' : 'narrow'}
       actions={
-        <Button
-          variant="secondary"
-          leadingIcon={<CheckCheck aria-hidden />}
-          onClick={() => void markAll()}
-          disabled={unreadCount === 0}
-          data-testid="inbox-mark-all"
-        >
-          Mark all read
-        </Button>
+        unreadCount > 0 ? (
+          <Button
+            variant="secondary"
+            leadingIcon={<CheckCheck aria-hidden />}
+            onClick={() => void markAll()}
+            data-testid="inbox-mark-all"
+          >
+            Mark all read
+          </Button>
+        ) : undefined
       }
       tabs={
-        <Tabs value={filter} onValueChange={(value) => changeFilter(value as InboxFilter)}>
-          <div className="-mx-1 overflow-x-auto px-1">
-            <TabsList aria-label="Filter notifications" className="min-w-max">
-              {FILTERS.map((entry) => (
-                <TabsTrigger
-                  key={entry.value}
-                  value={entry.value}
-                  data-testid={`inbox-filter-${entry.value}`}
-                  count={entry.value === 'unread' && unreadCount ? unreadCount : undefined}
-                >
-                  {entry.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
+        tabs.length > 0 ? (
+          <Tabs value={filter} onValueChange={(value) => changeFilter(value as InboxFilter)}>
+            <div className="-mx-1 overflow-x-auto px-1">
+              <TabsList aria-label="Filter notifications" className="min-w-max">
+                {tabs.map((entry) => (
+                  <TabsTrigger key={entry.value} value={entry.value} data-testid={`inbox-filter-${entry.value}`}>
+                    {entry.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </Tabs>
+        ) : undefined
       }
     >
       <div
-        className={cn(split && 'grid grid-cols-[minmax(380px,440px)_minmax(0,1fr)] items-start gap-6')}
-        data-testid={split ? 'inbox-split' : undefined}
+        className={cn(reading && 'grid grid-cols-[minmax(380px,440px)_minmax(0,1fr)] items-start gap-6', split && !reading && 'max-w-[880px]')}
+        data-testid={reading ? 'inbox-split' : undefined}
       >
         <div className="min-w-0">
-          {items.length > 0 ? (
+          {bulk ? (
             <div className="mb-2 flex min-h-9 items-center gap-2 px-1" data-testid="inbox-toolbar">
               <Checkbox
                 aria-label={allSelected ? 'Clear selection' : 'Select all'}
@@ -245,53 +252,44 @@ export function InboxView({
                 onCheckedChange={() =>
                   setSelected(allSelected ? new Set() : new Set(items.map((item) => item.id)))
                 }
-                className="ml-3 max-sm:hidden"
+                className="ml-3 max-sm:hidden pointer-coarse:inline-flex"
               />
-              {bulk ? (
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="mr-1 text-sm font-medium text-fg">{selectedItems.length} selected</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    leadingIcon={<MailOpen aria-hidden />}
-                    onClick={() => {
-                      void markRead(selectedItems, true);
-                      setSelected(new Set());
-                    }}
-                  >
-                    Mark read
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    leadingIcon={<CircleDot aria-hidden />}
-                    onClick={() => {
-                      void markRead(selectedItems, false);
-                      setSelected(new Set());
-                    }}
-                  >
-                    Mark unread
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    leadingIcon={
-                      filter === 'archived' ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />
-                    }
-                    onClick={() => {
-                      void archive(selectedItems, filter !== 'archived');
-                      setSelected(new Set());
-                    }}
-                  >
-                    {filter === 'archived' ? 'Move to inbox' : 'Archive'}
-                  </Button>
-                </div>
-              ) : (
-                <p className="hidden items-center gap-1 text-xs whitespace-nowrap text-fg-muted sm:flex">
-              <Kbd>J</Kbd>
-              <Kbd>K</Kbd> move · <Kbd>E</Kbd> archive{split ? null : <> · <Kbd>Enter</Kbd> open · <Kbd>U</Kbd> read/unread · <Kbd>X</Kbd> select</>}
-            </p>
-              )}
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-sm font-medium text-fg">{selectedItems.length} selected</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={<MailOpen aria-hidden />}
+                  onClick={() => {
+                    void markRead(selectedItems, true);
+                    setSelected(new Set());
+                  }}
+                >
+                  Mark read
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={<CircleDot aria-hidden />}
+                  onClick={() => {
+                    void markRead(selectedItems, false);
+                    setSelected(new Set());
+                  }}
+                >
+                  Mark unread
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={filter === 'archived' ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+                  onClick={() => {
+                    void archive(selectedItems, filter !== 'archived');
+                    setSelected(new Set());
+                  }}
+                >
+                  {filter === 'archived' ? 'Move to inbox' : 'Archive'}
+                </Button>
+              </div>
             </div>
           ) : null}
 
@@ -363,7 +361,7 @@ export function InboxView({
             </div>
           ) : null}
         </div>
-        {split ? (
+        {reading ? (
           <aside
             aria-label="Preview"
             className="sticky top-0 flex max-h-[calc(100dvh-180px)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs"
@@ -385,22 +383,11 @@ export function InboxView({
                   }
                 />
               </div>
-            ) : active ? (
+            ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
                 <BellRing aria-hidden className="size-6 text-icon" />
                 <p className="text-sm font-semibold text-fg">{active.title}</p>
                 {active.body ? <p className="max-w-md text-sm text-fg-secondary">{active.body}</p> : null}
-              </div>
-            ) : (
-              <div
-                className="m-auto flex flex-col items-center gap-2 p-8 text-center"
-                data-testid="inbox-preview-empty"
-              >
-                <MailOpen aria-hidden className="size-6 text-icon" />
-                <p className="text-sm font-semibold text-fg">Pick a notification</p>
-                <p className="max-w-xs text-sm text-fg-muted">
-                  Click one on the left, or press <Kbd>J</Kbd> to start at the top.
-                </p>
               </div>
             )}
           </aside>
@@ -452,7 +439,7 @@ function InboxRow({
         current && 'bg-selected shadow-[inset_3px_0_0_var(--color-border-strong)] hover:bg-selected-hover',
       )}
     >
-      <span className="hidden pt-1.5 sm:block" onClick={(event) => event.stopPropagation()}>
+      <span className="hidden pt-1.5 sm:block pointer-coarse:block" onClick={(event) => event.stopPropagation()}>
         <Checkbox
           aria-label={selected ? `Unselect “${item.title}”` : `Select “${item.title}”`}
           checked={selected}
@@ -460,7 +447,8 @@ function InboxRow({
           tabIndex={-1}
           className={cn(
             'transition-opacity',
-            selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+            // Touch screens have no hover, so the box is always there to start a selection.
+            selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100',
           )}
         />
       </span>
@@ -503,7 +491,7 @@ function InboxRow({
         </span>
       </button>
       <span
-        className="flex shrink-0 items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:group-focus-visible:opacity-100"
+        className="flex shrink-0 items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:group-focus-visible:opacity-100 pointer-coarse:opacity-100"
         onClick={(event) => event.stopPropagation()}
       >
         <IconButton

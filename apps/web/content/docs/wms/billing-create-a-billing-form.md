@@ -9,20 +9,20 @@ A billing form holds one client's rates for one warehouse. It has a name, a calc
 
 ## Before you start
 
-- You need the **Create** action on **3PL Billing**.
+- You need the **Create** action on **3PL billing**.
 - The client must be active. Inactive clients are not listed.
 - The bill currency is the client's currency. See [Client operational settings](/docs/wms/client-settings).
 
 ## Create a billing form
 
-1. Go to **Settings > Client Setup > 3PL Billing** and select **Create billing form**.
+1. Go to **Settings > Client setup > 3PL billing** and select **New billing form**.
 2. Enter the **Billing form name**, for example `Harbor Lane Goods 3PL services`.
 3. Choose the **Client** and the **Warehouse**.
 4. Pick the **Calc. start date**. The first billing period starts on this day.
 5. Choose the **Billing frequency**.
 6. Select **Create and add fees**. The billing form opens so you can add its fees.
 
-You can also start from a client: open the client and select **Create billing form**.
+You can also start from a client: open the client and select **New billing form**.
 
 ## Fields
 
@@ -51,7 +51,7 @@ The header shows the billing form name, its approval status (**Draft** or **Appr
 | **Fees** | The number of fees. |
 | **Last bill** | The last bill number and total. Select it to open the bill. |
 
-Below are the fees, a **Summary** table of every fee and the recent bills. **Open in Billing Report** lists every bill of this form. **Print** opens a printable summary of the billing form and its fees. **Show change log** opens its history.
+Below are the fees, a **Summary** table of every fee and the recent bills. **Open in billing report** lists every bill of this form. **Print** opens a printable summary of the billing form and its fees. **Show change log** opens its history.
 
 ## Approve a billing form
 
@@ -79,11 +79,11 @@ Only one billing form per client and warehouse can be approved. If another one a
 | **Last calculation**, **Next period** | Last run and the next period start. |
 | **Created by**, **Create date** | Who created it and when. |
 
-Select rows to use **Duplicate**, **Calculate**, **Approve**, **Cancel approval** or **Delete** on many forms at once. **Export As Excel** exports the list.
+Select rows to use **Duplicate**, **Calculate**, **Approve**, **Cancel approval** or **Delete** on many forms at once. **Export as Excel** exports the list.
 
 ## Duplicate a billing form
 
-Select **Duplicate billing form** in **More actions**, or **Duplicate** on the list. The copy keeps every fee, tier and condition and starts as **Draft**. If the original is approved, cancel its approval before approving the copy. You need the **Copy** action on **3PL Billing**.
+Select **Duplicate billing form** in **More actions**, or **Duplicate** on the list. The copy keeps every fee, tier and condition and starts as **Draft**. If the original is approved, cancel its approval before approving the copy. You need the **Copy** action on **3PL billing**.
 
 ## Delete a billing form
 

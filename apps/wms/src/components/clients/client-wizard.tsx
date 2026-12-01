@@ -629,7 +629,7 @@ export function ClientWizardDrawer({
       dirty={dirty}
       width={60}
       bodyClassName="pb-0"
-      title={editId ? `Edit client ${detail.data?.data.name ?? ''}`.trim() : 'Create client'}
+      title={editId ? `Edit client ${detail.data?.data.name ?? ''}`.trim() : 'New client'}
       description={editId ? 'Save applies every step.' : undefined}
     >
       {editId && detail.isError ? (

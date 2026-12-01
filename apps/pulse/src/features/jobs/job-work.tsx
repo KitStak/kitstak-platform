@@ -342,6 +342,8 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
 
   return (
     <div className="flex flex-col gap-5" data-testid="job-work">
+      {/* Before the first entry there is nothing to count: the form and the empty list say what to do. */}
+      {rows.length > 0 ? (
       <StatRow label="Work log numbers">
         <StatTile
           label={`Good ${job.unitLabel}`}
@@ -358,9 +360,9 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
           }
           value={statValue(formatNumber(job.stats.unitsGood, { maxDigits: 0 }))}
           caption={
-            <span className="text-xs text-fg-muted">
-              {formatNumber(job.stats.unitsScrap, { maxDigits: 0 })} scrapped
-            </span>
+            Number(job.stats.unitsScrap) > 0 ? (
+              <span className="text-xs text-fg-muted">{formatNumber(job.stats.unitsScrap, { maxDigits: 0 })} scrapped</span>
+            ) : undefined
           }
         />
         <StatTile
@@ -379,12 +381,12 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
           value={statValue(formatHours(job.stats.hours, { maxDigits: 0 }))}
           caption={
             <span className="text-xs text-fg-muted">
-              {job.planLaborHours
-                ? `plan ${formatHours(job.planLaborHours, { maxDigits: 0 })}`
-                : 'no plan hours'}
-              {Number(job.stats.overtimeHours) > 0
-                ? `, ${formatHours(job.stats.overtimeHours, { maxDigits: 0 })} overtime`
-                : ''}
+              {[
+                job.planLaborHours ? `plan ${formatHours(job.planLaborHours, { maxDigits: 0 })}` : null,
+                Number(job.stats.overtimeHours) > 0 ? `${formatHours(job.stats.overtimeHours, { maxDigits: 0 })} overtime` : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
             </span>
           }
         />
@@ -404,9 +406,7 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
           value={statValue(job.stats.uph === null ? null : formatPace(job.stats.uph), 'No counted day yet')}
           caption={
             <span className="text-xs text-fg-muted">
-              {job.stats.standardUph !== null
-                ? `target ${formatPace(job.stats.standardUph)}`
-                : 'no target pace'}
+              {job.stats.standardUph !== null ? `target ${formatPace(job.stats.standardUph)}` : null}
             </span>
           }
         />
@@ -456,6 +456,7 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
           />
         )}
       </StatRow>
+      ) : null}
 
       {canLog && (jobOpen || editingDay) ? (
         <div ref={formRef} className="scroll-mt-24">
@@ -511,16 +512,7 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
         </p>
       ) : null}
 
-      {rows.length > 0 && chart.labels.length === 1 ? (
-        // One day draws one bar in a tall empty box. Say it in a line until there are two days to compare.
-        <Panel title="Units and pace by day" bodyClassName="px-4 py-3 min-w-0">
-          <p className="text-sm text-fg-secondary" data-testid="work-one-day">
-            One day so far: {formatNumber(chart.units[0], { maxDigits: 0 })} good {job.unitLabel} on {chart.labels[0]}
-            {chart.pace[0] !== null && chart.pace[0] !== undefined ? `, a pace of ${formatPace(chart.pace[0])} per person per hour` : ''}. The
-            chart shows once there are two days to compare.
-          </p>
-        </Panel>
-      ) : rows.length > 0 ? (
+      {chart.labels.length > 1 ? (
         <Panel title="Units and pace by day" bodyClassName="p-4 min-w-0">
           <ComboChart
             title={`Good ${job.unitLabel} each day, with the pace`}

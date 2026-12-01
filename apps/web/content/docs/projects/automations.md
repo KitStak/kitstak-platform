@@ -51,9 +51,9 @@ Rules that use CRM or WMS show a note when that app isn't connected to your work
 
 ## Manage your automations
 
-The **Your automations** tab lists every rule. Each one shows **Starts when**, **Last ran**, **Runs so far** and **Runs in the last 7 days**.
+The **Your automations** tab lists every rule. Each one shows its sentence, where it works, how many times it **Ran** and when it **Last ran**, or **Hasn’t run yet**. Open its **Run history** for **Starts when** and **Runs so far**.
 
-1. Filter with **Search automations**, the **Project** menu (**All rules**, **Rules for everywhere**, or one project) and **On** or **Off**.
+1. With three or more rules, filter with **Search automations**, the **Project** menu (**All rules**, **Rules for everywhere**, or one project) and **On** or **Off**.
 2. Use the switch on a rule to **Turn on** or **Turn off**.
 3. Open a rule's menu for **Edit**, **Run history**, **Duplicate** and **Delete**.
 
@@ -61,7 +61,7 @@ A duplicate starts turned off so you can adjust it first. Rules with date or CRM
 
 ## Check the run history
 
-1. Select the **Run history** tab.
+1. Select the **Run history** tab. It shows once a rule has run.
 2. Filter by **Everything**, **Worked** or **Stopped**.
 
 Each run shows what set it off, such as **Task created**, **Status changed** or **Due soon**, the task, and what the rule did. **No changes were needed.** means the rule ran but nothing had to change. The list is newest first and refreshes on its own.

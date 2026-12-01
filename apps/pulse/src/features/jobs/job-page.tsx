@@ -76,7 +76,7 @@ export async function JobPage({
                 <ButtonLink href={routes.jobs({ tab: 'all' })}>See all jobs</ButtonLink>
                 {page.can('job:manage') ? (
                   <ButtonLink href={routes.newJob()} variant="secondary">
-                    Add a job
+                    New job
                   </ButtonLink>
                 ) : null}
               </>

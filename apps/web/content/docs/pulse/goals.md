@@ -16,11 +16,11 @@ Most teams start with one margin goal for the whole company.
 
 ## Add a goal
 
-1. Go to **More > Goals** and select **Add a goal**.
+1. Go to **More > Goals** and select **New goal**.
 2. Under **Who is it for**, pick **Whole company**, **Site**, **Client**, **Job type** or **Extra service**, then which one.
 3. Under **What to measure**, pick the measure and type the number.
 4. Under **When the goal counts**, pick **Every month** or one month only. A goal for one month wins over the every month goal for that month.
-5. Select **Add the goal**.
+5. Select **Create goal**.
 
 | Measure | What it is | Better when |
 | --- | --- | --- |

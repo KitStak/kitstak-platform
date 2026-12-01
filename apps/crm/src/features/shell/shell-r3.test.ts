@@ -73,8 +73,10 @@ describe('nav registry', () => {
     expect(list.find((command) => command.id === 'go-ws-w1')?.href).toBe('/acme/workspaces/w1');
   });
 
-  it('hides CRM rows until boards are known and shows Admin to admins', () => {
-    const ids = buildNavCommands({ orgSlug: 'acme', canAdmin: true }).map((command) => command.id);
+  it('hides CRM rows until boards are known and shows Settings to admins', () => {
+    const list = buildNavCommands({ orgSlug: 'acme', canAdmin: true });
+    const ids = list.map((command) => command.id);
+    expect(list.find((command) => command.id === 'go-admin')).toMatchObject({ label: 'Settings', href: '/acme/admin' });
     expect(ids).not.toContain('go-pipeline');
     expect(ids).toContain('go-admin');
   });

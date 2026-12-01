@@ -15,7 +15,7 @@ An hour of work costs more than the wage. The **real cost of an hour** is the wa
 ## Add a labor class
 
 1. Go to **Labor** and open the **Rates** tab.
-2. Select **Add a labor class**.
+2. Select **New labor class**.
 3. Type the **Name** and pick the **Kind**: **Your employees** (people on your own payroll) or **Temp agency**.
 4. Save. Pulse asks you to add its rate next.
 
@@ -24,10 +24,10 @@ One class is the **Default class**. Hours logged with no class use it.
 ## Add or change a rate
 
 1. Pick the labor class in the list.
-2. Select **Add a rate**, or **Change the rate** when it has one.
+2. Select **New rate**, or **Change the rate** when it has one.
 3. Fill in the fields below. The readout shows what one hour really costs and what an overtime hour costs as you type.
 4. Read **What this changes**.
-5. Select **Add the rate** or **Save the rate**.
+5. Select **Create rate** or **Save the rate**.
 
 | Field | What to type |
 | --- | --- |

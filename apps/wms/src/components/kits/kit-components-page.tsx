@@ -26,16 +26,16 @@ import { GridStallNotice } from '../inventory/inventory-shared';
 /** Row ⋯: open the component, the kits it is used in (Kit Inventory) and its product inventory. */
 export function kitComponentRowActions(r: KitComponentRow): readonly RowAction[] {
   return [
-    { key: 'product', label: 'Open Product', icon: Eye, href: `/products/${r.componentProductId}` },
+    { key: 'product', label: 'Open product', icon: Eye, href: `/products/${r.componentProductId}` },
     {
       key: 'used-in',
-      label: 'Used in Kits',
+      label: 'Used in kits',
       icon: Boxes,
       href: `/products/${r.componentProductId}?tab=kits`,
     },
     ...r.includedKits.slice(0, 1).map((sku) => ({
       key: 'kit-inventory',
-      label: r.includedKits.length > 1 ? 'Kits in Kit Inventory' : `Kit ${sku} in Kit Inventory`,
+      label: r.includedKits.length > 1 ? 'Kits in kit inventory' : `Kit ${sku} in kit inventory`,
       icon: ClipboardList,
       href:
         r.includedKits.length > 1
@@ -43,11 +43,11 @@ export function kitComponentRowActions(r: KitComponentRow): readonly RowAction[]
           : `/inventory/kits?f.sku=eq:${encodeURIComponent(sku)}`,
     })),
     ...(r.reorderQty > 0
-      ? [{ key: 'reorder', label: 'Create Purchase Order', icon: ShoppingCart, href: reorderHref(r) }]
+      ? [{ key: 'reorder', label: 'New purchase order', icon: ShoppingCart, href: reorderHref(r) }]
       : []),
     {
       key: 'inventory',
-      label: 'Inventory of This Component',
+      label: 'Inventory of this component',
       icon: Eye,
       href: `/products/${r.componentProductId}?tab=inventory`,
     },
@@ -207,7 +207,7 @@ export function KitComponentsPage() {
   const columns = React.useMemo(() => buildKitComponentColumns(), []);
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader title="Kit Component Inventory Availability" tabs="inventory" />
+      <PageHeader title="Kit component inventory" tabs="inventory" />
       <GridToolbar {...g.toolbarProps} searchPlaceholder="Search by SKU" />
       <GridStallNotice loading={g.isLoading} onRetry={g.refetch} noun="kit components" />
       <div className="flex min-h-0 flex-1 flex-col">
@@ -218,9 +218,7 @@ export function KitComponentsPage() {
           selectable={false}
           rowActions={kitComponentRowActions}
           exportColumns={KIT_COMPONENT_EXPORT_COLUMNS}
-          emptyTitle={
-            g.grid.query.filters.length ? 'No kit components match these filters' : 'No kit components yet'
-          }
+          emptyTitle="No kit components yet"
           emptyDescription="Components show here once a kit's components have stock or demand in a warehouse."
         />
       </div>

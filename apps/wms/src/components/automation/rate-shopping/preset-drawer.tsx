@@ -9,6 +9,7 @@ import * as React from 'react';
 import { z } from 'zod';
 import { ChevronDown, Clock, Gauge, PiggyBank, Settings2, Truck } from 'lucide-react';
 import { useController, type UseFormReturn } from 'react-hook-form';
+import { carrierLabel } from '@/lib/carrier-label';
 import { apiRequest, isApiError } from '@/lib/api-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import {
@@ -365,7 +366,7 @@ function ServicesStep({ form }: { readonly form: UseFormReturn<F> }) {
                       />
                     </td>
                     <td className="px-3 py-1.5 font-medium text-primary">{r.setupName}</td>
-                    <td className="px-3 py-1.5 ">{r.carrierCode}</td>
+                    <td className="px-3 py-1.5 ">{carrierLabel(r.carrierCode)}</td>
                     <td className="px-3 py-1.5">
                       {r.name}
                       {r.isInternational ? (
@@ -552,7 +553,7 @@ export function PresetDrawer({
       title={
         editId
           ? `Edit rate shopping preset ${detail.data?.data.name ?? ''}`.trim()
-          : 'Create rate shopping preset'
+          : 'New rate shopping preset'
       }
     >
       {editId && detail.isError ? (

@@ -31,7 +31,7 @@ import { BACKLOG_VIEW_STATUSES } from '@/lib/grid-defs/orders/shipment-orders';
 import { EXPORT_HISTORY_DEF } from '@/lib/grid-defs/reports/logs';
 import { LINE_STATES, ORDER_LINES_DEF } from '@/lib/grid-defs/reports/order-lines';
 import { AGING_DEF, UTILIZATION_DEF } from '@/lib/grid-defs/reports/analysis';
-import { donutArcs, describeNights, rankNumbers } from '@/components/dashboard/widgets';
+import { describeNights, rankNumbers } from '@/components/dashboard/widgets';
 import { CHOOSER_GUTTER_WIDTH, widestLineWidth } from '@/components/reports/report-cells';
 import { errorReferenceText } from '@/components/reports/error-reference';
 import { createWorld, orderInput, type World } from '../foundation/domain/fixtures';
@@ -58,35 +58,6 @@ beforeEach(async () => {
   } as unknown as AuthContext;
 });
 afterEach(() => w.close());
-
-describe('unfulfilled donut (static SVG)', () => {
-  it('lays arcs end to end around the circle, with gaps only between several slices', () => {
-    const c = 100;
-    const arcs = donutArcs(
-      [
-        { key: 'open', value: 3 },
-        { key: 'inProgress', value: 1 },
-      ],
-      c,
-      2,
-    );
-    expect(arcs).toEqual([
-      { key: 'open', length: 73, offset: -0 },
-      { key: 'inProgress', length: 23, offset: -75 },
-    ]);
-    expect(
-      donutArcs(
-        [
-          { key: 'open', value: 5 },
-          { key: 'inProgress', value: 0 },
-        ],
-        c,
-        2,
-      ),
-    ).toEqual([{ key: 'open', length: 100, offset: -0 }]);
-    expect(donutArcs([{ key: 'open', value: 0 }], c)).toEqual([]);
-  });
-});
 
 describe('rank cards', () => {
   it('numbers only ranked values and moves the empty bucket to the bottom', () => {

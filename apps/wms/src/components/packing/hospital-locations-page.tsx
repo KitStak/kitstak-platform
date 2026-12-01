@@ -268,7 +268,7 @@ export function HospitalLocationsPage() {
         breadcrumbs={[
           { label: 'Fulfillment' },
           { label: 'Outbound' },
-          { label: 'Packing Station', href: '/packing-station' },
+          { label: 'Packing station', href: '/packing-station' },
           { label: 'Hospital locations' },
         ]}
         helper="Where Report Issue puts picked stock."

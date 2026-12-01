@@ -1,21 +1,55 @@
 'use client';
-/** Right rail of the home page: inbox preview, favorites and the template rail. */
+/**
+ * Right rail of the home page: inbox preview, favorites and the template rail. A card with nothing
+ * to list is not drawn (docs/design/UI-NOISE.md, rule 2): the top bar already opens the inbox.
+ */
+import { useMemo } from 'react';
 import Link from 'next/link';
-import { Count, DashSection, EmptyNote } from '@kitstak/ui/dashboard';
+import { Count, DashSection } from '@kitstak/ui/dashboard';
 import { Avatar, Skeleton, cn } from '@/components/ui';
-import { useBoardTemplates, useFavorites, useHydrated, useNotifications, useUnreadCount } from '@/lib/hooks';
+import { useBoardTemplates, useBoards, useFavorites, useHydrated, useNotifications, useUnreadCount } from '@/lib/hooks';
 import { describeNotification, notificationHref } from '@/features/notifications/describe';
 import { EntityIcon } from '@/features/shell/entity-icon';
 import { useCan, useOrg } from '@/features/shell/org-context';
 import { entityHref, routes } from '@/features/shell/routes';
 import { useShellStore } from '@/features/shell/store';
-import { formatRelativeTime } from './format';
+import { formatRelativeTime, unusedTemplates } from './format';
 
 /** Template center deep link (handled by WizardDeepLink in the app shell). */
 const templateCenterHref = routes.templates;
 
 const INBOX_PREVIEW = 4;
 const TEMPLATE_LIMIT = 4;
+
+/** Templates for boards this org does not have yet. */
+function useTemplateOffers() {
+  const templates = useBoardTemplates();
+  const boards = useBoards();
+  const list = useMemo(
+    () => unusedTemplates(templates.data ?? [], boards.data ?? []).slice(0, TEMPLATE_LIMIT),
+    [boards.data, templates.data],
+  );
+  return { list, isPending: templates.isPending || boards.isPending };
+}
+
+/** Which rail cards have something to list. Every card is kept while its data loads. */
+export function useRailCards(): { readonly inbox: boolean; readonly favorites: boolean; readonly templates: boolean } {
+  const { org } = useOrg();
+  const hydrated = useHydrated();
+  const notifications = useNotifications('all');
+  const favorites = useFavorites();
+  const offers = useTemplateOffers();
+  const canCreate = useCan('board:create');
+  const hasMail = !notifications.isSuccess || notifications.data.pages.some((page) => page.items.length > 0);
+  const hasFavorites =
+    favorites.isPending ||
+    (favorites.data ?? []).some((favorite) => entityHref(org.slug, favorite.entityType, favorite.entityId));
+  return {
+    inbox: !hydrated || hasMail,
+    favorites: !hydrated || hasFavorites,
+    templates: canCreate && (!hydrated || offers.isPending || offers.list.length > 0),
+  };
+}
 
 function RowSkeletons({ rows }: { readonly rows: number }) {
   return (
@@ -34,13 +68,12 @@ export function InboxPreview() {
   // The top bar loads the same data first. Until this card is live it shows what the server drew.
   const hydrated = useHydrated();
   const entries = (notifications.data?.pages.flatMap((page) => page.items) ?? []).slice(0, INBOX_PREVIEW);
-  const empty = hydrated && notifications.isSuccess && entries.length === 0;
   return (
     <DashSection
       title="Inbox"
       // Unread is news, not a fault: a neutral count.
       aside={hydrated && unread.data ? <Count value={unread.data} label="unread" /> : undefined}
-      action={empty ? undefined : { label: 'Open inbox', href: routes.inbox(org.slug) }}
+      action={{ label: 'Open inbox', href: routes.inbox(org.slug) }}
       flush
     >
       {!hydrated || notifications.isPending ? (
@@ -53,10 +86,6 @@ export function InboxPreview() {
         >
           Couldn&apos;t load notifications. Retry
         </button>
-      ) : entries.length === 0 ? (
-        <EmptyNote action={{ label: 'Open my work', href: routes.myWork(org.slug) }}>
-          You&apos;re all caught up. Mentions and assignments show up here.
-        </EmptyNote>
       ) : (
         <ul className="flex flex-col py-1">
           {entries.map((entry) => {
@@ -97,7 +126,7 @@ export function InboxPreview() {
   );
 }
 
-export function FavoritesCard({ workspaceId }: { readonly workspaceId: string | null }) {
+export function FavoritesCard() {
   const { org } = useOrg();
   const favorites = useFavorites();
   const hydrated = useHydrated();
@@ -106,16 +135,6 @@ export function FavoritesCard({ workspaceId }: { readonly workspaceId: string | 
     <DashSection title="Favorites" flush>
       {!hydrated || favorites.isPending ? (
         <RowSkeletons rows={2} />
-      ) : list.length === 0 ? (
-        <EmptyNote
-          action={
-            workspaceId
-              ? { label: 'Browse your boards', href: routes.workspace(org.slug, workspaceId) }
-              : { label: 'Open my work', href: routes.myWork(org.slug) }
-          }
-        >
-          Star a board from its “…” menu to pin it here.
-        </EmptyNote>
       ) : (
         <ul className="flex flex-col p-1.5">
           {list.map((favorite) => (
@@ -137,20 +156,13 @@ export function FavoritesCard({ workspaceId }: { readonly workspaceId: string | 
 
 export function TemplatesRail({ workspaceId }: { readonly workspaceId: string | null }) {
   const { org } = useOrg();
-  const templates = useBoardTemplates();
+  const { list, isPending } = useTemplateOffers();
   const hydrated = useHydrated();
   const requestCreate = useShellStore((state) => state.requestCreate);
-  const canCreate = useCan('board:create');
-  const list = (templates.data ?? []).filter((template) => template.category !== 'blank').slice(0, TEMPLATE_LIMIT);
-  if (!canCreate) return null;
   return (
     <DashSection title="Start from a template" action={{ label: 'All templates', href: templateCenterHref(org.slug) }} flush>
-      {!hydrated || templates.isPending ? (
+      {!hydrated || isPending ? (
         <RowSkeletons rows={3} />
-      ) : list.length === 0 ? (
-        <EmptyNote action={{ label: 'Start a blank board', href: `${routes.home(org.slug)}?wizard=new-board` }}>
-          No templates available right now.
-        </EmptyNote>
       ) : (
         <ul className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
           {list.map((template) => (

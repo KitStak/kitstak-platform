@@ -14,6 +14,7 @@ export { ChartView, ChartSkeleton } from './chart/chart-view';
 export { FormView, FormSkeleton } from './form/form-view';
 export { FilesView, FilesSkeleton } from './files/files-view';
 export { PublicForm, type PublicFormProps } from './form/public-form';
+export { ViewToolbarSlot } from './components/view-shell';
 export { BoardView, hasBoardViewComponent } from './board-view';
 export { VIEW_TYPES, VIEW_TYPE_BY_TYPE, viewTypeMeta, type ViewTypeMeta } from './view-types';
 export type { BoardViewProps } from './types';

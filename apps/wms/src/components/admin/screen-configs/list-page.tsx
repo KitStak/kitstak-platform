@@ -236,23 +236,24 @@ export function ScreenConfigListPage() {
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newConfig = (
+    <DisabledReason reason={perms.create ? null : NO_PERMISSION}>
+      <Button variant="primary" disabled={!perms.create} onClick={create}>
+        <Plus className="h-4 w-4" aria-hidden />
+        New receiving configuration
+      </Button>
+    </DisabledReason>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Receiving Screen Configuration List"
+        title="Receiving configurations"
         breadcrumbs={[
-          { label: 'Settings' },
-          { label: 'Screen Configuration', href: '/settings/screen-configuration' },
-          { label: 'List' },
+          { label: 'Screen configuration', href: '/settings/screen-configuration' },
+          { label: 'Receiving configurations' },
         ]}
-        actions={
-          <DisabledReason reason={perms.create ? null : NO_PERMISSION}>
-            <Button variant="primary" disabled={!perms.create} onClick={create}>
-              <Plus className="h-4 w-4" aria-hidden />
-              Create receiving configuration
-            </Button>
-          </DisabledReason>
-        }
+        primary={newConfig}
       />
       <GridToolbar
         {...g.toolbarProps}
@@ -272,14 +273,7 @@ export function ScreenConfigListPage() {
             ? 'Clear a filter or search for another name.'
             : "Without a configuration, receiving uses the product's tracking settings for every step."
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={create}>
-              <Plus className="h-4 w-4" />
-              Create receiving configuration
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newConfig}
       />
       <EntityChangeLogDrawer
         open={log !== null}

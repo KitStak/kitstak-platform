@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/layout/shell-skeleton';
 import { ScreenConfigSplashPage } from '@/components/admin/screen-configs/splash-page';
 import { requirePagePermission } from '@/server/auth/permissions';
 
-export const metadata: Metadata = { title: 'Screen Configuration' };
+export const metadata: Metadata = { title: 'Screen configuration' };
 
 async function Guard() {
   await requirePagePermission('settings.screen_configuration.view', '/settings/screen-configuration');

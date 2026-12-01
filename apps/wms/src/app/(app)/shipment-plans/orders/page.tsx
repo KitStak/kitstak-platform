@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { ShipListFallback } from '@/components/shipping/page-fallback';
 import { PlanSubGridPage } from '@/components/shipment-plans/plan-subgrids';
 
-export const metadata: Metadata = { title: 'Shipment Plan Orders' };
+export const metadata: Metadata = { title: 'Shipment plan orders' };
 
 /** The grid reads its state from the URL (useSearchParams), so it renders inside Suspense. */
 export default function Page() {
@@ -11,7 +11,7 @@ export default function Page() {
     <Suspense
       fallback={
         <ShipListFallback
-          title="Shipment Plan Orders"
+          title="Shipment plan orders"
           tabs="shipment-plans"
         />
       }

@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Bulk action buttons. Each stays disabled until rows are selected and explains why in
- * a tooltip ("Select at least one order"). The first `inline` actions render as
+ * Bulk action buttons. Drawn only while rows are selected (docs/design/UI-NOISE.md rule 2);
+ * an action the selection does not allow is disabled and says why in a tooltip. The first `inline` actions render as
  * buttons; the rest collapse into an "Actions" menu.
  *
  * A destructive action renders red only while it can run; disabled it uses the same
@@ -53,6 +53,7 @@ export interface BulkActionsProps {
 
 export function BulkActions({ actions, selectedIds, noun, inline = 2 }: BulkActionsProps) {
   if (actions.length === 0) return null;
+  if (selectedIds.length === 0 && !actions.some((action) => action.pending)) return null;
   const count = Math.max(0, inline);
   const shown = actions.slice(0, count);
   const rest = actions.slice(count);

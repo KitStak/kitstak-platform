@@ -395,12 +395,10 @@ export function ScheduleTab({ initialSchedules }: { readonly initialSchedules: r
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5" data-testid="schedule-tab">
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="flex items-baseline gap-2 text-lg font-semibold text-fg">
-          Schedules
-          <span className="text-sm font-normal text-fg-muted tabular-nums">{list.length - ended.length}</span>
-        </h2>
+        {/* The Schedule tab is the visible heading. */}
+        <h2 className="sr-only">Schedules</h2>
         {ended.length ? <Switch checked={showEnded} onCheckedChange={setShowEnded} label={`Show ended (${ended.length})`} size="sm" /> : null}
-        {capabilities.canPlan ? (
+        {capabilities.canPlan && list.length > 0 ? (
           <Button className="ml-auto" onClick={() => setCreating(true)} disabled={activeVariants.length === 0} data-testid="new-schedule">
             <Plus aria-hidden />
             New schedule
@@ -414,7 +412,7 @@ export function ScheduleTab({ initialSchedules }: { readonly initialSchedules: r
           visual={<CalendarClock aria-hidden className="size-10 text-icon" />}
           title="No schedules"
           description={activeVariants.length === 0 ? 'Add variants first. A schedule makes builds of them on the days you pick.' : 'Builds are only made when you plan them.'}
-          actions={capabilities.canPlan && activeVariants.length > 0 ? <Button onClick={() => setCreating(true)}>New schedule</Button> : null}
+          actions={capabilities.canPlan && activeVariants.length > 0 ? <Button onClick={() => setCreating(true)} data-testid="new-schedule">New schedule</Button> : null}
         />
       ) : (
         <div className={cn('grid gap-3', shown.length > 1 && 'md:grid-cols-2')}>

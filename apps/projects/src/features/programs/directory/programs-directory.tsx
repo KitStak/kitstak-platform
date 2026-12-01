@@ -13,7 +13,6 @@ import {
   CalendarRange,
   ClipboardList,
   Copy,
-  Factory,
   FileStack,
   Filter,
   Handshake,
@@ -52,7 +51,7 @@ import { routes } from '@/lib/routes';
 import type { ProgramListItemDTO, WizardDraftDTO } from '@/lib/program-types';
 import type { SavedViewDTO } from '@/lib/types';
 import { useShell } from '@/features/shell/shell-context';
-import { ProgramIcon, floorTodayHref, logOutputHref } from '@/features/programs/kit';
+import { ProgramIcon, logOutputHref } from '@/features/programs/kit';
 import { TrendsView } from '@/features/programs/trends/trends-view';
 import {
   DEFAULT_FILTERS,
@@ -197,7 +196,6 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
   const owners = useMemo(() => ownerOptions(all), [all]);
   const month = all[0]?.month.month ?? new Date().toISOString().slice(0, 7);
   const draftList = drafts.data ?? [];
-  const floor = floorTodayHref();
   const running = all.filter((program) => program.status === 'active' && !program.archivedAt);
   const logPrograms = running.filter((program) => logOutputHref(program.key, program.today.date) !== null);
 
@@ -215,7 +213,7 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
         Quick setup · one page
       </DropdownMenuItem>
       {modules.crm ? (
-        <DropdownMenuItem icon={<Handshake aria-hidden />} description="Use the deal's customer, value and rates" onSelect={() => router.push(routes.newProgram({ mode: 'deal' }))}>
+        <DropdownMenuItem icon={<Handshake aria-hidden />} description="Use the deal's client, value and rates" onSelect={() => router.push(routes.newProgram({ mode: 'deal' }))}>
           From a won CRM deal
         </DropdownMenuItem>
       ) : null}
@@ -240,11 +238,6 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
-      {floor && running.length > 0 ? (
-        <Button variant="secondary" leadingIcon={<Factory aria-hidden />} onClick={() => router.push(floor)}>
-          Floor today
-        </Button>
-      ) : null}
       {logPrograms.length > 0 ? (
         <Popover>
           <PopoverTrigger asChild>
@@ -285,17 +278,17 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
     </div>
   );
 
-  const subtitle = (
+  const subtitle = directorySubtitle(all) || !canCreate || anyMoneyHidden ? (
     <span className="flex flex-col gap-0.5">
-      <span className="tabular-nums" data-testid="programs-subtitle">{directorySubtitle(all)}</span>
+      {directorySubtitle(all) ? <span className="tabular-nums" data-testid="programs-subtitle">{directorySubtitle(all)}</span> : null}
       {!canCreate ? <span className="text-xs text-fg-muted">You can view programs. Ask an admin to make you a member to create one.</span> : null}
       {anyMoneyHidden ? <span className="text-xs text-fg-muted">Money is hidden for your role.</span> : null}
     </span>
-  );
+  ) : undefined;
 
   if (programsQuery.isError && all.length === 0) {
     return (
-      <Page title="Programs" subtitle="Repeat work for your customers, each with one price card">
+      <Page title="Programs">
         <EmptyState illustration="error" title="Programs did not load" description={programsQuery.error.message} actions={<Button onClick={() => void programsQuery.refetch()}>Try again</Button>} />
       </Page>
     );
@@ -304,7 +297,7 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
   const empty = all.length === 0;
 
   return (
-    <Page title="Programs" subtitle={empty ? 'Repeat work for your customers, each with one price card' : subtitle} actions={empty ? undefined : actions}>
+    <Page title="Programs" subtitle={empty ? undefined : subtitle} actions={empty ? undefined : actions}>
       {draftList.length > 0 ? <DraftsStrip drafts={draftList} className="mb-4" /> : null}
 
       {programsQuery.isPending ? (
@@ -315,7 +308,7 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
             size="lg"
             illustration="workspace"
             title="Run repeat work as programs"
-            description="A program holds the kits you build again and again for one customer, with one price card for all of them."
+            description="A program holds the kits you build again and again for one client, with one price card for all of them."
             actions={
               <div className="flex flex-wrap justify-center gap-2">
                 {canCreate ? <Button leadingIcon={<Plus aria-hidden />} onClick={() => router.push(routes.newProgram())}>New program</Button> : null}
@@ -377,7 +370,7 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
                 {customers.length > 0 ? (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuLabel>Customer</DropdownMenuLabel>
+                    <DropdownMenuLabel>Client</DropdownMenuLabel>
                     {customers.map((customer) => (
                       <DropdownMenuCheckboxItem key={customer.id} checked={filters.customers.includes(customer.id)} onSelect={(event) => event.preventDefault()} onCheckedChange={() => update({ customers: toggleIn(filters.customers, customer.id) })}>
                         {customer.name}
@@ -447,7 +440,7 @@ export function ProgramsDirectory({ initialPrograms, initialDrafts, savedViews, 
                 </Chip>
               ) : null}
               {filters.health.length ? <Chip size="sm" onRemove={() => update({ health: [] })} removeLabel="Remove the health filter">Health: {filters.health.map((h) => HEALTH_FILTERS.find((entry) => entry.value === h)?.label).join(', ')}</Chip> : null}
-              {filters.customers.length ? <Chip size="sm" onRemove={() => update({ customers: [] })} removeLabel="Remove the customer filter">Customer: {filters.customers.map((id) => customers.find((entry) => entry.id === id)?.name ?? 'Unknown').join(', ')}</Chip> : null}
+              {filters.customers.length ? <Chip size="sm" onRemove={() => update({ customers: [] })} removeLabel="Remove the client filter">Client: {filters.customers.map((id) => customers.find((entry) => entry.id === id)?.name ?? 'Unknown').join(', ')}</Chip> : null}
               {filters.owners.length ? <Chip size="sm" onRemove={() => update({ owners: [] })} removeLabel="Remove the owner filter">Owner: {filters.owners.map((id) => owners.find((entry) => entry.id === id)?.name ?? 'Unknown').join(', ')}</Chip> : null}
               {filters.starred ? <Chip size="sm" onRemove={() => update({ starred: false })} removeLabel="Remove the starred filter">Starred</Chip> : null}
               <Button variant="ghost" size="sm" onClick={clearFilters}>Clear filters</Button>

@@ -41,6 +41,7 @@ import { UnderlineTabs } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast';
 import { apiFetch, apiRequest, isApiError } from '@/lib/api-client';
 import { useFormat } from '@/lib/format';
+import { statusLabel } from '@/lib/status-colors';
 import { useApiQuery } from '@/lib/query-client';
 import type { ProductFormValues } from '@/lib/grid-defs/products/product-form';
 import { headerBarcode } from '@/lib/grid-defs/products/header-barcode';
@@ -65,6 +66,7 @@ import {
 } from './product-create-drawer';
 import { StagedNotices } from './page-skeletons';
 import { OverflowFade } from './overflow-fade';
+import { shownStats } from './product-set-values';
 import {
   InventoryTab,
   KitTab,
@@ -327,12 +329,52 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
   const atpTotal = data.atp.reduce((s, a) => s + a.currentAtp, 0);
   const undamagedTotal = data.atp.reduce((s, a) => s + a.undamaged, 0);
 
+  // Two availability figures, named apart so they never read as a mismatch:
+  // Unallocated = on hand − allocated − damaged (pickable now);
+  // ATP = undamaged on hand − all open order demand (allocated or not), as on the Inventory tab.
+  const stats = shownStats([
+    { label: 'On hand', value: data.totals.onHand },
+    {
+      label: 'Unallocated',
+      value: data.totals.available,
+      explain: (
+        <>
+          On hand − allocated − damaged = {fmt.quantity(data.totals.onHand)} −{' '}
+          {fmt.quantity(data.totals.allocated)} − {fmt.quantity(data.totals.damaged)}. Stock on shelves that
+          no order has reserved yet.
+        </>
+      ),
+    },
+    {
+      label: 'ATP',
+      value: atpTotal,
+      caption: 'Available to promise',
+      explain: (
+        <>
+          Undamaged on hand − open order demand = {fmt.quantity(undamagedTotal)} −{' '}
+          {fmt.quantity(data.totals.openSo)}. Unlike Unallocated, it also subtracts open orders that are not
+          allocated yet. Per warehouse on the Inventory tab.
+        </>
+      ),
+    },
+    { label: 'Allocated', value: data.totals.allocated },
+    { label: 'Damaged', value: data.totals.damaged },
+    {
+      label: 'Open order demand',
+      value: data.totals.openSo,
+      caption: `${data.openOrders.length} ${data.openOrders.length === 1 ? 'order' : 'orders'}`,
+    },
+    {
+      label: 'Inbound',
+      value: data.totals.openPo,
+      caption: `${data.openPos.length} ${data.openPos.length === 1 ? 'open PO' : 'open POs'}`,
+    },
+  ]);
+
   return (
     <div className="flex min-h-0 flex-col pb-10">
       <Breadcrumbs items={[...CATALOG_CRUMBS, { label: p.sku }]} className="px-6 pt-3" />
       <DetailHeader
-        backHref="/products"
-        backLabel="Products"
         title={
           <span className="flex items-center gap-3">
             <ProductThumb url={p.imageUrl} size={44} label={p.name} />
@@ -343,8 +385,12 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
         statusDomain="active"
         badges={
           <>
-            {categoryBadge(p.productCategory)}
-            {p.kitType ? <Badge tone="info">{p.kitType}</Badge> : null}
+            {/* "Kit to order" already says it is a kit. */}
+            {p.kitType ? (
+              <Badge tone="outline">{statusLabel(p.kitType)}</Badge>
+            ) : (
+              categoryBadge(p.productCategory)
+            )}
             {p.isHazmat ? <Badge tone="danger">Hazardous</Badge> : null}
             {p.isDigital ? <Badge tone="neutral">Digital</Badge> : null}
           </>
@@ -352,13 +398,12 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
         meta={
           <>
             <span className="font-medium text-body">{p.name}</span>
-            <span>{p.clientName}</span>
+            <span>{`${p.clientName} (${p.clientCode})`}</span>
             <HeaderBarcode
               productBarcode={p.barcode}
               packTypes={data.packTypes}
               conflict={data.barcodeConflicts.length > 0}
             />
-            <span>Created {fmt.date(p.createdAt)}</span>
           </>
         }
         actions={
@@ -375,23 +420,7 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
                 Print labels
               </Button>
             ) : null}
-            {can.create ? (
-              <Button variant="secondary" onClick={() => void openDuplicate()}>
-                <Copy className="h-3.5 w-3.5" aria-hidden />
-                Duplicate
-              </Button>
-            ) : null}
-            {can.edit ? (
-              <Button variant="secondary" onClick={() => setConfirm({ kind: 'status' })}>
-                {active ? (
-                  <Ban className="h-3.5 w-3.5" aria-hidden />
-                ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                )}
-                {active ? 'Deactivate' : 'Activate'}
-              </Button>
-            ) : null}
-            {can.log || can.del ? (
+            {can.log || can.del || can.create || can.edit ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" aria-label="More actions">
@@ -400,6 +429,19 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[200px]">
+                  {can.create ? (
+                    <DropdownMenuItem icon={Copy} onSelect={() => void openDuplicate()}>
+                      Duplicate
+                    </DropdownMenuItem>
+                  ) : null}
+                  {can.edit ? (
+                    <DropdownMenuItem
+                      icon={active ? Ban : CheckCircle2}
+                      onSelect={() => setConfirm({ kind: 'status' })}
+                    >
+                      {active ? 'Deactivate' : 'Activate'}
+                    </DropdownMenuItem>
+                  ) : null}
                   {can.log ? (
                     <DropdownMenuItem icon={History} onSelect={() => setLogOpen(true)}>
                       Change log
@@ -426,68 +468,26 @@ function ProductDetailView({ data }: { readonly data: ProductDetailData }) {
         }
       />
 
-      {/* Two availability figures, named apart so they never read as a mismatch:
-          Unallocated = on hand − allocated − damaged (pickable now);
-          ATP = undamaged on hand − all open order demand (allocated or not), as on the Inventory tab. */}
-      <div className="px-6">
-        <StatRow label="Stock totals">
-          <StatTile
-            label="On hand"
-            value={fmt.quantity(data.totals.onHand)}
-            href={null}
-            caption={`${data.inventory.length} location bucket${data.inventory.length === 1 ? '' : 's'}`}
-          />
-          <StatTile
-            label="Unallocated"
-            value={fmt.quantity(data.totals.available)}
-            href={null}
-            explain={
-              <InfoTip
-                content={
-                  <>
-                    On hand − allocated − damaged = {fmt.quantity(data.totals.onHand)} −{' '}
-                    {fmt.quantity(data.totals.allocated)} − {fmt.quantity(data.totals.damaged)}. Stock on
-                    shelves that no order has reserved yet.
-                  </>
+      {stats.length > 0 ? (
+        <div className="px-6">
+          <StatRow label="Stock totals">
+            {stats.map((stat) => (
+              <StatTile
+                key={stat.label}
+                label={stat.label}
+                value={fmt.quantity(stat.value)}
+                href={null}
+                caption={stat.caption}
+                explain={
+                  stat.explain ? (
+                    <InfoTip content={stat.explain} label={`How ${stat.label} is calculated`} />
+                  ) : undefined
                 }
-                label="How Unallocated is calculated"
               />
-            }
-          />
-          <StatTile
-            label="ATP"
-            value={fmt.quantity(atpTotal)}
-            href={null}
-            caption="Available to promise"
-            explain={
-              <InfoTip
-                content={
-                  <>
-                    Undamaged on hand − open order demand = {fmt.quantity(undamagedTotal)} −{' '}
-                    {fmt.quantity(data.totals.openSo)}. Unlike Unallocated, it also subtracts open orders that
-                    are not allocated yet. Per warehouse on the Inventory tab.
-                  </>
-                }
-                label="How ATP is calculated"
-              />
-            }
-          />
-          <StatTile label="Allocated" value={fmt.quantity(data.totals.allocated)} href={null} />
-          <StatTile label="Damaged" value={fmt.quantity(data.totals.damaged)} href={null} />
-          <StatTile
-            label="Open order demand"
-            value={fmt.quantity(data.totals.openSo)}
-            href={null}
-            caption={`${data.openOrders.length} order${data.openOrders.length === 1 ? '' : 's'}`}
-          />
-          <StatTile
-            label="Inbound"
-            value={fmt.quantity(data.totals.openPo)}
-            href={null}
-            caption={`${data.openPos.length} open PO${data.openPos.length === 1 ? '' : 's'}`}
-          />
-        </StatRow>
-      </div>
+            ))}
+          </StatRow>
+        </div>
+      ) : null}
 
       {/* Pointer clicks show only the active underline; the focus ring is for keyboard focus. */}
       <div

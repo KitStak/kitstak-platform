@@ -336,17 +336,17 @@ describe('PO Receiving and User Performance', () => {
   });
 });
 
-describe('Report Hub catalog', () => {
+describe('Report hub catalog', () => {
   it('is built from the Reports mega-menu: 5 groups, every item described', () => {
     expect(REPORT_CATALOG.map((g) => g.heading)).toEqual([
       'Orders',
       'Inventory',
-      'Inventory Analysis',
+      'Inventory analysis',
       'Logs',
       'Receiving',
-      'Warehouse Efficiency',
-      'Labor Analytics',
-      'Operational Analytics',
+      'Warehouse efficiency',
+      'Labor analytics',
+      'Operational analytics',
     ]);
     for (const item of REPORT_CATALOG.flatMap((g) => g.items)) expect(item.description).not.toBe('');
   });
@@ -354,7 +354,7 @@ describe('Report Hub catalog', () => {
   it('search matches label, description, group and aliases', () => {
     const all = REPORT_CATALOG.flatMap((g) => g.items);
     expect(all.filter((i) => matchesReport(i, 'ledger')).map((i) => i.label)).toContain(
-      'Transaction History',
+      'Transaction history',
     );
     expect(all.filter((i) => matchesReport(i, 'zzz'))).toHaveLength(0);
   });

@@ -9,19 +9,19 @@ The count sheet is where counters enter what they find. It lists the plan's line
 
 ## Before you start
 
-- To enter counts you need the **Edit** or **Update Inv.** permission on **Count Plans**, or the **View Count** permission under **Mobile > Cycle Count**. The **Handheld** button needs **View Count**.
+- To enter counts you need the **Edit** or **Update Inv.** permission on **Count Plans**, or the **View Count** permission under **Mobile > Cycle Count**. **Handheld count** needs **View Count**.
 - The plan must have count jobs and be **Ready to Count** or **Count Started**. See [Create count jobs](/docs/wms/count-jobs).
 
 ## Count on the desktop
 
-1. Go to **Inventory > Count Plan** and open the plan.
+1. Go to **Inventory > Count plans** and open the plan.
 2. Open the **Count sheet** tab. **Lines to count** lists each line in walking order.
 3. Scan the location into **Scan location**, or pick a line on the left.
 4. For each row, enter the **Counted qty**. Rows show **System qty** and the **Difference** as you type.
 5. Add a **Note** if you want, such as damaged boxes or mislabeled bins.
 6. Select **Submit count**.
 
-If the plan is still **Pending**, the sheet offers **Create Job** first.
+If the plan is still **Pending**, the sheet offers **Create job** first.
 
 ## Entry shortcuts
 
@@ -43,7 +43,7 @@ When the count job's job type is set as a blind count, counters never see the sy
 
 ## Count on a handheld
 
-1. On the handheld, open **Handheld** from the Count Plan page, or go to `/counts/scan`.
+1. On the handheld, open **More > Handheld count** from the Count Plan page, or go to `/counts/scan`.
 2. Choose a tab: **Your jobs** lists the count jobs assigned to you, **Job pool** lists unassigned jobs, and **Plans** lists plans that are ready to count.
 3. In **Job pool**, select **Take job** to take one. In **Plans**, scan the plan into **Scan count plan code** or tap it under **Ready to count**.
 4. The count sheet opens in the handheld layout. Scan the location, enter the quantity per SKU and lot, and submit. The next location is then ready.

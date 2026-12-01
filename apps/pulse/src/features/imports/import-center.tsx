@@ -169,7 +169,7 @@ export function ImportCenter({ initial, allowed }: { readonly initial: ImportCen
             why="Every import is kept here with who ran it, how many rows were new or changed, and an Undo button for 7 days."
             actions={
               streams[0] ? (
-                <ButtonLink href={routes.newImport()} icon={<Upload aria-hidden />}>
+                <ButtonLink href={routes.newImport()} variant="secondary" icon={<Upload aria-hidden />}>
                   Import your first file
                 </ButtonLink>
               ) : null

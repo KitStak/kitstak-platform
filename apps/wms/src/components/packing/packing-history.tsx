@@ -160,37 +160,20 @@ export function PackingHistoryCard({
           <History className="h-4 w-4 text-secondary" aria-hidden />
           My packing today
         </h2>
-        <div className="flex gap-1.5">
-          <DisabledReason
-            reason={!warehouseId ? 'Choose a warehouse first' : empty ? 'No completed orders to clear' : null}
-          >
-            <Button size="sm" variant="ghost" disabled={!warehouseId || empty} onClick={clear}>
+        {empty ? null : (
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="ghost" onClick={clear}>
               <Eraser className="h-3.5 w-3.5" aria-hidden />
               Clear completed
             </Button>
-          </DisabledReason>
-          <DisabledReason
-            reason={
-              !warehouseId
-                ? 'Choose a warehouse first'
-                : empty
-                  ? 'Nothing to export yet'
-                  : exporting
-                    ? 'Preparing the file…'
-                    : null
-            }
-          >
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={!warehouseId || empty || exporting}
-              onClick={() => void doExport()}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
-              Excel export history
-            </Button>
-          </DisabledReason>
-        </div>
+            <DisabledReason reason={exporting ? 'Preparing the file…' : null}>
+              <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void doExport()}>
+                <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
+                Excel export history
+              </Button>
+            </DisabledReason>
+          </div>
+        )}
       </div>
       {q.isPending && warehouseId ? (
         <div className="space-y-2">

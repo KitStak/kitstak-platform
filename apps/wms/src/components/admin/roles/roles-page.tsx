@@ -34,7 +34,6 @@ import {
   ROLES_GRID_KEY,
 } from '@/lib/grid-defs/admin/roles';
 import { Callout } from '@/components/ui/callout';
-import { USERS_ROLES_TITLE } from '@/lib/grid-defs/admin/users';
 import type { RoleRow } from '@/server/repositories/roles';
 import {
   armDestructive,
@@ -328,26 +327,20 @@ export function RolesPage() {
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+  const newRole = perms.loading ? (
+    <PermissionPending />
+  ) : (
+    <DisabledReason reason={perms.create ? null : NO_PERMISSION}>
+      <Button variant="primary" disabled={!perms.create} onClick={() => open(null)}>
+        <Plus className="h-4 w-4" aria-hidden />
+        New role
+      </Button>
+    </DisabledReason>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title={USERS_ROLES_TITLE}
-        tabs="users"
-        actions={
-          <>
-            {perms.loading ? (
-              <PermissionPending />
-            ) : (
-              <DisabledReason reason={perms.create ? null : NO_PERMISSION}>
-                <Button variant="primary" disabled={!perms.create} onClick={() => open(null)}>
-                  <Plus className="h-4 w-4" aria-hidden />
-                  Add role
-                </Button>
-              </DisabledReason>
-            )}
-          </>
-        }
-      />
+      <PageHeader title="Roles" tabs="users" primary={newRole} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search by name"
@@ -366,14 +359,7 @@ export function RolesPage() {
             ? 'Clear a filter or search for another name.'
             : 'Create a role to group permissions for a job.'
         }
-        emptyAction={
-          perms.create && !filtered ? (
-            <Button variant="primary" onClick={() => open(null)}>
-              <Plus className="h-4 w-4" />
-              Add role
-            </Button>
-          ) : undefined
-        }
+        emptyAction={newRole}
       />
       <RoleDrawer
         open={drawer.open}

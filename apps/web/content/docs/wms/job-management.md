@@ -1,11 +1,11 @@
 ---
-title: Manage jobs in Job Management
+title: Manage jobs in Job management
 description: Find, prioritize, assign and cancel picking jobs, print pick lists and cart layouts, and read a job's orders, tasks, pick path and timeline.
 section: Outbound
 order: 60
 ---
 
-**Job Management** lists every job in your warehouses: picking jobs from waves and manual batches, work order picking jobs, counts and replenishment. Supervisors use it to set priority, hand jobs to pickers and print what the floor needs. Open a job to see its orders, tasks and the route through the warehouse.
+**Job management** lists every job in your warehouses: picking jobs from waves and manual batches, work order picking jobs, counts and replenishment. Supervisors use it to set priority, hand jobs to pickers and print what the floor needs. Open a job to see its orders, tasks and the route through the warehouse.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ order: 60
 
 ## Find a job
 
-1. Go to **Fulfillment > Job Management**.
+1. Go to **Fulfillment > Job management**.
 2. The grid opens filtered to **Job status** Pending and Started. Remove the chip to see closed jobs.
 3. Search by job code, or use the **Overdue** quick filter.
 

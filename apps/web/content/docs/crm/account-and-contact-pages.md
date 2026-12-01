@@ -17,7 +17,7 @@ Every account and contact has a 360 page. It brings together what you know about
 1. Open an account or contact on its board.
 2. In the item panel header, select **Open 360 view**.
 
-You can also open a 360 page from links in the pipeline, lead conversion and other 360 pages. The breadcrumb leads back to **Home**, **CRM** and the board. If a record was deleted, merged or lives on a board you can’t open, the page says **This account isn’t available** or **This contact isn’t available**, with **Back to pipeline**.
+You can also open a 360 page from links in the pipeline, lead conversion and other 360 pages. The breadcrumb leads back to the board. If a record was deleted, merged or lives on a board you can’t open, the page says **This account isn’t available** or **This contact isn’t available**, with **Back to pipeline**.
 
 ## The header
 
@@ -41,7 +41,7 @@ Filter it with **All**, **Upcoming**, **Calls**, **Emails**, **Meetings** or **N
 | Card | What it holds |
 | --- | --- |
 | **Next steps** | Upcoming activities and open next steps. Empty, it offers **Schedule follow-up** |
-| **Deals** | The linked deals with their stage, and the **Open**, **Weighted** and **Won** totals |
+| **Deals** | The linked deals with their stage, and the **Open**, **Weighted** and **Won** totals when there is more than one |
 | **Account** | On a contact: its account. If none is linked, link one from the board |
 | **Related contacts** | On a contact: other contacts at the same account |
 | **Contacts** | On an account: its contacts |

@@ -13,6 +13,7 @@ import { autoMap, validateMapping, type MappingProblem } from './lib/mapping';
 import { buildColumnPlan, buildRows, type BuiltRows, type ColumnPlan } from './lib/plan';
 import { IMPORT_LIMITS, type ColumnProfile, type DedupeConfig, type MemberRef, type TargetColumn } from './lib/types';
 import { useDraftStore, type ImportDraft } from './store';
+import { pluralFor } from '@/lib/plural';
 
 export interface ImportModel {
   readonly draft: ImportDraft;
@@ -73,10 +74,7 @@ export interface MatchSummary {
 }
 
 export function pluralize(term: string, count: number): string {
-  const lower = term.toLowerCase();
-  if (count === 1) return lower;
-  if (lower.endsWith('y') && !/[aeiou]y$/.test(lower)) return `${lower.slice(0, -1)}ies`;
-  return lower.endsWith('s') ? lower : `${lower}s`;
+  return pluralFor(term.toLowerCase(), count);
 }
 
 export function useImportModel(scope: string): ImportModel {

@@ -29,7 +29,7 @@ import { usePulseJobSearch } from './link-pulse-job-dialog';
 export type RecordLinkKind = 'core_customer' | 'crm_deal' | 'crm_account' | 'pulse_job' | 'pm_project' | 'pm_program' | 'pm_build' | 'wms_shipment_order';
 
 export const RECORD_LINK_KIND_LABELS: Readonly<Record<RecordLinkKind, string>> = {
-  core_customer: 'Customer',
+  core_customer: 'Client',
   crm_deal: 'CRM deal',
   crm_account: 'CRM account',
   pulse_job: 'Pulse job',
@@ -40,7 +40,7 @@ export const RECORD_LINK_KIND_LABELS: Readonly<Record<RecordLinkKind, string>> =
 };
 
 const HINT: Readonly<Record<RecordLinkKind, string>> = {
-  core_customer: 'Search customers by name or code',
+  core_customer: 'Search clients by name or code',
   crm_deal: 'Search deals by name',
   crm_account: 'Search accounts by name',
   pulse_job: 'Search jobs by number, name or client',
@@ -201,7 +201,7 @@ function RecordLinkBody({ open, onOpenChange, from, kinds = DEFAULT_KINDS, exist
           </span>
         }
         title="Link a record"
-        description="Connect a customer, deal, job, project, program, build or order. Links never move money."
+        description="Connect a client, deal, job, project, program, build or order. Links never move money."
       />
       <DialogBody className="flex flex-col gap-3 pb-4">
         {status.isPending ? (

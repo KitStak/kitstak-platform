@@ -174,7 +174,7 @@ function Body({ plans, onOpenChange, onDone }: Omit<CreateCountJobModalProps, 'o
   return (
     <>
       <DialogHeader
-        title={reissue ? 'Re-create count job' : 'Create New Job'}
+        title={reissue ? 'Re-create count job' : 'New job'}
         description={`${plans.length} ${plans.length === 1 ? 'count plan' : 'count plans'} selected: ${plans
           .slice(0, 3)
           .map((p) => p.code)

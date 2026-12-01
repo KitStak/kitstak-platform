@@ -163,7 +163,7 @@ export function RunHistory({
       >
         {/* Header row is visually hidden below md (rows stack), but always exposed to assistive tech. */}
         {/* Only a table when there are rows; skeleton / empty / error states hide the header. */}
-        <div role={isTable ? 'rowgroup' : undefined} aria-hidden={isTable ? undefined : true}>
+        <div role={isTable ? 'rowgroup' : undefined} aria-hidden={isTable ? undefined : true} className={!runs.isPending && rows.length === 0 ? 'hidden' : undefined}>
           <div
             role="row"
             className={cn(
@@ -207,6 +207,20 @@ export function RunHistory({
               filtered
                 ? 'Try a wider time range or another status.'
                 : 'Each time an automation fires it appears here, with what it did.'
+            }
+            actions={
+              filtered ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setStatus('all');
+                    setRange('all');
+                    onAutomationChange(null);
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : undefined
             }
           />
         ) : (

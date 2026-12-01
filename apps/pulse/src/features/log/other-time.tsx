@@ -116,15 +116,9 @@ export function OtherTimeStrip({
   return (
     <section aria-labelledby="other-time-title" data-testid="other-time" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="other-time-title" className="text-base font-semibold text-fg">
-            Other time
-          </h2>
-          <p className="text-sm text-fg-muted">
-            Hours people were paid for that were not on a job: meetings, cleanup, waiting on parts. Pulse
-            spreads this cost over the jobs.
-          </p>
-        </div>
+        <h2 id="other-time-title" className="text-base font-semibold text-fg">
+          Other time
+        </h2>
         {canEdit && !draft ? (
           <Button
             variant="secondary"
@@ -138,8 +132,8 @@ export function OtherTimeStrip({
       {indirect.length === 0 && !draft ? (
         <p className="rounded-lg border border-dashed border-border-default bg-sunken px-4 py-3 text-sm text-fg-secondary">
           <Clock aria-hidden className="mr-1.5 inline size-4 align-[-3px] text-icon" />
-          No time off the jobs is logged for this day. If the crew met, cleaned up or waited, add it here so
-          the job numbers stay honest.
+          Meetings, cleanup, waiting on parts: paid hours that were not on a job. Pulse spreads their cost
+          over the jobs.
         </p>
       ) : null}
       {indirect.length > 0 ? (
@@ -348,13 +342,11 @@ function PaidHoursRow({
     >
       <div className="min-w-0 flex-1 basis-64">
         <p className="text-sm font-medium text-fg">Paid hours</p>
-        <p className="text-xs text-fg-muted">
-          {fromPunches
-            ? 'Filled in from the time punches of this day.'
-            : byClass.length > 0
-              ? `${formatHours(classHours, { style: 'unit' })} are typed by labor class under Labor, Time.`
-              : 'All the hours the time clock paid at this site today. Pulse shows any paid time that is not on a job or a reason.'}
-        </p>
+        {fromPunches || byClass.length > 0 ? (
+          <p className="text-xs text-fg-muted">
+            {fromPunches ? 'Filled in from the time punches of this day.' : `${formatHours(classHours, { style: 'unit' })} are typed by labor class under Labor, Time.`}
+          </p>
+        ) : null}
       </div>
       <label className="flex w-28 flex-col gap-1 text-xs text-fg-muted">
         Hours paid

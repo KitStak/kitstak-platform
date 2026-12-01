@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 import type { AuthContext } from '@/server/auth/context';
 import { AppError } from '@/server/api/errors';
 import * as schema from '@/server/db/schema';
-import { userSaveSchemaWithPolicy, USERS_ROLES_HELPER, USERS_ROLES_TITLE } from '@/lib/grid-defs/admin/users';
+import { userSaveSchemaWithPolicy } from '@/lib/grid-defs/admin/users';
 import {
   isMergeCriterionComingSoon,
   isSoTypeFlagEnforced,
@@ -106,10 +106,6 @@ describe('POST /api/users validation reports every field at once', () => {
     } finally {
       await w.close();
     }
-  });
-  it('both tabs share one header', () => {
-    expect(USERS_ROLES_TITLE).toBe('Users & Roles');
-    expect(USERS_ROLES_HELPER.length).toBeGreaterThan(20);
   });
 });
 

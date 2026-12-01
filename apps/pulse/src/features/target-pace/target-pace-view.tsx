@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Gauge, History, Info, Lightbulb, Pencil, Plus, RefreshCw, Target, Trash2 } from 'lucide-react';
+import { Gauge, Info, Lightbulb, Pencil, Plus, RefreshCw, Target, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -219,10 +219,10 @@ export function TargetPaceView({
             actions={
               canManage ? (
                 <Button leadingIcon={<Plus aria-hidden />} onClick={() => setForm(blank())}>
-                  Add a target
+                  New target pace
                 </Button>
               ) : (
-                <ButtonLink href={routes.log()}>Log work to build history</ButtonLink>
+                <ButtonLink href={routes.log()} variant="secondary">Log work to build history</ButtonLink>
               )
             }
             footnote={
@@ -237,22 +237,21 @@ export function TargetPaceView({
       <Panel
         title="Suggested from your history"
         action={
-          canManage ? (
+          canManage && !noTargets ? (
             <Button
               variant="secondary"
               size="sm"
               leadingIcon={<Plus aria-hidden />}
               onClick={() => setForm(blank())}
             >
-              Add a target
+              New target pace
             </Button>
           ) : null
         }
         bodyClassName="p-0"
       >
         <p className="px-4 pt-3 text-sm text-fg-muted">
-          For each job type, Pulse takes the last 20 days that have both units and labor hours and finds the
-          middle pace. Half of those days were faster, half were slower.
+          The middle pace of the last 20 days with units and labor hours.
         </p>
         {suggestions.isLoading ? (
           <div className="p-4">
@@ -422,17 +421,11 @@ export function TargetPaceView({
         )}
       </Panel>
 
+      {standards.isError || rows.length > 0 ? (
       <Panel title="Targets" bodyClassName="p-0">
         {standards.isError ? (
           <p role="alert" className="px-4 py-4 text-sm text-danger-text">
             We could not load the targets. {standards.error.message}
-          </p>
-        ) : rows.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-fg-secondary">
-            <History aria-hidden className="mr-1.5 inline size-4 align-[-3px] text-icon" />
-            No targets with a start day yet. A target can be for a whole job type, or tighter: one client, one
-            labor class or one extra service. The tightest match wins, and a newer start day beats an older
-            one.
           </p>
         ) : (
           <div>
@@ -522,6 +515,7 @@ export function TargetPaceView({
           </div>
         )}
       </Panel>
+      ) : null}
 
       <PaceBoard sites={sites} today={today} thresholds={thresholds} canManage={shell.can('job:manage')} initial={initialBoard} />
 
@@ -640,7 +634,7 @@ function StandardDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="md">
         <DialogHeader
-          title={form.id ? 'Edit the target pace' : 'Add a target pace'}
+          title={form.id ? 'Edit the target pace' : 'New target pace'}
           description="How many units one person should finish in an hour."
           icon={<Target aria-hidden />}
         />
@@ -778,7 +772,7 @@ function StandardDialog({
               Cancel
             </Button>
             <Button type="submit" loading={save.pending}>
-              {form.id ? 'Save' : 'Add the target'}
+              {form.id ? 'Save' : 'Create target pace'}
             </Button>
           </DialogFooter>
         </form>
@@ -862,7 +856,7 @@ function PaceBoard({
           size="sm"
           title="No pace in these days"
           why="Pace needs two things on the same day: units finished and labor hours. Log both on the day grid, and each job shows here against its target."
-          actions={<ButtonLink href={routes.log()}>Log work</ButtonLink>}
+          actions={<ButtonLink href={routes.log()} variant="secondary">Log work</ButtonLink>}
         />
       ) : (
         <>

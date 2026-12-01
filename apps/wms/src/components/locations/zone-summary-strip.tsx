@@ -32,6 +32,11 @@ export function compactCount(n: number): string {
   return `${(n / 1_000_000).toFixed(1).replace(/.0$/, '')}M`;
 }
 
+/** One "No zone" card for every bin says nothing: without zones there is no strip. */
+export function hasZones(zones: readonly Pick<ZoneCardData, 'zoneId'>[]): boolean {
+  return zones.some((z) => z.zoneId !== null);
+}
+
 /** Groups zone cards by warehouse (stable first-seen order) so same-named zones sit apart. */
 export function groupZonesByWarehouse(
   zones: readonly ZoneCardData[],
@@ -70,7 +75,7 @@ function ZoneCard({
 }) {
   const pct = occupancyPct(zone);
   const t = tone(pct);
-  const badge = zone.zoneId === null ? 'None' : zone.zone.slice(0, 4).toUpperCase();
+  const badge = zone.zone.slice(0, 4).toUpperCase();
   return (
     <button
       type="button"
@@ -86,16 +91,18 @@ function ZoneCard({
       )}
     >
       <span className="flex items-center gap-2.5">
-        <span
-          aria-hidden
-          className={cn(
-            'flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white',
-            zone.zoneId === null ? 'bg-neutral' : badgeClass,
-            badge.length > 2 ? 'text-2xs font-semibold' : 'text-sm font-bold',
-          )}
-        >
-          {badge}
-        </span>
+        {zone.zoneId === null ? null : (
+          <span
+            aria-hidden
+            className={cn(
+              'flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white',
+              badgeClass,
+              badge.length > 2 ? 'text-2xs font-semibold' : 'text-sm font-bold',
+            )}
+          >
+            {badge}
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-xs font-semibold text-foreground">
@@ -150,7 +157,8 @@ export function ZoneSummaryStrip({
     ro.observe(el);
     return () => ro.disconnect();
   }, [measure, zones.length, loading]);
-  if (!loading && zones.length === 0) return null;
+  // The "No zone" filter can be on from a link: then its card stays, so it can be switched off.
+  if (!loading && !hasZones(zones) && activeZoneId === undefined) return null;
   // Without a single-warehouse filter the strip mixes warehouses: qualify each card with its warehouse.
   const warehouseCount = new Set(zones.map((z) => z.warehouseCode).filter(Boolean)).size;
   const showWarehouse = warehouseCount > 1;

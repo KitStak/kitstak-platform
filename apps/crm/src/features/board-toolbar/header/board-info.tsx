@@ -1,12 +1,15 @@
 'use client';
 
-/** Breadcrumb (workspace › folder › board) and the Board info popover (BT-003). */
+/** The Board info popover (BT-003): description, where the board lives, owners and privacy. */
+import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Settings2 } from 'lucide-react';
+import { ChevronDown, Settings2 } from 'lucide-react';
 import { Avatar, Button, Popover, PopoverContent, PopoverTrigger, Separator } from '@/components/ui';
 import { BOARD_KIND_META, EntityIcon } from '@/features/shell/entity-icon';
 import { routes } from '@/features/shell/routes';
 import type { BoardDto, FolderDto, UserSummaryDto, WorkspaceDto } from '@/server/services/contracts/dto';
+import { countOf } from '@/lib/plural';
+import { InlineText } from './inline-text';
 
 export interface BoardLocation {
   readonly workspace: WorkspaceDto | undefined;
@@ -25,55 +28,23 @@ export function folderPath(folders: readonly FolderDto[], folderId: string | nul
   return path;
 }
 
-export function BoardBreadcrumb({ orgSlug, location, board }: { readonly orgSlug: string; readonly location: BoardLocation; readonly board: BoardDto }) {
-  const folders = folderPath(location.folders, board.folderId);
-  return (
-    <nav aria-label="Breadcrumb" data-testid="board-breadcrumb" className="min-w-0">
-      <ol className="flex min-w-0 items-center gap-1 text-sm text-fg-muted">
-        <li className="min-w-0 shrink">
-          {location.workspace ? (
-            <Link
-              href={routes.workspace(orgSlug, location.workspace.id)}
-              className="block truncate rounded-xs px-1 -mx-1 transition-colors duration-[var(--duration-instant)] hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              {location.workspace.name}
-            </Link>
-          ) : (
-            <span className="inline-block h-3 w-20 animate-pulse rounded-full bg-skeleton align-middle" data-skeleton aria-hidden />
-          )}
-        </li>
-        {folders.map((folder) => (
-          <li key={folder.id} className="flex min-w-0 shrink items-center gap-1">
-            <ChevronRight aria-hidden className="size-3.5 shrink-0" />
-            <span className="flex min-w-0 items-center gap-1 truncate">
-              <EntityIcon type="folder" color={folder.color} className="size-3.5" />
-              <span className="truncate">{folder.name}</span>
-            </span>
-          </li>
-        ))}
-        <li className="flex min-w-0 items-center gap-1 max-[520px]:hidden" aria-current="page">
-          <ChevronRight aria-hidden className="size-3.5 shrink-0" />
-          <span className="truncate text-fg-secondary">{board.name}</span>
-        </li>
-      </ol>
-    </nav>
-  );
-}
-
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export interface BoardInfoProps {
+  readonly orgSlug: string;
   readonly board: BoardDto;
   readonly users: readonly UserSummaryDto[];
   readonly location: BoardLocation;
   readonly totalItems: number;
-  readonly onEditDescription: () => void;
+  readonly onSaveDescription: (description: string) => void;
   readonly onOpenSettings: () => void;
 }
 
-export function BoardInfoButton({ board, users, location, totalItems, onEditDescription, onOpenSettings }: BoardInfoProps) {
+export function BoardInfoButton({ orgSlug, board, users, location, totalItems, onSaveDescription, onOpenSettings }: BoardInfoProps) {
+  const [editing, setEditing] = useState(false);
+  const folders = folderPath(location.folders, board.folderId);
   const owners = board.members
     .filter((member) => member.role === 'owner')
     .map((member) => users.find((user) => user.id === member.userId))
@@ -102,19 +73,33 @@ export function BoardInfoButton({ board, users, location, totalItems, onEditDesc
             <div className="min-w-0">
               <p className="truncate text-md font-semibold text-fg">{board.name}</p>
               <p className="text-sm text-fg-muted">
-                {kind.label} board · {totalItems.toLocaleString('en-US')} {totalItems === 1 ? noun.toLowerCase() : `${noun.toLowerCase()}s`}
+                {kind.label} board · {countOf(totalItems, noun.toLowerCase())}
               </p>
             </div>
           </div>
           <div>
             <p className="mb-1 text-xs font-semibold text-fg-muted ">Description</p>
-            {board.description ? (
-              <p className="text-base whitespace-pre-wrap text-fg-secondary">{board.description}</p>
+            {editing ? (
+              <InlineText
+                value={board.description ?? ''}
+                onCommit={onSaveDescription}
+                label="Board description"
+                placeholder="Add board description"
+                maxLength={2000}
+                editing
+                onEditingChange={setEditing}
+                testId="board-description"
+                className="mx-0 h-8 w-full text-base text-fg-secondary"
+              />
+            ) : board.description ? (
+              <p className="text-base whitespace-pre-wrap text-fg-secondary" data-testid="board-description">
+                {board.description}
+              </p>
             ) : (
               <p className="text-base text-fg-muted">No description yet.</p>
             )}
-            {board.canEdit ? (
-              <Button variant="tertiary" size="xs" className="mt-1 -ml-2" onClick={onEditDescription}>
+            {board.canEdit && !editing ? (
+              <Button variant="tertiary" size="xs" className="mt-1 -ml-2" onClick={() => setEditing(true)}>
                 {board.description ? 'Edit description' : 'Add a description'}
               </Button>
             ) : null}
@@ -140,7 +125,21 @@ export function BoardInfoButton({ board, users, location, totalItems, onEditDesc
               {creator ? <span className="text-fg-muted"> by {creator.name}</span> : null}
             </dd>
             <dt className="text-fg-muted">Workspace</dt>
-            <dd className="truncate text-fg">{location.workspace?.name ?? 'None'}</dd>
+            <dd className="truncate text-fg">
+              {location.workspace ? (
+                <Link href={routes.workspace(orgSlug, location.workspace.id)} className="hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                  {location.workspace.name}
+                </Link>
+              ) : (
+                'None'
+              )}
+            </dd>
+            {folders.length ? (
+              <>
+                <dt className="text-fg-muted">Folder</dt>
+                <dd className="truncate text-fg">{folders.map((folder) => folder.name).join(' / ')}</dd>
+              </>
+            ) : null}
             <dt className="text-fg-muted">Privacy</dt>
             <dd className="text-fg capitalize">{board.privacy === 'main' ? 'Main (everyone in the workspace)' : board.privacy}</dd>
           </dl>

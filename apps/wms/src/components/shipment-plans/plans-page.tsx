@@ -27,7 +27,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { EmptyState } from '@/components/ui/empty-state';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { DataGrid, GridToolbar, useGrid, type BulkAction, type RowAction } from '@/components/grid';
 import { PlanChangeLogDrawer } from './plan-change-log-drawer';
@@ -146,22 +145,17 @@ export function PlansPage() {
   ];
   const printReason = selected.length === 0 ? 'Select at least one shipment plan' : a.printReason(selected);
   const jobsReason = selected.length === 0 ? 'Select at least one shipment plan' : a.jobsReason(selected);
-  const hasState = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);
+
+  const newPlan = a.can.create ? (
+    <Button variant="primary" onClick={() => setDrawer({ editId: null })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New shipment plan
+    </Button>
+  ) : null;
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      <PageHeader
-        title="Shipment Plan"
-        tabs="shipment-plans"
-        actions={
-          a.can.create ? (
-            <Button variant="primary" onClick={() => setDrawer({ editId: null })}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              Create shipment plan
-            </Button>
-          ) : null
-        }
-      />
+      <PageHeader title="Shipment plans" tabs="shipment-plans" primary={newPlan} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Plan code or truck plate"
@@ -170,7 +164,8 @@ export function PlansPage() {
         selectedIds={g.selectedIds}
         bulkNoun="shipment plan"
         trailing={
-          <>
+          // Bulk actions: drawn once rows are selected.
+          <span className={selected.length > 0 ? 'contents' : 'hidden'}>
             {a.can.print ? <PrintMenu reason={printReason} onManifest={() => a.print(selected)} /> : null}
             {a.can.jobs ? (
               <DisabledReason reason={jobsReason}>
@@ -184,7 +179,7 @@ export function PlansPage() {
                 </Button>
               </DisabledReason>
             ) : null}
-          </>
+          </span>
         }
       />
       <div className="flex min-h-0 flex-1 flex-col">
@@ -195,30 +190,9 @@ export function PlansPage() {
           getRowId={(r) => r.id}
           rowActions={rowActions}
           onRowClick={(r) => router.push(planHref(r))}
-          emptyTitle={hasState ? 'Could not find any shipment plan' : 'No shipment plans yet'}
-          emptyDescription={hasState ? 'Try changing the filters or search term.' : undefined}
-          emptyAction={
-            hasState || !a.can.create ? undefined : (
-              <EmptyState
-                compact
-                title=""
-                cards={[
-                  {
-                    title: 'Plan your first truck',
-                    description: 'Group orders for one carrier pickup or LTL load.',
-                    icon: Truck,
-                    onClick: () => setDrawer({ editId: null }),
-                  },
-                  {
-                    title: 'Orders ready to ship?',
-                    description: 'See the order backlog first.',
-                    icon: Eye,
-                    href: '/orders',
-                  },
-                ]}
-              />
-            )
-          }
+          emptyTitle="No shipment plans yet"
+          emptyDescription="A plan puts orders on one truck."
+          emptyAction={newPlan}
         />
       </div>
       {drawer ? (

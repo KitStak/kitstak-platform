@@ -186,6 +186,11 @@ export function buildMyWorkView(data: MyWorkDto, filters: MyWorkFilters, now: Da
   return { sections, total, hiddenDone, hiddenRecords };
 }
 
+/** The sentence under "You're all done": it counts the same items the list would show. */
+export function allDoneText(count: number): string {
+  return count === 1 ? 'Your 1 assigned item is done.' : `All ${count} of your assigned items are done.`;
+}
+
 /** Immutable patch of one item in the My work payload. */
 export function patchMyWorkItem(
   data: MyWorkDto,

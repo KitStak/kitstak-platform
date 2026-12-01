@@ -12,40 +12,32 @@ import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery, type ApiQueryData } from '@/lib/query-client';
-import Link from 'next/link';
 import {
   Ban,
   BarChart3,
   PanelRight,
   CalendarClock,
-  ChevronDown,
   ClipboardCheck,
   ClipboardList,
   Eye,
-  MoreHorizontal,
   ScanLine,
   FileSpreadsheet,
   History,
   Pencil,
   Plus,
   Trash2,
-  Upload,
   Zap,
 } from 'lucide-react';
 import { DataGrid } from '@/components/grid/data-grid';
 import { GridToolbar } from '@/components/grid/grid-toolbar';
 import { useGrid } from '@/components/grid/use-grid';
 import type { RowAction } from '@/components/grid/grid-types';
+import { MoreActions } from '@/components/layout/more-actions';
 import { PageHeader } from '@/components/layout/page-header';
 import { ChangeLogDrawer } from '@/components/shared/change-log-drawer';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { CountStatusPill } from './count-status-pill';
 import { apiFetch } from '@/lib/api-client';
 import { useFormat } from '@/lib/format';
@@ -85,155 +77,69 @@ import { CountAccuracyDrawer } from './count-accuracy-drawer';
 
 type DialogState = { kind: 'cancel' | 'delete' | 'update' | 'job'; rows: readonly CountPlanRow[] } | null;
 
-function HeaderActions({
-  canCreate,
+/** Everything but "New count" sits under More (docs/design/UI-NOISE.md rule 3). */
+function HeaderMore({
   canImport,
   canInstant,
   canSchedule,
   canHandheld,
-  onCreate,
   onInstant,
   onAccuracy,
 }: {
-  readonly canCreate: boolean;
   readonly canImport: boolean;
   readonly canInstant: boolean;
   readonly canSchedule: boolean;
   readonly canHandheld: boolean;
-  readonly onCreate: () => void;
   readonly onInstant: () => void;
   readonly onAccuracy: () => void;
 }) {
-  /* Under xl the secondary actions fold into a More menu so the title and helper keep their width (critic r5). */
   return (
-    <>
-      {
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="secondary" className="xl:hidden" aria-label="More count actions">
-              <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
-              More
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[240px]">
-            {canInstant ? (
-              <DropdownMenuItem icon={Zap} onSelect={onInstant} description="Count one location or SKU now">
-                Quick count
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem
-              icon={BarChart3}
-              onSelect={onAccuracy}
-              description="Inventory record accuracy from posted counts"
-            >
-              Accuracy
-            </DropdownMenuItem>
-            {canImport ? (
-              <DropdownMenuItem
-                href="/imports/count-location"
-                icon={FileSpreadsheet}
-                description="One row per location to count"
-              >
-                Import location count plan
-              </DropdownMenuItem>
-            ) : null}
-            {canImport ? (
-              <DropdownMenuItem
-                href="/imports/count-sku"
-                icon={FileSpreadsheet}
-                description="One row per SKU to count"
-              >
-                Import SKU count plan
-              </DropdownMenuItem>
-            ) : null}
-            {canSchedule ? (
-              <DropdownMenuItem
-                href="/jobs/wave-rules"
-                icon={CalendarClock}
-                description="Cycle Count wave rules"
-              >
-                Recurring counts
-              </DropdownMenuItem>
-            ) : null}
-            {canHandheld ? (
-              <DropdownMenuItem
-                href="/counts/scan"
-                icon={ScanLine}
-                description="Scanner layout for floor counting"
-              >
-                Handheld count
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
-      <div className="hidden items-center gap-2 xl:flex">
-        {canHandheld ? (
-          <Link
-            href="/counts/scan"
-            className={buttonVariants({ variant: 'ghost' })}
-            title="Scanner layout for floor counting"
-          >
-            <ScanLine className="h-3.5 w-3.5" aria-hidden />
-            Handheld
-          </Link>
-        ) : null}
-        {canSchedule ? (
-          <Link
-            href="/jobs/wave-rules"
-            className={buttonVariants({ variant: 'ghost' })}
-            title="Recurring cycle counts run from Cycle Count wave rules"
-          >
-            <CalendarClock className="h-3.5 w-3.5" aria-hidden />
-            Recurring counts
-          </Link>
-        ) : null}
-        <Button variant="secondary" onClick={onAccuracy}>
-          <BarChart3 className="h-3.5 w-3.5" aria-hidden />
-          Accuracy
-        </Button>
-        {canImport ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="secondary">
-                <Upload className="h-3.5 w-3.5" aria-hidden />
-                Import
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[240px]">
-              <DropdownMenuItem
-                href="/imports/count-location"
-                icon={FileSpreadsheet}
-                description="One row per location to count"
-              >
-                Import location count plan
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                href="/imports/count-sku"
-                icon={FileSpreadsheet}
-                description="One row per SKU to count"
-              >
-                Import SKU count plan
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-        {canInstant ? (
-          <Button variant="secondary" onClick={onInstant}>
-            <Zap className="h-3.5 w-3.5" aria-hidden />
-            Quick count
-          </Button>
-        ) : null}
-      </div>
-      {canCreate ? (
-        <Button variant="primary" onClick={onCreate}>
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          Create New Count
-        </Button>
+    <MoreActions ariaLabel="More count actions">
+      {canInstant ? (
+        <DropdownMenuItem icon={Zap} onSelect={onInstant} description="Count one location or SKU now">
+          Quick count
+        </DropdownMenuItem>
       ) : null}
-    </>
+      {canSchedule ? (
+        <DropdownMenuItem
+          href="/jobs/wave-rules"
+          icon={CalendarClock}
+          description="Counts a cycle count wave rule makes on a schedule"
+        >
+          Recurring counts
+        </DropdownMenuItem>
+      ) : null}
+      {canHandheld ? (
+        <DropdownMenuItem href="/counts/scan" icon={ScanLine} description="Scanner layout for floor counting">
+          Handheld count
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuItem
+        icon={BarChart3}
+        onSelect={onAccuracy}
+        description="Inventory record accuracy from posted counts"
+      >
+        Accuracy
+      </DropdownMenuItem>
+      {canImport ? (
+        <DropdownMenuItem
+          href="/imports/count-location"
+          icon={FileSpreadsheet}
+          description="One row per location to count"
+        >
+          Import location count plan
+        </DropdownMenuItem>
+      ) : null}
+      {canImport ? (
+        <DropdownMenuItem
+          href="/imports/count-sku"
+          icon={FileSpreadsheet}
+          description="One row per SKU to count"
+        >
+          Import SKU count plan
+        </DropdownMenuItem>
+      ) : null}
+    </MoreActions>
   );
 }
 
@@ -259,7 +165,7 @@ export function CountPlansPage() {
     handheld: useCountCan(P.mobileCount).allowed,
   };
   const [accuracy, setAccuracy] = React.useState(false);
-  /* Warm the next code + default warehouse so Create New Count opens fully prefilled (critic r5). */
+  /* Warm the next code + default warehouse so New count opens fully prefilled (critic r5). */
   useApiQuery<{ code: string; defaultWarehouseId?: string | null }>(
     ['count-next-code'],
     can.create ? '/api/counts/next-code' : null,
@@ -338,7 +244,7 @@ export function CountPlansPage() {
       ? [
           {
             key: 'job',
-            label: 'Create Job',
+            label: 'Create job',
             icon: ClipboardList,
             info: COUNT_ACTION_INFO.createJob,
             emptyReason: 'Select at least one pending count plan',
@@ -447,23 +353,29 @@ export function CountPlansPage() {
       : undefined;
   const locking = dialog?.kind === 'cancel' ? dialog.rows.filter((r) => r.lockLocations).length : 0;
 
+  const newCount = can.create ? (
+    <Button variant="primary" onClick={() => setDrawer({ mode: 'create', planId: null })}>
+      <Plus className="h-3.5 w-3.5" aria-hidden />
+      New count
+    </Button>
+  ) : null;
+
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
       <PageHeader
-        title="Count plan"
+        title="Count plans"
         tabs="counts"
         actions={
-          <HeaderActions
-            canCreate={can.create}
+          <HeaderMore
             canImport={can.imp}
             canInstant={can.instant}
             canSchedule={can.schedule}
             canHandheld={can.handheld}
-            onCreate={() => setDrawer({ mode: 'create', planId: null })}
             onInstant={() => setInstant(true)}
             onAccuracy={() => setAccuracy(true)}
           />
         }
+        primary={newCount}
       />
       <CountStatusChips
         kind="plans"
@@ -489,16 +401,9 @@ export function CountPlansPage() {
             router.prefetch(`/counts/${encodeURIComponent(row.code)}`);
             quickView(row);
           }}
-          emptyTitle="No count plans match this view"
-          emptyDescription="Clear the filters, run a quick count, or create a count plan for the locations or SKUs you want to verify."
-          emptyAction={
-            can.create ? (
-              <Button variant="primary" onClick={() => setDrawer({ mode: 'create', planId: null })}>
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Create New Count
-              </Button>
-            ) : undefined
-          }
+          emptyTitle="No count plans yet"
+          emptyDescription="A count plan checks the stock in the locations or SKUs you pick."
+          emptyAction={newCount}
         />
       </div>
 

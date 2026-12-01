@@ -159,7 +159,7 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
     setSeed({
       mode: 'steps',
       draft: EMPTY_DRAFT,
-      title: 'Build a custom automation',
+      title: 'New automation',
       submitLabel: 'Create automation',
     });
   const openEdit = (automation: AutomationDto) =>
@@ -220,7 +220,7 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
       id: 'automations',
       label: 'Board automations',
       icon: Zap,
-      count: automations.data ? visibleCount : undefined,
+      count: automations.data && visibleCount > 0 ? visibleCount : undefined,
     },
     { id: 'runs', label: 'Run history', icon: History },
     { id: 'integrations', label: 'Integrations', icon: Plug },
@@ -245,10 +245,10 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
             <Skeleton width={180} height={16} />
           )}
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <span
                 aria-hidden
-                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-fg shadow-sm"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-panel text-icon"
               >
                 <Zap className="size-5" />
               </span>
@@ -256,16 +256,6 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
                 <h1 className="text-2xl font-semibold tracking-[-0.01em] text-fg">
                   Automations
                 </h1>
-                <p className="truncate text-base text-fg-secondary">
-                  {board.data ? (
-                    <>
-                      Put the repetitive work on{' '}
-                      <span className="font-medium text-fg">{board.data.board.name}</span> on autopilot.
-                    </>
-                  ) : (
-                    <Skeleton width={260} height={16} className="mt-1" />
-                  )}
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -287,7 +277,7 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
                     disabled={!canEdit || !context}
                     data-testid="create-automation"
                   >
-                    Create automation
+                    New automation
                   </Button>
                 </span>
               </Tooltip>
@@ -358,7 +348,6 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
                   columns={context.columns}
                   canEdit={canEdit}
                   onUse={openRecipe}
-                  onCustom={openCustom}
                 />
               ) : (
                 <RecipesSkeleton />
@@ -384,7 +373,6 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
                   onDuplicate={duplicate}
                   onViewRuns={(automation) => setQuery({ tab: 'runs', automation: automation.id })}
                   onBrowse={() => setQuery({ tab: null })}
-                  onCustom={openCustom}
                   pendingDeletes={pendingDeletes}
                   onDelete={scheduleDelete}
                 />

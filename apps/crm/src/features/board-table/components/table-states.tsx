@@ -2,6 +2,7 @@
 import { Plus, RotateCw } from 'lucide-react';
 import { Button, EmptyState, Skeleton } from '@/components/ui';
 import { LAYOUT } from '../lib/rows';
+import { pluralOf } from '@/lib/plural';
 
 const COLUMN_WIDTHS = [150, 130, 140, 130, 150, 120, 160];
 const NAME_WIDTHS = ['62%', '48%', '71%', '55%', '66%', '44%', '59%', '68%', '52%', '61%'];
@@ -95,32 +96,43 @@ export function TableError({ message, onRetry }: { readonly message: string; rea
   );
 }
 
-export function EmptyBoard({
-  noun,
-  canEdit,
-  onAdd,
-}: {
+export interface EmptyBoardProps {
   readonly noun: string;
   readonly canEdit: boolean;
   readonly onAdd: () => void;
-}) {
+  readonly adding?: boolean;
+  readonly onImport?: () => void;
+  /** Show the board itself (columns, groups, view settings) before anything is on it. */
+  readonly onSetUp?: () => void;
+}
+
+export function EmptyBoard({ noun, canEdit, onAdd, adding, onImport, onSetUp }: EmptyBoardProps) {
+  const singular = noun.toLowerCase();
   return (
     <EmptyState
       illustration="board"
-      title={`This board is empty. Add your first ${noun.toLowerCase()}`}
-      description={
-        canEdit
-          ? `${noun}s you add show up here, grouped and ready to track.`
-          : 'Nothing has been added to this board yet.'
-      }
+      title={`No ${pluralOf(singular)} yet`}
+      description={canEdit ? `Add your first ${singular} to get started.` : undefined}
       actions={
         canEdit ? (
-          <Button leadingIcon={<Plus aria-hidden />} onClick={onAdd} data-testid="empty-board-add">
-            New {noun.toLowerCase()}
-          </Button>
+          <>
+            <Button leadingIcon={<Plus aria-hidden />} onClick={onAdd} loading={adding} data-testid="empty-board-add">
+              New {singular}
+            </Button>
+            {onImport ? (
+              <Button variant="secondary" onClick={onImport} data-testid="empty-board-import">
+                Import {pluralOf(singular)}
+              </Button>
+            ) : null}
+            {onSetUp ? (
+              <Button variant="ghost" onClick={onSetUp} data-testid="empty-board-setup">
+                Set up this board
+              </Button>
+            ) : null}
+          </>
         ) : null
       }
-      className="py-10"
+      className="flex-1 py-10"
     />
   );
 }

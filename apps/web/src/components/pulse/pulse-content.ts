@@ -80,10 +80,10 @@ export const CSV_STREAMS: readonly string[] = [
 
 /** The ready made reports (SPEC 6, /reports). */
 export const REPORTS: readonly string[] = [
-  'Job profit',
+  'Profit by job',
   'Profit by client',
   'Profit by job type',
-  'Profit by service',
+  'Extra services',
   'Profit by site',
   'Monthly profit and loss',
   'Cost to serve',

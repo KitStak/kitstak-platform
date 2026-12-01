@@ -123,7 +123,7 @@ export function AddFolderDialog({ open, onClose, workspaceId, parentFolderId = n
       {(requestClose) => (
         <DialogContent size="sm" data-testid="add-folder-dialog" onEscapeKeyDown={preventEscape}>
           <DialogHeader
-            title="Create folder"
+            title="New folder"
             icon={<Folder aria-hidden className="size-6" style={{ color: `var(--label-${color}-text)` }} />}
           />
           <form noValidate onSubmit={submit} className="contents">

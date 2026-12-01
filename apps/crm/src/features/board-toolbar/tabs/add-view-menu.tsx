@@ -3,6 +3,7 @@
 /** "+" Add view menu (BV-003): every view type with an icon and a one-line description. */
 import { Plus } from 'lucide-react';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -19,21 +20,37 @@ export interface AddViewMenuProps {
   readonly onAdd: (meta: ViewTypeMeta) => void;
   readonly disabled?: boolean;
   readonly pending?: boolean;
+  /** Spell the action out (the button stands alone, with no tabs beside it). */
+  readonly labeled?: boolean;
 }
 
-export function AddViewMenu({ onAdd, disabled, pending }: AddViewMenuProps) {
+export function AddViewMenu({ onAdd, disabled, pending, labeled }: AddViewMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton
-          label="Add view"
-          icon={<Plus aria-hidden />}
-          size="sm"
-          disabled={disabled}
-          loading={pending}
-          data-testid="add-view-trigger"
-          className="shrink-0"
-        />
+        {labeled ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            leadingIcon={<Plus aria-hidden />}
+            disabled={disabled}
+            loading={pending}
+            data-testid="add-view-trigger"
+            className="-ml-2 shrink-0"
+          >
+            Add view
+          </Button>
+        ) : (
+          <IconButton
+            label="Add view"
+            icon={<Plus aria-hidden />}
+            size="sm"
+            disabled={disabled}
+            loading={pending}
+            data-testid="add-view-trigger"
+            className="shrink-0"
+          />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[280px]" data-testid="add-view-menu">
         <DropdownMenuLabel>Add a view</DropdownMenuLabel>

@@ -24,9 +24,9 @@ import { countLockReason, type BucketRow, type QuantityMode } from './by-locatio
 import { reasonAllows, reasonDirectionMessage } from '@/lib/grid-defs/inventory/reason-direction';
 
 const TITLES: Readonly<Record<QuantityMode, string>> = {
-  add: 'Add Inventory',
-  adjust: 'Adjust Inventory',
-  remove: 'Remove Inventory',
+  add: 'Add inventory',
+  adjust: 'Adjust inventory',
+  remove: 'Remove inventory',
 };
 const QTY_LABELS: Readonly<Record<QuantityMode, string>> = {
   add: 'Quantity to Add',

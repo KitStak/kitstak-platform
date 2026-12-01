@@ -201,11 +201,6 @@ export const USER_FORM_DEFAULTS: UserFormValues = {
 
 export const userStatusSchema = z.object({ isActive: z.boolean(), version: versionField });
 
-/** One header for both Users & Roles tabs (only the tab underline moves). */
-export const USERS_ROLES_TITLE = 'Users & Roles';
-export const USERS_ROLES_HELPER =
-  'Add users, manage the warehouses and clients each one can access, and assign roles that control what they can do.';
-
 /**
  * Edit user drawer: true once the detail query holds data fetched after this drawer opened. A
  * cached copy from an earlier open is never used to seed the form (it held pre-save values,

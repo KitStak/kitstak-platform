@@ -5,7 +5,7 @@ section: Inventory and locations
 order: 70
 ---
 
-KitStak WMS moves stock in three ways. **Transfer Product** moves a quantity of one or more inventory rows. **Transfer LP** moves a license plate with everything on it. **Transfer Location** moves the whole content of a location. **Change Attributes** corrects a lot, a date or a damage reason without moving anything. Every move posts a transfer to the ledger.
+KitStak WMS moves stock in three ways. **Transfer product** moves a quantity of one or more inventory rows. **Transfer LP** moves a license plate with everything on it. **Transfer location** moves the whole content of a location. **Change attributes** corrects a lot, a date or a damage reason without moving anything. Every move posts a transfer to the ledger.
 
 ## Before you start
 
@@ -14,8 +14,8 @@ KitStak WMS moves stock in three ways. **Transfer Product** moves a quantity of 
 
 ## Transfer a product
 
-1. Go to **Inventory > Inventory by Location**.
-2. For one row, select **Transfer product** in its menu. For several rows, select them and select **Transfer Product** above the grid.
+1. Go to **Inventory > Inventory by location**.
+2. For one row, select **Transfer product** in its menu. For several rows, select them and select **Transfer product** above the grid.
 3. Enter the **Transfer Product Quantity**.
 4. Choose where it goes in **Move to LP/Location**: a location, or an LP.
 5. Select **Transfer**. For several rows, the button reads **Transfer 3 rows**, with your count.
@@ -24,17 +24,17 @@ The toast reads **Transfer completed successfully**, or **Transfer was not compl
 
 ## Transfer a whole LP or location
 
-1. Go to **Inventory > Inventory by Location**.
-2. Select **Transfer LP/Loc**, then **Transfer LP** or **Transfer Location**.
-3. In **Transfer from Parent LP/LP** or **Transfer from Location**, find the LP or location. The **Contents** show each **SKU**, **LP**, **Lot/Batch Num.**, **Pack Type**, **Pack Qty**, **SKU Qty**, **Expiry Date** and **Production Date**.
+1. Go to **Inventory > Inventory by location**.
+2. Select **More**, then **Transfer LP** or **Transfer location**.
+3. In **Transfer from Parent LP/LP** or **Transfer from location**, find the LP or location. The **Contents** show each **SKU**, **LP**, **Lot/Batch Num.**, **Pack Type**, **Pack Qty**, **SKU Qty**, **Expiry Date** and **Production Date**.
 4. Choose the target in **Move to LP/Location**.
 5. Select **Transfer**.
 
 ## Change attributes
 
-1. Go to **Inventory > Inventory by Location** and select the rows.
-2. Select **Change Attributes**, then **Change Lot/Batch Number**, **Change Expiry Date**, **Change Production Date** or **Change Damage Reason**.
-3. Enter the new value. For **Change Damage Reason**, pick a reason or **No damage reason**.
+1. Go to **Inventory > Inventory by location** and select the rows.
+2. Select **Change attributes**, then **Change lot/batch number**, **Change expiry date**, **Change production date** or **Change damage reason**.
+3. Enter the new value. For **Change damage reason**, pick a reason or **No damage reason**.
 4. For one row, set **Quantity to change**. Leave it empty to change all free units. A smaller quantity splits the row.
 5. Read the **Attention** callout and select **Save**.
 

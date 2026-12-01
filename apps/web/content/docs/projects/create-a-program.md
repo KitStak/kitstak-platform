@@ -20,7 +20,7 @@ Go to **Programs** and open the **New program** menu, or pick **New program** fr
 | --- | --- |
 | **From scratch** | Set up variants, rates and a schedule |
 | **Quick setup · one page** | Name, kits and one rate on one page |
-| **From a won CRM deal** | Use the deal's customer, value and rates |
+| **From a won CRM deal** | Use the deal's client, value and rates |
 | **From a template** | Start from a saved program template |
 | **Copy a program** | Copy variants, rates and schedules |
 | **Resume a draft** | Pick up a draft you saved |
@@ -31,7 +31,7 @@ On the **Start** step, the same choices show as cards under **How to start**. A 
 
 1. Pick a color and icon, and enter the **Program name**.
 2. Check the **Key**. Builds use it: with the key `KITS`, builds are `KITS-1`, `KITS-2` and so on.
-3. Optional: pick the **Customer**, a shared customer or a CRM account, and add a **Description**.
+3. Optional: pick the **Client**, a shared client or a CRM account, and add a **Description**.
 4. Pick the **Owner**. The owner runs the program and manages its people.
 5. Set **Starts**. Leave **Ends** empty for an ongoing program.
 6. Pick the **Time zone**. Days and today are counted in this zone in every app.
@@ -48,7 +48,7 @@ Pick **How to add variants**:
 - **Paste a list**: paste SKUs or rows from a spreadsheet. Projects finds the attributes for you.
 - **Add one by one**: type each variant's **Name**, **Key**, **SKU**, **Default qty** and **Rate**, then **Add variant**.
 
-When the program has a customer, select **Match kits** to link variants to that customer's kits by SKU. A matched variant shows **Kit found**.
+When the program has a client, select **Match kits** to link variants to that client's kits by SKU. A matched variant shows **Kit found**.
 
 ## Step: Price card
 
@@ -89,7 +89,7 @@ The **Preview** shows the next two weeks.
 ## Quick setup
 
 1. Choose **Quick setup · one page**.
-2. Enter the **Program name**, **Key**, **Customer** and **What do builds count?**.
+2. Enter the **Program name**, **Key**, **Client** and **What do builds count?**.
 3. Paste your kits, or add them one by one.
 4. Add a price per unit, or choose **Set prices later**.
 5. Optional: turn on **Make builds every work day** and set **How many of each**.

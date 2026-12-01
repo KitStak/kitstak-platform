@@ -270,14 +270,13 @@ export function VendorsPage({ tabs }: { readonly tabs: 'receiving' | 'organizati
   const createButton = can.create ? (
     <Button variant="primary" onClick={() => setDrawer({ id: null })}>
       <Plus className="h-3.5 w-3.5" aria-hidden />
-      Create vendor
+      New vendor
     </Button>
-  ) : undefined;
+  ) : null;
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden pb-4">
-      {/* Always pass an element: permissions resolve on the client, and a null here makes SSR drop the actions slot (hydration mismatch). */}
-      <PageHeader title="Vendors" tabs={tabs} actions={<>{createButton}</>} />
+      <PageHeader title="Vendors" tabs={tabs} primary={createButton} />
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search by vendor or display name"
@@ -293,8 +292,8 @@ export function VendorsPage({ tabs }: { readonly tabs: 'receiving' | 'organizati
           rowActions={rowActions}
           selectable={can.edit}
           onRowClick={(row) => setDetails(row.id)}
-          emptyTitle="No vendors match this view"
-          emptyDescription="Clear the filters, or add the companies that supply your clients."
+          emptyTitle="No vendors yet"
+          emptyDescription="Vendors are the companies that supply your clients."
           emptyAction={createButton}
         />
       </div>
