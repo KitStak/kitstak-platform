@@ -8,6 +8,7 @@
  * forms, goals, cycles, views and imports.
  */
 import 'server-only';
+import { agentAction, type AgentAction, type AgentWriteOptions } from '@kitstak/db/agent-endpoint';
 import { z } from 'zod';
 import { getProjectDetail, getTaskDetail, listOrgPeople, listProjects, listSpaces, resolveTaskKey } from '@/server/domain';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -57,34 +58,9 @@ import { notFound } from '@/server/errors';
 /** Tasks one `tasks.create_many` call may make: all of them or none. */
 export const MAX_TASKS = 100;
 
-export interface AgentAction {
-  readonly level: 'read' | 'write';
-  readonly schema: z.ZodType;
-  readonly run: (data: unknown, ctx: DomainContext) => Promise<unknown>;
-  /** Records one call writes, for the per token limit. */
-  readonly records: (data: unknown) => number;
-  /** Why this input is not allowed with a token, or null. */
-  readonly refuse: (data: unknown) => string | null;
-}
-
-interface WriteOptions<D> {
-  readonly records?: (data: D) => number;
-  readonly refuse?: (data: D) => string | null;
-}
-
-function entry<S extends z.ZodType, T>(level: AgentAction['level'], op: Operation<S, T>, options: WriteOptions<z.output<S>>): AgentAction {
-  // The endpoint parses with `schema` before it calls the others, so the cast is what it checked.
-  return {
-    level,
-    schema: op.schema,
-    run: (data, ctx) => op.run(data as z.output<S>, ctx),
-    records: (data) => Math.max(1, options.records?.(data as z.output<S>) ?? 1),
-    refuse: (data) => options.refuse?.(data as z.output<S>) ?? null,
-  };
-}
-
-const write = <S extends z.ZodType, T>(op: Operation<S, T>, options: WriteOptions<z.output<S>> = {}): AgentAction => entry('write', op, options);
-const read = <S extends z.ZodType, T>(schema: S, run: Operation<S, T>['run']): AgentAction => entry('read', operation(schema, run), {});
+type Action = AgentAction<DomainContext>;
+const write = <S extends z.ZodType, T>(op: Operation<S, T>, options: AgentWriteOptions<z.output<S>> = {}): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
+const read = <S extends z.ZodType, T>(schema: S, run: Operation<S, T>['run']): Action => agentAction<DomainContext, z.output<S>>('read', operation(schema, run));
 
 const NO_SHARING = 'An API token cannot change who can see something. Do that in Projects.';
 const NO_PULSE = 'A Projects token cannot change Pulse. Link the Pulse job in Projects.';
@@ -124,7 +100,7 @@ async function programOverview(ctx: DomainContext, key: string) {
   return { program, attributes, variants, priceCard, oneTime, schedules };
 }
 
-export const AGENT_ACTIONS: Readonly<Record<string, AgentAction>> = {
+export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   // Reads: what a writer needs to look up first. As the token's owner, never more.
   'spaces.list': read(z.object({}), (_data, ctx) => listSpaces(ctx)),
   'people.list': read(z.object({}), (_data, ctx) => listOrgPeople(ctx)),
@@ -223,8 +199,3 @@ export const AGENT_ACTIONS: Readonly<Record<string, AgentAction>> = {
     },
   }),
 };
-
-/** Own keys only, so `constructor` and friends are not actions. */
-export function findAction(name: string): AgentAction | null {
-  return Object.hasOwn(AGENT_ACTIONS, name) ? (AGENT_ACTIONS[name] ?? null) : null;
-}

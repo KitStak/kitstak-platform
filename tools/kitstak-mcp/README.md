@@ -3,14 +3,13 @@
 Lets Claude look things up across KitStak: the WMS (customers, orders, inventory, kits,
 work orders), the CRM (boards of leads, contacts, accounts, deals), Projects (projects and
 tasks) and the organization itself (modules, team). **Read only, unless you add an API
-token**: then it can also change CRM and Projects data, as you, through those apps. One server instance works for one
-organization.
+token**: then it can also read Pulse and change CRM, Projects and Pulse data, as you, through those apps. One server
+instance works for one organization.
 
 It lives outside the pnpm workspace (`tools/`, its own `package-lock.json`) so it does not
 change the root lockfile or trigger any app build or Vercel deploy.
 
-Books, People and Pulse are not covered yet: Books and People are not in the repo, and Pulse
-(now on main) has no tools here so far.
+Books and People are not covered yet.
 
 ## Tools
 
@@ -80,6 +79,24 @@ With a token that may change Projects data:
 | `programs_cancel_builds`                                    | Cancels builds, or brings them back                                             |
 | `programs_log_output`                                       | What was built on a day                                                         |
 
+With a token that may change Pulse data (Pulse has no database tools, so the reads need the token too):
+
+| Tool                                                                  | What it does                                                               |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `pulse_get_setup`, `pulse_list_clients`, `pulse_list_items`           | Sites, job types, labor classes and rates, services, clients, items (reads) |
+| `pulse_list_jobs`, `pulse_get_job`                                    | Jobs, and one with its prices, plans and numbers (reads)                   |
+| `pulse_list_entries`, `pulse_get_day`                                 | Work, time, materials, costs, revenue, services; a day's log (reads)       |
+| `pulse_save_client`, `pulse_save_site`, `pulse_save_job_type`         | Adds one, or changes one                                                   |
+| `pulse_save_labor_class`, `pulse_save_item`, `pulse_save_service`     | Adds one, or changes one                                                   |
+| `pulse_save_labor_rate`                                               | A dated rate; the dry run says what it does to hours already logged        |
+| `pulse_create_job`, `pulse_update_job`, `pulse_set_job_status`        | Jobs                                                                       |
+| `pulse_set_job_price`, `pulse_save_job_plan`                          | A price from a day on; the totals of a quote or budget                     |
+| `pulse_archive_job`, `pulse_add_note`                                 | Archives a job or brings it back; a note                                   |
+| `pulse_save_production`, `pulse_save_indirect`, `pulse_save_paid_hours` | Work on jobs, time off jobs, paid hours: lists, all or none              |
+| `pulse_save_materials`, `pulse_save_costs`, `pulse_save_revenue`, `pulse_save_services` | The same for money and materials                         |
+| `pulse_import_columns`, `pulse_import_check`, `pulse_import_rows`     | What a file needs; checks a file against what is there, saves no records   |
+| `pulse_import_save`, `pulse_import_undo`, `pulse_import_discard`      | Saves the new rows of a checked file; takes them back out within 7 days; drops a file |
+
 Private and shareable CRM boards, closed CRM workspaces and private projects are hidden
 unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 
@@ -99,10 +116,10 @@ unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
   orgs' rows there; the server filters every query to its one org (tested).
 - `KITSTAK_MCP_CLIENTS` narrows every tool to some clients.
 - Writes never use the database. They call the app's own API with a personal token that expires, can be
-  revoked in Portal, and can do no more than its owner. Nothing can be deleted. Every write is a dry run
+  revoked in Portal, and can do no more than its owner. Nothing can be deleted, except that a Pulse import can be undone. Every write is a dry run
   (the real change, rolled back by the app) unless `dry_run: false`, which is refused until a dry run of
   exactly the same change has passed; a save uses that dry run up. The app logs every write against the token.
-- The token goes only to `KITSTAK_CRM_URL` and `KITSTAK_PROJECTS_URL`, over https, and never follows a redirect. It is never printed.
+- The token goes only to `KITSTAK_CRM_URL`, `KITSTAK_PROJECTS_URL` and `KITSTAK_PULSE_URL`, over https, and never follows a redirect. It is never printed.
   A token of another organization stops the server.
 - No service role key, no Better Auth secret, nothing from the apps' env.
 

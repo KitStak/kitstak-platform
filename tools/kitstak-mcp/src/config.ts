@@ -21,10 +21,12 @@ export interface Config {
   /** Where the apps run. The token is sent to these and nowhere else. */
   readonly crmUrl: string;
   readonly projectsUrl: string;
+  readonly pulseUrl: string;
 }
 
 const DEFAULT_CRM_URL = 'https://crm.kitstak.app';
 const DEFAULT_PROJECTS_URL = 'https://projects.kitstak.app';
+const DEFAULT_PULSE_URL = 'https://pulse.kitstak.app';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** An app address as a bare origin. https only, except for this computer. */
@@ -76,5 +78,6 @@ export function loadConfig(env: Env = process.env): Config {
     apiToken: apiTokenOf(env.KITSTAK_MCP_API_TOKEN),
     crmUrl: appOrigin('KITSTAK_CRM_URL', env.KITSTAK_CRM_URL?.trim() || DEFAULT_CRM_URL),
     projectsUrl: appOrigin('KITSTAK_PROJECTS_URL', env.KITSTAK_PROJECTS_URL?.trim() || DEFAULT_PROJECTS_URL),
+    pulseUrl: appOrigin('KITSTAK_PULSE_URL', env.KITSTAK_PULSE_URL?.trim() || DEFAULT_PULSE_URL),
   };
 }

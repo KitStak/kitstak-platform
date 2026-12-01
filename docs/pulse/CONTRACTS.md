@@ -528,6 +528,9 @@ E2E_BASE_URL=http://localhost:35xx E2E_CHROMIUM=/opt/pw-browsers/chromium_headle
       `core.wms_tenants`) have no Pulse policy, so sibling reads go through `siblingDb` (it wraps `asSystem`) and keep
       their own org filter. Better auth uses the owner handle `systemDb` (`src/server/db/system.ts`). Nothing else may
       skip the guard: `src/server/db-guard.test.ts` lists every allowed caller and fails on a new one.
+    - An agent write (`src/server/agent`, docs/integration/AGENT_WRITE_API.md section 11) is one guarded transaction that
+      `db` joins through `src/server/db/unit-of-work.ts`, for workspace work only. Its log line is in `core`, so
+      `asLoginRole` (`src/server/db/scope.ts`) steps out of the plain role for that one insert and goes back.
     - A statement that reaches `db` with no scope at all is refused (`DbGuardError`) and logged, so a forgotten scope
       is a loud error, never a quiet query as the owner. The whole test suite runs with the guard on.
     - What the guard does not do: it is not a wall against SQL injection. With one login (the default) the session

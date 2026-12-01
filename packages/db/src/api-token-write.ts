@@ -38,7 +38,7 @@ export function collectIds(params: Readonly<Record<string, unknown>>, data: unkn
     ),
   );
   const rows: readonly unknown[] = Array.isArray(data) ? data : [data];
-  const returned = [...uuidsOf(rows, 'id'), ...uuidsIn(data, 'createdIds'), ...uuidsIn(data, 'createdBuildIds')];
+  const returned = [...uuidsOf(rows, 'id'), ...uuidsOf([fieldOf(data, 'entry')], 'id'), ...uuidsOf(listIn(data, 'entries'), 'id'), ...uuidsIn(data, 'createdIds'), ...uuidsIn(data, 'createdBuildIds')];
   // A batch that names its records (cancel these, log output on those) often returns only a count.
   const named = [...uuidsIn(params, 'ids'), ...uuidsOf(listIn(params, 'entries'), 'buildId')];
   return { path, ids: [...new Set([...returned, ...named])] };
@@ -46,15 +46,17 @@ export function collectIds(params: Readonly<Record<string, unknown>>, data: unkn
 
 const isUuidText = (value: unknown): value is string => typeof value === 'string' && UUID_RE.test(value);
 
+const fieldOf = (value: unknown, name: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[name] : undefined);
+
 function listIn(value: unknown, name: string): readonly unknown[] {
-  const list: unknown = typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[name] : undefined;
+  const list = fieldOf(value, name);
   return Array.isArray(list) ? list : [];
 }
 
 const uuidsIn = (value: unknown, name: string): string[] => listIn(value, name).filter(isUuidText);
 
 const uuidsOf = (rows: readonly unknown[], name: string): string[] =>
-  rows.map((row) => (typeof row === 'object' && row !== null ? (row as Record<string, unknown>)[name] : undefined)).filter(isUuidText);
+  rows.map((row) => fieldOf(row, name)).filter(isUuidText);
 
 /** Ids per event row, well under the 4,096 character target limit of `core.api_token_events`. */
 const EVENT_IDS = 75;
