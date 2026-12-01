@@ -57,7 +57,7 @@ async function resolveAccounts(tx: Transaction, orgId: string, lines: readonly P
 
 const refKey = (ref: AccountRef): string => ('key' in ref ? `k:${ref.key}` : `i:${ref.id}`);
 
-type PgLike = { code?: string; message?: string; cause?: unknown } | null;
+type PgLike = { code?: string; message?: string; constraint?: string; cause?: unknown } | null;
 
 /**
  * A database refusal in plain words: the closed month sentence, an unbalanced entry. Drizzle wraps
@@ -75,6 +75,7 @@ export function asDomainError(error: unknown): unknown {
   if (found?.code === 'KL005') return new DomainError('CONFLICT', 'Ledger uses this account, so it can be renamed or renumbered but not archived or given another type.');
   if (found?.code === 'KL006') return new DomainError('CONFLICT', 'This rate is used on invoices, so its rate cannot change. Add a new rate and archive this one.');
   if (found?.code === 'KL004') return new DomainError('VALIDATION', 'That customer or vendor is not in this workspace.');
+  if (found?.code === '23505' && found.constraint === 'journal_entries_one_manual_reversal_key') return new DomainError('CONFLICT', 'This entry is already reversed.');
   if (found?.code === '23505') return new DomainError('CONFLICT', 'That name or code is already used. Pick another one.');
   if (found?.code === '23503') return new DomainError('VALIDATION', 'Something this points at is not in this workspace anymore. Pick it again.');
   if (error instanceof PostingError) return new DomainError('VALIDATION', error.message);

@@ -17,6 +17,7 @@ import { InvoiceEditor, type EditorInitial } from './invoice-editor';
  */
 export async function NewInvoicePage({ kind: rawKind, customer, copy, from }: { readonly kind?: string; readonly customer?: string; readonly copy?: string; readonly from?: string }) {
   const page = await ledgerPage('/invoices/new', 'invoices');
+  if (page.locked) return null;
   if (page.blocked || !page.can('invoice:write')) return <PageBlocked title="New invoice" role={page.access.role} />;
   const kind = rawKind === 'credit_note' ? 'credit_note' : 'invoice';
   if (from && from !== 'manual') {

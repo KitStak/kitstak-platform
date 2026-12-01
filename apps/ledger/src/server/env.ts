@@ -31,7 +31,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
   NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
   NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
-  /** Comma list of org slugs let in to the preview apps in production (SPEC 3.1). Read by `previewAccess`. */
+  /** Comma list of org ids (uuids) let in to the preview apps in production (SPEC 3.1). Read by `previewAccess`. */
   KITSTAK_PREVIEW_ORGS: z.string().optional(),
   ENTITLEMENTS_DEV_ALLOW_ALL: z.string().optional(),
   /** 32 byte key (base64 or hex) for provider tokens, AES-256-GCM. Needed once QuickBooks is connected (Phase 8). */

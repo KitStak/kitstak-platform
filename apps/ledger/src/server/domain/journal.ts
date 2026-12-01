@@ -182,6 +182,10 @@ export const reverseManualEntry = scoped(async function reverseManualEntry(ctx: 
   if (entry.reversedBy.length > 0) throw conflict(`This entry is already reversed by ${entry.reversedBy[0]!.number}.`);
   try {
     return await db.transaction(async (tx) => {
+      // Lock the original, then look again: two people pressing Reverse at once make one reversal.
+      await tx.execute(sql`select 1 from ledger.journal_entries where org_id = ${ctx.orgId}::uuid and id = ${entry.id}::uuid for update`);
+      const done = await tx.execute<{ number: string }>(sql`select number from ledger.journal_entries where org_id = ${ctx.orgId}::uuid and reverses_entry_id = ${entry.id}::uuid limit 1`);
+      if (done.rows[0]) throw conflict(`This entry is already reversed by ${done.rows[0].number}.`);
       await assertMonthOpen(tx, ctx, date);
       const activityId = await logActivity(tx, ctx, { verb: 'journal.reversed', entityType: 'journal_entry', entityId: entry.id, after: { date } });
       return (await reverseEntry(tx, ctx, entry.id, { activityId, date })).number;

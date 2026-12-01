@@ -135,11 +135,12 @@ describe('reads never throw', () => {
   });
 
   it('ledgerOpenFor stays closed without Ledger and follows the gate with it', async () => {
-    const gate = (slug: string | null): 'full' | 'locked' => (slug === 'kitstak' ? 'full' : 'locked');
-    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: false }] }), ORG, gate)).resolves.toEqual({ open: false, reason: 'not_installed' });
-    await expect(ledgerOpenFor(missingSchema(), ORG, gate)).resolves.toMatchObject({ open: false });
-    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: true, slug: 'kitstak' }] }), ORG, gate)).resolves.toEqual({ open: true, reason: 'open' });
-    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: true, slug: 'northwind-robotics' }] }), ORG, gate)).resolves.toEqual({ open: false, reason: 'locked' });
+    const open = (orgId: string): 'full' | 'locked' => (orgId === ORG ? 'full' : 'locked');
+    const closed = (): 'locked' => 'locked';
+    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: false }] }), ORG, open)).resolves.toEqual({ open: false, reason: 'not_installed' });
+    await expect(ledgerOpenFor(missingSchema(), ORG, open)).resolves.toMatchObject({ open: false });
+    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: true }] }), ORG, open)).resolves.toEqual({ open: true, reason: 'open' });
+    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: true }] }), ORG, closed)).resolves.toEqual({ open: false, reason: 'locked' });
   });
 });
 

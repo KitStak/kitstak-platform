@@ -17,6 +17,7 @@ import { billAccountOptions } from './vendors-page';
 /** `/vendors/[id]` (SPEC 6): contact, kinds, terms, default account and the 1099 switches. Bills fill in with Phase 4. */
 export async function VendorPage({ id }: { readonly id: string }) {
   const page = await ledgerPage(`/vendors/${id}`, 'vendors');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Vendor" role={page.access.role} />;
   const vendor = await getVendor(page.ctx, id).catch((error: unknown) => {
     if (isDomainError(error) && error.code === 'NOT_FOUND') return null;

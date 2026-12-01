@@ -10,6 +10,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
+import { orgLedgerAccess } from '@/server/entitlements';
 import { logActivity } from './activity';
 import { readInvoiceDocument, type InvoiceDocument } from './invoice-document';
 import type { DomainContext } from './_shared';
@@ -65,6 +66,8 @@ export async function findPublicInvoice(token: string): Promise<PublicLinkHit | 
     ),
   );
   const row = result.rows[0];
+  // A workspace that is not let in has no Ledger (3.1): its links stop, and work again when it is.
+  if (row && orgLedgerAccess({ id: row.org_id }) !== 'full') return null;
   return row ? { orgId: row.org_id, orgSlug: row.slug, invoiceId: row.invoice_id, linkId: row.link_id, lastViewedAt: row.last_viewed_at ? new Date(row.last_viewed_at) : null } : null;
 }
 

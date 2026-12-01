@@ -31,6 +31,7 @@ const when = (date: Date): string => date.toLocaleString('en-US', { month: 'shor
 /** `/import` (SPEC 6, 7): the import center for the setup streams, with recent imports. */
 export async function ImportsPage() {
   const page = await ledgerPage('/import', 'import');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Import and export" role={page.access.role} />;
   const batches = page.can('import:run') ? await listImportBatches(page.ctx) : [];
   const actions = (
@@ -95,6 +96,7 @@ export async function ImportsPage() {
 /** `/import/new`: pick the stream and the file (the streams this person may bring in). */
 export async function NewImportPage({ stream }: { readonly stream: string | null }) {
   const page = await ledgerPage('/import/new', 'import');
+  if (page.locked) return null;
   if (page.blocked || !page.can('import:run')) return <PageBlocked title="Import a file" role={page.access.role} />;
   const allowed = SETUP_STREAMS.filter((id) => page.can(STREAM_WRITE_RIGHT[id]));
   const choices = allowed.map((id) => ({ id, title: STREAMS[id].title, file: STREAMS[id].file, match: STREAMS[id].match, columns: STREAMS[id].columns.map((column) => ({ key: column.key, required: Boolean(column.required) })) }));
@@ -110,6 +112,7 @@ export async function NewImportPage({ stream }: { readonly stream: string | null
 /** `/import/[batchId]`: the check step's answer, row by row, and the commit. */
 export async function ImportBatchPage({ batchId }: { readonly batchId: string }) {
   const page = await ledgerPage(`/import/${batchId}`, 'import');
+  if (page.locked) return null;
   if (page.blocked || !page.can('import:run')) return <PageBlocked title="Import" role={page.access.role} />;
   const found = await getImportBatch(page.ctx, batchId).catch((error: unknown) => {
     if (isDomainError(error) && error.code === 'NOT_FOUND') return null;
@@ -202,6 +205,7 @@ export async function ImportBatchPage({ batchId }: { readonly batchId: string })
 /** `/export`: download each setup stream in the columns the import reads (SPEC 7.1). */
 export async function ExportPage() {
   const page = await ledgerPage('/export', 'import');
+  if (page.locked) return null;
   if (page.blocked || !page.can('export:run')) return <PageBlocked title="Export data" role={page.access.role} />;
   const streams: SetupStream[] = SETUP_STREAMS.filter((id) => page.can(STREAM_READ_RIGHT[id]));
   return (

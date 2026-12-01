@@ -12,7 +12,7 @@ import { DomainError, conflict, notFound } from '@/server/errors';
 import { ACCOUNT_SUBTYPES, ACCOUNT_TYPES, PULSE_COST_CATEGORIES, type AccountSubtype, type AccountType, type PulseCostCategoryValue } from '@/lib/ledger-enums';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { isUuid, textOrNull, type DomainContext } from './_shared';
+import { assertSingleLines, isUuid, textOrNull, type DomainContext } from './_shared';
 
 export type PulseCostCategory = PulseCostCategoryValue;
 
@@ -86,6 +86,7 @@ export const listChart = scoped(async function listChart(ctx: DomainContext, opt
 
 function normalize(input: AccountInput): AccountInput {
   const number = input.number.trim();
+  assertSingleLines({ number: input.number, name: input.name });
   const name = input.name.trim();
   if (number === '' || number.length > 20) throw new DomainError('VALIDATION', 'Give the account a number of up to 20 letters.', { number: 'Needed.' });
   if (name === '') throw new DomainError('VALIDATION', 'Give the account a name.', { name: 'Needed.' });

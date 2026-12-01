@@ -148,6 +148,8 @@ export const editSentInvoice = scoped(async function editSentInvoice(ctx: Domain
         throw conflict(`Something is already applied to this ${kindWord(head.kind)}, so it cannot change. Make a credit note instead.`);
       }
       if (head.version !== version) throw conflict('Someone else changed this invoice. Here is the new one.');
+      // The customer already has this number and its view link: they must never open someone else's.
+      if (input.customerId !== head.customerId) throw conflict(`${head.number} was already sent to ${head.customerName}, so its customer cannot change. Void it and make a new one.`);
       await assertMonthOpen(tx, ctx, head.issueDate, CLOSED_EDIT);
       await assertMonthOpen(tx, ctx, input.issueDate, CLOSED_EDIT);
       const before = await tx.execute<{ lines: unknown }>(

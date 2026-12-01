@@ -12,6 +12,7 @@ export default async function RoutePage({ params }: { readonly params: Promise<{
   const { month } = await params;
   if (!parseMonth(month)) notFound();
   const page = await ledgerPage(`/close/${month}`, 'close');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Close a month" role={page.access.role} />;
   return (
     <Page

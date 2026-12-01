@@ -25,6 +25,7 @@ const WORDS: Readonly<Record<RecordKind, { readonly noun: string; readonly back:
 /** A detail route (SPEC 6): the record the URL names, or the helpful not found page. */
 export async function RecordPage({ kind, refValue, path, nav }: { readonly kind: RecordKind; readonly refValue: string; readonly path: string; readonly nav: NavId }) {
   const page = await ledgerPage(path, nav);
+  if (page.locked) return null;
   const words = WORDS[kind];
   if (page.blocked) return <PageBlocked title={words.noun} role={page.access.role} />;
   const record = await findRecord(page.ctx, kind, decodeURIComponent(refValue));

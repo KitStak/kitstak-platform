@@ -5,6 +5,7 @@
  */
 import 'server-only';
 import type { LedgerContext } from '@/server/session';
+import { DomainError } from '@/server/errors';
 import type { OrgRole } from '@/lib/permissions';
 
 export type ActorKind = 'user' | 'system' | 'integration' | 'automation' | 'customer';
@@ -52,6 +53,16 @@ export function pgError(error: unknown): { code: string | null; constraint: stri
     code: typeof found?.code === 'string' ? found.code : null,
     constraint: typeof found?.constraint === 'string' ? found.constraint : null,
   };
+}
+
+/**
+ * Refuses a line break inside a field that is one line on screen and on paper (a name, a PO number, an
+ * address part). Keys are the form's field names; ends are trimmed before the check.
+ */
+export function assertSingleLines(fields: Readonly<Record<string, string | null | undefined>>): void {
+  for (const [field, value] of Object.entries(fields)) {
+    if (value && /[\r\n]/.test(value.trim())) throw new DomainError('VALIDATION', 'This goes on one line. Remove the line break.', { [field]: 'One line only.' });
+  }
 }
 
 /** Trims text and turns an empty string into null, for optional text columns. */

@@ -48,6 +48,7 @@ function sourceHref(type: JournalSourceType, id: string | null, label: string | 
 /** `/journal` (SPEC 6): every entry, newest first, with its source and who posted it. */
 export async function JournalPage({ from, to }: { readonly from?: string; readonly to?: string }) {
   const page = await ledgerPage('/journal', 'journal');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Journal" role={page.access.role} />;
   const rows = await listJournal(page.ctx, { from: from && isIsoDate(from) ? from : null, to: to && isIsoDate(to) ? to : null });
   return (
@@ -128,6 +129,7 @@ export async function JournalPage({ from, to }: { readonly from?: string; readon
 /** `/journal/[number]`: one entry with its debit and credit lines. */
 export async function JournalEntryPage({ refValue }: { readonly refValue: string }) {
   const page = await ledgerPage(`/journal/${refValue}`, 'journal');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Entry" role={page.access.role} />;
   const entry = await getJournalEntry(page.ctx, refValue);
   if (!entry) notFound();
@@ -206,6 +208,7 @@ export async function JournalEntryPage({ refValue }: { readonly refValue: string
 /** `/journal/new` (`journal:post`): a manual entry, balanced to the cent before it posts. */
 export async function NewJournalEntryPage() {
   const page = await ledgerPage('/journal/new', 'journal');
+  if (page.locked) return null;
   if (page.blocked || !page.can('journal:post')) return <PageBlocked title="New entry" role={page.access.role} />;
   const [accounts, today] = await Promise.all([listAccounts(page.ctx), orgToday(page.ctx)]);
   return (

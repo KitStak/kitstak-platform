@@ -16,6 +16,10 @@ export default defineConfig({
   test: {
     restoreMocks: true,
     passWithNoTests: true,
+    // Removing a throwaway org or person cascades through every app's tables on the shared local
+    // database, which takes seconds when other suites run beside this one.
+    testTimeout: 20_000,
+    hookTimeout: 60_000,
     environment: 'node',
     // Loads .env.local so database tests can find DATABASE_URL (they skip when it is not reachable).
     setupFiles: ['src/test/setup-env.ts'],

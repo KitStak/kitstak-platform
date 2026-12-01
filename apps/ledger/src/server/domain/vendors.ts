@@ -17,7 +17,7 @@ import { DomainError, conflict, notFound } from '@/server/errors';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { cleanAddress, type PostalAddress } from './customers';
-import { actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
+import { assertSingleLines, actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
 import { VENDOR_KINDS, VENDOR_KIND_LABELS, type VendorKind } from '@/lib/vendor-kinds';
 
 export { VENDOR_KINDS, VENDOR_KIND_LABELS, type VendorKind };
@@ -129,6 +129,7 @@ export const getVendor = scoped(async function getVendor(ctx: DomainContext, id:
 });
 
 function normalize(input: VendorInput): VendorInput {
+  assertSingleLines({ name: input.name, email: input.email, phone: input.phone, ...Object.fromEntries(Object.entries(input.address ?? {}).map(([part, value]) => [`address.${part}`, value])) });
   const name = input.name.trim();
   if (name === '') throw new DomainError('VALIDATION', 'Give the vendor a name.', { name: 'Needed.' });
   return {

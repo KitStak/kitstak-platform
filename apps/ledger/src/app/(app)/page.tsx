@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: 'Home' };
 
 export default async function HomePage() {
   const page = await ledgerPage('/', 'home');
+  if (page.locked) return null;
   // Approvers land on Bills and submitters on Expenses (SPEC 6): no money home for them.
   if (page.blocked) redirect(landingPath(page.access.role));
   const [headline, claimable] = await Promise.all([moneyHeadline(page.ctx), canClaimLedger(page.ctx)]);

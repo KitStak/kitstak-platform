@@ -12,14 +12,16 @@ import { recurringInvoiceLines, recurringInvoices } from '@/server/db/schema';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { cadenceProblem, dueRuns, firstRunOnOrAfter, type Cadence, type CadenceRule } from '@/lib/calc/recurring';
-import { documentTotals } from '@/lib/calc/invoice-math';
-import { isIsoDate } from '@/lib/dates';
+import { addDays, isIsoDate } from '@/lib/dates';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { asDomainError } from './posting';
-import { customerFacts, insertDraft, prepareDocument, prepareLines, type InvoiceLineInput } from './invoice-core';
+import { boundedTotals, customerFacts, insertDraft, prepareDocument, prepareLines, type InvoiceLineInput } from './invoice-core';
 import { orgToday } from './invoices';
-import { actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
+import { assertSingleLines, actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
+
+/** A first run may catch up one quarter. A typo like 2019 would fill Drafts with years of invoices. */
+const MAX_BACKDATE_DAYS = 92;
 
 export interface RecurringInput extends CadenceRule {
   readonly customerId: string;
@@ -143,7 +145,7 @@ function cleanRule(input: RecurringInput): CadenceRule {
 async function writeTemplateLines(tx: Transaction, ctx: DomainContext, id: string, input: RecurringInput): Promise<void> {
   const lines = await prepareLines(tx, ctx, input.lines);
   if (lines.length === 0) throw invalid('A recurring invoice needs at least one line.');
-  if (documentTotals(lines).totalCents <= BigInt(0)) throw invalid('A recurring invoice needs a total above zero.');
+  if (boundedTotals(lines).totalCents <= BigInt(0)) throw invalid('A recurring invoice needs a total above zero.');
   await tx.execute(sql`delete from ledger.recurring_invoice_lines where org_id = ${ctx.orgId}::uuid and recurring_invoice_id = ${id}::uuid`);
   await tx.insert(recurringInvoiceLines).values(
     lines.map((line) => ({
@@ -166,9 +168,11 @@ async function writeTemplateLines(tx: Transaction, ctx: DomainContext, id: strin
 /** Adds or saves a template. `id` null adds one. */
 export const saveRecurring = scoped(async function saveRecurring(ctx: DomainContext, id: string | null, input: RecurringInput, version: number | null): Promise<string> {
   await requireRight(ctx, 'invoice:write');
+  assertSingleLines({ name: input.name });
   const name = input.name.trim();
   if (name === '' || name.length > 200) throw invalid('Give the recurring invoice a name.', { name: 'Needed.' });
   if (!isIsoDate(input.startDate)) throw invalid('Pick the first run date.', { startDate: 'Not a date.' });
+  if (input.startDate < addDays(await orgToday(ctx), -MAX_BACKDATE_DAYS)) throw invalid('The first run is too far back. Pick a date in the last 3 months or later.', { startDate: 'Too far back.' });
   if (input.endDate !== null && (!isIsoDate(input.endDate) || input.endDate < input.startDate)) throw invalid('The end date is after the first run.', { endDate: 'After the first run.' });
   const rule = cleanRule(input);
   const nextRunDate = firstRunOnOrAfter(rule, input.startDate);

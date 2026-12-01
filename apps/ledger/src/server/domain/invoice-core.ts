@@ -10,12 +10,12 @@ import type { Transaction } from '@/server/db';
 import { invoiceLines, invoices } from '@/server/db/schema';
 import { scoped } from '@/server/db/scope';
 import { DomainError, conflict, invalid, notFound } from '@/server/errors';
-import { documentTotals, lineProblem, stampLine } from '@/lib/calc/invoice-math';
+import { documentTotals, lineProblem, stampLine, type DocumentTotals } from '@/lib/calc/invoice-math';
 import { dueDateFor } from '@/lib/calc/terms';
 import { isIsoDate } from '@/lib/dates';
 import type { InvoiceKind, InvoiceStatus, TermsKind } from '@/lib/ledger-enums';
-import type { Cents } from '@/lib/money';
-import { actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
+import { inCentsBounds, type Cents } from '@/lib/money';
+import { assertSingleLines, actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
 import { nextNumber } from './numbering';
 import { closedMonthMessage } from './posting-rules';
 
@@ -265,6 +265,7 @@ export const prepareLines = scoped(async function prepareLines(tx: Transaction, 
     if (line.serviceDate !== null && !isIsoDate(line.serviceDate)) throw invalid(`Line ${n}: the service date is not a date.`, { [field('serviceDate')]: 'Not a date.' });
     const rateMillionths = rate ? rate.rate_millionths : null;
     const stamped = stampLine({ quantity: line.quantity, unitPrice: line.unitPrice, rateMillionths });
+    if (!inCentsBounds(stamped.amountCents) || !inCentsBounds(stamped.taxCents)) throw invalid(`Line ${n}: the amount is too large.`, { [field('quantity')]: 'Too large.' });
     return {
       position: index,
       itemId: item?.id ?? null,
@@ -282,15 +283,23 @@ export const prepareLines = scoped(async function prepareLines(tx: Transaction, 
   });
 }, 1);
 
+/** The document totals, refused with a field when they pass the bounds of 4.2. */
+export function boundedTotals(lines: readonly Pick<PreparedLine, 'amountCents' | 'taxCents'>[]): DocumentTotals {
+  const totals = documentTotals(lines);
+  if (!inCentsBounds(totals.subtotalCents) || !inCentsBounds(totals.taxCents) || !inCentsBounds(totals.totalCents)) throw invalid('The total is too large.', { lines: 'The total is too large.' });
+  return totals;
+}
+
 /** Checks the header, resolves terms and the due date, and stamps the lines. */
 export const prepareDocument = scoped(async function prepareDocument(tx: Transaction, ctx: DomainContext, input: InvoiceInput, keepRateIds: readonly string[] = []): Promise<PreparedDocument> {
   if (!isIsoDate(input.issueDate)) throw invalid('Give the invoice date.', { issueDate: 'Not a date.' });
   if (input.dueDate !== null && !isIsoDate(input.dueDate)) throw invalid('The due date is not a date.', { dueDate: 'Not a date.' });
   if (input.dueDate !== null && input.dueDate < input.issueDate) throw invalid('The due date is on or after the invoice date.', { dueDate: 'On or after the invoice date.' });
+  assertSingleLines({ poNumber: input.poNumber });
   const customer = await customerFacts(tx, ctx, input.customerId);
   const terms = await resolveTerms(tx, ctx.orgId, input.termsId, customer.termsId);
   const lines = await prepareLines(tx, ctx, input.lines, keepRateIds);
-  const totals = documentTotals(lines);
+  const totals = boundedTotals(lines);
   const settings = await tx.execute<{ currency: string }>(sql`select currency from ledger.settings where org_id = ${ctx.orgId}::uuid`);
   return {
     customerId: input.customerId,

@@ -10,7 +10,7 @@ import { scoped } from '@/server/db/scope';
 import { DomainError, conflict, notFound } from '@/server/errors';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { isUuid, textOrNull, type DomainContext } from './_shared';
+import { assertSingleLines, isUuid, textOrNull, type DomainContext } from './_shared';
 
 export interface ItemInput {
   readonly code: string;
@@ -83,6 +83,7 @@ export const listItems = scoped(async function listItems(ctx: DomainContext, opt
 });
 
 function normalize(input: ItemInput): ItemInput {
+  assertSingleLines({ code: input.code, name: input.name, unitLabel: input.unitLabel });
   const code = input.code.trim();
   const name = input.name.trim();
   if (code === '') throw new DomainError('VALIDATION', 'Give the item a code.', { code: 'Needed.' });

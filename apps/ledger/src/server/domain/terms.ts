@@ -11,7 +11,7 @@ import { DomainError, conflict, notFound } from '@/server/errors';
 import type { TermsKind } from '@/lib/ledger-enums';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { isUuid, type DomainContext } from './_shared';
+import { assertSingleLines, isUuid, type DomainContext } from './_shared';
 
 export interface TermsInput {
   readonly name: string;
@@ -61,6 +61,7 @@ export const listPaymentTerms = scoped(async function listPaymentTerms(ctx: Doma
 });
 
 function normalize(input: TermsInput): TermsInput {
+  assertSingleLines({ name: input.name });
   const name = input.name.trim();
   if (name === '') throw new DomainError('VALIDATION', 'Give the terms a name.', { name: 'Needed.' });
   if (input.kind === 'net_days' && (input.days === null || !Number.isInteger(input.days) || input.days < 0 || input.days > 365)) {

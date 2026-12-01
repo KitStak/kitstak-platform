@@ -21,6 +21,7 @@ export async function billAccountOptions(page: Awaited<ReturnType<typeof ledgerP
 /** `/vendors` (SPEC 6): the shared `core.vendors` list with kinds and the 1099 flag. */
 export async function VendorsPage({ archived }: { readonly archived: boolean }) {
   const page = await ledgerPage('/vendors', 'vendors');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Vendors" role={page.access.role} />;
   const [vendors, terms, accounts] = await Promise.all([listVendors(page.ctx, { archived }), listPaymentTerms(page.ctx), billAccountOptions(page)]);
   const canWrite = page.can('bill:enter');

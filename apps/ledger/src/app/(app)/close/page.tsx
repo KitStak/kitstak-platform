@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: 'Close' };
 
 export default async function RoutePage() {
   const page = await ledgerPage('/close', 'close');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Close" role={page.access.role} />;
   const closed = new Set((await listPeriods(page.ctx)).filter((period) => period.status === 'closed').map((period) => period.periodMonth.slice(0, 7)));
   const months = recentMonths(new Date(), 6);

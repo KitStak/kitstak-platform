@@ -79,7 +79,8 @@ interface Ctx {
 function text(c: Ctx, value: string, x: number, y: number, options: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; align?: 'left' | 'right' } = {}): void {
   const size = options.size ?? 9;
   const font = options.bold ? c.bold : c.regular;
-  const clean = pdfText(value);
+  // One line: a line break typed in another app would make the PDF library refuse the text.
+  const clean = pdfText(value).replace(/\s*\n\s*/g, ' ');
   const width = font.widthOfTextAtSize(clean, size);
   c.page.drawText(clean, { x: options.align === 'right' ? x - width : x, y, size, font, color: options.color ?? INK });
 }

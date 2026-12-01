@@ -15,6 +15,7 @@ export default async function RoutePage({ params, searchParams }: { readonly par
   const report = REPORTS.find((entry) => entry.slug === slug);
   if (!report) notFound();
   const page = await ledgerPage(`/reports/${slug}`, 'reports');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title={report.title} role={page.access.role} />;
   if (slug === 'trial-balance') return <TrialBalancePage page={page} asOf={typeof query.asOf === 'string' ? query.asOf : undefined} />;
   return (

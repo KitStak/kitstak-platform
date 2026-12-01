@@ -19,7 +19,7 @@ export interface AccessOrg {
 
 /** Preview access: `full` or `locked` (a preview has no view only state). */
 export async function orgCrewAccess(org: AccessOrg, env: NodeJS.ProcessEnv = process.env): Promise<ModuleAccess> {
-  return previewAccess('crew', org.slug, env);
+  return previewAccess('crew', org.id, env);
 }
 
 /** The allow all switch, the same rule every app reads (billing org options use it for seat limits). */

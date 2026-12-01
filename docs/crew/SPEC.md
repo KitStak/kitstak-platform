@@ -167,10 +167,11 @@ Before launch Crew has no entitlement row to read. One function decides access, 
 `@kitstak/entitlements` (`packages/entitlements/src/preview.ts`, being added in this branch) so every app agrees:
 
 ```ts
-previewAccess('crew', orgSlug, env): 'full' | 'locked'
+previewAccess('crew', orgId, env): 'full' | 'locked'
 // 'full'   when ENTITLEMENTS_DEV_ALLOW_ALL is true (1, true, yes, on)
 // 'full'   when NODE_ENV !== 'production', unless ENTITLEMENTS_DEV_ALLOW_ALL is false (everyone in local dev)
-// 'full'   when the slug is in KITSTAK_PREVIEW_ORGS (comma separated, trimmed, lowercased, empties dropped)
+// 'full'   when the org id is in KITSTAK_PREVIEW_ORGS (comma separated uuids, trimmed, lowercased, anything else dropped)
+//          Ids, not slugs: an owner can change a slug (review, 2026-12-01)
 // 'locked' otherwise. There is no view only state: a preview has no plan to lapse.
 ```
 
@@ -187,7 +188,7 @@ previewAccess('crew', orgSlug, env): 'full' | 'locked'
   `0000_pulse_init.sql` re-adds the CHECK with four values on a fresh database, `apps/crew/drizzle/00NN_crew_entitlement.sql` re-adds it
   with every module inside a `to_regclass('core.entitlements')` guard and Crew keeps migrating last (CI chain test asserts the list).
   `orgCrewAccess` becomes `getModuleAccess(db, orgId, 'crew')` with Pulse's allow all rule; `crew` leaves `PREVIEW_APPS` (the env var
-  goes away when Ledger also launches); siblings switch to their entitlement flags. Before the deploy, every slug in `KITSTAK_PREVIEW_ORGS` gets a manual grant so no
+  goes away when Ledger also launches); siblings switch to their entitlement flags. Before the deploy, every org in `KITSTAK_PREVIEW_ORGS` gets a manual grant so no
   preview org is locked out on launch day. Billing counts people with `countBillablePeople` (8.1).
 - Tests: `packages/entitlements/src/preview.test.ts` (dev, the allow all switch both ways, listed, unlisted, spaces and case in the list,
   empty list, no slug), an app test that every gated route and action goes through `orgCrewAccess`, and a launch test that is skipped

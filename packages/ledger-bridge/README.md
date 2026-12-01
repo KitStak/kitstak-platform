@@ -8,7 +8,7 @@ Phase 0 skeleton:
 | Export | What |
 |-|-|
 | `ledgerAvailability(db)` | `to_regclass('ledger.invoices')` and `ledger.member_roles`, cached 60 s per executor; errors are not cached |
-| `ledgerOpenFor(db, orgId, gate)` | may this org see Ledger UI: the schema is there and `gate(slug)` (pass `(slug) => previewAccess('ledger', slug)` from `@kitstak/entitlements`) answers `full` |
+| `ledgerOpenFor(db, orgId, gate)` | may this org see Ledger UI: the schema is there and `gate(orgId)` (pass `(orgId) => previewAccess('ledger', orgId)` from `@kitstak/entitlements`) answers `full` |
 | `resolveLedgerAccess(db, { orgId, userId })` | the person's role, rights and `seesBalances` (SPEC 3.2): explicit `ledger.member_roles` row, else owner and admin from the org role, else `settings.default_member_role` |
 | `resolveAccess`, `listLedgerAccess`, `canClaim` | the pure resolver, every member at once, and the claim step |
 | `rightsFor`, `roleHas`, `usesSeat` (`./rights`) | the rights table of SPEC 3.3, shared with the app's `src/lib/permissions.ts` |

@@ -18,6 +18,7 @@ import { CustomerForm } from './customer-form';
 /** `/customers/[id]` (SPEC 6): the invoice settings of one customer. Payments arrive with their phase. */
 export async function CustomerPage({ id }: { readonly id: string }) {
   const page = await ledgerPage(`/customers/${id}`, 'customers');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Customer" role={page.access.role} />;
   const customer = await getCustomer(page.ctx, id).catch((error: unknown) => {
     if (isDomainError(error) && error.code === 'NOT_FOUND') return null;

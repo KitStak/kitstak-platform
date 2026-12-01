@@ -176,7 +176,7 @@ export function InvoiceEditor({ kind, mode, number, initial, lists, today }: Inv
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <Field label="Customer" required error={errors.customerId ?? null} className="md:col-span-2">
             {({ inputId }) => (
-              <Combobox id={inputId} value={customerId} onValueChange={pickCustomer} options={customerOptions} placeholder="Pick a customer" searchPlaceholder="Search customers" emptyMessage="No customer by that name. Add one on Customers." aria-label="Customer" />
+              <Combobox id={inputId} disabled={mode === 'sent'} value={customerId} onValueChange={pickCustomer} options={customerOptions} placeholder="Pick a customer" searchPlaceholder="Search customers" emptyMessage="No customer by that name. Add one on Customers." aria-label="Customer" />
             )}
           </Field>
           <Field label={kind === 'invoice' ? 'Invoice date' : 'Date'} required error={errors.issueDate ?? null}>

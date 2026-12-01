@@ -12,6 +12,7 @@ export default async function SearchPage({ searchParams }: { readonly searchPara
   const { q } = await searchParams;
   const query = (typeof q === 'string' ? q : '').trim().toLowerCase();
   const page = await ledgerPage(`/search${query ? `?q=${encodeURIComponent(query)}` : ''}`);
+  if (page.locked) return null;
   const pages = navFor(page.access.rights).filter((entry) => !query || [entry.label, entry.description, ...entry.keywords].some((word) => word.toLowerCase().includes(query)));
   return (
     <Page title="Search" subtitle="Press Ctrl K or the slash key anywhere to search and run commands." width="narrow">

@@ -14,6 +14,7 @@ import { CustomerForm } from './customer-form';
 /** `/customers` (SPEC 6): who you invoice, with invoice emails and terms. Balances arrive with invoices. */
 export async function CustomersPage() {
   const page = await ledgerPage('/customers', 'customers');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Customers" role={page.access.role} />;
   const [customers, terms, rates] = await Promise.all([listCustomers(page.ctx), listPaymentTerms(page.ctx), listTaxRates(page.ctx)]);
   const canWrite = page.can('invoice:write');

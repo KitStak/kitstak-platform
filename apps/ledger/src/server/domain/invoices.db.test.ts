@@ -33,7 +33,7 @@ import { routeMissing } from '@/features/routes/route-missing';
 import { renderInvoicePdf } from '@/server/pdf/invoice';
 import { isDomainError } from '@/server/errors';
 import { addDays, todayInZone } from '@/lib/dates';
-import type { LedgerRole } from '@/lib/permissions';
+import { rightsFor, type LedgerRole } from '@/lib/permissions';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
@@ -362,9 +362,9 @@ describe.skipIf(!ready)('invoices and posting on the database', () => {
     expect(detail.drafts.every((draft) => draft.status === 'draft' && draft.totalCents === '50000')).toBe(true);
     expect(detail.nextRunDate > today).toBe(true);
     // The layout's route guard lets the new page through and knows this template.
-    expect(await routeMissing(owner, '/invoices/recurring/new')).toBe(false);
-    expect(await routeMissing(owner, `/invoices/recurring/${templateId}`)).toBe(false);
-    expect(await routeMissing(owner, '/invoices/recurring/nope')).toBe(true);
+    expect(await routeMissing(owner, '/invoices/recurring/new', rightsFor('owner'))).toBe(false);
+    expect(await routeMissing(owner, `/invoices/recurring/${templateId}`, rightsFor('owner'))).toBe(false);
+    expect(await routeMissing(owner, '/invoices/recurring/nope', rightsFor('owner'))).toBe(true);
     const refs = await org.query<{ source: string; source_ref: string }>(`select source, source_ref from ledger.invoices where recurring_invoice_id = $1`, [templateId]);
     expect(refs.every((row) => row.source === 'recurring' && row.source_ref.startsWith(`rec:${templateId}:`))).toBe(true);
   });

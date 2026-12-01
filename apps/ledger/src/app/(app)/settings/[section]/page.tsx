@@ -82,6 +82,7 @@ export default async function RoutePage({
   const meta = SETTINGS_SECTIONS.find((entry) => entry.slug === section);
   if (!meta) notFound();
   const page = await ledgerPage(`/settings/${section}`, 'settings');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title={meta.title} role={page.access.role} />;
   return (
     <Page

@@ -15,7 +15,7 @@ import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 import { orgLedgerAccess } from '@/server/entitlements';
 import { todayInZone } from '@/lib/dates';
-import { deliverInvoiceEmail, queuedInvoiceEmails } from './invoice-email';
+import { deliverQueuedInvoiceEmails } from './invoice-email';
 import { makeDueRecurringDrafts } from './recurring';
 import type { DomainContext } from './_shared';
 
@@ -59,10 +59,9 @@ export async function runTick(): Promise<TickResult> {
         recurringDrafts += run.made;
         recurringClosedMonth += run.closedMonth;
         failures += run.failed;
-        for (const emailId of await queuedInvoiceEmails(ctx)) {
-          emailsTried += 1;
-          await deliverInvoiceEmail(ctx, emailId);
-        }
+        const mail = await deliverQueuedInvoiceEmails(ctx);
+        emailsTried += mail.tried;
+        failures += mail.failures;
       } catch (error) {
         // One workspace's problem never stops the others; it is logged with its org id.
         failures += 1;

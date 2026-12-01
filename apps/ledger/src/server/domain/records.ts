@@ -7,6 +7,8 @@ import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
+import type { LedgerRight } from '@/lib/permissions';
+import { ledgerAccessFor } from './access';
 import { isUuid, type DomainContext } from './_shared';
 
 export const RECORD_KINDS = ['invoice', 'recurring', 'customer', 'payment', 'bill', 'vendor', 'expense', 'bank_account', 'journal', 'import'] as const;
@@ -46,11 +48,35 @@ function lookup(kind: RecordKind, orgId: string, ref: string): SQL {
   }
 }
 
+/** Any one of these rights reads the kind (SPEC 3.3). Without it a record looks like it is not there. */
+const READ_RIGHTS: Readonly<Record<RecordKind, readonly LedgerRight[]>> = {
+  invoice: ['money:read'],
+  recurring: ['money:read'],
+  customer: ['money:read'],
+  payment: ['money:read'],
+  journal: ['money:read'],
+  bank_account: ['money:read'],
+  bill: ['ap:read', 'ap:queue'],
+  vendor: ['ap:read'],
+  expense: ['ap:read', 'expense:submit', 'expense:approve'],
+  import: ['import:run', 'export:run'],
+};
+
+/** Approvers see the bills and expenses sent to them, submitters their own expenses (3.2, 3.3). */
+async function inOwnQueue(ctx: DomainContext, kind: 'bill' | 'expense', id: string): Promise<boolean> {
+  const mine = kind === 'bill' ? sql`approver_id = ${ctx.userId}::uuid` : sql`(submitted_by = ${ctx.userId}::uuid or approver_id = ${ctx.userId}::uuid)`;
+  const result = await db.execute(sql`select 1 from ledger.${sql.identifier(kind === 'bill' ? 'bills' : 'expenses')} where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid and ${mine}`);
+  return result.rows.length > 0;
+}
+
 export const findRecord = scoped(async function findRecord(ctx: DomainContext, kind: RecordKind, ref: string): Promise<RecordSummary | null> {
   const trimmed = ref.trim();
   if (trimmed.length === 0 || trimmed.length > 80) return null;
+  const { rights } = await ledgerAccessFor(ctx);
+  if (!READ_RIGHTS[kind].some((right) => rights.includes(right))) return null;
   const result = await db.execute<{ id: string; label: string; status: string | null }>(lookup(kind, ctx.orgId, trimmed));
   const row = result.rows[0];
+  if (row?.id && (kind === 'bill' || kind === 'expense') && !rights.includes('ap:read') && !(await inOwnQueue(ctx, kind, row.id))) return null;
   return row?.id ? { id: row.id, label: row.label, status: row.status } : null;
 });
 

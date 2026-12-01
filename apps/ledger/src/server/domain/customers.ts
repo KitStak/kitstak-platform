@@ -13,7 +13,7 @@ import { scoped } from '@/server/db/scope';
 import { DomainError, conflict, notFound } from '@/server/errors';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
+import { assertSingleLines, actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
 
 export interface PostalAddress {
   readonly line1?: string;
@@ -137,6 +137,7 @@ export const getCustomer = scoped(async function getCustomer(ctx: DomainContext,
 });
 
 function normalize(input: CustomerInput): CustomerInput {
+  assertSingleLines({ code: input.code, name: input.name, phone: input.phone, billingContactName: input.billingContactName, exemptionNote: input.exemptionNote, ...Object.fromEntries(Object.entries(input.billingAddress ?? {}).map(([part, value]) => [`billingAddress.${part}`, value])) });
   const code = input.code.trim();
   const name = input.name.trim();
   if (code === '') throw new DomainError('VALIDATION', 'Give the customer a code.', { code: 'Needed.' });

@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: 'Settings' };
 
 export default async function RoutePage() {
   const page = await ledgerPage('/settings', 'settings');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Settings" role={page.access.role} />;
   return (
     <Page title="Settings" subtitle={page.can('settings:manage') ? 'How Ledger works for your workspace.' : 'How Ledger is set up. Only an owner or admin can change it.'}>

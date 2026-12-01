@@ -21,6 +21,8 @@ export function isSetupStream(value: unknown): value is SetupStream {
 
 
 
+const MULTI_LINE = new Set(['notes', 'description', 'billing_emails']);
+
 export interface StreamColumn extends MappableColumn {
   readonly key: string;
   readonly label: string;
@@ -263,6 +265,11 @@ export function readRow(stream: SetupStream, cells: Readonly<Record<string, stri
     if (text === '') {
       if (column.required) issues.push({ column: column.key, message: `${column.label} is needed.` });
       else if (!(column.key in record)) record[column.key] = CREATE_DEFAULTS[stream][column.key] ?? '';
+      continue;
+    }
+    // One line on screen and on the PDF. Notes, descriptions and email lists may span lines.
+    if (!MULTI_LINE.has(column.key) && /[\r\n]/.test(text)) {
+      issues.push({ column: column.key, message: `${column.label} goes on one line. Remove the line break.` });
       continue;
     }
     switch (`${stream}.${column.key}`) {

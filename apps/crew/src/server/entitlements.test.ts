@@ -29,8 +29,10 @@ describe('orgCrewAccess', () => {
 
   it('in production lets in listed orgs only, ignoring case and spaces', async () => {
     expect(await orgCrewAccess(org, prod())).toBe('locked');
-    expect(await orgCrewAccess(org, prod({ KITSTAK_PREVIEW_ORGS: 'acme, KitStak ,' }))).toBe('full');
-    expect(await orgCrewAccess({ ...org, slug: 'acme-2' }, prod({ KITSTAK_PREVIEW_ORGS: 'acme' }))).toBe('locked');
+    expect(await orgCrewAccess(org, prod({ KITSTAK_PREVIEW_ORGS: ` 22222222-2222-4222-8222-222222222222, ${org.id.toUpperCase()} ,` }))).toBe('full');
+    expect(await orgCrewAccess(org, prod({ KITSTAK_PREVIEW_ORGS: '22222222-2222-4222-8222-222222222222' }))).toBe('locked');
+    // The slug never counts: an owner can change it.
+    expect(await orgCrewAccess(org, prod({ KITSTAK_PREVIEW_ORGS: org.slug }))).toBe('locked');
     expect(await orgCrewAccess(org, prod({ ENTITLEMENTS_DEV_ALLOW_ALL: 'true' }))).toBe('full');
   });
 });

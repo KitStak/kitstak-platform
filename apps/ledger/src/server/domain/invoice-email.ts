@@ -60,6 +60,7 @@ export const queueInvoiceEmail = scoped(async function queueInvoiceEmail(tx: Tra
 }, 1);
 
 const MAX_ATTEMPTS = 8;
+const RETRY_BATCH = 20;
 const ALREADY_TAKEN = /^Resend answered 409[.]/;
 
 export interface DeliveryResult {
@@ -67,6 +68,8 @@ export interface DeliveryResult {
   readonly status: 'sent' | 'queued' | 'failed';
   readonly provider: 'resend' | 'outbox';
   readonly attachments: readonly EmailAttachmentMeta[];
+  /** The key, the sender or the rate is the problem, so every other email would be refused too. */
+  readonly setupProblem?: boolean;
 }
 
 type EmailRow = { id: string; entity_id: string; dedupe_key: string; status: string; to: string[]; attempts: number };
@@ -86,6 +89,12 @@ export const deliverInvoiceEmail = scoped(async function deliverInvoiceEmail(ctx
   // Production with no mail key or sender yet: the row waits, untouched, for the setup to be done.
   if (provider === 'none' || (provider === 'resend' && !resendReady())) return null;
   const doc = await readInvoiceDocument(ctx, email.entity_id);
+  if (doc.status === 'void') {
+    await db.execute(
+      sql`update ledger.emails set status = 'failed', error = 'Not sent: it was voided first.', updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid`,
+    );
+    return { emailId, status: 'failed', provider, attachments: [] };
+  }
   const bytes = await renderInvoicePdf(doc);
   const attachments: EmailAttachmentMeta[] = [{ filename: documentFileName(doc), contentType: 'application/pdf', sizeBytes: bytes.byteLength }];
 
@@ -102,6 +111,8 @@ export const deliverInvoiceEmail = scoped(async function deliverInvoiceEmail(ctx
   const rendered = renderInvoiceEmail(factsOf(doc), `${appOrigin()}${publicInvoicePath(linkToken)}`);
   let error: string | null = null;
   let fatal = false;
+  let setupProblem = false;
+  let counts = false;
   let providerId: string | null = null;
   for (const to of email.to) {
     const sent = await sendWithResend({
@@ -118,23 +129,53 @@ export const deliverInvoiceEmail = scoped(async function deliverInvoiceEmail(ctx
     else if (!ALREADY_TAKEN.test(sent.error)) {
       error = sent.error;
       fatal = fatal || sent.kind === 'fatal';
+      counts = counts || sent.kind !== 'config';
+      if (sent.kind === 'config') {
+        setupProblem = true;
+        break;
+      }
     }
   }
-  const status = error ? (fatal || email.attempts + 1 >= MAX_ATTEMPTS ? 'failed' : 'queued') : 'sent';
+  const status = error ? (fatal || (counts && email.attempts + 1 >= MAX_ATTEMPTS) ? 'failed' : 'queued') : 'sent';
   await db.execute(
     sql`update ledger.emails set provider = 'resend', status = ${status}, error = ${error}, provider_id = ${providerId}, attachments = ${JSON.stringify(attachments)}::jsonb,
-               attempts = attempts + 1, sent_at = case when ${status}::text = 'sent' then now() else sent_at end, updated_at = now()
+               attempts = attempts + ${counts || !error ? 1 : 0}, sent_at = case when ${status}::text = 'sent' then now() else sent_at end, updated_at = now()
          where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid`,
   );
   if (error) console.error(`[ledger] invoice email ${emailId} not sent: ${error}`);
-  return { emailId, status, provider, attachments };
+  return { emailId, status, provider, attachments, setupProblem };
 });
 
 /** For the cron tick: invoice emails still queued for Resend in one workspace (oldest first). */
-export const queuedInvoiceEmails = scoped(async function queuedInvoiceEmails(ctx: DomainContext, limit = 20): Promise<string[]> {
+export const queuedInvoiceEmails = scoped(async function queuedInvoiceEmails(ctx: DomainContext, limit = RETRY_BATCH): Promise<string[]> {
   const result = await db.execute<{ id: string }>(
     sql`select id from ledger.emails where org_id = ${ctx.orgId}::uuid and kind = 'invoice' and status = 'queued' and coalesce(provider, '') <> 'outbox'
            and created_at < now() - interval '1 minute' order by created_at limit ${limit}`,
   );
   return result.rows.map((row) => row.id);
+});
+
+/**
+ * The retry step of the tick for one workspace. One email that cannot be made (a document that is
+ * gone, text the PDF refuses) uses one of its own tries and never stops the ones after it.
+ */
+export const deliverQueuedInvoiceEmails = scoped(async function deliverQueuedInvoiceEmails(ctx: DomainContext): Promise<{ readonly tried: number; readonly failures: number }> {
+  let tried = 0;
+  let failures = 0;
+  for (const emailId of await queuedInvoiceEmails(ctx)) {
+    tried += 1;
+    try {
+      const result = await deliverInvoiceEmail(ctx, emailId);
+      if (result?.setupProblem) break;
+    } catch (error) {
+      failures += 1;
+      const message = (error instanceof Error ? error.message : String(error)).slice(0, 400);
+      console.error('[ledger] invoice email could not be made', { orgId: ctx.orgId, emailId, error: message });
+      await db.execute(
+        sql`update ledger.emails set attempts = attempts + 1, error = ${message}, status = case when attempts + 1 >= ${MAX_ATTEMPTS}::int then 'failed' else 'queued' end, updated_at = now()
+             where org_id = ${ctx.orgId}::uuid and id = ${emailId}::uuid and status = 'queued'`,
+      );
+    }
+  }
+  return { tried, failures };
 });

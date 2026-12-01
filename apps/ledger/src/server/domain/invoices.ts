@@ -36,11 +36,11 @@ export const orgToday = scoped(async function orgToday(ctx: DomainContext): Prom
 });
 
 /** Makes a draft invoice or credit note. */
-export const createInvoiceDraft = scoped(async function createInvoiceDraft(ctx: DomainContext, kind: InvoiceKind, input: InvoiceInput, creditForInvoiceId: string | null = null): Promise<string> {
+export const createInvoiceDraft = scoped(async function createInvoiceDraft(ctx: DomainContext, kind: InvoiceKind, input: InvoiceInput, creditForInvoiceId: string | null = null, keepRateIds: readonly string[] = []): Promise<string> {
   await requireRight(ctx, 'invoice:write');
   try {
     return await db.transaction(async (tx) => {
-      const doc = await prepareDocument(tx, ctx, input);
+      const doc = await prepareDocument(tx, ctx, input, keepRateIds);
       if (creditForInvoiceId) {
         const original = await lockInvoice(tx, ctx, creditForInvoiceId);
         if (original.kind !== 'invoice' || original.customerId !== doc.customerId) throw invalid('A credit note credits an invoice of the same customer.');
@@ -90,15 +90,15 @@ export const deleteInvoiceDraft = scoped(async function deleteInvoiceDraft(ctx: 
  */
 export const creditInvoiceLine = scoped(async function creditInvoiceLine(ctx: DomainContext, invoiceId: string, lineId: string): Promise<string> {
   await requireRight(ctx, 'invoice:write');
-  const found = await db.execute<{ customer_id: string; status: string; kind: string; number: string | null; item_id: string | null; description: string; quantity: string; unit_price: string; account_id: string; tax_rate_id: string | null }>(
-    sql`select i.customer_id, i.status, i.kind, i.number, l.item_id, l.description, l.quantity::text, l.unit_price::text, l.account_id, l.tax_rate_id
+  const found = await db.execute<{ customer_id: string; status: string; kind: string; number: string | null; item_id: string | null; description: string; quantity: string; unit_price: string; account_id: string; tax_rate_id: string | null; amount: string }>(
+    sql`select i.customer_id, i.status, i.kind, i.number, l.item_id, l.description, l.quantity::text, l.unit_price::text, l.account_id, l.tax_rate_id, l.amount_cents::text as amount
           from ledger.invoice_lines l join ledger.invoices i on i.org_id = l.org_id and i.id = l.invoice_id
          where l.org_id = ${ctx.orgId}::uuid and l.invoice_id = ${invoiceId}::uuid and l.id = ${lineId}::uuid and i.deleted_at is null`,
   );
   const line = found.rows[0];
   if (!line) throw invalid('That line is not on this invoice.');
   if (line.kind !== 'invoice' || !['sent', 'partially_paid', 'paid'].includes(line.status)) throw conflict('Only a sent invoice can be credited.');
-  const quantity = line.quantity.startsWith('-') ? line.quantity.slice(1) : line.quantity;
+  if (BigInt(line.amount) <= BigInt(0)) throw conflict('This line takes money off the invoice, so there is nothing to credit. To charge it again, make a new invoice.');
   return createInvoiceDraft(
     ctx,
     'credit_note',
@@ -110,8 +110,10 @@ export const creditInvoiceLine = scoped(async function creditInvoiceLine(ctx: Do
       poNumber: null,
       memo: `Credit for ${line.number ?? 'an invoice'}: ${line.description}`,
       internalNote: null,
-      lines: [{ itemId: line.item_id, description: line.description, quantity, unitPrice: line.unit_price, accountId: line.account_id, taxRateId: line.tax_rate_id, serviceDate: null }],
+      lines: [{ itemId: line.item_id, description: line.description, quantity: line.quantity, unitPrice: line.unit_price, accountId: line.account_id, taxRateId: line.tax_rate_id, serviceDate: null }],
     },
     invoiceId,
+    // The line's own rate, even when it was archived since the invoice was sent.
+    line.tax_rate_id ? [line.tax_rate_id] : [],
   );
 });

@@ -23,6 +23,7 @@ const STEPS: readonly { readonly key: string; readonly title: string; readonly h
 /** First run (SPEC 6 `/welcome`, SPEC 10): the claim step, "Who handles money here?", then the setup steps. */
 export default async function WelcomePage() {
   const page = await ledgerPage('/welcome');
+  if (page.locked) return null;
   // The setup steps are money steps: approvers and submitters go to their own start page.
   if (!page.can('money:read')) redirect(landingPath(page.access.role));
   const [claimable, people] = await Promise.all([canClaimLedger(page.ctx), page.can('roles:manage') ? listPeople(page.ctx) : Promise.resolve([])]);

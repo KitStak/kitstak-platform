@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: 'Match to the bank' };
 export default async function RoutePage({ params }: { readonly params: Promise<{ readonly accountId: string }> }) {
   const { accountId } = await params;
   const page = await ledgerPage(`/bank/${accountId}/reconcile`, 'bank');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Match to the bank" role={page.access.role} />;
   const account = await findRecord(page.ctx, 'bank_account', accountId);
   if (!account) notFound();

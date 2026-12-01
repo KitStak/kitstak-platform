@@ -11,7 +11,7 @@ import { scoped } from '@/server/db/scope';
 import { DomainError, conflict, notFound } from '@/server/errors';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { isUuid, textOrNull, type DomainContext } from './_shared';
+import { assertSingleLines, isUuid, textOrNull, type DomainContext } from './_shared';
 
 export interface TaxRateInput {
   readonly name: string;
@@ -83,6 +83,7 @@ async function resolveAccount(tx: Transaction, orgId: string, accountId: string 
 }
 
 function normalize(input: TaxRateInput): TaxRateInput {
+  assertSingleLines({ name: input.name, agency: input.agency });
   const name = input.name.trim();
   if (name === '') throw new DomainError('VALIDATION', 'Give the rate a name.', { name: 'Needed.' });
   if (!Number.isInteger(input.rateMillionths) || input.rateMillionths < 0 || input.rateMillionths > 250_000) {

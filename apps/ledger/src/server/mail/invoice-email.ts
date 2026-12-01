@@ -48,7 +48,7 @@ function content(facts: InvoiceEmailFacts, link: string): EmailContent {
       },
       { kind: 'facts', rows },
       ...(invoice && facts.remitText ? [{ kind: 'text' as const, text: `How to pay: ${facts.remitText}` }] : []),
-      { kind: 'note', text: 'Questions about this? Reply to this email.' },
+      { kind: 'note', text: `Questions about this? Contact ${facts.shopName}.` },
     ],
     button: { label: invoice ? 'View the invoice' : 'View the credit note', url: link },
     footer: `${facts.shopName} sent this with KitStak Ledger.`,

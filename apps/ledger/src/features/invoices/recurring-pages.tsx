@@ -21,6 +21,7 @@ import type { InvoiceStatus } from '@/lib/ledger-enums';
 /** `/invoices/recurring` (SPEC 6): templates with their next run date. */
 export async function RecurringListPage() {
   const page = await ledgerPage('/invoices/recurring', 'invoices');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Recurring invoices" role={page.access.role} />;
   const rows = await listRecurring(page.ctx);
   const canWrite = page.can('invoice:write');
@@ -84,6 +85,7 @@ export async function RecurringListPage() {
 /** `/invoices/recurring/[id]` and `/invoices/recurring/new`: the template editor and the drafts it made. */
 export async function RecurringPage({ id }: { readonly id: string }) {
   const page = await ledgerPage(`/invoices/recurring/${id}`, 'invoices');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Recurring invoice" role={page.access.role} />;
   const isNew = id === 'new';
   if (isNew && !page.can('invoice:write')) return <PageBlocked title="Recurring invoice" role={page.access.role} />;

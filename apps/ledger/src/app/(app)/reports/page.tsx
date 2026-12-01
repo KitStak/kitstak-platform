@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: 'Reports' };
 
 export default async function RoutePage() {
   const page = await ledgerPage('/reports', 'reports');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Reports" role={page.access.role} />;
   return (
     <Page title="Reports" subtitle="Each report keeps its filters in the address, prints and exports to CSV.">

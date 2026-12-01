@@ -71,6 +71,7 @@ function Timeline({ detail }: { readonly detail: InvoiceDetail }) {
 /** `/invoices/[ref]` (SPEC 6): one invoice or credit note by number or id. Drafts edit in place. */
 export async function InvoicePage({ refValue, edit }: { readonly refValue: string; readonly edit: boolean }) {
   const page = await ledgerPage(`/invoices/${refValue}`, 'invoices');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Invoice" role={page.access.role} />;
   const detail = await getInvoiceDetail(page.ctx, refValue);
   if (!detail) notFound();

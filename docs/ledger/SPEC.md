@@ -122,14 +122,15 @@ no safe integer edge. Prices and quantities leave as decimal strings. Display us
 ### 3.1 The preview gate (until launch)
 
 One function decides whether an org may open Ledger at all: `orgLedgerAccess(org)` in `src/server/entitlements.ts`, which calls the shared
-`previewAccess('ledger', org.slug, env)` from `@kitstak/entitlements` (`packages/entitlements/src/preview.ts`, added on this branch with the Crew work, so Crew
+`previewAccess('ledger', org.id, env)` from `@kitstak/entitlements` (`packages/entitlements/src/preview.ts`, added on this branch with the Crew work, so Crew
 and Ledger use one rule). It answers `full` or `locked`, never view only:
 
 ```
 ENTITLEMENTS_DEV_ALLOW_ALL is true                         full
 NODE_ENV is not production and the switch is not false     full   (local dev, tests)
-otherwise                                                  full when lower(org.slug) is in KITSTAK_PREVIEW_ORGS (comma list, trimmed,
-                                                           lowercased, blanks dropped), else locked
+otherwise                                                  full when org.id is in KITSTAK_PREVIEW_ORGS (comma list of uuids,
+                                                           anything else dropped), else locked. Ids, not slugs: an
+                                                           owner can change a slug (review, 2026-12-01)
 ```
 
 Every `(app)` layout, route handler, server action and cron fan out calls it, the same places Pulse calls `assertPlanAllows`.
@@ -139,8 +140,8 @@ Every `(app)` layout, route handler, server action and cron fan out calls it, th
 - Siblings call the same `previewAccess('ledger', ...)`, so the app switcher row, the Portal tile, the CRM balance tab, the WMS Send to Ledger button and the
   Pulse "Create invoice" button all hide for an org that is not let in. Each sibling that shows Ledger UI reads `KITSTAK_PREVIEW_ORGS` too (`.env.example` and
   `deploy/push-env.mjs` gain it).
-- One list opens both preview apps today: a slug in `KITSTAK_PREVIEW_ORGS` lets that org into Crew and Ledger.
-- Seed and tests: seed orgs are let in by the dev rule. E2E runs with `ENTITLEMENTS_DEV_ALLOW_ALL=0` and `KITSTAK_PREVIEW_ORGS=kitstak,ledger-only`, so the
+- One list opens both preview apps today: an org id in `KITSTAK_PREVIEW_ORGS` lets that org into Crew and Ledger.
+- Seed and tests: seed orgs are let in by the dev rule. E2E runs with `ENTITLEMENTS_DEV_ALLOW_ALL=0` and `KITSTAK_PREVIEW_ORGS` holding the ids of `kitstak` and `ledger-only`, so the
   locked screen is proven for `northwind-robotics`.
 
 **Replaced at launch (Phase 12).** `orgLedgerAccess` stops calling `previewAccess` and becomes a copy of Pulse's `orgPulseAccess`

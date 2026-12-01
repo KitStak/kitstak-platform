@@ -32,6 +32,6 @@ export default async function AppLayout({ children }: { readonly children: React
   }
   // Unknown records, reports, sections and months answer a real 404. The (app) loading boundary
   // starts streaming (status 200) before the page runs, so check here, before any Suspense.
-  if (await routeMissing(shell.ctx, path)) notFound();
+  if (await routeMissing(shell.ctx, path, shell.access.rights)) notFound();
   return <AppShell context={shell.shellContext}>{children}</AppShell>;
 }

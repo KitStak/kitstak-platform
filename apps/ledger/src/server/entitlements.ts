@@ -1,7 +1,7 @@
 /**
  * Ledger's access gate (docs/ledger/SPEC.md 3.1). Before launch Ledger is not a billed module: one
  * function, `orgLedgerAccess`, decides whether an org may open Ledger at all, by the shared preview
- * rule `previewAccess('ledger', org.slug, env)` in `@kitstak/entitlements`. It answers `full` or
+ * rule `previewAccess('ledger', org.id, env)` in `@kitstak/entitlements`. It answers `full` or
  * `locked`, never view only. Every (app) layout, route handler, server action and cron fan out
  * calls it.
  *
@@ -26,15 +26,15 @@ export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): bool
 export type LedgerGate = Extract<ModuleAccess, 'full' | 'locked'>;
 
 /** `full` or `locked` for the org (SPEC 3.1). Pure over the env, so it is cheap to call everywhere. */
-export function orgLedgerAccess(org: { readonly slug: string | null | undefined }, env: NodeJS.ProcessEnv = process.env): LedgerGate {
-  return previewAccess('ledger', org.slug, env) === 'full' ? 'full' : 'locked';
+export function orgLedgerAccess(org: { readonly id: string | null | undefined }, env: NodeJS.ProcessEnv = process.env): LedgerGate {
+  return previewAccess('ledger', org.id, env) === 'full' ? 'full' : 'locked';
 }
 
 /** The sentence a locked org sees, on screen and in the API's 402 answer. */
 export const LOCKED_SENTENCE = LEDGER_PREVIEW_LOCKED;
 
 /** Route handlers and server actions: refuse a locked org with 402 NOT_ENTITLED. */
-export function assertLedgerOpen(org: { readonly slug: string | null | undefined }): void {
+export function assertLedgerOpen(org: { readonly id: string | null | undefined }): void {
   if (orgLedgerAccess(org) !== 'full') throw new DomainError('NOT_ENTITLED', LOCKED_SENTENCE);
 }
 

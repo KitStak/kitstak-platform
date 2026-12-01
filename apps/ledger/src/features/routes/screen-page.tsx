@@ -35,6 +35,7 @@ function Tabs({ path, tabs, current }: { readonly path: string; readonly tabs: r
 export async function ScreenPage({ id, path, tab }: { readonly id: ScreenId; readonly path: string; readonly tab?: string }) {
   const screen: Screen = SCREENS[id];
   const page = await ledgerPage(path, screen.nav);
+  if (page.locked) return null;
   const needs = screen.needs ?? [];
   if (page.blocked || (needs.length > 0 && !needs.some((right) => page.can(right)))) {
     return <PageBlocked title={screen.title} role={page.access.role} />;

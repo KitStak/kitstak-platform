@@ -45,7 +45,7 @@ const envSchema = z.object({
     )
     .optional(),
   TRUST_PROXY: z.string().optional(),
-  /** Org slugs let in to the preview before launch (SPEC 3.4). Read by `@kitstak/entitlements` previewAccess. */
+  /** Org ids (uuids, comma separated) let in to the preview before launch (SPEC 3.4). Read by `@kitstak/entitlements` previewAccess. */
   KITSTAK_PREVIEW_ORGS: z.string().optional(),
   /** Bearer token for scheduled routes (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`). */
   CRON_SECRET: z.string().min(16).optional(),

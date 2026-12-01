@@ -34,6 +34,7 @@ function hrefFor(tab: InvoiceTab, q: string): string {
 /** `/invoices` (SPEC 6): Open, Drafts, Paid, Credit notes, All, with search in the address. */
 export async function InvoicesPage({ tab: rawTab, q: rawQ, customer }: { readonly tab?: string; readonly q?: string; readonly customer?: string }) {
   const page = await ledgerPage('/invoices', 'invoices');
+  if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Invoices" role={page.access.role} />;
   const tab: InvoiceTab = (INVOICE_TABS as readonly string[]).includes(rawTab ?? '') ? (rawTab as InvoiceTab) : 'open';
   const q = rawQ?.trim().slice(0, 80) ?? '';
