@@ -89,6 +89,8 @@ export const createBoardSchema = z.object({
   templateId: z.string().max(64).optional(),
   /** When false, template boards are created without demo rows. */
   withSampleData: z.boolean().default(false),
+  /** No rows at all. A blank board otherwise starts with three example rows. */
+  empty: z.boolean().optional(),
 });
 export type CreateBoardInput = z.infer<typeof createBoardSchema>;
 

@@ -16,6 +16,35 @@ export interface Config {
   readonly includePrivate: boolean;
   /** Escape hatch for local testing only: run even if the role can write. */
   readonly allowWriteRole: boolean;
+  /** Platform API token (Portal, Settings, API tokens). Unset: no write tools. */
+  readonly apiToken: string | null;
+  /** Where the CRM runs. The token is sent here and nowhere else. */
+  readonly crmUrl: string;
+}
+
+const DEFAULT_CRM_URL = 'https://crm.kitstak.app';
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** An app address as a bare origin. https only, except for this computer. */
+export function appOrigin(name: string, value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${name} must be a full address, like ${DEFAULT_CRM_URL}.`);
+  }
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname))) {
+    throw new Error(`${name} must start with https://.`);
+  }
+  return url.origin;
+}
+
+function apiTokenOf(value: string | undefined): string | null {
+  const token = value?.trim();
+  if (!token) return null;
+  // Never quote the value: startup errors end up in logs.
+  if (!/^ks_pat_[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('KITSTAK_MCP_API_TOKEN is not a KitStak API token (ks_pat_...).');
+  return token;
 }
 
 export const MAX_LIMIT = 200;
@@ -42,5 +71,7 @@ export function loadConfig(env: Env = process.env): Config {
     defaultLimit,
     includePrivate: env.KITSTAK_MCP_INCLUDE_PRIVATE === '1',
     allowWriteRole: env.KITSTAK_MCP_ALLOW_WRITE_ROLE === '1',
+    apiToken: apiTokenOf(env.KITSTAK_MCP_API_TOKEN),
+    crmUrl: appOrigin('KITSTAK_CRM_URL', env.KITSTAK_CRM_URL?.trim() || DEFAULT_CRM_URL),
   };
 }

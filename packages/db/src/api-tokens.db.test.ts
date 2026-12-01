@@ -13,6 +13,7 @@ import {
   createApiToken,
   listApiTokens,
   recordApiTokenEvent,
+  resolveApiToken,
   revokeApiToken,
 } from './api-tokens';
 import { createTestOrg, databaseReady, type TestOrg } from './programs/test-support';
@@ -53,6 +54,22 @@ describe.skipIf(!ready)('core.api_tokens (database)', () => {
     const made = await createApiToken(org.db, { orgId: org.orgId, userId: org.userId, name: 'Read CRM', scopes: ['crm:read'], days: 7 });
     await expect(authenticateApiToken(org.db, bearer(made.token), { app: 'crm', level: 'write' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(authenticateApiToken(org.db, bearer(made.token), { app: 'pulse', level: 'read' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('resolves a live token without asking for an app, with its name and expiry', async () => {
+    const made = await createApiToken(org.db, { orgId: org.orgId, userId: org.userId, name: 'Resolve me', scopes: ['pulse:read'], days: 7 });
+    const found = await resolveApiToken(org.db, bearer(made.token));
+    expect(found).toEqual({
+      tokenId: made.record.id,
+      orgId: org.orgId,
+      userId: org.userId,
+      name: 'Resolve me',
+      scopes: ['pulse:read'],
+      expiresAt: made.record.expiresAt,
+    });
+    await revokeApiToken(org.db, { orgId: org.orgId, tokenId: made.record.id, actorId: org.userId, actorIsManager: false });
+    await expect(resolveApiToken(org.db, bearer(made.token))).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    await expect(resolveApiToken(org.db, 'Bearer ks_live_abc')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 
   it('refuses unknown, revoked and expired tokens', async () => {

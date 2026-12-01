@@ -14,13 +14,44 @@ import { apiTokens, user } from '@/server/db/schema';
 import { UnauthenticatedError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { hashToken } from './admin-security';
-import { parseBearerToken, shouldTouchLastUsed, TOKEN_LAST_USED_THROTTLE_MS } from './admin-token-scopes';
+import type { Permission } from '@/server/rbac';
+import { parseBearerToken, permissionsForScopes, shouldTouchLastUsed, TOKEN_LAST_USED_THROTTLE_MS } from './admin-token-scopes';
 
 export interface TokenPrincipal {
+  /** `crm`: CRM's own `ks_live_` token. `platform`: `ks_pat_` (`platform-token.ts`). */
+  readonly kind: 'crm' | 'platform';
   readonly session: Session;
   readonly tokenId: string;
   readonly orgId: string;
   readonly scopes: readonly string[];
+  /** What the scopes cover. The effective grant is this and the owner's role, together. */
+  readonly permissions: ReadonlySet<Permission>;
+  /** Platform tokens only. */
+  readonly name?: string;
+  readonly expiresAt?: string;
+}
+
+/** A session shaped principal for a token request. */
+export function tokenSession(
+  owner: typeof user.$inferSelect,
+  token: { readonly tokenId: string; readonly orgId: string; readonly expiresAt: Date; readonly createdAt?: Date; readonly headers: Headers },
+): Session {
+  const now = new Date();
+  return {
+    user: owner,
+    session: {
+      id: `api_token:${token.tokenId}`,
+      token: '',
+      userId: owner.id,
+      createdAt: token.createdAt ?? now,
+      updatedAt: now,
+      expiresAt: token.expiresAt,
+      ipAddress: null,
+      userAgent: token.headers.get('user-agent'),
+      activeOrganizationId: token.orgId,
+      activeTeamId: null,
+    },
+  } as unknown as Session;
 }
 
 /** True when the request carries an `Authorization: Bearer` header (valid or not). */
@@ -72,21 +103,20 @@ export async function authenticateApiToken(headers: Headers): Promise<TokenPrinc
     }
   }
 
-  const session = {
-    user: row.owner,
-    session: {
-      id: `api_token:${row.token.id}`,
-      token: '',
-      userId: row.owner.id,
-      createdAt: row.token.createdAt,
-      updatedAt: now,
-      expiresAt: row.token.expiresAt ?? new Date(now.getTime() + 3_600_000),
-      ipAddress: null,
-      userAgent: headers.get('user-agent'),
-      activeOrganizationId: row.token.orgId,
-      activeTeamId: null,
-    },
-  } as unknown as Session;
+  const session = tokenSession(row.owner, {
+    tokenId: row.token.id,
+    orgId: row.token.orgId,
+    createdAt: row.token.createdAt,
+    expiresAt: row.token.expiresAt ?? new Date(now.getTime() + 3_600_000),
+    headers,
+  });
 
-  return { session, tokenId: row.token.id, orgId: row.token.orgId, scopes: row.token.scopes };
+  return {
+    kind: 'crm',
+    session,
+    tokenId: row.token.id,
+    orgId: row.token.orgId,
+    scopes: row.token.scopes,
+    permissions: permissionsForScopes(row.token.scopes),
+  };
 }

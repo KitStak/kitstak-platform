@@ -14,6 +14,10 @@ export const RATE_LIMIT_POLICIES = {
   heavy: { capacity: 10, refillPerSecond: 10 / 60 },
   /** Auth-sensitive endpoints (password, tokens, invites). */
   auth: { capacity: 10, refillPerSecond: 10 / 60 },
+  /** Platform API token lookups, per IP, before the database is asked. 1,200 burst, 20/s. */
+  apiTokenAuth: { capacity: 1_200, refillPerSecond: 20 },
+  /** Records written with one platform API token: 600 a minute (AGENT_WRITE_API.md W9). */
+  apiTokenWrite: { capacity: 600, refillPerSecond: 10 },
   /** Search / typeahead. */
   search: { capacity: 120, refillPerSecond: 5 },
 } as const satisfies Record<string, RateLimitPolicy>;

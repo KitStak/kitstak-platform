@@ -13,6 +13,9 @@
  * rate limit → Zod (params, query, body) → handler → envelope `{ ok, data, meta? }`.
  * Thrown `AppError`s map to `{ ok: false, error }`; anything else becomes a sanitized 500.
  *
+ * Platform API tokens (`ks_pat_`) work only on routes that set `platformToken`; see
+ * `services/platform-token-model.ts`. Their writes are logged, limited per token, and may be dry runs.
+ *
  * Org scoping: the org is taken from route param `orgId`/`orgSlug` if present, else from the
  * `x-org-id` header. It is required whenever `permission` is set or `org: 'required'`.
  */
@@ -34,6 +37,7 @@ import { trustedOrigins } from '@/server/env';
 import { ORG_HEADER, REQUEST_ID_HEADER, type ApiMeta } from '@/server/http/envelope';
 import {
   AppError,
+  BadRequestError,
   ForbiddenError,
   NotFoundError,
   OrgRequiredError,
@@ -53,7 +57,15 @@ import { enforceRateLimit, rateLimitHeaders, type RateLimitPolicyName } from '@/
 import { hasPermission, type Permission } from '@/server/rbac';
 import { enforceNetworkPolicy } from '@/server/services/admin-org';
 import { authenticateApiToken, type TokenPrincipal } from '@/server/services/admin-token-auth';
-import { effectiveTokenPermissions, scopesAllow } from '@/server/services/admin-token-scopes';
+import {
+  assertPlatformScope,
+  authenticatePlatformToken,
+  chargePlatformWrite,
+  logPlatformWrite,
+  runPlatformWrite,
+  type PlatformTokenRoute,
+} from '@/server/services/platform-token';
+import { isPlatformBearer, wantsDryRun } from '@/server/services/platform-token-model';
 
 type AnySchema = z.ZodType;
 
@@ -78,6 +90,11 @@ export interface ApiOptions {
    * section 9.4). Every other POST, PATCH, PUT and DELETE is refused in view only.
    */
   readonly planRead?: boolean;
+  /**
+   * Accept platform API tokens (`ks_pat_`) here. Off by default: a route without it refuses them.
+   * Needs `permission`. Never set it on a delete (docs/integration/AGENT_WRITE_API.md W7).
+   */
+  readonly platformToken?: PlatformTokenRoute;
   /** Audit a successful call (security-relevant actions only). */
   readonly audit?: {
     readonly action: string;
@@ -105,6 +122,8 @@ export interface ApiContext<O extends ApiOptions = ApiOptions> {
   readonly query: Infer<O['query']>;
   readonly body: Infer<O['body']>;
   readonly db: Database;
+  /** The platform API token of this request, or null (a browser session or a CRM token). */
+  readonly platformToken: TokenPrincipal | null;
   /** Record an audit event scoped to the current org/actor. */
   audit(
     event: Omit<AuditEvent, 'orgId' | 'actorId' | 'ipAddress' | 'userAgent' | 'requestId'> & {
@@ -174,6 +193,9 @@ export function withApi<const O extends ApiOptions, T>(
 ): RouteHandler {
   const authMode = options.auth ?? 'required';
   const orgMode = options.permission ? 'required' : (options.org ?? 'optional');
+  if (options.platformToken && (!options.permission || authMode === 'none')) {
+    throw new Error('withApi: platformToken needs a permission and a signed in caller');
+  }
 
   return async (request, routeContext) => {
     const requestId = request.headers.get(REQUEST_ID_HEADER)?.slice(0, 64) || crypto.randomUUID();
@@ -182,13 +204,45 @@ export function withApi<const O extends ApiOptions, T>(
     let auditOrgId: string | null = null;
     let actorId: string | null = null;
     let rateHeaders: Record<string, string> = {};
+    let rawParams: Awaited<RouteContext['params']> = {};
+    // Set once a platform token is known on a write route, until its outcome is in the log.
+    let platformWrite: TokenPrincipal | null = null;
+    let dryRun = false;
+    const logRefusal = async (token: TokenPrincipal | null, errorCode: string): Promise<void> => {
+      if (token) await logPlatformWrite({ token, method, url: request.url, params: rawParams, dryRun, errorCode });
+    };
 
     try {
       const origin = checkRequestOrigin(method, request.headers, request.url, trustedOrigins());
       if (!origin.ok) throw new ForbiddenError('Cross-origin request blocked', { reason: origin.reason });
 
       // Personal API tokens (`Authorization: Bearer ks_live_…`) take precedence over cookies.
-      const tokenAuth: TokenPrincipal | null = authMode === 'none' ? null : await authenticateApiToken(request.headers);
+      // Platform tokens (`ks_pat_…`) are refused before any lookup unless the route accepts them.
+      const isPlatform = authMode !== 'none' && isPlatformBearer(request.headers);
+      const platformRoute = isPlatform ? options.platformToken : undefined;
+      if (isPlatform && !platformRoute) {
+        throw new ForbiddenError('This endpoint does not accept platform API tokens', { reason: 'token_not_allowed' });
+      }
+      // A dry run must never turn into a real write because the caller is not a platform token.
+      dryRun = isMutatingMethod(method) && wantsDryRun(request.headers);
+      if (dryRun && platformRoute?.level !== 'write') {
+        throw new BadRequestError('A dry run needs a platform API token on an endpoint that accepts one.');
+      }
+      rawParams = (await routeContext.params) ?? {};
+      const tokenAuth: TokenPrincipal | null = platformRoute
+        ? await authenticatePlatformToken(request.headers, ip)
+        : authMode === 'none'
+          ? null
+          : await authenticateApiToken(request.headers);
+      if (tokenAuth && platformRoute) {
+        if (platformRoute.level === 'write') {
+          // Every request counts, refused ones too, so a refused flood is not a flood of log rows.
+          rateHeaders = chargePlatformWrite(tokenAuth);
+          platformWrite = tokenAuth;
+        }
+        actorId = tokenAuth.session.user.id;
+        await assertPlatformScope(tokenAuth, platformRoute.level);
+      }
       const session =
         authMode === 'none' ? null : (tokenAuth?.session ?? (await getSessionFromHeaders(request.headers)));
       if (authMode === 'required' && !session) throw new UnauthenticatedError();
@@ -203,7 +257,6 @@ export function withApi<const O extends ApiOptions, T>(
         throw new ForbiddenError('Choose a new password to continue', { reason: 'password_change_required' });
       }
 
-      const rawParams = (await routeContext.params) ?? {};
       let membership: OrgMembership | null = null;
       if (orgMode !== 'none' && session) {
         const orgKey = pickOrgKey(rawParams, request.headers) ?? tokenAuth?.orgId ?? null;
@@ -232,12 +285,14 @@ export function withApi<const O extends ApiOptions, T>(
       if (membership) {
         const access = await orgCrmAccess(membership.organization.id);
         if (access === 'locked') {
+          await logRefusal(platformWrite, 'entitlement.missing');
           return NextResponse.json(
             { ok: false, error: { code: 'entitlement.missing', module: 'crm', message: PLAN_LOCKED_MESSAGE } },
             { status: 402, headers: { ...BASE_HEADERS, [REQUEST_ID_HEADER]: requestId } },
           );
         }
         if (access === 'read_only' && !isPlanSafeMethod(method) && options.planRead !== true) {
+          await logRefusal(platformWrite, 'plan.read_only');
           return NextResponse.json(
             { ok: false, error: { code: 'plan.read_only', module: 'crm', message: PLAN_READ_ONLY_MESSAGE } },
             { status: 402, headers: { ...BASE_HEADERS, [REQUEST_ID_HEADER]: requestId } },
@@ -246,7 +301,7 @@ export function withApi<const O extends ApiOptions, T>(
       }
 
       const tokenDenied =
-        tokenAuth !== null && options.permission !== undefined && !scopesAllow(tokenAuth.scopes, options.permission);
+        tokenAuth !== null && options.permission !== undefined && !tokenAuth.permissions.has(options.permission);
       if (options.permission && membership && (tokenDenied || !hasPermission(membership.roles, options.permission))) {
         // AWAITED: fire-and-forget left the audit INSERT in flight when the 403 ended the
         // response; a serverless suspend then freezes it mid-query and wedges the pooled
@@ -273,14 +328,17 @@ export function withApi<const O extends ApiOptions, T>(
         );
       }
       if (tokenAuth && membership) {
-        membership = { ...membership, permissions: effectiveTokenPermissions(membership.permissions, tokenAuth.scopes) };
+        const covered = tokenAuth.permissions;
+        membership = { ...membership, permissions: membership.permissions.filter((permission) => covered.has(permission)) };
       }
 
-      if (options.rateLimit !== false) {
+      // Platform token writes have their own limit (above, and by records below).
+      if (options.rateLimit !== false && !platformWrite) {
         const policy = options.rateLimit ?? (isMutatingMethod(method) ? 'mutation' : 'default');
         const decision = enforceRateLimit(
           policy,
-          actorId ?? `ip:${ip ?? 'unknown'}`,
+          // A platform token's reads do not use up its owner's own browser limit.
+          platformRoute && tokenAuth ? `token:${tokenAuth.tokenId}` : (actorId ?? `ip:${ip ?? 'unknown'}`),
           options.rateLimitCost ?? 1,
         );
         rateHeaders = rateLimitHeaders(decision);
@@ -298,6 +356,13 @@ export function withApi<const O extends ApiOptions, T>(
           )
         : undefined;
 
+      if (platformWrite && platformRoute) {
+        const refusal = platformRoute.refuse?.(body) ?? null;
+        if (refusal) throw new ForbiddenError(refusal, { reason: 'token_not_allowed' });
+        const more = (platformRoute.records?.(body) ?? 1) - 1;
+        if (more > 0) rateHeaders = chargePlatformWrite(platformWrite, more);
+      }
+
       const ctx = {
         request,
         requestId,
@@ -309,9 +374,11 @@ export function withApi<const O extends ApiOptions, T>(
         query,
         body,
         db,
+        platformToken: platformRoute ? tokenAuth : null,
         audit: (event) => {
           const orgId = event.orgId ?? membership?.organization.id;
-          if (!orgId) return Promise.resolve();
+          // The audit log writes outside `ctx.db`, so a dry run skips it.
+          if (!orgId || dryRun) return Promise.resolve();
           return recordAudit({
             ...event,
             orgId,
@@ -323,38 +390,57 @@ export function withApi<const O extends ApiOptions, T>(
         },
       } as ApiContext<O>;
 
+      const respond = async (result: ApiResult<unknown>): Promise<Response> => {
+        if (options.audit && membership) {
+          const targetCtx: AuditTargetContext = { params, body, data: result.data };
+          const target = options.audit.target?.(targetCtx) ?? null;
+          await recordAudit({
+            orgId: membership.organization.id,
+            actorId,
+            action: options.audit.action,
+            targetType: target?.type,
+            targetId: target?.id,
+            ipAddress: ip,
+            userAgent: request.headers.get('user-agent'),
+            requestId,
+            metadata: options.audit.metadata?.(targetCtx),
+          });
+        }
+
+        const envelope = result.meta
+          ? { ok: true, data: result.data ?? null, meta: result.meta }
+          : { ok: true, data: result.data ?? null };
+        return NextResponse.json(envelope, {
+          status: result.status ?? 200,
+          headers: { ...BASE_HEADERS, ...rateHeaders, ...result.headers, [REQUEST_ID_HEADER]: requestId },
+        });
+      };
+
+      if (platformWrite) {
+        const token = platformWrite;
+        const result = await runPlatformWrite({ token, method, url: request.url, params: rawParams, dryRun }, async (tx) => {
+          const out = await handler({ ...ctx, db: tx });
+          if (out instanceof Response) throw new Error('A platform token route must not return a raw Response');
+          return isApiResult(out) ? out : apiResult(out as unknown);
+        });
+        platformWrite = null;
+        if (!dryRun) return await respond(result);
+        return NextResponse.json(
+          { ok: true, data: result.data ?? null, meta: { dryRun: true } },
+          { headers: { ...BASE_HEADERS, ...rateHeaders, [REQUEST_ID_HEADER]: requestId } },
+        );
+      }
+
       const output = await handler(ctx);
       if (output instanceof Response) {
         output.headers.set(REQUEST_ID_HEADER, requestId);
         return output;
       }
 
-      const result = isApiResult(output) ? output : apiResult(output as T);
-      if (options.audit && membership) {
-        const targetCtx: AuditTargetContext = { params, body, data: result.data };
-        const target = options.audit.target?.(targetCtx) ?? null;
-        await recordAudit({
-          orgId: membership.organization.id,
-          actorId,
-          action: options.audit.action,
-          targetType: target?.type,
-          targetId: target?.id,
-          ipAddress: ip,
-          userAgent: request.headers.get('user-agent'),
-          requestId,
-          metadata: options.audit.metadata?.(targetCtx),
-        });
-      }
-
-      const envelope = result.meta
-        ? { ok: true, data: result.data ?? null, meta: result.meta }
-        : { ok: true, data: result.data ?? null };
-      return NextResponse.json(envelope, {
-        status: result.status ?? 200,
-        headers: { ...BASE_HEADERS, ...rateHeaders, ...result.headers, [REQUEST_ID_HEADER]: requestId },
-      });
+      return await respond(isApiResult(output) ? output : apiResult(output as unknown));
     } catch (thrown) {
       const error = toAppError(thrown);
+      if (error.code !== 'RATE_LIMITED') await logRefusal(platformWrite, error.code);
       if (error.status >= 500) {
         logger.error('api.unhandled_error', {
           requestId,

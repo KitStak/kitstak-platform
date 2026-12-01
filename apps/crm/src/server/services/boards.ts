@@ -180,7 +180,7 @@ export async function createBoard(ctx: ServiceContext, input: CreateBoardInput):
       icon: input.icon ?? undefined,
       privacy: input.privacy,
       itemTerminology: input.itemTerminology,
-      withSampleData: input.withSampleData || template.id === 'blank',
+      withSampleData: !input.empty && (input.withSampleData || template.id === 'blank'),
     });
     if (input.kind && input.kind !== created.board.kind) {
       await tx.db.update(boards).set({ kind: input.kind }).where(eq(boards.id, created.board.id));

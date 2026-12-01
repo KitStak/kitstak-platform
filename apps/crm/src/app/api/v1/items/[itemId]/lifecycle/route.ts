@@ -7,6 +7,7 @@ import { svc, uuidParams } from '../../../_lib/route-helpers';
 export const POST = withApi(
   {
     permission: 'item:write',
+    platformToken: { level: 'write' },
     params: uuidParams('itemId'),
     body: z.object({ action: z.enum(['archive', 'restore']) }),
   },
