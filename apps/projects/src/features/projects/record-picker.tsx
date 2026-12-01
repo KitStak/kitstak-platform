@@ -25,7 +25,7 @@ export const TARGET_ICONS: Readonly<Record<IntegrationTargetType, ReactNode>> = 
 const NOUN: Readonly<Record<IntegrationTargetType, string>> = {
   crm_item: 'deals',
   crm_account: 'accounts',
-  core_customer: 'customers',
+  core_customer: 'clients',
   wms_order: 'orders',
   wms_work_order: 'work orders',
   wms_receipt: 'receipts',

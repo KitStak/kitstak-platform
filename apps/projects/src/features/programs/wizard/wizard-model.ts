@@ -326,7 +326,7 @@ export function stateFromPrefill(prefill: ProgramWizardPayload, env: WizardEnv, 
       key: b.key,
       keyEdited: Boolean(b.key),
       description: b.description ?? '',
-      customer: b.customer ? { ...b.customer, name: extra.customerName ?? 'Customer' } : null,
+      customer: b.customer ? { ...b.customer, name: extra.customerName ?? 'Client' } : null,
       ownerId: b.ownerId || env.userId,
       startDate: b.startDate,
       endDate: b.endDate ?? null,
@@ -776,7 +776,7 @@ export function checklist(state: WizardState): ChecklistItem[] {
   const variants = wizardVariants(state);
   return [
     { id: 'basics', label: 'Name and key', done: Boolean(b.name.trim()) && KEY.test(b.key.trim().toUpperCase()), note: null },
-    { id: 'basics', label: 'Customer', done: Boolean(b.customer), note: 'Optional' },
+    { id: 'basics', label: 'Client', done: Boolean(b.customer), note: 'Optional' },
     { id: 'variants', label: 'Variants', done: variants.length > 0, note: variants.length ? `${variants.length}` : null },
     { id: 'price', label: 'Price card', done: !state.price.later && Object.keys(priceProblems(state)).length === 0 && toCardLines(state.price.lines).length > 0, note: state.price.later ? 'Later' : null },
     { id: 'schedule', label: 'Schedule', done: state.schedule.enabled && state.schedule.lines.some((line) => line.include), note: 'Optional' },

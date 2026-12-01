@@ -85,10 +85,13 @@ function RevenueByMonth({ data }: { readonly data: ProgramsDashboardData }) {
   const totals = allTotals.slice(start);
   const cellAt = (program: ProgramsDashboardData['programs'][number], index: number) => program.cells[start + index] ?? { units: '0', revenueCents: '0' };
   const max = totals.reduce((best, total) => (total > best ? total : best), BigInt(0));
+  const monthsWithOutput = allTotals.filter((total) => total > BigInt(0)).length;
   const tones = seriesTones(programs);
   const tone = (id: string) => tones.get(id) ?? 'var(--chart-1)';
   const text = (amount: bigint) => (metric === 'revenue' ? formatCents(amount) : `${formatQty(fromScaled(amount, 3))} ${unitPick}`);
   const height = 180;
+  // One month is one column: not a trend, and the same units are in the variant list below.
+  if (monthsWithOutput === 1) return null;
   return (
     <Panel
       title={metric === 'revenue' ? 'Program revenue by month' : 'Program units by month'}
@@ -152,7 +155,7 @@ function UnitsByVariant({ data }: { readonly data: ProgramsDashboardData }) {
   const programColor = new Map(data.programs.map((program) => [program.key, program.color]));
   const colorOf = (variant: (typeof top)[number]) => paletteColor(variant.color ?? programColor.get(variant.programKey) ?? null);
   return (
-    <Panel title="Units by variant">
+    <Panel title="Top variants this month">
       {top.length === 0 ? (
         <p className="py-8 text-center text-sm text-fg-muted">No output logged this month yet.</p>
       ) : (
@@ -172,7 +175,6 @@ function UnitsByVariant({ data }: { readonly data: ProgramsDashboardData }) {
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs text-fg-muted">Up to 10 variants with the most units this month, across programs.</p>
     </Panel>
   );
 }

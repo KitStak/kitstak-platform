@@ -170,7 +170,7 @@ function SpaceDialog({
             Cancel
           </Button>
           <Button onClick={() => void save()} loading={saving} data-testid="space-save">
-            {value.id ? 'Save' : 'Add space'}
+            {value.id ? 'Save' : 'Create space'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -196,7 +196,7 @@ export function WorkspaceSection({ spaces }: { readonly spaces: readonly SpaceDT
 
   return (
     <div className="flex flex-col gap-5">
-      <Panel title="Workspace">
+      <Panel>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <Avatar name={org.name} src={org.logo} size="lg" />
           <div className="min-w-0 flex-1">
@@ -235,7 +235,7 @@ export function WorkspaceSection({ spaces }: { readonly spaces: readonly SpaceDT
       <Panel
         title="Spaces"
         action={
-          canManage ? (
+          canManage && spaces.length > 0 ? (
             <Button
               size="sm"
               variant="secondary"
@@ -261,8 +261,9 @@ export function WorkspaceSection({ spaces }: { readonly spaces: readonly SpaceDT
                   size="sm"
                   leadingIcon={<Plus aria-hidden />}
                   onClick={() => setEditing({ name: '', description: '', color: 'blue', icon: 'folder' })}
+                  data-testid="space-new"
                 >
-                  Add a space
+                  New space
                 </Button>
               ) : null
             }

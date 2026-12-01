@@ -74,7 +74,7 @@ function MetaLine({ program, className }: { readonly program: ProgramDetailDTO; 
       {program.customer ? (
         <>
           <MetaDot />
-          <span className="inline-flex min-w-0 items-center gap-1 text-fg-secondary" title={program.customer.kind === 'crm_account' ? 'CRM account' : 'Customer'}>
+          <span className="inline-flex min-w-0 items-center gap-1 text-fg-secondary" title={program.customer.kind === 'crm_account' ? 'CRM account' : 'Client'}>
             {program.customer.kind === 'crm_account' ? <Building2 aria-hidden className="size-3.5 shrink-0" /> : <UserRound aria-hidden className="size-3.5 shrink-0" />}
             <span className="truncate">{program.customer.name}</span>
           </span>
@@ -165,6 +165,8 @@ export function ProgramFrame({ children }: { readonly children: React.ReactNode 
   };
   const openLog = () => router.push(withParam('log', today), { scroll: false });
   const openPlanner = () => router.push(withParam('plan', 'week'), { scroll: false });
+  // One crimson button per page: logging is the work on Overview and Builds; the other tabs have their own.
+  const logIsPrimary = tab === 'overview' || tab === 'builds';
 
   useHotkey('o', openLog, { enabled: capabilities.canLog && !buildPage });
   useHotkey('shift+b', openPlanner, { enabled: capabilities.canPlan && !buildPage });
@@ -236,7 +238,7 @@ export function ProgramFrame({ children }: { readonly children: React.ReactNode 
             ) : null}
             {capabilities.canLog ? (
               <Tooltip content={<span className="flex items-center gap-1.5">Log output for today <Kbd>O</Kbd></span>}>
-                <Button size="sm" leadingIcon={<ClipboardPen aria-hidden />} onClick={openLog} aria-keyshortcuts="O" className="max-md:flex-1" data-testid="program-log">
+                <Button variant={logIsPrimary ? 'primary' : 'secondary'} size="sm" leadingIcon={<ClipboardPen aria-hidden />} onClick={openLog} aria-keyshortcuts="O" className="max-md:flex-1" data-testid="program-log">
                   Log output
                 </Button>
               </Tooltip>

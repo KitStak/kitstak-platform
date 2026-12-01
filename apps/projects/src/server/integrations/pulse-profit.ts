@@ -1,5 +1,5 @@
 /**
- * KitStak Pulse job profit for a project (Overview "Job profit" strip): the Pulse jobs linked
+ * KitStak Pulse profit for a project (Overview "Profit" strip): the Pulse jobs linked
  * to this project, with health, progress, revenue, cost, profit and margin.
  *
  * Read through @kitstak/pulse-bridge over this app's own database handle (one shared Postgres,

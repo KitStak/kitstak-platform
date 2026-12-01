@@ -621,7 +621,7 @@ function OtherPrices() {
   return (
     <details className="group rounded-xl border border-border-subtle bg-panel shadow-xs" onToggle={(event) => setOpen((event.target as HTMLDetailsElement).open)} data-testid="other-prices">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-fg outline-none focus-visible:outline-2 focus-visible:outline-focus">
-        Other prices for {program.customer?.name ?? 'this customer'}
+        Other prices for {program.customer?.name ?? 'this client'}
         <ChevronDown aria-hidden className="size-4 text-icon transition-transform group-open:rotate-180" />
       </summary>
       <div className="border-t border-border-subtle px-4 py-3 text-sm">
@@ -634,7 +634,7 @@ function OtherPrices() {
             <p className="text-xs text-fg-muted">Read only. These are set in Pulse and WMS. Nothing here changes from Projects.</p>
             <section>
               <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">Pulse jobs</h3>
-              {(prices.data?.pulse ?? []).length === 0 ? <p className="text-fg-muted">No ongoing Pulse jobs for this customer.</p> : null}
+              {(prices.data?.pulse ?? []).length === 0 ? <p className="text-fg-muted">No ongoing Pulse jobs for this client.</p> : null}
               <ul className="flex flex-col gap-1">
                 {(prices.data?.pulse ?? []).map((job) => (
                   <li key={job.jobId} className="flex flex-wrap items-center justify-between gap-2">

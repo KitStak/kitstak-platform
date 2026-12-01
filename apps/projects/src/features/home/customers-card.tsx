@@ -1,8 +1,8 @@
 'use client';
 /**
- * Home "Your customers today": the cross-app view only KitStak can show. One row per customer
+ * Home "Your clients today": the cross-app view only KitStak can show. One row per customer
  * behind your active projects: CRM deal stage and close date, warehouse late receipts and
- * exceptions, open tasks, and a one-click "Create task". Above the rows, mismatch rows (a caution
+ * exceptions, open tasks, and a one-click "Add task". Above the rows, mismatch rows (a caution
  * pill, neutral words) call out what no single app sees on its own (a task due before a deal
  * closed is still open, receipts late while work waits). Each customer row is neutral text with at
  * most one state pill (docs/design/UI-CLEANUP.md). Hidden when neither CRM nor WMS is connected.
@@ -18,7 +18,7 @@ import { useCustomerPulse } from '@/lib/hooks/use-data';
 import { diffDays, formatDue, todayIso } from '@/lib/dates';
 import { qk } from '@/lib/query-keys';
 import { formatMoney } from '@/lib/money';
-import type { CustomerMismatchDTO, CustomerPulseDTO, CustomerPulseRowDTO } from '@/lib/types';
+import type { CustomerMismatchDTO, CustomerPulseRowDTO } from '@/lib/types';
 import { setTaskDoneAction } from '@/server/actions/tasks';
 import { useShellStore } from '@/features/shell/store';
 import { usePrograms } from '@/lib/hooks/use-programs';
@@ -47,14 +47,6 @@ function ProgramLine({ program }: { readonly program: CustomerProgram }) {
       )}
     </li>
   );
-}
-
-/** The subtitle promises only what this org has: CRM deals, warehouse orders, or both. */
-export function customersSubtitle(sources: CustomerPulseDTO['sources']): string {
-  if (sources.deals && sources.warehouse) return 'Deal stages from CRM and receipts and exceptions from the warehouse, next to your project work';
-  if (sources.deals) return 'Deal stages and values from CRM, next to your project work';
-  if (sources.warehouse) return 'Receipts and exceptions from the warehouse, next to your project work';
-  return 'Customers linked to your projects, next to your project work';
 }
 
 /** "$120,000" or "120,000 EUR"; null when there is no value. */
@@ -311,8 +303,8 @@ function CustomerRow({ row, today, programs }: { readonly row: CustomerPulseRowD
         </span>
       ) : null}
       {mainProject ? (
-        <Button size="sm" variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ projectId: mainProject.id })} className="shrink-0 self-start" aria-label={`Create a task for ${row.customerName}`}>
-          Create task
+        <Button size="sm" variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ projectId: mainProject.id })} className="shrink-0 self-start" aria-label={`Add task for ${row.customerName}`}>
+          Add task
         </Button>
       ) : null}
     </li>
@@ -346,14 +338,13 @@ export function CustomersCard() {
   if (pulse.isError && !data) return null;
   return (
     <DashSection
-      title="Your customers today"
-      description={data?.sources ? <span data-testid="home-customers-subtitle">{customersSubtitle(data.sources)}</span> : undefined}
+      title="Your clients today"
       action={{ label: 'All projects', href: routes.projects() }}
       flush
       data-testid="home-customers"
     >
       {!data ? (
-        <div className="flex flex-col gap-3 p-4" aria-busy="true" aria-label="Loading customers">
+        <div className="flex flex-col gap-3 p-4" aria-busy="true" aria-label="Loading clients">
           <Skeleton height={44} rounded="md" />
           <Skeleton height={44} rounded="md" />
         </div>
@@ -373,7 +364,7 @@ export function CustomersCard() {
               ))}
             </ul>
           ) : (
-            <EmptyNote action={{ label: 'Open your projects', href: routes.projects() }}>Link a customer or CRM deal to a project to see its activity here.</EmptyNote>
+            <EmptyNote action={{ label: 'Open your projects', href: routes.projects() }}>Link a client or CRM deal to a project to see its activity here.</EmptyNote>
           )}
         </>
       )}

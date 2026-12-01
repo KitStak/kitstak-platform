@@ -5,16 +5,16 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ChevronDown, CalendarDays, GanttChart, Inbox, KanbanSquare, LayoutDashboard, List, Plus, Repeat, Settings2, Star, Table2, Users, Activity, Paperclip } from 'lucide-react';
+import { ArrowRight, ChevronDown, CalendarDays, GanttChart, Inbox, KanbanSquare, LayoutDashboard, List, Repeat, Settings2, Star, Table2, Users, Activity, Paperclip } from 'lucide-react';
 import { AvatarGroup, Button, CountBadge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton, ProgressBar, cn, toast } from '@/components/ui';
 import { EntityIcon } from '@/components/pm';
 import { cycleDaysLeft } from '@/lib/cycle-math';
 import { formatRange, todayIso } from '@/lib/dates';
 import { useCycles, useTriage } from '@/lib/hooks/use-data';
+import { countOf } from '@/lib/noise';
 import { qk } from '@/lib/query-keys';
 import { PROJECT_TABS, routes, type ProjectTab } from '@/lib/routes';
 import { starProjectAction } from '@/server/actions/projects';
-import { useShellStore } from '@/features/shell/store';
 import { ProjectHealthBadge } from './health';
 import { useCustomer360 } from '@/features/integrations/customer-360-strip';
 import { useCurrentProject } from './project-context';
@@ -202,10 +202,8 @@ function ProjectTabs({ tabs, active, projectKey, triageCount }: { readonly tabs:
 
 export function ProjectFrame({ children }: { readonly children: React.ReactNode }) {
   const { project, capabilities } = useCurrentProject();
-  const [noteOpen, setNoteOpen] = useState(false);
   const pathname = usePathname() ?? '';
   const queryClient = useQueryClient();
-  const openQuickAdd = useShellStore((state) => state.openQuickAdd);
   const tab = activeTab(pathname, project.key);
   // The full task page (/p/OPS/42) is a focused document: no project header or tabs, the task
   // shows its own breadcrumb back to the project.
@@ -256,19 +254,14 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
               <ProjectHealthBadge project={project} canEdit={capabilities['project:update']} risks={customer.data?.risks ?? []} />
             </div>
             <p className="truncate text-xs text-fg-muted max-sm:hidden">
-              <span className="font-key">{project.key}</span> · {project.progress.done} of {project.progress.total} tasks done
-              {project.healthNote ? ` · ${project.healthNote}` : ''}
+              <span className="font-key">{project.key}</span>
+              {/* Overview draws the progress and the latest update below; the other tabs get them here. */}
+              {tab !== 'overview' && project.progress.total > 0 ? ` · ${project.progress.done} of ${countOf(project.progress.total, 'task', 'tasks')} done` : ''}
+              {tab !== 'overview' && project.healthNote ? ` · ${project.healthNote}` : ''}
             </p>
-            {/* Phones: progress on its own line, the latest update as a tappable line that opens in full. */}
+            {/* Phones: the key on its own line. Overview shows progress and the latest update right below. */}
             <div className={cn('text-xs text-fg-muted sm:hidden', tab !== 'overview' && 'hidden')} data-testid="project-phone-meta">
-              <p>
-                <span className="font-key">{project.key}</span> · {project.progress.done} of {project.progress.total} tasks done
-              </p>
-              {project.healthNote ? (
-                <button type="button" onClick={() => setNoteOpen((open) => !open)} aria-expanded={noteOpen} className={cn('mt-0.5 block w-full rounded-xs text-left outline-none focus-visible:outline-2 focus-visible:outline-focus', !noteOpen && 'line-clamp-2')}>
-                  {project.healthNote}
-                </button>
-              ) : null}
+              <p className="font-key">{project.key}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 max-sm:hidden">
@@ -280,16 +273,11 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
                 </Button>
               </Link>
             ) : null}
-            {capabilities['task:create'] ? (
-              <Button size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ projectId: project.id })} data-testid="project-add-task">
-                Add task
-              </Button>
-            ) : null}
           </div>
         </div>
         <ProjectTabs tabs={tabs} active={tab} projectKey={project.key} triageCount={triageCount} />
-        {/* No floating Add button on phones: it covered row menus, due dates and card footers in every
-            view. The top bar's red New task button is always visible and adds to this project. */}
+        {/* No Add button here and no floating one on phones: the top bar's New task is always on screen and
+            adds to the open project. */}
         {tab === 'board' || tab === 'list' ? <CycleStrip projectKey={project.key} /> : null}
       </header>
       <div className="min-h-0 flex-1 overflow-auto">{children}</div>

@@ -20,6 +20,7 @@ import type { ProjectDetail, ProjectUpdateDTO } from '@/lib/types';
 import { postProjectUpdateAction } from '@/server/actions/portfolio';
 import { LocalTime } from '@/features/task/local-time';
 import { HEALTH_HELP, HealthIcon } from './health';
+import { UPDATES_SHOWN, noteToShow } from './status-note';
 
 export const HEALTH_COLOR: Readonly<Record<ProjectHealth, string>> = { on_track: 'var(--success)', at_risk: 'var(--warning)', off_track: 'var(--danger)' };
 
@@ -143,7 +144,7 @@ export function StatusUpdateComposer({ initialHealth, stage, initialNote = '', p
 /** The update history list with "Show all". */
 export function UpdateHistory({ updates, loading, emptyText }: { readonly updates: readonly ProjectUpdateDTO[]; readonly loading?: boolean; readonly emptyText: string }) {
   const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? updates : updates.slice(0, 3);
+  const shown = showAll ? updates : updates.slice(0, UPDATES_SHOWN);
   if (loading) return <Skeleton height={56} rounded="md" />;
   if (updates.length === 0) return <p className="text-sm text-fg-muted">{emptyText}</p>;
   return (
@@ -153,7 +154,7 @@ export function UpdateHistory({ updates, loading, emptyText }: { readonly update
           <UpdateItem key={update.id} update={update} latest={index === 0} />
         ))}
       </ol>
-      {updates.length > 3 ? (
+      {updates.length > UPDATES_SHOWN ? (
         <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Show fewer' : `Show all ${updates.length} updates`}
         </Button>
@@ -162,7 +163,12 @@ export function UpdateHistory({ updates, loading, emptyText }: { readonly update
   );
 }
 
+/**
+ * Project status updates. The header chip says the current health, so the form (health, note, stage)
+ * opens only when you post: the choice never sits on the page repeating the chip.
+ */
 export function StatusUpdatesPanel({ project, canEdit }: { readonly project: ProjectDetail; readonly canEdit: boolean }) {
+  const [posting, setPosting] = useState(false);
   const updates = useProjectUpdates(project.key);
   const post = useServerAction(postProjectUpdateAction, {
     invalidate: [qk.project(project.key), qk.projects()],
@@ -176,17 +182,31 @@ export function StatusUpdatesPanel({ project, canEdit }: { readonly project: Pro
           Status updates
         </span>
       }
+      action={
+        canEdit && !posting ? (
+          <Button variant="secondary" size="sm" onClick={() => setPosting(true)} data-testid="start-update">
+            Post update
+          </Button>
+        ) : null
+      }
     >
-      {canEdit ? (
+      {canEdit && posting ? (
         <StatusUpdateComposer
           key={`${project.health}:${project.status}`}
           initialHealth={project.health}
           stage={{ value: project.status }}
           pending={post.pending}
-          onSubmit={async ({ health, note, status }) => Boolean(await post.run({ projectId: project.id, health, note: note || null, status: status ?? undefined }))}
+          autoFocus
+          onCancel={() => setPosting(false)}
+          onSubmit={async ({ health, note, status }) => {
+            const posted = Boolean(await post.run({ projectId: project.id, health, note: note || null, status: status ?? undefined }));
+            if (posted) setPosting(false);
+            return posted;
+          }}
         />
       ) : null}
-      <div className={cn(canEdit && 'mt-4 border-t border-border-subtle pt-4')}>
+      <div className={cn(canEdit && posting && 'mt-4 border-t border-border-subtle pt-4')}>
+        {noteToShow(project.healthNote, updates.data) ? <p className="mb-3 text-sm whitespace-pre-wrap text-fg" data-testid="status-note">{noteToShow(project.healthNote, updates.data)}</p> : null}
         <UpdateHistory updates={updates.data ?? []} loading={updates.isPending} emptyText={project.healthNote ?? 'No updates yet. A short weekly update keeps everyone in the loop without a meeting.'} />
       </div>
     </Panel>

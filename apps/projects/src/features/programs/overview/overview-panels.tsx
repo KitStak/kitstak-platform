@@ -530,7 +530,7 @@ export function DetailsTabsPanel() {
   const calendarSource = program.settings.workingDays ? 'own work days' : 'workspace calendar';
   const details: [string, React.ReactNode][] = [
     ['Owner', owner],
-    ['Customer', program.customer?.name ?? 'None'],
+    ['Client', program.customer?.name ?? 'None'],
     ['Unit', `${unit.singular} / ${unit.plural}`],
     ['Time zone', program.calendar.timezone],
     ['Work days', `${workDaysText(program.calendar.workingDays)} · ${calendarSource}`],

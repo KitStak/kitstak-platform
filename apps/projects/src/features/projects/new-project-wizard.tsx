@@ -302,7 +302,7 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
     customerChoice !== undefined
       ? customerChoice
       : prefill.customerId
-        ? (prefillCustomer.data?.find((record) => record.id === prefill.customerId) ?? { type: 'core_customer', id: prefill.customerId, title: prefillCustomer.isPending ? 'Loading customer…' : 'Customer from CRM', status: null, url: null })
+        ? (prefillCustomer.data?.find((record) => record.id === prefill.customerId) ?? { type: 'core_customer', id: prefill.customerId, title: prefillCustomer.isPending ? 'Loading client…' : 'Client from CRM', status: null, url: null })
         : null;
   const crmRecord: ResolvedTargetDTO | null =
     crmChoice !== undefined
@@ -638,17 +638,17 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
 
           <section className="flex flex-col gap-4 rounded-xl border border-border-subtle bg-panel p-4 shadow-xs">
             <div>
-              <h2 className="text-base font-semibold text-fg">Connect it to your customer</h2>
+              <h2 className="text-base font-semibold text-fg">Connect it to your client</h2>
               <p className="text-sm text-fg-muted">
-                Optional. Linked records show on the project and the project shows up {crmAvailable ? 'on the CRM deal' : 'next to the customer'}.
-                {asksForCustomer && !customer ? ' This template works best with a customer picked.' : ''}
+                Optional. Linked records show on the project and the project shows up {crmAvailable ? 'on the CRM deal' : 'next to the client'}.
+                {asksForCustomer && !customer ? ' This template works best with a client picked.' : ''}
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <span className="flex h-6 items-center text-xs font-medium text-fg-secondary">Customer{asksForCustomer ? ' (recommended)' : ''}</span>
-                <RecordPicker type="core_customer" value={customer} onChange={setCustomer} placeholder="Pick a customer" />
-                <span className="text-2xs text-fg-muted">The shared customer list used by CRM and the warehouse</span>
+                <span className="flex h-6 items-center text-xs font-medium text-fg-secondary">Client{asksForCustomer ? ' (recommended)' : ''}</span>
+                <RecordPicker type="core_customer" value={customer} onChange={setCustomer} placeholder="Pick a client" />
+                <span className="text-2xs text-fg-muted">The shared client list used by CRM and the warehouse</span>
               </div>
               {crmAvailable ? (
                 <div className="flex flex-col gap-1.5">
@@ -726,7 +726,7 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
               <li className="inline-flex items-center gap-1"><Users aria-hidden className="size-3.5" />{members.length + 1} {members.length === 0 ? 'person' : 'people'}</li>
               <li className="inline-flex items-center gap-1"><LayoutList aria-hidden className="size-3.5" />{template && includeTasks && template.taskCount > 0 ? taskCountText(template) : 'No tasks yet'}</li>
               <li className="inline-flex items-center gap-1">{visibility === 'private' ? <Lock aria-hidden className="size-3.5" /> : <Users aria-hidden className="size-3.5" />}{visibility === 'private' ? 'Private' : 'Whole workspace'}</li>
-              {customer ? <li className="inline-flex items-center gap-1">Customer: <strong className="font-medium text-fg">{customer.title}</strong></li> : null}
+              {customer ? <li className="inline-flex items-center gap-1">Client: <strong className="font-medium text-fg">{customer.title}</strong></li> : null}
               {crmRecord ? <li className="inline-flex items-center gap-1">CRM: <strong className="font-medium text-fg">{crmRecord.title}</strong></li> : null}
             </ul>
           </section>

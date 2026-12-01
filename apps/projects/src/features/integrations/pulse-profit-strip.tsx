@@ -1,6 +1,6 @@
 'use client';
 /**
- * "Job profit" strip for the project Overview: the KitStak Pulse jobs linked to this project,
+ * "Profit" strip for the project Overview: the KitStak Pulse jobs linked to this project,
  * each with its health, how far along it is, revenue, cost, profit and margin, plus the totals.
  * With nothing linked yet, people who may add Pulse jobs get "Track profit for this project".
  *
@@ -132,7 +132,7 @@ export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly pro
   const query = usePulseProfit(projectKey);
   if (query.isPending) {
     return (
-      <section aria-busy="true" aria-label="Loading job profit from KitStak Pulse" className="rounded-xl border border-border-subtle bg-panel p-4 shadow-xs lg:col-span-2">
+      <section aria-busy="true" aria-label="Loading profit from KitStak Pulse" className="rounded-xl border border-border-subtle bg-panel p-4 shadow-xs lg:col-span-2">
         <Skeleton width={140} height={14} />
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[0, 1, 2, 3].map((index) => (
@@ -153,14 +153,13 @@ export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly pro
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-3">
         <h2 id="pulse-profit-title" className="flex min-w-0 items-center gap-2 text-md font-semibold text-fg">
           <PulseMark />
-          Job profit
+          Profit
         </h2>
-        <span className="text-xs text-fg-muted">From KitStak Pulse, for the jobs linked to this project</span>
         {data.createJobUrl && data.jobs.length > 0 ? (
           <span className="ml-auto">
             <LinkButton href={data.createJobUrl} variant="ghost" testId="pulse-profit-add">
               <Plus aria-hidden />
-              Another job
+              New job
             </LinkButton>
           </span>
         ) : null}
@@ -168,10 +167,9 @@ export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly pro
       {data.jobs.length === 0 ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4" data-testid="pulse-profit-empty">
           <p className="min-w-0 flex-1 basis-72 text-sm text-fg-secondary">
-            Pulse is not tracking profit for this project yet. Link a Pulse job and you see what the work earns after labor and materials, right here. Time logged on this project can count as
-            the job&apos;s labor hours.
+            Link a Pulse job to see what this work earns after labor and materials.
           </p>
-          <LinkButton href={data.createJobUrl as string} variant="primary" testId="pulse-profit-create">
+          <LinkButton href={data.createJobUrl as string} testId="pulse-profit-create">
             <Plus aria-hidden />
             Track profit for this project
           </LinkButton>
@@ -183,9 +181,10 @@ export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly pro
               <EyeOff aria-hidden className="size-3.5 shrink-0" />
               Your Pulse role does not include money, so revenue, cost and profit are hidden here.
             </p>
-          ) : totals ? (
+          ) : totals && totals.jobs > 1 ? (
+            // One job's own row already says these four numbers.
             <dl className="grid grid-cols-2 gap-1 border-b border-border-subtle px-1.5 py-1.5 sm:grid-cols-4" data-testid="pulse-profit-totals">
-              <Metric label={totals.jobs === 1 ? 'Revenue so far' : `Revenue, ${totals.jobs} jobs`} value={formatCents(totals.revenueCents)} />
+              <Metric label={`Revenue, ${totals.jobs} jobs`} value={formatCents(totals.revenueCents)} />
               <Metric label="Cost so far" value={formatCents(totals.costCents)} />
               <Metric label="Profit so far" value={formatCents(totals.profitCents)} tone={(totals.profitCents ?? 0) < 0 ? 'danger' : undefined} />
               <Metric label="Margin" value={formatMarginBp(totals.marginBp, { empty: 'None yet' })} tone={totals.marginBp !== null && totals.marginBp < 0 ? 'danger' : undefined} />

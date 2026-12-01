@@ -87,10 +87,10 @@ describe('totals and text', () => {
   it('drops money when any program hides it', () => {
     const hidden = program({ key: 'HID', moneyHidden: true, month: { month: '2026-11', units: '1.000', revenueCents: null, forecastCents: null, targetCents: null, targetBp: null, minimumGapSoFarCents: null, projectedGapCents: null, linkedJobsCents: null } });
     expect(directoryTotals([GLOVE, hidden]).revenueCents).toBeNull();
-    expect(directorySubtitle([GLOVE, hidden])).toBe('2 running');
+    expect(directorySubtitle([GLOVE, hidden])).toBe('');
   });
   it('writes the subtitle with counts, money and programs below target', () => {
-    expect(directorySubtitle([GLOVE, ECOMM, MAHCO])).toBe('2 running · 1 paused · $40,470 this month · 1 below target');
+    expect(directorySubtitle([GLOVE, ECOMM, MAHCO])).toBe('1 paused · $40,470 this month · 1 below target');
   });
   it('says when the minimum may be missed', () => {
     expect(minimumRiskText(ECOMM)).toBe('Minimum gap $1,240');

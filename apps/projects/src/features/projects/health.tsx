@@ -147,7 +147,7 @@ export function ProjectHealthBadge({
   const owner = PROJECT_HEALTH_LABELS[project.health];
   const tip = suggested
     ? `Numbers suggest ${suggested} · ${canEdit && project.id ? 'Update status' : 'Show why'}`
-    : `${liveRisks.length === 1 ? '1 customer note' : `${liveRisks.length} customer notes`} · Show`;
+    : `${liveRisks.length === 1 ? '1 client note' : `${liveRisks.length} client notes`} · Show`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -177,7 +177,7 @@ export function ProjectHealthBadge({
         )}
         {liveRisks.length ? (
           <div className="mt-2 border-t border-border-subtle pt-2" data-testid="health-customer-notes">
-            <p className="text-xs font-semibold text-fg-secondary">Customer notes</p>
+            <p className="text-xs font-semibold text-fg-secondary">Client notes</p>
             <ul className="mt-1 flex flex-col gap-1 text-xs text-fg-secondary">
               {liveRisks.slice(0, 4).map((risk) => (
                 <li key={risk.id} className="flex items-start gap-1.5">

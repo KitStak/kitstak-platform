@@ -96,6 +96,27 @@ export interface InboxPage {
   readonly items: readonly NotificationDTO[];
   readonly nextCursor: string | null;
   readonly unread: number;
+  /** How many notifications each tab holds, so a tab with none is not drawn (UI-NOISE.md rule 2). */
+  readonly counts: Readonly<Record<InboxFilter, number>>;
+}
+
+async function inboxCounts(ctx: DomainContext, unread: number): Promise<Record<InboxFilter, number>> {
+  const live = sql`${notifications.archivedAt} is null`;
+  const when = (condition: SQL) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+  const none = { all: 0, mentions: 0, assigned: 0, comments: 0, due: 0, programs: 0, archived: 0 };
+  const [row] = await db
+    .select({
+      all: when(live),
+      mentions: when(sql`${live} and ${notifications.kind} = 'mention'`),
+      assigned: when(sql`${live} and ${notifications.kind} = 'assigned'`),
+      comments: when(sql`${live} and ${notifications.kind} = 'comment'`),
+      due: when(sql`${live} and ${notifications.kind} in ('due_soon', 'overdue')`),
+      programs: when(sql`${live} and exists (select 1 from pm.projects p where p.id = ${notifications.projectId} and p.kind = 'program')`),
+      archived: when(sql`${notifications.archivedAt} is not null`),
+    })
+    .from(notifications)
+    .where(and(eq(notifications.orgId, ctx.orgId), eq(notifications.userId, ctx.userId)));
+  return { ...(row ?? none), unread };
 }
 
 export async function listNotifications(
@@ -121,10 +142,12 @@ export async function listNotifications(
     .orderBy(desc(notifications.createdAt))
     .limit(limit + 1);
   const items = rows.slice(0, limit).map(toDTO);
+  const unread = await unreadCount(ctx);
   return {
     items,
     nextCursor: rows.length > limit ? (items.at(-1)?.createdAt ?? null) : null,
-    unread: await unreadCount(ctx),
+    unread,
+    counts: await inboxCounts(ctx, unread),
   };
 }
 

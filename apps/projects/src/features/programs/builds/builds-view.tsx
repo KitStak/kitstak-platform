@@ -71,11 +71,11 @@ function BuildsEmpty({ from, to, onChangeDates }: { readonly from: string; reado
       actions={
         <>
           {capabilities.canPlan ? (
-            <Button leadingIcon={<CalendarRange aria-hidden />} onClick={() => overlays.openPlanner('week', from)}>
+            <Button variant="secondary" leadingIcon={<CalendarRange aria-hidden />} onClick={() => overlays.openPlanner('week', from)}>
               Plan builds
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={onChangeDates}>
+          <Button variant="ghost" onClick={onChangeDates}>
             Change dates
           </Button>
         </>

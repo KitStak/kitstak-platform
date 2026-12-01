@@ -34,7 +34,7 @@ export function HowProgramsWork({ open, onOpenChange, canCreate }: { readonly op
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
-        <DialogHeader title="How programs work" description="A program is ongoing work for one customer: the same kits, built again and again, under one price card." />
+        <DialogHeader title="How programs work" description="A program is ongoing work for one client: the same kits, built again and again, under one price card." />
         <DialogBody>
           <ol className="grid gap-4 sm:grid-cols-3">
             {STEPS.map((step, index) => (

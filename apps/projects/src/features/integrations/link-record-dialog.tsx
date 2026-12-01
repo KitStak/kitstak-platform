@@ -31,7 +31,7 @@ import { targetApp } from './status-tone';
 const SHORT: Readonly<Record<IntegrationTargetType, string>> = {
   crm_item: 'Deals',
   crm_account: 'Accounts',
-  core_customer: 'Customers',
+  core_customer: 'Clients',
   wms_order: 'Orders',
   wms_work_order: 'Work orders',
   wms_receipt: 'Receipts',
@@ -41,7 +41,7 @@ const SHORT: Readonly<Record<IntegrationTargetType, string>> = {
 const HINT: Readonly<Record<IntegrationTargetType, string>> = {
   crm_item: 'Search deals by name…',
   crm_account: 'Search accounts by name…',
-  core_customer: 'Search customers by name or code…',
+  core_customer: 'Search clients by name or code…',
   wms_order: 'Search orders by number or customer…',
   wms_work_order: 'Search work orders by number…',
   wms_receipt: 'Search receipts by PO number…',
@@ -119,7 +119,7 @@ function LinkRecordBody({
           </span>
         }
         title="Link a record"
-        description="Connect a deal, customer or warehouse record."
+        description="Connect a deal, client or warehouse record."
       />
       <DialogBody className="flex flex-col gap-3 pb-4">
         {status.isPending ? (

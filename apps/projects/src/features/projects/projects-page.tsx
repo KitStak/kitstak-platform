@@ -23,7 +23,7 @@ export async function ProjectsPage({ space, customer, health }: { readonly space
     ]);
     const projectIds = new Set(links.map((link) => link.projectId).filter((id): id is string => Boolean(id)));
     for (const project of projects) if (project.crmCustomerId === customer) projectIds.add(project.id);
-    customerFilter = { id: customer, name: found.get(customer)?.name ?? 'This customer', projectIds: [...projectIds] };
+    customerFilter = { id: customer, name: found.get(customer)?.name ?? 'This client', projectIds: [...projectIds] };
   }
   const healthFilter = (PROJECT_HEALTHS as readonly string[]).includes(health ?? '') ? (health as ProjectHealth) : undefined;
   return <ProjectsDirectory initialProjects={projects} initialSpaces={spaces} spaceFilter={space} customerFilter={customerFilter} healthFilter={healthFilter} />;

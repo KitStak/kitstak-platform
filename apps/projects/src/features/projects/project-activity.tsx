@@ -83,16 +83,17 @@ export function ProjectActivity() {
 
   return (
     <div className="mx-auto w-full max-w-[880px] px-4 py-5 sm:px-6" data-testid="project-activity">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="mr-auto">
-          <h2 className="text-md font-semibold text-fg">Activity</h2>
+      {/* The Activity tab is the visible heading. */}
+      <h2 className="sr-only">Activity</h2>
+      {items.length > 0 || filter !== 'all' ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Select aria-label="Show" value={filter} onValueChange={(value) => setFilter(value as FilterKey)} options={(Object.keys(FILTERS) as FilterKey[]).map((key) => ({ value: key, label: FILTERS[key].label }))} className="w-44" />
         </div>
-        <Select aria-label="Show" value={filter} onValueChange={(value) => setFilter(value as FilterKey)} options={(Object.keys(FILTERS) as FilterKey[]).map((key) => ({ value: key, label: FILTERS[key].label }))} className="w-44" />
-      </div>
+      ) : null}
       {activity.isPending ? (
         <Skeleton height={240} rounded="lg" />
       ) : items.length === 0 ? (
-        <EmptyState visual={<ActivityIcon aria-hidden className="size-10 text-icon" />} title={filter === 'all' ? 'Nothing has happened yet' : 'Nothing like that yet'} description="Changes to the project and its tasks show up here as they happen." />
+        <EmptyState visual={<ActivityIcon aria-hidden className="size-10 text-icon" />} title={filter === 'all' ? 'Nothing has happened yet' : 'No changes match'} description={filter === 'all' ? 'Changes to the project and its tasks show up here as they happen.' : undefined} actions={filter === 'all' ? null : <Button variant="secondary" onClick={() => setFilter('all')}>Clear filters</Button>} />
       ) : (
         <div className="flex flex-col gap-6">
           {groups.map((group) => (
@@ -146,9 +147,7 @@ export function ProjectActivity() {
             <Button variant="secondary" className="self-center" loading={activity.isFetchingNextPage} onClick={() => void activity.fetchNextPage()}>
               Show older activity
             </Button>
-          ) : (
-            <p className="text-center text-xs text-fg-muted">That’s everything.</p>
-          )}
+          ) : null}
         </div>
       )}
     </div>

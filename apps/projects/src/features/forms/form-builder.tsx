@@ -1033,7 +1033,7 @@ export function FormBuilder({
                 {
                   value: true,
                   title: 'Anyone with the link',
-                  body: 'Customers, partners and teammates. No sign-in needed.',
+                  body: 'Clients, partners and teammates. No sign-in needed.',
                 },
                 {
                   value: false,

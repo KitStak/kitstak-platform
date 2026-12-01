@@ -32,7 +32,7 @@ function KitCell({ row, items, onLink }: { readonly row: EditorRow; readonly ite
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-72 w-72 overflow-y-auto p-1">
-        <p className="px-2 pt-1 pb-1.5 text-xs text-fg-muted">Kits for this customer</p>
+        <p className="px-2 pt-1 pb-1.5 text-xs text-fg-muted">Kits for this client</p>
         {items.map((item) => (
           <button key={item.id} type="button" onClick={() => onLink(item.id)} className="flex w-full flex-col rounded-sm px-2 py-1.5 text-left outline-none hover:bg-hover focus-visible:bg-hover">
             <span className="truncate text-sm text-fg">{item.name}</span>
@@ -112,8 +112,8 @@ export function StepVariants({ state, set, data, problems, showErrors }: StepPro
       }
     }
     set((s) => ({ ...s, variants: { ...s.variants, generator: { ...s.variants.generator, overrides } } }));
-    if (found) toast.success(`Found ${found} ${found === 1 ? 'kit' : 'kits'}`, 'Matched by SKU for this customer.');
-    else toast.info('No kits matched', 'No kit for this customer has the same SKU. Use Link kit on a variant.');
+    if (found) toast.success(`Found ${found} ${found === 1 ? 'kit' : 'kits'}`, 'Matched by SKU for this client.');
+    else toast.info('No kits matched', 'No kit for this client has the same SKU. Use Link kit on a variant.');
   };
   const count = wizardVariants(state).length;
   const rates = variantRates(state);

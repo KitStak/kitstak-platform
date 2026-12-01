@@ -214,7 +214,7 @@ export function buildColumns(customFields: readonly CustomFieldDTO[]): ColumnDef
     { key: 'section', label: 'Section', icon: <FolderOpen aria-hidden />, defaultWidth: 150, minWidth: 110, sort: { field: 'section', dir: 'asc' }, group: { field: 'section' }, editor: 'section' },
     { key: 'subtasks', label: 'Subtasks', icon: <CheckSquare aria-hidden />, defaultWidth: 120, minWidth: 90, editor: 'readonly' },
     { key: 'links', label: 'Linked to', icon: <Link2 aria-hidden />, defaultWidth: 200, minWidth: 120, editor: 'readonly' },
-    { key: 'customer', label: 'Customer', icon: <Building2 aria-hidden />, defaultWidth: 180, minWidth: 110, editor: 'readonly' },
+    { key: 'customer', label: 'Client', icon: <Building2 aria-hidden />, defaultWidth: 180, minWidth: 110, editor: 'readonly' },
     { key: 'createdAt', label: 'Created', icon: <Clock aria-hidden />, defaultWidth: 130, minWidth: 100, sort: { field: 'createdAt', dir: 'desc' }, editor: 'readonly' },
     { key: 'updatedAt', label: 'Updated', icon: <Clock aria-hidden />, defaultWidth: 130, minWidth: 100, sort: { field: 'updatedAt', dir: 'desc' }, editor: 'readonly' },
   ];
@@ -383,7 +383,7 @@ export function renderCell(def: ColumnDef, task: TaskSummary, ctx: RenderContext
     case 'customer': {
       const customer = customerOf(task, ctx);
       if (!customer) return null;
-      const name = cleanTitle(customer.link.title ?? 'Customer');
+      const name = cleanTitle(customer.link.title ?? 'Client');
       return (
         <span className={`truncate ${customer.inherited ? 'text-fg-muted' : ''}`} title={customer.inherited ? `${name} (from the project)` : name}>
           {name}

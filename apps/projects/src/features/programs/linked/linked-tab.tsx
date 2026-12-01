@@ -24,7 +24,7 @@ import { useCurrentProgram } from '../program-context';
 type SectionId = 'customer' | 'deals' | 'pulse' | 'projects' | 'programs' | 'builds' | 'kits' | 'wms' | 'other';
 
 const SECTIONS: readonly { readonly id: SectionId; readonly title: string; readonly icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>; readonly types: readonly LinkedRecordType[]; readonly empty: string }[] = [
-  { id: 'customer', title: 'Customer', icon: Building2, types: ['core_customer', 'crm_account'], empty: 'No customer or CRM account linked.' },
+  { id: 'customer', title: 'Client', icon: Building2, types: ['core_customer', 'crm_account'], empty: 'No client or CRM account linked.' },
   { id: 'deals', title: 'CRM deals', icon: Handshake, types: ['crm_deal'], empty: 'No CRM deals linked.' },
   { id: 'pulse', title: 'Pulse jobs', icon: Briefcase, types: ['pulse_job'], empty: 'No Pulse jobs linked.' },
   { id: 'projects', title: 'Projects', icon: FolderKanban, types: ['pm_project'], empty: 'No projects linked.' },
@@ -35,7 +35,7 @@ const SECTIONS: readonly { readonly id: SectionId; readonly title: string; reado
 ];
 
 const TYPE_LABEL: Readonly<Record<LinkedRecordType, string>> = {
-  core_customer: 'Customer',
+  core_customer: 'Client',
   core_item: 'Item',
   crm_deal: 'CRM deal',
   crm_account: 'CRM account',
@@ -176,10 +176,8 @@ export function LinkedTab({ initialLinks }: { readonly initialLinks: readonly Li
   return (
     <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5" data-testid="linked-tab">
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="flex items-baseline gap-2 text-lg font-semibold text-fg">
-          Linked
-          <span className="text-sm font-normal text-fg-muted tabular-nums">{items.length}</span>
-        </h2>
+        {/* The Linked tab is the visible heading. */}
+        <h2 className="sr-only">Linked</h2>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {capabilities.canManage && hasPulse && !billsTo ? (
             <Button variant="secondary" onClick={() => setLinkingJob(true)}>
@@ -187,7 +185,7 @@ export function LinkedTab({ initialLinks }: { readonly initialLinks: readonly Li
               Link Pulse job
             </Button>
           ) : null}
-          {canEdit ? (
+          {canEdit && !(items.length === 0 && kitRows.length === 0) ? (
             <Button onClick={() => setAdding(true)} data-testid="link-record">
               <Link2 aria-hidden />
               Link a record
@@ -201,8 +199,8 @@ export function LinkedTab({ initialLinks }: { readonly initialLinks: readonly Li
         <EmptyState
           visual={<Link2 aria-hidden className="size-10 text-icon" />}
           title="Nothing linked yet"
-          description="Link the customer, the CRM deal it came from, a Pulse job for labor and margin, related projects or WMS orders. Every app shows the same link."
-          actions={canEdit ? <Button onClick={() => setAdding(true)}>Link a record</Button> : null}
+          description="Link the client, the CRM deal it came from, a Pulse job for labor and margin, related projects or WMS orders. Every app shows the same link."
+          actions={canEdit ? <Button onClick={() => setAdding(true)} data-testid="link-record">Link a record</Button> : null}
         />
       ) : (
         <>
@@ -216,7 +214,7 @@ export function LinkedTab({ initialLinks }: { readonly initialLinks: readonly Li
                   <h3 id={`linked-${section.id}`} className="text-sm font-semibold text-fg">
                     {section.title}
                   </h3>
-                  <span className="text-xs text-fg-muted tabular-nums">{section.id === 'kits' ? rows.length + kitRows.length : rows.length}</span>
+                  {(section.id === 'kits' ? rows.length + kitRows.length : rows.length) > 0 ? <span className="text-xs text-fg-muted tabular-nums">{section.id === 'kits' ? rows.length + kitRows.length : rows.length}</span> : null}
                   {section.id === 'pulse' && billsTo ? <span className="ml-auto text-xs text-fg-muted">Revenue goes to {billsTo.title.split(' ')[0]}</span> : null}
                 </header>
                 <ul className="flex flex-col divide-y divide-border-subtle">

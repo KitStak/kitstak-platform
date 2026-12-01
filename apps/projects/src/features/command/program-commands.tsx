@@ -71,7 +71,7 @@ export function ProgramCreateItems({ canCreate, hasPrograms, go, onNewBuild, onP
   return (
     <>
       {newProgram ? (
-        <Item value="new-program" keywords={['create', 'program', 'recurring', 'kitting', 'repeat']} onSelect={() => go(newProgram)} icon={<Repeat2 aria-hidden className="size-4" />} meta="Repeat kitting for one customer">
+        <Item value="new-program" keywords={['create', 'program', 'recurring', 'kitting', 'repeat']} onSelect={() => go(newProgram)} icon={<Repeat2 aria-hidden className="size-4" />} meta="Repeat kitting for one client">
           New program
         </Item>
       ) : null}

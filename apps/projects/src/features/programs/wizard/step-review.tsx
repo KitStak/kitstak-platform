@@ -149,7 +149,7 @@ export function StepReview({ state, set, data, problems, showErrors, env, goTo }
           <div role="radiogroup" aria-label="Pulse job" className="flex flex-col gap-2" data-field="pulse">
             {([
               { value: 'none', label: 'Do not link a job', text: 'You can link one later from the program.' },
-              { value: 'link', label: 'Link an ongoing job', text: 'Pick an ongoing per unit job for this customer.' },
+              { value: 'link', label: 'Link an ongoing job', text: 'Pick an ongoing per unit job for this client.' },
               { value: 'new', label: 'Make a new Pulse job', text: 'The program saves first, then Pulse opens with it filled in.' },
             ] as const).map((option) => (
               <label key={option.value} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5', links.pulse === option.value ? 'border-primary bg-primary-subtle/30' : 'border-border-subtle hover:bg-hover')}>
@@ -201,7 +201,7 @@ export function StepReview({ state, set, data, problems, showErrors, env, goTo }
         <dl>
           <SummaryRow label="Basics" onEdit={() => goTo('basics')}>
             <span className="font-medium">{b.name || 'Untitled program'}</span> <span className="font-key text-fg-muted">{b.key}</span>
-            <span className="block text-xs text-fg-secondary">{[b.customer?.name ?? 'No customer', `Counts ${unit.plural}`, `Starts ${shortDate(b.startDate)}`, b.endDate ? `Ends ${shortDate(b.endDate)}` : 'Ongoing'].join(' · ')}</span>
+            <span className="block text-xs text-fg-secondary">{[b.customer?.name ?? 'No client', `Counts ${unit.plural}`, `Starts ${shortDate(b.startDate)}`, b.endDate ? `Ends ${shortDate(b.endDate)}` : 'Ongoing'].join(' · ')}</span>
           </SummaryRow>
           <SummaryRow label="Variants" onEdit={() => goTo('variants')}>
             {variants.length} {variants.length === 1 ? 'variant' : 'variants'}

@@ -5,14 +5,29 @@ import type { TaskSummary } from '@/lib/types';
 export type WhenGroup = 'overdue' | 'today' | 'upcoming' | 'later' | 'none' | 'done';
 export type MyWorkSort = 'due' | 'priority' | 'project' | 'updated' | 'title';
 
-export const WHEN_GROUPS: readonly { readonly key: WhenGroup; readonly label: string; readonly hint: string }[] = [
-  { key: 'overdue', label: 'Overdue', hint: 'Past their due date' },
-  { key: 'today', label: 'Today', hint: 'Due today' },
-  { key: 'upcoming', label: 'Upcoming', hint: 'Due in the next 7 days' },
-  { key: 'later', label: 'Later', hint: 'Due after next week' },
-  { key: 'none', label: 'No date', hint: 'Not scheduled yet' },
-  { key: 'done', label: 'Done lately', hint: 'Finished in the last 7 days' },
+/** The name is the whole heading: no hint beside it says it again. */
+export const WHEN_GROUPS: readonly { readonly key: WhenGroup; readonly label: string }[] = [
+  { key: 'overdue', label: 'Overdue' },
+  { key: 'today', label: 'Today' },
+  { key: 'upcoming', label: 'Next 7 days' },
+  { key: 'later', label: 'Later' },
+  { key: 'none', label: 'No date' },
+  { key: 'done', label: 'Done lately' },
 ];
+
+/**
+ * The search, project, due, group and sort controls earn their row once the list is longer than a
+ * glance, or while one of them is in use (so it can always be turned off again).
+ */
+export function showsFilters(taskCount: number, inUse: boolean): boolean {
+  return inUse || taskCount > GLANCE_TASKS;
+}
+const GLANCE_TASKS = 5;
+
+/** "Show builds" is drawn while it can change something: builds exist, a program runs, or it is off. */
+export function showsBuildsToggle(tasks: readonly Pick<TaskSummary, 'kind'>[], runsPrograms: boolean, showBuilds: boolean): boolean {
+  return !showBuilds || runsPrograms || tasks.some((task) => task.kind === 'build');
+}
 
 /** The `when` filter on My work: one due-date group, or everything. */
 export type WhenFilter = 'all' | 'overdue' | 'today' | 'upcoming' | 'done';

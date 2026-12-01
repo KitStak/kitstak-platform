@@ -68,8 +68,6 @@ import { addLinkAction, refreshLinksAction, removeLinkAction } from '@/server/ac
 import { updateProjectAction } from '@/server/actions/projects';
 import { createMilestoneAction, deleteMilestoneAction, updateMilestoneAction } from '@/server/actions/structure';
 import { LocalTime } from '@/features/task/local-time';
-import { ProgressRing } from '@/features/dashboards/charts';
-import { healthProgressTone } from '@/lib/health';
 import { withoutUpdateEchoes } from './project-activity';
 import { useCurrentProject } from './project-context';
 import { ProjectDescription } from './project-description';
@@ -145,19 +143,20 @@ function ProgressPanel({ project }: { readonly project: ProjectDetail }) {
         </Link>
       }
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <ProgressRing percent={project.progress.percent} size={88} strokeWidth={8} label="Tasks done" tone={healthProgressTone(project.health)} />
-        <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label="Tasks" value={project.progress.total} />
-          <Stat label="In progress" value={inProgress === undefined ? '…' : inProgress} />
-          <Stat label="Done" value={project.progress.done} tone={project.progress.done ? 'success' : undefined} />
-          <Stat label="Overdue" value={project.progress.overdue} tone={project.progress.overdue ? 'danger' : undefined} />
+      {project.progress.total === 0 ? (
+        <p className="text-sm text-fg-muted">No tasks yet. Progress shows here once there are some.</p>
+      ) : (
+        // Progress is said once: "3 of 8 done". The bar below draws it against the time used.
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Stat label="Tasks done" value={`${project.progress.done} of ${project.progress.total}`} />
+          {inProgress === undefined || inProgress > 0 ? <Stat label="In progress" value={inProgress === undefined ? '…' : inProgress} /> : null}
+          {project.progress.overdue > 0 ? <Stat label="Overdue" value={project.progress.overdue} tone="danger" /> : null}
         </div>
-      </div>
+      )}
       <div className="mt-4">
         <ScheduleBar start={project.startDate} due={project.dueDate} percent={project.progress.percent} health={project.health} />
       </div>
-      {data ? (
+      {data && (data.totals.completedThisWeek > 0 || data.totals.createdThisWeek > 0) ? (
         <p className="mt-3 text-xs text-fg-muted">
           This week: <strong className="font-semibold text-fg">{data.totals.completedThisWeek}</strong> finished, <strong className="font-semibold text-fg">{data.totals.createdThisWeek}</strong> added
           {data.totals.medianCycleDays !== null ? <> · tasks take about <strong className="font-semibold text-fg">{data.totals.medianCycleDays < 1 ? 'less than a day' : `${data.totals.medianCycleDays} days`}</strong></> : null}
@@ -257,7 +256,7 @@ function MilestonesPanel({ project, canEdit }: { readonly project: ProjectDetail
           <div className="w-40">
             <IsoDatePicker value={date} onChange={setDate} placeholder="Pick a date" aria-label="Milestone date" />
           </div>
-          <Button type="submit" size="md" loading={create.pending} disabled={!name.trim()}>
+          <Button type="submit" variant="secondary" size="md" loading={create.pending} disabled={!name.trim()}>
             Add
           </Button>
           <IconButton label="Cancel" icon={<X aria-hidden />} onClick={() => setAdding(false)} />
@@ -398,44 +397,29 @@ function DetailRow({ label, children }: { readonly label: string; readonly child
   );
 }
 
-function DetailsPanel({ project, canEdit }: { readonly project: ProjectDetail; readonly canEdit: boolean }) {
+function DetailsPanel({ project }: { readonly project: ProjectDetail }) {
   const spaces = useSpaces();
   const space = project.spaceId ? (spaces.data ?? []).find((s) => s.id === project.spaceId) : undefined;
   return (
-    <Panel
-      title="Details"
-      action={
-        canEdit ? (
-          <Link href={routes.projectTab(project.key, 'settings')} className="text-sm font-medium text-fg-link hover:underline">
-            Edit
-          </Link>
-        ) : null
-      }
-    >
+    <Panel title="Details">
       <dl className="flex flex-col">
         <DetailRow label="Owner">
           <PersonAvatar userId={project.ownerId} size="xs" showName />
         </DetailRow>
         <DetailRow label="Stage">{PROJECT_STATUS_LABELS[project.status]}</DetailRow>
-        <DetailRow label="Dates">{formatRange(project.startDate, project.dueDate) || 'Not set'}</DetailRow>
-        <DetailRow label="Space">
-          {space ? (
+        {space ? (
+          <DetailRow label="Space">
             <Link href={`${routes.projects()}?space=${space.id}`} className="inline-flex items-center gap-1.5 hover:underline">
               <EntityIcon icon={space.icon} color={space.color} size={16} />
               {space.name}
             </Link>
-          ) : (
-            'None'
-          )}
-        </DetailRow>
+          </DetailRow>
+        ) : null}
         <DetailRow label="Who can see it">
           <span className="inline-flex items-center gap-1">
             {project.visibility === 'private' ? <Lock aria-hidden className="size-3.5 text-icon" /> : <Users aria-hidden className="size-3.5 text-icon" />}
             {project.visibility === 'private' ? 'Only members' : 'Whole workspace'}
           </span>
-        </DetailRow>
-        <DetailRow label="Key">
-          <span className="font-key" title={`Tasks are numbered ${project.key}-1, ${project.key}-2 and so on`}>{project.key}</span>
         </DetailRow>
       </dl>
     </Panel>
@@ -564,7 +548,7 @@ function LinksPanel({ project, canEdit }: { readonly project: ProjectDetail; rea
       {links.isPending ? (
         <Skeleton height={40} rounded="md" />
       ) : list.length === 0 ? (
-        <p className="mb-3 text-sm text-fg-muted">Connect the customer, CRM deal or warehouse orders this project is for.</p>
+        <p className="mb-3 text-sm text-fg-muted">Connect the client, CRM deal or warehouse orders this project is for.</p>
       ) : (
         <ul className="mb-3 flex flex-col gap-1" data-testid="project-links">
           {list.map((link) => (
@@ -685,7 +669,7 @@ export function ProjectOverview({ initial }: { readonly initial?: OverviewInitia
         <RecentActivity project={project} />
       </div>
       <div className="flex min-w-0 flex-col gap-5">
-        <DetailsPanel project={project} canEdit={canEdit} />
+        <DetailsPanel project={project} />
         <PeoplePanel project={project} />
         <LinksPanel project={project} canEdit={canEdit} />
         <GoalsPanel project={project} />

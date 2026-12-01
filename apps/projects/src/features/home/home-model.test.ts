@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskSummary } from '@/lib/types';
 import type { ProgramListItemDTO } from '@/lib/program-types';
-import { customerProgramText, customerRowState, gettingStartedSteps, greetingFor, homeBuckets, homeStats, programsByCustomer, requiredSteps, sameAsDay, summarySentence } from './home-model';
+import { customerProgramText, customerRowState, gettingStartedSteps, greetingFor, homeBuckets, homeStats, programsByCustomer, optionalSteps, requiredSteps, sameAsDay } from './home-model';
 
 const TODAY = '2026-11-11'; // Wednesday
 
@@ -78,7 +78,7 @@ describe('homeBuckets', () => {
   });
 });
 
-describe('homeStats + summarySentence', () => {
+describe('homeStats', () => {
   it('counts open, due today, overdue and done this week', () => {
     const stats = homeStats(
       [
@@ -91,14 +91,11 @@ describe('homeStats + summarySentence', () => {
       TODAY,
     );
     expect(stats).toEqual({ open: 3, dueToday: 1, overdue: 1, doneThisWeek: 1 });
-    expect(summarySentence(stats)).toBe('You have 1 overdue task and 1 due today.');
   });
 
-  it('reads naturally in every case', () => {
-    expect(summarySentence({ open: 0, dueToday: 0, overdue: 0, doneThisWeek: 0 })).toMatch(/clear/);
-    expect(summarySentence({ open: 5, dueToday: 0, overdue: 0, doneThisWeek: 0 })).toBe('Nothing is due today. You have 5 open tasks in total.');
-    expect(summarySentence({ open: 5, dueToday: 2, overdue: 0, doneThisWeek: 0 })).toBe('You have 2 tasks due today.');
-    expect(summarySentence({ open: 5, dueToday: 0, overdue: 3, doneThisWeek: 0 })).toBe('You have 3 overdue tasks. Let’s get them done.');
+  it('counts a finished task on its local day, like Dashboards does', () => {
+    const mondayStart = new Date('2026-11-09T00:30:00'); // local time
+    expect(homeStats([task('d', { statusCategory: 'done', completedAt: mondayStart.toISOString() })], TODAY).doneThisWeek).toBe(1);
   });
 });
 
@@ -129,6 +126,8 @@ describe('gettingStartedSteps program step', () => {
     const step = steps.find((entry) => entry.id === 'program');
     expect(step).toMatchObject({ title: 'Set up a program', optional: true, done: false });
     expect(requiredSteps(steps).some((entry) => entry.id === 'program')).toBe(false);
+    expect(optionalSteps(steps).map((entry) => entry.id)).toEqual(['program']);
+    expect(requiredSteps(steps)).toHaveLength(6);
   });
   it('hides it once a program exists or when the person cannot create', () => {
     expect(gettingStartedSteps({ ...base, programCount: 1, canCreateProgram: true }).some((entry) => entry.id === 'program')).toBe(false);

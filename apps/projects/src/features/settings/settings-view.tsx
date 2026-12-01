@@ -21,35 +21,30 @@ import { WorkspaceSection } from './workspace-section';
 
 export type SettingsSectionId = 'profile' | 'appearance' | 'workspace' | 'integrations' | 'shortcuts';
 
-const SECTIONS: readonly { id: SettingsSectionId; label: string; hint: string; icon: ReactNode }[] = [
+const SECTIONS: readonly { id: SettingsSectionId; label: string; icon: ReactNode }[] = [
   {
     id: 'profile',
     label: 'Profile',
-    hint: 'Name, password, notifications',
     icon: <UserRound aria-hidden className="size-4" />,
   },
   {
     id: 'appearance',
     label: 'Appearance',
-    hint: 'Light or dark, sidebar size',
     icon: <Palette aria-hidden className="size-4" />,
   },
   {
     id: 'workspace',
     label: 'Workspace',
-    hint: 'Plan, spaces and people',
     icon: <Building2 aria-hidden className="size-4" />,
   },
   {
     id: 'integrations',
     label: 'Integrations',
-    hint: 'Portal, CRM and WMS',
     icon: <Blocks aria-hidden className="size-4" />,
   },
   {
     id: 'shortcuts',
     label: 'Keyboard shortcuts',
-    hint: 'Work without the mouse',
     icon: <Keyboard aria-hidden className="size-4" />,
   },
 ];
@@ -101,12 +96,7 @@ export function SettingsView({
                     <span className={cn('shrink-0', active ? 'text-primary-text' : 'text-icon')}>
                       {item.icon}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block whitespace-nowrap">{item.label}</span>
-                      <span className="hidden truncate text-xs font-normal text-fg-muted md:block">
-                        {item.hint}
-                      </span>
-                    </span>
+                    <span className="min-w-0 whitespace-nowrap">{item.label}</span>
                   </button>
                 </li>
               );
@@ -120,16 +110,14 @@ export function SettingsView({
                 <span className="shrink-0 text-icon">
                   <CalendarDays aria-hidden className="size-4" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block whitespace-nowrap">Work calendar</span>
-                  <span className="hidden truncate text-xs font-normal text-fg-muted md:block">Work days, holidays, capacity</span>
-                </span>
+                <span className="min-w-0 whitespace-nowrap">Work calendar</span>
               </Link>
             </li>
           </ul>
         </nav>
         <section className="min-w-0 flex-1" aria-labelledby="settings-section-title">
-          <h2 id="settings-section-title" className="mb-4 text-lg font-semibold text-fg">
+          {/* The selected nav item is the visible heading; the h2 is for screen readers. */}
+          <h2 id="settings-section-title" className="sr-only">
             {current.label}
           </h2>
           {section === 'profile' ? <ProfileSection notificationPrefs={notificationPrefs} emailDigest={emailDigest} /> : null}

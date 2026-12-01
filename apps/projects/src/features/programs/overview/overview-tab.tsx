@@ -96,10 +96,10 @@ function SetupChecklist() {
   const [dismissedNow, setDismissed] = useState(false);
   const dismissed = dismissedNow || (hydrated && readDismissed(key));
   const rows = [
-    { id: 'variants', done: program.setup.hasVariants, label: 'Add variants', action: 'Add variants', href: `${routes.programTab(key, 'variants')}?add=1` },
-    { id: 'card', done: program.setup.hasPriceCard, label: 'Add a price card', action: 'Add a price card', href: `${routes.programTab(key, 'price-card')}?new=1`, hidden: !capabilities.canPropose },
-    { id: 'schedule', done: program.setup.hasSchedule, label: 'Add a schedule', action: 'Add a schedule', href: `${routes.programTab(key, 'schedule')}?new=1`, hidden: !capabilities.canPlan },
-    ...(program.setup.hasPulseJob === null ? [] : [{ id: 'pulse', done: program.setup.hasPulseJob, label: 'Link a Pulse job', action: 'Link job', href: `${routes.programTab(key, 'linked')}?link=pulse`, hidden: !capabilities.canManage }]),
+    { id: 'variants', done: program.setup.hasVariants, label: 'Add variants', action: 'Add', href: `${routes.programTab(key, 'variants')}?add=1` },
+    { id: 'card', done: program.setup.hasPriceCard, label: 'Add a price card', action: 'Add', href: `${routes.programTab(key, 'price-card')}?new=1`, hidden: !capabilities.canPropose },
+    { id: 'schedule', done: program.setup.hasSchedule, label: 'Add a schedule', action: 'Add', href: `${routes.programTab(key, 'schedule')}?new=1`, hidden: !capabilities.canPlan },
+    ...(program.setup.hasPulseJob === null ? [] : [{ id: 'pulse', done: program.setup.hasPulseJob, label: 'Link a Pulse job', action: 'Link', href: `${routes.programTab(key, 'linked')}?link=pulse`, hidden: !capabilities.canManage }]),
   ].filter((row) => !row.hidden);
   const left = rows.filter((row) => !row.done).length;
   if (dismissed || rows.length === 0 || (left === 0 && rows.every((row) => row.done))) return null;
@@ -125,14 +125,14 @@ function SetupChecklist() {
       }
       bodyClassName="p-2"
     >
-      <p className="px-2 pb-2 text-xs text-fg-muted">{left === 1 ? '1 step left.' : `${left} steps left.`} Each one makes the numbers on this page more useful.</p>
+      <p className="px-2 pb-2 text-xs text-fg-muted">{left === 1 ? '1 step left' : `${left} steps left`}</p>
       <ul className="grid gap-1 sm:grid-cols-2">
         {rows.map((row) => (
           <li key={row.id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
             {row.done ? <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success-text" /> : <Circle aria-hidden className="size-4 shrink-0 text-icon" />}
             <span className={cn('min-w-0 flex-1 text-sm', row.done ? 'text-fg-muted line-through' : 'text-fg')}>{row.label}</span>
             {row.done ? null : (
-              <Button size="sm" variant="secondary" onClick={() => router.push(row.href)}>
+              <Button size="sm" variant="secondary" aria-label={row.label} onClick={() => router.push(row.href)}>
                 {row.action}
               </Button>
             )}

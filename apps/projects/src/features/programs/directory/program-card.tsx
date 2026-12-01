@@ -160,10 +160,10 @@ export function StarToggle({ program, ops }: { readonly program: ProgramListItem
 }
 
 export function CustomerChip({ customer, className }: { readonly customer: ProgramListItemDTO['customer']; readonly className?: string }) {
-  if (!customer) return <span className={cn('text-fg-muted', className)}>No customer</span>;
+  if (!customer) return <span className={cn('text-fg-muted', className)}>No client</span>;
   const Icon = customer.kind === 'crm_account' ? Handshake : Building2;
   return (
-    <Tooltip content={customer.kind === 'crm_account' ? 'CRM account' : 'Customer'}>
+    <Tooltip content={customer.kind === 'crm_account' ? 'CRM account' : 'Client'}>
       <span tabIndex={0} className={cn('relative z-[1] inline-flex min-w-0 items-center gap-1 rounded-sm text-fg-secondary outline-none focus-visible:outline-2 focus-visible:outline-focus', className)}>
         <Icon aria-hidden className="size-3.5 shrink-0 text-icon" />
         <span className="truncate">{customer.name}</span>

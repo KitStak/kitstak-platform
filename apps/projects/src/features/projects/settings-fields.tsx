@@ -358,7 +358,7 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
       description="They show in the task panel and as Table columns."
       highlight={highlight}
       action={
-        canEdit ? (
+        canEdit && fields.length > 0 ? (
           <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="add-field">
             Add field
           </Button>
@@ -371,8 +371,8 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
           <p className="text-sm font-medium text-fg">No custom fields yet</p>
           <p className="max-w-sm text-xs text-fg-muted">Add fields like “Region”, “Cost” or “Client PO”.</p>
           {canEdit ? (
-            <Button size="sm" className="mt-1" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)}>
-              Add your first field
+            <Button variant="secondary" size="sm" className="mt-1" leadingIcon={<Plus aria-hidden />} onClick={() => setCreating(true)} data-testid="add-field">
+              Add field
             </Button>
           ) : null}
         </div>

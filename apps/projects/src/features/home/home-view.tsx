@@ -1,19 +1,20 @@
 'use client';
 /**
- * Home: a friendly greeting, four numbers that matter (due today, overdue, open, done this week),
- * the getting-started checklist for new people, your Today / Overdue / This week lists with
+ * Home: a friendly greeting, the numbers nothing else on the page shows (my open tasks, done this
+ * week), the getting-started checklist for new people, your Today / Overdue / This week lists with
  * one-click complete, and a rail with the inbox and goals. Built on the shared dashboard frame
  * (`@kitstak/ui/dashboard`, docs/design/UI-CLEANUP.md): every number and row is a link.
  */
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { FolderPlus, PartyPopper, Plus } from 'lucide-react';
+import { FolderPlus, PartyPopper } from 'lucide-react';
 import { Count, DashColumns, DashSection, DashboardFrame, DashboardHeader, EmptyNote, Pill, StatRow, StatTile, type DashAction } from '@kitstak/ui/dashboard';
 import { Button, Tabs, TabsList, TabsTrigger, cn } from '@/components/ui';
 import { TaskRow } from '@/components/pm';
 import type { InboxPage } from '@/lib/hooks/use-data';
 import { useGoals, useMyTasks, useNotifications, useProjects } from '@/lib/hooks/use-data';
 import { todayIso } from '@/lib/dates';
+import { countOf } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import type { GoalDTO, ProjectSummary, TaskSummary } from '@/lib/types';
 import { useShell } from '@/features/shell/shell-context';
@@ -23,9 +24,11 @@ import { ProgramsTodayCard } from './programs-today-card';
 import { GettingStartedCard } from './getting-started';
 import { GoalsSnapshot, InboxPreview, RecentProjects } from './home-rail';
 import { useGreeting } from '@kitstak/ui/text';
-import { homeBuckets, homeStats, summarySentence } from './home-model';
+import { homeBuckets, homeStats } from './home-model';
 
 type Bucket = 'today' | 'overdue' | 'week';
+
+const BUCKET_LABEL: Readonly<Record<Bucket, string>> = { today: 'Today', overdue: 'Overdue', week: 'This week' };
 
 const DATE = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
@@ -79,7 +82,12 @@ export function HomeView({
   const bucket: Bucket = bucketChoice ?? (buckets.today.length ? 'today' : buckets.overdue.length ? 'overdue' : 'week');
   const shown = buckets[bucket];
   const allDoneToday = bucket === 'today' && buckets.today.length > 0 && buckets.today.every((t) => keepDone.has(t.id));
-  const addForToday = () => openQuickAdd({ assigneeId: user.id, dueDate: bucket === 'week' ? null : today });
+  // Tabs with nothing in them are not drawn, and a strip of one tab becomes the section's description.
+  const tabs = (['today', 'overdue', 'week'] as const)
+    .map((value) => ({ value, count: buckets[value].length }))
+    .filter((tab) => tab.count > 0 || tab.value === bucket);
+  const myOpenTasks = stats.open - openSubtasks;
+  const hasStats = myOpenTasks > 0 || stats.doneThisWeek > 0;
   const listAction: DashAction = {
     label: shown.length > LIST_LIMIT ? `All ${shown.length} in My work` : 'Open My work',
     href: routes.myWork(BUCKET_WHEN[bucket]),
@@ -99,40 +107,36 @@ export function HomeView({
               {greeting ?? 'Good morning'}, {firstName}
             </span>
           }
-          subtitle={summarySentence(stats)}
           actions={
-            <>
-              {can('project:create') ? (
-                <Button
-                  variant="secondary"
-                  leadingIcon={<FolderPlus aria-hidden />}
-                  // In view only this press opens the "view only" dialog instead (see ViewOnlyGuard).
-                  data-plan-write
-                  onClick={() => router.push(routes.newProject())}
-                >
-                  New project
-                </Button>
-              ) : null}
-              <Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ assigneeId: user.id })} data-testid="home-new-task">
-                New task
+            can('project:create') ? (
+              <Button
+                variant="secondary"
+                leadingIcon={<FolderPlus aria-hidden />}
+                // In view only this press opens the "view only" dialog instead (see ViewOnlyGuard).
+                data-plan-write
+                onClick={() => router.push(routes.newProject())}
+              >
+                New project
               </Button>
-            </>
+            ) : undefined
           }
         />
 
-        <StatRow label="Your numbers" data-testid="home-stats">
-          <StatTile label="Due today" value={stats.dueToday} href={routes.myWork('today')} data-testid="home-stat" />
-          <StatTile label="Overdue" value={stats.overdue} href={routes.myWork('overdue')} data-testid="home-stat" />
-          <StatTile
-            label="Open"
-            value={stats.open - openSubtasks}
-            caption={openSubtasks ? `Plus ${openSubtasks} ${openSubtasks === 1 ? 'subtask' : 'subtasks'}` : undefined}
-            href={routes.myWork()}
-            help="Open tasks assigned to you. Subtasks are counted on their own."
-            data-testid="home-stat"
-          />
-          <StatTile label="Done this week" value={stats.doneThisWeek} href={routes.myWork('done')} data-testid="home-stat" />
-        </StatRow>
+        {hasStats ? (
+          <StatRow label="Your numbers" data-testid="home-stats">
+            {myOpenTasks > 0 ? (
+              <StatTile
+                label="My open tasks"
+                value={myOpenTasks}
+                caption={openSubtasks ? `Plus ${countOf(openSubtasks, 'subtask', 'subtasks')}` : undefined}
+                href={routes.myWork()}
+                help="Open tasks assigned to you. Subtasks are counted on their own."
+                data-testid="home-stat"
+              />
+            ) : null}
+            {stats.doneThisWeek > 0 ? <StatTile label="Done by me this week" value={stats.doneThisWeek} href={routes.myWork('done')} data-testid="home-stat" /> : null}
+          </StatRow>
+        ) : null}
 
         <GettingStartedCard
           projectCount={(projects.data ?? []).length}
@@ -147,34 +151,26 @@ export function HomeView({
             <>
               <DashSection
                 title="My tasks"
+                description={tabs.length === 1 && shown.length > 0 ? BUCKET_LABEL[bucket] : undefined}
                 action={listAction}
                 flush
                 data-testid="home-my-tasks"
                 aside={
-                  <Tabs value={bucket} onValueChange={(value) => setBucket(value as Bucket)}>
-                    <TabsList aria-label="When it’s due" className="gap-5 border-b-0">
-                      <TabsTrigger value="today" data-testid="home-tab-today">
-                        Today <Count value={buckets.today.length} label="tasks" />
-                      </TabsTrigger>
-                      <TabsTrigger value="overdue" data-testid="home-tab-overdue">
-                        Overdue <Count value={buckets.overdue.length} tone="critical" label="tasks" />
-                      </TabsTrigger>
-                      <TabsTrigger value="week" data-testid="home-tab-week">
-                        This week <Count value={buckets.week.length} label="tasks" />
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                }
-                footer={
-                  <Button variant="ghost" size="sm" leadingIcon={<Plus aria-hidden />} onClick={addForToday} className="-ml-2">
-                    {bucket === 'week' ? 'Add a task' : 'Add a task for today'}
-                  </Button>
+                  tabs.length > 1 ? (
+                    <Tabs value={bucket} onValueChange={(value) => setBucket(value as Bucket)}>
+                      <TabsList aria-label="When it’s due" className="gap-5 border-b-0">
+                        {tabs.map((tab) => (
+                          <TabsTrigger key={tab.value} value={tab.value} data-testid={`home-tab-${tab.value}`}>
+                            {BUCKET_LABEL[tab.value]} <Count value={tab.count} tone={tab.value === 'overdue' ? 'critical' : undefined} label="tasks" />
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                    </Tabs>
+                  ) : undefined
                 }
               >
                 {list.length === 0 ? (
-                  <EmptyNote action={can('project:create') ? { label: 'Start a project', href: routes.newProject() } : { label: 'Browse projects', href: routes.projects() }}>
-                    Nothing is assigned to you yet. Add a task below, or find work in a project.
-                  </EmptyNote>
+                  <EmptyNote action={{ label: 'New task', onClick: () => openQuickAdd() }}>Nothing is assigned to you yet. Add a task, or find work in a project.</EmptyNote>
                 ) : shown.length === 0 ? (
                   <BucketEmpty bucket={bucket} />
                 ) : (
@@ -201,7 +197,7 @@ export function HomeView({
           }
           rail={
             <>
-              <InboxPreview items={inbox.data?.items ?? []} unread={inbox.data?.unread ?? 0} />
+              <InboxPreview items={inbox.data?.items ?? []} />
               <GoalsSnapshot goals={goals.data ?? []} />
             </>
           }

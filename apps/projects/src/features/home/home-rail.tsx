@@ -21,12 +21,11 @@ import { useInboxActions } from '@/features/inbox/use-inbox-actions';
 
 const ROW = 'rounded-md px-2 py-2 outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-focus';
 
-export function InboxPreview({ items, unread }: { readonly items: readonly NotificationDTO[]; readonly unread: number }) {
+export function InboxPreview({ items }: { readonly items: readonly NotificationDTO[] }) {
   const { open } = useInboxActions();
   return (
     <DashSection
       title="Inbox"
-      description={unread ? `${unread} unread` : undefined}
       action={{ label: 'Open inbox', href: routes.inbox() }}
       flush
       data-testid="home-inbox"

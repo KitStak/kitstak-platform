@@ -295,13 +295,13 @@ export function VariantsTab({ kitItems }: { readonly kitItems: readonly KitItem[
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5" data-testid="variants-tab">
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="flex items-baseline gap-2 text-lg font-semibold text-fg">
-          Variants
-          <span className="text-sm font-normal text-fg-muted tabular-nums">{activeCount}</span>
-        </h2>
-        <div className="w-full sm:w-64">
-          <SearchInput value={query} onValueChange={setQuery} placeholder="Search by name, key or SKU" aria-label="Search variants" />
-        </div>
+        {/* The Variants tab is the visible heading. */}
+        <h2 className="sr-only">Variants</h2>
+        {variants.length > 0 ? (
+          <div className="w-full sm:w-64">
+            <SearchInput value={query} onValueChange={setQuery} placeholder="Search by name, key or SKU" aria-label="Search variants" />
+          </div>
+        ) : null}
         {retiredCount > 0 ? <Switch checked={showRetired} onCheckedChange={setShowRetired} label={`Show retired (${retiredCount})`} size="sm" /> : null}
         <span className="ml-auto flex items-center gap-2">
           {canEdit && activeCount > 0 ? (
@@ -310,7 +310,7 @@ export function VariantsTab({ kitItems }: { readonly kitItems: readonly KitItem[
               Edit attributes
             </Button>
           ) : null}
-          {canEdit ? addMenu : null}
+          {canEdit && variants.length > 0 ? addMenu : null}
         </span>
       </header>
       {variants.length === 0 ? (

@@ -166,7 +166,7 @@ const RECIPES: readonly RecordTriggerRecipe[] = RECORD_TRIGGER_RECIPES.map((reci
     ? {
         ...recipe,
         title: 'Deal won, start the work',
-        description: 'When a CRM deal moves to Won, start a project from a template or a program with the deal’s rates, linked to the deal and its customer.',
+        description: 'When a CRM deal moves to Won, start a project from a template or a program with the deal’s rates, linked to the deal and its client.',
       }
     : recipe,
 );
@@ -316,7 +316,7 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
           ) : null}
           {startsProgram ? (
             <>
-              <Field label="Start the program from" hint="The new program is named after the deal and linked to it and its customer.">
+              <Field label="Start the program from" hint="The new program is named after the deal and linked to it and its client.">
                 {() => (
                   <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Start the program from">
                     {PROGRAM_STARTS.map((option) => {
@@ -417,7 +417,7 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
             </>
           ) : state.kind === 'crm_deal_won' ? (
             <>
-              <Field label="Create the project from" error={errors.templateId} hint="The new project is named after the deal and linked to it and its customer.">
+              <Field label="Create the project from" error={errors.templateId} hint="The new project is named after the deal and linked to it and its client.">
                 {({ inputId, describedBy, invalid }) => (
                   <Select
                     id={inputId}
