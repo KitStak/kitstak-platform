@@ -1,0 +1,81 @@
+# KitStak Crew: contracts
+
+What exists, who owns it and what each phase added, so nobody builds a thing twice. Read [`SPEC.md`](SPEC.md) for what to build and
+`apps/crew/AGENTS.md` for the house rules. When you need something outside your folders, add it in a backwards compatible way and say so.
+
+## 1. Folder ownership
+
+| Folder | Owner |
+|---|---|
+| `apps/crew/**` | Crew |
+| `packages/crew-bridge/**` | Crew (read by Pulse, Ledger, WMS, Projects, Portal) |
+| `core.vendors` (`packages/db/drizzle/0012_core_vendors.sql`, `src/schema/core/vendors.ts`) | `@kitstak/db`. Crew writes only through `upsertVendorKind` in `apps/crew/src/server/domain/vendors.ts`, adds the `temp_agency` kind, and never archives a vendor that has any other kind. Ledger writes the same table. |
+| Preview gate (`previewAccess` in `@kitstak/entitlements`) | `@kitstak/entitlements`. Crew calls it only from `apps/crew/src/server/entitlements.ts`; the layout, `pageFor`, API routes and actions all go through that file (a test enforces it). |
+| App switcher row (`@kitstak/ui/app-switcher`) | `@kitstak/ui`. Crew is a preview app: listed only when a host passes `urls.crew`, no plan badge or add to plan link. |
+
+## 2. Database
+
+- Schema `crew`, migrations in `apps/crew/drizzle`, runner `scripts/db-migrate.ts`, table `drizzle.__kitstak_crew_migrations`,
+  advisory lock key `7_202_611_506`. A fresh database migrates `@kitstak/db`, CRM, WMS, Projects, Pulse, then Crew.
+- Every table has `org_id`, `UNIQUE (org_id, id)`, RLS policy `crew_org_isolation`, and composite foreign keys between Crew tables.
+  The app role is `crew_app`; it reads its own org's rows of `core.organization`, `core.member` and `core."user"`, and reads and writes
+  its own org's `core.vendors`.
+- `crew` is not in the `core.entitlements.module` CHECK until launch.
+
+| Migration | Phase | Contents |
+|---|---|---|
+| `0000_crew_init` | 0 | 24 tables of spec 5.1, 5.2 and 5.8; append only `activity` (KC002); agency org guard trigger; `crew_app` role and grants |
+| `0001_crew_user_delete` | 1 | `crew.activity_immutable` lets `actor_id` go to null (ON DELETE SET NULL of a deleted person), nothing else |
+| `0002_crew_schedule` | 2 | `shift_templates`, `schedule_weeks`, `shifts`, `shift_assignments`, `shift_requests` (spec 5.3) with RLS; `is_sample` on them and on `sites` and `areas`; `shifts.week_start` (FK to the week row), `schedule_weeks.published_snapshot`, `shift_requests.decision_note`; FK from `sites.default_template_id` |
+| `0003_crew_clock` onward | 3 to 7 | as spec section 12, one number higher than first planned |
+
+## 3. `@kitstak/crew-bridge`
+
+Raw SQL over the host's Drizzle executor. Reads never throw; with no `crew` schema they answer empty, null or role `none`.
+
+| Export | Since | Use |
+|---|---|---|
+| `crewAvailability`, `resetAvailabilityCache` | 0 | Is the `crew` schema there |
+| `resolveCrewAccess`, `resolveRole`, `crewRoleFromOrgRole`, `crewRoleAtLeast`, `canSeePay`, `canSeePrivate`, `isCrewRole`, `parseOrgRole` | 0 | A person's Crew role and sight |
+| `getSetupSignals` | 0 | Onboarding step signals (spec 9); null when Crew is absent |
+| `crewUrls` | 0 | Deep links into Crew |
+| `countBillablePeople` | 1 | Active people that count toward the per person price |
+| `getPeopleForWmsUsers` | 1 | Names, numbers and site only (`CrewPersonRef`), never pay or private fields |
+
+## 4. Phase log
+
+**Phase 0: scaffold.** Shell from Pulse, preview gate and locked screen (pages render nothing when locked, not only the layout),
+every spec 6.1 route with its empty state, welcome claim step, search and palette, kiosk and agency links answering "not active",
+`/api/health`, `/api/v1/me`. Seed: sites MLT1 and KS2 with areas for `kitstak`.
+
+**Phase 1: people and import.** Settings (general, sites and areas, labor classes, people and roles with site scope), people list,
+form and detail (Overview, Pay, Activity) with pay and private fields removed on the server by role, agencies and agency links with
+public submissions (`/join/a/[token]`), the People import (check, errors per row, skip bad rows, commit, 7 day undo, PIN slips) and
+export, PIN and badge reset. Seed: 48 people (30 employees, 14 temps from "Brightway Staffing", 4 seasonal), 3 leads, roles.
+Differences from the spec, confirmed by the coordinator: People pages need `crew:read` (leads and viewers can open them, without pay
+or private fields); email, phone and notes count as private; a look-alike import row is skipped; labor classes have no Pulse mirror
+until Phase 8; sample data came with Phase 2.
+
+**Phase 2: schedule.** Pure rules in `src/lib/schedule.ts`, `src/lib/time/zone.ts` and `src/lib/notices.ts`. Domain: `templates`, `schedule` (read,
+templates to shifts, edits with `version`, one person or a crew for the week, copy last week, clear the draft), `schedule-core` (the one place
+an assignment is written; locks the week, then the shift), `schedule-dto` (the only place the sight rules of 3.2 are applied), `publish`,
+`shift-requests`, `my-work`, `notices`, `sample-data`. Screens: `/schedule`, `/schedule/templates`, `/schedule/requests`, `/me`, the notices
+bell, Schedule notices and Sample data in Settings. API: `GET /api/v1/schedule`, `PUT /api/v1/schedule/shifts`, `GET /api/v1/notifications`.
+Bridge: `crew_schedule` ignores sample weeks. Seed: templates, last and this week published, next week a draft with 4 open slots at MLT1.
+Hooks for later phases: `clearanceWarnings` (Phase 6) and `timeOffWarnings` (Phase 5) in `schedule-core.ts` answer nothing today; a
+`not_cleared` or `time_off` warning already asks for a typed reason.
+Rules to keep: every change to a week calls `markChanged`; a publish compares per person hashes in `published_snapshot`, so it tells only the
+people whose shifts changed and a repeat tells nobody; email rows carry the key `schedule:<week>:<publish>:<person>` and go out after the
+answer (`deliverScheduleEmail`; with no mail key they stay in `crew.outbox_email` as `skipped`). The cron tick that retries email comes later.
+Choices made here: leads, viewers and `/me` read a published week as it is now, so unsent edits show to them; a pickup is for the person's
+home site; a swap needs the supervisor, not the coworker; nobody decides their own request; a supervisor with sites assigns only the people
+of those sites; a person on the schedule cannot be removed (end them instead).
+
+**Review fixes after Phase 2** (no new migration; the pending request index is already in 0002). A supervisor with sites works with
+their own imports only. Undo is all or nothing (`checkUndo`): it is refused outside the reader's sites, without the right for pay or
+private details the file changed, when a person, their private details or their pay changed since, and when a made person is on the
+schedule or leads someone who stays. Check messages and the lead picker name nobody outside the reader's sites. Agency links and
+submissions follow site scope, and only a role with every site edits or archives the vendor row. PIN hashing is async and outside the
+transaction (`hashPin` and `verifyPin` return promises). Public requests get their sender from `src/server/http/sender.ts`.
+Lock order for every schedule writer: weeks, then shifts (`lockShifts`), then the request, then people. Ended and removed people get no
+email, and seeded people have `@crew-seed.example` addresses.

@@ -7,7 +7,7 @@ export interface NavLink {
 }
 
 export interface ProductNav {
-  readonly id: 'wms' | 'crm' | 'projects' | 'pulse';
+  readonly id: 'wms' | 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger';
   readonly href: string;
   readonly name: string;
   readonly tag: string;
@@ -17,8 +17,8 @@ export interface ProductNav {
   readonly links: readonly NavLink[];
 }
 
-/** Products shown in the header menu, the mobile drawer and the footer. */
-export const PRODUCT_NAV: readonly ProductNav[] = [
+/** The four apps that have always been open. */
+const CORE_NAV: readonly ProductNav[] = [
   {
     id: 'wms',
     href: ROUTES.wms,
@@ -77,6 +77,41 @@ export const PRODUCT_NAV: readonly ProductNav[] = [
   },
 ];
 
+/**
+ * Crew and Ledger. Before launch they get their own "Coming soon" row in the Products menu and sit
+ * after the live apps in the drawer and the footer. When a go-live switch is on, that app moves into
+ * PRODUCT_NAV with the others. No deep links before launch: the visitor should land on the top.
+ */
+const ANNOUNCED_NAV: readonly ProductNav[] = [
+  {
+    id: 'crew',
+    href: ROUTES.crew,
+    name: 'KitStak Crew',
+    tag: 'Crew',
+    blurb: 'Shifts, a time clock and the labor plan for the floor.',
+    status: availabilityLabel('crew'),
+    links: [],
+  },
+  {
+    id: 'ledger',
+    href: ROUTES.ledger,
+    name: 'KitStak Ledger',
+    tag: 'Ledger',
+    blurb: 'Invoices, collections, bills and one month-end close.',
+    status: availabilityLabel('ledger'),
+    links: [],
+  },
+];
+
+/** Products shown in the header menu, the mobile drawer and the footer: every app you can start on. */
+export const PRODUCT_NAV: readonly ProductNav[] = [
+  ...CORE_NAV,
+  ...ANNOUNCED_NAV.filter((product) => product.status === null),
+];
+
+/** Crew and Ledger while they are "Coming soon". Empty once both are live. */
+export const PLANNED_NAV: readonly ProductNav[] = ANNOUNCED_NAV.filter((product) => product.status !== null);
+
 /** Top-level header links (the Products menu is rendered separately, before these). */
 export const PRIMARY_NAV: readonly NavLink[] = [
   { href: ROUTES.platform, label: 'Platform' },
@@ -94,6 +129,8 @@ export const PRODUCT_PATHS: readonly string[] = [
   ROUTES.crm,
   ROUTES.projects,
   ROUTES.pulse,
+  ROUTES.crew,
+  ROUTES.ledger,
 ];
 
 /** True when `href` is the page at `pathname`. Links to a section (`#...`) are never "the page". */

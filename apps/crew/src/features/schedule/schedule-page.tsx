@@ -1,0 +1,61 @@
+import 'server-only';
+import { CalendarDays, Inbox, LayoutTemplate } from 'lucide-react';
+import { Page, Panel } from '@/components/layout/page';
+import { ButtonLink } from '@/components/crew/button-link';
+import { Teach } from '@/components/crew/teach';
+import { BlockedPage } from '@/features/people/blocked';
+import { listPersonRecords } from '@/server/domain/people';
+import { getScheduleWeek } from '@/server/domain/schedule';
+import { pageFor } from '@/server/page';
+import { routes } from '@/lib/routes';
+import { ScheduleView, type PersonOption } from './schedule-view';
+
+export interface ScheduleSearch {
+  readonly site?: string;
+  readonly week?: string;
+}
+
+/** `/schedule` (docs/crew/SPEC.md 6.1): the week grid for one site. */
+export async function SchedulePage({ search }: { readonly search: ScheduleSearch }) {
+  const { ctx, can, locked, access } = await pageFor('/schedule');
+  if (locked) return null;
+  if (!can('schedule:read')) return <BlockedPage title="Schedule" role={access.role} />;
+  let week;
+  try {
+    week = await getScheduleWeek(ctx, { siteId: search.site ?? null, week: search.week ?? null });
+  } catch {
+    return (
+      <Page title="Schedule" width="narrow">
+        <Panel>
+          <Teach testId="schedule-no-site" icon={CalendarDays} title="No site to schedule yet" why="Add a site in Settings first. Each site has its own week, time zone and shift templates." actions={can('settings:manage') ? <ButtonLink href={routes.settings()}>Open Settings</ButtonLink> : null} />
+        </Panel>
+      </Page>
+    );
+  }
+  // Everyone who can be put on a shift here: current people of this site, for the pickers.
+  const pickable: PersonOption[] = week.canEdit
+    ? (await listPersonRecords(ctx, access, { siteId: week.site.id, status: 'current' })).map((person) => ({ value: person.id, label: `${person.preferredName?.trim() || person.firstName} ${person.lastName}`, number: person.number, areaName: person.usualAreaName }))
+    : [];
+  return (
+    <Page
+      title="Schedule"
+      icon={<CalendarDays aria-hidden className="size-6 text-icon" />}
+      subtitle={access.role === 'lead' ? 'Your crew this week, and the open shifts at your sites.' : 'Build the week from your shift templates, then publish it so everyone sees their shifts.'}
+      width="full"
+      actions={
+        week.canEdit ? (
+          <>
+            <ButtonLink href={routes.scheduleRequests()} variant="secondary" icon={<Inbox aria-hidden />} testId="schedule-requests-link">
+              {week.pendingRequests > 0 ? `Requests (${week.pendingRequests})` : 'Requests'}
+            </ButtonLink>
+            <ButtonLink href={routes.scheduleTemplates()} variant="secondary" icon={<LayoutTemplate aria-hidden />}>
+              Templates
+            </ButtonLink>
+          </>
+        ) : null
+      }
+    >
+      <ScheduleView week={week} pickable={pickable} />
+    </Page>
+  );
+}

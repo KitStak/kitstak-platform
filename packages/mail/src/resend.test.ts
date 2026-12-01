@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  encodeAttachments,
   idempotencyKeyFor,
+  MAX_ATTACHMENT_BYTES,
   resendReady,
   resolveEmailProvider,
   sendWithResend,
@@ -162,5 +164,47 @@ describe('idempotencyKeyFor', () => {
     expect(idempotencyKeyFor(long)).toBe(idempotencyKeyFor(long));
     expect(idempotencyKeyFor(long).length).toBeLessThanOrEqual(256);
     expect(idempotencyKeyFor('a')).not.toBe(idempotencyKeyFor('b'));
+  });
+});
+
+describe('attachments', () => {
+  it('sends no attachments field when there are none, so existing mail is unchanged', async () => {
+    const { fetch, calls } = fakeResend(200, '{"id":"m"}');
+    await sendWithResend({ ...MESSAGE, attachments: [] }, { env: READY, fetch });
+    expect(calls[0]!.body).not.toHaveProperty('attachments');
+  });
+
+  it('encodes bytes as base64 and passes a base64 string through, with the content type', async () => {
+    const { fetch, calls } = fakeResend(200, '{"id":"m"}');
+    const bytes = new TextEncoder().encode('%PDF-1.7 hello');
+    const result = await sendWithResend(
+      {
+        ...MESSAGE,
+        attachments: [
+          { filename: 'INV-1042.pdf', contentType: 'application/pdf', content: bytes },
+          { filename: 'note.txt', base64: 'aGk=' },
+        ],
+      },
+      { env: READY, fetch },
+    );
+    expect(result).toEqual({ ok: true, messageId: 'm' });
+    expect(calls[0]!.body.attachments).toEqual([
+      { filename: 'INV-1042.pdf', content: Buffer.from(bytes).toString('base64'), content_type: 'application/pdf' },
+      { filename: 'note.txt', content: 'aGk=' },
+    ]);
+  });
+
+  it('refuses a bad file name or bad base64 without calling Resend', async () => {
+    const { fetch, calls } = fakeResend(200, '{}');
+    expect(await sendWithResend({ ...MESSAGE, attachments: [{ filename: '../x.pdf', base64: 'aGk=' }] }, { env: READY, fetch })).toMatchObject({ ok: false, kind: 'fatal' });
+    expect(await sendWithResend({ ...MESSAGE, attachments: [{ filename: 'x.pdf', base64: 'not base64!' }] }, { env: READY, fetch })).toMatchObject({ ok: false, kind: 'fatal' });
+    expect(await sendWithResend({ ...MESSAGE, attachments: [{ filename: '  ', base64: 'aGk=' }] }, { env: READY, fetch })).toMatchObject({ ok: false, kind: 'fatal' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses attachments above the size limit', () => {
+    const big = new Uint8Array(MAX_ATTACHMENT_BYTES + 3);
+    expect(encodeAttachments([{ filename: 'big.pdf', content: big }])).toMatchObject({ ok: false });
+    expect(encodeAttachments(undefined)).toEqual({ ok: true, value: [] });
   });
 });

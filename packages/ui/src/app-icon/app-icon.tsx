@@ -9,7 +9,11 @@
  */
 import * as React from 'react';
 
-export type AppIconId = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse';
+/**
+ * `ledger` and `crew` are planned apps with no app yet (docs/ledger/REFERENCE.md, docs/crew/REFERENCE.md).
+ * Their icons are here so the brand set stays whole; nothing should list them as live apps.
+ */
+export type AppIconId = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse' | 'ledger' | 'crew';
 
 const RED = '#C8102E';
 const PINK = '#D65A6E';
@@ -70,6 +74,24 @@ const ICONS: Readonly<Record<AppIconId, { readonly offsetY: number; readonly sha
       ['40,117 82,117 100,99 118,117 160,117 160,147 118,147 100,129 82,147 40,147', PINK],
     ],
   },
+  // Planned. A T: the red bar over a pink stem. Redrawn from the brand file to fill the same
+  // 100 tall box as the live icons, with the CRM icon's 26 thick bars and 11 gap.
+  ledger: {
+    offsetY: 0,
+    shapes: [
+      [46, 50, 108, 26, RED],
+      [87, 87, 26, 63, PINK],
+    ],
+  },
+  // Planned. Named "people" in the brand export: a pink head over red shoulders. The brand file's
+  // shapes scaled by 25/28 about the centre, so they run y 50 to 150 like the live icons.
+  crew: {
+    offsetY: 0,
+    shapes: [
+      ['73.21,50 126.79,50 100,96.43', PINK],
+      ['46.43,150 100,103.57 153.57,150 122.66,150 100,130.36 77.34,150', RED],
+    ],
+  },
 };
 
 export interface AppIconProps {
@@ -80,8 +102,9 @@ export interface AppIconProps {
 }
 
 /**
- * Where the artwork sits on the 200×200 artboard, across all five icons (x 34 to 166, y 50 to 150).
+ * Where the artwork sits on the 200×200 artboard, across every app icon (x 34 to 166, y 50 to 150).
  * Use it as a view box to draw an icon without the file's padding, as the KitStak lockup does.
+ * The planned Ledger and Crew icons were resized to fit inside it, so they line up with the others.
  */
 export const APP_ICON_ARTWORK_BOX = { x: 34, y: 50, width: 132, height: 100 } as const;
 

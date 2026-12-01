@@ -4,6 +4,7 @@
  * Copy rules: plain words, short sentences, 20 words at most.
  */
 import type { FaqItem } from '@/components/product/cta';
+import { COMING_SOON_APPS, announcedName, comingSoonNames } from '@/components/site-links';
 import {
   BILLING_POLICY,
   BUNDLE_OFF,
@@ -12,6 +13,7 @@ import {
   YEARLY_OFF,
   includedSeatsLabel,
   midMonthSeatExample,
+  priceInWords,
   priceOf,
 } from '@/lib/pricing';
 
@@ -23,6 +25,9 @@ export const HERO = {
 } as const;
 
 export const CARDS_NOTE = `Use two or more apps and save ${BUNDLE_OFF} on every one.`;
+
+/** Above the Crew and Ledger cards. */
+export const PLANNED_LEAD = `${comingSoonNames()} ${COMING_SOON_APPS.length === 1 ? 'has a price' : 'have prices'} but no app yet. Not in the calculator. When an app opens, it counts toward the bundle.`;
 
 export const CALCULATOR = {
   title: 'Price your plan.',
@@ -110,6 +115,10 @@ export const PRICING_FAQ: readonly FaqItem[] = [
     question: 'How many people can use Pulse?',
     answer: `${includedSeatsLabel('pulse')}. That is ${pulseSeats} people for one flat price. For a bigger team, talk to us.`,
   },
+  ...COMING_SOON_APPS.map((id) => ({
+    question: `When can I buy ${announcedName(id)}?`,
+    answer: `Not yet. It is planned at ${priceInWords(id)}${includedSeatsLabel(id) ? `, ${includedSeatsLabel(id)?.toLowerCase()}` : ''}. Ask to be told when it opens.`,
+  })),
   {
     question: 'Is sales tax included?',
     answer: 'No. If sales tax applies to you, it is added at checkout and shown as its own line.',
