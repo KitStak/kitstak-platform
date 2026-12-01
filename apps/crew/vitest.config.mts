@@ -17,6 +17,10 @@ export default defineConfig({
     restoreMocks: true,
     passWithNoTests: true,
     environment: 'node',
+    // Database tests share one local Postgres. Deleting a user alone takes over a second, because the
+    // cascade visits every app's schema, so the 5 s default fails when another suite runs beside this one.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     // Loads .env.local so database tests can find DATABASE_URL (they skip when it is not reachable).
     setupFiles: ['src/test/setup-env.ts'],
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],

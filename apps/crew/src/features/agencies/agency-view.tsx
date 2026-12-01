@@ -38,7 +38,7 @@ function Contact({ detail }: { readonly detail: AgencyDetail }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-fg-muted">
-          {detail.agency.sharedWith.length > 0 ? `This company is also a ${detail.agency.sharedWith.join(', ').replace(/_/g, ' ')} vendor, so it stays when Crew stops using it.` : 'Only Crew uses this vendor.'}
+          {!detail.agency.canEdit ? 'Every site shares this agency, so only someone who runs all sites can change it.' : detail.agency.sharedWith.length > 0 ? `This company is also a ${detail.agency.sharedWith.join(', ').replace(/_/g, ' ')} vendor, so it stays when Crew stops using it.` : 'Only Crew uses this vendor.'}
         </p>
         <div className="flex gap-2">
           {detail.agency.canArchive ? (
@@ -46,7 +46,7 @@ function Contact({ detail }: { readonly detail: AgencyDetail }) {
               Archive
             </Button>
           ) : null}
-          <Button variant="secondary" loading={pending === 'save'} onClick={() => void run('save', () => updateAgencyAction({ vendorId: detail.agency.id, name, email: email || null, phone: phone || null, notes: notes || null }), { success: 'Saved' })}>
+          <Button variant="secondary" disabled={!detail.agency.canEdit} loading={pending === 'save'} onClick={() => void run('save', () => updateAgencyAction({ vendorId: detail.agency.id, name, email: email || null, phone: phone || null, notes: notes || null }), { success: 'Saved' })}>
             Save
           </Button>
         </div>

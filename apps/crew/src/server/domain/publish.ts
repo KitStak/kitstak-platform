@@ -137,7 +137,7 @@ export const publishWeek = scoped(async function publishWeek(ctx: DomainContext,
     const tell = [...diff.changed, ...diff.removed];
     const settings = await loadSettings(ctx.orgId, tx);
     const who = tell.length
-      ? await tx.select({ id: people.id, userId: people.userId, email: people.email, notifyEmail: people.notifyEmail, isSample: people.isSample }).from(people).where(and(eq(people.orgId, ctx.orgId), inArray(people.id, tell), isNull(people.deletedAt)))
+      ? await tx.select({ id: people.id, userId: people.userId, email: people.email, notifyEmail: people.notifyEmail, status: people.status, isSample: people.isSample }).from(people).where(and(eq(people.orgId, ctx.orgId), inArray(people.id, tell), isNull(people.deletedAt)))
       : [];
     const previous = week.publishedSnapshot ?? {};
     const notices: NoticeInput[] = [];
@@ -147,7 +147,7 @@ export const publishWeek = scoped(async function publishWeek(ctx: DomainContext,
       const kind = previous[person.id] ? 'schedule_changed' : 'schedule_published';
       const params = { siteName: site.name, weekStart, shifts: data.notice.get(person.id) ?? [], publishCount };
       if (person.userId) notices.push({ userId: person.userId, kind, params, url: '/me' });
-      if (input.email !== false && settings.scheduleEmail && person.notifyEmail && person.email) emails.push({ personId: person.id, kind, params, idempotencyKey: `schedule:${week.id}:${publishCount}:${person.id}` });
+      if (input.email !== false && settings.scheduleEmail && person.status !== 'ended' && person.notifyEmail && person.email) emails.push({ personId: person.id, kind, params, idempotencyKey: `schedule:${week.id}:${publishCount}:${person.id}` });
     }
     const noticeCount = await addNotices(tx, ctx.orgId, notices);
     const emailCount = await queueEmails(tx, ctx.orgId, emails);

@@ -67,6 +67,11 @@ interface SeedPerson {
   readonly emergency: boolean;
 }
 
+/** A made up address for every seeded person. The login link is the user id, never this address. */
+export function seedEmail(row: Pick<SeedPerson, 'firstName' | 'lastName' | 'number'>): string {
+  return `${row.firstName}.${row.lastName}.${row.number}`.toLowerCase().replace(/[^a-z0-9.]/g, '') + '@crew-seed.example';
+}
+
 const AREAS = ['KIT1', 'KIT2', 'RECV', 'PICK', 'SHIP'] as const;
 
 /** The 48 people of SPEC 10, as plain data. Pure, so it is the same every run. */
@@ -192,15 +197,17 @@ export const seedPhase1 = scoped(async function seedPhase1(ctx: DomainContext, o
         agencyRef: row.agencyRef,
         startDate: addDays(today, row.startOffsetDays),
         language: row.language,
-        email: row.userEmail ?? `${row.firstName}.${row.lastName}.${row.number}`.toLowerCase().replace(/[^a-z0-9.]/g, '') + '@crew-seed.example',
+        email: seedEmail(row),
         phone: `555-01${row.number.replace(/\D/g, '').slice(-2)}`,
         userId,
         notifyEmail: true,
       };
       const found = byNumber.get(row.number) ?? null;
       if (found) {
+        // Earlier seeds put the login's own address on the person: swap it for a made up one.
+        if (row.userEmail) await tx.update(people).set({ email: seedEmail(row) }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, found.id), eq(people.email, row.userEmail)));
         // Idempotent: a person the seed made before is left as it is (and any edit made since is kept).
-        if (devPins && !found.pinHash) await tx.update(people).set({ pinHash: hashPin(SEED_PIN), pinSetAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, found.id)));
+        if (devPins && !found.pinHash) await tx.update(people).set({ pinHash: await hashPin(SEED_PIN), pinSetAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, found.id)));
         continue;
       }
       const result = await writePerson(tx, ctx, null, input, {
@@ -209,7 +216,7 @@ export const seedPhase1 = scoped(async function seedPhase1(ctx: DomainContext, o
         options: { source: 'system', sourceRef: `seed:person:${row.number}` },
       });
       idOf.set(row.number, result.id);
-      if (devPins) await tx.update(people).set({ pinHash: hashPin(SEED_PIN), pinSetAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, result.id)));
+      if (devPins) await tx.update(people).set({ pinHash: await hashPin(SEED_PIN), pinSetAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, result.id)));
     }
     return {
       people: plan.length,

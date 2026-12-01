@@ -90,7 +90,11 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
   const { run, pending, fields } = useRun();
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
   const areaOptions = useMemo(() => options.areas.filter((area) => area.siteId === form.homeSiteId), [options.areas, form.homeSiteId]);
-  const leadOptions = useMemo(() => options.leads.filter((lead) => lead.value !== person?.id), [options.leads, person?.id]);
+  // The list holds only people this reader may see; a lead from another site stays picked.
+  const leadOptions = useMemo(() => {
+    const listed = options.leads.filter((lead) => lead.value !== person?.id);
+    return person?.leadPersonId && !listed.some((lead) => lead.value === person.leadPersonId) ? [...listed, { value: person.leadPersonId, label: person.leadName ?? 'Their lead now' }] : listed;
+  }, [options.leads, person]);
   const isNew = person === null;
 
   const save = async () => {

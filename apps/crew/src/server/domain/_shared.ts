@@ -59,6 +59,7 @@ const UNIQUE_MESSAGES: Readonly<Record<string, string>> = {
   labor_classes_code_key: 'Another labor class already uses that code.',
   people_number_key: 'Another person already uses that number.',
   people_user_key: 'That login is already linked to another person.',
+  shift_requests_pending_key: 'You already asked about this shift. Your supervisor will decide soon.',
   people_badge_key: 'Another person already has that badge.',
   vendors_org_name_unique: 'Another vendor already has that name.',
 };

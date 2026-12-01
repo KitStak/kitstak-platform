@@ -27,7 +27,7 @@ import { logActivity } from './activity';
 import { addNotices } from './notices';
 import { siteInScope } from './people';
 import { personName } from './schedule-dto';
-import { insertAssignment, liveAssignmentCount, lockShift, markChanged, reasonNeeded, warningsFor, type ShiftRecord } from './schedule-core';
+import { insertAssignment, liveAssignmentCount, lockShifts, markChanged, reasonNeeded, warningsFor, type ShiftRecord } from './schedule-core';
 
 /** Marks waiting requests whose shift has started as ended. Safe to call on every read. */
 export async function expireRequests(executor: Executor, orgId: string): Promise<number> {
@@ -81,8 +81,8 @@ async function insertRequest(tx: Executor, ctx: DomainContext, values: { kind: R
 /** Ask to pick up an open slot on a published shift at your home site. */
 export const requestPickup = scoped(async function requestPickup(ctx: DomainContext, input: { readonly shiftId: string; readonly note?: string | null }): Promise<{ readonly id: string }> {
   const access = await requireSelf(ctx);
+  await expireRequests(db, ctx.orgId);
   return inTx(async (tx) => {
-    await expireRequests(tx, ctx.orgId);
     const person = await myPerson(tx, ctx.orgId, access.linkedPersonId);
     const shift = await askableShift(tx, ctx.orgId, input.shiftId);
     if (shift.siteId !== person.homeSiteId) throw forbidden('You can pick up open shifts at your own site only.');
@@ -95,8 +95,8 @@ export const requestPickup = scoped(async function requestPickup(ctx: DomainCont
 /** Ask to give back a shift you are on. */
 export const requestDrop = scoped(async function requestDrop(ctx: DomainContext, input: { readonly shiftId: string; readonly note?: string | null }): Promise<{ readonly id: string }> {
   const access = await requireSelf(ctx);
+  await expireRequests(db, ctx.orgId);
   return inTx(async (tx) => {
-    await expireRequests(tx, ctx.orgId);
     const person = await myPerson(tx, ctx.orgId, access.linkedPersonId);
     const shift = await askableShift(tx, ctx.orgId, input.shiftId);
     if (!(await isOn(tx, ctx.orgId, shift.id, person.id))) throw conflict('You are not on this shift.');
@@ -107,8 +107,8 @@ export const requestDrop = scoped(async function requestDrop(ctx: DomainContext,
 /** Ask to trade your shift for a coworker's shift at the same site. */
 export const requestSwap = scoped(async function requestSwap(ctx: DomainContext, input: { readonly shiftId: string; readonly toShiftId: string; readonly toPersonId: string; readonly note?: string | null }): Promise<{ readonly id: string }> {
   const access = await requireSelf(ctx);
+  await expireRequests(db, ctx.orgId);
   return inTx(async (tx) => {
-    await expireRequests(tx, ctx.orgId);
     const person = await myPerson(tx, ctx.orgId, access.linkedPersonId);
     const mine = await askableShift(tx, ctx.orgId, input.shiftId);
     const theirs = await askableShift(tx, ctx.orgId, input.toShiftId);
@@ -263,8 +263,13 @@ export interface DecideInput {
 export const decideShiftRequest = scoped(async function decideShiftRequest(ctx: DomainContext, input: DecideInput): Promise<{ readonly status: RequestStatus }> {
   const access = await requireCrew(ctx, 'request:decide');
   if (!isUuid(input.requestId)) throw notFound('That request');
+  // Outside the transaction: it touches other people's requests, and an ended one stays ended.
+  await expireRequests(db, ctx.orgId);
   return inTx(async (tx) => {
-    await expireRequests(tx, ctx.orgId);
+    const [asked] = await tx.select({ shiftId: shiftRequests.shiftId, toShiftId: shiftRequests.toShiftId }).from(shiftRequests).where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.id, input.requestId)));
+    if (!asked) throw notFound('That request');
+    // Weeks, then shifts, then the request: the order every other writer takes them in.
+    const held = await lockShifts(tx, ctx.orgId, asked.toShiftId ? [asked.shiftId, asked.toShiftId] : [asked.shiftId]);
     const [locked] = await tx.select().from(shiftRequests).where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.id, input.requestId))).for('update');
     if (!locked) throw notFound('That request');
     const [row] = await requestQuery(tx).where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.id, locked.id)));
@@ -276,7 +281,7 @@ export const decideShiftRequest = scoped(async function decideShiftRequest(ctx: 
     if (access.linkedPersonId && requester === access.linkedPersonId) throw forbidden('You cannot decide your own request. Ask another supervisor.');
     const note = cleanText(input.note)?.slice(0, 500) ?? null;
     const status: RequestStatus = input.approve ? 'approved' : 'declined';
-    if (input.approve) await apply(tx, ctx, locked, note);
+    if (input.approve) await apply(tx, ctx, locked, held, note);
     await tx.update(shiftRequests).set({ status, decidedBy: ctx.userId, decidedAt: new Date(), decisionNote: note, updatedAt: new Date() }).where(eq(shiftRequests.id, locked.id));
     const [requesterRow] = requester ? await tx.select({ userId: people.userId }).from(people).where(and(eq(people.orgId, ctx.orgId), eq(people.id, requester))) : [];
     if (requesterRow?.userId) {
@@ -290,17 +295,17 @@ export const decideShiftRequest = scoped(async function decideShiftRequest(ctx: 
 type RequestRecord = typeof shiftRequests.$inferSelect;
 
 /** Makes an approved request true on the schedule. */
-async function apply(tx: Executor, ctx: DomainContext, request: RequestRecord, note: string | null): Promise<void> {
-  const shift = await lockShift(tx, ctx.orgId, request.shiftId);
-  if (shift.status !== 'active') throw conflict('This shift was cancelled.');
+async function apply(tx: Executor, ctx: DomainContext, request: RequestRecord, held: ReadonlyMap<string, ShiftRecord>, note: string | null): Promise<void> {
+  const shift = held.get(request.shiftId);
+  if (!shift || shift.status !== 'active') throw conflict('This shift was cancelled.');
   if (request.kind === 'pickup') {
     await insertAssignment(tx, ctx, shift, request.toPersonId!, { overrideReason: note && isReason(note) ? note : null });
   } else if (request.kind === 'drop') {
     const done = await tx.update(shiftAssignments).set({ deletedAt: new Date(), updatedAt: new Date() }).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.shiftId, shift.id), eq(shiftAssignments.personId, request.fromPersonId!), isNull(shiftAssignments.deletedAt))).returning({ id: shiftAssignments.id });
     if (done.length === 0) throw conflict('This person is not on the shift anymore.');
   } else {
-    const other = await lockShift(tx, ctx.orgId, request.toShiftId!);
-    if (other.status !== 'active') throw conflict('The other shift was cancelled.');
+    const other = held.get(request.toShiftId!);
+    if (!other || other.status !== 'active') throw conflict('The other shift was cancelled.');
     const [mine] = await tx.select().from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.shiftId, shift.id), eq(shiftAssignments.personId, request.fromPersonId!), isNull(shiftAssignments.deletedAt)));
     const [theirs] = await tx.select().from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.shiftId, other.id), eq(shiftAssignments.personId, request.toPersonId!), isNull(shiftAssignments.deletedAt)));
     if (!mine || !theirs) throw conflict('One of them is not on their shift anymore.');

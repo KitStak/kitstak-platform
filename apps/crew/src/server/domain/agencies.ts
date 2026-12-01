@@ -6,18 +6,18 @@
  * its own people; each submission waits until a supervisor accepts it, and then becomes a person.
  */
 import 'server-only';
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { vendors, type Vendor } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { agencyLinks, agencySubmissions, people, sites } from '@/server/db/schema';
-import { conflict, invalid, notFound } from '@/server/errors';
+import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { canCrew } from '@/lib/permissions';
-import { accessDenied, crewAccessFor } from './access';
+import { accessDenied, crewAccessFor, type CrewAccess } from './access';
 import { cleanText, inTx, isUuid, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { newLinkToken } from './pins';
-import { siteInScope, writePerson } from './people';
+import { peopleScope, siteInScope, writePerson } from './people';
 import { upsertVendorKind } from './vendors';
 
 export const LINK_DAYS_DEFAULT = 14;
@@ -38,18 +38,30 @@ export interface AgencyRow {
   readonly pendingSubmissions: number;
 }
 
+/** A supervisor with sites sees and changes only the links (and what came in through them) of those sites. */
+function linkScope(access: CrewAccess): SQL | undefined {
+  if (access.role !== 'supervisor' || !access.siteIds) return undefined;
+  return access.siteIds.length > 0 ? inArray(agencyLinks.siteId, [...access.siteIds]) : sql`false`;
+}
+
+/** The vendor row is the whole company's, and Ledger pays from it: only a role with every site changes it. */
+const managesVendors = (access: CrewAccess): boolean => !(access.role === 'supervisor' && access.siteIds);
+function requireVendorManage(access: CrewAccess): void {
+  if (!managesVendors(access)) throw forbidden('This agency is shared by every site. Ask someone who runs all sites to change it.');
+}
+
 const agencyWhere = (orgId: string) => and(eq(vendors.orgId, orgId), sql`'temp_agency' = any(${vendors.kinds})`, isNull(vendors.archivedAt), isNull(vendors.deletedAt));
 
 export const listAgencies = scoped(async function listAgencies(ctx: DomainContext): Promise<AgencyRow[]> {
-  await requireManage(ctx);
+  const access = await requireManage(ctx);
   const [rows, counts, pending] = await Promise.all([
     db.select().from(vendors).where(agencyWhere(ctx.orgId)).orderBy(asc(vendors.name)),
-    db.select({ id: people.agencyVendorId, n: sql<number>`count(*)::int` }).from(people).where(and(eq(people.orgId, ctx.orgId), isNull(people.deletedAt), eq(people.status, 'active'))).groupBy(people.agencyVendorId),
+    db.select({ id: people.agencyVendorId, n: sql<number>`count(*)::int` }).from(people).where(and(eq(people.orgId, ctx.orgId), isNull(people.deletedAt), eq(people.status, 'active'), peopleScope(access))).groupBy(people.agencyVendorId),
     db
       .select({ id: agencyLinks.vendorId, n: sql<number>`count(*)::int` })
       .from(agencySubmissions)
       .innerJoin(agencyLinks, and(eq(agencyLinks.orgId, agencySubmissions.orgId), eq(agencyLinks.id, agencySubmissions.linkId)))
-      .where(and(eq(agencySubmissions.orgId, ctx.orgId), eq(agencySubmissions.status, 'pending')))
+      .where(and(eq(agencySubmissions.orgId, ctx.orgId), eq(agencySubmissions.status, 'pending'), linkScope(access)))
       .groupBy(agencyLinks.vendorId),
   ]);
   const active = new Map(counts.map((row) => [row.id, row.n]));
@@ -85,7 +97,7 @@ export interface SubmissionRow {
 }
 
 export interface AgencyDetail {
-  readonly agency: AgencyRow & { readonly notes: string | null; readonly canArchive: boolean; readonly sharedWith: readonly string[] };
+  readonly agency: AgencyRow & { readonly notes: string | null; readonly canEdit: boolean; readonly canArchive: boolean; readonly sharedWith: readonly string[] };
   readonly people: readonly { readonly id: string; readonly number: string; readonly name: string; readonly status: string; readonly siteName: string | null; readonly agencyRef: string | null; readonly startDate: string | null }[];
   readonly links: readonly AgencyLinkRow[];
   readonly submissions: readonly SubmissionRow[];
@@ -107,19 +119,19 @@ export const getAgency = scoped(async function getAgency(ctx: DomainContext, ven
       .select({ id: people.id, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName, status: people.status, siteName: sites.name, homeSiteId: people.homeSiteId, agencyRef: people.agencyRef, startDate: people.startDate })
       .from(people)
       .leftJoin(sites, and(eq(sites.orgId, people.orgId), eq(sites.id, people.homeSiteId)))
-      .where(and(eq(people.orgId, ctx.orgId), eq(people.agencyVendorId, vendorId), isNull(people.deletedAt)))
+      .where(and(eq(people.orgId, ctx.orgId), eq(people.agencyVendorId, vendorId), isNull(people.deletedAt), peopleScope(access)))
       .orderBy(asc(people.lastName), asc(people.firstName)),
     db
       .select({ link: agencyLinks, siteName: sites.name, used: sql<number>`(select count(*)::int from crew.agency_submissions s where s.org_id = ${agencyLinks.orgId} and s.link_id = ${agencyLinks.id} and s.status <> 'rejected')` })
       .from(agencyLinks)
       .innerJoin(sites, and(eq(sites.orgId, agencyLinks.orgId), eq(sites.id, agencyLinks.siteId)))
-      .where(and(eq(agencyLinks.orgId, ctx.orgId), eq(agencyLinks.vendorId, vendorId), isNull(agencyLinks.deletedAt)))
+      .where(and(eq(agencyLinks.orgId, ctx.orgId), eq(agencyLinks.vendorId, vendorId), isNull(agencyLinks.deletedAt), linkScope(access)))
       .orderBy(desc(agencyLinks.createdAt)),
     db
       .select({ row: agencySubmissions, prefix: agencyLinks.tokenPrefix })
       .from(agencySubmissions)
       .innerJoin(agencyLinks, and(eq(agencyLinks.orgId, agencySubmissions.orgId), eq(agencyLinks.id, agencySubmissions.linkId)))
-      .where(and(eq(agencySubmissions.orgId, ctx.orgId), eq(agencyLinks.vendorId, vendorId), ne(agencySubmissions.status, 'rejected')))
+      .where(and(eq(agencySubmissions.orgId, ctx.orgId), eq(agencyLinks.vendorId, vendorId), ne(agencySubmissions.status, 'rejected'), linkScope(access)))
       .orderBy(desc(agencySubmissions.createdAt))
       .limit(500),
     db.select({ id: sites.id, name: sites.name, code: sites.code }).from(sites).where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt))).orderBy(sql`${sites.isDefault} desc`, asc(sites.name)),
@@ -137,7 +149,8 @@ export const getAgency = scoped(async function getAgency(ctx: DomainContext, ven
       kinds: agency.kinds,
       activePeople: active,
       pendingSubmissions: pending,
-      canArchive: agency.kinds.length === 1 && agency.kinds[0] === 'temp_agency',
+      canEdit: managesVendors(access),
+      canArchive: managesVendors(access) && agency.kinds.length === 1 && agency.kinds[0] === 'temp_agency',
       sharedWith: agency.kinds.filter((kind) => kind !== 'temp_agency'),
     },
     people: personRows.filter((row) => siteInScope(access, row.homeSiteId)).map((row) => ({ id: row.id, number: row.number, name: `${row.preferredName?.trim() || row.firstName} ${row.lastName}`, status: row.status, siteName: row.siteName, agencyRef: row.agencyRef, startDate: row.startDate })),
@@ -165,10 +178,11 @@ export interface AgencyInput {
 }
 
 export const createAgency = scoped(async function createAgency(ctx: DomainContext, input: AgencyInput): Promise<{ readonly id: string; readonly created: boolean }> {
-  await requireManage(ctx);
+  const access = await requireManage(ctx);
   return inTx(async (tx) => {
     const { vendor, created } = await upsertVendorKind(tx, ctx, { name: input.name, kind: 'temp_agency', email: input.email, phone: input.phone });
-    if (!created && (cleanText(input.email) || cleanText(input.phone) || cleanText(input.notes))) {
+    // A company that is there already keeps its details unless the role may change it.
+    if (!created && managesVendors(access) && (cleanText(input.email) || cleanText(input.phone) || cleanText(input.notes))) {
       await tx
         .update(vendors)
         .set({ email: vendor.email ?? cleanText(input.email), phone: vendor.phone ?? cleanText(input.phone), notes: vendor.notes ?? cleanText(input.notes), updatedAt: new Date() })
@@ -181,7 +195,7 @@ export const createAgency = scoped(async function createAgency(ctx: DomainContex
 });
 
 export const updateAgency = scoped(async function updateAgency(ctx: DomainContext, vendorId: string, input: AgencyInput): Promise<void> {
-  await requireManage(ctx);
+  requireVendorManage(await requireManage(ctx));
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the agency a name.', { name: 'Type a name.' });
   const email = cleanText(input.email)?.toLowerCase() ?? null;
@@ -198,7 +212,7 @@ export const updateAgency = scoped(async function updateAgency(ctx: DomainContex
 
 /** Archives an agency only when Crew is its one user (kinds = {temp_agency}) and nobody active is from it. */
 export const archiveAgency = scoped(async function archiveAgency(ctx: DomainContext, vendorId: string): Promise<void> {
-  await requireManage(ctx);
+  requireVendorManage(await requireManage(ctx));
   await inTx(async (tx) => {
     const agency = await loadAgency(tx, ctx.orgId, vendorId);
     if (!(agency.kinds.length === 1 && agency.kinds[0] === 'temp_agency')) {
@@ -241,9 +255,9 @@ export const createAgencyLink = scoped(async function createAgencyLink(ctx: Doma
 });
 
 export const revokeAgencyLink = scoped(async function revokeAgencyLink(ctx: DomainContext, linkId: string): Promise<void> {
-  await requireManage(ctx);
+  const access = await requireManage(ctx);
   await inTx(async (tx) => {
-    const [gone] = await tx.update(agencyLinks).set({ revokedAt: new Date(), updatedAt: new Date() }).where(and(eq(agencyLinks.orgId, ctx.orgId), eq(agencyLinks.id, linkId), isNull(agencyLinks.revokedAt))).returning({ id: agencyLinks.id });
+    const [gone] = await tx.update(agencyLinks).set({ revokedAt: new Date(), updatedAt: new Date() }).where(and(eq(agencyLinks.orgId, ctx.orgId), eq(agencyLinks.id, linkId), isNull(agencyLinks.revokedAt), linkScope(access))).returning({ id: agencyLinks.id });
     if (!gone) throw notFound('That link');
     await logActivity(tx, ctx, { verb: 'agency_link.revoked', entityType: 'agency_link', entityId: linkId });
   });
@@ -290,10 +304,16 @@ export const acceptSubmissions = scoped(async function acceptSubmissions(ctx: Do
 });
 
 export const rejectSubmissions = scoped(async function rejectSubmissions(ctx: DomainContext, submissionIds: readonly string[]): Promise<DecideResult> {
-  await requireManage(ctx);
+  const access = await requireManage(ctx);
   const ids = [...new Set(submissionIds)];
   if (ids.length === 0) throw invalid('Pick at least one person to reject.');
   return inTx(async (tx) => {
+    const inScope = await tx
+      .select({ id: agencySubmissions.id })
+      .from(agencySubmissions)
+      .innerJoin(agencyLinks, and(eq(agencyLinks.orgId, agencySubmissions.orgId), eq(agencyLinks.id, agencySubmissions.linkId)))
+      .where(and(eq(agencySubmissions.orgId, ctx.orgId), inArray(agencySubmissions.id, ids), linkScope(access)));
+    if (inScope.length !== ids.length) throw notFound('One of those people');
     const done = await tx
       .update(agencySubmissions)
       .set({ status: 'rejected', decidedBy: ctx.userId, decidedAt: new Date(), updatedAt: new Date() })

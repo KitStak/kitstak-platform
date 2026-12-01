@@ -19,15 +19,15 @@ describe('PINs', () => {
     for (const pin of ['2468', '1357', '9021']) expect(isWeakPin(pin), pin).toBe(false);
   });
 
-  it('hashes with a salt and verifies in the Pulse format', () => {
-    const first = hashPin('2468');
-    const second = hashPin('2468');
+  it('hashes with a salt and verifies in the Pulse format', async () => {
+    const first = await hashPin('2468');
+    const second = await hashPin('2468');
     expect(first).not.toBe(second);
     expect(first).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/);
-    expect(verifyPin(first, '2468')).toBe(true);
-    expect(verifyPin(first, '2469')).toBe(false);
-    expect(verifyPin(null, '2468')).toBe(false);
-    expect(verifyPin('broken', '2468')).toBe(false);
+    expect(await verifyPin(first, '2468')).toBe(true);
+    expect(await verifyPin(first, '2469')).toBe(false);
+    expect(await verifyPin(null, '2468')).toBe(false);
+    expect(await verifyPin('broken', '2468')).toBe(false);
   });
 });
 

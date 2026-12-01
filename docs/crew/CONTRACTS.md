@@ -70,3 +70,12 @@ answer (`deliverScheduleEmail`; with no mail key they stay in `crew.outbox_email
 Choices made here: leads, viewers and `/me` read a published week as it is now, so unsent edits show to them; a pickup is for the person's
 home site; a swap needs the supervisor, not the coworker; nobody decides their own request; a supervisor with sites assigns only the people
 of those sites; a person on the schedule cannot be removed (end them instead).
+
+**Review fixes after Phase 2** (no new migration; the pending request index is already in 0002). A supervisor with sites works with
+their own imports only. Undo is all or nothing (`checkUndo`): it is refused outside the reader's sites, without the right for pay or
+private details the file changed, when a person, their private details or their pay changed since, and when a made person is on the
+schedule or leads someone who stays. Check messages and the lead picker name nobody outside the reader's sites. Agency links and
+submissions follow site scope, and only a role with every site edits or archives the vendor row. PIN hashing is async and outside the
+transaction (`hashPin` and `verifyPin` return promises). Public requests get their sender from `src/server/http/sender.ts`.
+Lock order for every schedule writer: weeks, then shifts (`lockShifts`), then the request, then people. Ended and removed people get no
+email, and seeded people have `@crew-seed.example` addresses.

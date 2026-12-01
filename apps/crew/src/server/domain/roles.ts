@@ -99,6 +99,8 @@ export interface SetRoleInput {
  */
 export const setMemberRole = scoped(async function setMemberRole(ctx: DomainContext, input: SetRoleInput): Promise<CrewAccess> {
   return inTx(async (tx) => {
+    // The claim step's lock: two owners changing each other at once still leave one owner.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-owner:${ctx.orgId}`}))`);
     const members = await listMemberAccess(ctx, tx);
     const me = members.find((entry) => entry.userId === ctx.userId);
     const actorRole = ctx.actorKind === 'user' ? (me?.access.role ?? 'none') : 'owner';

@@ -4,7 +4,7 @@
  * scanner reads. Link tokens are random, shown once, and only their SHA-256 is kept. Pure module
  * (node:crypto only), so unit tests cover it.
  */
-import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 
 export const PIN_LENGTHS = [4, 6] as const;
 export type PinLength = (typeof PIN_LENGTHS)[number];
@@ -27,17 +27,22 @@ export function generatePin(length: PinLength = 4): string {
   }
 }
 
-export function hashPin(pin: string): string {
-  const salt = randomBytes(16);
-  return `${salt.toString('hex')}:${scryptSync(pin, salt, 32).toString('hex')}`;
+/** scrypt off the event loop (the sync form stalls every request while a batch of slips is hashed). */
+function derive(pin: string, salt: Buffer, length: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => scrypt(pin, salt, length, (error, key) => (error ? reject(error) : resolve(key))));
 }
 
-export function verifyPin(stored: string | null | undefined, pin: string): boolean {
+export async function hashPin(pin: string): Promise<string> {
+  const salt = randomBytes(16);
+  return `${salt.toString('hex')}:${(await derive(pin, salt, 32)).toString('hex')}`;
+}
+
+export async function verifyPin(stored: string | null | undefined, pin: string): Promise<boolean> {
   if (!stored) return false;
   const [saltHex, hashHex] = stored.split(':');
   if (!saltHex || !hashHex) return false;
   const expected = Buffer.from(hashHex, 'hex');
-  const actual = scryptSync(pin, Buffer.from(saltHex, 'hex'), expected.length);
+  const actual = await derive(pin, Buffer.from(saltHex, 'hex'), expected.length);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 

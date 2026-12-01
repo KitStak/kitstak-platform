@@ -254,6 +254,20 @@ export async function lockShift(tx: Executor, orgId: string, shiftId: string): P
   return shift;
 }
 
+/** Locks several shifts in one fixed order: every week first, then every shift. Missing shifts are left out. */
+export async function lockShifts(tx: Executor, orgId: string, shiftIds: readonly string[]): Promise<Map<string, ShiftRecord>> {
+  const ids = [...new Set(shiftIds)].filter(isUuid);
+  if (ids.length === 0) return new Map();
+  const where = await tx.select({ siteId: shifts.siteId, weekStart: shifts.weekStart }).from(shifts).where(and(eq(shifts.orgId, orgId), inArray(shifts.id, ids), isNull(shifts.deletedAt)));
+  const weeks = [...new Set(where.map((row) => `${row.siteId}|${row.weekStart}`))].sort();
+  for (const week of weeks) {
+    const [siteId, weekStart] = week.split('|') as [string, string];
+    await lockWeek(tx, orgId, siteId, weekStart);
+  }
+  const found = await tx.select().from(shifts).where(and(eq(shifts.orgId, orgId), inArray(shifts.id, ids), isNull(shifts.deletedAt))).orderBy(asc(shifts.id)).for('update');
+  return new Map(found.map((shift) => [shift.id, shift]));
+}
+
 export async function liveAssignmentCount(executor: Executor, orgId: string, shiftId: string): Promise<number> {
   const [found] = await executor.select({ n: sql<number>`count(*)::int` }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, orgId), eq(shiftAssignments.shiftId, shiftId), isNull(shiftAssignments.deletedAt)));
   return found?.n ?? 0;
@@ -287,7 +301,7 @@ export function reasonNeeded(warnings: readonly ScheduleWarning[]): Error {
 export async function insertAssignment(tx: Executor, ctx: DomainContext, shift: ShiftRecord, personId: string, options: InsertAssignmentOptions = {}): Promise<InsertedAssignment> {
   if (shift.status !== 'active') throw conflict('This shift was cancelled.');
   if (!isUuid(personId)) throw notFound('That person');
-  const [person] = await tx.select({ id: people.id, status: people.status, startDate: people.startDate, endDate: people.endDate }).from(people).where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId), isNull(people.deletedAt)));
+  const [person] = await tx.select({ id: people.id, status: people.status, startDate: people.startDate, endDate: people.endDate }).from(people).where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId), isNull(people.deletedAt))).for('share');
   if (!person) throw notFound('That person');
   if (person.status === 'ended') throw invalid('This person has ended. Pick someone who still works here.');
   const [already] = await tx.select({ id: shiftAssignments.id }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), eq(shiftAssignments.shiftId, shift.id), eq(shiftAssignments.personId, personId), isNull(shiftAssignments.deletedAt)));

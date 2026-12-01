@@ -5,8 +5,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AGENCY_ROWS_PER_REQUEST, submitAgencyRows } from '@/server/domain/agency-public';
+import { env } from '@/server/env';
 import { DomainError } from '@/server/errors';
 import { assertSafeOrigin, errorResponse, readJson } from '@/server/http/api';
+import { senderAddress } from '@/server/http/sender';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,8 +32,7 @@ export async function POST(request: Request, route: { params: Promise<{ token: s
     const { token } = await route.params;
     const parsed = bodySchema.safeParse(await readJson(request));
     if (!parsed.success) throw new DomainError('VALIDATION', `Send 1 to ${AGENCY_ROWS_PER_REQUEST} people, each with a first and last name.`);
-    const sender = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
-    const result = await submitAgencyRows(token, parsed.data.rows, sender);
+    const result = await submitAgencyRows(token, parsed.data.rows, senderAddress(request, env.TRUST_PROXY));
     return NextResponse.json({ data: result }, { headers: HEADERS });
   } catch (error) {
     const response = errorResponse(error);

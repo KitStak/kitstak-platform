@@ -73,7 +73,7 @@ export const deliverScheduleEmail = scoped(async function deliverScheduleEmail(o
   const stuck = sql`(${outboxEmail.status} = 'sending' and ${outboxEmail.updatedAt} < now() - interval '10 minutes')`;
   try {
     const pending = await db
-      .select({ row: outboxEmail, email: people.email, notify: people.notifyEmail })
+      .select({ row: outboxEmail, email: people.email, notify: people.notifyEmail, status: people.status, deletedAt: people.deletedAt })
       .from(outboxEmail)
       .leftJoin(people, and(eq(people.orgId, outboxEmail.orgId), eq(people.id, outboxEmail.personId)))
       .where(and(eq(outboxEmail.orgId, orgId), or(inArray(outboxEmail.status, ['pending', 'failed']), stuck), sql`${outboxEmail.attempts} < ${MAX_ATTEMPTS}`, inArray(outboxEmail.kind, ['schedule_published', 'schedule_changed'])))
@@ -89,8 +89,8 @@ export const deliverScheduleEmail = scoped(async function deliverScheduleEmail(o
     const base = appUrl().replace(/\/+$/, '');
     for (const entry of pending) {
       const to = entry.email?.trim() ?? '';
-      if (!to || entry.notify === false) {
-        await db.update(outboxEmail).set({ status: 'skipped', error: 'No email address, or email notices are off for this person.', updatedAt: new Date() }).where(eq(outboxEmail.id, entry.row.id));
+      if (!to || entry.notify === false || entry.deletedAt !== null || entry.status === 'ended') {
+        await db.update(outboxEmail).set({ status: 'skipped', error: 'No email address, email notices are off, or this person no longer works here.', updatedAt: new Date() }).where(eq(outboxEmail.id, entry.row.id));
         result.kept += 1;
         continue;
       }

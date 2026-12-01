@@ -26,7 +26,8 @@ import { archiveTemplate, createTemplate, listTemplates } from './templates';
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const TZ = 'America/New_York';
 
-describe.skipIf(!ready)('Crew Phase 2: schedule', () => {
+// Some tests write hundreds of assignments, and other files share the database: give them time.
+describe.skipIf(!ready)('Crew Phase 2: schedule', { timeout: 30_000 }, () => {
   let org: TestOrg;
   let owner: DomainContext;
   let supervisor: DomainContext;

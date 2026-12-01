@@ -141,11 +141,11 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
       expect(slip!.pin).toMatch(/^\d{4}$/);
       const [row] = await org.query<{ pin_hash: string; pin_fails: number; pin_locked_until: Date | null }>('select pin_hash, pin_fails, pin_locked_until from crew.people where id = $1', [crewPersonId]);
       expect(row!.pin_hash).not.toContain(slip!.pin);
-      expect(verifyPin(row!.pin_hash, slip!.pin)).toBe(true);
+      expect(await verifyPin(row!.pin_hash, slip!.pin)).toBe(true);
       expect(row).toMatchObject({ pin_fails: 0, pin_locked_until: null });
       const [again] = await issuePinSlips(owner, [crewPersonId]);
       const [after] = await org.query<{ pin_hash: string }>('select pin_hash from crew.people where id = $1', [crewPersonId]);
-      expect(verifyPin(after!.pin_hash, slip!.pin) && slip!.pin !== again!.pin).toBe(false);
+      expect((await verifyPin(after!.pin_hash, slip!.pin)) && slip!.pin !== again!.pin).toBe(false);
       await expect(issuePinSlips(lead, [crewPersonId])).rejects.toMatchObject({ code: 'FORBIDDEN' });
     });
   });

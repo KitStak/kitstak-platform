@@ -14,12 +14,13 @@
  * emergency columns `person:private_read`, else those cells are refused. A file never sets a PIN.
  */
 import 'server-only';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { user, vendors } from '@kitstak/db/schema';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { areas, importBatches, importRows, laborClasses, people, personPay, personPrivate, personWages, sites } from '@/server/db/schema';
-import { conflict, invalid, notFound } from '@/server/errors';
+import { areas, importBatches, importRows, laborClasses, people, personPay, personPrivate, personWages, shiftAssignments, shifts, sites } from '@/server/db/schema';
+import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { canCrew } from '@/lib/permissions';
 import { centsToDecimal } from '@/lib/money';
 import { toCsv } from '@/lib/csv/write';
@@ -115,9 +116,12 @@ export const createImportBatch = scoped(async function createImportBatch(ctx: Do
   return { id: made!.id };
 });
 
-async function loadBatch(executor: Executor, ctx: DomainContext, batchId: string) {
+/** A role limited to sites works with its own imports only: a file can hold people of any site. */
+const ownBatchesOnly = (ctx: DomainContext, access: CrewAccess) => (access.role === 'supervisor' && access.siteIds ? eq(importBatches.createdBy, ctx.userId) : undefined);
+
+async function loadBatch(executor: Executor, ctx: DomainContext, access: CrewAccess, batchId: string) {
   if (!isUuid(batchId)) throw notFound('That import');
-  const [batch] = await executor.select().from(importBatches).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
+  const [batch] = await executor.select().from(importBatches).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId), ownBatchesOnly(ctx, access)));
   if (!batch) throw notFound('That import');
   return batch;
 }
@@ -129,11 +133,11 @@ export interface RawRowInput {
 
 /** Stores one chunk of raw rows, keyed by column through the batch mapping. */
 export const addImportRows = scoped(async function addImportRows(ctx: DomainContext, batchId: string, rows: readonly RawRowInput[]): Promise<{ readonly total: number }> {
-  await requireImport(ctx);
+  const access = await requireImport(ctx);
   if (rows.length === 0) throw invalid('The chunk has no rows.');
   if (rows.length > MAX_CHUNK_ROWS) throw invalid(`Send up to ${MAX_CHUNK_ROWS} rows at a time.`);
   return inTx(async (tx) => {
-    const batch = await loadBatch(tx, ctx, batchId);
+    const batch = await loadBatch(tx, ctx, access, batchId);
     if (batch.status !== 'uploading') throw conflict('This import already has all its rows.');
     const columns = ((batch.mapping as { columns?: (string | null)[] } | null)?.columns ?? []) as (string | null)[];
     if (batch.totalRows + rows.length > MAX_IMPORT_ROWS) throw invalid(`A file can have up to ${MAX_IMPORT_ROWS.toLocaleString('en-US')} rows.`);
@@ -230,6 +234,9 @@ export interface RowPlan {
 const err = (column: PeopleColumnKey | null, message: string): CellIssue => ({ column, level: 'error', message });
 const warn = (column: PeopleColumnKey | null, message: string): CellIssue => ({ column, level: 'warning', message });
 
+/** A lead the reader may see. One at another site reads the same as one that is not there. */
+const leadInScope = (lead: PersonFileRow | undefined, access: CrewAccess): boolean => lead !== undefined && siteInScope(access, lead.homeSiteId);
+
 /** Plans one row against the workspace (pure over the lookups, so the tests can call it). */
 export function planRow(
   raw: Readonly<Partial<Record<PeopleColumnKey, string>>>,
@@ -268,7 +275,7 @@ export function planRow(
     lookalike = lookups.byName.get(`${lc(values.first_name)} ${lc(values.last_name)}|${agencyId ?? ''}`) ?? null;
   }
   if (match) {
-    if (context.seenMatches.has(match.id)) issues.push(err(null, `Another row in this file is already for ${match.cells.first_name} ${match.cells.last_name}.`));
+    if (context.seenMatches.has(match.id)) issues.push(err(null, siteInScope(access, match.homeSiteId) ? `Another row in this file is already for ${match.cells.first_name} ${match.cells.last_name}.` : 'Another row in this file is already for this person.'));
     context.seenMatches.add(match.id);
   }
   if (!match && !values.employee_number && !lookalike) {
@@ -295,14 +302,22 @@ export function planRow(
   if (values.lead_employee_number) {
     const leadNumber = lc(values.lead_employee_number);
     if (leadNumber === lc(values.employee_number ?? match?.cells.employee_number)) issues.push(err('lead_employee_number', 'A person cannot lead themselves.'));
-    else if (!lookups.byNumber.has(leadNumber) && !context.numbersInFile.has(leadNumber)) issues.push(err('lead_employee_number', `There is no person with the number ${values.lead_employee_number}.`));
+    else if (!leadInScope(lookups.byNumber.get(leadNumber), access) && !(context.numbersInFile.has(leadNumber) && !lookups.byNumber.has(leadNumber))) issues.push(err('lead_employee_number', `There is no person with the number ${values.lead_employee_number}.`));
   }
 
   const errors = issues.some((issue) => issue.level === 'error');
-  if (errors) return { action: 'error', issues, values, matchId: match?.id ?? null, siteId, areaId, classId, agencyId, agencyNew, kind, changes: [] };
+  const seen = (row: PersonFileRow | null): string | null => (row && siteInScope(access, row.homeSiteId) ? row.id : null);
+  if (errors) return { action: 'error', issues, values, matchId: seen(match), siteId, areaId, classId, agencyId, agencyNew, kind, changes: [] };
   if (lookalike) {
-    issues.push(warn(null, `Looks the same as ${lookalike.cells.first_name} ${lookalike.cells.last_name} (${lookalike.cells.employee_number}). Add the employee number to change that person, or a new number to add someone new.`));
-    return { action: 'lookalike', issues, values, matchId: lookalike.id, siteId, areaId, classId, agencyId, agencyNew, kind, changes: [] };
+    issues.push(
+      warn(
+        null,
+        seen(lookalike)
+          ? `Looks the same as ${lookalike.cells.first_name} ${lookalike.cells.last_name} (${lookalike.cells.employee_number}). Add the employee number to change that person, or a new number to add someone new.`
+          : 'Looks the same as a person at another site. Add a new number to add someone new.',
+      ),
+    );
+    return { action: 'lookalike', issues, values, matchId: seen(lookalike), siteId, areaId, classId, agencyId, agencyNew, kind, changes: [] };
   }
   if (!match) return { action: 'create', issues, values, matchId: null, siteId, areaId, classId, agencyId, agencyNew, kind, changes: [] };
   const changes = changedColumns(values, match, { siteId, areaId, classId, agencyId, agencyNew });
@@ -398,7 +413,7 @@ async function storePlans(tx: Transaction, ctx: DomainContext, rows: readonly { 
 export const checkImport = scoped(async function checkImport(ctx: DomainContext, batchId: string, options?: Partial<ImportOptions>): Promise<CheckSummary> {
   const access = await requireImport(ctx);
   return inTx(async (tx) => {
-    const batch = await loadBatch(tx, ctx, batchId);
+    const batch = await loadBatch(tx, ctx, access, batchId);
     if (batch.status !== 'uploading' && batch.status !== 'checked') throw conflict('This import was already brought in.');
     if (batch.totalRows === 0) throw invalid('The file has no rows to bring in.');
     const merged = readOptions({ ...(batch.options as object), ...options });
@@ -462,7 +477,7 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
   const access = await requireImport(ctx);
   return inTx(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-import:${batchId}`}))`);
-    const batch = await loadBatch(tx, ctx, batchId);
+    const batch = await loadBatch(tx, ctx, access, batchId);
     if (batch.status !== 'checked') throw conflict(batch.status === 'committed' ? 'This import was already brought in.' : 'Check the file before you bring it in.');
     const options = readOptions(batch.options);
     const { rows, plans, lookups } = await planBatch(tx, ctx, access, batchId, options);
@@ -538,36 +553,98 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
 
 const PERSON_RESTORE_KEYS = ['number', 'firstName', 'lastName', 'preferredName', 'kind', 'status', 'homeSiteId', 'usualAreaId', 'laborClassId', 'leadPersonId', 'agencyVendorId', 'agencyRef', 'startDate', 'endDate', 'email', 'phone', 'language', 'badgeHash'] as const;
 
+const PAY_CHANGES: readonly PeopleColumnKey[] = ['pay_type', 'overtime_exempt', 'wage_per_hour'];
+const PRIVATE_CHANGES: readonly PeopleColumnKey[] = ['emergency_name', 'emergency_phone'];
+
+type ImportRowRecord = typeof importRows.$inferSelect;
+const changesOf = (row: ImportRowRecord): readonly string[] => (row.parsed as { changes?: string[] } | null)?.changes ?? [];
+const touched = (row: ImportRowRecord, columns: readonly PeopleColumnKey[]): boolean => row.action === 'update' && changesOf(row).some((key) => (columns as readonly string[]).includes(key));
+
+/**
+ * May this whole import be undone by this person? All or nothing, so an undo never leaves half a
+ * file behind. Refused when a person is outside the reader's sites, when pay or private details would go
+ * back without the right, when anything about a person changed since, or when a person the file
+ * made is on the schedule or leads someone who stays. Locks the people for the rest of the transaction.
+ */
+async function checkUndo(tx: Transaction, ctx: DomainContext, access: CrewAccess, committedAt: Date, rows: readonly ImportRowRecord[]): Promise<void> {
+  if (rows.some((row) => touched(row, PAY_CHANGES)) && !canCrew(access.role, 'pay:manage')) throw forbidden('This file changed pay. Ask someone with the Payroll role to undo it.');
+  if (rows.some((row) => touched(row, PRIVATE_CHANGES)) && !canCrew(access.role, 'person:private_read')) throw forbidden('This file changed private details. Ask a supervisor to undo it.');
+  const ids = rows.flatMap((row) => (row.entityId ? [row.entityId] : []));
+  if (ids.length === 0) return;
+  const found = await tx.select({ id: people.id, version: people.version, homeSiteId: people.homeSiteId, deletedAt: people.deletedAt }).from(people).where(and(eq(people.orgId, ctx.orgId), inArray(people.id, ids))).orderBy(asc(people.id)).for('update');
+  const byId = new Map(found.map((person) => [person.id, person]));
+  const beforeOf = (row: ImportRowRecord) => (row.before as unknown as RowBefore | null)?.person as { version?: number; homeSiteId?: string; leadPersonId?: string | null } | null | undefined;
+  for (const row of rows) {
+    const person = row.entityId ? byId.get(row.entityId) : undefined;
+    if (!person) continue;
+    const oldSite = beforeOf(row)?.homeSiteId;
+    if (!siteInScope(access, person.homeSiteId) || (oldSite && !siteInScope(access, oldSite))) throw forbidden('This file has people at a site that is not one of yours, so you cannot undo it. Ask someone who runs that site.');
+  }
+  const since = (at: AnyPgColumn) => gt(at, committedAt);
+  const edited = new Set(
+    [
+      ...(await tx.select({ id: personPrivate.personId }).from(personPrivate).where(and(eq(personPrivate.orgId, ctx.orgId), inArray(personPrivate.personId, ids), since(personPrivate.updatedAt)))),
+      ...(await tx.select({ id: personPay.personId }).from(personPay).where(and(eq(personPay.orgId, ctx.orgId), inArray(personPay.personId, ids), since(personPay.updatedAt)))),
+      ...(await tx.select({ id: personWages.personId }).from(personWages).where(and(eq(personWages.orgId, ctx.orgId), inArray(personWages.personId, ids), since(personWages.updatedAt)))),
+    ].map((row) => row.id),
+  );
+  for (const row of rows) {
+    const person = row.entityId ? byId.get(row.entityId) : undefined;
+    const before = beforeOf(row);
+    // The import itself made version 1, or moved the version on by one.
+    const written = row.action === 'create' ? 1 : (before?.version ?? 0) + 1;
+    if (!person || person.deletedAt || person.version !== written || edited.has(person.id)) throw conflict('Some people in this file were changed after it was brought in, so undo would lose that work. Change them by hand instead.');
+  }
+  const made = rows.flatMap((row) => (row.action === 'create' && row.entityId ? [row.entityId] : []));
+  if (made.length === 0) return;
+  const [scheduled] = await tx.select({ n: sql<number>`count(*)::int` }).from(shiftAssignments).where(and(eq(shiftAssignments.orgId, ctx.orgId), inArray(shiftAssignments.personId, made), isNull(shiftAssignments.deletedAt)));
+  const [leadsShift] = await tx.select({ n: sql<number>`count(*)::int` }).from(shifts).where(and(eq(shifts.orgId, ctx.orgId), inArray(shifts.leadPersonId, made), isNull(shifts.deletedAt)));
+  if ((scheduled?.n ?? 0) + (leadsShift?.n ?? 0) > 0) throw conflict('Some people this file made are on the schedule. Take them off their shifts first, or set an end date for them.');
+  // People of this file may lead each other; anyone who stays with one of them as a lead stops the undo.
+  const leaving = new Set(made);
+  const restoredLead = new Map(rows.flatMap((row) => (row.action === 'update' && row.entityId ? [[row.entityId, beforeOf(row)?.leadPersonId ?? null] as const] : [])));
+  const followers = await tx.select({ id: people.id }).from(people).where(and(eq(people.orgId, ctx.orgId), inArray(people.leadPersonId, made), isNull(people.deletedAt)));
+  if (followers.some((person) => !leaving.has(person.id) && !restoredLead.has(person.id))) throw conflict('Some people this file made lead other people. Pick a new lead for those people first.');
+}
+
 export const undoImport = scoped(async function undoImport(ctx: DomainContext, batchId: string): Promise<{ readonly removed: number; readonly restored: number }> {
-  await requireImport(ctx);
+  const access = await requireImport(ctx);
   return inTx(async (tx) => {
-    const batch = await loadBatch(tx, ctx, batchId);
-    if (batch.status !== 'committed') throw conflict('Only an import that was brought in can be undone.');
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-import:${batchId}`}))`);
+    const batch = await loadBatch(tx, ctx, access, batchId);
+    if (batch.status !== 'committed' || !batch.committedAt) throw conflict('Only an import that was brought in can be undone.');
     if (!batch.undoUntil || batch.undoUntil < new Date()) throw conflict(`Undo lasts ${UNDO_DAYS} days. This import is older than that.`);
     const rows = await tx.select().from(importRows).where(and(eq(importRows.orgId, ctx.orgId), eq(importRows.batchId, batchId), inArray(importRows.action, ['create', 'update']))).orderBy(desc(importRows.rowNumber));
+    await checkUndo(tx, ctx, access, batch.committedAt, rows);
     let removed = 0;
     let restored = 0;
     for (const row of rows) {
       if (!row.entityId) continue;
+      const personId = row.entityId;
       const before = row.before as unknown as RowBefore | null;
       if (row.action === 'create') {
-        await tx.update(people).set({ leadPersonId: null }).where(and(eq(people.orgId, ctx.orgId), eq(people.leadPersonId, row.entityId)));
-        await tx.update(people).set({ deletedAt: new Date(), badgeHash: null, userId: null, updatedAt: new Date(), version: sql`${people.version} + 1` }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, row.entityId)));
+        await tx.update(people).set({ leadPersonId: null }).where(and(eq(people.orgId, ctx.orgId), eq(people.leadPersonId, personId)));
+        await tx.update(people).set({ deletedAt: new Date(), badgeHash: null, userId: null, updatedAt: new Date(), version: sql`${people.version} + 1` }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId)));
         removed += 1;
       } else if (before?.person) {
         const set: Record<string, unknown> = {};
         for (const key of PERSON_RESTORE_KEYS) set[key] = before.person[key] ?? null;
-        await tx.update(people).set({ ...set, updatedAt: new Date(), version: sql`${people.version} + 1` }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, row.entityId)));
-        if (before.private) {
-          const p = before.private as Record<string, string | null>;
-          await tx.update(personPrivate).set({ emergencyName: p.emergencyName ?? null, emergencyPhone: p.emergencyPhone ?? null }).where(and(eq(personPrivate.orgId, ctx.orgId), eq(personPrivate.personId, row.entityId)));
+        await tx.update(people).set({ ...set, updatedAt: new Date(), version: sql`${people.version} + 1` }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId)));
+        // Only what the file changed goes back; a row the file made leaves again.
+        if (touched(row, PRIVATE_CHANGES)) {
+          const at = and(eq(personPrivate.orgId, ctx.orgId), eq(personPrivate.personId, personId));
+          const p = before.private as Record<string, string | null> | null;
+          if (p) await tx.update(personPrivate).set({ emergencyName: p.emergencyName ?? null, emergencyPhone: p.emergencyPhone ?? null }).where(at);
+          else await tx.delete(personPrivate).where(at);
         }
-        if (before.pay) {
-          const p = before.pay as { payType?: string; overtimeExempt?: boolean };
-          await tx.update(personPay).set({ payType: p.payType ?? 'hourly', overtimeExempt: p.overtimeExempt ?? false }).where(and(eq(personPay.orgId, ctx.orgId), eq(personPay.personId, row.entityId)));
+        if (changesOf(row).includes('pay_type') || changesOf(row).includes('overtime_exempt')) {
+          const at = and(eq(personPay.orgId, ctx.orgId), eq(personPay.personId, personId));
+          const p = before.pay as { payType?: string; overtimeExempt?: boolean } | null;
+          if (p) await tx.update(personPay).set({ payType: p.payType ?? 'hourly', overtimeExempt: p.overtimeExempt ?? false }).where(at);
+          else await tx.delete(personPay).where(at);
         }
         if (before.wageFrom) {
-          const at = and(eq(personWages.orgId, ctx.orgId), eq(personWages.personId, row.entityId), eq(personWages.effectiveFrom, before.wageFrom));
+          const at = and(eq(personWages.orgId, ctx.orgId), eq(personWages.personId, personId), eq(personWages.effectiveFrom, before.wageFrom));
           if (before.wagePrevCents === null || before.wagePrevCents === undefined) await tx.delete(personWages).where(at);
           else await tx.update(personWages).set({ wageCents: before.wagePrevCents, updatedAt: new Date() }).where(at);
         }
@@ -611,8 +688,8 @@ function toSummary(batch: typeof importBatches.$inferSelect, createdByName: stri
 }
 
 export const listImportBatches = scoped(async function listImportBatches(ctx: DomainContext): Promise<ImportBatchSummary[]> {
-  await requireImport(ctx);
-  const rows = await db.select({ batch: importBatches, name: user.name }).from(importBatches).leftJoin(user, eq(user.id, importBatches.createdBy)).where(eq(importBatches.orgId, ctx.orgId)).orderBy(desc(importBatches.createdAt)).limit(50);
+  const access = await requireImport(ctx);
+  const rows = await db.select({ batch: importBatches, name: user.name }).from(importBatches).leftJoin(user, eq(user.id, importBatches.createdBy)).where(and(eq(importBatches.orgId, ctx.orgId), ownBatchesOnly(ctx, access))).orderBy(desc(importBatches.createdAt)).limit(50);
   return rows.map((row) => toSummary(row.batch, row.name));
 });
 
@@ -638,7 +715,7 @@ export interface ImportBatchDetail {
 export const getImportBatch = scoped(async function getImportBatch(ctx: DomainContext, batchId: string): Promise<ImportBatchDetail> {
   const access = await requireImport(ctx);
   if (!isUuid(batchId)) throw notFound('That import');
-  const [found] = await db.select({ batch: importBatches, name: user.name }).from(importBatches).leftJoin(user, eq(user.id, importBatches.createdBy)).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
+  const [found] = await db.select({ batch: importBatches, name: user.name }).from(importBatches).leftJoin(user, eq(user.id, importBatches.createdBy)).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId), ownBatchesOnly(ctx, access)));
   if (!found) throw notFound('That import');
   const rows = await db.select().from(importRows).where(and(eq(importRows.orgId, ctx.orgId), eq(importRows.batchId, batchId))).orderBy(asc(importRows.rowNumber)).limit(MAX_IMPORT_ROWS);
   const sight = sightOf(access);

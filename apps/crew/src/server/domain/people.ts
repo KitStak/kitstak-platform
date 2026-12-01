@@ -263,7 +263,7 @@ export const personFormOptions = scoped(async function personFormOptions(ctx: Do
     db.select().from(areas).where(and(eq(areas.orgId, ctx.orgId), isNull(areas.deletedAt), isNull(areas.archivedAt))).orderBy(asc(areas.position), asc(areas.name)),
     db.select().from(laborClasses).where(and(eq(laborClasses.orgId, ctx.orgId), isNull(laborClasses.deletedAt), isNull(laborClasses.archivedAt))).orderBy(asc(laborClasses.name)),
     db.select({ id: vendors.id, name: vendors.name }).from(vendors).where(and(eq(vendors.orgId, ctx.orgId), sql`'temp_agency' = any(${vendors.kinds})`, isNull(vendors.archivedAt), isNull(vendors.deletedAt))).orderBy(asc(vendors.name)),
-    db.select({ id: people.id, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName }).from(people).where(and(eq(people.orgId, ctx.orgId), isNull(people.deletedAt), ne(people.status, 'ended'))).orderBy(asc(people.lastName), asc(people.firstName)),
+    db.select({ id: people.id, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName }).from(people).where(and(eq(people.orgId, ctx.orgId), isNull(people.deletedAt), ne(people.status, 'ended'), peopleScope(access))).orderBy(asc(people.lastName), asc(people.firstName)),
     canCrew(access.role, 'person:manage')
       ? db.select({ id: user.id, name: user.name, email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.organizationId, ctx.orgId)).orderBy(asc(user.name))
       : Promise.resolve([] as { id: string; name: string; email: string }[]),
@@ -680,6 +680,9 @@ export interface PinSlip {
   readonly pin: string;
 }
 
+/** The thread pool has 4 threads; one stays free for everything else. */
+const PIN_HASHES_AT_ONCE = 3;
+
 /**
  * A new random starting PIN for each person (SPEC 7: a file never sets a PIN). The PINs come back
  * once, for the print view, and are never shown again. Also clears a PIN lock.
@@ -689,16 +692,29 @@ export const issuePinSlips = scoped(async function issuePinSlips(ctx: DomainCont
   const unique = [...new Set(personIds)];
   if (unique.length === 0) throw invalid('Pick at least one person.');
   if (unique.length > 500) throw invalid('Print up to 500 slips at a time.');
+  const [set] = await db.select({ pinLength: settings.pinLength }).from(settings).where(eq(settings.orgId, ctx.orgId));
+  const length = (set?.pinLength === 6 ? 6 : 4) as PinLength;
+  // Checked before the slow part, and again inside the transaction.
+  if ((await listPersonRecords(ctx, access, { ids: unique, status: 'current' })).length !== unique.length) throw notFound('One of those people');
+  // Hashing is slow on purpose: off the event loop, a few at a time, and before the transaction opens.
+  const pins = new Map<string, { readonly pin: string; readonly hash: string }>();
+  for (let at = 0; at < unique.length; at += PIN_HASHES_AT_ONCE) {
+    const made = await Promise.all(
+      unique.slice(at, at + PIN_HASHES_AT_ONCE).map(async (personId) => {
+        const pin = generatePin(length);
+        return { personId, pin, hash: await hashPin(pin) };
+      }),
+    );
+    for (const entry of made) pins.set(entry.personId, entry);
+  }
   return inTx(async (tx) => {
-    const [set] = await tx.select({ pinLength: settings.pinLength }).from(settings).where(eq(settings.orgId, ctx.orgId));
-    const length = (set?.pinLength === 6 ? 6 : 4) as PinLength;
     const records = await listPersonRecords(ctx, access, { ids: unique, status: 'current' }, tx);
     if (records.length !== unique.length) throw notFound('One of those people');
     const slips: PinSlip[] = [];
     for (const record of records) {
       requireSite(access, record.homeSiteId);
-      const pin = generatePin(length);
-      await tx.update(people).set({ pinHash: hashPin(pin), pinSetAt: new Date(), pinFails: 0, pinLockedUntil: null, updatedAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, record.id)));
+      const { pin, hash } = pins.get(record.id)!;
+      await tx.update(people).set({ pinHash: hash, pinSetAt: new Date(), pinFails: 0, pinLockedUntil: null, updatedAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.id, record.id)));
       await logActivity(tx, ctx, { verb: 'person.pin_reset', entityType: 'person', entityId: record.id });
       slips.push({ personId: record.id, number: record.number, name: `${record.preferredName?.trim() || record.firstName} ${record.lastName}`, siteName: record.homeSiteName, pin });
     }
