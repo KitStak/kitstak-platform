@@ -281,8 +281,8 @@ production target only. They are not sold yet: `previewAccess` locks every organ
   `x-health-token` header (`PREVIEW_HEALTH_TOKEN` in `deploy/secrets.env`) it also says why.
 - **Domains:** `crew.kitstak.app` and `ledger.kitstak.app` are added to the projects. DNS for `kitstak.app` is at
   GoDaddy: each needs a CNAME with the value the project's Domains tab shows.
-- **Before inviting anyone:** add both origins to the Portal's `TRUSTED_ORIGINS`, or a person who signs in on the
-  way to one of them stays in the Portal. Leave `NEXT_PUBLIC_CREW_URL` and `NEXT_PUBLIC_LEDGER_URL` off the other
+- **Sign in:** both origins are in the Portal's `TRUSTED_ORIGINS` (`push-env.mjs` keeps them there), or a person who
+  signs in on the way to one of them would stay in the Portal. Leave `NEXT_PUBLIC_CREW_URL` and `NEXT_PUBLIC_LEDGER_URL` off the other
   apps until launch: they show the app switcher rows to every customer.
 
 ## Marketing site (`apps/web` → kitstak.com)
