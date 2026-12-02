@@ -1,12 +1,14 @@
 /**
  * The go-live switches for Crew and Ledger (CREW_IS_LIVE, LEDGER_IS_LIVE in site-links.ts).
  *
- * Turning one on is blocked by exactly two things, and this file checks both:
- *  1. Billing: the app must be a `ProductId`, sold through portal sign-up with Stripe prices and an
- *     entitlements module. Its price moves from PLANNED_PRODUCTS into CATALOG.products.
- *  2. Screenshots: every slot in crew-shots.ts or ledger-shots.ts has a real file on disk.
- * Everything else on the site already follows the switch. The checklist is in
- * docs/crew/REFERENCE.md and docs/ledger/REFERENCE.md section 11.
+ * Turning one on is blocked by one thing, and this file checks it:
+ *  - Billing: the app must be a `ProductId`, sold through portal sign-up with Stripe prices and an
+ *    entitlements module. Its price moves from PLANNED_PRODUCTS into CATALOG.products.
+ * Screenshots are not a blocker. The owner shipped both apps without them: a slot in crew-shots.ts or
+ * ledger-shots.ts with no file shows its ShotPlaceholder frame until the real file is added. A slot
+ * that has a file must also have its size and alt text, and the file must be on disk under 200 KB.
+ * Everything else on the site follows the switch. The checklist is in docs/crew/REFERENCE.md and
+ * docs/ledger/REFERENCE.md section 11.
  */
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -40,11 +42,18 @@ const SHOTS: Readonly<Record<AnnouncedAppId, Readonly<Record<string, AppShotSlot
   ledger: LEDGER_SHOTS,
 };
 
-/** The slots of an app that still have no real screenshot on disk. */
-function missingShots(app: AnnouncedAppId): readonly string[] {
+/** The slots of an app that still show the placeholder: no file named yet. */
+function pendingShots(app: AnnouncedAppId): readonly string[] {
+  return Object.entries(SHOTS[app])
+    .filter(([, slot]) => !slot.file)
+    .map(([key]) => key);
+}
+
+/** The slots that name a file that is missing from public or is 200 KB or more. */
+function badShotFiles(app: AnnouncedAppId): readonly string[] {
   return Object.entries(SHOTS[app])
     .filter(([, slot]) => {
-      if (!slot.file || !slot.alt || !slot.width || !slot.height) return true;
+      if (!slot.file) return false;
       const onDisk = path.join(process.cwd(), 'public', slot.file);
       return !existsSync(onDisk) || statSync(onDisk).size > 200 * 1024;
     })
@@ -56,8 +65,8 @@ describe.each(ANNOUNCED_APP_IDS)('%s go-live switch', (app) => {
     if (liveSwitch(app)) expect(isProductId(app), `${app}: move its price into CATALOG.products first`).toBe(true);
   });
 
-  test('is on only when every screenshot slot has a real file under 200 KB', () => {
-    if (liveSwitch(app)) expect(missingShots(app), `${app}: screenshots still missing`).toEqual([]);
+  test('every screenshot file that is named is on disk and under 200 KB', () => {
+    expect(badShotFiles(app), `${app}: missing or too large`).toEqual([]);
   });
 
   test('a slot with a file also has its size and alt text', () => {
@@ -83,7 +92,7 @@ describe.each(ANNOUNCED_APP_IDS)('%s go-live switch', (app) => {
   });
 });
 
-describe('before launch', () => {
+describe('whatever the switches say', () => {
   test('an app billing cannot sell is never live, whatever its switch says', () => {
     for (const app of ANNOUNCED_APP_IDS) {
       if (!isProductId(app)) expect(isAppLive(app)).toBe(false);
@@ -107,12 +116,15 @@ describe('before launch', () => {
   });
 });
 
-describe('the two blockers today', () => {
-  test('both switches are off, both apps wait on billing, and no screenshot is taken yet', () => {
+describe('launch state today', () => {
+  test('both switches are on, both apps are sellable, and the screenshots are still pending', () => {
     // When one of these changes, update docs/<app>/REFERENCE.md section 11 to match.
-    expect(ANNOUNCED_APP_IDS.map(liveSwitch)).toEqual([false, false]);
-    expect(ANNOUNCED_APP_IDS.map((app) => isProductId(app))).toEqual([false, false]);
-    expect(missingShots('crew')).toHaveLength(Object.keys(CREW_SHOTS).length);
-    expect(missingShots('ledger')).toHaveLength(Object.keys(LEDGER_SHOTS).length);
+    expect(ANNOUNCED_APP_IDS.map(liveSwitch)).toEqual([true, true]);
+    expect(ANNOUNCED_APP_IDS.map((app) => isProductId(app))).toEqual([true, true]);
+    expect(ANNOUNCED_APP_IDS.map(isAppLive)).toEqual([true, true]);
+    expect(COMING_SOON_APPS).toEqual([]);
+    // Placeholders stay until real files are added. As each one lands, lower these counts.
+    expect(pendingShots('crew')).toHaveLength(Object.keys(CREW_SHOTS).length);
+    expect(pendingShots('ledger')).toHaveLength(Object.keys(LEDGER_SHOTS).length);
   });
 });

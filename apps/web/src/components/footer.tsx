@@ -2,9 +2,9 @@ import Link from 'next/link';
 import { Logo } from './logo';
 import { PLANNED_NAV, PRODUCT_NAV } from './nav/nav-data';
 import { ANNOUNCED_APP_IDS, HELP_LABEL, LINKS, PULSE_IS_LIVE, ROUTES, START_LABEL, isAppLive, startFreeHref, startLink } from './site-links';
+import styles from './footer.module.css';
 
 const APP_NAME = { crew: 'KitStak Crew', ledger: 'KitStak Ledger' } as const;
-import styles from './footer.module.css';
 
 interface FooterLink {
   readonly href: string;
@@ -58,7 +58,7 @@ const COLUMNS: readonly { readonly title: string; readonly links: readonly Foote
       { href: LINKS.crm, label: 'KitStak CRM', external: true },
       { href: LINKS.projects, label: 'KitStak Projects', external: true },
       ...(PULSE_IS_LIVE ? [{ href: LINKS.pulse, label: 'KitStak Pulse', external: true }] : []),
-      // Crew and Ledger get a sign in link once their go-live switch is on.
+      // Crew and Ledger get a sign in link while their go-live switch is on.
       ...ANNOUNCED_APP_IDS.filter(isAppLive).map((id) => ({ href: LINKS[id], label: APP_NAME[id], external: true })),
     ],
   },
@@ -72,7 +72,7 @@ export function Footer() {
           <Link href={ROUTES.home} aria-label="KitStak home">
             <Logo height={22} />
           </Link>
-          <p className={styles.tag}>CRM, WMS, Projects and Pulse on one stack.</p>
+          <p className={styles.tag}>CRM, WMS, Projects, Pulse, Crew and Ledger on one stack.</p>
           <a href={startFreeHref()} className={`btn btn-primary ${styles.cta}`}>
             {START_LABEL} <span className="btn-arrow" aria-hidden>→</span>
           </a>

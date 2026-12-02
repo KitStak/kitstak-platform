@@ -77,11 +77,25 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
 
     for (const id of PRODUCT_IDS) {
       expect(carts).toContainEqual({
-        selection: { products: [id], seats: 1, warehouses: 1, interval: 'monthly' },
+        selection: { products: [id], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
         profile: {},
         source: 'pricing',
       });
     }
+  });
+
+  test('Crew prices by people on the floor, with its own stepper beside warehouses', () => {
+    const off = calculator(CALCULATOR_START);
+    const crew = calculator({ ...CALCULATOR_START, products: ['crew'], people: 40 });
+
+    expect(off).toContain('data-testid="plan-people"');
+    expect(text(off)).toContain('For Crew');
+    expect(text(crew)).toContain('Everyone Crew schedules, temps included');
+    // $4 a person for 40 people, one app, monthly.
+    expect(testIdText(crew, 'quote-total')).toBe(formatMoney(quote({ ...CALCULATOR_START, products: ['crew'], people: 40 }).totalCents));
+    expect(testIdText(crew, 'quote-total')).toBe('$160.00');
+    const start = hrefs(crew).find((href) => href.startsWith(`${LINKS.portal}/signup`));
+    expect(parseHandoff(new URL(start ?? '').searchParams).selection).toMatchObject({ products: ['crew'], people: 40 });
   });
 
   test('under the total: the trial line, the trial button with the cart, and "Help me choose"', () => {
@@ -97,7 +111,7 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
       source: 'pricing',
     });
     expect(text(html)).toContain('Help me choose');
-    expect(hrefs(html)).toContain('/get-started?stack=crm%2Cwms&seats=5&warehouses=1&billing=monthly');
+    expect(hrefs(html)).toContain('/get-started?stack=crm%2Cwms&seats=5&warehouses=1&people=1&billing=monthly');
   });
 
   test('explains billing in four parts, with the worked example from the catalog', () => {
@@ -167,6 +181,7 @@ describe('calculator: the same lines as the portal picker', () => {
           products: PRODUCT_IDS.filter((_id, bit) => (bits >> bit) & 1),
           seats: 7,
           warehouses: 3,
+          people: 1,
           interval,
         };
         expect(testIdText(calculator(selection), 'quote-total')).toBe(formatMoney(quote(selection).totalCents));
@@ -186,7 +201,7 @@ describe('calculator: the same lines as the portal picker', () => {
   });
 
   test('a team bigger than Pulse covers gets the plain note, not a made up price', () => {
-    const html = calculator({ products: ['pulse'], seats: 9, warehouses: 1, interval: 'monthly' });
+    const html = calculator({ products: ['pulse'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' });
 
     expect(testIdText(html, 'quote-total')).toBe('$29.00');
     expect(text(html)).toContain('The Pulse price covers up to 5 seats. For a bigger team, talk to us .');
@@ -218,7 +233,7 @@ describe('product pages', () => {
     expect(text(html)).toContain('Start free');
     expect(text(html)).toContain('14 days free. No card needed.');
     expect(parseHandoff(new URL(start ?? '').searchParams)).toEqual({
-      selection: { products: [id], seats: 1, warehouses: 1, interval: 'monthly' },
+      selection: { products: [id], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
       profile: {},
       source: 'product',
     });
@@ -288,7 +303,7 @@ describe('copy rules on the new pricing surfaces', () => {
     text(calculator(CALCULATOR_START)),
     text(calculator({ ...CALCULATOR_START, interval: 'yearly' })),
     text(calculator({ ...CALCULATOR_START, products: [] })),
-    text(calculator({ products: ['pulse'], seats: 9, warehouses: 1, interval: 'monthly' })),
+    text(calculator({ products: ['pulse'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })),
     text(renderToStaticMarkup(createElement(BillingRules))),
     text(renderToStaticMarkup(createElement(PriceBand, { product: 'pulse', included: [] }))),
   ];

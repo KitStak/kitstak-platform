@@ -1,13 +1,11 @@
 ---
 title: How Crew connects to the other apps
-description: What Crew is planned to send to and read from Pulse, Ledger, WMS, Projects and CRM, and who owns labor rates when you use Crew and Pulse together.
+description: What Crew sends to and reads from Pulse, Ledger, WMS, Projects and CRM, and who owns labor rates when you use Crew and Pulse together.
 section: Connected apps
 order: 10
 ---
 
-> **Note:** Crew is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
-
-Crew is planned to work on its own, and to get more useful with each KitStak app you add. The apps share one account, so nothing moves by file between them.
+Crew works on its own, and gets more useful with each KitStak app you add. The apps share one account, so nothing moves by file between them.
 
 ## What Crew sends
 

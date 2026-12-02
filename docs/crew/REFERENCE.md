@@ -150,29 +150,32 @@ the placeholders for real screenshots, and rewrite the docs against the real scr
 
 ## 11. Go-live on kitstak.com
 
-The website is ready to sell Crew the moment two things are done. Everything else (product page,
-menus, footer, pricing card, calculator, wizard, sign-up links, search data, llms.txt) already
-follows one switch: `CREW_IS_LIVE` in `apps/web/src/components/site-links.ts`, set to `false`.
+Crew is live on kitstak.com (launched 2026-12-02). The product page, menus, footer, pricing card,
+calculator, wizard, sign-up links, search data and llms.txt all follow one switch:
+`CREW_IS_LIVE` in `apps/web/src/components/site-links.ts`, now set to `true`.
 
-**Blocker 1: billing in the portal.**
+**Billing in the portal (done, the one blocker).**
 
-- Move Crew from `PLANNED_PRODUCTS` into `PRODUCT_IDS` and `CATALOG.products` in
-  `packages/billing/src/catalog.ts`. The price is $4 per person each month, with the same four columns.
-- Add the module key `crew` to `packages/entitlements/src/modules.ts` and the
-  `core.entitlements.module` CHECK constraint in `@kitstak/db` (a migration).
-- Create the Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
-- Portal sign-up and the app picker read `PRODUCT_IDS`, so they pick Crew up from the catalog. Check
-  the portal typecheck for any per-product table that needs a Crew row.
-- The app itself must exist at `crew.kitstak.app` (`NEXT_PUBLIC_CREW_URL`, local port 3800).
+- Crew is in `PRODUCT_IDS` and `CATALOG.products` in `packages/billing/src/catalog.ts`. The price
+  is $4 per person each month, with the same four columns.
+- The module key `crew` is in `packages/entitlements/src/modules.ts` and the
+  `core.entitlements.module` CHECK constraint in `@kitstak/db`.
+- Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
+- The app lives at `crew.kitstak.app` (`NEXT_PUBLIC_CREW_URL`, local port 3800).
 
-**Blocker 2: screenshots.**
+**Screenshots (pending, not a blocker).**
 
-- Fill every slot in `apps/web/src/components/crew/crew-shots.ts`: `file`
-  (`/crew/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
-- Capture real screens of the running app with demo data, light theme, 1440 wide at 2x, cropped and
-  compressed to WebP under 200 KB. Each placeholder turns into the picture on its own.
+The owner chose to ship without real screenshots while the app is polished. Every slot in
+`apps/web/src/components/crew/crew-shots.ts` still shows its placeholder frame. To add one:
 
-**Then flip it.** Set `CREW_IS_LIVE = true`. `apps/web/src/lib/go-live.test.ts` fails if either blocker
-is not done, and its "two blockers today" test must be updated to the new state. Rewrite the site
-docs in `apps/web/content/docs/crew/` against the real screens and drop the planned note.
+- Fill the slot: `file` (`/crew/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
+- Capture a real screen of the running app with demo data, light theme, 1440 wide at 2x, cropped and
+  compressed to WebP under 200 KB. The placeholder turns into the picture on its own.
 
+`apps/web/src/lib/go-live.test.ts` fails if the switch is on while billing cannot sell Crew, or if
+a slot names a file without its size and alt text, or a file that is missing or 200 KB or more. Its
+"launch state today" test counts the pending screenshots, so lower that count and update this section
+as real files land.
+
+The site docs in `apps/web/content/docs/crew/` read as a shipped product, with the planned notes gone.
+Check them against the real screens when the screenshots are taken.

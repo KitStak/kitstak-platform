@@ -5,7 +5,8 @@ import styles from '../pulse/pulse-shot.module.css';
 /**
  * One screenshot slot on a Crew or Ledger page. While `file` is null the page shows a labelled
  * placeholder. Fill `file` with a real screenshot and the slot shows it instead, with no other
- * change. A slot with no file blocks that app's go-live switch (src/lib/go-live.test.ts).
+ * change. A slot with no file does not block go-live; src/lib/go-live.test.ts checks only that a slot
+ * with a file has its size and alt text and that the file is on disk under 200 KB.
  */
 export interface AppShotSlot {
   /** The screen's name, shown in the caption: "Weekly schedule". */
@@ -13,7 +14,7 @@ export interface AppShotSlot {
   /** One line on what the screen shows. */
   readonly note: string;
   /**
-   * The real screenshot, a path under public: `/crew/shots/schedule.webp`. Null until it is taken.
+   * The real screenshot, a path under public: `/crew/shots/schedule.webp`. Null until it is taken; the placeholder shows until then.
    * Capture a real screen of the running app with demo data, light theme, 1440 wide at 2x, then
    * crop and compress to WebP under 200 KB.
    */

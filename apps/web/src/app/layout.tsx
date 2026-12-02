@@ -35,13 +35,13 @@ export const metadata: Metadata = {
   alternates: {
     types: { 'application/rss+xml': [{ url: '/articles/feed.xml', title: 'KitStak articles' }] },
   },
-  title: 'KitStak - CRM, WMS, Projects and Pulse on one stack',
+  title: 'KitStak - CRM, WMS, Projects, Pulse, Crew and Ledger on one stack',
   description: PULSE_IS_LIVE
-    ? 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Use the CRM, the WMS, Projects, Pulse, or any mix.'
+    ? 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Crew runs the floor and Ledger runs the money. Use one app or any mix.'
     : 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Use the CRM, the WMS, Projects or any mix. Pulse is coming soon.',
   openGraph: {
     title: 'KitStak',
-    description: 'CRM, WMS, Projects and Pulse on one stack.',
+    description: 'CRM, WMS, Projects, Pulse, Crew and Ledger on one stack.',
     url: 'https://kitstak.com',
     siteName: 'KitStak',
     type: 'website',

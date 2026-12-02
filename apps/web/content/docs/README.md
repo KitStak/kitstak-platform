@@ -10,8 +10,8 @@ content/docs/
   wms/
   projects/
   pulse/
-  crew/              Planned app, not available yet (see "Planned apps" below)
-  ledger/            Planned app, not available yet (see "Planned apps" below)
+  crew/              Live since 2026-12-02, written before the app had screens (see "Planned apps" below)
+  ledger/            Live since 2026-12-02, written before the app had screens (see "Planned apps" below)
 ```
 
 Each app folder has one `_meta.json` and any number of `<slug>.md` pages.
@@ -90,8 +90,10 @@ Only this. Anything else renders as plain text.
 
 ## Planned apps
 
-`crew/` and `ledger/` describe apps that are not built yet. The owner asked for their docs early, so
-the "only what the app does today" rule above applies to live apps only. In a planned app's folder:
+No app is planned right now. `crew/` and `ledger/` were written under these rules before launch. On
+launch (2026-12-02) the callout and the "is planned to" wording came out, so they read as a shipped
+product. They still have no bold UI labels or menu paths: check them against the real screens and
+add those when the screenshots are taken. For the next planned app, in its folder:
 
 - Every page opens with this callout as the first line of the body:
   `> **Note:** Crew is planned and not available yet. This page describes how it is planned to work, and details may change before launch.`

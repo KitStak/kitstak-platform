@@ -1,13 +1,11 @@
 ---
-title: What KitStak Crew will do
-description: Crew is the planned people app for the floor: who works, when they work, when they clocked in, what they are cleared to do and how many people tomorrow needs.
+title: What KitStak Crew does
+description: Crew is the people app for the floor: who works, when they work, when they clocked in, what they are cleared to do and how many people tomorrow needs.
 section: Get started
 order: 10
 ---
 
-> **Note:** Crew is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
-
-KitStak Crew is the planned people app for kitting, 3PL and contract packaging floors. It keeps a record of everyone who works the floor, builds the weekly schedule, runs a time clock at the door, tracks attendance and skills, and tells you how many people the planned work needs.
+KitStak Crew is the people app for kitting, 3PL and contract packaging floors. It keeps a record of everyone who works the floor, builds the weekly schedule, runs a time clock at the door, tracks attendance and skills, and tells you how many people the planned work needs.
 
 Labor is the biggest cost on most kitting floors. The other KitStak apps already know what the work is and what an hour costs. Crew adds who showed up, for how long, and who you will need next.
 
@@ -25,7 +23,7 @@ Labor is the biggest cost on most kitting floors. The other KitStak apps already
 | Certification | A card or training with an end date, like forklift or hazmat. |
 | Labor plan | Hours and people the planned work needs, compared with who is scheduled. |
 
-## What Crew is planned to cover
+## What Crew covers
 
 - [People, users, temps and agencies](/docs/crew/people): everyone on the floor, signed in or not.
 - [Shifts and the schedule](/docs/crew/shifts-and-schedule): shift templates, the weekly schedule, open shifts and swaps.
@@ -36,7 +34,7 @@ Labor is the biggest cost on most kitting floors. The other KitStak apps already
 - [Labor planning](/docs/crew/labor-planning): the people tomorrow needs, and the gap.
 - [How Crew connects to the other apps](/docs/crew/connected-apps): Pulse, Ledger, WMS, Projects and CRM.
 
-## What Crew will not do at first
+## What Crew does not do
 
 - Run payroll. Crew approves hours and sends them to your payroll provider.
 - Recruit or track applicants. A person starts in Crew once they are hired.
@@ -45,8 +43,8 @@ Labor is the biggest cost on most kitting floors. The other KitStak apps already
 
 ## Works on its own
 
-A shop with only Crew is planned to get scheduling, a time clock, attendance and skills, and to send hours to payroll. Adding Pulse later turns those hours into job cost with no file in between. Adding Projects or WMS later feeds the labor plan.
+A shop with only Crew gets scheduling, a time clock, attendance and skills, and sends hours to payroll. Adding Pulse later turns those hours into job cost with no file in between. Adding Projects or WMS later feeds the labor plan.
 
-## When it ships
+## Get Crew
 
-You cannot sign up for Crew yet. For an overview, see the [Crew page](/crew), and for what it is planned to cost, see [pricing](/pricing). To hear when it is ready, or to tell us what your floor needs, [contact us](/contact). These pages will be rewritten against the real screens when Crew ships.
+Start a free trial and switch Crew on in the app picker. For an overview, see the [Crew page](/crew), and for what it costs, see [pricing](/pricing). To tell us what your floor needs, [contact us](/contact).

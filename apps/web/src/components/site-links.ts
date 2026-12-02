@@ -19,7 +19,7 @@ export interface AppOrigins {
   readonly wms: string;
   readonly projects: string;
   readonly pulse: string;
-  /** Crew and Ledger have no app yet. Their origins are the planned ones (docs/<app>/REFERENCE.md section 6). */
+  /** Crew and Ledger (docs/<app>/REFERENCE.md section 6). */
   readonly crew: string;
   readonly ledger: string;
 }
@@ -100,19 +100,18 @@ export const LINKS: AppOrigins = resolveAppOrigins(
 export const PULSE_IS_LIVE: boolean = true;
 
 /**
- * The go-live switches for Crew and Ledger. Both stay false until the two blockers in
- * docs/crew/REFERENCE.md and docs/ledger/REFERENCE.md section 11 are done:
- *  1. Billing: the app is sellable through portal sign-up. Its price moves from PLANNED_PRODUCTS into
- *     CATALOG.products (so it is a `ProductId`), with Stripe prices and an entitlements module.
- *  2. Screenshots: every slot in components/crew/crew-shots.ts (or ledger-shots.ts) has a real file.
- * Flip one to true and its page, menus, pricing card, footer and start buttons switch from "Tell me
- * when it's ready" to "Start with ...". src/lib/go-live.test.ts fails if a switch is on before both
- * blockers are done, so it cannot go out early by mistake.
+ * The go-live switches for Crew and Ledger. Both are on: Crew and Ledger launched on 2026-12-02. Each
+ * is sellable through portal sign-up (its price is in CATALOG.products, so it is a `ProductId`), and
+ * that is the one hard blocker src/lib/go-live.test.ts checks. Screenshots are not a blocker: a slot
+ * in components/crew/crew-shots.ts (or ledger-shots.ts) with no file shows its ShotPlaceholder frame
+ * until the real picture is added. Set one to false and its page, menus, pricing card, footer and
+ * start buttons go back to "Tell me when it's ready". See docs/crew/REFERENCE.md and
+ * docs/ledger/REFERENCE.md section 11.
  */
-export const CREW_IS_LIVE: boolean = false;
-export const LEDGER_IS_LIVE: boolean = false;
+export const CREW_IS_LIVE: boolean = true;
+export const LEDGER_IS_LIVE: boolean = true;
 
-/** The apps announced on the site before they can be bought. They keep these ids for life. */
+/** The apps that were announced on the site before they could be bought. They keep these ids and switches for life. */
 export const ANNOUNCED_APP_IDS = ['crew', 'ledger'] as const;
 export type AnnouncedAppId = (typeof ANNOUNCED_APP_IDS)[number];
 
@@ -133,9 +132,9 @@ export function liveSwitch(product: 'pulse' | AnnouncedAppId): boolean {
 }
 
 /**
- * Every app the site has a page for: the four you can buy, then Crew and Ledger, which are announced
- * with a price but have no app yet (docs/crew/REFERENCE.md, docs/ledger/REFERENCE.md). A planned app
- * never rides along in a start, sign-up or calculator link: those take `ProductId` only.
+ * Every app the site has a page for: the six you can buy, then any app that is announced with a
+ * price but cannot be bought yet (PLANNED_PRODUCT_IDS, empty since Crew and Ledger launched). A
+ * planned app never rides along in a start, sign-up or calculator link: those take `ProductId` only.
  */
 export type SiteProductId = ProductId | PlannedProductId;
 export { PLANNED_PRODUCT_IDS, isPlannedProductId };
@@ -151,7 +150,7 @@ export function isAppLive(product: SiteProductId): boolean {
   return product === 'pulse' || isAnnouncedApp(product) ? LIVE_SWITCH[product] : true;
 }
 
-/** Crew and Ledger while their go-live switch is off. Empty once both are live. */
+/** Crew or Ledger while its go-live switch is off. Empty now that both are live. */
 export const COMING_SOON_APPS: readonly AnnouncedAppId[] = ANNOUNCED_APP_IDS.filter((id) => !isAppLive(id));
 
 const ANNOUNCED_SHORT_NAME: Readonly<Record<AnnouncedAppId, string>> = { crew: 'Crew', ledger: 'Ledger' };
@@ -198,7 +197,7 @@ export const ROUTES = {
   crew: '/crew',
   ledger: '/ledger',
   pricing: '/pricing',
-  /** The Crew and Ledger cards on the pricing page. */
+  /** The coming soon cards on the pricing page, for an app that is announced but not open yet. */
   pricingPlanned: '/pricing#coming-soon',
   /** The price calculator on the pricing page. */
   calculator: '/pricing#calculator',
@@ -228,7 +227,7 @@ export const PRODUCT_ROUTE: Readonly<Record<SiteProductId, string>> = {
   ledger: ROUTES.ledger,
 };
 
-/** The label on every button for an app that is announced but not open yet. */
+/** The label on every button for an app that is announced but not open yet. Unused while every app is live. */
 export const NOTIFY_LABEL = "Tell me when it's ready";
 
 /** The contact form, set to "Tell me when it's ready" and naming the announced app. */
@@ -312,7 +311,10 @@ export function startFreeHref(stack?: Stack | ProductId, source: HandoffSource =
   const open = startableStack(named);
   if (named.length > 0 && open.length === 0) return walkthroughHref(named);
   return signupUrl(LINKS.portal, {
-    selection: open.length > 0 ? normalizeSelection({ products: [...open], seats: 1, warehouses: 1, interval: 'monthly' }) : null,
+    selection:
+      open.length > 0
+        ? normalizeSelection({ products: [...open], seats: 1, warehouses: 1, people: 1, interval: 'monthly' })
+        : null,
     profile: {},
     source,
   });

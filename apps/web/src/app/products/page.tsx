@@ -25,13 +25,13 @@ const PLANNED_PRICES =
 import styles from './products.module.css';
 
 export const metadata: Metadata = {
-  title: 'KitStak products - CRM, WMS, Projects and Pulse, stacked to save',
+  title: 'KitStak products - CRM, WMS, Projects, Pulse, Crew and Ledger, stacked to save',
   description:
-    'Compare KitStak CRM, KitStak WMS, KitStak Projects and KitStak Pulse, see what you get when you run them together, and price your stack.',
+    'Compare KitStak CRM, WMS, Projects, Pulse, Crew and Ledger, see what you get when you run them together, and price your stack.',
   alternates: { canonical: '/products' },
   openGraph: {
     title: 'KitStak products',
-    description: 'A CRM, a WMS, Projects and Pulse on one stack.',
+    description: 'A CRM, a WMS, Projects, Pulse, Crew and Ledger on one stack.',
     url: 'https://kitstak.com/products',
     siteName: 'KitStak',
     type: 'website',
@@ -68,11 +68,11 @@ const FAQ: readonly FaqItem[] = [
   {
     question: 'What do the products actually share?',
     answer:
-      'One sign-in, one launcher, one organization with its members, and one customer list. A CRM account can be linked to the customer your warehouse ships for, which puts on-hand stock and open shipment orders on the account page. A Projects task can be linked to a CRM deal or account, a customer, or a WMS order, work order, receipt or count, and shows where that record stands now. Pulse uses the same sign-in. It pulls in won deals from the CRM, work orders and finished kits from the WMS, and logged time from Projects. Each one keeps a link back to its source.',
+      'One sign-in, one launcher, one organization with its members, and one customer list. A CRM account can be linked to the customer your warehouse ships for, which puts on-hand stock and open shipment orders on the account page. A Projects task can be linked to a CRM deal or account, a customer, or a WMS order, work order, receipt or count, and shows where that record stands now. Pulse uses the same sign-in. It pulls in won deals from the CRM, work orders and finished kits from the WMS, and logged time from Projects. Each one keeps a link back to its source. Crew and Ledger use the same sign-in. Crew sends approved hours to Pulse. Ledger turns WMS bill lines into invoices for the same customers.',
   },
   {
     question: 'How is each product priced?',
-    answer: `The CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. ${includedSeatsLabel('pulse')}. With two or more apps you save ${BUNDLE_OFF} on every app. Pay yearly and you save ${YEARLY_OFF} more. Every plan starts with ${TRIAL_DAYS} days free, and no card is needed. The calculator on this page shows the math. ${PLANNED_PRICES}`,
+    answer: `The CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. ${includedSeatsLabel('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. ${includedSeatsLabel('ledger')}. With two or more apps you save ${BUNDLE_OFF} on every app. Pay yearly and you save ${YEARLY_OFF} more. Every plan starts with ${TRIAL_DAYS} days free, and no card is needed. The calculator on this page shows the math. ${PLANNED_PRICES}`,
   },
   {
     question: 'Do I have to talk to someone to get started?',
