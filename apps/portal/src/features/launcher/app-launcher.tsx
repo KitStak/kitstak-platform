@@ -124,7 +124,7 @@ export function AppLauncher({
   /** "Good morning". The page picks it on the server so it does not change after load. */
   readonly greeting: string;
   readonly firstName: string | null;
-  /** The rotating placeholder questions, picked on the server. */
+  /** The rotating placeholder examples, picked on the server. */
   readonly searchHints: readonly string[];
   readonly apps: readonly LauncherApp[];
   readonly actions: readonly LauncherAction[];

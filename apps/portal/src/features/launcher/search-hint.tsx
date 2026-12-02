@@ -8,8 +8,9 @@ const HINT_MS = 4_000;
 const FADE_MS = 250;
 
 /**
- * The placeholder of the home page search box: one question at a time, fading to the next every
- * few seconds (lib/search-hints.ts writes them). It sits over the empty box and goes away as soon
+ * The placeholder of the home page search box: one example at a time, fading to the next every
+ * few seconds (lib/search-hints.ts writes them). The example is the exact text to type; the "Try:"
+ * in front is drawn fainter so it does not read as part of it. It sits over the empty box and goes away as soon
  * as the person types. Screen readers skip it: the box's label says what the box does. With
  * reduced motion the text changes without the fade.
  */
@@ -44,7 +45,10 @@ export function SearchHint({ hints, hidden }: { readonly hints: readonly string[
         shown ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
       )}
     >
-      <span className="truncate">{hints[index % hints.length]}</span>
+      <span className="truncate">
+        <span className="opacity-60">Try: </span>
+        {hints[index % hints.length]}
+      </span>
     </span>
   );
 }
