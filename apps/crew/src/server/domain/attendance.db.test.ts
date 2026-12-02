@@ -15,6 +15,7 @@ import { withOrg } from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { addDays } from '@/lib/dates';
+import { readBalanceFile } from '@/lib/csv';
 import { hours100Text } from '@/lib/time/hours';
 import { weekStartOf, zonedToUtc } from '@/lib/time/zone';
 import { todayInZone, type DomainContext } from './_shared';
@@ -27,7 +28,7 @@ import { editPunch } from './punch-edits';
 import { publishWeek } from './publish';
 import { recordPunch } from './punches';
 import { setMemberRole } from './roles';
-import { assignPerson, createShift } from './schedule';
+import { assignPerson, createShift, unassignPerson } from './schedule';
 import { ensureSetup } from './settings';
 import { readTodayBoard } from './today-board';
 import { cancelTimeOff, decideTimeOff, previewTimeOff, requestTimeOff } from './time-off';
@@ -151,6 +152,27 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     const called = (await eventOf('g', 'called_out'))!;
     await voidEvent(supervisor, { eventId: called.id, reason: 'Wrong person, it was Gus Sr.', version: called.version });
     expect(await eventOf('g', 'no_call_no_show')).toBeDefined();
+  });
+
+  it('a schedule change sent for a day the rollover already worked works that day again', async () => {
+    // Wednesday was rolled over with nobody on it. A shift for Bo is added and sent: his no call no show shows at once.
+    const WED = addDays(W, 3);
+    const shift = await shiftOn(WED, ['b']);
+    expect(await eventOf('b', 'no_call_no_show')).toBeUndefined();
+    await publishWeek(owner, { siteId: site, weekStart: W, email: false });
+    expect(await eventOf('b', 'no_call_no_show')).toBeDefined();
+    // The supervisor takes Bo off that shift and sends the change: the no call no show is gone for good.
+    const [assignment] = await org.query<{ id: string }>('select id from crew.shift_assignments where org_id = $1 and shift_id = $2 and person_id = $3 and deleted_at is null', [org.orgId, shift, ids.b]);
+    await unassignPerson(owner, assignment!.id);
+    expect(await eventOf('b', 'no_call_no_show')).toBeDefined();
+    await publishWeek(owner, { siteId: site, weekStart: W, email: false });
+    expect(await eventOf('b', 'no_call_no_show')).toBeUndefined();
+    // Other people's records that day and earlier are untouched by the send.
+    expect(await eventOf('g', 'no_call_no_show')).toBeDefined();
+    expect((await eventOf('c', 'early_out'))?.minutes).toBe(45);
+    // The rollover running again does not bring it back.
+    await rollover(W);
+    expect(await eventOf('b', 'no_call_no_show')).toBeUndefined();
   });
 
   it('excuse keeps the event and stops it counting; a voided event is never made again', async () => {
@@ -330,5 +352,36 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
   it('recomputing a day with no shifts is a quiet no op', async () => {
     const result = await withOrg(owner.orgId, () => db.transaction((tx) => recomputeAttendanceDay(tx, owner.orgId, site, addDays(W, -30))));
     expect(result).toEqual({ shifts: 0, added: 0, changed: 0, removed: 0 });
+  });
+
+  it('a balance file in exactly the SPEC 7 layout imports, with each row dated by its own as_of', async () => {
+    const file = [
+      'employee_number,time_off_code,balance_hours,as_of',
+      '5006,PTO,40,2026-01-01',
+      '5006,SICK,16,2/15/2026',
+      '5005,PTO,8,2026-02-30',
+      '5005,SICK,8,',
+      `5005,PTO,8,${addDays(today, 30)}`,
+    ].join('\r\n');
+    const { rows, missing } = readBalanceFile(file);
+    expect(missing).toEqual([]);
+    const check = await checkBalanceImport(payroll, rows);
+    expect(check.ok).toBe(2);
+    expect(check.errors).toBe(3);
+    expect(check.rows.map((row) => row.asOf)).toEqual(['2026-01-01', '2026-02-15', null, null, null]);
+    expect(check.rows[2]!.error).toMatch(/as of date: .*2026-02-30.* is not a real date/);
+    expect(check.rows[3]!.error).toMatch(/No as of date/);
+    expect(check.rows[4]!.error).toMatch(/is after today/);
+    const saved = await commitBalanceImport(payroll, { rows, fileName: 'time_off_balances.csv' });
+    expect(saved).toMatchObject({ saved: 2, skipped: 3 });
+    const ledger = await org.query<{ code: string; minutes: number; entry_date: string }>(
+      "select t.code, l.minutes, to_char(l.entry_date, 'YYYY-MM-DD') as entry_date from crew.time_off_ledger l join crew.time_off_types t on t.id = l.type_id where l.org_id = $1 and l.import_ref = $2 order by t.code",
+      [org.orgId, saved.importRef],
+    );
+    expect(ledger).toEqual([
+      { code: 'PTO', minutes: 2400, entry_date: '2026-01-01' },
+      // Fay used 8 sick hours earlier (balance -8 h): setting 16 h writes the difference, 24 h.
+      { code: 'SICK', minutes: 1440, entry_date: '2026-02-15' },
+    ]);
   });
 });

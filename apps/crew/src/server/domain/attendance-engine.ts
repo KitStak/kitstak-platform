@@ -12,7 +12,8 @@
  *
  * When: the day rollover (`rolloverSite`, the first cron tick after 03:00 site time, for the days
  * after `sites.last_rollover_date` up to yesterday), and right away on a punch, fix, time off or
- * schedule change for a day the rollover already worked (`recomputePersonDays`). Days the rollover
+ * schedule change for a day the rollover already worked (`recomputePersonDays`; a publish or Send
+ * changes works again each person and day whose sent shifts changed, in `published.ts`). Days the rollover
  * has not reached yet are left to it, so the seed's lates are found by the rollover, not by the seed.
  * Not an entry point: callers check the role first.
  */

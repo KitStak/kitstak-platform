@@ -13,6 +13,8 @@ import { BASE_URL, PHONE_AUTH_STATE } from './e2e/support/env';
  * Global setup also signs in the MLT1 supervisor (j.okafor@) and payroll (finance@) for flows 7 and 8
  * (approve-week, payroll-export), which run 1440 and 390 wide in light and dark. Flow 7 approves and
  * reopens the seeded MLT1 week, so the next run puts it back with `db:seed --reset-clock` (about 45 s).
+ * Flow 10 (time-off) gives the phone clock test person two published shifts (yesterday and today), runs the
+ * day rollover with `db:rollover`, and removes what it made afterwards (e2e/support/time-off.ts).
  */
 export default defineConfig({
   testDir: './e2e',
@@ -43,25 +45,25 @@ export default defineConfig({
       testMatch: /kiosk\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 }, hasTouch: true, colorScheme: 'dark' },
     },
-    // Flows 7 and 8 (approve the week, payroll export): 1440 and 390 wide, light and dark.
+    // Flows 7, 8 and 10 (approve the week, payroll export, time off): 1440 and 390 wide, light and dark.
     {
       name: 'desk-light',
-      testMatch: /(approve-week|payroll-export)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'light' },
     },
     {
       name: 'desk-dark',
-      testMatch: /(approve-week|payroll-export)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'dark' },
     },
     {
       name: 'phone-light',
-      testMatch: /(approve-week|payroll-export)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off)\.spec\.ts/,
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'light' },
     },
     {
       name: 'phone-dark',
-      testMatch: /(approve-week|payroll-export)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off)\.spec\.ts/,
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'dark' },
     },
     {

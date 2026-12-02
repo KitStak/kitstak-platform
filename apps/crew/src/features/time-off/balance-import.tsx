@@ -1,7 +1,8 @@
 'use client';
 /**
  * Import balances from a file (payroll, docs/crew/SPEC.md 4.8 and 7). Columns: employee_number,
- * type (code or name, like PTO), hours, and optional mode (set or add) and note. Crew checks every row
+ * time_off_code (code or name, like PTO), balance_hours and as_of, plus optional mode (set or add)
+ * and note (`src/lib/csv/balances.ts`). Crew checks every row
  * and shows what changes before anything is saved; rows with a problem are skipped. A saved file can be
  * undone for 7 days.
  */
@@ -12,35 +13,9 @@ import { checkBalanceImportAction, commitBalanceImportAction, undoBalanceImportA
 import type { ImportCheck, ImportRowInput } from '@/server/domain/time-off-balances';
 import type { BalanceImportDto } from '@/server/domain/time-off-balances';
 import { useRun } from '@/features/people/bits';
-import { formatWhen } from '@/lib/dates';
-import { parseCsv, toCsv } from '@/lib/csv';
+import { formatDate, formatWhen } from '@/lib/dates';
+import { BALANCE_TEMPLATE, readBalanceFile } from '@/lib/csv';
 import { balanceText } from '@/lib/time-off';
-
-const HEADER_ALIASES: Readonly<Record<keyof ImportRowInput, readonly string[]>> = {
-  number: ['employee_number', 'number', 'employee', 'emp', 'id'],
-  type: ['type', 'type_code', 'kind', 'code'],
-  hours: ['hours', 'balance', 'balance_hours'],
-  mode: ['mode', 'action'],
-  note: ['note', 'notes', 'comment'],
-};
-
-function toRows(text: string): { rows: ImportRowInput[]; missing: string[] } {
-  const parsed = parseCsv(text, { maxRows: 2000 });
-  const lower = parsed.headers.map((header) => header.trim().toLowerCase().replace(/\s+/g, '_'));
-  const col = (key: keyof ImportRowInput) => lower.findIndex((header) => HEADER_ALIASES[key].includes(header));
-  const at = { number: col('number'), type: col('type'), hours: col('hours'), mode: col('mode'), note: col('note') };
-  const missing = (['number', 'type', 'hours'] as const).filter((key) => at[key] < 0);
-  const rows = parsed.rows
-    .filter((row) => row.some((cell) => cell.trim() !== ''))
-    .map((row) => ({ number: (row[at.number] ?? '').trim(), type: (row[at.type] ?? '').trim(), hours: (row[at.hours] ?? '').trim(), mode: at.mode >= 0 ? (row[at.mode] ?? '').trim() : null, note: at.note >= 0 ? (row[at.note] ?? '').trim() || null : null }));
-  return { rows, missing: missing.map((key) => HEADER_ALIASES[key][0]!) };
-}
-
-const TEMPLATE = toCsv(['employee_number', 'type', 'hours', 'mode', 'note'], [
-  ['1001', 'PTO', '40', 'set', 'Start of year'],
-  ['1001', 'SICK', '24', 'set', ''],
-  ['1002', 'PTO', '8', 'add', 'Carried over'],
-]);
 
 export function BalanceImport({ imports }: { readonly imports: readonly BalanceImportDto[] }) {
   const { run, pending } = useRun();
@@ -50,7 +25,7 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
   const read = async (picked: File | undefined) => {
     if (!picked) return;
     const text = await picked.text();
-    const { rows, missing } = toRows(text);
+    const { rows, missing } = readBalanceFile(text);
     if (missing.length > 0) {
       toast.error('Some columns are missing', `The file needs these columns: ${missing.join(', ')}. Download the template to see the layout.`);
       return;
@@ -81,11 +56,11 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
           Import balances
           <input type="file" accept=".csv,text/csv,.txt,text/plain" className="sr-only" onChange={(event) => void read(event.target.files?.[0])} data-testid="balance-file" />
         </label>
-        <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`} download="crew-time-off-balances-template.csv" className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-link hover:underline">
+        <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(BALANCE_TEMPLATE)}`} download="crew-time-off-balances-template.csv" className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-link hover:underline">
           <Download aria-hidden className="size-4" />
           Template
         </a>
-        <span className="text-xs text-fg-secondary">One row per person and kind: employee number, type (PTO, SICK), hours, and set or add.</span>
+        <span className="text-xs text-fg-secondary">One row per person and kind: employee number, time off code (PTO, SICK), balance hours and the as of date. Mode set or add is optional.</span>
       </div>
       {check && file ? (
         <div className="flex flex-col gap-2 rounded-lg border border-border-subtle p-3" data-testid="balance-check">
@@ -102,6 +77,7 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
                 <TableHeaderCell>Row</TableHeaderCell>
                 <TableHeaderCell>Person</TableHeaderCell>
                 <TableHeaderCell>Kind</TableHeaderCell>
+                <TableHeaderCell>As of</TableHeaderCell>
                 <TableHeaderCell numeric>Now</TableHeaderCell>
                 <TableHeaderCell numeric>After</TableHeaderCell>
                 <TableHeaderCell>Problem</TableHeaderCell>
@@ -113,6 +89,7 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
                   <TableCell className="tabular-nums">{row.line}</TableCell>
                   <TableCell>{row.name ?? row.number}</TableCell>
                   <TableCell>{row.typeName ?? ''}</TableCell>
+                  <TableCell className="tabular-nums">{row.asOf ? formatDate(row.asOf) : ''}</TableCell>
                   <TableCell numeric>{row.current === null ? '' : balanceText(row.current)}</TableCell>
                   <TableCell numeric className={row.delta !== 0 ? 'font-medium text-fg' : 'text-fg-muted'}>{row.next === null ? '' : balanceText(row.next)}</TableCell>
                   <TableCell className="text-danger-text">{row.error ?? ''}</TableCell>

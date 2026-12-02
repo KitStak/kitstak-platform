@@ -12,7 +12,8 @@ import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { people, timeOffLedger, timeOffTypes } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
-import { isRealDate } from '@/lib/dates';
+import { addDays, isRealDate } from '@/lib/dates';
+import { parseDate } from '@/lib/csv';
 import { balanceText, hoursToMinutes, setDelta } from '@/lib/time-off';
 import { logActivity } from './activity';
 import { requireCrew } from './access';
@@ -52,6 +53,12 @@ export interface ImportRowInput {
   readonly hours: string;
   /** `set` (default) makes the balance this many hours; `add` adds them. */
   readonly mode?: string | null;
+  /**
+   * The date the balance is true on (the file's `as_of` column), written as the ledger entry date.
+   * Left out (not in the file at all): the whole batch's `asOf`, else today. Present but blank or not a
+   * real date: the row has a problem.
+   */
+  readonly asOf?: string | null;
   readonly note?: string | null;
 }
 
@@ -61,6 +68,8 @@ export interface ImportRowPlan {
   readonly name: string | null;
   readonly typeName: string | null;
   readonly mode: 'set' | 'add';
+  /** The row's own as of date (`YYYY-MM-DD`), or null when the file has no as of column. */
+  readonly asOf: string | null;
   readonly current: number | null;
   readonly next: number | null;
   readonly delta: number;
@@ -77,6 +86,16 @@ export interface ImportCheck {
   readonly errors: number;
 }
 
+/** Reads a row's as of cell: absent is fine (null), blank or not a date is a plain problem, after today too. */
+function readAsOf(raw: string | null | undefined, latest: string): { readonly date: string | null; readonly error: string | null } {
+  if (raw === undefined || raw === null) return { date: null, error: null };
+  if (raw.trim() === '') return { date: null, error: 'No as of date. Write the date the balance is true on, like 2026-01-01.' };
+  const parsed = parseDate(raw);
+  if (!parsed.ok) return { date: null, error: `The as of date: ${parsed.message}` };
+  if (parsed.value > latest) return { date: null, error: `The as of date ${parsed.value} is after today. Use the date the balance is true on.` };
+  return { date: parsed.value, error: null };
+}
+
 async function planImport(executor: Executor, orgId: string, rows: readonly ImportRowInput[]): Promise<ImportCheck> {
   if (rows.length === 0) throw invalid('The file has no rows.');
   if (rows.length > MAX_IMPORT_ROWS) throw invalid(`A balance file can have ${MAX_IMPORT_ROWS} rows at most.`);
@@ -87,20 +106,24 @@ async function planImport(executor: Executor, orgId: string, rows: readonly Impo
   const balances = await balancesFor(executor, orgId, found.map((row) => row.id));
   const running = new Map<string, number>();
   const typeOf = (text: string): TimeOffTypeRecord | undefined => types.find((type) => type.code.toLowerCase() === text.trim().toLowerCase() || type.name.toLowerCase() === text.trim().toLowerCase());
+  // A day of slack so a file made in a time zone ahead of UTC is not refused for "today".
+  const latest = addDays(todayInZone('UTC'), 1);
   const plans: ImportRowPlan[] = rows.map((row, index) => {
     const line = index + 2;
+    const asOf = readAsOf(row.asOf, latest);
     const number = row.number.trim();
     const person = byNumber.get(number.toLowerCase());
     const type = typeOf(row.type);
     const mode: 'set' | 'add' = (row.mode ?? '').trim().toLowerCase() === 'add' ? 'add' : 'set';
     const minutes = hoursToMinutes(row.hours);
-    const base = { line, number, name: person ? `${person.preferredName?.trim() || person.firstName} ${person.lastName}` : null, typeName: type?.name ?? null, mode, personId: person?.id ?? null, typeId: type?.id ?? null, note: cleanText(row.note)?.slice(0, 500) ?? null };
+    const base = { line, number, name: person ? `${person.preferredName?.trim() || person.firstName} ${person.lastName}` : null, typeName: type?.name ?? null, mode, asOf: asOf.date, personId: person?.id ?? null, typeId: type?.id ?? null, note: cleanText(row.note)?.slice(0, 500) ?? null };
     const fail = (error: string): ImportRowPlan => ({ ...base, current: null, next: null, delta: 0, error });
     if (!number) return fail('No employee number.');
     if (!person) return fail(`No person has the number ${number}.`);
     if (!type) return fail(`"${row.type}" is not a kind of time off. Use ${types.map((entry) => entry.code).join(', ')}.`);
     if (!type.usesBalance) return fail(`${type.name} does not use a balance.`);
     if (minutes === null) return fail(`"${row.hours}" is not a number of hours.`);
+    if (asOf.error) return fail(asOf.error);
     const key = `${person.id}|${type.id}`;
     const current = running.get(key) ?? balances.get(person.id)?.get(type.id) ?? 0;
     const next = mode === 'set' ? minutes : current + minutes;
@@ -126,7 +149,7 @@ export const commitBalanceImport = scoped(async function commitBalanceImport(ctx
     if (good.length === 0) throw invalid(check.errors > 0 ? 'No row can be saved. Fix the rows with a problem and try again.' : 'Every balance in the file is already what it says. Nothing to save.');
     const importRef = randomUUID();
     const fileNote = cleanText(input.fileName)?.slice(0, 120) ?? 'balance file';
-    await tx.insert(timeOffLedger).values(good.map((row) => ({ orgId: ctx.orgId, personId: row.personId!, typeId: row.typeId!, entryDate: asOf, minutes: row.delta, reason: 'import', note: row.note ?? `From ${fileNote}`, importRef, createdBy: ctx.userId })));
+    await tx.insert(timeOffLedger).values(good.map((row) => ({ orgId: ctx.orgId, personId: row.personId!, typeId: row.typeId!, entryDate: row.asOf ?? asOf, minutes: row.delta, reason: 'import', note: row.note ?? `From ${fileNote}`, importRef, createdBy: ctx.userId })));
     await logActivity(tx, ctx, { verb: 'timeoff.balances_imported', entityType: 'time_off_import', entityId: importRef, after: { file: fileNote, saved: good.length, skipped: check.errors, unchanged: check.unchanged } });
     return { importRef, saved: good.length, skipped: check.errors };
   });

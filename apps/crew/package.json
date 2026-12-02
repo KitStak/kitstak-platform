@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:seed": "tsx --conditions=react-server src/server/db/seed/index.ts",
+    "db:rollover": "tsx --conditions=react-server src/server/db/seed/rollover.ts",
     "e2e": "playwright test"
   },
   "dependencies": {

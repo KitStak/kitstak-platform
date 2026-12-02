@@ -8,10 +8,11 @@
 import 'server-only';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
-import { areas, publishedAssignments, publishedShifts, shiftTemplates } from '@/server/db/schema';
+import { areas, publishedAssignments, publishedShifts, shiftTemplates, sites } from '@/server/db/schema';
 import type { SnapshotShift } from '@/lib/schedule';
 import { formatClock } from '@/lib/time/zone';
 import { rows } from './_shared';
+import { recomputeAttendanceDay, recomputePersonDays } from './attendance-engine';
 import { addNotices } from './notices';
 import type { RawAssignment, RawShift } from './schedule-dto';
 import type { SiteRecord } from './schedule-core';
@@ -88,6 +89,7 @@ export async function weekHasUnsent(executor: Executor, orgId: string, siteId: s
 
 /** Replaces the copy of the week with the working week, and settles the requests the change touches. */
 export async function sendWeek(tx: Executor, orgId: string, site: SiteRecord, weekStart: string): Promise<void> {
+  const before = await sentByPersonDay(tx, orgId, site.id, weekStart);
   const reasked = await reopenSwaps(tx, orgId, site.id, weekStart);
   await tx.delete(publishedShifts).where(and(eq(publishedShifts.orgId, orgId), eq(publishedShifts.siteId, site.id), eq(publishedShifts.weekStart, weekStart)));
   await tx.execute(sql`
@@ -101,6 +103,44 @@ export async function sendWeek(tx: Executor, orgId: string, site: SiteRecord, we
      where a.org_id = ${orgId} and p.site_id = ${site.id} and p.week_start = ${weekStart} and a.deleted_at is null`);
   await closeStaleRequests(tx, orgId, site.id, weekStart);
   await askAgain(tx, orgId, reasked);
+  await recomputeChangedDays(tx, orgId, site.id, before, await sentByPersonDay(tx, orgId, site.id, weekStart));
+}
+
+/** What each person was sent for each day of the week: `person|date` to the shifts (id, times, status) in a stable order. */
+async function sentByPersonDay(tx: Executor, orgId: string, siteId: string, weekStart: string): Promise<Map<string, string>> {
+  const found = await tx
+    .select({ personId: publishedAssignments.personId, workDate: publishedShifts.workDate, shiftId: publishedShifts.shiftId, startAt: publishedShifts.startAt, endAt: publishedShifts.endAt, status: publishedShifts.status })
+    .from(publishedAssignments)
+    .innerJoin(publishedShifts, and(eq(publishedShifts.orgId, publishedAssignments.orgId), eq(publishedShifts.shiftId, publishedAssignments.shiftId)))
+    .where(and(eq(publishedShifts.orgId, orgId), eq(publishedShifts.siteId, siteId), eq(publishedShifts.weekStart, weekStart)));
+  const lists = new Map<string, string[]>();
+  for (const row of found) {
+    const key = `${row.personId}|${row.workDate}`;
+    lists.set(key, [...(lists.get(key) ?? []), `${row.shiftId}:${row.startAt.toISOString()}:${row.endAt.toISOString()}:${row.status}`]);
+  }
+  return new Map([...lists].map(([key, list]) => [key, [...list].sort().join(',')]));
+}
+
+/**
+ * A send that adds, removes or changes someone's shift on a day the rollover already worked
+ * (docs/crew/SPEC.md 4.7): that day's attendance is worked again for those people, so a no call no
+ * show for a shift they were taken off goes away and a moved start time is measured again. Days the
+ * rollover has not reached are left to it.
+ */
+async function recomputeChangedDays(tx: Executor, orgId: string, siteId: string, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): Promise<void> {
+  const [site] = await tx.select({ last: sites.lastRolloverDate }).from(sites).where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
+  const last = site?.last ?? null;
+  if (!last) return;
+  const byDate = new Map<string, string[]>();
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    if (before.get(key) === after.get(key)) continue;
+    const [personId, workDate] = key.split('|') as [string, string];
+    if (workDate > last) continue;
+    byDate.set(workDate, [...(byDate.get(workDate) ?? []), personId]);
+  }
+  for (const [workDate, personIds] of [...byDate].sort(([a], [b]) => a.localeCompare(b))) {
+    await recomputeAttendanceDay(tx, orgId, siteId, workDate, { personIds });
+  }
 }
 
 /**
@@ -165,6 +205,10 @@ export async function tellSwapAsked(tx: Executor, orgId: string, requestId: stri
 export async function applyToCopy(tx: Executor, orgId: string, shiftId: string, move: { readonly off?: string | null; readonly on?: string | null }): Promise<void> {
   if (move.off) await tx.delete(publishedAssignments).where(and(eq(publishedAssignments.orgId, orgId), eq(publishedAssignments.shiftId, shiftId), eq(publishedAssignments.personId, move.off)));
   if (move.on) await tx.insert(publishedAssignments).values({ orgId, shiftId, personId: move.on }).onConflictDoNothing();
+  // A request approved for a day the rollover already worked: both people's attendance is worked again.
+  const [shift] = await tx.select({ workDate: publishedShifts.workDate }).from(publishedShifts).where(and(eq(publishedShifts.orgId, orgId), eq(publishedShifts.shiftId, shiftId)));
+  if (!shift) return;
+  for (const personId of [move.off, move.on]) if (personId) await recomputePersonDays(tx, orgId, personId, [shift.workDate]);
 }
 
 /** The ids of these shifts whose time, place or being there has changes that were not sent. */

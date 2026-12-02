@@ -11,6 +11,8 @@ export async function contextAs(browser: Browser, testInfo: TestInfo, storageSta
     hasTouch: use.hasTouch,
     deviceScaleFactor: use.deviceScaleFactor,
     userAgent: use.userAgent,
+    timezoneId: use.timezoneId,
+    locale: use.locale,
     storageState,
   });
 }
