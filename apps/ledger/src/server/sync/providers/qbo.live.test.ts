@@ -187,21 +187,29 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
     bk = roles.bookkeeper!;
     approver = roles.approver!;
     submitter = roles.submitter!;
-    // Names and numbers carry the run tag, so what Ledger creates there never matches the sample company or an earlier run:
-    // QuickBooks keeps an account number unique, so 1000 from an earlier run would refuse this run's 1000.
-    await org.query(
-      `update ledger.accounts set name = name || ' ' || $2, number = number || $3 where org_id = $1 and system_key is distinct from 'ar' and system_key is distinct from 'ap' and system_key is distinct from 'undeposited'`,
-      [org.orgId, TAG, NUMBER_TAG],
-    );
-    // Document numbers too, so the timeout test counts only this run's invoice by DocNumber.
+    // Account ids never change, so the map by Ledger's own numbers is read before the numbers are tagged below.
+    for (const row of await org.query<{ id: string; number: string }>('select id, number from ledger.accounts where org_id = $1', [org.orgId])) account[row.number] = row.id;
+    // Document numbers carry the run tag, so the timeout test counts only this run's invoice by DocNumber.
     await org.query(`update ledger.number_sequences set prefix = prefix || $2 || '-' where org_id = $1`, [org.orgId, TAG]);
-    for (const row of await org.query<{ id: string; number: string }>('select id, number from ledger.accounts where org_id = $1', [org.orgId])) account[row.number.endsWith(NUMBER_TAG) ? row.number.slice(0, -NUMBER_TAG.length) : row.number] = row.id;
     const profile = { phone: null, billingContactName: null, billingAddress: null, termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: true, notes: null };
     customer = await createCustomer(owner, { ...profile, code: `L${TAG}`.toUpperCase().slice(0, 8), name: `Ledger Live Customer ${TAG}`, billingEmails: [`ap-${TAG}@example.com`] });
     vendor = await createVendor(owner, { name: `Ledger Live Vendor ${TAG}`, kinds: ['supplier'], email: `ar-${TAG}@example.com`, phone: null, address: null, notes: null, termsId: null, defaultAccountId: account['5200']!, tracks1099: false, w9OnFile: false });
     const savingsId = await addBankAccount(owner, { name: `Savings ${TAG}`, kind: 'bank', last4: '7001' });
     savings = (await org.query<{ account_id: string }>('select account_id from ledger.bank_accounts where id = $1', [savingsId]))[0]!.account_id;
     taxRate = await createTaxRate(owner, { name: `State ${TAG}`, rateMillionths: 60_000, accountId: null, agency: 'State revenue office' });
+    // Last, once every account the run uses exists (the savings account above too): names and numbers carry the run tag, so
+    // nothing Ledger maps or creates there matches the sample company or an earlier run. QuickBooks keeps an account number
+    // unique, and the wizard matches by number first, so an untagged 1001 would meet an earlier run's 1001.
+    await org.query(
+      `update ledger.accounts set name = case when name like '% ' || $2 then name else name || ' ' || $2 end, number = number || $3
+        where org_id = $1 and system_key is distinct from 'ar' and system_key is distinct from 'ap' and system_key is distinct from 'undeposited'`,
+      [org.orgId, TAG, NUMBER_TAG],
+    );
+    const untagged = await org.query<{ number: string }>(
+      `select number from ledger.accounts where org_id = $1 and system_key is distinct from 'ar' and system_key is distinct from 'ap' and system_key is distinct from 'undeposited' and number not like '%' || $2`,
+      [org.orgId, NUMBER_TAG],
+    );
+    expect(untagged).toEqual([]);
   }, LONG);
 
   afterAll(async () => {
