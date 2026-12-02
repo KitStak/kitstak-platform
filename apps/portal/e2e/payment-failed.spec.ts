@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CART_PULSE, auditOf, emailsTo, entitlementsOf, expectPhase, invoicesOf, openBilling, paidAccount, portalAppsOpen, skipDays, runTestTool } from './support';
+import { CART_PULSE, auditOf, daysPastDue, emailsTo, entitlementsOf, expectPhase, invoicesOf, openBilling, paidAccount, portalAppsOpen, skipDays, runTestTool } from './support';
 
 test.describe('a payment fails at renewal', () => {
   test('email and banner with the amount, card, retry date and access date; a new card restores everything at once', async ({ page }) => {
@@ -85,8 +85,9 @@ test.describe('a payment fails at renewal', () => {
     await page.reload();
     await expectPhase(page, 'past_due');
 
-    // Day 6 of the 7: one day of full access is left, and the last day email goes out once.
-    await skipDays(page, 5);
+    // Day 6 of the 7: one day of full access is left, and the last day email goes out once. The
+    // failed renewal can be up to a day behind the clock (months are 28 to 31 days), so count from it.
+    await skipDays(page, 6 - (await daysPastDue(orgId)));
     await runTestTool(page, 'run-due');
     await page.request.post('/api/billing/jobs/tick');
     await page.request.post('/api/billing/jobs/tick');
