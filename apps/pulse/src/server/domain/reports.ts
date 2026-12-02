@@ -78,6 +78,7 @@ import { listProduction } from './production';
 import { getCompanyBridge, getLaborSummary, getProfit, toProfitRow } from './profit';
 import { resolveAllAccess } from './roles';
 import { loadSettings } from './settings';
+import { jobsBilledThroughPrograms, ledgerReady, ledgerUrl } from './sync-ledger';
 
 const ZERO = BigInt(0);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -382,6 +383,8 @@ interface Built {
   readonly usesDates?: boolean;
   /** A report that picks its own days (the month close pack) says which. */
   readonly range?: { from: string; to: string };
+  /** "Create invoice" in KitStak Ledger, when this workspace has it (ready to bill only). */
+  readonly invoiceLink?: string | null;
 }
 
 const headline = (total: ProfitRowDTO): ReportDTO['summary'] => [
@@ -992,15 +995,37 @@ async function dailyProductionLog(ctx: DomainContext, filters: ReportFilters): P
   };
 }
 
+/**
+ * "Create invoice" on Ready to bill (docs/ledger/SPEC.md 9.4): opens KitStak Ledger's From Pulse
+ * page for the one customer in view (the client filter, or the only client listed), else for all.
+ * Null when Ledger is not in this workspace.
+ */
+async function readyToBillInvoiceLink(ctx: DomainContext, clientId: string | null, jobs: readonly { readonly clientId: string }[]): Promise<string | null> {
+  if (!(await ledgerReady(ctx).catch(() => false))) return null;
+  const clients = clientId ? [clientId] : [...new Set(jobs.map((job) => job.clientId))];
+  let customer: string | null = null;
+  if (clients.length === 1) {
+    const found = await db.execute<{ core_customer_id: string | null }>(sql`select core_customer_id::text from pulse.clients where org_id = ${ctx.orgId} and id = ${clients[0]}`);
+    customer = found.rows[0]?.core_customer_id ?? null;
+  }
+  return `${ledgerUrl()}/invoices/new?from=pulse${customer ? `&customer=${encodeURIComponent(customer)}` : ''}`;
+}
+
 async function readyToBill(ctx: DomainContext, filters: ReportFilters): Promise<Built> {
   const jobs = (await listJobs(ctx, { tab: 'all', siteId: filters.siteId ?? null, clientId: filters.clientId ?? null, jobTypeId: filters.jobTypeId ?? null, status: filters.status ? [filters.status] : undefined, limit: 2000 })).filter((job) => (job.stats.notBilledYetCents ?? 0) > 0 && job.status !== 'cancelled').sort((a, b) => (b.stats.notBilledYetCents ?? 0) - (a.stats.notBilledYetCents ?? 0));
   const add = (pick: (job: (typeof jobs)[number]) => number | null): number | null => jobs.reduce<number | null>((sum, job) => (pick(job) === null ? sum : (sum ?? 0) + (pick(job) as number)), null);
   const done = jobs.filter((job) => job.status === 'completed');
   const top = jobs.slice(0, 12);
+  const [programOf, invoiceLink] = await Promise.all([jobsBilledThroughPrograms(ctx, jobs.map((job) => job.id)), readyToBillInvoiceLink(ctx, filters.clientId ?? null, jobs)]);
+  const billNote = (jobId: string): string | null => {
+    const program = programOf.get(jobId);
+    return program ? `This job bills through program ${program}. Invoice it from the program.` : null;
+  };
   return {
     usesDates: false,
-    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('status', 'Job status', 'job_status'), col('completed', 'Finished on', 'date'), col('po', 'PO number', 'text'), col('earned', 'Earned', 'money'), col('billed', 'Billed', 'money'), col('not_billed', 'Not billed yet', 'money')],
-    rows: jobs.map((job) => ({ id: job.id, href: routes.jobTab(job.number, 'money-in'), cells: { job: job.number, name: job.name, client: job.clientName, status: job.status, completed: job.completedDate, po: job.poNumber, earned: job.stats.revenueCents, billed: job.stats.billedCents, not_billed: job.stats.notBilledYetCents } })),
+    invoiceLink,
+    columns: [col('job', 'Job', 'text'), col('name', 'Name', 'text'), col('client', 'Client', 'text'), col('status', 'Job status', 'job_status'), col('completed', 'Finished on', 'date'), col('po', 'PO number', 'text'), col('earned', 'Earned', 'money'), col('billed', 'Billed', 'money'), col('not_billed', 'Not billed yet', 'money'), ...(programOf.size > 0 ? [col('bills_through', 'How it bills', 'text')] : [])],
+    rows: jobs.map((job) => ({ id: job.id, href: routes.jobTab(job.number, 'money-in'), cells: { job: job.number, name: job.name, client: job.clientName, status: job.status, completed: job.completedDate, po: job.poNumber, earned: job.stats.revenueCents, billed: job.stats.billedCents, not_billed: job.stats.notBilledYetCents, bills_through: billNote(job.id) } })),
     total: { job: 'Total', earned: add((job) => job.stats.revenueCents), billed: add((job) => job.stats.billedCents), not_billed: add((job) => job.stats.notBilledYetCents) },
     summary: [
       { label: 'Not billed yet', value: add((job) => job.stats.notBilledYetCents), kind: 'money' },
@@ -1190,6 +1215,7 @@ export const buildReport = scoped(async function buildReport(ctx: DomainContext,
     notes: built.notes ?? [],
     truncated: built.rows.length >= ROW_CAP,
     moneyHidden: hide,
+    invoiceLink: hide ? null : (built.invoiceLink ?? null),
   };
 });
 

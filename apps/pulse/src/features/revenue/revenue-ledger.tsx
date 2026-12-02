@@ -31,6 +31,16 @@ import { routes } from '@/lib/routes';
 import type { RevenueEntryDTO } from '@/lib/types';
 import { deleteRevenueAction, restoreRevenueAction, saveRevenueAction, type SaveRevenueActionInput } from '@/server/actions/entries';
 import { saveRevenueBulkAction, type SaveRevenueBulkActionInput } from '@/server/actions/money-ops';
+import { ledgerInvoiceHref } from '@/lib/ledger-link';
+
+/** An invoice Ledger sent opens there (SPEC 9.4). */
+function InvoiceLink({ number }: { readonly number: string }) {
+  return (
+    <a href={ledgerInvoiceHref(number)} target="_blank" rel="noreferrer" data-testid="ledger-invoice-link" className="rounded-sm font-medium text-fg-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      {number}
+    </a>
+  );
+}
 
 export interface RevenueLedgerProps {
   readonly jobId?: string;
@@ -87,7 +97,7 @@ export function RevenueLedger({ jobId, clientId, from, to, today, title = 'Invoi
         : []),
       { id: 'kind', header: 'Kind', primary: true, render: (row) => REVENUE_KIND_LABELS[row.kind], editor: (row) => (editable(row) ? { kind: 'select', value: row.kind, options: REVENUE_KINDS.map((value) => ({ value, label: REVENUE_KIND_LABELS[value] })) } : null) },
       { id: 'description', header: 'What for', render: (row) => row.description ?? (editable(row) ? <span className="text-fg-muted" data-empty-cell>Add</span> : 'Written by Pulse'), editor: (row) => (editable(row) ? { kind: 'text', value: row.description ?? '', placeholder: 'What it was for' } : null) },
-      { id: 'invoiceNumber', header: 'Invoice number', render: (row) => row.invoiceNumber ?? (editable(row) ? <span className="text-fg-muted" data-empty-cell>Add</span> : ''), editor: (row) => (editable(row) ? { kind: 'text', value: row.invoiceNumber ?? '', placeholder: 'INV 1042' } : null) },
+      { id: 'invoiceNumber', header: 'Invoice number', render: (row) => (row.invoiceNumber && row.source === 'ledger' ? <InvoiceLink number={row.invoiceNumber} /> : row.invoiceNumber) ?? (editable(row) ? <span className="text-fg-muted" data-empty-cell>Add</span> : ''), editor: (row) => (editable(row) ? { kind: 'text', value: row.invoiceNumber ?? '', placeholder: 'INV 1042' } : null) },
       { id: 'amount', header: 'Amount', numeric: true, render: (row) => <span className={row.amountCents !== null && row.amountCents < 0 ? 'text-danger-text' : undefined}>{formatMoney(row.amountCents, { empty: 'Hidden' })}</span>, editor: (row) => (editable(row) && row.amountCents !== null ? { kind: 'money', value: centsText(Math.abs(row.amountCents)) } : null) },
     ],
     [showFor, targets],

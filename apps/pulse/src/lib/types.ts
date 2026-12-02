@@ -1515,6 +1515,8 @@ export interface ReportDTO {
   readonly notes: readonly string[];
   readonly truncated: boolean;
   readonly moneyHidden: boolean;
+  /** "Create invoice" in KitStak Ledger (Ready to bill, when Ledger is in this workspace). */
+  readonly invoiceLink?: string | null;
 }
 
 export interface ReportScheduleDTO {

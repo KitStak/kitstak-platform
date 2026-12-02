@@ -119,4 +119,17 @@ describe.skipIf(!ready)('Ledger invoices as billed in Pulse (SPEC 9.4)', () => {
     );
     expect(String((error as { message?: string } | null)?.message)).toMatch(/comes from KitStak Ledger/);
   }, 60_000);
+  it('Ready to bill offers Create invoice in Ledger for the customer in view, and names program billed jobs', async () => {
+    const { buildReport } = await import('./reports');
+    const { jobsBilledThroughPrograms } = await import('./sync-ledger');
+    const [client] = await org.query<{ id: string }>('select id from pulse.clients where org_id = $1 limit 1', [org.orgId]);
+    const report = await buildReport(owner, 'ready-to-bill', { from: day(30), to: day(0), clientId: client!.id });
+    expect(report.invoiceLink?.endsWith(`/invoices/new?from=pulse&customer=${customerId}`)).toBe(true);
+    const [pm] = await org.query<{ ok: boolean }>("select to_regclass('pm.projects') is not null and to_regclass('core.record_links') is not null as ok");
+    if (!pm?.ok) return;
+    const [program] = await org.query<{ id: string }>("insert into pm.projects (org_id, key, name, position, kind) values ($1, 'APX', 'Apex kit program', 'a0', 'program') returning id", [org.orgId]);
+    await org.query("insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation) values ($1, 'pm_program', $2, 'pulse_job', $3, 'bills_to')", [org.orgId, program!.id, jobA]);
+    const programs = await jobsBilledThroughPrograms(owner, [jobA, jobB]);
+    expect([...programs.entries()]).toEqual([[jobA, 'Apex kit program']]);
+  }, 60_000);
 });

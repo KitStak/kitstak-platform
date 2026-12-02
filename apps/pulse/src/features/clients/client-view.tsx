@@ -36,6 +36,7 @@ import { parsePeriod, periodQuery } from '@/features/profit/period';
 import { PeriodPicker, type PeriodChange } from '@/features/profit/period-picker';
 import { LoadError, Section, TableSkeleton, comparable, moneyDelta, pointsDelta } from '@/features/profit/profit-ui';
 import { useQueryState } from '@/features/profit/use-query-state';
+import { RevenueLedger } from '@/features/revenue/revenue-ledger';
 
 const DEFAULTS = { preset: 'last_90' } as const;
 const PARTS_WORDS: Readonly<Record<string, string>> = { us: 'We buy the parts', client: 'The client supplies the parts' };
@@ -375,6 +376,10 @@ export function ClientView({ client: initialClient, today, weekStart, defaultTar
             </>
           )}
         </Section>
+
+        <div data-testid="client-money-in">
+          <RevenueLedger clientId={client.id} today={today} title="Money in" />
+        </div>
 
         <div className="flex min-w-0 flex-col gap-4">
           <Section title="Extra services" bodyClassName="p-0" testId="client-services">
