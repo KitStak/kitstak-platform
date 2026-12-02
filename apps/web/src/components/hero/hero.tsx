@@ -9,6 +9,7 @@ export function Hero() {
     <section id="top" className={styles.hero} aria-labelledby="hero-heading">
       <div className="container">
         <div className={styles.copy}>
+          <span className={styles.rule} aria-hidden="true" />
           <h1 id="hero-heading" className={styles.title}>
             Your everyday business suite
           </h1>
@@ -29,7 +30,6 @@ export function Hero() {
           </p>
         </div>
         <figure className={styles.shot}>
-          <figcaption>Sample data. Jobs in KitStak Pulse.</figcaption>
           <div className={styles.frame}>
             <img
               src="/pulse/shots/jobs-desktop-light-1200.webp"
