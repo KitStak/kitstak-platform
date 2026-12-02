@@ -1006,7 +1006,8 @@ liability. Both keep QuickBooks totals equal to Ledger's.
 Both approaches are built (`connection.tax_mode`, chosen in the mapping wizard) and unit proven to land the same amount per account. How the choice is settled:
 the live sandbox suite (`src/server/sync/providers/qbo.live.test.ts`) sends a taxed invoice with `item_liability` first; if QuickBooks refuses the tax item,
 it saves the mapping again with `clearing_journal` and sends again, and writes which one worked to its report (`QBO_LIVE_REPORT`). The result is recorded
-here. **Status: not yet run against a real sandbox (no sandbox credentials yet). Default stays `item_liability`.**
+here. **Status: proven on 2026-12-02 against a real QuickBooks sandbox (US company, month 2018-09): QuickBooks accepted the tax item on the liability
+account, so `item_liability` is the approach and stays the default. All six live checks passed, including the totals check to the cent.**
 
 ### 8.5 Idempotency, order, conflicts, failures and re sync
 
