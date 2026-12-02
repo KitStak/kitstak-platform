@@ -973,7 +973,7 @@ interface AccountingProvider {
 | Invoice | Invoice | `DocNumber` = Ledger number, `TxnDate`, `DueDate`, `SalesTermRef`, one `SalesItemLineDetail` per line. A line whose quantity times price is not its amount (WMS lines) goes as quantity 1 at the amount, with "412 x $18.5000" in the description. Tax lines per 8.4. |
 | Credit note | CreditMemo | applications sent as a zero amount Payment linking the CreditMemo and the Invoice |
 | Payment received | Payment | `LinkedTxn` per application, `DepositToAccountRef` = Undeposited Funds or the bank; unapplied part stays as the customer's credit |
-| Refund | RefundReceipt | |
+| Refund | JournalEntry | Dr Accounts Receivable for the customer, Cr the bank it left from. Changed from RefundReceipt in Phase 8: a RefundReceipt must carry an item, so the money would run through an item's income account and the per account totals (8.6) would no longer match Ledger's journal. A JournalEntry line with the customer on A/R gives the customer's credit back exactly as Ledger books it. |
 | Deposit | Deposit | `LinkedTxn` to the payments, plus the fee line |
 | Write off | CreditMemo on an item "Bad debt" mapped to the bad debt account, applied with a zero amount Payment | |
 | Bill, vendor credit | Bill, VendorCredit | `DocNumber` = `vendor_ref`, `AccountBasedExpenseLineDetail` per line; job or client tags go as the line's `CustomerRef` (billable off) |
@@ -994,6 +994,11 @@ QuickBooks US companies use automated sales tax, which would recompute Ledger's 
 rate on an item "Sales tax: <rate name>" whose account is that rate's liability account (call). If the QuickBooks sandbox refuses a liability account on a
 service item, the fallback, chosen in Phase 8, is: tax lines on an income account "Sales tax clearing", plus one JournalEntry per invoice moving it to the
 liability. Both keep QuickBooks totals equal to Ledger's.
+
+Both approaches are built (`connection.tax_mode`, chosen in the mapping wizard) and unit proven to land the same amount per account. How the choice is settled:
+the live sandbox suite (`src/server/sync/providers/qbo.live.test.ts`) sends a taxed invoice with `item_liability` first; if QuickBooks refuses the tax item,
+it saves the mapping again with `clearing_journal` and sends again, and writes which one worked to its report (`QBO_LIVE_REPORT`). The result is recorded
+here. **Status: not yet run against a real sandbox (no sandbox credentials yet). Default stays `item_liability`.**
 
 ### 8.5 Idempotency, order, conflicts, failures and re sync
 

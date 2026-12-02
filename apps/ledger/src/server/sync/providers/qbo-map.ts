@@ -15,9 +15,8 @@
  * clearing" (an income account) plus one JournalEntry per document moving it to the liabilities.
  * Both keep QuickBooks totals equal to Ledger's.
  *
- * Deviations from the 8.3 table, chosen so amounts per account stay exact: a refund goes as a
- * JournalEntry (Dr Accounts Receivable for the customer, Cr the bank) because a RefundReceipt would
- * run it through an item and an income account.
+ * A refund goes as a JournalEntry (Dr Accounts Receivable for the customer, Cr the bank), as the
+ * 8.3 table says, because a RefundReceipt would run it through an item and an income account.
  */
 import { hashOf } from '../rules';
 import type { DocRef, SaleLine, SyncDoc, TaxMode } from '../types';

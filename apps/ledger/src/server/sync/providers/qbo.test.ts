@@ -12,7 +12,8 @@ import { parseWebhook } from '@/server/domain/sync-remote';
 import { SyncError } from '../errors';
 import type { Connection, SyncDoc } from '../types';
 import { QboProvider, QBO_MAX_AT_ONCE, QBO_MAX_PER_MINUTE, takeQboSlot } from './qbo';
-import { ownedHash, qboWrites, type QboRefs } from './qbo-map';
+import { ownedHash, qboWrites, type QboEntity, type QboRefs } from './qbo-map';
+import { QboSandbox } from '@/test/qbo-sandbox';
 
 const FIX = path.join(__dirname, '__fixtures__', 'qbo');
 const fixture = (name: string): unknown => JSON.parse(readFileSync(path.join(FIX, name), 'utf8'));
@@ -172,6 +173,36 @@ describe('sending (8.3, 8.5)', () => {
     await provider.voidDoc(conn, 'bill', { remoteType: 'Bill', remoteId: '145', syncToken: '0', extra: {}, ownedHash: 'x' }, (part) => `d-${part}`);
     expect(calls.map((call) => `${call.url.pathname.split('/').pop()}?${call.url.searchParams.get('operation')}`)).toEqual(['invoice?void', 'bill?delete']);
     expect(calls[0]!.body).toEqual({ Id: '130', SyncToken: '1' });
+  });
+
+  it('voids or deletes every kind of record it sends, under the same Id, with a follow up record first', async () => {
+    const sandbox = new QboSandbox();
+    const live: Connection = { realmId: sandbox.realmId, tokens: { ...conn.tokens, accessToken: sandbox.accessToken } };
+    const provider = sandbox.provider();
+    // Payment and BillPayment are voided (QuickBooks keeps them at zero); the rest are deleted.
+    const expected: Record<QboEntity, 'void' | 'delete'> = { Invoice: 'void', Payment: 'void', BillPayment: 'void', CreditMemo: 'delete', Deposit: 'delete', Bill: 'delete', VendorCredit: 'delete', Purchase: 'delete', Transfer: 'delete', JournalEntry: 'delete' };
+    for (const [entity, operation] of Object.entries(expected) as [QboEntity, 'void' | 'delete'][]) {
+      const row = sandbox.makeInQuickBooks(entity, { TxnDate: '2026-10-05', Line: [] });
+      const follow = entity === 'CreditMemo' ? sandbox.makeInQuickBooks('Payment', { TxnDate: '2026-10-05', TotalAmt: 0 }) : null;
+      const before = sandbox.requests.length;
+      const done = await provider.voidDoc(live, 'manual', { remoteType: entity, remoteId: row.Id, syncToken: row.SyncToken, extra: follow ? { apply: { remoteType: 'Payment', remoteId: follow.Id, syncToken: follow.SyncToken } } : {}, ownedHash: 'x' }, (part) => `void-${entity}-${part}`);
+      expect(done.remoteId, entity).toBe(row.Id);
+      expect(done.ownedHash).toBe('void');
+      expect(done.extra).toEqual({});
+      const after = sandbox.rows(entity).find((found) => found.Id === row.Id)!;
+      expect(operation === 'void' ? after.Voided : after.status, entity).toBe(operation === 'void' ? true : 'Deleted');
+      expect(after.SyncToken, entity).toBe('1');
+      const paths = sandbox.requests.slice(before).map((request) => request.path);
+      expect(paths.at(-1), entity).toBe(`${entity.toLowerCase()}?${operation}`);
+      if (follow) {
+        expect(paths[0]).toBe('payment?delete');
+        expect(sandbox.rows('Payment').find((found) => found.Id === follow.Id)!.status).toBe('Deleted');
+      }
+    }
+    // Already gone there: voiding again is quiet, not an error.
+    const gone = sandbox.makeInQuickBooks('Bill', { TxnDate: '2026-10-05', Line: [] });
+    sandbox.deleteInQuickBooks('Bill', gone.Id);
+    await expect(provider.voidDoc(live, 'bill', { remoteType: 'Bill', remoteId: gone.Id, syncToken: '1', extra: {}, ownedHash: 'x' }, () => 'again')).resolves.toMatchObject({ remoteId: gone.Id });
   });
 });
 

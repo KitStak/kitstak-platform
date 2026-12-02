@@ -5,7 +5,8 @@
  *   - connect (signed state, nonce, sealed tokens), the mapping wizard, the start date;
  *   - the outbox rides in the posting transaction (a refused post queues nothing; opening entries
  *     are never queued);
- *   - every document type created, updated and voided once; an unchanged record is not sent again;
+ *   - every document type created, updated and voided once (each keeps its QuickBooks Id and its
+ *     SyncToken moves); an unchanged record is not sent again;
  *   - a forced timeout after the write landed is retried without a duplicate;
  *   - the webhook (signature checked) and the change feed turn a change made in QuickBooks into a
  *     conflict; a stale SyncToken refetches and only conflicts when owned fields differ; both
@@ -20,21 +21,21 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { createCustomer } from '@/server/domain/customers';
 import { createInvoiceDraft, type InvoiceInput } from '@/server/domain/invoices';
-import { applyCreditNote, editSentInvoice, sendInvoice } from '@/server/domain/invoice-posting';
+import { applyCreditNote, editSentInvoice, sendInvoice, voidInvoice } from '@/server/domain/invoice-posting';
 import { readInvoiceDocument } from '@/server/domain/invoice-document';
-import { recordPayment, refundCredit } from '@/server/domain/payments';
+import { recordPayment, refundCredit, removeApplication } from '@/server/domain/payments';
 import { makeDeposit } from '@/server/domain/deposits';
-import { writeOffInvoice } from '@/server/domain/collections';
+import { reverseWriteOff, writeOffInvoice } from '@/server/domain/collections';
 import { createVendor } from '@/server/domain/vendors';
 import { createBill, type BillInput } from '@/server/domain/bills';
-import { applyVendorCredit, approveBill } from '@/server/domain/bill-approval';
+import { applyVendorCredit, approveBill, voidBill } from '@/server/domain/bill-approval';
 import { recordBillPayment, voidBillPayment } from '@/server/domain/bill-payments';
 import { createExpense } from '@/server/domain/expenses';
-import { approveExpense } from '@/server/domain/expense-approval';
-import { payReimbursements } from '@/server/domain/reimbursements';
+import { approveExpense, voidExpense } from '@/server/domain/expense-approval';
+import { payReimbursements, voidReimbursementPayment } from '@/server/domain/reimbursements';
 import { addBankAccount } from '@/server/domain/bank-settings';
 import { recordTransfer, voidTransfer } from '@/server/domain/transfers';
-import { postManualEntry } from '@/server/domain/journal';
+import { postManualEntry, reverseManualEntry } from '@/server/domain/journal';
 import { ensureLedgerSetup } from '@/server/domain/setup';
 import { closeMonthView } from '@/server/domain/close';
 import { isDomainError } from '@/server/errors';
@@ -486,6 +487,152 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
     expect(await claimRows(w.owner, 10)).toEqual([]);
     await due();
     await run();
+  }, WIDE.timeout);
+
+  it('updates and voids every other document type once, keeping each QuickBooks Id and moving its SyncToken', async () => {
+    const bk = w.roles.bookkeeper;
+    const day = inM(26);
+    const moved = inM(27);
+    const differences = async () => (await checkParity(w.owner, M)).differences.map((row) => [row.remoteName, row.differenceCents]).sort();
+    // The month already differs on purpose (the bill and transfer entered only in QuickBooks above); nothing here may change that.
+    const parityBefore = await differences();
+    const remoteOf = async (localType: string, localId: string) => {
+      const [row] = await w.org.query<{ remote_id: string; remote_type: string; remote_sync_token: string; status: string; remote_extra: Record<string, { remoteId: string; remoteType: string }> }>(
+        'select remote_id, remote_type, remote_sync_token, status, remote_extra from ledger.sync_objects where org_id = $1 and local_type = $2 and local_id = $3',
+        [w.org.orgId, localType, localId],
+      );
+      return row!;
+    };
+    const remoteRow = (entity: string, id: string) => sandbox.rows(entity).find((row) => row.Id === id)!;
+
+    // One fresh record of every type the first update and void test did not cover.
+    const invoice = await sendNewInvoice(w, day, '800.00');
+    const creditNote = await createInvoiceDraft(bk, 'credit_note', invoiceInput(w, day, '60.00'));
+    await sendInvoice(bk, creditNote, { email: false });
+    const payment = await recordPayment(bk, { customerId: w.customer, receivedOn: day, method: 'check', reference: '5120', amountCents: B(30000), depositToAccountId: w.account['1000']!, memo: null, applications: [{ invoiceId: invoice, amountCents: B(30000) }] });
+    const loose = await recordPayment(bk, { customerId: w.customer, receivedOn: day, method: 'check', reference: '5121', amountCents: B(25000), depositToAccountId: null, memo: null, applications: [{ invoiceId: invoice, amountCents: B(10000) }] });
+    const deposit = await makeDeposit(bk, { paymentIds: [loose.id], depositedOn: day, bankAccountId: w.account['1000']!, feeCents: B(100), feeAccountId: w.account['6800']!, memo: null });
+    const refund = await refundCredit(bk, { from: { kind: 'payment', id: loose.id }, amountCents: B(3000), refundedOn: day, bankAccountId: w.account['1000']!, method: 'check', reference: null, memo: null });
+    const writeOff = await writeOffInvoice(bk, { invoiceId: invoice, amountCents: B(1500), date: day, accountId: null, reason: 'Rounding' });
+    const bill = await createBill(bk, billInput(w, day, 21000), { submit: { approverId: w.roles.approver.userId } });
+    await approveBill(w.roles.approver, bill.id);
+    const vendorCredit = await createBill(bk, billInput(w, day, 2500, 'vendor_credit'), { submit: { approverId: w.roles.approver.userId } });
+    await approveBill(w.roles.approver, vendorCredit.id);
+    const expense = async (kind: 'card' | 'reimbursement', paidFrom: string | null, cents: number, merchant: string) => {
+      const made = await createExpense(w.roles.submitter, { kind, spentOn: day, merchant, paidFromAccountId: paidFrom, amountCents: B(cents), memo: null, lines: [{ accountId: w.account['5200']!, amountCents: B(cents) }] }, { submit: { approverId: w.roles.approver.userId } });
+      await approveExpense(w.roles.approver, made.id);
+      return made.id;
+    };
+    const card = await expense('card', w.account['2100']!, 3210, 'Uline');
+    const cash = await expense('card', w.account['1000']!, 1875, 'Post office');
+    const ownMoney = await expense('reimbursement', null, 990, 'Tape gun');
+    const paidBackExpense = await expense('reimbursement', null, 450, 'Labels');
+    const paidBack = await payReimbursements(bk, { expenseIds: [paidBackExpense], paidOn: day, accountId: w.account['1000']!, method: 'ach', reference: null, memo: null });
+    const manualNumber = await postManualEntry(bk, { date: day, memo: 'Reclass supplies', lines: [{ accountId: w.account['6000']!, debitCents: B(4400), creditCents: B(0), memo: null }, { accountId: w.account['1000']!, debitCents: B(0), creditCents: B(4400), memo: null }] });
+    const [manualEntry] = await w.org.query<{ id: string }>('select id from ledger.journal_entries where org_id = $1 and number = $2', [w.org.orgId, manualNumber]);
+    const manual = manualEntry!.id;
+    await due();
+    expect(await run()).toMatchObject({ failed: 0, parked: 0, conflicts: 0 });
+
+    const targets = [
+      { localType: 'credit_note', localId: creditNote, entity: 'CreditMemo' },
+      { localType: 'payment', localId: payment.id, entity: 'Payment' },
+      { localType: 'deposit', localId: deposit, entity: 'Deposit' },
+      { localType: 'refund', localId: refund.id, entity: 'JournalEntry' },
+      { localType: 'write_off', localId: writeOff.id, entity: 'CreditMemo' },
+      { localType: 'bill', localId: bill.id, entity: 'Bill' },
+      { localType: 'vendor_credit', localId: vendorCredit.id, entity: 'VendorCredit' },
+      { localType: 'expense', localId: card, entity: 'Purchase' },
+      { localType: 'expense', localId: cash, entity: 'Purchase' },
+      { localType: 'reimbursement', localId: ownMoney, entity: 'JournalEntry' },
+      { localType: 'reimbursement_payment', localId: paidBack.id, entity: 'JournalEntry' },
+      { localType: 'manual', localId: manual, entity: 'JournalEntry' },
+    ] as const;
+    const created = new Map<string, { id: string; token: number }>();
+    for (const target of targets) {
+      const object = await remoteOf(target.localType, target.localId);
+      expect(object, `${target.localType} ${target.entity}`).toMatchObject({ status: 'synced', remote_type: target.entity });
+      expect(remoteRow(target.entity, object.remote_id).SyncToken).toBe('0');
+      created.set(target.localId, { id: object.remote_id, token: Number(object.remote_sync_token) });
+    }
+    expect(remoteRow('Purchase', created.get(card)!.id).PaymentType).toBe('CreditCard');
+    expect(remoteRow('Purchase', created.get(cash)!.id).PaymentType).toBe('Cash');
+
+    // Update, from Ledger where Ledger can change the record: a credit note edited, a payment unapplied.
+    const noteDoc = await readInvoiceDocument(w.owner, creditNote);
+    await editSentInvoice(bk, creditNote, invoiceInput(w, day, '75.00'), noteDoc.version);
+    const [application] = await w.org.query<{ id: string }>('select id from ledger.payment_applications where org_id = $1 and payment_id = $2 and removed_at is null', [w.org.orgId, payment.id]);
+    await removeApplication(bk, application!.id);
+    expect(await run()).toMatchObject({ pushed: 2, failed: 0, conflicts: 0 });
+    expect(remoteRow('CreditMemo', created.get(creditNote)!.id)).toMatchObject({ TotalAmt: 75, SyncToken: '1' });
+    const unapplied = remoteRow('Payment', created.get(payment.id)!.id);
+    expect(unapplied).toMatchObject({ TotalAmt: 300, SyncToken: '1' });
+    expect((unapplied.Line as unknown[] | undefined) ?? []).toEqual([]);
+
+    // Update, for the rest (Ledger changes them only by voiding): someone moves each one's date in
+    // QuickBooks, the change feed makes each a conflict, and "Send Ledger's version" updates each in place.
+    const rest = targets.filter((target) => target.localType !== 'credit_note' && target.localType !== 'payment');
+    const edited = new Map<string, number>();
+    for (const target of rest) edited.set(target.localId, Number(sandbox.editInQuickBooks(target.entity, created.get(target.localId)!.id, { TxnDate: moved }).SyncToken));
+    expect((await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 })).conflicts).toBe(rest.length);
+    const open = await w.org.query<{ id: string; local_id: string }>(`select id, local_id from ledger.remote_changes where org_id = $1 and status = 'open' and kind = 'changed_in_remote'`, [w.org.orgId]);
+    expect(open.map((row) => row.local_id).sort()).toEqual(rest.map((target) => target.localId).sort());
+    for (const change of open) await resolveConflict(w.owner, change.id, 'send_ledger');
+    expect(await run()).toMatchObject({ pushed: rest.length, failed: 0, conflicts: 0 });
+    for (const target of rest) {
+      const object = await remoteOf(target.localType, target.localId);
+      const row = remoteRow(target.entity, created.get(target.localId)!.id);
+      expect(object.remote_id, target.localType).toBe(created.get(target.localId)!.id);
+      expect(Number(row.SyncToken), target.localType).toBe(edited.get(target.localId)! + 1);
+      expect(Number(object.remote_sync_token), target.localType).toBe(Number(row.SyncToken));
+      expect(row.TxnDate, target.localType).toBe(day);
+    }
+    expect(await differences()).toEqual(parityBefore);
+
+    // Void: each one Ledger can void, voided in Ledger and gone from QuickBooks under the same Id.
+    await voidInvoice(bk, creditNote, 'Entered for the wrong customer');
+    await reverseWriteOff(w.owner, writeOff.id);
+    await voidBill(bk, bill.id, 'Duplicate of an emailed bill');
+    await voidBill(bk, vendorCredit.id, 'Vendor sent it twice');
+    await voidExpense(bk, card, 'Charged back by the bank');
+    await voidExpense(bk, cash, 'Returned for cash');
+    await voidReimbursementPayment(bk, paidBack.id, 'Sent to the wrong account');
+    await voidExpense(bk, ownMoney, 'Paid by the company card after all');
+    const reversalNumber = await reverseManualEntry(bk, manualNumber, day);
+    const writeOffFollow = (await remoteOf('write_off', writeOff.id)).remote_extra;
+    const journals = sandbox.count('JournalEntry');
+    const voidResult = await run();
+    expect(voidResult).toMatchObject({ voided: 8, pushed: 1, failed: 0, conflicts: 0 });
+    const gone = (entity: string, id: string) => remoteRow(entity, id).status === 'Deleted' || remoteRow(entity, id).Voided === true;
+    for (const [localType, localId, entity] of [
+      ['credit_note', creditNote, 'CreditMemo'],
+      ['write_off', writeOff.id, 'CreditMemo'],
+      ['bill', bill.id, 'Bill'],
+      ['vendor_credit', vendorCredit.id, 'VendorCredit'],
+      ['expense', card, 'Purchase'],
+      ['expense', cash, 'Purchase'],
+      ['reimbursement_payment', paidBack.id, 'JournalEntry'],
+      ['reimbursement', ownMoney, 'JournalEntry'],
+    ] as const) {
+      const object = await remoteOf(localType, localId);
+      expect(object.remote_id, localType).toBe(created.get(localId)!.id);
+      expect(gone(entity, object.remote_id), `${localType} is gone from QuickBooks`).toBe(true);
+      expect(Number(remoteRow(entity, object.remote_id).SyncToken), localType).toBeGreaterThan(edited.get(localId) ?? created.get(localId)!.token);
+    }
+    // The write off's zero amount Payment went first, so the CreditMemo could go.
+    for (const follow of Object.values(writeOffFollow)) expect(gone(follow.remoteType, follow.remoteId)).toBe(true);
+    // A manual entry is undone by a reversing entry on its own date, as in Ledger: the first stays, the reversal is a new JournalEntry.
+    expect(remoteRow('JournalEntry', created.get(manual)!.id).status).toBeUndefined();
+    expect(sandbox.count('JournalEntry')).toBe(journals - 2 + 1);
+    const [reversal] = await w.org.query<{ id: string }>('select id from ledger.journal_entries where org_id = $1 and number = $2', [w.org.orgId, reversalNumber]);
+    const reversed = remoteRow('JournalEntry', (await remoteOf('manual', reversal!.id)).remote_id);
+    expect((reversed.Line as { JournalEntryLineDetail: { PostingType: string } }[]).map((line) => line.JournalEntryLineDetail.PostingType).sort()).toEqual(['Credit', 'Debit']);
+    // Received payments, deposits and refunds have no void in Ledger (they are unapplied, refunded or
+    // matched instead), so the worker never voids them; qbo.test.ts proves the provider's void for each.
+    for (const [localType, localId, entity] of [['payment', payment.id, 'Payment'], ['deposit', deposit, 'Deposit'], ['refund', refund.id, 'JournalEntry']] as const) {
+      expect(gone(entity, (await remoteOf(localType, localId)).remote_id), localType).toBe(false);
+    }
+    expect(await differences()).toEqual(parityBefore);
   }, WIDE.timeout);
 
   it('asks for a new sign in when QuickBooks refuses the refresh, and pauses the queue', async () => {
