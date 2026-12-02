@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   // Workspace packages are shipped as TypeScript source; Next transpiles them.
-  transpilePackages: ['@kitstak/auth', '@kitstak/billing', '@kitstak/mail', '@kitstak/db', '@kitstak/entitlements', '@kitstak/pulse-bridge', '@kitstak/ui'],
+  transpilePackages: ['@kitstak/auth', '@kitstak/billing', '@kitstak/mail', '@kitstak/db', '@kitstak/entitlements', '@kitstak/pulse-bridge', '@kitstak/ledger-bridge', '@kitstak/crew-bridge', '@kitstak/pm-bridge', '@kitstak/ui'],
   serverExternalPackages: ['pg', 'stripe'],
   turbopack: {
     rules: {

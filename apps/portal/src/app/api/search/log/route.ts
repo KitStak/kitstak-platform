@@ -1,0 +1,75 @@
+/**
+ * How a home page search ended. POST `{ q, count, picked }`, answer `{ ok }`.
+ *
+ * One row per finished search goes to `core.search_log` (packages/db/drizzle/0016): the typed text,
+ * how many records came back, and the row that was opened. The misses (count 0) and the picks are
+ * what the search is tuned from. Who and which organization come from the session only.
+ *
+ * The box never waits for this and never shows its answer, so a failure is logged and nothing more.
+ */
+import { sql } from 'drizzle-orm';
+import { enforceRateLimit } from '@kitstak/billing/server';
+import { parseSearchReport } from '@/lib/search/report';
+import { db } from '@/server/db';
+import { errorTag } from '@/server/search/context';
+import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
+import { getSessionFromHeaders } from '@/server/session';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+const RATE_WINDOW_SECONDS = 60;
+/** A person finishes a few searches a minute at most. */
+const RATE_MAX = 60;
+const MAX_BODY_BYTES = 2_000;
+
+function answer(ok: boolean, status: number): Response {
+  return Response.json({ ok }, { status, headers: NO_STORE });
+}
+
+/** Only the box's own JSON request is read. A plain form posted from another site is not. */
+function isJsonRequest(request: Request): boolean {
+  return (request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json');
+}
+
+async function readBody(request: Request): Promise<unknown> {
+  if (!isJsonRequest(request)) return null;
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) return null;
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const session = await getSessionFromHeaders(request.headers);
+  if (!session) return answer(false, 401);
+
+  const report = parseSearchReport(await readBody(request));
+  if (report === null) return answer(false, 400);
+
+  try {
+    const allowed = await enforceRateLimit(db, {
+      key: `portal:search-log:${session.user.id}`,
+      windowSeconds: RATE_WINDOW_SECONDS,
+      max: RATE_MAX,
+    });
+    if (!allowed) return answer(false, 429);
+
+    const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
+    if (!activeOrg) return answer(false, 403);
+
+    await db.execute(sql`
+      insert into core.search_log (org_id, user_id, query, result_count, picked_app, picked_kind, picked_position)
+      values (${activeOrg.id}::uuid, ${session.user.id}::uuid, ${report.query}, ${report.resultCount},
+              ${report.picked?.app ?? null}, ${report.picked?.kind ?? null}, ${report.picked?.position ?? null})`);
+    return answer(true, 200);
+  } catch (error: unknown) {
+    // Not the error itself: its message carries the typed text.
+    console.error(`[portal] could not write the search log: ${errorTag(error)}`);
+    return answer(false, 500);
+  }
+}

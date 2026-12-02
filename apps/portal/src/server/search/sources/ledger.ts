@@ -1,0 +1,122 @@
+/**
+ * Ledger rows for the home page search: invoices, bills, customers, vendors and pages. Access is
+ * Ledger's own rights table: invoices and customers need `money:read`, bills and vendors need
+ * `ap:read`. A person with neither gets nothing, as in Ledger. Rows never carry amounts or
+ * balances: the box says an invoice exists and for whom, Ledger shows the money.
+ *
+ * An approver's own queue (bills sent to them without `ap:read`) is left to Ledger for now.
+ */
+import 'server-only';
+import { sql } from 'drizzle-orm';
+import { ledgerUrls, resolveLedgerAccess, type BridgeExecutor } from '@kitstak/ledger-bridge';
+import { pagesFor } from '@/lib/search/pages';
+import type { SearchResult } from '@/lib/search/types';
+import { ROWS_PER_KIND, bestFirst, keywordsOf, label, matchesQuery, subtitleOf, text, type SearchContext, type SearchSource } from '../context';
+
+type Row = Record<string, unknown> & { readonly id: string };
+
+async function receivables(ctx: SearchContext, root: string): Promise<SearchResult[]> {
+  const urls = ledgerUrls(root);
+  const [invoices, customers] = await Promise.all([
+    ctx.db.execute<Row>(sql`
+      select i.id, i.number, i.kind, i.status, i.po_number, c.name as customer
+        from ledger.invoices i
+        join core.customers c on c.id = i.customer_id
+       where i.org_id = ${ctx.orgId}::uuid
+         and i.deleted_at is null
+         and ${matchesQuery(ctx.query, [sql`i.number`, sql`i.po_number`, sql`c.name`])}
+       order by ${bestFirst(ctx.query, sql`i.number`)}, i.issue_date desc nulls last, i.created_at desc
+       limit ${ROWS_PER_KIND}`),
+    ctx.db.execute<Row>(sql`
+      select c.id, c.name, c.code, c.official_name
+        from core.customers c
+       where c.org_id = ${ctx.orgId}::uuid
+         and c.deleted_at is null
+         and ${matchesQuery(ctx.query, [sql`c.name`, sql`c.code`, sql`c.official_name`])}
+       order by ${bestFirst(ctx.query, sql`c.name`)}, c.name
+       limit ${ROWS_PER_KIND}`),
+  ]);
+  const invoiceRows: SearchResult[] = invoices.rows.map((row) => {
+    const number = text(row.number);
+    const noun = row.kind === 'credit_note' ? 'Credit note' : 'Invoice';
+    return {
+      id: row.id,
+      app: 'ledger',
+      kind: 'invoice',
+      title: number ? `${noun} ${number}` : `Draft ${noun.toLowerCase()}`,
+      subtitle: subtitleOf(row.customer, label(row.status)),
+      href: urls.invoice(number ?? row.id),
+      ...keywordsOf(row.po_number),
+    };
+  });
+  const customerRows: SearchResult[] = customers.rows.map((row) => ({
+    id: row.id,
+    app: 'ledger',
+    kind: 'customer',
+    title: text(row.name) ?? 'Customer',
+    subtitle: subtitleOf(row.code),
+    href: `${root}/customers/${encodeURIComponent(row.id)}`,
+    // The legal name finds a customer too, without being shown.
+    ...keywordsOf(row.official_name),
+  }));
+  return [...invoiceRows, ...customerRows];
+}
+
+async function payables(ctx: SearchContext, root: string): Promise<SearchResult[]> {
+  const urls = ledgerUrls(root);
+  const [bills, vendors] = await Promise.all([
+    ctx.db.execute<Row>(sql`
+      select b.id, b.number, b.kind, b.status, b.vendor_ref, v.name as vendor
+        from ledger.bills b
+        join core.vendors v on v.id = b.vendor_id
+       where b.org_id = ${ctx.orgId}::uuid
+         and b.deleted_at is null
+         and ${matchesQuery(ctx.query, [sql`b.number`, sql`b.vendor_ref`, sql`v.name`])}
+       order by ${bestFirst(ctx.query, sql`b.number`)}, b.bill_date desc nulls last, b.created_at desc
+       limit ${ROWS_PER_KIND}`),
+    ctx.db.execute<Row>(sql`
+      select v.id, v.name
+        from core.vendors v
+       where v.org_id = ${ctx.orgId}::uuid
+         and v.deleted_at is null
+         and v.archived_at is null
+         and ${matchesQuery(ctx.query, [sql`v.name`])}
+       order by ${bestFirst(ctx.query, sql`v.name`)}, v.name
+       limit ${ROWS_PER_KIND}`),
+  ]);
+  const billRows: SearchResult[] = bills.rows.map((row) => {
+    const number = text(row.number);
+    const noun = row.kind === 'vendor_credit' ? 'Vendor credit' : 'Bill';
+    return {
+      id: row.id,
+      app: 'ledger',
+      kind: 'bill',
+      title: number ? `${noun} ${number}` : (text(row.vendor_ref) ? `${noun} ${text(row.vendor_ref)}` : noun),
+      subtitle: subtitleOf(row.vendor, label(row.status)),
+      href: urls.bill(number ?? row.id),
+      ...keywordsOf(row.vendor_ref),
+    };
+  });
+  const vendorRows: SearchResult[] = vendors.rows.map((row) => ({
+    id: row.id,
+    app: 'ledger',
+    kind: 'vendor',
+    title: text(row.name) ?? 'Vendor',
+    subtitle: null,
+    href: `${root}/vendors/${encodeURIComponent(row.id)}`,
+  }));
+  return [...billRows, ...vendorRows];
+}
+
+export const searchLedger: SearchSource = async (ctx) => {
+  const access = await resolveLedgerAccess(ctx.db as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: ctx.userId });
+  if (access.role === 'none') return [];
+  const rights = new Set<string>(access.rights);
+  const root = ctx.appUrl.ledger;
+  const pages = pagesFor('ledger', rights, (path) => `${root}${path}`);
+  const [money, ap] = await Promise.all([
+    rights.has('money:read') ? receivables(ctx, root) : [],
+    rights.has('ap:read') ? payables(ctx, root) : [],
+  ]);
+  return [...pages, ...money, ...ap];
+};

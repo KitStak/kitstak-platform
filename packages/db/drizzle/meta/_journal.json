@@ -127,6 +127,13 @@
       "when": 1795910400000,
       "tag": "0015_core_crew_ledger_modules",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795996800000,
+      "tag": "0016_core_search_log",
+      "breakpoints": true
     }
   ]
 }
