@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Module } from '@kitstak/entitlements';
 import { formatDayShort } from '@kitstak/billing/catalog';
-import { DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
 import { env } from '@/server/env';
 import { requirePageSession } from '@/server/session';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -11,7 +10,13 @@ import { getBillingContext } from '@/server/billing/context';
 import { getOrgPlan, type ModuleState } from '@/server/entitlements';
 import { wasInOrganization } from '@/server/signup';
 import { plural, viewOnlyAsk, viewOnlyFix } from '@/features/billing/format';
-import { AppLauncher, type LauncherApp, type LauncherPlanNote } from '@/features/launcher/app-launcher';
+import {
+  AppLauncher,
+  type LauncherAction,
+  type LauncherApp,
+  type LauncherPlanNote,
+  type LauncherShortcut,
+} from '@/features/launcher/app-launcher';
 import { getProjectsCardCounts } from '@/server/onboarding';
 import { CreateOrgForm } from '@/features/launcher/create-org-form';
 import { LogoMark } from '@/features/shell/logo';
@@ -182,18 +187,29 @@ export default async function LauncherPage() {
       planNote: planNoteFor(state),
     }));
 
-  return (
-    <DashboardFrame app="portal" className="mx-auto w-full max-w-[1110px]">
-      <DashboardHeader title="Your apps" />
-      {apps.length > 0 ? (
-        <AppLauncher apps={apps} />
-      ) : (
+  // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
+  const canInvite = activeOrg.role === 'owner' || activeOrg.role === 'admin';
+  const actions: readonly LauncherAction[] = [
+    ...(canInvite ? [{ id: 'invite', label: 'Invite a teammate', href: '/settings/organization' }] : []),
+    ...(access?.canView ? [{ id: 'billing', label: 'Plan and billing', href: '/billing' }] : []),
+    { id: 'api-tokens', label: 'API tokens', href: '/settings/api-tokens' },
+    { id: 'account', label: 'Your account', href: '/settings/account' },
+  ];
+  // The last icon in the row adds more apps. Billing is where an owner adds one and a member asks for one.
+  const shortcut: LauncherShortcut = { label: 'Add more', href: '/billing' };
+
+  if (apps.length === 0) {
+    return (
+      <section className="mx-auto w-full max-w-[720px]">
+        <h1 className="mb-6 text-2xl font-semibold tracking-[-0.02em] text-fg">Your apps</h1>
         <NoAppsOnPlan
           canSeeBilling={access?.canView ?? false}
           canStartTrial={(access?.canStartTrial ?? false) && plan.phase === 'none' && plan.trialEligible}
           askWho={askWho}
         />
-      )}
-    </DashboardFrame>
-  );
+      </section>
+    );
+  }
+
+  return <AppLauncher apps={apps} actions={actions} shortcut={shortcut} />;
 }
