@@ -443,24 +443,34 @@ export const otherStepSchema = z.object({
 
 /* ------------------------------------------------------------------ full payload */
 
-export const productInputSchema = z
-  .object({
-    ...generalStepSchema.shape,
-    ...packingStepSchema.shape,
-    packTypes: z.array(packTypeSchema).max(MAX_PACK_TYPES).default([]),
-    components: z.array(componentSchema).max(MAX_COMPONENTS).default([]),
-    ...advancedStepSchema.shape,
-    ...otherStepSchema.shape,
-    version: z.number().int().min(1).optional(),
-  })
-  .superRefine((v, ctx) => {
+const productInputObject = z.object({
+  ...generalStepSchema.shape,
+  ...packingStepSchema.shape,
+  packTypes: z.array(packTypeSchema).max(MAX_PACK_TYPES).default([]),
+  components: z.array(componentSchema).max(MAX_COMPONENTS).default([]),
+  ...advancedStepSchema.shape,
+  ...otherStepSchema.shape,
+  version: z.number().int().min(1).optional(),
+});
+
+function productInputSchemaFor(allowEmptyKit: boolean) {
+  return productInputObject.superRefine((v, ctx) => {
     for (const schema of [generalStepSchema, packTypesStepSchema, componentsStepSchema, advancedStepSchema]) {
       const r = schema.safeParse(v);
       if (!r.success)
-        for (const issue of r.error.issues)
+        for (const issue of r.error.issues) {
+          // The wizard still requires components. A product import may create the kit first
+          // and fill it with the kit-components import.
+          if (allowEmptyKit && issue.message === 'Add at least one component to the kit') continue;
           ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
+        }
     }
   });
+}
+
+export const productInputSchema = productInputSchemaFor(false);
+/** Same payload as the wizard, but a kit may be saved with no components yet. */
+export const productImportSchema = productInputSchemaFor(true);
 export type ProductInput = z.input<typeof productInputSchema>;
 export type ProductValue = z.output<typeof productInputSchema>;
 

@@ -117,13 +117,18 @@ async function lookupId(
   return row?.id ?? (await createLookup(db, ctx, type, { name, clientId, isActive: true, sortOrder: 0 })).id;
 }
 
-/** Template "Product Type": Simple → standard product; kits are created in the wizard (they need components). */
-function categoryOf(raw: string): 'Product' {
-  if (!raw || raw.toLowerCase() === 'simple') return 'Product';
-  throw new AppError(
-    'VALIDATION',
-    `Product type "${raw}" can't be imported as a new product. Create kits in the product wizard, then fill them with the Kit-components update import`,
-  );
+/** Template "Product Type": Simple → standard product; Kit → a kit shell (components come from the kit-components import). */
+function categoryOf(raw: string): 'Product' | 'Kit' {
+  const value = raw.trim().toLowerCase();
+  if (!value || value === 'simple' || value === 'product') return 'Product';
+  if (value === 'kit') return 'Kit';
+  if (value === 'bundle') {
+    throw new AppError(
+      'VALIDATION',
+      'Product type "Bundle" is not a product type. Use Kit, then fill components with the Kit-components import.',
+    );
+  }
+  throw new AppError('VALIDATION', `Product type "${raw}" is not a product type. Use Simple or Kit.`);
 }
 
 function primaryPack(values: ProductFormValues): PackTypeFormValue | undefined {
@@ -168,6 +173,8 @@ export async function applyProductImport(
   const values = withTracking(
     {
       ...base,
+      // Finished kits that are built and stocked. Kit to Order stays a wizard choice.
+      kitType: category === 'Kit' ? 'Kit to Stock' : base.kitType,
       sku: str(row.sku),
       name: str(row.name),
       description: str(row.description),
@@ -179,8 +186,16 @@ export async function applyProductImport(
     },
     row,
   );
-  const created = await createProductFromWizard(db, dctx, values as ProductInput);
-  return { entityId: created.id, message: `Created ${created.sku}` };
+  const created = await createProductFromWizard(db, dctx, values as ProductInput, {
+    allowEmptyKit: category === 'Kit',
+  });
+  return {
+    entityId: created.id,
+    message:
+      category === 'Kit'
+        ? `Created ${created.sku} as Kit to Stock. Add components with the Kit-components import.`
+        : `Created ${created.sku}`,
+  };
 }
 
 async function loadForm(

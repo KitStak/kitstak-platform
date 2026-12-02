@@ -218,6 +218,8 @@ export function Wizard<T extends FieldValues>({
     rootRef,
     transientFields,
   });
+  const { isDirty } = useFormState({ control: wizard.form.control });
+  const formDirty = isDirty && !wizard.completed;
   const railSaveReason = saveDisabledReason === undefined ? wizard.saveDisabledReason : saveDisabledReason;
   const stepperKind = stepper ?? (variant === 'page' ? 'steps' : 'pills');
   const values = wizard.form.watch();
@@ -240,7 +242,7 @@ export function Wizard<T extends FieldValues>({
   const nextBlocked = proceedReason(step, values);
   const nextBusy = Boolean(step.busy?.(values));
   const body = (
-    <form noValidate onSubmit={onFormSubmit} className="flex min-w-0 flex-col gap-4">
+    <form noValidate data-dirty={formDirty ? 'true' : undefined} onSubmit={onFormSubmit} className="flex min-w-0 flex-col gap-4">
       {wizard.restoredDraft ? (
         <Callout
           variant="info"

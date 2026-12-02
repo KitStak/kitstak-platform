@@ -14,7 +14,7 @@
  *   Assign to, the title preview and "One build per variant per day".
  * - Create runs `createBuildsAction` with Undo.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CalendarCheck, CalendarRange, ChevronLeft, ChevronRight, ClipboardPaste, Eraser, FileUp, Lock, PanelRightClose, PanelRightOpen, Percent, Sparkles, Wand2, X } from 'lucide-react';
 import { addDays, formatCents, formatHours, formatQty, fromScaled, parsePlanCsv, parsePlanPaste, unitLabel } from '@kitstak/programs-engine';
@@ -58,6 +58,7 @@ import {
   addTenPercent,
   applySchedule,
   cellKey,
+  cellQtys,
   copyFrom,
   dayInfo,
   daysFor,
@@ -159,12 +160,17 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
   const capacity = usePlannerCapacity(programKey, first, last);
 
   const [cells, setCellsRaw] = useState<Map<string, string>>(new Map());
+  const cellsRef = useRef(cells);
+  cellsRef.current = cells;
+  const editingRef = useRef<string | null>(null);
   const [suggested, setSuggested] = useState<Set<string>>(new Set());
   const [past, setPast] = useState<Map<string, string>[]>([]);
   const setCells = (next: Map<string, string>, keepSuggested = false) => {
-    setPast((list) => [...list.slice(-20), cells]);
+    const previous = cellsRef.current;
+    cellsRef.current = next;
+    setPast((list) => [...list.slice(-20), previous]);
     setCellsRaw(next);
-    if (!keepSuggested) setSuggested((current) => new Set([...current].filter((key) => next.get(key) === cells.get(key))));
+    if (!keepSuggested) setSuggested((current) => new Set([...current].filter((key) => next.get(key) === previous.get(key))));
   };
   const [anchor, setAnchor] = useState<Pos>({ row: 0, col: Math.max(0, days.indexOf(today)) });
   const [focus, setFocus] = useState<Pos>(anchor);
@@ -172,10 +178,11 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
   const [editing, setEditing] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(true);
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
-  const [onePerDay, setOnePerDay] = useState(true);
+  const [onePerDay, setOnePerDay] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bringIn, setBringIn] = useState<'paste' | 'csv' | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const cellInputRef = useRef<HTMLInputElement | null>(null);
 
   const block: Block = useMemo(() => {
     const r0 = Math.min(anchor.row, focus.row);
@@ -187,8 +194,11 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
   const inBlock = (row: number, col: number) => row >= Math.min(anchor.row, focus.row) && row <= Math.max(anchor.row, focus.row) && col >= Math.min(anchor.col, focus.col) && col <= Math.max(anchor.col, focus.col);
   const multi = block.rows.length * block.days.length > 1;
 
-  // Cells under an existing build are never created, so they never count.
-  const totals = useMemo(() => totalsOf(new Map([...cells].filter(([key]) => !existing.has(key))), variants, days), [cells, days, existing, variants]);
+  // With one build per variant per day, a typed qty on an occupied cell is skipped, so it does not count.
+  const totals = useMemo(
+    () => totalsOf(onePerDay ? new Map([...cells].filter(([key]) => !existing.has(key))) : cells, variants, days),
+    [cells, days, existing, onePerDay, variants],
+  );
   const plan = useMemo(() => rowsToCreate(cells, variants, infos, existing, { onePerDay, assigneeId }), [assigneeId, cells, existing, infos, onePerDay, variants]);
   const capacityHours = orgCalendar.data?.dailyCapacityHours ?? null;
   const shortRows = useMemo(() => {
@@ -209,13 +219,19 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
     const next = { row: Math.max(0, Math.min(variants.length - 1, row)), col: Math.max(0, Math.min(days.length - 1, col)) };
     setFocus(next);
     if (!extend) setAnchor(next);
+    editingRef.current = null;
     setEditing(null);
+    // Tab removes the cell that had focus. Keep the grid focused so the next digit is not lost
+    // before the new cell's input is mounted.
+    gridRef.current?.focus();
   };
 
   const editable = (row: number, col: number) => {
     const info = infos[col];
     const variant = variants[row];
-    return Boolean(info && variant && !info.locked && !existing.has(cellKey(variant.id, info.date)));
+    if (!info || !variant || info.locked) return false;
+    if (onePerDay && existing.has(cellKey(variant.id, info.date))) return false;
+    return true;
   };
 
   const create = async () => {
@@ -242,13 +258,16 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (editing && !['Enter', 'Tab', 'Escape'].includes(event.key)) return;
+    const target = event.target;
+    const inField = target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
     const meta = event.metaKey || event.ctrlKey;
     if (meta && event.key === 'Enter') {
       event.preventDefault();
       void create();
       return;
     }
+    // A focused input owns typing, paste and IME. Arrow keys, Enter and Tab still move the grid.
+    if (inField && !['Enter', 'Tab', 'Escape'].includes(event.key) && !event.key.startsWith('Arrow') && !(meta && event.key.toLowerCase() === 'd')) return;
     if (meta && event.key.toLowerCase() === 'd') {
       event.preventDefault();
       setCells(event.shiftKey ? fillDown(cells, block, infoOf) : fillRight(cells, block, infoOf));
@@ -258,6 +277,8 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
       event.preventDefault();
       const previous = past.at(-1);
       if (previous) {
+        cellsRef.current = previous;
+        editingRef.current = null;
         setCellsRaw(previous);
         setPast((list) => list.slice(0, -1));
       }
@@ -276,8 +297,9 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
       else moveFocus(focus.row + (event.shiftKey ? -1 : 1), focus.col, false);
       return;
     }
-    if (event.key === 'Escape' && editing) {
+    if (event.key === 'Escape' && (editing || editingRef.current)) {
       event.preventDefault();
+      editingRef.current = null;
       setEditing(null);
       return;
     }
@@ -288,17 +310,22 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
     }
     if (/^[0-9.]$/.test(event.key) && !meta) {
       event.preventDefault();
-      if (multi) setCells(setBlock(cells, block, event.key, infoOf));
+      if (multi) setCells(setBlock(cellsRef.current, block, event.key, infoOf));
       else if (editable(focus.row, focus.col)) {
         const key = cellKey(variants[focus.row]!.id, days[focus.col]!);
-        setCells(new Map(cells).set(key, event.key));
+        // Keys that arrive before the input is focused append. Replacing from React state kept only the last one.
+        const current = editingRef.current === key ? (cellsRef.current.get(key) ?? '') : '';
+        const next = new Map(cellsRef.current).set(key, `${current}${event.key}`);
+        editingRef.current = key;
+        setCells(next);
         setEditing(key);
       }
     }
   };
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
-    if (editing) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
     const textData = event.clipboardData.getData('text/plain');
     if (!textData) return;
     event.preventDefault();
@@ -318,9 +345,39 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
     toast.success(`Pasted ${filled} ${filled === 1 ? 'cell' : 'cells'}`);
   };
 
+  // Browser automation and IME insert text without a keydown per character. A real key already
+  // preventDefault'd the keydown, so this does not run twice for a typed digit.
+  const onBeforeInput = (event: FormEvent<HTMLDivElement>) => {
+    const native = event.nativeEvent as InputEvent;
+    if (native.inputType !== 'insertText' && native.inputType !== 'insertCompositionText') return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    const data = native.data ?? '';
+    if (!data || !editable(focus.row, focus.col)) return;
+    event.preventDefault();
+    const key = cellKey(variants[focus.row]!.id, days[focus.col]!);
+    const base = editingRef.current === key ? (cellsRef.current.get(key) ?? '') : '';
+    const next = new Map(cellsRef.current).set(key, `${base}${data}`);
+    editingRef.current = key;
+    setCells(next);
+    setEditing(key);
+  };
+
   useEffect(() => {
     gridRef.current?.focus();
   }, []);
+  // After Tab or an arrow, the new cell's input mounts after the old one is removed. autoFocus
+  // loses to the browser moving focus to the page. Focus the input once it is in the document,
+  // and again after the key event so a following digit lands in it.
+  useLayoutEffect(() => {
+    const input = cellInputRef.current;
+    if (!input) return;
+    input.focus();
+    const timer = window.setTimeout(() => {
+      if (cellInputRef.current && document.activeElement !== cellInputRef.current) cellInputRef.current.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [focus.row, focus.col]);
   useEffect(() => {
     const stop = () => setDragging(false);
     window.addEventListener('mouseup', stop);
@@ -448,6 +505,7 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
             aria-rowcount={variants.length + 2}
             aria-colcount={days.length + 2}
             onKeyDown={onKeyDown}
+            onBeforeInput={onBeforeInput}
             onPaste={onPaste}
             className="flex min-w-full flex-col outline-none"
           >
@@ -504,7 +562,10 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
                     const value = cells.get(key) ?? '';
                     const selected = inBlock(row, col);
                     const isFocus = focus.row === row && focus.col === col;
-                    const bad = value.trim() !== '' && !readQty(value).ok;
+                    const parts = cellQtys(value);
+                    const bad = value.trim() !== '' && !parts.ok;
+                    const canType = editable(row, col);
+                    const showInput = canType && (editing === key || isFocus);
                     return (
                       <div
                         key={info.date}
@@ -532,7 +593,7 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
                         )}
                         data-testid="planner-cell"
                       >
-                        {builds ? (
+                        {builds && !canType ? (
                           <button
                             type="button"
                             onMouseDown={(event) => event.stopPropagation()}
@@ -546,18 +607,44 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
                             {builds.length > 1 ? <span className="truncate text-fg-muted">in {builds.length}</span> : null}
                             <span className="sr-only">{builds.length > 1 ? `${builds.length} builds already planned` : `${builds[0]!.key} already planned`}</span>
                           </button>
-                        ) : editing === key ? (
-                          <input
-                            autoFocus
-                            inputMode="decimal"
-                            aria-label={`Planned ${unit.plural} of ${variant.name} on ${dayLabel(info.date)}`}
-                            value={value}
-                            onChange={(event) => setCellsRaw(new Map(cells).set(key, event.target.value))}
-                            onBlur={() => setEditing(null)}
-                            className="h-8 w-full rounded-sm border border-primary bg-panel px-1.5 text-right text-sm outline-none"
-                          />
                         ) : (
-                          <span className={cn(!value && 'text-fg-placeholder')}>{value ? formatQty(readQty(value).ok ? (readQty(value) as { qty: string | null }).qty ?? '0' : '0') || value : info.locked || !info.work ? '' : ''}</span>
+                          <>
+                            {builds ? (
+                              <button
+                                type="button"
+                                onMouseDown={(event) => event.stopPropagation()}
+                                onClick={() => openTask(builds[0]!.key)}
+                                title={`${builds.map((build) => build.key).join(', ')} already planned. Type another qty to add a build.`}
+                                className="inline-flex max-w-[40%] items-center gap-1 truncate rounded-full border border-border-subtle bg-panel px-1.5 py-0.5 text-2xs text-fg-secondary hover:border-border-default"
+                              >
+                                <CalendarCheck aria-hidden className="size-3 shrink-0 text-success" />
+                                <span className="truncate">{builds.length > 1 ? `${builds.length} planned` : formatQty(builds[0]!.plannedQty)}</span>
+                              </button>
+                            ) : null}
+                            {showInput ? (
+                              <input
+                                ref={isFocus ? cellInputRef : undefined}
+                                inputMode="decimal"
+                                aria-label={`Planned ${unit.plural} of ${variant.name} on ${dayLabel(info.date)}`}
+                                value={value}
+                                onChange={(event) => {
+                                  const next = new Map(cellsRef.current).set(key, event.target.value);
+                                  cellsRef.current = next;
+                                  editingRef.current = key;
+                                  setCellsRaw(next);
+                                }}
+                                onBlur={() => {
+                                  editingRef.current = null;
+                                  setEditing(null);
+                                }}
+                                className="h-8 min-w-0 flex-1 rounded-sm border border-primary bg-panel px-1.5 text-right text-sm outline-none"
+                              />
+                            ) : (
+                              <span className={cn('min-w-0 flex-1 truncate text-right', !value && 'text-fg-placeholder')}>
+                                {parts.ok && parts.qtys.length > 1 ? parts.qtys.map((qty) => formatQty(qty)).join('+') : parts.ok && parts.qtys[0] ? formatQty(parts.qtys[0]) : value}
+                              </span>
+                            )}
+                          </>
                         )}
                         {suggested.has(key) && value ? <span className="absolute top-0.5 left-1.5 text-[9px] font-medium tracking-wide text-info-text not-italic uppercase">suggested</span> : null}
                       </div>
@@ -650,7 +737,7 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
               <label className="flex items-center justify-between gap-3 text-sm text-fg">
                 <span>
                   One build per variant per day
-                  <span className="block text-xs text-fg-muted">Cells that already have a build are skipped</span>
+                  <span className="block text-xs text-fg-muted">{onePerDay ? 'Cells that already have a build are skipped' : 'Type 10+20 in a cell for two builds of the same variant that day'}</span>
                 </span>
                 <Switch checked={onePerDay} onCheckedChange={setOnePerDay} aria-label="One build per variant per day" />
               </label>
@@ -692,8 +779,11 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
             let count = 0;
             for (const cell of filled) {
               const info = infoOf(cell.date);
-              if (!info || info.locked || existing.has(cellKey(cell.variantId, cell.date))) continue;
-              next.set(cellKey(cell.variantId, cell.date), formatQty(cell.qty).replace(/,/g, ''));
+              const key = cellKey(cell.variantId, cell.date);
+              if (!info || info.locked || (onePerDay && existing.has(key))) continue;
+              const qty = formatQty(cell.qty).replace(/,/g, '');
+              const prev = next.get(key);
+              next.set(key, prev ? `${prev}+${qty}` : qty);
               count += 1;
             }
             setCells(next);
@@ -723,10 +813,10 @@ function BringInDialog({ kind, variants, dates, onClose, onApply }: { readonly k
   const parsed = useMemo(() => {
     if (!text.trim()) return null;
     if (kind === 'paste') {
-      const result = parsePlanPaste({ text, variants, dates });
+      const result = parsePlanPaste({ text, variants, dates, separate: true });
       return { cells: result.cells, unmatched: result.unmatched };
     }
-    const result = parsePlanCsv({ text, variants });
+    const result = parsePlanCsv({ text, variants, separate: true });
     return { cells: result.rows.map((row) => ({ variantId: row.variantId, date: row.buildDate, qty: row.qty })), unmatched: result.unmatched };
   }, [dates, kind, text, variants]);
   const name = (id: string) => variants.find((variant) => variant.id === id)?.name ?? '';
@@ -744,8 +834,8 @@ function BringInDialog({ kind, variants, dates, onClose, onApply }: { readonly k
               <div>
                 <p className="text-xs font-semibold text-fg">Will fill {inside.length} {inside.length === 1 ? 'cell' : 'cells'}</p>
                 <ul className="mt-1 max-h-40 overflow-auto rounded-md border border-border-subtle text-xs">
-                  {inside.slice(0, 60).map((cell) => (
-                    <li key={`${cell.variantId}|${cell.date}`} className="flex justify-between gap-2 border-b border-border-subtle px-2 py-1 last:border-b-0">
+                  {inside.slice(0, 60).map((cell, index) => (
+                    <li key={`${cell.variantId}|${cell.date}|${index}`} className="flex justify-between gap-2 border-b border-border-subtle px-2 py-1 last:border-b-0">
                       <span className="truncate">
                         {name(cell.variantId)} · {dayLabel(cell.date)}
                       </span>

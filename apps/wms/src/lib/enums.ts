@@ -195,7 +195,7 @@ export const SHIPMENT_PLAN_STATUSES = [
 ] as const;
 
 /* ---------------------------------------------------------------- facility */
-export const LOCATION_TYPES = ['Racks', 'Shelves', 'Bins', 'Virtual', 'BusinessStation', 'Ramps'] as const;
+export const LOCATION_TYPES = ['Racks', 'Shelves', 'Bins', 'Floor', 'Virtual', 'BusinessStation', 'Ramps'] as const;
 /** Legacy `locations.type` role (kept; `location_type` + `area_type` are authoritative). */
 export const LEGACY_LOCATION_ROLES = [
   'Picking',

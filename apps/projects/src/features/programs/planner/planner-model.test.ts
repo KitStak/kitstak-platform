@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addTenPercent, applySchedule, cellKey, copyFrom, dayInfo, daysFor, existingByCell, fillDown, fillRight, rowsToCreate, suggestFromHistory, totalsOf, fillDefaultQty, type DayInfo, type ExistingBuild, type PlannerVariant } from './planner-model';
+import { addTenPercent, applySchedule, cellKey, cellQtys, copyFrom, dayInfo, daysFor, existingByCell, fillDown, fillRight, rowsToCreate, suggestFromHistory, totalsOf, fillDefaultQty, type DayInfo, type ExistingBuild, type PlannerVariant } from './planner-model';
 
 const calendar = { workingDays: [1, 2, 3, 4, 5], daysOff: [] as string[], extraWorkDays: [] as string[] };
 const holidays = new Map([['2026-11-26', 'Thanksgiving']]);
@@ -93,5 +93,15 @@ describe('totals and rows', () => {
     const existing = existingByCell([build('1', 'a', '2026-11-23', '100.000')]);
     expect(rowsToCreate(cells, variants, infos, existing, { onePerDay: true, assigneeId: null })).toEqual({ rows: [{ variantId: 'a', buildDate: '2026-11-24', plannedQty: '100.000', assigneeId: null }], alreadyExisted: 1 });
     expect(rowsToCreate(cells, variants, infos, existing, { onePerDay: false, assigneeId: 'u' }).rows).toHaveLength(2);
+  });
+
+  it('keeps two quantities in one cell as two builds', () => {
+    const cells = new Map([[cellKey('a', '2026-11-24'), '10+20']]);
+    const made = rowsToCreate(cells, variants, infos, existingByCell([]), { onePerDay: false, assigneeId: null });
+    expect(made.rows.map((row) => row.plannedQty)).toEqual(['10.000', '20.000']);
+    expect(made.rows.every((row) => row.buildDate === '2026-11-24' && row.variantId === 'a')).toBe(true);
+    expect(totalsOf(cells, variants, week).builds).toBe(2);
+    expect(totalsOf(cells, variants, week).units).toBe('30.000');
+    expect(cellQtys('10+nope').ok).toBe(false);
   });
 });

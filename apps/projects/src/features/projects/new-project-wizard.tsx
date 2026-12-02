@@ -35,7 +35,7 @@ import { useServerAction } from '@/lib/hooks/use-action';
 import { useIntegrationSearch, useIntegrationStatus, usePeople, useProjects, useSpaces, useTemplates, type ResolvedTargetDTO } from '@/lib/hooks/use-data';
 import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
-import { suggestProjectKey } from '@/lib/task-key';
+import { clipProgramKey, suggestProjectKey } from '@/lib/task-key';
 import { describeTemplateTaskCounts, startingStatusKey, templateDayText } from '@/lib/template-math';
 import type { TemplatePayload } from '@/lib/template-types';
 import type { TemplateDTO } from '@/lib/types';
@@ -277,6 +277,7 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   const [search, setSearch] = useState('');
   const [nameInput, setName] = useState<string | null>(prefill.name ?? null);
   const [keyInput, setKey] = useState<string | null>(null);
+  const [keyNotice, setKeyNotice] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   // undefined = not picked yet: the space whose name matches the template's category (Warehouse
   // go-live is 'Operations' → the Operations space), else 'No space'.
@@ -513,12 +514,16 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
                   />
                 )}
               </Field>
-              <Field label="Key" hint={key ? `Task ids: ${key}-1` : 'Short code for task ids'} error={keyError ?? create.fieldErrors.key}>
+              <Field label="Key" hint={key ? `Task ids: ${key}-1` : 'Short code for task ids'} error={keyError ?? keyNotice ?? create.fieldErrors.key}>
                 {({ inputId, describedBy, invalid }) => (
                   <Input
                     id={inputId}
                     value={key}
-                    onChange={(e) => setKey(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                    onChange={(e) => {
+                      const read = clipProgramKey(e.target.value);
+                      setKeyNotice(read.notice);
+                      setKey(read.key);
+                    }}
                     aria-describedby={describedBy}
                     invalid={invalid}
                     size="lg"

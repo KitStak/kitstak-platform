@@ -82,24 +82,41 @@ function InformationStep({
   const name = useWatch({ control, name: 'name' });
   const code = useWatch({ control, name: 'code' });
   const codeTouched = React.useRef(isEdit);
+  const lastApplied = React.useRef('');
   const [checking, setChecking] = React.useState(false);
   // Suggest only free codes: the suggestion is checked against every client and bumped (APX → APX2) when taken.
+  // A code the person typed, or the browser filled, is left alone. A free suggestion is not rewritten on every key.
   React.useEffect(() => {
     if (codeTouched.current) return;
+    const current = (getValues('code') ?? '').trim();
+    if (current && current !== lastApplied.current) {
+      codeTouched.current = true;
+      return;
+    }
     const base = suggestClientCode(name ?? '');
-    setValue('code', base, { shouldDirty: true });
+    if (base !== current) {
+      lastApplied.current = base;
+      setValue('code', base, { shouldDirty: false });
+    }
     if (!base) return;
     let live = true;
     const t = setTimeout(() => {
       apiRequest<CodeCheck>('/api/clients/code-check', { query: { code: base } })
         .then(({ data }) => {
           if (!live || codeTouched.current) return;
-          if (!data.available && data.suggestion)
+          const now = (getValues('code') ?? '').trim();
+          if (now && now !== base && now !== lastApplied.current) return;
+          onCodeChecked(base, data.available);
+          if (!data.available && data.suggestion && data.suggestion !== now) {
+            lastApplied.current = data.suggestion;
             setValue('code', data.suggestion, {
-              shouldDirty: true,
+              shouldDirty: false,
               shouldValidate: getFieldState('code').invalid,
             });
-          onCodeChecked(data.suggestion ?? base, Boolean(data.suggestion));
+            onCodeChecked(data.suggestion, true);
+            // Keep the free code when the name keeps changing (ACME2 must not become the next base).
+            codeTouched.current = true;
+          }
         })
         .catch(() => undefined);
     }, 300);
@@ -181,6 +198,10 @@ function InformationStep({
                 onChange={(e) => {
                   codeTouched.current = true;
                   c.onChange(e.target.value.toUpperCase());
+                }}
+                onInput={(e) => {
+                  const value = e.currentTarget.value.trim();
+                  if (value && value !== lastApplied.current) codeTouched.current = true;
                 }}
               />
             )}

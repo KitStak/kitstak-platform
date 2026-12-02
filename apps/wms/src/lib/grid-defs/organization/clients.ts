@@ -412,7 +412,11 @@ export const CLIENT_DEFAULTS: ClientInput = {
   note: '',
 };
 
-/** "Copperline Coffee Co." -> "COPPER" style code suggestion. */
+/**
+ * "Copperline Coffee Co." → "COPPER", "BGTEST Client 2" → "BGTEST".
+ * The first word, up to 6 characters. Extra words are not woven into the middle of it
+ * (that turned BGTEST Client 2 into BC2GT). A taken code is bumped by the form (BGTEST → BGTEST2).
+ */
 export function suggestClientCode(name: string): string {
   const words = name
     .toUpperCase()
@@ -420,13 +424,7 @@ export function suggestClientCode(name: string): string {
     .split(/\s+/)
     .filter(Boolean);
   if (words.length === 0) return '';
-  if (words.length === 1) return words[0]!.slice(0, 6);
-  return (
-    words
-      .slice(0, 4)
-      .map((w) => w[0])
-      .join('') + (words[0]!.length > 1 ? words[0]!.slice(1, 3) : '')
-  );
+  return words[0]!.slice(0, 6);
 }
 
 /* ---------------- detail response (UI guard) ---------------- */

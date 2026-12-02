@@ -215,7 +215,7 @@ export function ByLocationPage() {
       ) : null}
       {can.importFile ? (
         <DropdownMenuItem icon={Upload} href="/imports/inventory">
-          Import
+          Import on-hand stock
         </DropdownMenuItem>
       ) : null}
     </MoreActions>
