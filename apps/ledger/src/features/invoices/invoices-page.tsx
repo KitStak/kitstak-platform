@@ -4,6 +4,7 @@ import { Plus, Repeat } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { takeInWmsBills, wmsBillSchema } from '@/server/domain/wms-bills';
 import { pulseJobsAvailable } from '@/server/domain/pulse-jobs';
+import { projectsAvailable } from '@/server/domain/projects-tasks';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
@@ -43,7 +44,9 @@ export async function InvoicesPage({ tab: rawTab, q: rawQ, customer }: { readonl
   const canWrite = page.can('invoice:write');
   // Bills WMS sent are drafted before the list is read, so a sent bill shows here at once.
   if (canWrite) await takeInWmsBills(page.ctx).catch((error: unknown) => console.error('[ledger] WMS bills take in failed', error instanceof Error ? error.message : error));
-  const [hasWms, hasPulse] = canWrite ? await Promise.all([wmsBillSchema(page.ctx).then((schema) => schema !== null), pulseJobsAvailable(page.ctx)]) : [false, false];
+  const [hasWms, hasPulse, hasPrograms] = canWrite
+    ? await Promise.all([wmsBillSchema(page.ctx).then((schema) => schema !== null), pulseJobsAvailable(page.ctx), projectsAvailable(page.ctx)])
+    : [false, false, false];
   const { rows, counts } = await listInvoices(page.ctx, { tab, q, customerId: customer && isUuid(customer) ? customer : null });
   const actions = canWrite ? (
     <div className="flex flex-wrap gap-2">
@@ -58,6 +61,11 @@ export async function InvoicesPage({ tab: rawTab, q: rawQ, customer }: { readonl
       {hasPulse ? (
         <ButtonLink href={`${routes.newInvoice()}?from=pulse`} variant="secondary">
           From Pulse
+        </ButtonLink>
+      ) : null}
+      {hasPrograms ? (
+        <ButtonLink href={`${routes.newInvoice()}?from=program`} variant="secondary" testId="from-program">
+          From program
         </ButtonLink>
       ) : null}
       <ButtonLink href={`${routes.newInvoice()}?kind=credit_note`} variant="secondary">

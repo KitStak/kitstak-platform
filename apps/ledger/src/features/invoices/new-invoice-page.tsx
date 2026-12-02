@@ -12,20 +12,39 @@ import { listWmsBillsToDraft } from '@/server/domain/wms-bills';
 import { pulseReadyToBill } from '@/server/domain/pulse-jobs';
 import { InvoiceEditor, type EditorInitial } from './invoice-editor';
 import { PulseWorkPicker, WmsBillPicker, type PulseCustomerRow } from './source-picker';
+import { ProgramPeriodPreview, ProgramPicker } from './program-picker';
+import { previewProgramPeriod, programsToBill } from '@/server/domain/program-invoices';
+import { isDomainError } from '@/server/errors';
 
 /**
  * `/invoices/new` (SPEC 4.5.10, 6): `?kind=credit_note` for a credit note, `?customer=<id>` to start
  * with a customer, `?copy=<id or number>` to start from an old invoice. `?from=wms` lists approved
  * warehouse bills and `?from=pulse` (with `&customer=`) lists Pulse work not billed yet; each drafts
- * an invoice with one click (SPEC 9.3, 9.4). `?from=program` lists the Pulse jobs that bill through
- * a program, which are invoiced from the program.
+ * an invoice with one click (SPEC 9.3, 9.4). `?from=program` lists KitStak Projects programs with
+ * their billing settings, and `&program=<id>&period=<YYYY-MM or week start>` shows one period before
+ * it is drafted (SPEC 9.5).
  */
-export async function NewInvoicePage({ kind: rawKind, customer, copy, from }: { readonly kind?: string; readonly customer?: string; readonly copy?: string; readonly from?: string }) {
+export async function NewInvoicePage({
+  kind: rawKind,
+  customer,
+  copy,
+  from,
+  program,
+  period,
+}: {
+  readonly kind?: string;
+  readonly customer?: string;
+  readonly copy?: string;
+  readonly from?: string;
+  readonly program?: string;
+  readonly period?: string;
+}) {
   const page = await ledgerPage('/invoices/new', 'invoices');
   if (page.locked) return null;
   if (page.blocked || !page.can('invoice:write')) return <PageBlocked title="New invoice" role={page.access.role} />;
   const kind = rawKind === 'credit_note' ? 'credit_note' : 'invoice';
-  if (from === 'wms' || from === 'pulse' || from === 'program') return <FromSourcePage ctx={page.ctx} from={from} customer={customer} />;
+  if (from === 'program') return <FromProgramPage ctx={page.ctx} program={program} period={period} />;
+  if (from === 'wms' || from === 'pulse') return <FromSourcePage ctx={page.ctx} from={from} customer={customer} />;
   const [lists, today] = await Promise.all([invoiceEditorLists(page.ctx), orgToday(page.ctx)]);
   let initial: EditorInitial = {
     id: null,
@@ -80,7 +99,55 @@ const allInvoices = (
   </ButtonLink>
 );
 
-async function FromSourcePage({ ctx, from, customer }: { readonly ctx: DomainContext; readonly from: 'wms' | 'pulse' | 'program'; readonly customer?: string }) {
+async function FromProgramPage({ ctx, program, period }: { readonly ctx: DomainContext; readonly program?: string; readonly period?: string }) {
+  const subtitle = 'Each program bills once per period: a line per variant built and a line per fee. Rows already on an invoice are left out.';
+  const back = (
+    <ButtonLink href={`${routes.newInvoice()}?from=program`} variant="ghost">
+      All programs
+    </ButtonLink>
+  );
+  if (program && period) {
+    const preview = await previewProgramPeriod(ctx, program, period).catch((error: unknown) => {
+      if (isDomainError(error)) return error.message;
+      throw error;
+    });
+    return (
+      <Page title="Invoice from a program" subtitle={subtitle} actions={back}>
+        {typeof preview === 'string' ? (
+          <EmptyState title="This period can not be drafted" description={preview} illustration="board" actions={back} />
+        ) : (
+          <ProgramPeriodPreview
+            preview={{
+              programId: preview.program.id,
+              programName: preview.program.name,
+              period: preview.range.period,
+              label: preview.range.label,
+              lines: preview.lines,
+              totalCents: preview.totalCents,
+              alreadyInvoiced: preview.alreadyInvoiced,
+              waitingForClose: preview.waitingForClose,
+              hasCustomer: preview.customerId !== null,
+            }}
+          />
+        )}
+      </Page>
+    );
+  }
+  const [found, lists] = await Promise.all([programsToBill(ctx), invoiceEditorLists(ctx)]);
+  return (
+    <Page title="Invoice from a program" subtitle={subtitle} actions={allInvoices}>
+      {!found.available ? (
+        <EmptyState title="KitStak Projects programs are not connected" description="Programs show here once this workspace has KitStak Projects. You can type an invoice by hand now." illustration="board" actions={<ButtonLink href={routes.newInvoice()}>Type an invoice</ButtonLink>} />
+      ) : found.programs.length === 0 ? (
+        <EmptyState title="No programs yet" description="Start a program in KitStak Projects and its output and fees show here to bill." illustration="board" actions={<ButtonLink href={routes.invoices()}>Open Invoices</ButtonLink>} />
+      ) : (
+        <ProgramPicker programs={found.programs} customers={lists.customers.map((c) => ({ id: c.id, name: c.name }))} />
+      )}
+    </Page>
+  );
+}
+
+async function FromSourcePage({ ctx, from, customer }: { readonly ctx: DomainContext; readonly from: 'wms' | 'pulse'; readonly customer?: string }) {
   if (from === 'wms') {
     const bills = await listWmsBillsToDraft(ctx);
     return (
@@ -96,7 +163,7 @@ async function FromSourcePage({ ctx, from, customer }: { readonly ctx: DomainCon
     );
   }
   const ready = await pulseReadyToBill(ctx, from === 'pulse' && customer && isUuid(customer) ? customer : null);
-  const rows = (ready ?? []).filter((row) => row.coreCustomerId !== null && (from === 'program' ? row.billsThroughProgram !== null : true));
+  const rows = (ready ?? []).filter((row) => row.coreCustomerId !== null);
   const byCustomer = new Map<string, PulseCustomerRow>();
   for (const row of rows) {
     const id = row.coreCustomerId!;
@@ -104,9 +171,9 @@ async function FromSourcePage({ ctx, from, customer }: { readonly ctx: DomainCon
     byCustomer.set(id, { ...was, jobs: [...was.jobs, { jobId: row.jobId, label: `Job ${row.jobNumber}: ${row.jobName}`, notBilledCents: row.notBilledCents, program: row.billsThroughProgram?.name ?? null }] });
   }
   const customers = [...byCustomer.values()];
-  const title = from === 'program' ? 'Jobs that bill through a program' : 'Invoice from Pulse';
+  const title = 'Invoice from Pulse';
   return (
-    <Page title={title} subtitle={from === 'program' ? 'These jobs are invoiced from their program, so the work is billed once.' : 'Work done in Pulse and not billed yet, by customer. A draft gets one line per job.'} actions={allInvoices}>
+    <Page title={title} subtitle="Work done in Pulse and not billed yet, by customer. A draft gets one line per job." actions={allInvoices}>
       {ready === null ? (
         <EmptyState title="KitStak Pulse is not connected" description="Pulse work shows here once this workspace has KitStak Pulse. You can type an invoice by hand now." illustration="board" actions={<ButtonLink href={routes.newInvoice()}>Type an invoice</ButtonLink>} />
       ) : customers.length === 0 ? (

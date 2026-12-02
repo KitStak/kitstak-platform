@@ -5,7 +5,8 @@
  *   cleanup (daily)           import raw rows after the 7 day undo window, read notifications
  *                             after 90 days, sync runs after 30 days, processed bridge events
  *                             after 7 days (failed after 30).
- *           Recurring invoice drafts due today in each org's time zone (4.5.9), and invoice
+ *           Recurring invoice drafts due today in each org's time zone (4.5.9), program invoices
+ *           for each program's last finished period (9.5, counted with the recurring drafts), and invoice
  *           emails still queued for Resend (a retry; the outbox in local dev is never sent).
  *           Promises to pay that came due (kept or missed, 4.6.3), then payment reminders at 09:00
  *           org time on working days (4.6.2), delivered after their transaction.
@@ -21,6 +22,7 @@ import { orgLedgerAccess } from '@/server/entitlements';
 import { todayInZone } from '@/lib/dates';
 import { deliverQueuedInvoiceEmails } from './invoice-email';
 import { makeDueRecurringDrafts } from './recurring';
+import { draftDueProgramInvoices } from './program-invoices';
 import { takeInWmsBills } from './wms-bills';
 import { checkPromises } from './collections';
 import { deliverReminders, runReminders } from './reminders';
@@ -85,6 +87,9 @@ export async function runTick(): Promise<TickResult> {
         recurringDrafts += run.made;
         recurringClosedMonth += run.closedMonth;
         failures += run.failed;
+        const programs = await draftDueProgramInvoices(ctx, todayInZone(org.timezone));
+        recurringDrafts += programs.made;
+        failures += programs.failed;
         const bills = await takeInWmsBills(ctx);
         wmsDrafts += bills.drafted;
         failures += bills.failed;

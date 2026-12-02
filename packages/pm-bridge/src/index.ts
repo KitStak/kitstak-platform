@@ -36,3 +36,4 @@ export { canSeeProgramMoney } from './permissions';
 export { listPlannedBuilds, type PlannedBuild, type PlannedBuilds } from './builds';
 export { PROGRAM_REFUSAL } from './write';
 export * from './types';
+export { listBillablePrograms, readProgramMoney, type BillableProgram, type ProgramFeeRow, type ProgramMoney, type ProgramOutputRow } from './billing';

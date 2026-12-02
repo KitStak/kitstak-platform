@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { draftFromPulse } from '@/server/domain/pulse-invoices';
+import { draftFromProgram, saveProgramBilling } from '@/server/domain/program-invoices';
 import { makeCloseTaskInProjects, makeFollowUpTask, type MadeTask } from '@/server/domain/projects-tasks';
 import { draftWmsBillNow } from '@/server/domain/wms-bills';
 import { invalid } from '@/server/errors';
@@ -21,6 +22,23 @@ export async function draftFromWmsBillAction(input: { billId: string }): Promise
 
 export async function draftFromPulseAction(input: { customerId: string; jobIds: string[] }): Promise<ActionResult<string>> {
   return runAction(z.object({ customerId: z.uuid(), jobIds: z.array(z.uuid()).max(200) }), input, (data, ctx) => draftFromPulse(ctx, data.customerId, data.jobIds));
+}
+
+const PERIOD = z.string().regex(/^d{4}-d{2}(-d{2})?$/, 'Pick a period.');
+
+export async function draftFromProgramAction(input: { programId: string; period: string }): Promise<ActionResult<string>> {
+  return runAction(z.object({ programId: z.uuid(), period: PERIOD }), input, (data, ctx) => draftFromProgram(ctx, data.programId, data.period));
+}
+
+export async function saveProgramBillingAction(input: { programId: string; cadence: 'weekly' | 'monthly'; weekday: number; customerId: string | null; active: boolean }): Promise<ActionResult<null>> {
+  return runAction(
+    z.object({ programId: z.uuid(), cadence: z.enum(['weekly', 'monthly']), weekday: z.number().int().min(0).max(6), customerId: z.uuid().nullable(), active: z.boolean() }),
+    input,
+    async (data, ctx) => {
+      await saveProgramBilling(ctx, data.programId, { cadence: data.cadence, weekday: data.weekday, customerId: data.customerId, active: data.active });
+      return null;
+    },
+  );
 }
 
 const projectsTask = z.object({
