@@ -1,12 +1,20 @@
 'use client';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Plus, Search } from 'lucide-react';
 import { AppIcon, type AppIconId } from '@kitstak/ui/app-icon';
 import { LogoMark } from '@kitstak/ui/logo';
+import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { filterApps, type SearchableApp } from '@/lib/app-search';
+import { normalizeQuery, recordQuery } from '@/lib/search/query';
+import { rankResults } from '@/lib/search/rank';
+import type { SearchResult } from '@/lib/search/types';
 import { cn } from '@/components/ui';
+import { reportSearch } from './search-log';
 import { SearchHint } from './search-hint';
+import { APP_LABEL, SearchResults, opensNewTab, optionId } from './search-results';
+import { useRecordSearch } from './use-record-search';
 
 /**
  * One quiet line about the plan state of an app: days left in a free trial, a payment that is past
@@ -89,11 +97,21 @@ function shortName(name: string): string {
   return name.replace(/^KitStak\s+/, '');
 }
 
+/** Rows the list under the box shows. The same number the server answers with. */
+const MAX_ROWS = 10;
+
+/** An app as a row of the list, so "crm" finds the app itself next to its records. */
+function appRow(app: LauncherApp): SearchResult {
+  return { id: app.module, app: app.module, kind: 'app', title: app.name, subtitle: app.tagline, href: app.href, keywords: [app.module] };
+}
+
 /**
  * The home page: the KitStak mark, a greeting with the person's first name, one search box, quick
- * action pills, then a single row of app icons with their names. Typing filters the row; Enter
- * opens the first app that matches. The empty box shows questions about the team's own work, one at
- * a time (they only hint at the search to come: nothing runs them yet).
+ * action pills, then a single row of app icons with their names. Typing opens a list under the box:
+ * the apps, their pages and the organization's own records that match (customers, jobs, orders,
+ * invoices, SKUs, people). Arrow keys move through it, Enter opens the row in its app, Esc clears
+ * the box. The empty box shows questions about the team's own work, one at a time (they only hint
+ * at the questions to come: nothing answers them yet).
  */
 export function AppLauncher({
   greeting,
@@ -112,16 +130,115 @@ export function AppLauncher({
   readonly actions: readonly LauncherAction[];
   readonly shortcut: LauncherShortcut | null;
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState('');
+  const [panelOpen, setPanelOpen] = useState(false);
+  /** The highlighted row, by its link. A row keeps the highlight when the list is ranked again. */
+  const [activeHref, setActiveHref] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
+  const listId = useId();
+  /** The last answered query already written to the search log, so it is written once. */
+  const loggedQuery = useRef<string | null>(null);
   const shown = filterApps(apps, query);
-  const searching = query.trim().length > 0;
+  const typed = query.trim();
+  const searching = typed.length > 0;
   const notes = apps.filter((app) => app.planNote !== null);
 
-  const openFirst = (event: FormEvent<HTMLFormElement>) => {
+  const search = useRecordSearch(query);
+  const cleanQuery = normalizeQuery(query);
+  const rows = useMemo(
+    // Rows of an earlier answer stay only while they still match what is typed now.
+    () => (cleanQuery === null ? [] : rankResults([...apps.map(appRow), ...search.results], cleanQuery, MAX_ROWS)),
+    [apps, cleanQuery, search.results],
+  );
+  const answered = search.status === 'done' && search.answeredQuery === recordQuery(query);
+  const showPanel = panelOpen && searching;
+  const active = Math.max(
+    rows.findIndex((row) => row.href === activeHref),
+    0,
+  );
+  const setActiveIndex = (index: number) => setActiveHref(rows[index]?.href ?? null);
+  const failedApps = search.failed.map((app) => APP_LABEL[app]).join(', ');
+
+  let note: string | null = null;
+  if (search.status === 'error') note = search.error;
+  else if (failedApps !== '') note = `Could not search ${failedApps} right now. Other apps are shown.`;
+  else if (rows.length > 0) note = null;
+  else if (recordQuery(query) === null) note = 'Keep typing to search your records.';
+  else if (answered) note = `Nothing matches “${typed}”.`;
+  else note = 'Searching…';
+
+  /** A search that was answered and then left without a pick is logged once, with what it found. */
+  const logUnpicked = () => {
+    // Only the answer to what is typed now counts, and not one with an app missing: that is not a miss.
+    if (!answered || cleanQuery === null || search.failed.length > 0 || loggedQuery.current === cleanQuery) return;
+    loggedQuery.current = cleanQuery;
+    reportSearch({ q: cleanQuery, count: rows.length, picked: null });
+  };
+
+  const logPick = (result: SearchResult, index: number) => {
+    if (cleanQuery === null) return;
+    loggedQuery.current = cleanQuery;
+    reportSearch({ q: cleanQuery, count: rows.length, picked: { app: result.app, kind: result.kind, position: index } });
+  };
+
+  const open = (result: SearchResult, index: number) => {
+    logPick(result, index);
+    if (opensNewTab(result)) window.open(withThemeParam(result.href), '_blank', 'noopener');
+    else router.push(result.href);
+  };
+
+  const clear = () => {
+    logUnpicked();
+    // The same text typed again later is a new search.
+    loggedQuery.current = null;
+    setQuery('');
+    setActiveHref(null);
+  };
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const first = shown[0];
-    if (searching && first) window.open(first.href, '_blank', 'noopener');
+    const row = rows[active];
+    if (searching && row) open(row, active);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      // The browser's own Esc on a search input clears it too; this keeps the two in step.
+      event.preventDefault();
+      clear();
+      return;
+    }
+    if (!showPanel || rows.length === 0) {
+      if (event.key === 'ArrowDown' && searching) setPanelOpen(true);
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((active + 1) % rows.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((active - 1 + rows.length) % rows.length);
+    }
+  };
+
+  const onPick = (result: SearchResult, index: number, event: MouseEvent<HTMLAnchorElement>) => {
+    // Ctrl, Cmd, Shift or the middle button: the browser opens the link its own way. It is still a pick.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+      logPick(result, index);
+      return;
+    }
+    event.preventDefault();
+    open(result, index);
+  };
+
+  const onBlur = (event: FocusEvent<HTMLFormElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    // The whole window lost the focus (another tab or app): the box is still the active field.
+    if (event.relatedTarget === null && document.activeElement === inputRef.current) return;
+    setPanelOpen(false);
+    logUnpicked();
   };
 
   return (
@@ -139,16 +256,29 @@ export function AppLauncher({
         )}
       </p>
 
-      <form role="search" onSubmit={openFirst} className="relative mt-10 w-full max-w-[760px]">
+      <form role="search" onSubmit={onSubmit} onFocus={() => setPanelOpen(true)} onBlur={onBlur} className="relative z-10 mt-10 w-full max-w-[760px]">
         <label htmlFor={searchId} className="sr-only">
-          Search apps
+          Search apps and records
         </label>
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-icon" />
         <input
           id={searchId}
+          ref={inputRef}
           type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          role="combobox"
+          aria-expanded={showPanel}
+          aria-controls={showPanel ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={showPanel && rows.length > 0 ? optionId(listId, active) : undefined}
+          data-testid="launcher-search"
+          onChange={(event) => {
+            if (event.target.value.trim() === '') logUnpicked();
+            setQuery(event.target.value);
+            setActiveHref(null);
+            setPanelOpen(true);
+          }}
+          onKeyDown={onKeyDown}
           // The rotating hint below stands in for a placeholder.
           placeholder=""
           autoComplete="off"
@@ -161,6 +291,18 @@ export function AppLauncher({
           )}
         />
         <SearchHint hints={searchHints} hidden={query.length > 0} />
+        {showPanel ? (
+          <SearchResults
+            listId={listId}
+            results={rows}
+            activeIndex={active}
+            note={note}
+            noteTone={search.status === 'error' ? 'danger' : 'muted'}
+            announce={rows.length === 0 ? '' : rows.length === 1 ? '1 result' : `${rows.length} results`}
+            onHover={setActiveIndex}
+            onPick={onPick}
+          />
+        ) : null}
       </form>
 
       {actions.length > 0 ? (
@@ -194,7 +336,7 @@ export function AppLauncher({
         ) : null}
       </section>
 
-      {searching && shown.length === 0 ? (
+      {searching && shown.length === 0 && !showPanel ? (
         <p role="status" className="mt-2 text-md text-fg-secondary">
           No apps match “{query.trim()}”.
         </p>
