@@ -1,0 +1,45 @@
+{
+  "Header": {
+    "Time": "2026-12-02T09:00:00-08:00",
+    "ReportName": "TrialBalance",
+    "DateMacro": "",
+    "StartPeriod": "2019-01-01",
+    "EndPeriod": "2019-06-30",
+    "Currency": "USD",
+    "ReportBasis": "Accrual",
+    "Option": [{ "Name": "NoReportData", "Value": "false" }]
+  },
+  "Columns": {
+    "Column": [
+      { "ColTitle": "", "ColType": "Account", "MetaData": [{ "Name": "ColKey", "Value": "account" }] },
+      { "ColTitle": "Debit", "ColType": "Money", "MetaData": [{ "Name": "ColKey", "Value": "debt_amt" }] },
+      { "ColTitle": "Credit", "ColType": "Money", "MetaData": [{ "Name": "ColKey", "Value": "credit_amt" }] }
+    ]
+  },
+  "Rows": {
+    "Row": [
+      {
+        "type": "Section",
+        "Header": { "ColData": [{ "value": "Bank" }, { "value": "" }, { "value": "" }] },
+        "Rows": {
+          "Row": [
+            { "type": "Data", "ColData": [{ "value": "Checking", "id": "35" }, { "value": "1,623.50" }, { "value": "" }] },
+            {
+              "type": "Section",
+              "Header": { "ColData": [{ "value": "Savings" }, { "value": "" }, { "value": "" }] },
+              "Rows": { "Row": [{ "type": "Data", "ColData": [{ "value": "Savings:Reserve", "id": "36" }, { "value": "25.00" }, { "value": "" }] }] },
+              "Summary": { "ColData": [{ "value": "Total Savings" }, { "value": "25.00" }, { "value": "" }] }
+            }
+          ]
+        },
+        "Summary": { "ColData": [{ "value": "Total Bank" }, { "value": "1648.50" }, { "value": "" }] }
+      },
+      { "type": "Data", "ColData": [{ "value": "Accounts Receivable (A/R)", "id": "84" }, { "value": "2849.00" }, { "value": "" }] },
+      { "type": "Data", "ColData": [{ "value": "Accounts Payable (A/P)", "id": "33" }, { "value": "" }, { "value": "260.00" }] },
+      { "type": "Data", "ColData": [{ "value": "Customer credits", "id": "1150040005" }, { "value": "-12.00" }, { "value": "538.00" }] },
+      { "type": "Data", "ColData": [{ "value": "Kitting and assembly", "id": "1150040006" }, { "value": "" }, { "value": "2977.00" }] },
+      { "type": "Data", "ColData": [{ "value": "Bank and card fees", "id": "1150040009" }, { "value": "1.50" }, { "value": "" }] },
+      { "type": "Section", "group": "GrandTotal", "Summary": { "ColData": [{ "value": "TOTAL" }, { "value": "4499.00" }, { "value": "3775.00" }] } }
+    ]
+  }
+}

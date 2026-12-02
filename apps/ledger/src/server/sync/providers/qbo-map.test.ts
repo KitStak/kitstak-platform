@@ -25,7 +25,7 @@ import {
 } from '@/server/domain/posting-rules';
 import type { SystemKey } from '@/lib/ledger-enums';
 import type { JournalDoc, SyncDoc, TaxMode } from '../types';
-import { qboEffects, qboWrites, ownedHash, saleQuantity, type QboRefs } from './qbo-map';
+import { missingForUpdate, QBO_UPDATE_REQUIRED, qboEffects, qboWrites, ownedHash, saleQuantity, updateCarry, type QboEntity, type QboRefs } from './qbo-map';
 
 const B = (n: number | string) => BigInt(n);
 
@@ -329,6 +329,37 @@ describe('every document type lands the same amount per account as its journal e
     expect(qboWrites(inv1042, refs('item_liability')).voidable).toBe(true);
     expect(qboWrites(CASES[1]!.doc, refs('item_liability')).voidable).toBe(true);
     expect(qboWrites(CASES[6]!.doc, refs('item_liability')).voidable).toBe(false);
+  });
+});
+
+describe('what QuickBooks requires on every update', () => {
+  it('every object Ledger sends, main and follow up, in both tax approaches, carries it (a full update needs it all)', () => {
+    const seen = new Set<string>();
+    for (const testCase of [{ name: 'INV-1042', doc: inv1042 }, ...CASES]) {
+      for (const mode of ['item_liability', 'clearing_journal'] as TaxMode[]) {
+        const plan = qboWrites(testCase.doc, refs(mode));
+        const bodies = [{ entity: plan.main.entity, body: plan.main.body }, ...plan.followups.map((follow) => ({ entity: follow.entity, body: follow.build('R-main') })).filter((row) => row.body !== null)];
+        for (const { entity, body } of bodies) {
+          expect(missingForUpdate(entity, body!), `${testCase.name} ${entity}`).toEqual([]);
+          seen.add(entity);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(Object.keys(QBO_UPDATE_REQUIRED).sort());
+  });
+
+  it('names a Deposit without DepositToAccountRef, and a BillPayment without its pay type block', () => {
+    expect(missingForUpdate('Deposit', { TxnDate: '2019-06-27', Line: [] })).toEqual(['DepositToAccountRef']);
+    expect(missingForUpdate('BillPayment', { VendorRef: { value: '1' }, PayType: 'Check', TotalAmt: 1, Line: [] })).toEqual(['CheckPayment']);
+    expect(missingForUpdate('Transfer', { TxnDate: '2019-06-27' })).toEqual(['FromAccountRef', 'ToAccountRef', 'Amount']);
+  });
+
+  it('copies those fields from a record as QuickBooks holds it, for a sparse edit', () => {
+    const held = { Id: '165', SyncToken: '0', TxnDate: '2019-06-06', DepositToAccountRef: { value: '35', name: 'Checking' }, Line: [{ Amount: 300 }], TotalAmt: 298.5, MetaData: {} };
+    expect(updateCarry('Deposit', held)).toEqual({ DepositToAccountRef: { value: '35', name: 'Checking' }, Line: [{ Amount: 300 }] });
+    const card = { VendorRef: { value: '7' }, PayType: 'CreditCard', TotalAmt: 10, Line: [], CreditCardPayment: { CCAccountRef: { value: '41' } } };
+    expect(missingForUpdate('BillPayment', updateCarry('BillPayment', card))).toEqual([]);
+    for (const entity of Object.keys(QBO_UPDATE_REQUIRED) as QboEntity[]) expect(updateCarry(entity, {})).toEqual({});
   });
 });
 

@@ -35,6 +35,10 @@ export function plainQboFault(code: string, message: string, detail: string, doc
   if (code === '6140' || text.includes('duplicate document number')) return 'QuickBooks already has a record with this number. Rename the one in QuickBooks, or turn off "warn if duplicate number" there, then send it again.';
   if (code === '6240' || text.includes('duplicate name')) return 'QuickBooks already has a customer, vendor or employee with this name. Match it on the Accounting tool page, then send it again.';
   if (code === '610' || text.includes('object not found') || text.includes('deleted')) return 'The matching record was deleted in QuickBooks. Send it again to make a new one there, or keep QuickBooks as it is.';
+  if (code === '2020' || text.includes('required param')) {
+    const field = /required parameter (\w+)/i.exec(detail)?.[1];
+    return `QuickBooks says a field it needs is missing${field ? ` (${field})` : ''}. Send it again, and if QuickBooks refuses it again, tell KitStak.`;
+  }
   if (code === '2500' || text.includes('invalid reference id')) return 'Something this points to (an account, customer, vendor or item) is gone or inactive in QuickBooks. Check the matching on the Accounting tool page.';
   if (text.includes('select a customer') || text.includes('accounts receivable') && text.includes('customer')) return 'QuickBooks needs a customer on every Accounts Receivable line. Add the customer to that line in Ledger and send it again.';
   if (text.includes('select a vendor') || text.includes('accounts payable') && text.includes('vendor')) return 'QuickBooks needs a vendor on every Accounts Payable line. Add the vendor to that line in Ledger and send it again.';

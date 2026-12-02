@@ -12,7 +12,8 @@ import { parseWebhook } from '@/server/domain/sync-remote';
 import { SyncError } from '../errors';
 import type { Connection, SyncDoc } from '../types';
 import { QboProvider, QBO_MAX_AT_ONCE, QBO_MAX_PER_MINUTE, takeQboSlot } from './qbo';
-import { ownedHash, qboWrites, type QboEntity, type QboRefs } from './qbo-map';
+import { ownedHash, qboWrites, updateCarry, type QboEntity, type QboRefs } from './qbo-map';
+import { fiscalYearStart, readTrialBalance, reportMoneyToCents } from './qbo-report';
 import { QboSandbox } from '@/test/qbo-sandbox';
 
 const FIX = path.join(__dirname, '__fixtures__', 'qbo');
@@ -233,7 +234,7 @@ describe('changes made in QuickBooks (8.5)', () => {
 
 describe('the trial balance for a month (8.6)', () => {
   it('is the balance at the month end less the balance the day before the month, per account', async () => {
-    const { provider } = replay([
+    const { provider, calls } = replay([
       { match: is('GET', '/query'), file: 'query-accounts.json' },
       { match: is('GET', '/reports/TrialBalance', (url) => url.searchParams.get('end_date') === '2026-11-30'), file: 'trial-balance-2026-11-30.json' },
       { match: is('GET', '/reports/TrialBalance', (url) => url.searchParams.get('end_date') === '2026-10-31'), file: 'trial-balance-2026-10-31.json' },
@@ -241,6 +242,130 @@ describe('the trial balance for a month (8.6)', () => {
     const tb = await provider.trialBalance(conn, '2026-11-01', '2026-11-30', { fiscalYearStartMonth: 1 });
     const net = Object.fromEntries(tb.accounts.map((row) => [row.name, row.netCents]));
     expect(net).toEqual({ Checking: B(0), 'Accounts Receivable (A/R)': B(1598566), Services: B(-1597700), 'Sales Tax Payable': B(-866) });
+    // QuickBooks reads the period from both dates; with end_date alone it reports this fiscal year to date.
+    const reports = calls.filter((call) => call.url.pathname.endsWith('/reports/TrialBalance')).map((call) => [call.url.searchParams.get('start_date'), call.url.searchParams.get('end_date'), call.url.searchParams.get('accounting_method')]);
+    expect(reports).toEqual([
+      ['2026-01-01', '2026-11-30', 'Accrual'],
+      ['2026-01-01', '2026-10-31', 'Accrual'],
+    ]);
+  });
+
+  it('reads the documented report shape: nested sections, Debit and Credit by title, exact cents', () => {
+    const balances = readTrialBalance(fixture('trial-balance-sections.json'));
+    expect(Object.fromEntries([...balances].map(([id, row]) => [id, [row.name, row.cents]]))).toEqual({
+      '35': ['Checking', B(162350)],
+      '36': ['Savings:Reserve', B(2500)],
+      '84': ['Accounts Receivable (A/R)', B(284900)],
+      '33': ['Accounts Payable (A/P)', B(-26000)],
+      '1150040005': ['Customer credits', B(-55000)],
+      '1150040006': ['Kitting and assembly', B(-297700)],
+      '1150040009': ['Bank and card fees', B(150)],
+    });
+    // Columns are found by title, not place; a report with one money column reads it as the net.
+    const swapped = { Columns: { Column: [{ ColTitle: '' }, { ColTitle: 'Credit' }, { ColTitle: 'Debit' }] }, Rows: { Row: [{ ColData: [{ value: 'A', id: '1' }, { value: '5.00' }, { value: '' }] }] } };
+    expect(readTrialBalance(swapped).get('1')!.cents).toBe(B(-500));
+    const net = { Columns: { Column: [{ ColTitle: '', ColType: 'Account' }, { ColTitle: 'Amount', ColType: 'Money' }] }, Rows: { Row: [{ ColData: [{ value: 'A', id: '1' }, { value: '-7.25' }] }] } };
+    expect(readTrialBalance(net).get('1')!.cents).toBe(B(-725));
+    expect(readTrialBalance({}).size).toBe(0);
+  });
+
+  it('reads amounts as exact cents', () => {
+    const inputs: unknown[] = ['1201.5', '1,201.50', '$1,201.50', '-12', '(12.00)', '', null, 'n/a', 0.07, '4.005', '0.125', '-0.125'];
+    expect(inputs.map(reportMoneyToCents)).toEqual([B(120150), B(120150), B(120150), B(-1200), B(-1200), B(0), B(0), B(0), B(7), B(401), B(13), B(-13)]);
+    expect(reportMoneyToCents('90071992547409.93')).toBe(BigInt('9007199254740993'));
+  });
+
+  it('starts each report at the fiscal year holding its end date', () => {
+    expect(fiscalYearStart('2019-06-30', 1)).toBe('2019-01-01');
+    expect(fiscalYearStart('2019-05-31', 7)).toBe('2018-07-01');
+    expect(fiscalYearStart('2019-07-31', 7)).toBe('2019-07-01');
+    expect(fiscalYearStart('2019-07-31', 0)).toBe('2019-01-01');
+  });
+
+  it('gets a past year month right against the test company, which like QuickBooks ignores end_date alone', async () => {
+    const sandbox = new QboSandbox();
+    const live: Connection = { realmId: sandbox.realmId, tokens: { ...conn.tokens, accessToken: sandbox.accessToken } };
+    const checking = sandbox.seedAccount('Checking', 'Bank', 'Checking', '1000');
+    const kitting = sandbox.seedAccount('Kitting', 'Income', 'ServiceFeeIncome', '4000');
+    const entry = (date: string, amount: number) =>
+      sandbox.makeInQuickBooks('JournalEntry', {
+        TxnDate: date,
+        Line: [
+          { DetailType: 'JournalEntryLineDetail', Amount: amount, JournalEntryLineDetail: { PostingType: 'Debit', AccountRef: { value: checking } } },
+          { DetailType: 'JournalEntryLineDetail', Amount: amount, JournalEntryLineDetail: { PostingType: 'Credit', AccountRef: { value: kitting } } },
+        ],
+      });
+    entry('2019-05-10', 50);
+    entry('2019-06-10', 2977);
+    entry('2019-07-02', 7);
+    entry(sandbox.now().slice(0, 10), 1000);
+    const tb = await sandbox.provider().trialBalance(live, '2019-06-01', '2019-06-30', { fiscalYearStartMonth: 1 });
+    expect(Object.fromEntries(tb.accounts.map((row) => [row.id, row.netCents]))).toEqual({ [checking]: B(297700), [kitting]: B(-297700) });
+    // Asked with end_date alone it answers for this fiscal year to date: what the first live run read for 2019.
+    const alone = `https://sandbox.test/v3/company/${sandbox.realmId}/reports/TrialBalance?end_date=2019-06-30`;
+    const answer = (await (await sandbox.fetch(alone, { headers: { Authorization: `Bearer ${sandbox.accessToken}` } })).json()) as { Header: { EndPeriod: string } };
+    expect(answer.Header.EndPeriod).toBe(sandbox.now().slice(0, 10));
+  });
+});
+
+describe('updates carry what QuickBooks requires', () => {
+  it('reads fault 2020 in plain words', async () => {
+    const { provider } = replay([{ match: is('POST', '/invoice'), status: 400, file: 'fault-required-param.json' }]);
+    await expect(provider.push(conn, { doc: inv1042, ids, existing: { remoteType: 'Invoice', remoteId: '130', syncToken: '0', extra: {}, ownedHash: 'x' }, requestId: () => 'r' })).rejects.toMatchObject({
+      kind: 'refused',
+      remoteCode: '2020',
+      message: 'QuickBooks says a field it needs is missing (DepositToAccountRef). Send it again, and if QuickBooks refuses it again, tell KitStak.',
+    });
+  });
+
+  it("refuses a Deposit update without DepositToAccountRef even sparse; Ledger's full update and a sparse edit carrying it go through", async () => {
+    const sandbox = new QboSandbox();
+    const live: Connection = { realmId: sandbox.realmId, tokens: { ...conn.tokens, accessToken: sandbox.accessToken } };
+    const provider = sandbox.provider();
+    const checking = sandbox.seedAccount('Checking', 'Bank', 'Checking', '1000');
+    const fees = sandbox.seedAccount('Fees', 'Expense', 'BankCharges', '6800');
+    const payment = sandbox.makeInQuickBooks('Payment', { TxnDate: '2019-06-05', TotalAmt: 300, CustomerRef: { value: '1' }, Line: [] });
+    const doc = {
+      kind: 'deposit',
+      localType: 'deposit',
+      localId: 'dep-1',
+      date: '2019-06-06',
+      label: 'Deposit',
+      memo: null,
+      voided: false,
+      bankAccountId: 'L-1000',
+      payments: [{ target: { localType: 'payment', localId: 'pay-1' }, amountCents: B(30000) }],
+      fees: [{ accountId: 'L-6800', amountCents: B(150) }],
+    } as unknown as SyncDoc;
+    const depositIds: QboRefs = { ...ids, account: (id) => (id === 'L-1000' ? checking : fees), link: () => ({ id: payment.Id, type: 'Payment' }) };
+    const made = await provider.push(live, { doc, ids: depositIds, existing: null, requestId: (part) => `dep-${part}` });
+    const send = (body: Record<string, unknown>) =>
+      sandbox.fetch(`https://sandbox.test/v3/company/${sandbox.realmId}/deposit?minorversion=75`, { method: 'POST', headers: { Authorization: `Bearer ${sandbox.accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    // Someone moves the date through the API with only the date: QuickBooks refuses it.
+    const refused = await send({ Id: made.remoteId, SyncToken: made.syncToken, sparse: true, TxnDate: '2019-06-27' });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ Fault: { Error: [{ code: '2020', element: 'DepositToAccountRef' }] } });
+    // With the required fields copied from the record it goes through.
+    const held = sandbox.rows('Deposit').find((row) => row.Id === made.remoteId)!;
+    const moved = await send({ ...updateCarry('Deposit', held), Id: made.remoteId, SyncToken: held.SyncToken, sparse: true, TxnDate: '2019-06-27' });
+    expect(moved.status).toBe(200);
+    // Ledger's own update keeps the Id, raises the SyncToken and carries the account.
+    const before = sandbox.requests.length;
+    const again = await provider.push(live, { doc, ids: depositIds, existing: { ...made, syncToken: '1' }, requestId: (part) => `dep2-${part}` });
+    expect(again).toMatchObject({ remoteId: made.remoteId, syncToken: '2' });
+    expect(sandbox.requests.length - before).toBe(1);
+    expect(sandbox.rows('Deposit').find((row) => row.Id === made.remoteId)).toMatchObject({ DepositToAccountRef: { value: checking }, TxnDate: '2019-06-06' });
+  });
+
+  it('a full update missing a required field is refused by the test company, as QuickBooks does', async () => {
+    const sandbox = new QboSandbox();
+    const row = sandbox.makeInQuickBooks('Transfer', { TxnDate: '2019-06-16', FromAccountRef: { value: '1' }, ToAccountRef: { value: '2' }, Amount: 25 });
+    const answer = await sandbox.fetch(`https://sandbox.test/v3/company/${sandbox.realmId}/transfer`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${sandbox.accessToken}` },
+      body: JSON.stringify({ Id: row.Id, SyncToken: row.SyncToken, sparse: false, TxnDate: '2019-06-27', Amount: 25 }),
+    });
+    expect(await answer.json()).toMatchObject({ Fault: { Error: [{ code: '2020', element: 'FromAccountRef' }] } });
   });
 });
 

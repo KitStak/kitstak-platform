@@ -6,10 +6,14 @@
  * data capture and the TrialBalance report. Like QuickBooks it:
  *   - answers a repeated `requestid` with the first result (so a retry never makes two);
  *   - refuses an update with a stale SyncToken (fault 5010);
- *   - works out its trial balance from the objects it holds, posting each as QuickBooks does.
+ *   - refuses a full update without a field QuickBooks requires, and a Deposit update without
+ *     DepositToAccountRef even when sparse (fault 2020, as a live sandbox answered);
+ *   - works out its trial balance from the objects it holds, posting each as QuickBooks does, for the
+ *     period start_date and end_date name together (either one alone falls back to this fiscal year
+ *     to date, as QuickBooks does), in sections with Debit and Credit columns.
  * Knobs let a test force a timeout after the write landed, a 429, a 401, or a refusal.
  */
-import { qboEffects, type QboBody } from '@/server/sync/providers/qbo-map';
+import { missingForUpdate, qboEffects, type QboBody, type QboEntity } from '@/server/sync/providers/qbo-map';
 import { QboProvider } from '@/server/sync/providers/qbo';
 
 type Row = Record<string, unknown> & { Id: string; SyncToken: string };
@@ -31,6 +35,8 @@ const ENTITIES: Record<string, string> = {
   item: 'Item',
   term: 'Term',
 };
+/** Required even on a sparse update. */
+const SPARSE_REQUIRED: Readonly<Record<string, readonly string[]>> = { Deposit: ['DepositToAccountRef'] };
 const TRANSACTIONS = ['Invoice', 'CreditMemo', 'Payment', 'Deposit', 'Bill', 'VendorCredit', 'BillPayment', 'Purchase', 'Transfer', 'JournalEntry'];
 
 export interface SandboxFailure {
@@ -148,6 +154,10 @@ export class QboSandbox {
     return Response.json({ Fault: { Error: [{ Message: message, Detail: detail, code }], type: 'ValidationFault' }, time: this.now() }, { status });
   }
 
+  private required(element: string): Response {
+    return Response.json({ Fault: { Error: [{ Message: 'Required param missing, need to supply the required value for the API', Detail: `Required parameter ${element} is missing in the request`, code: '2020', element }], type: 'ValidationFault' }, time: this.now() }, { status: 400 });
+  }
+
   private takeFailure(path: string): SandboxFailure | null {
     const index = this.failures.findIndex((failure) => !failure.match || path.includes(failure.match));
     if (index < 0) return null;
@@ -194,7 +204,7 @@ export class QboSandbox {
     if (method === 'GET' && path.startsWith('companyinfo/')) return { CompanyInfo: { CompanyName: this.companyName, Id: '1' }, time: this.now() };
     if (method === 'GET' && path === 'query') return this.query(url.searchParams.get('query') ?? '');
     if (method === 'GET' && path === 'cdc') return this.cdc(url.searchParams.get('entities') ?? '', url.searchParams.get('changedSince') ?? '');
-    if (method === 'GET' && path === 'reports/TrialBalance') return this.trialBalance(url.searchParams.get('end_date') ?? '9999-12-31');
+    if (method === 'GET' && path === 'reports/TrialBalance') return this.trialBalance(url.searchParams);
     const [endpoint, id] = path.split('/');
     const entity = ENTITIES[endpoint ?? ''];
     if (!entity) return this.fault(400, '4000', 'Unsupported operation');
@@ -223,6 +233,8 @@ export class QboSandbox {
         table.set(current.Id, voided);
         return { [entity]: voided, time: now };
       }
+      const missing = body.sparse === true ? (SPARSE_REQUIRED[entity] ?? []).filter((field) => body[field] === undefined || body[field] === null) : TRANSACTIONS.includes(entity) ? missingForUpdate(entity as QboEntity, body) : [];
+      if (missing.length > 0) return this.required(missing[0]!);
       const updated = this.finish(entity, { ...(body.sparse ? current : {}), ...body, Id: current.Id, SyncToken: token, MetaData: { ...(current.MetaData as object), LastUpdatedTime: now } });
       delete (updated as Record<string, unknown>).sparse;
       table.set(current.Id, updated);
@@ -279,13 +291,22 @@ export class QboSandbox {
     return { CDCResponse: [{ QueryResponse: blocks }], time: this.now() };
   }
 
-  /** Balances at `endDate`, income and expense accounts from 1 January (the fiscal year start). */
-  private trialBalance(endDate: string): unknown {
+  /**
+   * The TrialBalance report for start_date to end_date: balance sheet accounts at end_date, income and
+   * expense accounts from the start of the fiscal year (1 January here) holding end_date. Without both
+   * dates QuickBooks uses its default period, this fiscal year to date. Rows come in a section per
+   * account type inside a section per statement, then the grand total, as Intuit documents reports.
+   */
+  private trialBalance(params: URLSearchParams): unknown {
     const accounts = this.tables.get('Account')!;
     const items = this.tables.get('Item')!;
     const ar = this.accountId('Accounts Receivable (A/R)');
     const ap = this.accountId('Accounts Payable (A/P)');
     const uf = this.accountId('Undeposited Funds');
+    const today = this.now().slice(0, 10);
+    const given = params.get('start_date') && params.get('end_date');
+    const startDate = given ? params.get('start_date')! : `${today.slice(0, 4)}-01-01`;
+    const endDate = given ? params.get('end_date')! : today;
     const yearStart = `${endDate.slice(0, 4)}-01-01`;
     const pl = new Set(['Income', 'Other Income', 'Expense', 'Other Expense', 'Cost of Goods Sold']);
     const totals = new Map<string, bigint>();
@@ -301,14 +322,28 @@ export class QboSandbox {
         }
       }
     }
-    const money = (cents: bigint) => (Number(cents) / 100).toFixed(2);
-    const rows = [...totals.entries()]
-      .filter(([, cents]) => cents !== BigInt(0))
-      .map(([id, cents]) => ({ ColData: [{ value: String(accounts.get(id)?.Name ?? id), id }, { value: cents > BigInt(0) ? money(cents) : '' }, { value: cents < BigInt(0) ? money(-cents) : '' }] }));
+    const money = (cents: bigint) => (cents === BigInt(0) ? '' : `${cents / BigInt(100)}.${String(cents % BigInt(100)).padStart(2, '0')}`);
+    const dataRow = (id: string, cents: bigint) => ({ type: 'Data', ColData: [{ value: String(accounts.get(id)?.Name ?? id), id }, { value: cents > BigInt(0) ? money(cents) : '' }, { value: cents < BigInt(0) ? money(-cents) : '' }] });
+    /** Debits (side 1) or credits (side -1) of `list`, as a positive amount. */
+    const sum = (list: [string, bigint][], side: 1 | -1) => list.reduce((acc, [, cents]) => acc + (side === 1 ? (cents > BigInt(0) ? cents : BigInt(0)) : cents < BigInt(0) ? -cents : BigInt(0)), BigInt(0));
+    const section = (title: string, list: [string, bigint][], rows: unknown[]) => ({ type: 'Section', Header: { ColData: [{ value: title }, { value: '' }, { value: '' }] }, Rows: { Row: rows }, Summary: { ColData: [{ value: `Total ${title}` }, { value: money(sum(list, 1)) }, { value: money(sum(list, -1)) }] } });
+    const live = [...totals.entries()].filter(([, cents]) => cents !== BigInt(0));
+    const statement = (title: string, keep: (type: string) => boolean) => {
+      const list = live.filter(([id]) => keep(String(accounts.get(id)?.AccountType ?? '')));
+      const types = [...new Set(list.map(([id]) => String(accounts.get(id)?.AccountType ?? 'Other')))];
+      return section(
+        title,
+        list,
+        types.map((type) => {
+          const inner = list.filter(([id]) => String(accounts.get(id)?.AccountType ?? 'Other') === type);
+          return section(type, inner, inner.map(([id, cents]) => dataRow(id, cents)));
+        }),
+      );
+    };
     return {
-      Header: { ReportName: 'TrialBalance', EndPeriod: endDate, ReportBasis: 'Accrual', Currency: 'USD' },
+      Header: { ReportName: 'TrialBalance', StartPeriod: startDate, EndPeriod: endDate, ReportBasis: 'Accrual', Currency: 'USD', Option: [{ Name: 'NoReportData', Value: String(live.length === 0) }] },
       Columns: { Column: [{ ColTitle: '', ColType: 'Account' }, { ColTitle: 'Debit', ColType: 'Money' }, { ColTitle: 'Credit', ColType: 'Money' }] },
-      Rows: { Row: [...rows, { type: 'Section', group: 'GrandTotal', Summary: { ColData: [{ value: 'TOTAL' }, { value: '' }, { value: '' }] } }] },
+      Rows: { Row: [statement('Balance sheet', (type) => !pl.has(type)), statement('Profit and loss', (type) => pl.has(type)), { type: 'Section', group: 'GrandTotal', Summary: { ColData: [{ value: 'TOTAL' }, { value: money(sum(live, 1)) }, { value: money(sum(live, -1)) }] } }] },
     };
   }
 

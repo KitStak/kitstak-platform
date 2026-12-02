@@ -25,6 +25,43 @@ export type QboEntity = 'Invoice' | 'CreditMemo' | 'Payment' | 'Deposit' | 'Bill
 
 export type QboBody = Record<string, unknown>;
 
+/**
+ * Fields QuickBooks requires on every update of each object, per Intuit's Accounting API reference
+ * ("required for update"). A full update must carry them all; some are refused even on a sparse
+ * update (a Deposit without DepositToAccountRef is fault 2020, seen on a live sandbox), so a sparse
+ * edit carries them too, copied from the record as read.
+ */
+export const QBO_UPDATE_REQUIRED: Readonly<Record<QboEntity, readonly string[]>> = {
+  Invoice: ['CustomerRef', 'Line'],
+  CreditMemo: ['CustomerRef', 'Line'],
+  Payment: ['CustomerRef', 'TotalAmt'],
+  Deposit: ['DepositToAccountRef', 'Line'],
+  Bill: ['VendorRef', 'Line'],
+  VendorCredit: ['VendorRef', 'Line'],
+  BillPayment: ['VendorRef', 'PayType', 'TotalAmt', 'Line'],
+  Purchase: ['AccountRef', 'PaymentType', 'Line'],
+  Transfer: ['FromAccountRef', 'ToAccountRef', 'Amount'],
+  JournalEntry: ['Line'],
+};
+
+/** The pay type's own block a BillPayment needs with PayType. */
+const PAY_TYPE_BLOCK: Readonly<Record<string, string>> = { Check: 'CheckPayment', CreditCard: 'CreditCardPayment' };
+
+/** The required update fields `body` lacks (BillPayment also needs the block its PayType names). */
+export function missingForUpdate(entity: QboEntity, body: QboBody): string[] {
+  const missing = QBO_UPDATE_REQUIRED[entity].filter((field) => body[field] === undefined || body[field] === null);
+  const block = entity === 'BillPayment' ? PAY_TYPE_BLOCK[String(body.PayType ?? '')] : undefined;
+  if (block && (body[block] === undefined || body[block] === null)) missing.push(block);
+  return missing;
+}
+
+/** The required update fields copied from a record as QuickBooks holds it, for a sparse edit. */
+export function updateCarry(entity: QboEntity, row: QboBody): QboBody {
+  const block = entity === 'BillPayment' ? PAY_TYPE_BLOCK[String(row.PayType ?? '')] : undefined;
+  const fields = block ? [...QBO_UPDATE_REQUIRED[entity], block] : QBO_UPDATE_REQUIRED[entity];
+  return Object.fromEntries(fields.filter((field) => row[field] !== undefined && row[field] !== null).map((field) => [field, row[field]]));
+}
+
 export interface QboLinked {
   readonly id: string;
   /** QuickBooks TxnType: Invoice, CreditMemo, Payment, Bill, VendorCredit. */

@@ -14,7 +14,8 @@
 import { SyncError, plainQboFault } from '../errors';
 import type { AccountingProvider, PushRequest } from '../provider';
 import type { Connection, DocType, RemoteAccount, RemoteChange, RemoteParty, RemoteRef, RemoteTerm, RemoteTrialBalance, SyncDoc, Tokens } from '../types';
-import { amountToCents, ownedHash, qboWrites, remoteSummary, type QboBody, type QboEntity } from './qbo-map';
+import { missingForUpdate, ownedHash, qboWrites, remoteSummary, type QboBody, type QboEntity } from './qbo-map';
+import { fiscalYearStart, readTrialBalance, type ReportBalance } from './qbo-report';
 
 export const QBO_MAX_PER_MINUTE = 500;
 export const QBO_MAX_AT_ONCE = 10;
@@ -314,6 +315,11 @@ export class QboProvider implements AccountingProvider {
   }
 
   private async write(conn: Connection, entity: QboEntity, body: QboBody, existing: { readonly id: string; readonly syncToken: string | null } | null, requestId: string, docDate: string | null): Promise<{ id: string; syncToken: string | null; body: QboBody }> {
+    if (existing) {
+      // A full update without a field QuickBooks requires is refused (fault 2020); say so before sending.
+      const missing = missingForUpdate(entity, body);
+      if (missing.length > 0) throw new SyncError('setup', `Ledger could not update this ${entity} in QuickBooks: ${missing.join(', ')} is missing.`);
+    }
     const payload = existing ? { ...body, Id: existing.id, SyncToken: existing.syncToken ?? '0', sparse: false } : body;
     const json = await this.call(conn, 'POST', ENDPOINT[entity], { query: { requestid: requestId }, body: payload, docDate });
     const saved = (json[entity] as QboBody | undefined) ?? {};
@@ -396,27 +402,22 @@ export class QboProvider implements AccountingProvider {
     return out;
   }
 
-  /** Balances per account from one TrialBalance report, debits positive. */
-  private async balances(conn: Connection, endDate: string): Promise<Map<string, { name: string; cents: bigint }>> {
-    const json = await this.call(conn, 'GET', 'reports/TrialBalance', { query: { end_date: endDate, accounting_method: 'Accrual' } });
-    const out = new Map<string, { name: string; cents: bigint }>();
-    const walk = (rows: unknown) => {
-      for (const row of ((rows as { Row?: unknown[] } | undefined)?.Row ?? []) as Record<string, unknown>[]) {
-        if (row.Rows) walk(row.Rows);
-        const cols = row.ColData as { value?: string; id?: string }[] | undefined;
-        if (!cols || row.type === 'Section' || !cols[0]?.id) continue;
-        const cents = amountToCents(cols[1]?.value || 0) - amountToCents(cols[2]?.value || 0);
-        out.set(String(cols[0].id), { name: String(cols[0].value ?? ''), cents });
-      }
-    };
-    walk(json.Rows);
-    return out;
+  /**
+   * Balances per account as of `endDate` from one TrialBalance report, debits positive. QuickBooks
+   * reads the report period from start_date and end_date together; with only one of them it falls
+   * back to its default period (this fiscal year to date), which is why both are always sent. The
+   * period starts on the first day of the fiscal year holding `endDate`, so balance sheet accounts
+   * read their balance at `endDate` and income and expense accounts the fiscal year to date.
+   */
+  private async balances(conn: Connection, endDate: string, fiscalYearStartMonth: number): Promise<Map<string, ReportBalance>> {
+    const json = await this.call(conn, 'GET', 'reports/TrialBalance', { query: { start_date: fiscalYearStart(endDate, fiscalYearStartMonth), end_date: endDate, accounting_method: 'Accrual' } });
+    return readTrialBalance(json);
   }
 
   /**
    * Movement per account in [from, to]: the balance at `to` less the balance the day before `from`.
-   * QuickBooks shows income and expense accounts from the start of the fiscal year, so when `from` is
-   * the first day of the fiscal year their movement is the balance at `to`.
+   * Income and expense accounts start again each fiscal year, so when `from` is the first day of the
+   * fiscal year their movement is the balance at `to`.
    */
   async trialBalance(conn: Connection, from: string, to: string, options: { readonly fiscalYearStartMonth: number }): Promise<RemoteTrialBalance> {
     const accounts = await this.listAccounts(conn);
@@ -424,8 +425,8 @@ export class QboProvider implements AccountingProvider {
     const dayBefore = new Date(`${from}T00:00:00Z`);
     dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
     const before = dayBefore.toISOString().slice(0, 10);
-    const [end, start] = [await this.balances(conn, to), await this.balances(conn, before)];
-    const yearStarts = Number(from.slice(5, 7)) === options.fiscalYearStartMonth && from.endsWith('-01');
+    const [end, start] = [await this.balances(conn, to, options.fiscalYearStartMonth), await this.balances(conn, before, options.fiscalYearStartMonth)];
+    const yearStarts = fiscalYearStart(from, options.fiscalYearStartMonth) === from;
     const pl = new Set(['Income', 'Other Income', 'Expense', 'Other Expense', 'Cost of Goods Sold']);
     const ids = new Set([...end.keys(), ...start.keys()]);
     const out: { id: string; name: string; netCents: bigint }[] = [];

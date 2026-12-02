@@ -64,6 +64,7 @@ import { setProviderOverride } from '@/server/sync/registry';
 import type { TaxMode, Tokens } from '@/server/sync/types';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { QboProvider, QBO_MINOR_VERSION, QBO_URLS } from './qbo';
+import { updateCarry, type QboEntity } from './qbo-map';
 
 const env = process.env;
 const secrets = Boolean(env.QBO_CLIENT_ID && env.QBO_CLIENT_SECRET && env.QBO_SANDBOX_REALM_ID && env.QBO_SANDBOX_REFRESH_TOKEN);
@@ -322,7 +323,8 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
     for (const [localType, localId, entity] of rest) {
       const id = (await objectOf(localType, localId))!.remote_id!;
       const current = (await remote(entity, id))!;
-      await api('POST', entity.toLowerCase(), { Id: id, SyncToken: current.SyncToken, sparse: true, TxnDate: on(27) });
+      // A sparse edit still carries what QuickBooks requires on every update (a Deposit refuses one without DepositToAccountRef).
+      await api('POST', entity.toLowerCase(), { ...updateCarry(entity as QboEntity, current), Id: id, SyncToken: current.SyncToken, sparse: true, TxnDate: on(27) });
     }
     const openConflicts = async () => org.query<{ id: string; local_id: string }>(`select id, local_id from ledger.remote_changes where org_id = $1 and status = 'open' and kind = 'changed_in_remote'`, [org.orgId]);
     await feedUntil(async () => (await openConflicts()).length >= rest.length);
