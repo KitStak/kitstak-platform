@@ -1,4 +1,6 @@
 /** The preview gate (docs/ledger/SPEC.md 3.1): full or locked, never view only. */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assertLedgerOpen, LOCKED_SENTENCE, orgLedgerAccess } from './entitlements';
 import { isDomainError } from './errors';
@@ -25,6 +27,11 @@ describe('orgLedgerAccess', () => {
 
   it('lets every org in when ENTITLEMENTS_DEV_ALLOW_ALL is true, even in production', () => {
     expect(orgLedgerAccess({ id: NORTHWIND }, env({ NODE_ENV: 'production', ENTITLEMENTS_DEV_ALLOW_ALL: 'true' }))).toBe('full');
+  });
+
+  it('the agent endpoint (API tokens) asks the gate about the org of the token', () => {
+    const source = readFileSync(path.resolve(__dirname, 'agent/endpoint.ts'), 'utf8');
+    expect(source).toContain('assertLedgerOpen({ id: orgId })');
   });
 
   it('answers a locked org with 402 NOT_ENTITLED and the preview sentence', () => {

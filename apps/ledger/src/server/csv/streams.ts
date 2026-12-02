@@ -223,7 +223,7 @@ function readAccountType(text: string): Read<readonly [AccountType, AccountSubty
   return { ok: false, message: `${text} is not an account type. Use asset, liability, equity, revenue or expense.` };
 }
 
-const KIND_ALIASES: Readonly<Record<string, VendorKindValue>> = {
+export const KIND_ALIASES: Readonly<Record<string, VendorKindValue>> = {
   'temp agency': 'temp_agency',
   staffing: 'temp_agency',
   'staffing agency': 'temp_agency',

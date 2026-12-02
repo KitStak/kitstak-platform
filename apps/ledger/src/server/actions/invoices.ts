@@ -6,7 +6,7 @@
  */
 import { after } from 'next/server';
 import { z } from 'zod';
-import { createInvoiceDraft, creditInvoiceLine, deleteInvoiceDraft, updateInvoiceDraft } from '@/server/domain/invoices';
+import { creditInvoiceLine, deleteInvoiceDraft, updateInvoiceDraft } from '@/server/domain/invoices';
 import { applyCreditNote, editSentInvoice, newViewLink, resendInvoice, sendInvoice, voidInvoice } from '@/server/domain/invoice-posting';
 import { appOrigin, deliverInvoiceEmail } from '@/server/domain/invoice-email';
 import { publicInvoicePath } from '@/server/domain/public-links';
@@ -14,33 +14,8 @@ import { runRecurringNow, saveRecurring, setRecurringActive, type RecurringRunRe
 import { postManualEntry, reverseManualEntry } from '@/server/domain/journal';
 import type { DomainContext } from '@/server/domain/_shared';
 import { parseMoney } from '@/lib/money';
+import { createInvoiceDraftOperation, invoiceSchema, iso, lineSchema, optionalId, optionalText } from '@/server/operations/invoices';
 import { runAction, type ActionResult } from './_action';
-
-const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date.');
-const optionalText = (max: number) => z.string().trim().max(max).nullable().optional().transform((value) => (value ? value : null));
-const optionalId = z.uuid().nullable().optional().transform((value) => value ?? null);
-const decimal = z.string().trim().regex(/^[+-]?(\d+(\.\d*)?|\.\d+)$/, 'Type a number.');
-
-const lineSchema = z.object({
-  itemId: optionalId,
-  description: z.string().trim().max(1000),
-  quantity: decimal,
-  unitPrice: decimal,
-  accountId: optionalId,
-  taxRateId: optionalId,
-  serviceDate: iso.nullable().optional().transform((value) => value ?? null),
-});
-
-const invoiceSchema = z.object({
-  customerId: z.uuid('Pick a customer.'),
-  issueDate: iso,
-  termsId: optionalId,
-  dueDate: iso.nullable().optional().transform((value) => value ?? null),
-  poNumber: optionalText(100),
-  memo: optionalText(2000),
-  internalNote: optionalText(2000),
-  lines: z.array(lineSchema).max(500),
-});
 
 /** Sends the queued email after the response. A failure stays on the email row. */
 function deliverLater(ctx: DomainContext, emailId: string | null, token: string | null): void {
@@ -54,13 +29,8 @@ function deliverLater(ctx: DomainContext, emailId: string | null, token: string 
   });
 }
 
-const kindSchema = z.enum(['invoice', 'credit_note']);
-
-export async function createInvoiceAction(input: z.input<typeof invoiceSchema> & { kind?: 'invoice' | 'credit_note' }): Promise<ActionResult<{ id: string }>> {
-  return runAction(invoiceSchema.extend({ kind: kindSchema.default('invoice') }), input, async (data, ctx) => {
-    const { kind, ...rest } = data;
-    return { id: await createInvoiceDraft(ctx, kind, rest) };
-  });
+export async function createInvoiceAction(input: z.input<typeof createInvoiceDraftOperation.schema>): Promise<ActionResult<{ id: string }>> {
+  return runAction(createInvoiceDraftOperation.schema, input, createInvoiceDraftOperation.run);
 }
 
 const updateSchema = invoiceSchema.extend({ id: z.uuid(), version: z.number().int().min(0) });
