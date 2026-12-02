@@ -13,7 +13,12 @@ steps to add its project. KitStak Crew and KitStak Ledger launched on 2026-12-02
 | Install Command | default (`pnpm install`) | default | default | default | default |
 | Build Command | default | default (`vercel-build` runs migrations — needs `DATABASE_URL`) | default | default | default (migrations are run by hand, see below) |
 | Node | 22.x | 22.x | 22.x | 22.x | 22.x |
+| Function region | `sfo1` | `sfo1` | `sfo1` | `sfo1` | `sfo1` |
 | Domain (prod) | `kitstak.app` | `crm.kitstak.app` | `wms.kitstak.app` | `projects.kitstak.app` | `pulse.kitstak.app` |
+
+Function region: every app that reads the database (Crew and Ledger too) pins `"regions": ["sfo1"]` in its
+`vercel.json`, next to the Supabase project in `us-west-1`. The code runs statements one at a time, so from
+`iad1` (the Vercel default) each statement cost about 70 ms. If the database moves, move the region with it.
 
 Enable "Include files outside the Root Directory" (on by default for pnpm
 workspaces — the apps import `packages/*`).
