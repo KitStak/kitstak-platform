@@ -72,6 +72,8 @@ const ACTIONS: readonly ActionRow[] = [
   { id: 'pay-bills', label: 'Pay bills', href: routes.payBills(), needs: ['bill:pay'], icon: <Wallet aria-hidden className="size-4" />, keywords: ['pay run', 'bills to pay', 'checks'] },
   { id: 'approve-bills', label: 'Bills waiting for approval', href: '/bills?tab=waiting', needs: ['bill:approve'], icon: <ReceiptText aria-hidden className="size-4" />, keywords: ['approve', 'approval queue'] },
   { id: 'new-expense', label: 'New expense', href: routes.newExpense(), needs: ['expense:submit'], icon: <Receipt aria-hidden className="size-4" />, keywords: ['receipt', 'card', 'pay me back'] },
+  { id: 'approve-expenses', label: 'Expenses waiting for approval', href: routes.expenses('waiting'), needs: ['expense:approve'], icon: <Receipt aria-hidden className="size-4" />, keywords: ['approve', 'receipts', 'approval queue'] },
+  { id: 'pay-people-back', label: 'Pay people back', href: routes.payExpenses(), needs: ['bill:pay'], icon: <Wallet aria-hidden className="size-4" />, keywords: ['reimbursement', 'owed to people', 'pay me back'] },
   { id: 'import-statement', label: 'Import a statement', href: routes.bank(), needs: ['bank:reconcile'], icon: <Landmark aria-hidden className="size-4" />, keywords: ['bank statement', 'ofx', 'csv'] },
   { id: 'close-month', label: 'Close a month', href: routes.close(), needs: ['period:close'], icon: <CalendarCheck2 aria-hidden className="size-4" />, keywords: ['month end', 'lock'] },
   { id: 'import-file', label: 'Import a file', href: routes.newImport(), needs: ['import:run'], icon: <Upload aria-hidden className="size-4" />, keywords: ['csv', 'spreadsheet', 'quickbooks'] },

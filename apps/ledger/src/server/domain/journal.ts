@@ -33,7 +33,10 @@ export interface JournalListRow {
   readonly postedAt: string;
 }
 
-const SOURCE_LABEL = sql`case when e.source_type in ('invoice', 'credit_note') then (select i.number from ledger.invoices i where i.org_id = e.org_id and i.id = e.source_id) end`;
+const SOURCE_LABEL = sql`case when e.source_type in ('invoice', 'credit_note') then (select i.number from ledger.invoices i where i.org_id = e.org_id and i.id = e.source_id)
+  when e.source_type in ('bill', 'vendor_credit') then (select b.number from ledger.bills b where b.org_id = e.org_id and b.id = e.source_id)
+  when e.source_type in ('expense', 'reimbursement') then (select x.number from ledger.expenses x where x.org_id = e.org_id and x.id = e.source_id)
+  when e.source_type = 'reimbursement_payment' then (select r.number from ledger.reimbursement_payments r where r.org_id = e.org_id and r.id = e.source_id) end`;
 
 export const listJournal = scoped(async function listJournal(ctx: DomainContext, filter: { readonly from?: string | null; readonly to?: string | null; readonly source?: string | null; readonly limit?: number } = {}): Promise<readonly JournalListRow[]> {
   await requireRight(ctx, 'money:read');

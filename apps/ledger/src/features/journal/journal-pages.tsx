@@ -42,6 +42,9 @@ export const SOURCE_WORDS: Readonly<Record<JournalSourceType, string>> = {
 function sourceHref(type: JournalSourceType, id: string | null, label: string | null): string | null {
   if (!id) return null;
   if (type === 'invoice' || type === 'credit_note') return routes.invoice(label ?? id);
+  if (type === 'bill' || type === 'vendor_credit') return `/bills/${encodeURIComponent(label ?? id)}`;
+  if (type === 'expense' || type === 'reimbursement') return routes.expense(label ?? id);
+  if (type === 'reimbursement_payment') return routes.payExpenses();
   return null;
 }
 

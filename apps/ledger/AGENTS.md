@@ -23,7 +23,7 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   Journal, the chart of accounts and reports.
 - **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices).
 
-Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections) and Phase 4 (bills and payments) done. Phase 1: customers on `core.customers` with
+Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments) and Phase 5 (expenses) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added
 unasked; archiving a temp agency needs the Crew yes), items, tax rates, terms, the chart of accounts and source mappings with their
 Settings pages, and CSV in and out for the five setup streams (`src/server/csv`, `src/server/domain/setup-csv.ts`, `setup-import.ts`).
@@ -49,6 +49,14 @@ receipt match (`lib/calc/bill-checks.ts`, `domain/wms-purchase-orders.ts`, the o
 pure (`agencyCheck`, the 412 vs 396 example) and reads "Connect Crew" until Crew shares approved hours (Phase 9). Screens: Bills list, new
 and edit, bill page, Pay bills, vendor page money, AP aging report and CSV, Settings Approvals, the bookkeeper "Approves bills" switch,
 Home bill facts and Needs you items, the Bills badge (waiting for you), notifications. Seed step 5 (`seed/bills.ts`).
+Phase 5: expenses (card or own money, numbered EXP- on entry) in `domain/expenses.ts` (only the person it belongs to changes it, lines must
+add up to the receipt, the receipt rule at `settings.receipt_required_above_cents`), approve, send back and void in `expense-approval.ts`
+(card: Dr lines, Cr the card; own money: Cr Owed to people), paying people back several at once in one payment (RP-) and void payment in
+`reimbursements.ts`; who sees what in one place, `expense-core.ts` (`ap:read` all, an approver their own and their queue, a submitter only
+their own; receipts follow the expense in `attachments.ts`); rules pure in `lib/calc/expenses.ts`; Pulse job tags read fail soft in
+`domain/pulse-jobs.ts`. Screens: Expenses list (Mine, Waiting for approval, To pay back, All by right), New expense camera first, expense
+page, Pay people back (`/expenses/pay`), the receipt limit in Settings Approvals, Home Needs you items, the Expenses badge, notifications,
+`GET /api/v1/expenses` and `/api/v1/expenses/[ref]`. Seed step 6 (`seed/expenses.ts`, Owed to people $51.75 after RP-1001).
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
 Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then

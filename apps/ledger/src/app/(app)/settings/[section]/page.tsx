@@ -19,7 +19,7 @@ import { ledgerPage, type LedgerPage } from '@/server/page';
 export const metadata: Metadata = { title: 'Settings' };
 
 const LISTS = new Set(['accounts', 'terms', 'items', 'tax']);
-const DOC_WORDS: Readonly<Record<string, string>> = { invoice: 'Invoices', credit_note: 'Credit notes', journal: 'Entries', bill: 'Bills', payment: 'Payments', expense: 'Expenses', vendor_credit: 'Vendor credits', bill_payment: 'Bill payments' };
+const DOC_WORDS: Readonly<Record<string, string>> = { invoice: 'Invoices', credit_note: 'Credit notes', journal: 'Entries', bill: 'Bills', payment: 'Payments', expense: 'Expenses', vendor_credit: 'Vendor credits', bill_payment: 'Bill payments', reimbursement_payment: 'Payments to people' };
 
 const EMPTY: Readonly<Record<string, string>> = {
   general: 'Your company name, address and logo go on every invoice. Payment instructions are printed at the foot.',

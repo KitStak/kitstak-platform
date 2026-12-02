@@ -10,6 +10,7 @@ import { useShell, type ShellBadges } from './shell-context';
 const BADGE_WORDS: Readonly<Record<BadgeKey, (count: number) => string>> = {
   overdue: (count) => (count === 1 ? '1 invoice overdue' : `${count} invoices overdue`),
   billsWaiting: (count) => (count === 1 ? '1 bill waiting for you' : `${count} bills waiting for you`),
+  expensesWaiting: (count) => (count === 1 ? '1 expense waiting for you' : `${count} expenses waiting for you`),
   unmatched: (count) => (count === 1 ? '1 bank line to match' : `${count} bank lines to match`),
 };
 

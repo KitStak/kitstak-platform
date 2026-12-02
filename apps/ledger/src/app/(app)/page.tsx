@@ -12,6 +12,7 @@ import { canClaimLedger } from '@/server/domain/access';
 import { agingReport } from '@/server/domain/aging-reads';
 import { moneyHeadline, needsYou } from '@/server/domain/home';
 import { billsHome } from '@/server/domain/payables-reads';
+import { expensesHome } from '@/server/domain/expense-reads';
 import { ledgerPage } from '@/server/page';
 import { formatCents } from '@/lib/money';
 import { landingPath } from '@/lib/permissions';
@@ -26,10 +27,19 @@ export default async function HomePage() {
   if (page.locked) return null;
   // Approvers land on Bills and submitters on Expenses (SPEC 6): no money home for them.
   if (page.blocked) redirect(landingPath(page.access.role));
-  const [headline, claimable, aging, needs, bills] = await Promise.all([moneyHeadline(page.ctx), canClaimLedger(page.ctx), agingReport(page.ctx), needsYou(page.ctx), page.can('ap:read') ? billsHome(page.ctx) : Promise.resolve(null)]);
+  const [headline, claimable, aging, needs, bills, expenses] = await Promise.all([
+    moneyHeadline(page.ctx),
+    canClaimLedger(page.ctx),
+    agingReport(page.ctx),
+    needsYou(page.ctx),
+    page.can('ap:read') ? billsHome(page.ctx) : Promise.resolve(null),
+    expensesHome(page.ctx),
+  ]);
   const items = [
     bills && bills.waitingForMe > 0 && { href: '/bills?tab=waiting', text: `${plural(bills.waitingForMe, 'bill is', 'bills are')} waiting for your approval`, tone: 'warning' },
     bills && bills.sentBackToMe > 0 && { href: '/bills?tab=drafts', text: `${plural(bills.sentBackToMe, 'bill was', 'bills were')} sent back to you to fix`, tone: 'danger' },
+    expenses && expenses.waitingForMe > 0 && { href: routes.expenses('waiting'), text: `${plural(expenses.waitingForMe, 'expense is', 'expenses are')} waiting for your approval`, tone: 'warning' },
+    expenses && expenses.sentBackToMe > 0 && { href: routes.expenses('mine'), text: `${plural(expenses.sentBackToMe, 'of your expenses was', 'of your expenses were')} sent back to you to fix`, tone: 'danger' },
     bills && bills.pastDueCount > 0 && { href: routes.payBills(), text: `${formatCents(bills.pastDueCents)} in bills is past due`, tone: 'danger' },
     bills && bills.receiptFlags > 0 && { href: '/bills?tab=waiting', text: `${plural(bills.receiptFlags, 'bill waiting for approval asks', 'bills waiting for approval ask')} for more than the warehouse received`, tone: 'warning' },
     needs.promisesMissed > 0 && { href: collectionsSection(ATTENTION_ANCHORS.promises), text: `${plural(needs.promisesMissed, 'promise to pay was', 'promises to pay were')} missed`, tone: 'danger' },
@@ -40,6 +50,7 @@ export default async function HomePage() {
     needs.promisesDue > 0 && { href: routes.collections(), text: `${plural(needs.promisesDue, 'promise to pay comes', 'promises to pay come')} due in the next 2 days`, tone: 'info' },
     needs.paymentsToDeposit > 0 && { href: '/payments?tab=deposits', text: `${plural(needs.paymentsToDeposit, 'payment is', 'payments are')} waiting to be deposited`, tone: 'info' },
     bills && bills.dueSoonCount > 0 && page.can('bill:pay') && { href: routes.payBills(), text: `${plural(bills.dueSoonCount, 'bill comes', 'bills come')} due in the next 7 days, ${formatCents(bills.dueSoonCents)}`, tone: 'info' },
+    expenses && expenses.toPayBackCount !== null && expenses.toPayBackCount > 0 && page.can('bill:pay') && { href: routes.payExpenses(), text: `${formatCents(expenses.toPayBackCents ?? '0')} is owed to people for ${plural(expenses.toPayBackCount, 'expense', 'expenses')}. Pay them back`, tone: 'info' },
     needs.creditsToApply > 0 && { href: '/payments?tab=unapplied', text: `${plural(needs.creditsToApply, 'customer credit is', 'customer credits are')} waiting to be applied`, tone: 'info' },
   ].filter((item): item is { href: string; text: string; tone: string } => Boolean(item));
   return (

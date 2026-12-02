@@ -17,6 +17,7 @@ import { SEED_CUSTOMER_PROFILES, SEED_ITEMS, SEED_MAPPINGS, SEED_ROLES, SEED_TAX
 import { seedInvoices } from './invoices';
 import { seedCollections } from './collections';
 import { seedBills } from './bills';
+import { seedExpenses } from './expenses';
 import { saveCustomer } from '@/server/domain/customers';
 import { insertVendor, saveVendor } from '@/server/domain/vendors';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -142,7 +143,7 @@ async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: strin
 }
 
 async function counts(orgId: string): Promise<Record<string, number>> {
-  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications', 'payments', 'deposits', 'write_offs', 'disputes', 'promises', 'reminder_sends', 'bills', 'bill_lines', 'bill_payments', 'bill_payment_applications', 'attachments'];
+  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications', 'payments', 'deposits', 'write_offs', 'disputes', 'promises', 'reminder_sends', 'bills', 'bill_lines', 'bill_payments', 'bill_payment_applications', 'expenses', 'expense_lines', 'reimbursement_payments', 'attachments'];
   const out: Record<string, number> = {};
   await withOrg(orgId, async () => {
     for (const table of tables) {
@@ -156,7 +157,7 @@ async function counts(orgId: string): Promise<Record<string, number>> {
 }
 
 /** Step 4 acts as the workspace's seeded Ledger owner (or another seeded role), so each entry has a person behind it. */
-async function roleContext(org: { id: string; slug: string }, role: 'owner' | 'bookkeeper' | 'approver'): Promise<DomainContext | null> {
+async function roleContext(org: { id: string; slug: string }, role: 'owner' | 'bookkeeper' | 'approver' | 'submitter'): Promise<DomainContext | null> {
   const email = (SEED_ROLES[org.slug] ?? []).find((person) => person.role === role)?.email;
   if (!email) return null;
   const found = await asSystem('seed: find the org by slug and its people by email', () =>
@@ -189,9 +190,17 @@ async function main(): Promise<void> {
 `);
       const wrong = Object.entries(billed.checks).filter(([, ok]) => !ok);
       if (wrong.length > 0) throw new Error(`Seed checks failed: ${wrong.map(([name]) => name).join(', ')}`);
+      const submitter = await roleContext(org, 'submitter');
+      if (submitter) {
+        const spent = await seedExpenses(owner, bookkeeper, approver, submitter);
+        process.stdout.write(`db:seed - ${slug} expenses: ${JSON.stringify(spent)}
+`);
+        const bad = Object.entries(spent.checks).filter(([, ok]) => !ok);
+        if (bad.length > 0) throw new Error(`Seed checks failed: ${bad.map(([name]) => name).join(', ')}`);
+      }
     }
   }
-  process.stdout.write(`db:seed - ${slug} steps 1, 2, 4 and 5 (setup, customers and vendors, invoices, collections, bills) done: ${JSON.stringify(await counts(org.id))}\n`);
+  process.stdout.write(`db:seed - ${slug} steps 1, 2, 4, 5 and 6 (setup, customers and vendors, invoices, collections, bills, expenses) done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 
 main()

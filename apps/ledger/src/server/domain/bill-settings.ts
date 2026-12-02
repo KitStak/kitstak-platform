@@ -24,6 +24,8 @@ export interface ApprovalSettings {
   readonly writeOffLimitCents: string;
   readonly priceToleranceBp: number;
   readonly agencyHoursTolerance: string;
+  /** An expense of this much or more needs a receipt to be submitted (SPEC 4.8). */
+  readonly receiptLimitCents: string;
   readonly approverCount: number;
   readonly approvers: readonly { readonly userId: string; readonly name: string }[];
   readonly ruleWords: string;
@@ -35,7 +37,7 @@ export const approvalSettings = scoped(async function approvalSettings(ctx: Doma
   if (!access.rights.includes('ap:read') && !access.rights.includes('settings:manage')) throw forbidden("Your Ledger role doesn't include this.");
   const [settings, limit, count, approvers, vendors] = await Promise.all([
     billSettings(db, ctx),
-    db.execute<{ limit: string }>(sql`select write_off_limit_cents::text as limit from ledger.settings where org_id = ${ctx.orgId}::uuid`),
+    db.execute<{ limit: string; receipt: string }>(sql`select write_off_limit_cents::text as limit, receipt_required_above_cents::text as receipt from ledger.settings where org_id = ${ctx.orgId}::uuid`),
     approverCount(ctx),
     approverOptions(ctx),
     db.execute<{ id: string; name: string }>(
@@ -48,6 +50,7 @@ export const approvalSettings = scoped(async function approvalSettings(ctx: Doma
     writeOffLimitCents: limit.rows[0]?.limit ?? '50000',
     priceToleranceBp: settings.priceToleranceBp,
     agencyHoursTolerance: settings.agencyHoursTolerance,
+    receiptLimitCents: limit.rows[0]?.receipt ?? '2500',
     approverCount: count,
     approvers,
     ruleWords: approvalRuleWords({ separateApproval: settings.separateApproval, approverCount: count }),
@@ -61,6 +64,8 @@ export interface ApprovalSettingsInput {
   readonly writeOffLimitCents: Cents;
   readonly priceToleranceBp: number;
   readonly agencyHoursTolerance: string;
+  /** Left out: unchanged. */
+  readonly receiptLimitCents?: Cents;
 }
 
 export const saveApprovalSettings = scoped(async function saveApprovalSettings(ctx: DomainContext, input: ApprovalSettingsInput): Promise<void> {
@@ -69,12 +74,14 @@ export const saveApprovalSettings = scoped(async function saveApprovalSettings(c
   if (input.writeOffLimitCents < ZERO || !inCentsBounds(input.writeOffLimitCents)) throw invalid('Type a write off limit of zero or more.', { writeOffLimit: 'Zero or more.' });
   if (!Number.isInteger(input.priceToleranceBp) || input.priceToleranceBp < 0 || input.priceToleranceBp > 5000) throw invalid('Pick a price tolerance from 0% to 50%.', { priceTolerance: '0 to 50.' });
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(input.agencyHoursTolerance)) throw invalid('Type the hours tolerance, like 0.50.', { agencyHoursTolerance: 'Like 0.50.' });
+  if (input.receiptLimitCents !== undefined && (input.receiptLimitCents < ZERO || !inCentsBounds(input.receiptLimitCents))) throw invalid('Type the receipt amount, like 25.00. Zero means every expense needs a receipt.', { receiptLimit: 'Zero or more.' });
   await db.transaction(async (tx) => {
     const before = await billSettings(tx, ctx);
     await tx.execute(
       sql`update ledger.settings set separate_approval = ${input.separateApproval}, auto_approve_below_cents = ${input.autoApproveBelowCents === null ? null : input.autoApproveBelowCents.toString()}::bigint,
                  write_off_limit_cents = ${input.writeOffLimitCents.toString()}::bigint, price_tolerance_bp = ${input.priceToleranceBp},
-                 agency_hours_tolerance = ${input.agencyHoursTolerance}::numeric, version = version + 1, updated_at = now()
+                 agency_hours_tolerance = ${input.agencyHoursTolerance}::numeric,
+                 receipt_required_above_cents = coalesce(${input.receiptLimitCents === undefined ? null : input.receiptLimitCents.toString()}::bigint, receipt_required_above_cents), version = version + 1, updated_at = now()
            where org_id = ${ctx.orgId}::uuid`,
     );
     await logActivity(tx, ctx, {

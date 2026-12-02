@@ -2,7 +2,8 @@
 /**
  * Settings, Approvals (SPEC 3.3, 4.7, 6): keep entering, approving and paying apart, approve small
  * bills from trusted vendors on entry, the write off limit, and how far a bill may go above the
- * purchase order or the hours Crew recorded before Ledger warns.
+ * purchase order or the hours Crew recorded before Ledger warns, and from what amount an expense
+ * needs a receipt.
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -20,6 +21,7 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
   const [limit, setLimit] = useState(centsToInput(settings.writeOffLimitCents));
   const [percent, setPercent] = useState((settings.priceToleranceBp / 100).toString());
   const [hours, setHours] = useState(settings.agencyHoursTolerance);
+  const [receipt, setReceipt] = useState(centsToInput(settings.receiptLimitCents));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   return (
@@ -29,7 +31,7 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
-          const result = await saveApprovalSettingsAction({ separateApproval: separate, autoApproveBelow: auto, writeOffLimit: limit, pricePercent: percent, agencyHoursTolerance: hours });
+          const result = await saveApprovalSettingsAction({ separateApproval: separate, autoApproveBelow: auto, writeOffLimit: limit, pricePercent: percent, agencyHoursTolerance: hours, receiptLimit: receipt });
           if (!result.ok) {
             setErrors(result.error.fields ?? {});
             toast.error(result.error.message);
@@ -73,6 +75,9 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
         </Field>
         <Field label="Warn when agency hours differ by more than" error={errors.agencyHoursTolerance} hint="Hours between a temp agency bill and the hours Crew approved.">
           {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={hours} onChange={(event) => setHours(event.target.value)} disabled={!canManage} className="text-right tabular-nums" />}
+        </Field>
+        <Field label="Expenses of this much or more need a receipt" error={errors.receiptLimit} hint="Smaller expenses, like parking, can be sent without a photo. 0 means every expense needs one.">
+          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={receipt} onChange={(event) => setReceipt(event.target.value)} disabled={!canManage} className="text-right tabular-nums" data-testid="receipt-limit" />}
         </Field>
       </section>
       {canManage ? (

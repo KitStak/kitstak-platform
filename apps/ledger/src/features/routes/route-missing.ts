@@ -14,7 +14,7 @@ const RECORD_ROUTES: readonly { readonly pattern: RegExp; readonly kind: RecordK
   { pattern: /^\/payments\/(?!new$)([^/]+)$/, kind: 'payment' },
   { pattern: /^\/bills\/(?!new$|pay$)([^/]+)$/, kind: 'bill' },
   { pattern: /^\/vendors\/([^/]+)$/, kind: 'vendor' },
-  { pattern: /^\/expenses\/(?!new$)([^/]+)$/, kind: 'expense' },
+  { pattern: /^\/expenses\/(?!new$|pay$)([^/]+)$/, kind: 'expense' },
   { pattern: /^\/bank\/([^/]+)(?:\/reconcile)?$/, kind: 'bank_account' },
   { pattern: /^\/journal\/(?!new$)([^/]+)$/, kind: 'journal' },
   { pattern: /^\/import\/(?!new$)([^/]+)$/, kind: 'import' },

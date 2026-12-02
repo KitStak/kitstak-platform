@@ -8,6 +8,7 @@ import type { LedgerContext } from '@/server/session';
 import { overdueCount } from '@/server/domain/aging-reads';
 import { listNotifications } from '@/server/domain/notifications';
 import { billsWaitingCount } from '@/server/domain/payables-reads';
+import { expensesWaitingCount } from '@/server/domain/expense-reads';
 
 /**
  * Everything the signed in shell needs: the preview gate (SPEC 3.1), the person's Ledger role
@@ -26,8 +27,11 @@ export async function loadShell(context: LedgerContext) {
   const [access, claimable] = await Promise.all([ledgerAccessFor(ctx), canClaimLedger(ctx)]);
   const seesMoney = access.rights.includes('money:read');
   const canApprove = access.rights.includes('bill:approve');
-  const [overdue, notifications, billsWaiting] =
-    access.role === 'none' ? [null, { rows: [], unread: 0 }, null] : await Promise.all([overdueCount(ctx, seesMoney), listNotifications(ctx, seesMoney), billsWaitingCount(ctx, canApprove)]);
+  const canApproveExpenses = access.rights.includes('expense:approve');
+  const [overdue, notifications, billsWaiting, expensesWaiting] =
+    access.role === 'none'
+      ? [null, { rows: [], unread: 0 }, null, null]
+      : await Promise.all([overdueCount(ctx, seesMoney), listNotifications(ctx, seesMoney), billsWaitingCount(ctx, canApprove), expensesWaitingCount(ctx, canApproveExpenses)]);
   const shellContext: ShellContextValue = {
     user: context.user,
     org: context.org,
@@ -37,7 +41,7 @@ export async function loadShell(context: LedgerContext) {
     rights: access.rights,
     appUrls: urls,
     modules,
-    badges: { ...(overdue === null ? {} : { overdue }), ...(billsWaiting === null ? {} : { billsWaiting }) },
+    badges: { ...(overdue === null ? {} : { overdue }), ...(billsWaiting === null ? {} : { billsWaiting }), ...(expensesWaiting === null ? {} : { expensesWaiting }) },
     notifications,
   };
   return { ctx, gate, urls, access, claimable, shellContext, modules };

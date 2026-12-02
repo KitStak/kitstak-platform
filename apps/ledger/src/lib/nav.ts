@@ -24,7 +24,7 @@ export type NavId =
   | 'settings';
 
 export type NavGroup = 'main' | 'more';
-export type BadgeKey = 'overdue' | 'billsWaiting' | 'unmatched';
+export type BadgeKey = 'overdue' | 'billsWaiting' | 'expensesWaiting' | 'unmatched';
 
 export interface NavEntry {
   readonly id: NavId;
@@ -50,7 +50,7 @@ export const NAV: readonly NavEntry[] = [
   { id: 'invoices', group: 'main', label: 'Invoices', description: 'Invoices and credit notes you send to customers.', href: routes.invoices(), prefixes: ['/invoices'], keywords: ['invoice', 'credit note', 'recurring', 'send'], chord: 'I', needs: MONEY },
   { id: 'collections', group: 'main', label: 'Collections', description: 'Money owed to you by age, with who to follow up with.', href: routes.collections(), prefixes: ['/collections'], keywords: ['aging', 'past due', 'overdue', 'reminders', 'promise to pay'], chord: 'C', needs: MONEY, badge: 'overdue' },
   { id: 'bills', group: 'main', label: 'Bills', description: 'Bills from vendors: approve them and pay them.', href: routes.bills(), prefixes: ['/bills'], keywords: ['bills to pay', 'vendor bill', 'approve', 'pay run'], chord: 'B', needs: ['ap:queue', 'bill:approve'], badge: 'billsWaiting' },
-  { id: 'expenses', group: 'main', label: 'Expenses', description: 'Card spending and money to pay people back.', href: routes.expenses(), prefixes: ['/expenses'], keywords: ['receipt', 'card', 'reimbursement', 'pay back'], chord: 'X', needs: ['expense:submit', 'expense:approve', 'ap:read'] },
+  { id: 'expenses', group: 'main', label: 'Expenses', description: 'Card spending and money to pay people back.', href: routes.expenses(), prefixes: ['/expenses'], keywords: ['receipt', 'card', 'reimbursement', 'pay back'], chord: 'X', needs: ['expense:submit', 'expense:approve', 'ap:read'], badge: 'expensesWaiting' },
   { id: 'bank', group: 'main', label: 'Bank', description: 'Bank and card accounts, statements and matching to the bank.', href: routes.bank(), prefixes: ['/bank'], keywords: ['statement', 'match to the bank', 'reconcile', 'deposit'], chord: 'K', needs: MONEY, badge: 'unmatched' },
   { id: 'close', group: 'main', label: 'Close', description: 'Check a month, then close it so its numbers stay put.', href: routes.close(), prefixes: ['/close'], keywords: ['month end', 'close the month', 'lock', 'checklist'], chord: 'M', needs: MONEY },
   { id: 'customers', group: 'more', label: 'Customers', description: 'Who you invoice, with balances, terms and invoice emails.', href: routes.customers(), prefixes: ['/customers'], keywords: ['clients', 'accounts', 'statement', 'balance'], chord: 'U', needs: MONEY },

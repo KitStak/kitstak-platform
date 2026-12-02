@@ -1,9 +1,11 @@
 /**
- * Files on bills, and later on expenses (docs/ledger/SPEC.md 5.7 `ledger.attachments`): the photo or
- * PDF of a paper bill. Images and PDF only, at most 10 MB. The bytes are kept in the database
- * (`storage = 'db'`), which works on every host. Downloads always go through
+ * Files on bills and expenses (docs/ledger/SPEC.md 5.7 `ledger.attachments`): the photo or PDF of a
+ * paper bill, the receipt of an expense. Images and PDF only, at most 10 MB. The bytes are kept in
+ * the database (`storage = 'db'`), which works on every host. Downloads always go through
  * `GET /api/v1/attachments/[id]`, so access is checked on every read: bills need `ap:read`, or the
- * bill must be in the reader's own approval queue.
+ * bill must be in the reader's own approval queue; an expense's receipts are read by whoever may see
+ * that expense (`ap:read`, its approver, or the person it belongs to), so a submitter reads only
+ * their own receipts.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -12,6 +14,8 @@ import { scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
+import type { ExpenseStatus } from '@/lib/ledger-enums';
+import { canSeeExpense, expenseReach } from './expense-core';
 import { actorUserId, isUuid, type DomainContext } from './_shared';
 
 export const ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/heic', 'application/pdf'] as const;
@@ -110,7 +114,8 @@ export const readAttachment = scoped(async function readAttachment(ctx: DomainCo
   const row = result.rows[0];
   if (!row || !row.data) throw notFound('That file');
   const mine = row.uploaded_by !== null && row.uploaded_by === actorUserId(ctx);
-  const allowed = row.entity_type === 'bill' ? (row.entity_id === null ? mine : await canReadBill(ctx, row.entity_id)) : mine;
+  const allowed =
+    row.entity_id === null ? mine : row.entity_type === 'bill' ? await canReadBill(ctx, row.entity_id) : row.entity_type === 'expense' ? await canReadExpense(ctx, row.entity_id) : mine;
   if (!allowed) throw notFound('That file');
   return { name: row.name, contentType: row.content_type, bytes: Buffer.from(row.data) };
 });
@@ -130,5 +135,90 @@ export const removeBillFile = scoped(async function removeBillFile(ctx: DomainCo
     if (row.status && row.status !== 'draft') throw conflict('This bill is approved, so its files stay with it.');
     await tx.execute(sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
     await logActivity(tx, ctx, { verb: 'attachment.removed', entityType: 'bill', entityId: row.entity_id, before: { attachmentId: id, name: row.name } });
+  });
+});
+
+/* ------------------------------------------------------------------ expense receipts */
+
+interface ExpenseFacts {
+  readonly submittedBy: string | null;
+  readonly approverId: string | null;
+  readonly status: ExpenseStatus;
+}
+
+async function expenseFacts(ctx: DomainContext, expenseId: string): Promise<ExpenseFacts | null> {
+  const found = await db.execute<{ submitted_by: string | null; approver_id: string | null; status: ExpenseStatus }>(
+    sql`select submitted_by, approver_id, status from ledger.expenses where org_id = ${ctx.orgId}::uuid and id = ${expenseId}::uuid and deleted_at is null`,
+  );
+  const row = found.rows[0];
+  return row ? { submittedBy: row.submitted_by, approverId: row.approver_id, status: row.status } : null;
+}
+
+/** May this reader see an expense's receipts? Whoever may see the expense. */
+async function canReadExpense(ctx: DomainContext, expenseId: string): Promise<boolean> {
+  const facts = await expenseFacts(ctx, expenseId);
+  if (!facts) return false;
+  const { reach } = await expenseReach(ctx);
+  return canSeeExpense(reach, facts, actorUserId(ctx));
+}
+
+/**
+ * Stores one receipt for an expense. `expenseId` null: the expense is being entered; the file waits,
+ * unlinked and only the uploader's, until the expense is saved. Only the person the expense belongs
+ * to adds receipts, while it is a draft or sent back.
+ */
+export const uploadExpenseFile = scoped(async function uploadExpenseFile(ctx: DomainContext, input: { readonly expenseId: string | null; readonly name: string; readonly contentType: string; readonly bytes: Uint8Array }): Promise<AttachmentRow> {
+  await requireRight(ctx, 'expense:submit');
+  if (input.bytes.byteLength === 0) throw invalid('That file is empty.');
+  if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES) throw invalid('Files can be up to 10 MB. Take the photo again a little smaller.');
+  const type = sniffType(input.bytes, input.contentType);
+  if (!type) throw invalid('Ledger keeps photos (JPG, PNG, WEBP, HEIC, GIF) and PDF files. This file is something else.');
+  if (input.expenseId !== null) {
+    if (!isUuid(input.expenseId)) throw notFound('That expense');
+    const facts = await expenseFacts(ctx, input.expenseId);
+    if (!facts || facts.submittedBy !== actorUserId(ctx)) throw notFound('That expense');
+    if (facts.status !== 'draft' && facts.status !== 'rejected') throw conflict('This expense is already sent, so its receipts stay as they are.');
+  }
+  const name = safeName(input.name);
+  return db.transaction(async (tx) => {
+    const result = await tx.execute<{ id: string; created_at: string }>(
+      sql`insert into ledger.attachments (org_id, entity_type, entity_id, name, content_type, size_bytes, storage, data, uploaded_by)
+          values (${ctx.orgId}::uuid, 'expense', ${input.expenseId}::uuid, ${name}, ${type}, ${input.bytes.byteLength}, 'db', ${Buffer.from(input.bytes)}, ${actorUserId(ctx)}::uuid)
+          returning id, created_at::text`,
+    );
+    const row = result.rows[0]!;
+    await logActivity(tx, ctx, { verb: 'attachment.added', entityType: 'expense', entityId: input.expenseId, after: { attachmentId: row.id, name, sizeBytes: input.bytes.byteLength } });
+    return { id: row.id, name, contentType: type, sizeBytes: input.bytes.byteLength, uploadedBy: actorUserId(ctx), uploadedByName: ctx.userName, createdAt: row.created_at, url: urlOf(row.id) };
+  });
+});
+
+/** The receipts of one expense, newest first. Empty when the reader may not see it. */
+export const listExpenseFiles = scoped(async function listExpenseFiles(ctx: DomainContext, expenseId: string): Promise<readonly AttachmentRow[]> {
+  if (!isUuid(expenseId) || !(await canReadExpense(ctx, expenseId))) return [];
+  const result = await db.execute<{ id: string; name: string; content_type: string; size_bytes: number; uploaded_by: string | null; who: string | null; created_at: string }>(
+    sql`select a.id, a.name, a.content_type, a.size_bytes, a.uploaded_by, u.name as who, a.created_at::text from ledger.attachments a
+          left join core."user" u on u.id = a.uploaded_by
+         where a.org_id = ${ctx.orgId}::uuid and a.entity_type = 'expense' and a.entity_id = ${expenseId}::uuid order by a.created_at desc`,
+  );
+  return result.rows.map((row) => ({ id: row.id, name: row.name, contentType: row.content_type, sizeBytes: row.size_bytes, uploadedBy: row.uploaded_by, uploadedByName: row.who, createdAt: row.created_at, url: urlOf(row.id) }));
+});
+
+/** Removes a receipt from a draft or sent back expense (or one waiting for its expense). Only the person it belongs to. */
+export const removeExpenseFile = scoped(async function removeExpenseFile(ctx: DomainContext, id: string): Promise<void> {
+  await requireRight(ctx, 'expense:submit');
+  if (!isUuid(id)) throw notFound('That file');
+  const me = actorUserId(ctx);
+  await db.transaction(async (tx) => {
+    const found = await tx.execute<{ entity_id: string | null; status: string | null; submitted_by: string | null; name: string; uploaded_by: string | null }>(
+      sql`select a.entity_id, x.status, x.submitted_by, a.name, a.uploaded_by from ledger.attachments a left join ledger.expenses x on x.org_id = a.org_id and x.id = a.entity_id
+           where a.org_id = ${ctx.orgId}::uuid and a.id = ${id}::uuid and a.entity_type = 'expense'`,
+    );
+    const row = found.rows[0];
+    if (!row) throw notFound('That file');
+    const owner = row.entity_id === null ? row.uploaded_by : row.submitted_by;
+    if (!me || owner !== me) throw notFound('That file');
+    if (row.status && row.status !== 'draft' && row.status !== 'rejected') throw conflict('This expense is already sent, so its receipts stay with it.');
+    await tx.execute(sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+    await logActivity(tx, ctx, { verb: 'attachment.removed', entityType: 'expense', entityId: row.entity_id, before: { attachmentId: id, name: row.name } });
   });
 });

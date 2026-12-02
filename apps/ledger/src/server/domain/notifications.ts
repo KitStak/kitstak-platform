@@ -28,6 +28,13 @@ function words(kind: string, params: Record<string, unknown>, seesMoney: boolean
   if (kind === 'bill.approval_requested') return `${bill} is waiting for your approval. Sent${by}.`;
   if (kind === 'bill.sent_back') return `${bill} was sent back${by}. See the note, fix it and send it again.`;
   if (kind === 'bill.approved') return `${bill} was approved${by}.`;
+  const expense = String(params.number ?? 'An expense');
+  const own = typeof params.amountCents === 'string' ? ` for ${formatCents(params.amountCents)}` : '';
+  if (kind === 'expense.approval_requested') return `${expense}${typeof params.merchant === 'string' && params.merchant ? ` from ${params.merchant}` : ''}${own} is waiting for your approval. Sent${by}.`;
+  if (kind === 'expense.approved') return params.kind === 'card' ? `Your expense ${expense} was approved${by}.` : `Your expense ${expense} was approved${by}. It will be paid back to you.`;
+  if (kind === 'expense.rejected') return `Your expense ${expense} was sent back${by}. See the note, fix it and send it again.`;
+  if (kind === 'expense.voided') return `Your expense ${expense} was voided${by}.`;
+  if (kind === 'expense.paid') return `Your expense ${expense}${own} was paid back on ${formatIsoDate(String(params.paidOn ?? ''))}.`;
   return 'Something in Ledger needs you.';
 }
 

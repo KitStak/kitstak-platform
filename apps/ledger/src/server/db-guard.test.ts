@@ -65,6 +65,7 @@ const AS_SYSTEM_ALLOWED: Readonly<Record<string, string>> = {
   'server/domain/cron.ts': 'cron fan out and daily cleanup across workspaces',
   'server/domain/public-links.ts': 'the public invoice page lookup by token hash',
   'server/db/seed/index.ts': 'the seed finds the org and its people by slug and email, across workspaces',
+  'server/domain/pulse-jobs.ts': "sibling read of this workspace's own Pulse jobs to tag expense lines: the Pulse schema has no Ledger policy",
   'server/domain/wms-purchase-orders.ts': "sibling read of this workspace's own warehouse schema (purchase orders and receipts) for the bill match: WMS schemas have no Ledger policy",
 };
 

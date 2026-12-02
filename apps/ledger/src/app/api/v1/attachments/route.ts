@@ -1,17 +1,26 @@
 import { apiUploadRoute } from '@/server/http/api';
-import { uploadBillFile } from '@/server/domain/attachments';
+import { uploadBillFile, uploadExpenseFile } from '@/server/domain/attachments';
 import { DomainError } from '@/server/errors';
 
 export const maxDuration = 30;
 
-/** `POST /api/v1/attachments` (SPEC 5.7): one photo or PDF of a bill (`file`, optional `billId`), at most 10 MB. */
+/**
+ * `POST /api/v1/attachments` (SPEC 5.7): one photo or PDF, at most 10 MB. `file`, then either
+ * `for=expense` with an optional `expenseId` (a receipt; any role that adds expenses), or an optional
+ * `billId` (the paper bill; `bill:enter`). The domain checks the right of each.
+ */
 export const POST = apiUploadRoute(
   async ({ ctx, form }) => {
     const file = form.get('file');
-    if (!(file instanceof File)) throw new DomainError('VALIDATION', 'Pick a photo or PDF of the bill.');
-    const billId = form.get('billId');
+    const forExpense = form.get('for') === 'expense';
+    if (!(file instanceof File)) throw new DomainError('VALIDATION', forExpense ? 'Take a photo of the receipt, or pick a file.' : 'Pick a photo or PDF of the bill.');
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (forExpense) {
+      const expenseId = form.get('expenseId');
+      return uploadExpenseFile(ctx, { expenseId: typeof expenseId === 'string' && expenseId ? expenseId : null, name: file.name, contentType: file.type, bytes });
+    }
+    const billId = form.get('billId');
     return uploadBillFile(ctx, { billId: typeof billId === 'string' && billId ? billId : null, name: file.name, contentType: file.type, bytes });
   },
-  { rights: ['bill:enter'] },
+  { rights: ['bill:enter', 'expense:submit'] },
 );
