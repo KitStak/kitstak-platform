@@ -1,6 +1,16 @@
 /**
- * Pushes every environment variable to the Vercel projects (portal, crm, wms, projects and,
- * once it is listed in deploy/secrets.env, pulse) via the Vercel CLI.
+ * Pushes every environment variable to the Vercel projects (portal, crm, wms, projects, crew,
+ * ledger and, once it is listed in deploy/secrets.env, pulse) via the Vercel CLI.
+ *
+ * KitStak Crew and KitStak Ledger launched as paid modules on 2026-12-02 and are pushed like Pulse.
+ * Their origins come from URL_CREW and URL_LEDGER (default https://crew.kitstak.app and
+ * https://ledger.kitstak.app) and their Vercel projects from PROJECT_CREW and PROJECT_LEDGER
+ * (default crew and ledger). Every app gets NEXT_PUBLIC_CREW_URL and NEXT_PUBLIC_LEDGER_URL and
+ * trusts both origins. On the two projects this script also sets CREW_DB_GUARD / LEDGER_DB_GUARD,
+ * HEALTH_TOKEN (kept in deploy/secrets.env as CREW_LEDGER_HEALTH_TOKEN, made on the first run;
+ * an older PREVIEW_HEALTH_TOKEN is reused) and removes KITSTAK_PREVIEW_ORGS, which nothing reads
+ * any more. Before the first push after launch, grant every former preview org:
+ * `node deploy/grant-preview-orgs.mjs` (docs/DEPLOYMENT.md, "Launch Crew and Ledger").
  *
  * KitStak Pulse is the fifth project. It is pushed only when BOTH `URL_PULSE` (for example
  * https://pulse.kitstak.app) and `PROJECT_PULSE` (the Vercel project name) are in
@@ -35,7 +45,8 @@
  * everything again (the roll back).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
@@ -58,8 +69,16 @@ function fail(msg) {
   process.exit(1);
 }
 
-if (!existsSync(SECRETS_PATH)) fail('deploy/secrets.env not found — run from the repo root.');
+if (!existsSync(SECRETS_PATH)) fail('deploy/secrets.env not found. Run from the repo root.');
+{
+  // Crew and Ledger answer a detailed /api/health only with this token. Made once and kept.
+  const first = parseEnvFile(SECRETS_PATH);
+  if (!first.CREW_LEDGER_HEALTH_TOKEN && !first.PREVIEW_HEALTH_TOKEN) {
+    appendFileSync(SECRETS_PATH, `\n# Crew and Ledger health check token (made by push-env.mjs)\nCREW_LEDGER_HEALTH_TOKEN=${randomBytes(32).toString('base64url')}\n`);
+  }
+}
 const s = parseEnvFile(SECRETS_PATH);
+const HEALTH_TOKEN = s.CREW_LEDGER_HEALTH_TOKEN || s.PREVIEW_HEALTH_TOKEN;
 if (!s.DB_PASSWORD || s.DB_PASSWORD.includes('PASTE_')) fail('Fill in DB_PASSWORD in deploy/secrets.env');
 if (!s.SUPABASE_SERVICE_ROLE_KEY || s.SUPABASE_SERVICE_ROLE_KEY.includes('PASTE_'))
   fail('Fill in SUPABASE_SERVICE_ROLE_KEY in deploy/secrets.env');
@@ -74,10 +93,28 @@ if (!s.URL_PROJECTS || !s.PROJECT_PROJECTS)
 if (Boolean(s.URL_PULSE) !== Boolean(s.PROJECT_PULSE))
   fail('Set both URL_PULSE (e.g. https://pulse.kitstak.app) and PROJECT_PULSE (the Vercel project name), or neither, in deploy/secrets.env');
 const withPulse = Boolean(s.URL_PULSE && s.PROJECT_PULSE);
-const urls = { portal: s.URL_PORTAL, crm: s.URL_CRM, wms: s.URL_WMS, projects: s.URL_PROJECTS, pulse: withPulse ? s.URL_PULSE : null };
+const URL_CREW = s.URL_CREW || 'https://crew.kitstak.app';
+const URL_LEDGER = s.URL_LEDGER || 'https://ledger.kitstak.app';
+const PROJECT_CREW = s.PROJECT_CREW || 'crew';
+const PROJECT_LEDGER = s.PROJECT_LEDGER || 'ledger';
+const urls = {
+  portal: s.URL_PORTAL,
+  crm: s.URL_CRM,
+  wms: s.URL_WMS,
+  projects: s.URL_PROJECTS,
+  pulse: withPulse ? s.URL_PULSE : null,
+  crew: URL_CREW,
+  ledger: URL_LEDGER,
+};
 /** Extra entries for the four sibling apps once Pulse is deployed. */
 const pulseUrlVar = withPulse ? [['NEXT_PUBLIC_PULSE_URL', urls.pulse, false]] : [];
 const pulseOrigin = withPulse ? [urls.pulse] : [];
+/** Crew and Ledger (launched 2026-12-02): every app links to them and trusts them for the shared sign in. */
+const crewLedgerUrlVars = [
+  ['NEXT_PUBLIC_CREW_URL', urls.crew, false],
+  ['NEXT_PUBLIC_LEDGER_URL', urls.ledger, false],
+];
+const crewLedgerOrigins = [urls.crew, urls.ledger];
 const LEGACY = [
   'https://portal-kitstakllc.vercel.app',
   'https://crm-kitstakllc.vercel.app',
@@ -85,8 +122,6 @@ const LEGACY = [
   'https://projects-kitstakllc.vercel.app',
   ...(withPulse ? ['https://pulse-kitstakllc.vercel.app'] : []),
 ];
-/** Crew and Ledger (preview apps, push-preview-env.mjs): the Portal sends people back to them after sign in. */
-const PREVIEW_ORIGINS = ['https://crew.kitstak.app', 'https://ledger.kitstak.app'];
 const trusted = (...own) => [...own, ...LEGACY].join(',');
 const COOKIE_DOMAIN = '.kitstak.app';
 const scope = s.VERCEL_TEAM ? ['--scope', s.VERCEL_TEAM] : [];
@@ -137,6 +172,34 @@ const portalBilling = [
   ...optional('NEXT_PUBLIC_PRIVACY_URL'),
 ];
 
+/** Crew or Ledger: the shared variables, its database guard, the health token and no preview list. */
+function crewLedgerPlan(app, guardFlag) {
+  const siblings = [urls.portal, urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins].filter((url) => url !== urls[app]);
+  return [
+    ['DATABASE_URL', pooled, true],
+    ['DIRECT_URL', direct, true],
+    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, true],
+    ['BETTER_AUTH_URL', urls[app], false],
+    ['NEXT_PUBLIC_APP_URL', urls[app], false],
+    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, false],
+    ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
+    ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
+    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
+    ...pulseUrlVar,
+    ...crewLedgerUrlVars,
+    ['TRUSTED_ORIGINS', trusted(...siblings), false],
+    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
+    // Production always runs workspace statements as crew_app or ledger_app; this keeps it on in preview builds too.
+    [guardFlag, '1', false],
+    ['HEALTH_TOKEN', HEALTH_TOKEN, true],
+    // The preview list is retired: access follows core.entitlements like every other app.
+    ['KITSTAK_PREVIEW_ORGS', null, false],
+    ...allowAllVar,
+    ...platformMail,
+    ...(s.CRON_SECRET ? [['CRON_SECRET', s.CRON_SECRET, true]] : []),
+  ];
+}
+
 /** [key, value, sensitive] per project */
 const PLANS = {
   [s.PROJECT_PORTAL]: [
@@ -148,7 +211,8 @@ const PLANS = {
     ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
     ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
     ...pulseUrlVar,
-    ['TRUSTED_ORIGINS', trusted(urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...PREVIEW_ORIGINS), false],
+    ...crewLedgerUrlVars,
+    ['TRUSTED_ORIGINS', trusted(urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins), false],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ...allowAllVar,
     ...portalBilling,
@@ -164,7 +228,8 @@ const PLANS = {
     ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
     ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
     ...pulseUrlVar,
-    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.wms, urls.projects, ...pulseOrigin), false],
+    ...crewLedgerUrlVars,
+    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins), false],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ...allowAllVar,
     ...platformMail,
@@ -182,7 +247,8 @@ const PLANS = {
     ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
     ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
     ...pulseUrlVar,
-    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.projects, ...pulseOrigin), false],
+    ...crewLedgerUrlVars,
+    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.projects, ...pulseOrigin, ...crewLedgerOrigins), false],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ...allowAllVar,
     ...platformMail,
@@ -199,7 +265,8 @@ const PLANS = {
     ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
     ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
     ...pulseUrlVar,
-    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.wms, ...pulseOrigin), false],
+    ...crewLedgerUrlVars,
+    ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.wms, ...pulseOrigin, ...crewLedgerOrigins), false],
     ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
     ['WMS_PLATFORM_ORG_SLUG', s.WMS_PLATFORM_ORG_SLUG || 'kitstak', false],
     ...allowAllVar,
@@ -225,7 +292,8 @@ const PLANS = {
           ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
           ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
           ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
-          ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.wms, urls.projects), false],
+          ...crewLedgerUrlVars,
+          ['TRUSTED_ORIGINS', trusted(urls.portal, urls.crm, urls.wms, urls.projects, ...crewLedgerOrigins), false],
           ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
           // Same posture as the other apps until billing is enforced (docs/billing/GO-LIVE.md step 11).
           ...allowAllVar,
@@ -236,13 +304,18 @@ const PLANS = {
         ],
       }
     : {}),
+  // KitStak Crew and KitStak Ledger (Root Directories apps/crew and apps/ledger). Treated like
+  // Pulse since the launch on 2026-12-02, with the same ENTITLEMENTS_DEV_ALLOW_ALL posture.
+  [PROJECT_CREW]: crewLedgerPlan('crew', 'CREW_DB_GUARD'),
+  [PROJECT_LEDGER]: crewLedgerPlan('ledger', 'LEDGER_DB_GUARD'),
 };
 if (!withPulse) console.log('\n(KitStak Pulse skipped: URL_PULSE and PROJECT_PULSE are not in deploy/secrets.env.)');
 console.log(
   enforce
     ? '\nENFORCE_ENTITLEMENTS=1: removing ENTITLEMENTS_DEV_ALLOW_ALL everywhere. Access now follows core.entitlements.'
-    : '\nENTITLEMENTS_DEV_ALLOW_ALL=1 stays in every product project (every organization can open every app).',
+    : '\nENTITLEMENTS_DEV_ALLOW_ALL=1 stays in every product project (every organization can open every app, Crew and Ledger included).',
 );
+console.log(`Crew: ${PROJECT_CREW} at ${urls.crew}. Ledger: ${PROJECT_LEDGER} at ${urls.ledger}. KITSTAK_PREVIEW_ORGS is removed from both.`);
 if (!s.STRIPE_SECRET_KEY) console.log('No STRIPE_SECRET_KEY in deploy/secrets.env: billing stays off in production (it fails closed).');
 else console.log(`Stripe key found: ${/^(sk|rk)_live_/.test(s.STRIPE_SECRET_KEY) ? 'LIVE mode' : 'TEST mode (screens will say "Test mode")'}.`);
 if (!s.RESEND_API_KEY) console.log('No RESEND_API_KEY in deploy/secrets.env: emails stay queued in production.');
@@ -275,4 +348,4 @@ for (const [project, vars] of Object.entries(PLANS)) {
     }
   }
 }
-console.log('\n✓ All environment variables pushed. Now redeploy each project (Deployments -> … -> Redeploy).');
+console.log('\n✓ All environment variables pushed. Now redeploy each project, Crew and Ledger included (Deployments -> … -> Redeploy).');

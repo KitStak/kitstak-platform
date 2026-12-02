@@ -17,7 +17,7 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   `posting-rules.ts`, one builder per row of SPEC 4.4, each unit tested.
 - **Database guard (R13)**: every domain export is `scoped(...)`; `asSystem(reason, fn)` callers are listed in `src/server/db-guard.test.ts`. Tests run
   with `LEDGER_DB_GUARD=1`.
-- **Access**: the preview gate is `orgLedgerAccess` in `src/server/entitlements.ts` (SPEC 3.1). Roles and rights come from `@kitstak/ledger-bridge`; pages
+- **Access**: the plan gate is `orgLedgerAccess` in `src/server/entitlements.ts` (the `ledger` entitlement, like Pulse, since the launch on 2026-12-02) and `assertPlanAllows` in `src/server/plan-gate.ts` (SPEC 3.1). Roles and rights come from `@kitstak/ledger-bridge`; pages
   gate with `ledgerPage(path, nav)`, routes with `apiRoute(handler, { rights })`, actions in the domain with `requireRight`.
 - **Words**: no em or en dashes, no double dashes, and never "billing" or "subscription" on screen (`copy-rules.test.ts`). Debit and credit only on the
   Journal, the chart of accounts and reports.

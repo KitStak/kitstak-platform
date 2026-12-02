@@ -10,7 +10,8 @@ export function LedgerAppSwitcher({ urls, modules, planBadges, addHrefs }: Shell
       urls={urls}
       entitled={modules}
       planBadges={planBadges}
-      addHref={addHrefs ? (app) => (app === 'portal' ? undefined : addHrefs[app]) ?? `${urls.portal}/billing/plan?add=${app}` : undefined}
+      // No link for the Portal row: it opens the Portal itself. Every app row has its plan picker link.
+      addHref={addHrefs ? (app) => (app === 'portal' ? urls.portal : addHrefs[app]) : undefined}
     />
   );
 }

@@ -2,6 +2,10 @@
 
 Status: approved by the owner (2026-11-27). Every proposed default in 0.2 and every marked small choice is confirmed as written.
 
+**Launched 2026-12-02** as a paid module (module key `crew`, $4 per person each month). The preview gate of 3.4 is gone: `orgCrewAccess`
+reads `getModuleAccess(db, orgId, 'crew')` with Pulse's allow all rule, the plan gate answers full, view only or locked, and the lock screen
+links to Portal billing. Launch steps: `docs/DEPLOYMENT.md`, "KitStak Crew and Ledger". Text below that describes the preview is kept as history.
+
 The people app for kitting, 3PL and contract packaging floors: people, shifts, the time clock, attendance, skills and labor planning.
 Working tagline: *Staff it. Clock it. Plan it.* It runs standalone (only Crew licensed, CSV in and out) or bundled with Pulse, WMS,
 Projects, CRM and, when it exists, Ledger.
@@ -163,6 +167,13 @@ any pay, wage, private or attendance field is not null, or if any string matches
 stored as `{ kind, params }` and rendered per reader, the Pulse `renderReason` pattern.
 
 ### 3.4 Preview gate (before launch) and the swap at launch
+
+**Done 2026-12-02.** Everything under "At launch" below is in place: `previewAccess`, `PREVIEW_APPS` and `KITSTAK_PREVIEW_ORGS` are
+removed; `apps/crew/src/server/entitlements.ts` is a copy of Pulse's gate; `src/server/plan-gate.ts` says "Crew is not in your plan yet. Add
+it in the Portal to use it."; the locked screen is the shared `PlanLockScreen` whose main button opens `/billing/plan?add=crew` in the Portal;
+siblings show Crew from their entitlement flags with a plan badge; adding a person checks `checkPeopleAvailable` from `@kitstak/billing/server`
+and refuses with its sentence; every preview org got a manual grant (`deploy/grant-preview-orgs.mjs`). The launch test in
+`apps/crew/src/server/entitlements.test.ts` runs and passes.
 
 Before launch Crew has no entitlement row to read. One function decides access, shared with Ledger and living in
 `@kitstak/entitlements` (`packages/entitlements/src/preview.ts`, being added in this branch) so every app agrees:
@@ -967,7 +978,8 @@ approved Crew week shows in Pulse as paid hours with no file, and a reopen takes
 write nothing until saved; every reader returns `available: false` for `crew-only` and on a database with no sibling schemas.
 
 **Launch (not a build phase).** Reference 11: the 3.4 swap PR, Stripe prices, manual grants for preview orgs, screenshots, `CREW_IS_LIVE
-= true`, site docs rewritten against the real screens.
+= true`, site docs rewritten against the real screens. Launched 2026-12-02: the app side (3.4 swap, plan gate, people limit, sibling
+flags, env and deploy) is done; the order of the deploy steps is in `docs/DEPLOYMENT.md`.
 
 ## 13. Quality bar and test plan
 

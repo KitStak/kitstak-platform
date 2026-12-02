@@ -102,7 +102,8 @@ describe('every gate goes through the plan gate', () => {
 
   it('the lock screen links to Portal billing with Ledger turned on', () => {
     expect(read('../features/shell/locked-frame.tsx')).toContain('<PlanLockScreen app="ledger"');
-    expect(read('../features/shell/shell-frame.tsx')).toContain("ledgerBillingLink({ to: 'add', product: 'ledger' }");
+    expect(read('plan.ts')).toContain("ledgerBillingLink({ to: 'add', product: 'ledger' }");
+    expect(read('../features/shell/shell-frame.tsx')).toContain('plan.lock ?? planLockFallback(context.org.id)');
   });
 
   it('nothing in Ledger calls the retired preview gate', () => {

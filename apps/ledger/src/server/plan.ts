@@ -6,6 +6,8 @@
  */
 import 'server-only';
 import { billingLink } from '@kitstak/billing/links';
+import type { ProductId } from '@kitstak/billing/catalog';
+import type { PlanLock } from '@kitstak/billing/plan-state';
 import { getAppPlanView, type AppPlanView } from '@kitstak/billing/server';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -49,3 +51,26 @@ export function ledgerBillingLink(intent: Parameters<typeof billingLink>[1], org
   return billingLink(appUrls().portal, intent, 'ledger', orgId);
 }
 
+
+const PRODUCTS: readonly ProductId[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
+
+/** The Portal plan picker link for each app, with that app turned on (app switcher rows not in the plan). */
+export function planAddLinks(orgId: string): Readonly<Record<ProductId, string>> {
+  return Object.fromEntries(PRODUCTS.map((product) => [product, ledgerBillingLink({ to: 'add', product }, orgId)])) as Record<ProductId, string>;
+}
+
+/**
+ * The lock screen when the plan view has none to give (the plan read said full while the
+ * entitlement row says locked, for example a grant ended a moment ago).
+ */
+export function planLockFallback(orgId: string): PlanLock {
+  return {
+    kind: 'not_in_plan',
+    title: 'Ledger is not in your plan yet',
+    body: 'Add Ledger to your plan in the Portal to use it.',
+    priceLine: null,
+    primary: { label: 'Add Ledger to your plan', href: ledgerBillingLink({ to: 'add', product: 'ledger' }, orgId) },
+    secondary: { label: 'Back to Portal', href: appUrls().portal },
+    testId: 'plan-lock',
+  };
+}

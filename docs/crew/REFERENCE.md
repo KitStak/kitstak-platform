@@ -135,7 +135,8 @@ hours into job cost and a payroll check with no file in between. Adding Projects
 **Icon and loader (in the repo, 2026-11-27).** The brand pack calls this icon **People**: a pink head over red shoulders. Its loader pops
 the head in as the shoulders rise. In code it is named `crew`.
 
-- Shared icon: `AppIcon app="crew"` in `packages/ui/src/app-icon/app-icon.tsx`. It is not in any app list, launcher or switcher yet.
+- Shared icon: `AppIcon app="crew"` in `packages/ui/src/app-icon/app-icon.tsx`. Since the launch on 2026-12-02 it is in the app switcher, the
+  Portal launcher tile and the Portal command palette.
 - Files: `apps/web/public/brand/apps/kitstak-icon-crew.svg` and `apps/web/public/brand/loaders/kitstak-loader-crew.svg`.
 - The icon was resized on 2026-11-27 to the same artwork box as the live icons (y 50 to 150), so it lines up in menus and lockups.
 - Still to do when the app is real: copies in `apps/crew/public/brand/`, `src/app/icon.*`, a `brand-loader.tsx`, the Portal launcher
@@ -149,6 +150,11 @@ Site docs are in `apps/web/content/docs/crew/`, written as planned. When the app
 the placeholders for real screenshots, and rewrite the docs against the real screens.
 
 ## 11. Go-live on kitstak.com
+
+**Crew launched 2026-12-02.** Blocker 1 is done: Crew is in `PRODUCT_IDS`, `CATALOG.products`, `MODULES`, `ENTITLEMENT_MODULES` and the
+`core.entitlements.module` CHECK, the app reads its entitlement like Pulse, the lock screen links to Portal billing, every sibling lists it in
+the app switcher with a plan badge, and the Portal shows its launcher tile. The deploy order (migrations, grants for the preview orgs, env, Stripe
+prices, redeploy) is in `docs/DEPLOYMENT.md`. Screenshots, `CREW_IS_LIVE` and the site docs are tracked with the website.
 
 Crew is live on kitstak.com (launched 2026-12-02). The product page, menus, footer, pricing card,
 calculator, wizard, sign-up links, search data and llms.txt all follow one switch:

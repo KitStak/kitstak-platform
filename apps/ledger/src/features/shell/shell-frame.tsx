@@ -1,14 +1,11 @@
 import 'server-only';
-import type { PlanLock } from '@kitstak/billing/plan-state';
 import { AppShell } from './app-shell';
 import type { ShellContextValue, ShellProductId, ShellSwitcherProps } from './shell-context';
 import { canClaimLedger, ensureLedgerSetup, ledgerAccessFor, toDomainContext } from '@/server/domain';
 import { orgLedgerAccess, orgModuleFlags } from '@/server/entitlements';
 import { appUrls } from '@/server/env';
-import { getPlanView, ledgerBillingLink } from '@/server/plan';
+import { getPlanView, planAddLinks, planLockFallback } from '@/server/plan';
 import type { LedgerContext } from '@/server/session';
-
-const PRODUCTS: readonly ShellProductId[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
 
 /**
  * Everything the signed in shell needs: the plan gate (SPEC 3.1), the person's Ledger role and
@@ -28,10 +25,10 @@ export async function loadShell(context: LedgerContext) {
     urls,
     modules: { ...flags, ledger: gate !== 'locked' },
     planBadges: plan.badges,
-    addHrefs: Object.fromEntries(PRODUCTS.map((product) => [product, ledgerBillingLink({ to: 'add', product }, context.org.id)])) as Record<ShellProductId, string>,
+    addHrefs: planAddLinks(context.org.id) as Record<ShellProductId, string>,
   };
   if (gate === 'locked') {
-    const lock = plan.lock ?? fallbackLock(context.org.id, urls.portal);
+    const lock = plan.lock ?? planLockFallback(context.org.id);
     return { ctx, gate, urls, access: null, claimable: false, shellContext: null, switcher, lock };
   }
   await ensureLedgerSetup(context.org.id);
@@ -50,22 +47,6 @@ export async function loadShell(context: LedgerContext) {
     plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
   };
   return { ctx, gate, urls, access, claimable, shellContext, switcher, lock: null };
-}
-
-/**
- * The lock screen when the plan view has none to give (the plan read said full while the
- * entitlement row says locked, for example a grant ended a moment ago).
- */
-function fallbackLock(orgId: string, portal: string): PlanLock {
-  return {
-    kind: 'not_in_plan',
-    title: 'Ledger is not in your plan yet',
-    body: 'Add Ledger to your plan in the Portal to use it.',
-    priceLine: null,
-    primary: { label: 'Add Ledger to your plan', href: ledgerBillingLink({ to: 'add', product: 'ledger' }, orgId) },
-    secondary: { label: 'Back to Portal', href: portal },
-    testId: 'plan-lock',
-  };
 }
 
 /** The signed in shell around arbitrary content (falls back to the bare content when locked). */
