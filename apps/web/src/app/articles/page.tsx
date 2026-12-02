@@ -2,18 +2,16 @@ import type { Metadata } from 'next';
 import { ArticleCard } from '@/components/articles/article-card';
 import { ARTICLES } from '@/components/articles/articles-content';
 import styles from '@/components/articles/articles.module.css';
-import { ClosingSection } from '@/components/closing/closing-section';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { JsonLd } from '@/components/json-ld';
-import { PageEffects } from '@/components/page-effects';
 import { absoluteUrl, breadcrumbLd } from '@/lib/seo';
 
 const DESCRIPTION =
   'Practical guides for warehouses, 3PLs and operations teams: location codes, 3PL billing, cycle counts, profit by job and switching software.';
 
 export const metadata: Metadata = {
-  title: 'Articles - KitStak guides for warehouses, 3PLs and operations teams',
+  title: 'Guides for 3PL and kitting operations - KitStak',
   description: DESCRIPTION,
   alternates: {
     canonical: '/articles',
@@ -25,7 +23,6 @@ export const metadata: Metadata = {
 export default function ArticlesPage() {
   return (
     <>
-      <PageEffects />
       <Header />
       <main id="main">
         <JsonLd
@@ -47,13 +44,11 @@ export default function ArticlesPage() {
         />
         <section className={styles.hero} aria-labelledby="articles-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Articles</p>
             <h1 id="articles-heading" className={styles.heroTitle}>
-              Run a tighter floor.
+              Guides for 3PL and kitting operations
             </h1>
             <p className={styles.heroLead}>
-              Field notes for warehouses, 3PLs and the teams that sell for them. Written by people who run
-              one.
+              Notes on locations, billing, counts and job profit for warehouses and 3PLs.
             </p>
           </div>
         </section>
@@ -68,7 +63,6 @@ export default function ArticlesPage() {
             </ul>
           </div>
         </section>
-        <ClosingSection />
       </main>
       <Footer />
     </>

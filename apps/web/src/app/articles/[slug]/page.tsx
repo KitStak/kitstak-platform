@@ -11,7 +11,6 @@ import {
   wordCount,
 } from '@/components/articles/articles-content';
 import styles from '@/components/articles/articles.module.css';
-import { ClosingSection } from '@/components/closing/closing-section';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { JsonLd } from '@/components/json-ld';
@@ -105,16 +104,10 @@ export default async function ArticlePage({ params }: Props) {
                 <p className={styles.sideTitle}>{article.cta.title}</p>
                 <p>{article.cta.body}</p>
                 <Link href={article.cta.href} className="btn btn-primary">
-                  {article.cta.label}{' '}
-                  <span className="btn-arrow" aria-hidden>
-                    →
-                  </span>
+                  {article.cta.label}
                 </Link>
                 <Link href={ROUTES.team1} className="text-link">
-                  Read the Team 1 story{' '}
-                  <span className="btn-arrow" aria-hidden>
-                    →
-                  </span>
+                  Read the Team 1 story
                 </Link>
               </aside>
             </div>
@@ -134,7 +127,6 @@ export default async function ArticlePage({ params }: Props) {
             </div>
           </div>
         </article>
-        <ClosingSection />
       </main>
       <Footer />
     </>

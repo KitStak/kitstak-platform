@@ -104,7 +104,7 @@ export const SECURITY_GROUPS: readonly SecurityGroup[] = [
     lead: 'Defenses built into the pages the apps serve.',
     points: [
       {
-        name: 'Content Security Policy',
+        name: 'Content security policy',
         note: 'The CRM and Pulse send a fresh nonce with every page, so only our own scripts run. This site sends a strict policy too.',
       },
       {
@@ -138,6 +138,6 @@ export const SECURITY_GROUPS: readonly SecurityGroup[] = [
 ];
 
 export const DISCLOSURE = {
-  title: 'Found a problem? Tell us first.',
+  title: 'Reporting a vulnerability',
   body: 'Email us with "Security" in the subject line. We reply within two business days, keep you posted while we fix it, and credit you if you like. Please do not touch data that is not yours or run anything that slows the service down.',
 } as const;

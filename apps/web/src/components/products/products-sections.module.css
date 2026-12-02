@@ -1,8 +1,8 @@
 /* ------------------------------------------------------------ Hero */
 .hero {
-  background: var(--surface-brand);
-  color: var(--brand-cream);
-  padding: calc(var(--header-h) + clamp(48px, 7vw, 104px)) 0 clamp(64px, 8vw, 120px);
+  background: #ffffff;
+  color: var(--text-primary);
+  padding: 112px 0 64px;
   overflow: hidden;
 }
 .heroInner {
@@ -12,18 +12,10 @@
   align-items: center;
 }
 .heroTitle {
-  font-size: var(--type-hero);
-  letter-spacing: -0.045em;
-  line-height: 0.94;
-  font-weight: 800;
-}
-.heroTitle span {
-  display: block;
-  animation: rise 900ms var(--ease-site) both;
-}
-.heroTitle span:last-child {
-  color: var(--brand-red);
-  animation-delay: 110ms;
+  font-size: 56px;
+  letter-spacing: -1px;
+  line-height: 1.15;
+  font-weight: 700;
 }
 .heroLead {
   margin-top: 32px;

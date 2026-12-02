@@ -7,9 +7,11 @@ export interface Feature {
 
 interface ChapterProps {
   readonly id: string;
-  /** Two-digit chapter number, set in the display face. */
-  readonly index: string;
-  readonly label: string;
+  /**
+   * Accepted and ignored so Crew and Ledger pages keep compiling. The number and eyebrow are not rendered.
+   */
+  readonly index?: string;
+  readonly label?: string;
   readonly title: string;
   readonly lead: string;
   readonly features?: readonly Feature[];
@@ -29,8 +31,6 @@ interface ChapterProps {
 /** One numbered chapter of a product page: heading and feature list beside a sticky visual. */
 export function Chapter({
   id,
-  index,
-  label,
   title,
   lead,
   features,
@@ -42,7 +42,7 @@ export function Chapter({
 }: ChapterProps) {
   const headingId = `${id}-heading`;
   return (
-    <section id={id} className={`section ${styles.chapter}`} data-tone={tone} aria-labelledby={headingId}>
+    <section id={id} className={`section ${styles.chapter}`} data-tone={tone === 'brand' ? 'sunken' : tone} aria-labelledby={headingId}>
       <div className="container">
         <div
           className={styles.grid}
@@ -51,11 +51,7 @@ export function Chapter({
           data-solo={visual ? undefined : true}
         >
           <div className={styles.copy}>
-            <p className={styles.label} data-reveal>
-              <span className={`numeral ${styles.index}`}>{index}</span>
-              {label}
-            </p>
-            <h2 id={headingId} className={`h2 ${styles.title}`} data-reveal>
+            <h2 id={headingId} className={`h2 ${styles.title}`}>
               {title}
             </h2>
             <p className={`lead ${styles.lead}`} data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>

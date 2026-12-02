@@ -58,12 +58,13 @@ const TEMPLATES: readonly string[] = [
 
 export const SECTIONS: readonly SubNavSection[] = [
   { id: 'boards', label: 'Boards' },
-  { id: 'sales', label: 'Sales' },
+  { id: 'sales', label: 'Pipeline' },
   { id: 'automations', label: 'Automations' },
   { id: 'dashboards', label: 'Dashboards' },
-  { id: 'work', label: 'Inbox' },
-  { id: 'start', label: 'Templates' },
-  { id: 'admin', label: 'Admin' },
+  { id: 'work', label: 'Follow-ups' },
+  { id: 'start', label: 'Import' },
+  { id: 'admin', label: 'Permissions' },
+  { id: 'together', label: 'Warehouse' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'faq', label: 'FAQ' },
 ];

@@ -42,10 +42,11 @@ export const PROJECT_VIEWS: readonly Feature[] = views.map((v) => ({ name: v.lab
 export const SECTIONS: readonly SubNavSection[] = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'views', label: 'Views' },
-  { id: 'planning', label: 'Planning' },
+  { id: 'planning', label: 'Timelines' },
   { id: 'templates', label: 'Templates' },
   { id: 'automations', label: 'Automations' },
-  { id: 'stack', label: 'On the stack' },
+  { id: 'stack', label: 'Linked records' },
+  { id: 'cross-app', label: 'Other apps' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'faq', label: 'FAQ' },
 ];

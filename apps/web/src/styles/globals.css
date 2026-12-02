@@ -1,24 +1,43 @@
-/* Site-level tokens layered on the shared KitStak tokens from @kitstak/ui. */
+/* Site-level tokens layered on the shared KitStak tokens from @kitstak/ui.
+   Marketing pages use one neutral ramp and one accent. Navy bands are retired; the page is white. */
 :root {
-  --site-max: 1200px;
-  --site-gutter: clamp(16px, 4vw, 40px);
-  --section-y: clamp(72px, 10vw, 140px);
-  --type-hero: clamp(44px, 7.2vw, 104px);
-  --type-h2: clamp(32px, 4.4vw, 60px);
-  --type-lead: clamp(17px, 1.4vw, 20px);
+  --site-max: 1120px;
+  --site-gutter: 24px;
+  --section-y: 96px;
+  --type-hero: 56px;
+  --type-h2: 36px;
+  --type-h3: 20px;
+  --type-lead: 18px;
+  --type-body: 16px;
   --ease-site: cubic-bezier(0.16, 1, 0.3, 1);
   --header-h: 72px;
   --subnav-h: 52px;
-  /* Cream ink at reading strength on the navy brand surface. */
-  --on-brand-muted: rgb(244 241 233 / 0.74);
-  --on-brand-rule: rgb(244 241 233 / 0.16);
-  /* The third bar of the stack (Projects): the rose already used inside every app icon. */
+  --surface-app: #ffffff;
+  --surface-panel: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f7f7f5;
+  --surface-brand: #ffffff;
+  --surface-muted: #f7f7f5;
+  --border-subtle: #e5e5e0;
+  --border-default: #e5e5e0;
+  --border-strong: #d0d0ca;
+  --text-primary: #0a1628;
+  --text-secondary: #5b6472;
+  /* Former cream ink now reads as navy, because marketing surfaces are white. */
+  --brand-cream: #0a1628;
+  --text-muted: #5b6472;
+  --on-brand-muted: #5b6472;
+  --on-brand-rule: #e5e5e0;
+  --radius-xs: 8px;
+  --radius-sm: 8px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  /* Product marks stay in the app icons. These aliases remain so Crew and Ledger styles still resolve. */
   --stak-projects: #d65a6e;
-  /* The fourth bar (Pulse): the lightest step of the same crimson family. Ink on it is navy, not white. */
   --stak-pulse: #ec8b9a;
   --stak-pulse-ink: var(--brand-navy);
-  /* Ready for when Crew and Ledger go live: the ramp extended both ways. Crew is the deepest step
-     (white ink), Ledger the palest (navy ink, like Pulse). */
   --stak-crew: #5e0b1d;
   --stak-ledger: #f5bcc5;
   --stak-ledger-ink: var(--brand-navy);
@@ -67,9 +86,24 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.03em;
-  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+h1 {
+  font-size: var(--type-hero);
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1.15;
+}
+h2 {
+  font-size: var(--type-h2);
+  font-weight: 600;
+}
+h3 {
+  font-size: var(--type-h3);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -95,81 +129,75 @@ p {
 
 .h2 {
   font-size: var(--type-h2);
-  max-width: 14ch;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  max-width: 28ch;
   text-wrap: balance;
 }
 
 .lead {
   font-size: var(--type-lead);
+  line-height: 28px;
   color: var(--text-secondary);
-  max-width: 46ch;
-  line-height: 1.6;
+  max-width: 62ch;
 }
 
 .h2 + .lead {
   margin-top: 24px;
 }
 
+/* Real figures use the UI face. Display numerals stay in the logo only. */
 .numeral {
-  font-family: var(--font-display);
-  letter-spacing: 0.02em;
-  line-height: 0.9;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: inherit;
+  font-weight: 600;
 }
 
 /* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 48px;
-  padding: 0 22px;
-  border-radius: var(--radius-md);
-  font-weight: var(--weight-semibold);
-  font-size: var(--type-md);
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
   border: 1px solid transparent;
   cursor: pointer;
-  transition:
-    background-color var(--duration-normal) var(--ease-out),
-    border-color var(--duration-normal) var(--ease-out),
-    transform var(--duration-normal) var(--ease-out);
+  text-decoration: none;
 }
 .btn:active {
-  transform: translateY(1px);
+  transform: none;
 }
 .btn-primary {
-  background: var(--primary);
-  color: var(--primary-fg);
+  background: var(--brand-red);
+  color: #ffffff;
 }
 .btn-primary:hover {
   background: var(--primary-hover);
 }
-.btn-primary .btn-arrow {
-  transition: transform var(--duration-slow) var(--ease-site);
-}
-.btn-primary:hover .btn-arrow {
-  transform: translateX(4px);
-}
-.btn-ghost {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-.btn-ghost:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-input-hover);
-}
+.btn-ghost,
 .btn-ghost-inverse {
-  border-color: rgb(244 241 233 / 0.28);
-  color: var(--brand-cream);
+  background: #ffffff;
+  border-color: #d0d0ca;
+  color: var(--brand-navy);
 }
+.btn-ghost:hover,
 .btn-ghost-inverse:hover {
-  background: rgb(244 241 233 / 0.08);
-  border-color: rgb(244 241 233 / 0.5);
+  background: var(--surface-sunken);
+  border-color: #d0d0ca;
 }
 
 .btn-lg {
-  height: 56px;
-  padding: 0 28px;
-  font-size: var(--type-lg);
+  height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
 }
 .btn-block {
   width: 100%;
@@ -248,6 +276,20 @@ html:has([data-subnav]) {
     opacity: 1;
     transform: none;
   }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --type-hero: 36px;
+    --type-h2: 28px;
+    --section-y: 64px;
+    --site-gutter: 16px;
+  }
+}
+
+main a:not(.btn):hover,
+footer a:not(.btn):hover {
+  color: var(--brand-red);
 }
 
 @media (prefers-reduced-motion: reduce) {

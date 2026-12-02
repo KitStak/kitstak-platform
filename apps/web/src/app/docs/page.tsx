@@ -1,17 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ClosingSection } from '@/components/closing/closing-section';
 import { DocsSearch } from '@/components/docs/docs-search';
 import styles from '@/components/docs/docs.module.css';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { JsonLd } from '@/components/json-ld';
-import { PageEffects } from '@/components/page-effects';
 import { allDocPages, docApps } from '@/lib/docs/docs';
 import { absoluteUrl, breadcrumbLd } from '@/lib/seo';
 
 const DESCRIPTION =
-  'Step by step guides for every feature in KitStak WMS, CRM, Projects and Pulse: setup, daily work, automations, billing, integrations and admin.';
+  'Guides for KitStak WMS, KitStak CRM, KitStak Projects and KitStak Pulse: setup, daily work, billing and admin.';
 
 export const metadata: Metadata = {
   title: 'KitStak docs - guides for the WMS, CRM, Projects and Pulse',
@@ -25,7 +23,6 @@ export default function DocsHome() {
   const total = allDocPages().length;
   return (
     <>
-      <PageEffects />
       <Header />
       <main id="main">
         <JsonLd
@@ -47,12 +44,11 @@ export default function DocsHome() {
         />
         <section className={styles.hero} aria-labelledby="docs-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Docs</p>
             <h1 id="docs-heading" className={styles.heroTitle}>
-              How to do everything in KitStak.
+              Documentation
             </h1>
             <p className={styles.heroLead}>
-              {total} guides across every app, written from the screens you use. Search, or pick an app.
+              {total} guides, written from the screens. Search, or open an app.
             </p>
             <div className={styles.heroSearch}>
               <DocsSearch large />
@@ -81,10 +77,7 @@ export default function DocsHome() {
                     </ul>
                     <p className={styles.appCardMore}>
                       <Link href={app.path} className="text-link">
-                        All {app.title} guides{' '}
-                        <span className="btn-arrow" aria-hidden>
-                          →
-                        </span>
+                        {app.title} guides
                       </Link>
                     </p>
                   </div>
@@ -93,7 +86,6 @@ export default function DocsHome() {
             </ul>
           </div>
         </section>
-        <ClosingSection />
       </main>
       <Footer />
     </>

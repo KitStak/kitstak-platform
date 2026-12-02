@@ -2,12 +2,9 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: var(--z-header);
-  color: var(--brand-cream);
-  border-bottom: 1px solid transparent;
-  transition:
-    background-color var(--duration-slower) var(--ease-out),
-    border-color var(--duration-slower) var(--ease-out),
-    color var(--duration-slower) var(--ease-out);
+  background: #ffffff;
+  color: var(--text-primary);
+  border-bottom: 1px solid #e5e5e0;
 }
 .header[data-tinted] {
   background: var(--surface-brand);
@@ -108,10 +105,38 @@
   gap: 8px;
 }
 .cta {
-  height: 40px;
-  padding: 0 16px;
-  font-size: var(--type-base);
+  height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
   white-space: nowrap;
+}
+.resources {
+  position: relative;
+}
+.resourcePanel {
+  position: absolute;
+  top: calc(100% - 8px);
+  left: 0;
+  min-width: 180px;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid #e5e5e0;
+  border-radius: 8px;
+  display: none;
+}
+.resources:hover .resourcePanel,
+.resources:focus-within .resourcePanel {
+  display: grid;
+}
+.resourcePanel a {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.resourcePanel a:hover {
+  background: #f7f7f5;
+  color: var(--brand-red);
 }
 
 .burger {

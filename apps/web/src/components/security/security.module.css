@@ -48,9 +48,10 @@
   gap: 32px;
   align-items: center;
   padding: clamp(28px, 4vw, 48px);
-  border-radius: var(--radius-2xl);
-  background: var(--surface-brand);
-  color: var(--brand-cream);
+  border-radius: 8px;
+  background: #f7f7f5;
+  color: var(--text-primary);
+  border: 1px solid #e5e5e0;
 }
 .disclosure h2 {
   font-size: clamp(26px, 3vw, 40px);

@@ -43,9 +43,9 @@ export function organizationLd(): Thing {
     url: SITE_URL,
     logo: absoluteUrl('/brand/kitstak-icon-512.png'),
     email: CONTACT.email,
-    slogan: 'Sell it. Stock it. Ship it.',
+    slogan: 'Warehouse and job-profit software for 3PL and kitting operations.',
     description:
-      'KitStak is one platform for a CRM, a WMS, Projects and Pulse, on one database and one sign-in.',
+      'KitStak connects clients, orders, inventory and billing for 3PL, kitting and contract-packaging operations.',
     contactPoint: [
       { '@type': 'ContactPoint', contactType: 'sales', email: CONTACT.email, url: absoluteUrl('/contact') },
       {

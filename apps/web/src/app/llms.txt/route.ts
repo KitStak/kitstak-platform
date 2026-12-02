@@ -35,12 +35,12 @@ export function GET(): Response {
     ],
     ['Docs', '/docs', 'Step by step guides for every feature in every app.'],
     ['Security', '/security', 'How KitStak protects accounts, data and payments.'],
-    ['Contact', '/contact', 'Talk to the founder or book a walkthrough.'],
+    ['Contact', '/contact', 'Book a demo.'],
   ];
   const lines = [
     '# KitStak',
     '',
-    `> KitStak runs a CRM, a WMS, Projects and Pulse on one database and one sign-in. Use one app or any mix.${comingSoonSentence()} Built for warehouses, 3PLs and operations teams.`,
+    `> Warehouse and job-profit software for 3PL, kitting and contract packaging. KitStak connects clients, orders, inventory and billing.${comingSoonSentence()}`,
     '',
     '## Products and company',
     '',

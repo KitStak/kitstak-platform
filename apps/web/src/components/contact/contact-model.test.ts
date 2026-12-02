@@ -63,7 +63,7 @@ describe('buildMailto', () => {
     const url = new URL(buildMailto(draft()));
 
     expect(url.protocol).toBe('mailto:');
-    expect(url.searchParams.get('subject')).toBe('Talk to the founder: Northwind & Co');
+    expect(url.searchParams.get('subject')).toBe('Book a demo: Northwind & Co');
   });
 
   test('puts the message first and the sender details after it', () => {

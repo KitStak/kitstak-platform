@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Logo } from './logo';
 import { MobileMenu } from './nav/mobile-menu';
-import { PRIMARY_NAV, PRODUCT_PATHS, isCurrentPath } from './nav/nav-data';
+import { PRIMARY_NAV, PRODUCT_PATHS, RESOURCES_NAV, isCurrentPath } from './nav/nav-data';
 import { ProductsMenu } from './nav/products-menu';
 import { LINKS, ROUTES, START_LABEL, startFreeHref } from './site-links';
 import styles from './header.module.css';
@@ -114,7 +114,7 @@ export function Header({ solid = false }: { readonly solid?: boolean } = {}) {
       </a>
       <div className={`container ${styles.inner}`}>
         <Link href={ROUTES.home} className={styles.brand} aria-label="KitStak home" onClick={closeAll}>
-          <Logo height={20} tone={isSolid ? 'auto' : 'inverse'} />
+          <Logo height={20} tone="auto" />
         </Link>
 
         <nav aria-label="Main navigation" className={styles.nav}>
@@ -151,6 +151,20 @@ export function Header({ solid = false }: { readonly solid?: boolean } = {}) {
               {item.label}
             </Link>
           ))}
+          <div className={styles.resources}>
+            <span className={styles.link}>Resources</span>
+            <div className={styles.resourcePanel}>
+              {RESOURCES_NAV.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isCurrentPath(pathname, item.href) ? 'page' : undefined}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          </div>
         </nav>
 
         <div className={styles.actions}>

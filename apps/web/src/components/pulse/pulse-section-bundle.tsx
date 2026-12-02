@@ -42,10 +42,7 @@ export function PulseBundleSection({ visual }: PulseBundleSectionProps) {
               href={PULSE_IS_LIVE ? getStartedHref(FULL_STACK) : ROUTES.demo}
               className="btn btn-primary btn-lg"
             >
-              {PULSE_IS_LIVE ? BUNDLE.primaryLabel : HERO.walkthroughLabel}{' '}
-              <span className="btn-arrow" aria-hidden>
-                →
-              </span>
+              {PULSE_IS_LIVE ? BUNDLE.primaryLabel : HERO.walkthroughLabel}
             </Link>
             <Link
               href={PULSE_IS_LIVE ? getStartedHref('pulse') : getStartedHref(FULL_STACK)}

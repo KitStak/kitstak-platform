@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
 import { BUNDLE_OFF, TRIAL_DAYS, priceInWords } from '@/lib/pricing';
-import { ROUTES, availabilityLabel, comingSoonSentence, isAppLive, startLink, START_LABEL, HELP_LABEL, startFreeHref } from '../site-links';
+import { ROUTES, availabilityLabel, comingSoonSentence, isAppLive, startLink, START_LABEL, DEMO_LABEL, PRICING_LINK_LABEL, startFreeHref } from '../site-links';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
 import styles from './products-sections.module.css';
@@ -42,26 +42,24 @@ export function StackHero() {
       <div className={`container ${styles.heroInner}`}>
         <div>
           <h1 id="hero-heading" className={styles.heroTitle}>
-            <span>Four products.</span>
-            <span>One stack.</span>
+            KitStak products
           </h1>
           <p className={styles.heroLead}>
-            A CRM for the people who sell, a WMS for the people who ship, Projects for the work in between,
-            and Pulse to show which jobs make money. Each one stands on its own. Stack two or more and they
+            KitStak CRM, KitStak WMS, KitStak Projects and KitStak Pulse. Each one runs on its own. Two or more
             share one sign-in and one bill, and cost {BUNDLE_OFF} less.
             {comingSoonSentence(isAppLive('pulse') ? [] : ['Pulse'])}
           </p>
           <div className={styles.heroActions}>
-            <a href={startFreeHref()} className="btn btn-primary btn-lg">
-              {START_LABEL}{' '}
-              <span className="btn-arrow" aria-hidden>
-                →
-              </span>
+            <a href={startFreeHref()} className="btn btn-primary">
+              {START_LABEL}
             </a>
-            <Link href={ROUTES.pricing} className="btn btn-ghost-inverse btn-lg">
-              Price your stack
+            <Link href={ROUTES.demo} className="btn btn-ghost">
+              {DEMO_LABEL}
             </Link>
           </div>
+          <p className={styles.heroLead}>
+            <Link href={ROUTES.pricing}>{PRICING_LINK_LABEL}</Link>
+          </p>
         </div>
 
         <nav aria-label="Product pages" className={styles.slabs}>
@@ -70,11 +68,11 @@ export function StackHero() {
               <span className={styles.slabName}>{slab.name}</span>
               <span className={styles.slabLine}>{slab.line}</span>
               <span className={styles.slabGo}>
-                Explore <span aria-hidden>→</span>
+                {slab.name}
               </span>
             </Link>
           ))}
-          <p className={styles.slabNote}>One bar per product. Stack the ones you need.</p>
+          <p className={styles.slabNote}>Open a product to see what it does.</p>
         </nav>
       </div>
     </section>
@@ -162,7 +160,7 @@ export function Lineup() {
     <section id="lineup" className="section" aria-labelledby="lineup-heading">
       <div className="container">
         <h2 id="lineup-heading" className="h2" data-reveal>
-          Pick where to start.
+          Compare products
         </h2>
         <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
           Most teams start with the one that hurts most today, and add the others when they are ready.
@@ -192,12 +190,7 @@ export function Lineup() {
                   ))}
                 </ul>
                 <div className={styles.cardActions}>
-                  <Link href={card.href} className="btn btn-ghost">
-                    Explore {card.name}{' '}
-                    <span className="btn-arrow" aria-hidden>
-                      →
-                    </span>
-                  </Link>
+                  <Link href={card.href}>{card.name}</Link>
                   {/* A product whose app is not open yet gets a walkthrough, not a start link. */}
                   <Link href={start.href} className="text-link">
                     {start.label}
@@ -359,13 +352,12 @@ export function Compare({ visual }: { readonly visual: React.ReactNode }) {
         <div className={styles.compareHead}>
           <div>
             <h2 id="together-heading" className="h2" data-reveal>
-              Better stacked.
+              Using more than one product
             </h2>
             <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-              Every app reads the same customer record. Link a CRM account to the customer your warehouse
-              ships for, and sales can see what is on the shelf. Add Projects, and the work for that customer
-              points at the deal and the order it is about. Add Pulse, and you can turn a won deal or a work
-              order into a job, then see its profit as the work is logged.
+              The apps read the same customer record. Link a CRM account to the customer your warehouse
+              ships for, and sales can see what is on the shelf. Projects can point a task at the deal or the
+              order. Pulse can turn a won deal or a work order into a job and show its profit.
             </p>
           </div>
           <div data-reveal>{visual}</div>
@@ -380,7 +372,7 @@ export function Compare({ visual }: { readonly visual: React.ReactNode }) {
         >
           <table className={styles.table}>
             <caption className="visually-hidden">
-              What you get with each product and with two or more stacked
+              What you get with each product and with two or more together
             </caption>
             <thead>
               <tr>
@@ -393,7 +385,7 @@ export function Compare({ visual }: { readonly visual: React.ReactNode }) {
                   </th>
                 ))}
                 <th scope="col" className={styles.bothCol}>
-                  <StakMark lit="both" size={32} /> Stacked
+                  <StakMark lit="both" size={32} /> Together
                 </th>
               </tr>
             </thead>
@@ -445,27 +437,21 @@ export function StartSteps() {
       <div className={`container ${styles.start}`}>
         <div>
           <h2 id="start-heading" className="h2" data-reveal>
-            Set it up yourself.
+            Account setup
           </h2>
-          <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-            No sales call and no setup project. Create an account, pick your apps and KitStak builds the plan.
-          </p>
-          <div className={styles.startActions} data-reveal>
-            <a href={startFreeHref()} className="btn btn-primary btn-lg">
-              {START_LABEL}{' '}
-              <span className="btn-arrow" aria-hidden>
-                →
-              </span>
+          <p className="lead">Create an account and pick the apps. The trial starts then.</p>
+          <div className={styles.startActions}>
+            <a href={startFreeHref()} className="btn btn-primary">
+              {START_LABEL}
             </a>
-            <Link href={ROUTES.getStarted} className="btn btn-ghost btn-lg">
-              {HELP_LABEL}
+            <Link href={ROUTES.demo} className="btn btn-ghost">
+              {DEMO_LABEL}
             </Link>
           </div>
         </div>
         <ol className={styles.steps}>
           {STEPS.map((step, i) => (
             <li key={step.title} data-reveal style={{ '--reveal-delay': 90 * i } as React.CSSProperties}>
-              <span className={`numeral ${styles.stepIndex}`}>{i + 1}</span>
               <div>
                 <h3 className={styles.stepTitle}>{step.title}</h3>
                 <p className={styles.stepBody}>{step.body}</p>

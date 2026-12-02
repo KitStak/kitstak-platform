@@ -1,0 +1,91 @@
+.problem {
+  display: grid;
+  gap: 12px;
+  max-width: 68ch;
+}
+.problem p,
+.story p,
+.card p {
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 26px;
+}
+.sunken {
+  background: #f7f7f5;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.card {
+  background: #ffffff;
+  border: 1px solid #e5e5e0;
+  border-radius: 8px;
+  padding: 24px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.card h2 {
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.card a,
+.story a,
+.prices + p a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.story {
+  display: grid;
+  gap: 12px;
+  max-width: 68ch;
+}
+.story blockquote {
+  margin: 8px 0 0;
+}
+.story blockquote p {
+  color: var(--text-primary);
+  font-size: 18px;
+  line-height: 28px;
+}
+.cite {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.prices {
+  list-style: none;
+  margin: 24px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+}
+.prices li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e5e5e0;
+  font-size: 16px;
+}
+@media (max-width: 900px) {
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .card h2 {
+    font-size: 28px;
+  }
+}

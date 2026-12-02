@@ -49,8 +49,8 @@ const explorer = renderToStaticMarkup(createElement(PricingExplorer));
 
 describe('pricing page: the parts SPEC 4.2 lists', () => {
   test('has the heading and the monthly and yearly switch', () => {
-    expect(`${HERO.titleTop} ${HERO.titleBottom}`).toBe('Simple prices. Pay only for the apps you use.');
-    expect(text(explorer)).toContain('Simple prices. Pay only for the apps you use.');
+    expect(HERO.titleTop).toBe('Pricing');
+    expect(text(explorer)).toContain('Pricing');
     expect(text(explorer)).toContain('Monthly');
     expect(text(explorer)).toContain('Yearly, save 15%');
     expect(explorer.match(/<h1/g)).toHaveLength(1);
@@ -66,9 +66,9 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
     expect(all).toContain('$349 per warehouse each month');
     expect(all).toContain('$12 per user each month');
     expect(all).toContain('$29 each month for your whole team. Up to 5 seats.');
-    // One label for one action: the four cards and the calculator's bar all say "Start free".
-    expect(explorer.match(/>Start free</g)).toHaveLength(PRODUCT_IDS.length + 1);
-    expect(text(explorer)).not.toMatch(/Start my free trial|Start free trial|Set up your Stak/);
+    // One label for one action: the four cards and the calculator's bar all say "Start free trial".
+    expect(explorer.match(/>Start free trial</g)).toHaveLength(PRODUCT_IDS.length + 2);
+    expect(text(explorer)).not.toMatch(/Start my free trial|Set up your Stak/);
   });
 
   test('each start button goes straight to portal sign-up with that app, from the pricing page', () => {
@@ -84,20 +84,19 @@ describe('pricing page: the parts SPEC 4.2 lists', () => {
     }
   });
 
-  test('under the total: the trial line, the trial button with the cart, and "Help me choose"', () => {
+  test('under the total: the trial button with the cart, and a demo link', () => {
     const html = calculator(CALCULATOR_START);
 
     expect(testIdText(html, 'quote-total')).toBe('$395.20');
-    expect(text(html)).toContain('14 days free. No card needed.');
-    expect(text(html)).toContain('Start free');
+    expect(text(html)).toContain('Start free trial');
     const start = hrefs(html).find((href) => href.startsWith(`${LINKS.portal}/signup`));
     expect(parseHandoff(new URL(start ?? '').searchParams)).toEqual({
       selection: CALCULATOR_START,
       profile: {},
       source: 'pricing',
     });
-    expect(text(html)).toContain('Help me choose');
-    expect(hrefs(html)).toContain('/get-started?stack=crm%2Cwms&seats=5&warehouses=1&billing=monthly');
+    expect(text(html)).toContain('Book a demo');
+    expect(hrefs(html)).toContain('/contact?topic=demo');
   });
 
   test('explains billing in four parts, with the worked example from the catalog', () => {
@@ -215,8 +214,8 @@ describe('product pages', () => {
     const start = hrefs(html).find((href) => href.startsWith(`${LINKS.portal}/signup`));
 
     expect(text(html)).toContain(listPrice(id));
-    expect(text(html)).toContain('Start free');
-    expect(text(html)).toContain('14 days free. No card needed.');
+    expect(text(html)).toContain('Start free trial');
+    expect(text(html)).toContain('View pricing');
     expect(parseHandoff(new URL(start ?? '').searchParams)).toEqual({
       selection: { products: [id], seats: 1, warehouses: 1, interval: 'monthly' },
       profile: {},

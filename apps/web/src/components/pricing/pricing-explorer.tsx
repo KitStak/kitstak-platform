@@ -4,13 +4,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
   PLANNED_PRICE_NOTE,
-  TRIAL_LINE,
-  YEARLY_OFF,
   includedSeatsLabel,
   monthlyTerms,
   priceOf,
   unitPerMonth,
-  unitPerYear,
 } from '@/lib/pricing';
 import type { BillingInterval, PlanSelection, PricedProductId } from '@/lib/pricing';
 import { CALCULATOR_START, selectionFromSearch } from '@/lib/calculator';
@@ -31,15 +28,6 @@ import { PriceCalculator } from '../stak/bundle-calculator';
 import { BillingToggle } from '../stak/stak-parts';
 import { CALCULATOR, CARDS_NOTE, HERO, PLANNED_LEAD } from './pricing-content';
 import styles from './pricing.module.css';
-
-/** The small line under a card's price. It says what paying yearly changes, in both positions of the switch. */
-function yearlyLine(product: PricedProductId, interval: BillingInterval): string {
-  const price = priceOf(product);
-  if (interval === 'monthly') return `Save ${YEARLY_OFF} when you pay yearly.`;
-  return price.quantityFrom === 'flat'
-    ? `Paid yearly: ${unitPerYear(product)} each year.`
-    : `Paid yearly: ${unitPerYear(product)} per ${price.unit} each year.`;
-}
 
 interface PriceCardProps {
   readonly product: ProductId;
@@ -69,7 +57,6 @@ function PriceCard({ product, interval }: PriceCardProps) {
           {seats ? `. ${seats}.` : ''}
         </span>
       </p>
-      <p className={styles.cardYearly}>{yearlyLine(product, interval)}</p>
       {/* A product whose app is not open yet gets a walkthrough, not a start button. */}
       {isOpen ? (
         <a
@@ -85,7 +72,7 @@ function PriceCard({ product, interval }: PriceCardProps) {
         </Link>
       )}
       <Link href={PRODUCT_ROUTE[product]} className={styles.cardMore}>
-        See what is in {price.shortName} <span aria-hidden>→</span>
+        {price.name}
       </Link>
     </article>
   );
@@ -116,14 +103,12 @@ function PlannedPriceCard({ product, interval }: { readonly product: PlannedProd
           {seats ? `. ${seats}.` : ''}
         </span>
       </p>
-      <p className={styles.cardYearly}>
-        {yearlyLine(product, interval)} {PLANNED_PRICE_NOTE}
-      </p>
+      <p className={styles.cardYearly}>{PLANNED_PRICE_NOTE}</p>
       <Link href={notify.href} className={`btn btn-ghost btn-block ${styles.cardStart}`}>
         {notify.label}
       </Link>
       <Link href={PRODUCT_ROUTE[product]} className={styles.cardMore}>
-        See what is in {price.shortName} <span aria-hidden>→</span>
+        {price.name}
       </Link>
     </article>
   );
@@ -148,9 +133,8 @@ export function PricingExplorer() {
     <>
       <section id="top" className={styles.hero} aria-labelledby="pricing-heading">
         <div className={`container ${styles.heroInner}`}>
-          <p className={styles.heroKicker}>{HERO.kicker}</p>
           <h1 id="pricing-heading" className={styles.heroTitle}>
-            <span>{HERO.titleTop}</span> <span>{HERO.titleBottom}</span>
+            {HERO.titleTop}
           </h1>
           <p className={styles.heroLead}>{HERO.lead}</p>
           <div className={styles.heroToggle}>
@@ -166,9 +150,7 @@ export function PricingExplorer() {
               <PriceCard key={id} product={id} interval={selection.interval} />
             ))}
           </div>
-          <p className={styles.cardsNote}>
-            <strong>{CARDS_NOTE}</strong> {TRIAL_LINE}
-          </p>
+          <p className={styles.cardsNote}>{CARDS_NOTE}</p>
         </div>
       </section>
 

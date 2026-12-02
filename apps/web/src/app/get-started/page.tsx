@@ -7,7 +7,7 @@ import { StakWizard } from '@/components/wizard/stak-wizard';
 const CHOICES = isAppLive('pulse') ? 'the CRM, the WMS, Projects, Pulse' : 'the CRM, the WMS, Projects';
 
 export const metadata: Metadata = {
-  title: 'Set up your Stak - KitStak',
+  title: 'Set up KitStak',
   description: `Choose ${CHOICES} or any mix. Tell us about your operation. Get a price and a setup plan, then start your free trial. It takes about five minutes.`,
   alternates: { canonical: '/get-started' },
 };

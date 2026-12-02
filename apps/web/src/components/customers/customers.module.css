@@ -14,12 +14,12 @@
   text-underline-offset: 3px;
 }
 .title {
-  margin-top: 14px;
-  max-width: 18ch;
-  font-size: clamp(38px, 5.6vw, 76px);
-  letter-spacing: -0.04em;
-  line-height: 1;
-  font-weight: 800;
+  margin-top: 0;
+  max-width: 22ch;
+  font-size: 56px;
+  letter-spacing: -1px;
+  line-height: 1.15;
+  font-weight: 700;
   text-wrap: balance;
 }
 .lead {

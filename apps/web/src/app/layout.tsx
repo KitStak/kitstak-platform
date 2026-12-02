@@ -35,13 +35,13 @@ export const metadata: Metadata = {
   alternates: {
     types: { 'application/rss+xml': [{ url: '/articles/feed.xml', title: 'KitStak articles' }] },
   },
-  title: 'KitStak - CRM, WMS, Projects and Pulse on one stack',
+  title: 'KitStak - warehouse and job-profit software for 3PL and kitting',
   description: PULSE_IS_LIVE
-    ? 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Use the CRM, the WMS, Projects, Pulse, or any mix.'
-    : 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Use the CRM, the WMS, Projects or any mix. Pulse is coming soon.',
+    ? 'Warehouse and job-profit software for 3PL, kitting and contract packaging. KitStak connects clients, orders, inventory and billing.'
+    : 'Warehouse and job-profit software for 3PL, kitting and contract packaging. KitStak connects clients, orders, inventory and billing. Pulse is coming soon.',
   openGraph: {
     title: 'KitStak',
-    description: 'CRM, WMS, Projects and Pulse on one stack.',
+    description: 'Warehouse and job-profit software for 3PL, kitting and contract packaging.',
     url: 'https://kitstak.com',
     siteName: 'KitStak',
     type: 'website',
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f1e9' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
     { media: '(prefers-color-scheme: dark)', color: '#0d0e10' },
   ],
 };

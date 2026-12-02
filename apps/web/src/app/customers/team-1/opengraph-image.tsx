@@ -7,7 +7,7 @@ export const contentType = OG_CONTENT_TYPE;
 export default function Image() {
   return ogImage({
     brand: 'kitstak',
-    promise: 'Team 1. Two tools to one stack.',
+    promise: 'How Team 1 runs on KitStak.',
     address: 'kitstak.com/customers/team-1',
   });
 }

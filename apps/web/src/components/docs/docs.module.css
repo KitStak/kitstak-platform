@@ -1,9 +1,9 @@
 /* Docs: home, app overview and page. Three columns on a wide screen: sidebar, page, "On this page". */
 
 .hero {
-  background: var(--surface-brand);
-  color: var(--brand-cream);
-  padding: calc(var(--header-h) + clamp(36px, 5vw, 72px)) 0 clamp(36px, 5vw, 64px);
+  background: #ffffff;
+  color: var(--text-primary);
+  padding: 112px 0 48px;
 }
 .heroKicker {
   font-size: var(--type-base);
@@ -11,12 +11,12 @@
   color: var(--on-brand-muted);
 }
 .heroTitle {
-  margin-top: 12px;
+  margin-top: 0;
   max-width: 20ch;
-  font-size: clamp(36px, 5vw, 64px);
-  letter-spacing: -0.04em;
-  line-height: 1.02;
-  font-weight: 800;
+  font-size: 56px;
+  letter-spacing: -1px;
+  line-height: 1.15;
+  font-weight: 700;
   text-wrap: balance;
 }
 .heroLead {

@@ -83,7 +83,7 @@ export function CustomerCard() {
       <div className={mock.head}>
         <div>
           <div className={mock.title}>Harbor &amp; Pine</div>
-          <div className={mock.sub}>Customer · one record across every app · sample data</div>
+          <div className={mock.sub}>Customer · sample data</div>
         </div>
       </div>
       <ul className={mock.rows}>

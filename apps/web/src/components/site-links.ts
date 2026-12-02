@@ -263,8 +263,14 @@ export function startableStack(stack: Stack): Stack {
 /** Every product a visitor can start on today. The whole stack once every app is open. */
 export const STARTABLE_STACK: Stack = startableStack(PRODUCT_IDS);
 
-/** The label on every button that books a walkthrough. */
-export const WALKTHROUGH_LABEL = 'Book a walkthrough';
+/** Secondary button on marketing pages. Replaces walkthrough, founder and "help me choose" labels. */
+export const DEMO_LABEL = 'Book a demo';
+
+/** Text link to the pricing page. Never a button. */
+export const PRICING_LINK_LABEL = 'View pricing';
+
+/** Kept so existing call sites compile. The words are the demo label. */
+export const WALKTHROUGH_LABEL = DEMO_LABEL;
 
 /**
  * The walkthrough form. A link from exactly one product names it (`&product=pulse`), so the form can
@@ -296,10 +302,13 @@ export function pricingHref(stack?: Stack | ProductId): string {
 }
 
 /** The one label on every button that starts a free trial. The same words on every page. */
-export const START_LABEL = 'Start free';
+export const START_LABEL = 'Start free trial';
 
-/** The label on every link to the five question wizard, for a visitor who wants help picking apps. */
-export const HELP_LABEL = 'Help me choose';
+/**
+ * Retired as a marketing label. Still exported so a missed import does not say "Help me choose".
+ * New links use `DEMO_LABEL`.
+ */
+export const HELP_LABEL = DEMO_LABEL;
 
 /**
  * The short road: straight to portal sign-up. Four fields, then the app picker, and the trial is
@@ -332,8 +341,8 @@ export function startLink(product: SiteProductId): StartLink {
   if (isAnnouncedApp(product) && !isAppLive(product)) return { href: notifyHref(product), label: NOTIFY_LABEL };
   if (isPlannedProductId(product)) return { href: notifyHref(product), label: NOTIFY_LABEL };
   return isAppLive(product)
-    ? { href: startFreeHref(product, 'product'), label: `Start with ${START_NAME[product]}` }
-    : { href: walkthroughHref(product), label: WALKTHROUGH_LABEL };
+    ? { href: startFreeHref(product, 'product'), label: START_LABEL }
+    : { href: walkthroughHref(product), label: DEMO_LABEL };
 }
 
 /**

@@ -18,10 +18,10 @@ import {
 } from '@/lib/pricing';
 
 export const HERO = {
-  kicker: 'Pricing',
-  titleTop: 'Simple prices.',
-  titleBottom: 'Pay only for the apps you use.',
-  lead: `Try every app free for ${TRIAL_DAYS} days. No card needed. Cancel any time.`,
+  kicker: '',
+  titleTop: 'Pricing',
+  titleBottom: '',
+  lead: `Each app has its own price. ${TRIAL_DAYS}-day free trial. No credit card. Cancel any time.`,
 } as const;
 
 export const CARDS_NOTE = `Use two or more apps and save ${BUNDLE_OFF} on every one.`;
@@ -30,7 +30,7 @@ export const CARDS_NOTE = `Use two or more apps and save ${BUNDLE_OFF} on every 
 export const PLANNED_LEAD = `${comingSoonNames()} ${COMING_SOON_APPS.length === 1 ? 'has a price' : 'have prices'} but no app yet. Not in the calculator. When an app opens, it counts toward the bundle.`;
 
 export const CALCULATOR = {
-  title: 'Price your plan.',
+  title: 'Estimate your monthly cost',
   lead: 'Switch apps on and set your size. This is the total you see at sign-up and on your invoice, to the cent.',
 } as const;
 
@@ -48,7 +48,7 @@ export const BILLING_RULES: readonly BillingRule[] = [
     title: 'Your trial is free',
     lines: [
       `You get ${TRIAL_DAYS} days with full access to the apps you pick.`,
-      'No card needed. Nothing is charged unless you pick a plan.',
+      'No card needed. You are not charged unless you pick a plan.',
     ],
   },
   {
@@ -70,7 +70,7 @@ export const BILLING_RULES: readonly BillingRule[] = [
   {
     title: 'Your data stays yours',
     lines: [
-      'Nothing is deleted when a trial ends, a plan pauses or a plan ends.',
+      'Records stay in place when a trial ends, a plan pauses or a plan ends.',
       'Your apps become view only. You can still open, read and export everything.',
     ],
   },

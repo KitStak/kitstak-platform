@@ -18,7 +18,8 @@ const MAX_MESSAGE = 1200;
 export function ContactForm() {
   const searchParams = useSearchParams();
   const [draft, setDraft] = useState<ContactDraft>(() => {
-    const topic = parseTopic(searchParams.get('topic'));
+    const requested = searchParams.get('topic');
+    const topic = requested ? parseTopic(requested) : 'founder';
     return {
       topic,
       name: '',
@@ -126,7 +127,7 @@ export function ContactForm() {
 
       <div className={styles.submit}>
         <button type="submit" className="btn btn-primary btn-lg">
-          {topic.action} <span className="btn-arrow" aria-hidden>→</span>
+          {topic.action}
         </button>
         <p className={styles.fine}>
           Opens your email app with this message addressed to {CONTACT.email}. Nothing is sent from this page.

@@ -108,7 +108,11 @@ describe('/pulse copy rules', () => {
       /testimonial|case study|trusted by|customers (love|say)|\bbest\b in|world class|seamless|revolutionary/i,
       /\bapi\b|webhook/i,
     ];
-    for (const text of COPY) for (const pattern of banned) expect(text).not.toMatch(pattern);
+    for (const text of COPY) {
+      // The site-wide trial button. The trial itself is the catalog's, not a Pulse claim.
+      if (text === 'Start free trial') continue;
+      for (const pattern of banned) expect(text).not.toMatch(pattern);
+    }
   });
 
   it('uses the product word for extra services, and explains it once for searchers', () => {

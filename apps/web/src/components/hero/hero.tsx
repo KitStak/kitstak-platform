@@ -1,37 +1,42 @@
 import Link from 'next/link';
-import { TRIAL_LINE } from '@/lib/pricing';
-import { HELP_LABEL, ROUTES, START_LABEL, startFreeHref } from '../site-links';
-import { OrderStack } from './order-stack';
+import { HERO_TRIAL_NOTE } from '@/lib/pricing';
+import { DEMO_LABEL, ROUTES, START_LABEL, startFreeHref } from '../site-links';
 import styles from './hero.module.css';
 
-/** The chip loop (./hero-loop) is unmounted, not deleted. The hero uses the original animated order stack. */
+/** Home hero. The sample is a still of KitStak Pulse jobs, labeled as sample data. */
 export function Hero() {
   return (
     <section id="top" className={styles.hero} aria-labelledby="hero-heading">
       <div className={`container ${styles.inner}`}>
         <div className={styles.copy}>
           <h1 id="hero-heading" className={styles.title}>
-            Put the whole operation on <span className={styles.accent}>one stack.</span>
+            Warehouse and job-profit software for 3PL, kitting and contract packaging
           </h1>
           <p className={styles.lead}>
-            KitStak runs your customers, your warehouse, your projects and your job profit on one database and one
-            sign-in. The deal your team closes is the order your floor picks, the project that delivers it and the job
-            you see the profit on.
+            KitStak connects your clients, orders, inventory and billing in one system, so you can see what every job
+            and every client earns. No re-keying between a CRM, a WMS and spreadsheets.
           </p>
           <div className={styles.actions}>
             <a href={startFreeHref()} className="btn btn-primary" data-testid="hero-start">
-              {START_LABEL} <span className="btn-arrow" aria-hidden>→</span>
+              {START_LABEL}
             </a>
-            <Link href={ROUTES.getStarted} className="btn btn-ghost-inverse" data-testid="hero-help">
-              {HELP_LABEL}
+            <Link href={ROUTES.demo} className="btn btn-ghost" data-testid="hero-help">
+              {DEMO_LABEL}
             </Link>
           </div>
-          {/* What "Start free" means, right under the button. The number comes from the one catalog. */}
           <p className={styles.note} data-testid="hero-trial-note">
-            {TRIAL_LINE}
+            {HERO_TRIAL_NOTE}
           </p>
         </div>
-        <OrderStack />
+        <figure className={styles.shot}>
+          <img
+            src="/pulse/shots/jobs-desktop-light-1200.webp"
+            alt="Sample job list in KitStak Pulse, with profit by job"
+            width={1200}
+            height={750}
+          />
+          <figcaption>Sample data. Jobs in KitStak Pulse.</figcaption>
+        </figure>
       </div>
     </section>
   );
