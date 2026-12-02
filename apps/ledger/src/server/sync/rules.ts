@@ -118,3 +118,45 @@ export function compareParity(input: {
   const differences = rows.filter((row) => row.differenceCents !== BigInt(0));
   return { matches: differences.length === 0, compared: rows.length, rows, differences };
 }
+
+const INSTANT = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i;
+
+/**
+ * A moment from Postgres text (`2026-12-02 10:21:47.461-06`, what `timestamptz::text` gives) or ISO
+ * 8601, as a Date. Null when it is not a moment. A time without a zone is read as UTC.
+ */
+export function parseInstant(text: string | null | undefined): Date | null {
+  const match = INSTANT.exec((text ?? '').trim());
+  if (!match) return null;
+  const zone = match[3] ? (match[3].toUpperCase() === 'Z' ? 'Z' : /^[+-]\d{2}$/.test(match[3]) ? `${match[3]}:00` : match[3].replace(/^([+-]\d{2})(\d{2})$/, '$1:$2')) : 'Z';
+  const time = match[2]!.length === 5 ? `${match[2]}:00` : match[2]!;
+  const date = new Date(`${match[1]}T${time}${zone}`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** ISO 8601 in UTC to the whole second, rounded down (`2026-12-02T16:21:47Z`): what a change feed is asked from. */
+export function isoSeconds(date: Date): string {
+  return `${date.toISOString().slice(0, 19)}Z`;
+}
+
+export interface ChangeWindow {
+  /** Where to read the change feed from, ISO 8601. */
+  readonly since: string;
+  /** Set when the cursor was older than the feed keeps: changes before `since` were not read. */
+  readonly missedBefore: string | null;
+}
+
+/** An hour inside the provider's limit, so a clock running ahead on either side never tips it over. */
+const WINDOW_MARGIN_MS = 3_600_000;
+
+/**
+ * Where the change feed is read from: the last read (else when the mapping was saved), never older
+ * than the feed keeps (QuickBooks: 30 days). Older than that is cut to the limit and reported, because
+ * changes made there before it can only be found by sending those months again.
+ */
+export function changeWindow(cursor: string | null, fallback: string | null, now: Date, keepsDays: number): ChangeWindow {
+  const from = parseInstant(cursor) ?? parseInstant(fallback) ?? now;
+  const earliest = new Date(now.getTime() - keepsDays * 86_400_000 + WINDOW_MARGIN_MS);
+  if (from.getTime() < earliest.getTime()) return { since: isoSeconds(earliest), missedBefore: isoSeconds(earliest) };
+  return { since: isoSeconds(from), missedBefore: null };
+}

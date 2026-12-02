@@ -16,10 +16,13 @@ import type { AccountingProvider, PushRequest } from '../provider';
 import type { Connection, DocType, RemoteAccount, RemoteChange, RemoteParty, RemoteRef, RemoteTerm, RemoteTrialBalance, SyncDoc, Tokens } from '../types';
 import { missingForUpdate, ownedHash, qboWrites, remoteSummary, type QboBody, type QboEntity } from './qbo-map';
 import { fiscalYearStart, readTrialBalance, type ReportBalance } from './qbo-report';
+import { isoSeconds, parseInstant } from '../rules';
 
 export const QBO_MAX_PER_MINUTE = 500;
 export const QBO_MAX_AT_ONCE = 10;
 export const QBO_MINOR_VERSION = '75';
+/** Change data capture answers for changes in the last 30 days only. */
+export const QBO_CDC_DAYS = 30;
 /** Exposed for the rate window test. */
 export { takeSlot as takeQboSlot };
 export const QBO_SCOPE = 'com.intuit.quickbooks.accounting';
@@ -99,6 +102,7 @@ export class QboProvider implements AccountingProvider {
   readonly id = 'qbo' as const;
   readonly label = 'QuickBooks Online';
   readonly bringInTypes = ['Invoice', 'Bill', 'Payment', 'Purchase'] as const;
+  readonly changeFeedDays = QBO_CDC_DAYS;
   readonly watchedTypes = ['Invoice', 'CreditMemo', 'Payment', 'Deposit', 'Bill', 'VendorCredit', 'BillPayment', 'Purchase', 'Transfer', 'JournalEntry'] as const;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -391,7 +395,10 @@ export class QboProvider implements AccountingProvider {
   }
 
   async fetchChanges(conn: Connection, since: string, types: readonly string[]): Promise<RemoteChange[]> {
-    const json = await this.call(conn, 'GET', 'cdc', { query: { entities: types.join(','), changedSince: since } });
+    // QuickBooks reads changedSince only as ISO 8601; Postgres text ("2026-12-02 10:21:47.461-06") is refused.
+    const instant = parseInstant(since);
+    if (!instant) throw new SyncError('setup', 'Ledger could not tell when it last read changes from QuickBooks. Read changes again, and if it happens again, tell KitStak.');
+    const json = await this.call(conn, 'GET', 'cdc', { query: { entities: types.join(','), changedSince: isoSeconds(instant) } });
     const out: RemoteChange[] = [];
     for (const block of (json.CDCResponse as { QueryResponse?: Record<string, unknown>[] }[] | undefined) ?? []) {
       for (const response of block.QueryResponse ?? []) {

@@ -22,7 +22,7 @@ import { amountToCents } from '@/server/sync/providers/qbo-map';
 import { isSyncError } from '@/server/sync/errors';
 import type { AccountingProvider } from '@/server/sync/provider';
 import { getProvider } from '@/server/sync/registry';
-import { hashOf } from '@/server/sync/rules';
+import { changeWindow, hashOf, parseInstant } from '@/server/sync/rules';
 import { isDocType, type Connection, type RemoteChange } from '@/server/sync/types';
 import { requireRight } from './access';
 import { logActivity } from './activity';
@@ -167,18 +167,26 @@ export interface RemoteFeedResult {
   readonly polled: boolean;
   readonly conflicts: number;
   readonly madeInRemote: number;
+  /** Set when Ledger had not read the feed for longer than it keeps: changes made there before this were not read. */
+  readonly missedBefore: string | null;
 }
 
-/** Reads waiting webhook notifications and, every 30 minutes, the change feed. */
+/** What a gap in the change feed means, in plain words. */
+export function feedGapWords(missedBefore: string, days: number): string {
+  const day = new Date(missedBefore).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  return `QuickBooks only shares the last ${days} days of changes, and Ledger had not read them for longer than that. Changes made in QuickBooks before ${day} were not read. Use Send again for those months so both sides match.`;
+}
+
+/** Reads waiting webhook notifications and, every 30 minutes, the change feed (from where it last read, at most as far back as the feed keeps). */
 export const readRemoteChanges = scoped(async function readRemoteChanges(ctx: DomainContext, options: { readonly provider?: AccountingProvider; readonly force?: boolean; readonly settleSeconds?: number } = {}): Promise<RemoteFeedResult> {
   const provider = options.provider ?? getProvider(PROVIDER);
   const connection = await loadConnection(db, ctx);
-  if (!connection || connection.status !== 'connected' || !connection.mappedAt) return { events: 0, polled: false, conflicts: 0, madeInRemote: 0 };
+  if (!connection || connection.status !== 'connected' || !connection.mappedAt) return { events: 0, polled: false, conflicts: 0, madeInRemote: 0, missedBefore: null };
   let conn: Connection;
   try {
     conn = await openConnection(ctx, provider);
   } catch (error) {
-    if (isSyncError(error)) return { events: 0, polled: false, conflicts: 0, madeInRemote: 0 };
+    if (isSyncError(error)) return { events: 0, polled: false, conflicts: 0, madeInRemote: 0, missedBefore: null };
     throw error;
   }
   let conflicts = 0;
@@ -200,15 +208,24 @@ export const readRemoteChanges = scoped(async function readRemoteChanges(ctx: Do
       await db.execute(sql`update ledger.sync_remote_events set attempts = attempts + 1, last_error = ${isSyncError(error) ? error.message : 'Unexpected error'}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`);
     }
   }
-  const due = options.force || !connection.cdcCheckedAt || Date.parse(connection.cdcCheckedAt) < Date.now() - CDC_EVERY_MINUTES * 60_000;
+  // The cursor comes back from Postgres as text ("2026-12-02 10:21:47.461-06"), so it is parsed, never passed on as it is.
+  const checked = parseInstant(connection.cdcCheckedAt);
+  const due = options.force || !checked || checked.getTime() < Date.now() - CDC_EVERY_MINUTES * 60_000;
+  let missedBefore: string | null = null;
   if (due) {
-    const since = connection.cdcCheckedAt ?? new Date(Date.parse(connection.mappedAt)).toISOString();
-    const started = new Date().toISOString();
-    const changes = await provider.fetchChanges(conn, since, provider.watchedTypes);
+    const started = new Date();
+    const window = changeWindow(connection.cdcCheckedAt, connection.mappedAt, started, provider.changeFeedDays);
+    const changes = await provider.fetchChanges(conn, window.since, provider.watchedTypes);
     for (const change of changes) count(await classifyChange(ctx, provider, conn, change, connection.startDate));
-    await db.execute(sql`update ledger.sync_connections set cdc_checked_at = ${started}::timestamptz, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}`);
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`update ledger.sync_connections set cdc_checked_at = ${started.toISOString()}::timestamptz, updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER}`);
+      if (window.missedBefore) {
+        missedBefore = window.missedBefore;
+        await logActivity(tx, ctx, { verb: 'sync.feed_gap', entityType: 'sync', after: { missedBefore, message: feedGapWords(missedBefore, provider.changeFeedDays) } });
+      }
+    });
   }
-  return { events: waiting.rows.length, polled: due, conflicts, madeInRemote: made };
+  return { events: waiting.rows.length, polled: due, conflicts, madeInRemote: made, missedBefore };
 });
 
 async function openChange(ctx: DomainContext, id: string): Promise<{ id: string; kind: string; status: string; remote_type: string; remote_id: string; local_type: string | null; local_id: string | null; payload: Record<string, unknown>; remote_sync_token: string | null; label: string | null }> {

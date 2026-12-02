@@ -478,6 +478,26 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
     expect(report.differences.find((row) => row.remoteName === 'Checking')!.ledgerAccounts.map((account) => account.number)).toContain('1000');
   }, 120_000);
 
+  it('reads the change feed from an ISO time, never Postgres text, and at most 30 days back', async () => {
+    const cdcCalls = () => sandbox.requests.filter((request) => request.method === 'GET' && request.path === 'cdc').length;
+    // Read twice: the second starts from the cursor Postgres stored, which comes back as text. The company in memory
+    // refuses anything but ISO 8601, as QuickBooks does, so both reads going through is the proof.
+    const before = cdcCalls();
+    expect((await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 })).missedBefore).toBeNull();
+    expect((await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 })).polled).toBe(true);
+    expect(cdcCalls()).toBe(before + 2);
+    // Not read for 45 days: read from 30 days back, and say what was missed.
+    await w.org.query(`update ledger.sync_connections set cdc_checked_at = now() - interval '45 days' where org_id = $1`, [w.org.orgId]);
+    const gap = await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 });
+    expect(gap.polled).toBe(true);
+    expect(Date.parse(gap.missedBefore!)).toBeGreaterThan(Date.now() - 30 * 86_400_000);
+    expect(Date.parse(gap.missedBefore!)).toBeLessThan(Date.now() - 29 * 86_400_000);
+    const [logged] = await w.org.query<{ after: { message: string } }>(`select after from ledger.activity where org_id = $1 and verb = 'sync.feed_gap' order by created_at desc limit 1`, [w.org.orgId]);
+    expect(logged!.after.message).toMatch(/^QuickBooks only shares the last 30 days of changes, and Ledger had not read them for longer than that\. Changes made in QuickBooks before \w+ \d+, \d{4} were not read\. Use Send again for those months so both sides match\.$/);
+    // The cursor moved on: the next read is an ordinary one.
+    expect((await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 })).missedBefore).toBeNull();
+  }, 60_000);
+
   it('keeps two workers apart with the lease', async () => {
     const one = await sendNewInvoice(w, inM(24), '10.00');
     const two = await sendNewInvoice(w, inM(24), '20.00');

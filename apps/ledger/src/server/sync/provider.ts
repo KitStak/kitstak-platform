@@ -53,6 +53,8 @@ export interface AccountingProvider {
   readonly bringInTypes: readonly string[];
   /** Remote types the change feed watches. */
   readonly watchedTypes: readonly string[];
+  /** How many days back the change feed answers (QuickBooks: 30). */
+  readonly changeFeedDays: number;
 }
 
 export type SaleItemNeed = { readonly kind: 'item'; readonly itemId: string; readonly accountId: string } | { readonly kind: 'account_item'; readonly accountId: string };

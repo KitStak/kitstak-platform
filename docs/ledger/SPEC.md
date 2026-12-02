@@ -1016,7 +1016,8 @@ here. **Status: not yet run against a real sandbox (no sandbox credentials yet).
 - **Rate limits.** The QuickBooks provider keeps under the published per company limits (requests a minute and requests at once), stated as constants in
   `qbo.ts`, and backs off on 429.
 - **Conflicts.** Ledger owns what it makes. A webhook (`/api/v1/webhooks/qbo`, signature checked with `QBO_WEBHOOK_VERIFIER`) or the change data capture poll
-  (every 30 minutes) records QuickBooks changes in `remote_changes`. A Ledger made document changed in QuickBooks becomes a `conflict`: it is not overwritten,
+  (every 30 minutes) records QuickBooks changes in `remote_changes`. The poll asks from its last read as ISO 8601 and never more than 30 days back, which is
+  all QuickBooks keeps; after a longer gap it logs from when changes were not read and says to use Send again for those months. A Ledger made document changed in QuickBooks becomes a `conflict`: it is not overwritten,
   and `/settings/accounting` shows both versions with **Send Ledger's version** or **Keep QuickBooks and stop syncing this one** (the second is logged and
   listed in the close). A stale `SyncToken` error refetches, and only becomes a conflict when the fields Ledger owns differ.
 - **Made in QuickBooks.** Invoices, bills, payments and expenses made in QuickBooks after the start date are listed as "Made in QuickBooks, not in Ledger" with

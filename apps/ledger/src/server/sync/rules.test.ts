@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { open, parseKey, seal, SealError } from './crypto';
 import { duplicateFault, plainQboFault } from './errors';
 import { accountClash, partyClash, suggestAccount, suggestParty, vendorDisplayName, remoteAccountKind } from './matching';
-import { afterFailure, compareParity, hashOf, PARK_AFTER_FAILURES, requestIdFor, stableJson, verifyWebhook, webhookSignature } from './rules';
+import { afterFailure, changeWindow, compareParity, hashOf, isoSeconds, parseInstant, PARK_AFTER_FAILURES, requestIdFor, stableJson, verifyWebhook, webhookSignature } from './rules';
 import type { RemoteAccount } from './types';
 
 const B = (n: number) => BigInt(n);
@@ -219,5 +219,27 @@ describe('a setup record QuickBooks already has the number or name of', () => {
       kind: 'park',
       message: 'QuickBooks already uses the name Clash Roasters for another customer, vendor or employee, so it cannot add this customer. Match Clash Roasters in Settings, Accounting, or rename one of them in QuickBooks, then send it again.',
     });
+  });
+});
+
+describe('where the change feed is read from (8.5)', () => {
+  it('reads Postgres text and ISO 8601 as the same moment, and nothing else', () => {
+    expect(parseInstant('2026-12-02 10:21:47.461-06')!.toISOString()).toBe('2026-12-02T16:21:47.461Z');
+    expect(parseInstant('2026-12-02 10:21:47+05:30')!.toISOString()).toBe('2026-12-02T04:51:47.000Z');
+    expect(parseInstant('2026-12-02T16:21:47Z')!.toISOString()).toBe('2026-12-02T16:21:47.000Z');
+    expect(parseInstant('2026-12-02 16:21')!.toISOString()).toBe('2026-12-02T16:21:00.000Z');
+    expect(parseInstant('yesterday')).toBeNull();
+    expect(parseInstant(null)).toBeNull();
+    expect(isoSeconds(new Date('2026-12-02T16:21:47.999Z'))).toBe('2026-12-02T16:21:47Z');
+  });
+
+  const now = new Date('2026-12-02T16:30:00Z');
+  it('starts from the last read, sent as ISO 8601', () => {
+    expect(changeWindow('2026-12-02 10:21:47.461-06', null, now, 30)).toEqual({ since: '2026-12-02T16:21:47Z', missedBefore: null });
+    expect(changeWindow(null, '2026-11-20 08:00:00+00', now, 30)).toEqual({ since: '2026-11-20T08:00:00Z', missedBefore: null });
+  });
+
+  it('never reaches further back than the feed keeps, and says from when', () => {
+    expect(changeWindow('2026-10-01 00:00:00+00', null, now, 30)).toEqual({ since: '2026-11-02T17:30:00Z', missedBefore: '2026-11-02T17:30:00Z' });
   });
 });

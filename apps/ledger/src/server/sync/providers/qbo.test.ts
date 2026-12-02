@@ -221,6 +221,26 @@ describe('changes made in QuickBooks (8.5)', () => {
     expect(calls[0]!.url.searchParams.get('changedSince')).toBe('2026-12-01T08:00:00Z');
   });
 
+  it('asks with ISO 8601 even when the cursor is Postgres text, and refuses a cursor that is not a time', async () => {
+    const { provider, calls } = replay([{ match: is('GET', '/cdc'), file: 'cdc.json' }]);
+    await provider.fetchChanges(conn, '2026-12-02 10:21:47.461-06', ['Invoice']);
+    expect(calls[0]!.url.searchParams.get('changedSince')).toBe('2026-12-02T16:21:47Z');
+    await expect(provider.fetchChanges(conn, 'not a time', ['Invoice'])).rejects.toMatchObject({ kind: 'setup' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('the company in memory refuses Postgres text and a time older than 30 days, as QuickBooks does', async () => {
+    const sandbox = new QboSandbox();
+    const ask = async (since: string) => {
+      const url = `https://sandbox.test/v3/company/${sandbox.realmId}/cdc?entities=Invoice&changedSince=${encodeURIComponent(since)}`;
+      return (await sandbox.fetch(url, { headers: { Authorization: `Bearer ${sandbox.accessToken}` } })).json() as Promise<{ Fault?: { Error: { Detail: string }[] }; CDCResponse?: unknown }>;
+    };
+    const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    expect((await ask('2026-12-02 10:21:47.461-06')).Fault!.Error[0]!.Detail).toBe('Property Name:cdc with changedSince date 2026-12-02 10:21:47.461-06 which is older than fixed days specified is unsupported or invalid');
+    expect((await ask(old)).Fault!.Error[0]!.Detail).toMatch(/which is older than fixed days specified is unsupported or invalid$/);
+    expect((await ask(sandbox.now())).CDCResponse).toBeDefined();
+  });
+
   it('reads both webhook shapes', () => {
     expect(parseWebhook(fixture('webhook-legacy.json'))).toEqual([
       { realmId: '9130350000000001', name: 'Invoice', id: '130', operation: 'Update', lastUpdated: '2026-12-01T17:10:00.000Z' },

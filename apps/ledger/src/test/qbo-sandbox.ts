@@ -10,6 +10,8 @@
  *     account whose AcctNum another account uses (business validation fault 6000);
  *   - refuses a full update without a field QuickBooks requires, and a Deposit update without
  *     DepositToAccountRef even when sparse (fault 2020, as a live sandbox answered);
+ *   - reads `changedSince` only as ISO 8601 and only for the last 30 days, refusing anything else with
+ *     the fault a live sandbox answered to Postgres text;
  *   - works out its trial balance from the objects it holds, posting each as QuickBooks does, for the
  *     period start_date and end_date name together (either one alone falls back to this fiscal year
  *     to date, as QuickBooks does), in sections with Debit and Credit columns.
@@ -289,9 +291,14 @@ export class QboSandbox {
   }
 
   private cdc(entities: string, since: string): unknown {
+    // Like QuickBooks: only ISO 8601 is read, and only the last 30 days are kept. Both refusals carry the text a live sandbox answered.
+    const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(since);
+    // The 30 days count on the wall clock, as QuickBooks' own servers do (the stamp clock here runs ahead for ordering).
+    if (!iso || Date.parse(since) < Date.now() - 30 * 86_400_000)
+      return this.fault(400, '10000', 'An application error has occurred while processing your request', `Property Name:cdc with changedSince date ${since} which is older than fixed days specified is unsupported or invalid`);
     const blocks: Record<string, unknown>[] = [];
     for (const entity of entities.split(',')) {
-      const rows = [...(this.tables.get(entity)?.values() ?? [])].filter((row) => String((row.MetaData as { LastUpdatedTime?: string } | undefined)?.LastUpdatedTime ?? '') >= since);
+      const rows = [...(this.tables.get(entity)?.values() ?? [])].filter((row) => Date.parse(String((row.MetaData as { LastUpdatedTime?: string } | undefined)?.LastUpdatedTime ?? '')) >= Date.parse(since));
       if (rows.length > 0) blocks.push({ [entity]: rows.map((row) => (row.status === 'Deleted' ? { Id: row.Id, status: 'Deleted', MetaData: row.MetaData } : row)), startPosition: 1, maxResults: rows.length });
     }
     return { CDCResponse: [{ QueryResponse: blocks }], time: this.now() };
