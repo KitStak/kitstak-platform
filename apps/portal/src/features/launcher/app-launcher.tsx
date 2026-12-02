@@ -6,6 +6,7 @@ import { AppIcon, type AppIconId } from '@kitstak/ui/app-icon';
 import { LogoMark } from '@kitstak/ui/logo';
 import { filterApps, type SearchableApp } from '@/lib/app-search';
 import { cn } from '@/components/ui';
+import { SearchHint } from './search-hint';
 
 /**
  * One quiet line about the plan state of an app: days left in a free trial, a payment that is past
@@ -91,11 +92,13 @@ function shortName(name: string): string {
 /**
  * The home page: the KitStak mark, a greeting with the person's first name, one search box, quick
  * action pills, then a single row of app icons with their names. Typing filters the row; Enter
- * opens the first app that matches.
+ * opens the first app that matches. The empty box shows questions about the team's own work, one at
+ * a time (they only hint at the search to come: nothing runs them yet).
  */
 export function AppLauncher({
   greeting,
   firstName,
+  searchHints,
   apps,
   actions,
   shortcut,
@@ -103,6 +106,8 @@ export function AppLauncher({
   /** "Good morning". The page picks it on the server so it does not change after load. */
   readonly greeting: string;
   readonly firstName: string | null;
+  /** The rotating placeholder questions, picked on the server. */
+  readonly searchHints: readonly string[];
   readonly apps: readonly LauncherApp[];
   readonly actions: readonly LauncherAction[];
   readonly shortcut: LauncherShortcut | null;
@@ -134,7 +139,7 @@ export function AppLauncher({
         )}
       </p>
 
-      <form role="search" onSubmit={openFirst} className="relative mt-10 w-full max-w-[640px]">
+      <form role="search" onSubmit={openFirst} className="relative mt-10 w-full max-w-[760px]">
         <label htmlFor={searchId} className="sr-only">
           Search apps
         </label>
@@ -144,7 +149,8 @@ export function AppLauncher({
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search apps…"
+          // The rotating hint below stands in for a placeholder.
+          placeholder=""
           autoComplete="off"
           // The page is the search box: it takes the cursor as soon as it loads.
           autoFocus
@@ -154,10 +160,11 @@ export function AppLauncher({
             'focus-visible:border-border-strong focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
           )}
         />
+        <SearchHint hints={searchHints} hidden={query.length > 0} />
       </form>
 
       {actions.length > 0 ? (
-        <nav aria-label="Quick actions" className="mt-5 flex max-w-[640px] flex-wrap justify-center gap-2.5">
+        <nav aria-label="Quick actions" className="mt-5 flex max-w-[760px] flex-wrap justify-center gap-2.5">
           {actions.map((action) => (
             <Link
               key={action.id}
