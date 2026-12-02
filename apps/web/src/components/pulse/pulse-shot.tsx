@@ -1,6 +1,5 @@
 import {
   PULSE_SHOTS,
-  PULSE_SHOT_THEMES,
   SIDE_COLUMN_SIZES,
   SIDE_COLUMN_VIEWS,
   fullSizeFile,
@@ -22,12 +21,9 @@ interface PulseShotProps {
   readonly children: React.ReactNode;
 }
 
-/** The media query for one view and theme. Dark sources come first, so light ones need no theme. */
-function mediaFor(view: PulseShotView, theme: PulseShotTheme): string | undefined {
-  const parts: string[] = [];
-  if (theme === 'dark') parts.push('(prefers-color-scheme: dark)');
-  if (view.upTo) parts.push(`(max-width: ${view.upTo}px)`);
-  return parts.length > 0 ? parts.join(' and ') : undefined;
+/** The media query for one view. The marketing site is light only, so dark captures are not offered. */
+function mediaFor(view: PulseShotView): string | undefined {
+  return view.upTo ? `(max-width: ${view.upTo}px)` : undefined;
 }
 
 function avifSet(slot: PulseShotSlot, view: PulseShotView, theme: PulseShotTheme): string {
@@ -41,13 +37,12 @@ function webpFile(slot: PulseShotSlot, view: PulseShotView, theme: PulseShotThem
 
 /**
  * One visual slot on the Pulse page. When the slot is marked ready in pulse-shots.ts it renders the
- * real product screenshot: the phone, tablet or desktop capture to fit the screen, light or dark to
- * match the visitor's system theme. Otherwise it renders the coded visual passed in. In a side column
+ * real product screenshot: the phone, tablet or desktop capture to fit the screen, always the light
+ * capture. Otherwise it renders the coded visual passed in. In a side column
  * the slot must be the Jobs screen, the one screen with a picture made for a narrow column.
  *
- * The caption ends with a link that opens the screen at full size, and the link covers the picture
- * too, so a click or a tap on the picture opens it. There is one link for each theme and the style
- * sheet shows the one that matches the picture.
+ * The caption ends with a link that opens the light screen at full size, and the link covers the
+ * picture too, so a click or a tap on the picture opens it.
  */
 export function PulseShot({ slot, onBrand = false, inSideColumn = false, children }: PulseShotProps) {
   const shot = PULSE_SHOTS[slot];
@@ -56,27 +51,25 @@ export function PulseShot({ slot, onBrand = false, inSideColumn = false, childre
   const desktop = views.at(-1);
   if (!shot.ready || !desktop) return <>{children}</>;
 
-  const sources = views.flatMap((view, index) =>
-    (['dark', 'light'] as const).flatMap((theme) => [
-      <source
-        key={`${index}-${theme}-avif`}
-        type="image/avif"
-        media={mediaFor(view, theme)}
-        srcSet={avifSet(shot, view, theme)}
-        sizes={sizes}
-        width={view.width}
-        height={view.height}
-      />,
-      <source
-        key={`${index}-${theme}-webp`}
-        type="image/webp"
-        media={mediaFor(view, theme)}
-        srcSet={webpFile(shot, view, theme)}
-        width={view.width}
-        height={view.height}
-      />,
-    ]),
-  );
+  const sources = views.flatMap((view, index) => [
+    <source
+      key={`${index}-avif`}
+      type="image/avif"
+      media={mediaFor(view)}
+      srcSet={avifSet(shot, view, 'light')}
+      sizes={sizes}
+      width={view.width}
+      height={view.height}
+    />,
+    <source
+      key={`${index}-webp`}
+      type="image/webp"
+      media={mediaFor(view)}
+      srcSet={webpFile(shot, view, 'light')}
+      width={view.width}
+      height={view.height}
+    />,
+  ]);
 
   return (
     <figure
@@ -101,12 +94,10 @@ export function PulseShot({ slot, onBrand = false, inSideColumn = false, childre
       <figcaption>
         <strong>{shot.label}.</strong> A real KitStak Pulse screen with sample data. The clients and jobs are
         made up.{' '}
-        {PULSE_SHOT_THEMES.map((theme) => (
-          <a key={theme} className={styles.full} data-theme={theme} href={fullSizeFile(shot, theme)}>
-            Open it full size
-            <span className="visually-hidden">: {shot.label}</span>
-          </a>
-        ))}
+        <a className={styles.full} data-theme="light" href={fullSizeFile(shot, 'light')}>
+          Open it full size
+          <span className="visually-hidden">: {shot.label}</span>
+        </a>
       </figcaption>
     </figure>
   );

@@ -53,17 +53,6 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 4px;
 }
-.full[data-theme='dark'] {
-  display: none;
-}
-@media (prefers-color-scheme: dark) {
-  .full[data-theme='light'] {
-    display: none;
-  }
-  .full[data-theme='dark'] {
-    display: inline;
-  }
-}
 
 /* On the navy band: a light caption and a rule that shows against navy. */
 .shot[data-on-brand] img {

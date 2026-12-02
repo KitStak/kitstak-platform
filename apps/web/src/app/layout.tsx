@@ -51,15 +51,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0e10' },
-  ],
+  themeColor: '#ffffff',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${bebas.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      // Shared tokens follow the OS dark theme unless this is set. The marketing site stays light.
+      data-theme="light"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${bebas.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Static string: marks JS as available before first paint so scroll reveals do not flash. */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
