@@ -1,4 +1,5 @@
 import 'server-only';
+import { ClosedMonthBanner } from '@/features/close/closed-month-banner';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Clock3, Pencil, Wallet } from 'lucide-react';
@@ -110,6 +111,7 @@ async function ExpenseView({ page, detail }: { readonly page: LedgerPage; readon
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <StatusCallout detail={detail} />
+          {detail.status === 'approved' || detail.status === 'paid' || detail.status === 'void' ? <ClosedMonthBanner ctx={page.ctx} date={detail.spentOn} instead="It can still be paid back. A fix goes on an expense dated in an open month." /> : null}
           <Panel>
             <dl className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
               <Fact label="Amount" value={formatCents(detail.amountCents)} />

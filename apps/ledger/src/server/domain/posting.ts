@@ -71,6 +71,10 @@ export function asDomainError(error: unknown): unknown {
     const month = /month_closed:(\d{4}-\d{2})/.exec(found.message ?? '')?.[1];
     return new DomainError('CONFLICT', month ? closedMonthMessage(month) : 'That month is closed.');
   }
+  if (found?.code === 'KL010') {
+    const reopen = /^reopen_order/.test(found.message ?? '');
+    return new DomainError('CONFLICT', reopen ? 'Only the latest closed month can be reopened. Reopen the later months first.' : 'Months close in order. Close the earlier month first.');
+  }
   if (found?.code === 'KL001') return new DomainError('VALIDATION', 'This entry does not balance, so nothing was saved.');
   if (found?.code === 'KL005') return new DomainError('CONFLICT', 'Ledger uses this account, so it can be renamed or renumbered but not archived or given another type.');
   if (found?.code === 'KL006') return new DomainError('CONFLICT', 'This rate is used on invoices, so its rate cannot change. Add a new rate and archive this one.');

@@ -99,6 +99,9 @@ export const accruals = ledgerSchema.table('accruals', {
   lines: jsonb('lines').$type<Record<string, unknown>[]>().notNull().default([]),
   source: text('source').$type<'pulse' | 'manual'>().notNull(),
   createdBy: uuid('created_by'),
+  note: text('note'),
+  replacedAt: tstz('replaced_at'),
+  replacedBy: uuid('replaced_by'),
 });
 
 export const attachments = ledgerSchema.table('attachments', {

@@ -75,3 +75,25 @@ export const pulseJobLabels = scoped(async function pulseJobLabels(ctx: DomainCo
     return new Map();
   }
 });
+
+/**
+ * Pulse's own close state for a month (SPEC 4.11 `pulse_checks`): null when the workspace has no
+ * Pulse; else whether Pulse has closed the month itself and how many of its days are not reviewed.
+ * Read only, fail soft (a failure reads as "no Pulse").
+ */
+export const pulseMonthState = scoped(async function pulseMonthState(ctx: DomainContext, month: string): Promise<{ readonly closed: boolean } | null> {
+  if (!/^\d{4}-\d{2}$/.test(month)) return null;
+  try {
+    const flags = await orgModuleFlags(ctx.orgId);
+    if (!flags.pulse) return null;
+    const found = await pulseRead<{ ok: boolean }>(sql`select to_regclass('pulse.periods') is not null as ok`);
+    if (!found.rows[0]?.ok) return null;
+    const result = await pulseRead<{ closed: boolean }>(
+      sql`select exists (select 1 from pulse.periods where org_id = ${ctx.orgId}::uuid and status = 'closed' and period_month = ${`${month}-01`}::date) as closed`,
+    );
+    return { closed: Boolean(result.rows[0]?.closed) };
+  } catch (error) {
+    softFail('month', error);
+    return null;
+  }
+});

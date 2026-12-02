@@ -1,4 +1,5 @@
 import 'server-only';
+import { ClosedMonthBanner } from '@/features/close/closed-month-banner';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Plus } from 'lucide-react';
@@ -152,6 +153,7 @@ export async function JournalEntryPage({ refValue }: { readonly refValue: string
       }
     >
       <div className="flex flex-col gap-4" data-testid="journal-entry">
+        <ClosedMonthBanner ctx={page.ctx} date={entry.entryDate} instead="To fix it, post a new entry dated in an open month." />
         <Panel>
           <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <Fact label="Date" value={formatIsoDate(entry.entryDate)} />

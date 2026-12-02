@@ -1,4 +1,5 @@
 import 'server-only';
+import { ClosedMonthBanner } from '@/features/close/closed-month-banner';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Landmark, Plus } from 'lucide-react';
@@ -262,6 +263,7 @@ export async function PaymentPage({ refValue }: { readonly refValue: string }) {
     >
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" data-testid="payment-detail">
         <div className="flex min-w-0 flex-col gap-4">
+          <ClosedMonthBanner ctx={page.ctx} date={detail.receivedOn} instead="What is left of it can still be applied to invoices in an open month." />
           <Panel>
             <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
               <Fact label="Amount" value={formatCents(detail.amountCents)} />

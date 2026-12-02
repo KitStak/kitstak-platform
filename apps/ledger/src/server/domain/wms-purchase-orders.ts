@@ -122,3 +122,45 @@ export const poLineFacts = scoped(async function poLineFacts(ctx: DomainContext,
     return null;
   }
 });
+
+export interface WmsBillNotInvoiced {
+  readonly id: string;
+  readonly billNumber: string | null;
+  readonly clientName: string | null;
+  readonly periodEnd: string;
+  readonly totalCents: string;
+}
+
+/**
+ * Approved warehouse bills with a period end in `month` that are on no live invoice (SPEC 4.11
+ * `wms_billed`). Null when the workspace has no warehouse billing. Read only, fail soft.
+ */
+export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(ctx: DomainContext, month: string): Promise<readonly WmsBillNotInvoiced[] | null> {
+  if (!/^\d{4}-\d{2}$/.test(month)) return null;
+  try {
+    const flags = await orgModuleFlags(ctx.orgId);
+    if (!flags.wms) return null;
+    const exists = await siblingRead<{ ok: boolean }>(sql`select to_regclass('core.wms_tenants') is not null as ok`);
+    if (!exists.rows[0]?.ok) return null;
+    const schema = await asSystem('sibling read: this workspace own warehouse bills for the close checklist (WMS schemas have no Ledger policy)', () => findWmsTenantSchema(db, ctx.orgId));
+    if (!schema || !isWmsSchemaName(schema)) return null;
+    const table = await siblingRead<{ ok: boolean }>(sql`select to_regclass(${`"${schema}"."billing_reports"`}) is not null as ok`);
+    if (!table.rows[0]?.ok) return null;
+    const result = await siblingRead<{ id: string; bill_number: string | null; client: string | null; period_end: string; total: string }>(
+      sql`select r.id::text as id, r.bill_number, c.name as client, left(r.period_end::text, 10) as period_end,
+                 round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
+            from ${wmsTable(schema, 'billing_reports')} r
+            left join core.customers c on c.org_id = ${ctx.orgId}::uuid and c.id::text = r.client_id::text
+           where r.bill_status = 'Approved' and r.calc_status = 'Successful'
+             and left(r.period_end::text, 7) = ${month}
+             and not exists (select 1 from ledger.invoice_sources s join ledger.invoices i on i.org_id = s.org_id and i.id = s.invoice_id
+                              where s.org_id = ${ctx.orgId}::uuid and s.active and s.source_type = 'wms_bill' and s.source_ref = 'wms:bill:' || r.id::text
+                                and i.deleted_at is null and i.status <> 'void')
+           order by r.period_end, r.bill_number limit 200`,
+    );
+    return result.rows.map((row) => ({ id: row.id, billNumber: row.bill_number, clientName: row.client, periodEnd: row.period_end, totalCents: row.total }));
+  } catch (error) {
+    softFail('bills', error);
+    return null;
+  }
+});

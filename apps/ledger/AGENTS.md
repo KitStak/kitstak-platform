@@ -21,9 +21,9 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   gate with `ledgerPage(path, nav)`, routes with `apiRoute(handler, { rights })`, actions in the domain with `requireRight`.
 - **Words**: no em or en dashes, no double dashes, and never "billing" or "subscription" on screen (`copy-rules.test.ts`). Debit and credit only on the
   Journal, the chart of accounts and reports.
-- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices, collections, bills, expenses, bank).
+- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices, collections, bills, expenses, bank, close).
 
-Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments), Phase 5 (expenses) and Phase 6 (bank import and matching) done. Phase 1: customers on `core.customers` with
+Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments), Phase 5 (expenses), Phase 6 (bank import and matching) and Phase 7 (close) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added
 unasked; archiving a temp agency needs the Crew yes), items, tax rates, terms, the chart of accounts and source mappings with their
 Settings pages, and CSV in and out for the five setup streams (`src/server/csv`, `src/server/domain/setup-csv.ts`, `setup-import.ts`).
@@ -69,6 +69,20 @@ date, finish only at $0.00, finished lines locked, an admin reopens the latest w
 (views, filter, bulk confirm of close matches, Pick another, Create from this line, rules), `/bank/[id]/reconcile`, the unmatched bank lines
 report and CSVs, Home cash and Needs you, the Bank badge. Seed step 7 (`seed/bank.ts`): last month's statements made from what Ledger
 recorded, written to `test-results/seed-statements/`, brought in twice, every suggestion confirmed by finance@ but the 3 planned lines.
+Phase 7: the month end close. A closed month locks its documents in the database (0009, KL003 on the OLD and NEW date of every
+posted invoice, payment, application, write off, deposit, bill, bill payment and application, expense, payment to people, transfer, and every
+line of a posted invoice, bill or expense; derived fields stay writable, drafts are free) and months close in order with only the latest
+reopening (KL010). Checklist steps read live in `domain/close-checks.ts` (bank accounts are checked from their first statement month; WMS
+bills not invoiced and Pulse's own month read fail soft from `wms-purchase-orders.ts` and `pulse-jobs.ts`); ticks, the accrual review, tasks,
+Close and Reopen in `domain/close.ts` (one transaction: re check, book the accrual and its reversal through `posting.ts`, replacing an earlier
+close's accrual, save the snapshot); the template in `close-template.ts`; pure rules in `lib/calc/close.ts` and `lib/calc/accrual.ts` (the
+Apex example). Profit and loss (whole months from `account_month_totals`) and the balance sheet (as of any date, year profit in equity) in
+`domain/financial-statements.ts` and `lib/calc/statements.ts`; the snapshot and the live reports use the same builders. Screens: `/close`,
+`/close/[month]`, Settings Close checklist, reports Profit and loss, Balance sheet and Close pack (with CSVs), closed month banners on
+invoice, bill, expense, payment and entry pages, Home Needs you (your close tasks due, last month not closed). Seed step 8 (`seed/close.ts`):
+every month before last closed in order (the month before last books the 3,500.00 Apex accrual), last month left open and blocked by the
+bank lines. Pulse's same transaction lock and its blocking checks arrive with the Pulse bridge (Phase 9); without it the Pulse step is a
+warning that reads whether Pulse closed the month.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
 Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then

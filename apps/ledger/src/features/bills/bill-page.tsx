@@ -1,4 +1,5 @@
 import 'server-only';
+import { ClosedMonthBanner } from '@/features/close/closed-month-banner';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Clock3, PackageSearch, Pencil } from 'lucide-react';
@@ -122,6 +123,7 @@ async function BillView({ page, detail }: { readonly page: LedgerPage; readonly 
           </Panel>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
+          {draft ? null : <ClosedMonthBanner ctx={page.ctx} date={detail.billDate} instead="A later payment can still pay it. To change the amount, enter a vendor credit dated in an open month." />}
           {draft ? <ApprovalCallout detail={detail} canEnter={page.can('bill:enter')} /> : null}
           {detail.voided ? (
             <div role="status" className="rounded-lg border border-border-subtle bg-muted px-4 py-3 text-sm text-fg-secondary">

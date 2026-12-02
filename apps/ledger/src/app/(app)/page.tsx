@@ -14,6 +14,8 @@ import { moneyHeadline, needsYou } from '@/server/domain/home';
 import { billsHome } from '@/server/domain/payables-reads';
 import { expensesHome } from '@/server/domain/expense-reads';
 import { bankHome } from '@/server/domain/bank-reads';
+import { closeHome } from '@/server/domain/close';
+import { monthLabel } from '@/features/close/months';
 import { ledgerPage } from '@/server/page';
 import { formatCents } from '@/lib/money';
 import { formatIsoDate } from '@/lib/dates';
@@ -29,7 +31,7 @@ export default async function HomePage() {
   if (page.locked) return null;
   // Approvers land on Bills and submitters on Expenses (SPEC 6): no money home for them.
   if (page.blocked) redirect(landingPath(page.access.role));
-  const [headline, claimable, aging, needs, bills, expenses, bank] = await Promise.all([
+  const [headline, claimable, aging, needs, bills, expenses, bank, close] = await Promise.all([
     moneyHeadline(page.ctx),
     canClaimLedger(page.ctx),
     agingReport(page.ctx),
@@ -37,6 +39,7 @@ export default async function HomePage() {
     page.can('ap:read') ? billsHome(page.ctx) : Promise.resolve(null),
     expensesHome(page.ctx),
     bankHome(page.ctx),
+    closeHome(page.ctx, page.can('period:close')),
   ]);
   const items = [
     bills && bills.waitingForMe > 0 && { href: '/bills?tab=waiting', text: `${plural(bills.waitingForMe, 'bill is', 'bills are')} waiting for your approval`, tone: 'warning' },
@@ -51,6 +54,8 @@ export default async function HomePage() {
     needs.drafts > 0 && { href: routes.invoices('drafts'), text: `${plural(needs.drafts, 'invoice draft is', 'invoice drafts are')} waiting to be sent`, tone: 'info' },
     needs.disputesOpen > 0 && { href: collectionsSection(ATTENTION_ANCHORS.disputes), text: `${plural(needs.disputesOpen, 'dispute is', 'disputes are')} open`, tone: 'info' },
     needs.promisesDue > 0 && { href: routes.collections(), text: `${plural(needs.promisesDue, 'promise to pay comes', 'promises to pay come')} due in the next 2 days`, tone: 'info' },
+    close.myTasksDue > 0 && { href: routes.close(), text: `${plural(close.myTasksDue, 'close task of yours is', 'close tasks of yours are')} due`, tone: 'warning' },
+    close.monthToClose && { href: routes.closeMonth(close.monthToClose), text: `${monthLabel(close.monthToClose)} is not closed yet`, tone: 'info' },
     bank.unmatched > 0 && { href: routes.bank(), text: `${plural(bank.unmatched, 'bank line waits', 'bank lines wait')} for a match`, tone: 'warning' },
     needs.paymentsToDeposit > 0 && { href: '/payments?tab=deposits', text: `${plural(needs.paymentsToDeposit, 'payment is', 'payments are')} waiting to be deposited`, tone: 'info' },
     bills && bills.dueSoonCount > 0 && page.can('bill:pay') && { href: routes.payBills(), text: `${plural(bills.dueSoonCount, 'bill comes', 'bills come')} due in the next 7 days, ${formatCents(bills.dueSoonCents)}`, tone: 'info' },

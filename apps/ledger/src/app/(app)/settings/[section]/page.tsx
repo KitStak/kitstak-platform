@@ -15,6 +15,8 @@ import { approvalSettings } from '@/server/domain/bill-settings';
 import { AccountsSection, AppsSection, ItemsSection, TaxSection, TermsSection } from '@/features/setup/sections';
 import { ShowTabs } from '@/features/setup/parts';
 import { ledgerPage, type LedgerPage } from '@/server/page';
+import { CloseTemplateEditor } from '@/features/settings/close-template-editor';
+import { closeTemplate } from '@/server/domain/close-template';
 
 export const metadata: Metadata = { title: 'Settings' };
 
@@ -23,7 +25,6 @@ const DOC_WORDS: Readonly<Record<string, string>> = { invoice: 'Invoices', credi
 
 const EMPTY: Readonly<Record<string, string>> = {
   general: 'Your company name, address and logo go on every invoice. Payment instructions are printed at the foot.',
-  close: 'Add your own month end tasks, with an owner and a due day of the next month. Each shows on the close checklist.',
   accounting: 'Connect QuickBooks Online to send every posted entry there. Ledger keeps its own books either way.',
   sample: 'Load a small sample to try Ledger: 3 customers, 6 invoices, 4 bills and a statement. Clear it in one step.',
   audit: 'Every change in Ledger writes who did it and when. The log shows here.',
@@ -64,6 +65,10 @@ async function SectionBody({ slug, page, archived }: { readonly slug: string; re
     );
   }
   if (slug === 'approvals') return <ApprovalsEditor settings={await approvalSettings(page.ctx)} canManage={page.can('settings:manage')} />;
+  if (slug === 'close') {
+    const data = await closeTemplate(page.ctx);
+    return <CloseTemplateEditor rows={data.rows} people={data.people} canManage={page.can('settings:manage')} />;
+  }
   if (slug === 'math') return <MathPage />;
   return <EmptyState title="Nothing set here yet" description={EMPTY[slug] ?? ''} illustration="workspace" />;
 }
