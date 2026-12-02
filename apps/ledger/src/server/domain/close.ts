@@ -12,6 +12,10 @@
  * Reopen (`period:reopen`, owner): only the latest closed month, a reason is required and logged.
  * The posted accrual stays; the next close replaces it. Ticks and the accrual review are cleared
  * so the next close looks again.
+ *
+ * With Pulse, Close also closes the Pulse month and Reopen opens it, in the same transaction
+ * (`@kitstak/pulse-bridge` lockMonthForLedger / reopenMonthForLedger, SPEC 9.4): a failure in either
+ * rolls back both.
  */
 import 'server-only';
 import { randomUUID } from 'node:crypto';
@@ -20,15 +24,17 @@ import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { appUrls } from '@/server/env';
-import { monthEnd, planAccrual, reversalDate } from '@/lib/calc/accrual';
+import { accrualRowsFromPulse, monthEnd, planAccrual, reversalDate, type SuggestedAccrualRow } from '@/lib/calc/accrual';
 import { addMonths, CLOSE_STEP_KEYS, isMonth, latestClosed, monthsBetween, monthState, nextToClose, readiness, type CloseStepKey, type MonthFacts, type MonthState, type Readiness, type Tick } from '@/lib/calc/close';
 import { formatIsoDate } from '@/lib/dates';
 import { formatCents, inCentsBounds } from '@/lib/money';
 import { monthLabel } from '@/features/close/months';
+import { lockMonthForLedger, reopenMonthForLedger, type BridgeExecutor } from '@kitstak/pulse-bridge';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { agingReport, type AgingReport } from './aging-reads';
 import { apAgingReport, type ApAgingReport } from './payables-reads';
+import { pulseEarnedBilled, pulseMonthState } from './pulse-jobs';
 import { closeSteps, siblingFacts, type AccrualReviewState, type CloseStepView } from './close-checks';
 import { accrualPosted, accrualReversed } from './posting-rules';
 import { asDomainError, postEntry, reverseEntry } from './posting';
@@ -189,6 +195,8 @@ export interface CloseMonthView {
   readonly postedAccrual: { readonly totalCents: string; readonly entryNumber: string | null; readonly reversalNumber: string | null; readonly note: string | null } | null;
   readonly snapshot: CloseSnapshot | null;
   readonly customers: readonly { readonly id: string; readonly name: string }[];
+  /** Starting rows of the accrual review from Pulse (earned and billed per customer), when none is saved. */
+  readonly suggestedAccrual: readonly SuggestedAccrualRow[];
   readonly people: readonly { readonly id: string; readonly name: string }[];
 }
 
@@ -262,6 +270,7 @@ export const closeMonthView = scoped(async function closeMonthView(ctx: DomainCo
     postedAccrual: p ? { totalCents: p.total, entryNumber: p.entry, reversalNumber: p.reversal, note: p.note } : null,
     snapshot: closed ? row.snapshot : null,
     customers: customers.rows,
+    suggestedAccrual: checklist.accrual || closed ? [] : accrualRowsFromPulse((await pulseEarnedBilled(ctx, monthEnd(month))) ?? [], new Map(customers.rows.map((c) => [c.id, c.name]))),
     people: people.rows,
   };
 });
@@ -482,6 +491,8 @@ export const closeMonth = scoped(async function closeMonth(ctx: DomainContext, m
         sql`update ledger.periods set status = 'closed', closed_at = now(), closed_by = ${actorUserId(ctx)}, checklist = ${JSON.stringify(saved)}::jsonb,
                    snapshot = ${JSON.stringify(snapshot)}::jsonb, updated_at = now() where id = ${row.id}::uuid`,
       );
+      // Pulse closes in this same transaction (SPEC 9.4): a failure here undoes Ledger's close too.
+      if (siblings.pulse !== null) await lockMonthForLedger(tx as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: actorUserId(ctx) }, { month });
       return { month, accrualCents: accrual?.totalCents ?? '0' };
     });
   } catch (error) {
@@ -494,6 +505,7 @@ export const reopenMonth = scoped(async function reopenMonth(ctx: DomainContext,
   if (!isMonth(month)) throw notFound('That month');
   const why = reason.trim();
   if (why.length < 3 || why.length > 500) throw invalid('Say why the month is reopened.', { reason: 'Needed, up to 500 letters.' });
+  const usesPulse = (await pulseMonthState(ctx, month)) !== null;
   try {
     await db.transaction(async (tx) => {
       const row = await periodRow(tx, ctx.orgId, month, true);
@@ -506,6 +518,8 @@ export const reopenMonth = scoped(async function reopenMonth(ctx: DomainContext,
                    checklist = '{}'::jsonb, updated_at = now() where id = ${row.id}::uuid`,
       );
       await logActivity(tx, ctx, { verb: 'period.reopened', entityType: 'period', entityId: row.id, before: { status: 'closed', closedAt: row.closed_at }, after: { status: 'open' }, meta: { month, reason: why } });
+      // Pulse opens with it, in the same transaction, when this workspace uses Pulse.
+      if (usesPulse) await reopenMonthForLedger(tx as unknown as BridgeExecutor, { orgId: ctx.orgId, userId: actorUserId(ctx) }, { month, reason: why });
     });
   } catch (error) {
     throw asDomainError(error);

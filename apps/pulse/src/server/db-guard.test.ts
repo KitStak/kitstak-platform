@@ -83,6 +83,7 @@ const SIBLING_ALLOWED = new Set([
   'server/domain/access.ts',
   'server/domain/people.ts',
   'server/domain/ledger.ts',
+  'server/domain/sync-ledger.ts',
   'features/jobs/server/job-sources.ts',
   'features/clients/server/sibling-links.ts',
 ]);

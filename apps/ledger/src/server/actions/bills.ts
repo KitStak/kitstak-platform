@@ -4,6 +4,7 @@
  * void, schedule, vendor credits, payments and the pay run, plus the approval settings. The domain
  * checks the Ledger right of each. Amounts arrive as typed text ("1,234.50") and are parsed here.
  */
+import { after } from 'next/server';
 import { z } from 'zod';
 import { createBill, deleteBillDraft, recheckBill, updateBill, type BillInput, type SavedBill } from '@/server/domain/bills';
 import { applyVendorCredit, approveBill, removeVendorCreditApplication, requestApproval, scheduleBill, sendBackBill, voidBill } from '@/server/domain/bill-approval';
@@ -12,6 +13,7 @@ import { removeBillFile } from '@/server/domain/attachments';
 import { saveApprovalSettings, saveVendorBillSettings, setCanApproveBills } from '@/server/domain/bill-settings';
 import { searchPoLines, type PoLineOption } from '@/server/domain/wms-purchase-orders';
 import { parseMoney, type Cents } from '@/lib/money';
+import { notePulseLedgerChange } from '@/server/domain/pulse-jobs';
 import { runAction, type ActionResult } from './_action';
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date.');
@@ -104,7 +106,11 @@ export async function requestApprovalAction(input: { id: string; approverId: str
 }
 
 export async function approveBillAction(input: { id: string }): Promise<ActionResult<{ entryNumber: string }>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => approveBill(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, async (data, ctx) => {
+    const done = await approveBill(ctx, data.id);
+    after(() => notePulseLedgerChange(ctx, data.id));
+    return done;
+  });
 }
 
 export async function sendBackBillAction(input: { id: string; note: string }): Promise<ActionResult<void>> {

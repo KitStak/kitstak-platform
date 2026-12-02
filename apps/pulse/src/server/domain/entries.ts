@@ -59,6 +59,9 @@ const base = (row: StreamCols, access: Access, closed: ReadonlySet<string>, date
   moneyHidden: !access.seesMoney,
 });
 
+/** A row KitStak Ledger sent (invoice, bill or expense line): it changes in Ledger, not here. */
+export const LEDGER_READ_ONLY = 'This row comes from KitStak Ledger. Change it there, and Pulse picks up the change.';
+
 export interface EntryFilters {
   readonly jobId?: string | null;
   readonly clientId?: string | null;
@@ -300,8 +303,10 @@ export const saveCost = scoped(async function saveCost(ctx: DomainContext, input
     if (input.id) {
       [existing] = isUuid(input.id) ? await tx.select().from(costEntries).where(and(eq(costEntries.orgId, ctx.orgId), eq(costEntries.id, input.id), isNull(costEntries.deletedAt))) : [];
       if (!existing) throw notFound('That cost');
+      if (existing.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
       assertVersion(existing.version, input.version);
     }
+    if (input.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
     await assertOpen(tx, ctx.orgId, [input.costDate, existing?.costDate]);
     const job = input.jobId ? await getJobRow(ctx, input.jobId, tx) : null;
     const client = job ? null : input.clientId ? await getClientRow(ctx, input.clientId, tx) : null;
@@ -346,6 +351,7 @@ async function toggleCost(ctx: DomainContext, id: string, restore: boolean): Pro
   return inTx(async (tx) => {
     const [row] = isUuid(id) ? await tx.select().from(costEntries).where(and(eq(costEntries.orgId, ctx.orgId), eq(costEntries.id, id))) : [];
     if (!row || (row.deletedAt !== null) !== restore) throw notFound('That cost');
+    if (row.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
     await assertOpen(tx, ctx.orgId, [row.costDate]);
     const [after] = await tx.update(costEntries).set({ deletedAt: restore ? null : new Date(), version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(costEntries.id, row.id)).returning();
     await logActivity(tx, ctx, { verb: restore ? 'cost.restored' : 'cost.deleted', entityType: 'cost', entityId: row.id, jobId: row.jobId, clientId: row.clientId, before: restore ? undefined : { costDate: row.costDate, category: row.category, amountCents: row.amountCents } });
@@ -447,8 +453,10 @@ export const saveRevenue = scoped(async function saveRevenue(ctx: DomainContext,
       if (!existing) throw notFound('That revenue row');
       if (existing.kind === 'fixed_true_up') throw conflict('Pulse writes the fixed price true up by itself. Change the fixed price or the planned units instead.');
       if (isFeeRef(existing.sourceRef)) throw conflict(feeReadOnly(feeKeyOf(existing)));
+      if (existing.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
       assertVersion(existing.version, input.version);
     }
+    if (input.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
     // Only the program sync writes program fee rows (sync-programs.ts, its own statements).
     if (isFeeRef(input.sourceRef)) throw conflict(feeReadOnly(null));
     await assertOpen(tx, ctx.orgId, [input.revenueDate, existing?.revenueDate]);
@@ -506,6 +514,7 @@ async function toggleRevenue(ctx: DomainContext, id: string, restore: boolean): 
     if (!row || (row.deletedAt !== null) !== restore) throw notFound('That revenue row');
     if (row.kind === 'fixed_true_up') throw conflict('Pulse writes the fixed price true up by itself. Reopen the job to remove it.');
     if (isFeeRef(row.sourceRef)) throw conflict(feeReadOnly(feeKeyOf(row)));
+    if (row.source === 'ledger' && ctx.actorKind !== 'integration') throw conflict(LEDGER_READ_ONLY);
     await assertOpen(tx, ctx.orgId, [row.revenueDate]);
     const [after] = await tx.update(revenueEntries).set({ deletedAt: restore ? null : new Date(), version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(revenueEntries.id, row.id)).returning();
     await logActivity(tx, ctx, { verb: restore ? 'revenue.restored' : 'revenue.deleted', entityType: 'revenue', entityId: row.id, jobId: row.jobId, clientId: row.clientId, before: restore ? undefined : { revenueDate: row.revenueDate, kind: row.kind, amountCents: row.amountCents } });

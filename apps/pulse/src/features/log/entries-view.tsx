@@ -94,6 +94,7 @@ const SOURCE_LABELS: Readonly<Record<StreamSource, string>> = {
   system: 'Pulse',
   sample: 'Sample data',
   crew: 'KitStak Crew',
+  ledger: 'KitStak Ledger',
 };
 
 export function downloadCsv(fileName: string, body: string): void {

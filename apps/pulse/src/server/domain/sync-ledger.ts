@@ -1,0 +1,362 @@
+/**
+ * KitStak Ledger as the place billing lives (docs/ledger/SPEC.md 9.4).
+ *
+ * Ledger's sent invoices come in as billed memo rows (`kind = 'invoice'`, never profit), its credit
+ * notes as the same below zero, and its approved bill and expense lines that carry a Pulse cost
+ * category as cost rows, all with `source = 'ledger'` and `source_ref = ledger:line:<id>`, read
+ * through `@kitstak/ledger-bridge` (`feedForPulse`).
+ *
+ *  - Billed from one place: once Ledger has sent its first invoice, `settings.billed_source` turns to
+ *    `ledger`, the WMS sync stops bringing warehouse bills in as billed memo, and the WMS billed rows
+ *    in open months are taken out, so a bill and its invoice never both count. Closed months keep
+ *    what they had.
+ *  - A line that left Ledger (a void, a deleted bill) is taken out here in open months.
+ *  - Rows in a closed month are never written or removed; they are counted as skipped.
+ *  - Ledger rows cannot be changed in Pulse by a person (entries.ts); change them in Ledger.
+ *  - One run per workspace at a time (the five minute lease on `sync_state`, source `ledger`).
+ *
+ * Ledger is optional: when the preview gate keeps it out of this workspace, or the ledger schema is
+ * not in this database, the sync is skipped quietly and Pulse works as before.
+ */
+import 'server-only';
+import { sql } from 'drizzle-orm';
+import { feedForPulse, ledgerAvailability, ledgerHasSentInvoices, type BridgeExecutor, type PulseFeedRow } from '@kitstak/ledger-bridge';
+import { previewAccess } from '@kitstak/entitlements';
+import { db } from '@/server/db';
+import { scoped } from '@/server/db/scope';
+import { siblingDb } from '@/server/integrations/detect';
+import { logSoftFail } from '@/server/integrations/log';
+import { isDomainError } from '@/server/errors';
+import { COST_CATEGORIES, type CostCategory } from '@/lib/constants';
+import { monthStart, rows, type DomainContext } from './_shared';
+import { requirePulse } from './access';
+import { deleteCost, deleteRevenue, saveCost, saveRevenue } from './entries';
+import { closedMonths } from './recalc';
+
+/** How far back the feed is kept in step. */
+export const LEDGER_SYNC_DAYS = 400;
+const LEASE_MINUTES = 5;
+const STALE_MINUTES = 10;
+
+const ledgerDb = (): BridgeExecutor => siblingDb as unknown as BridgeExecutor;
+const asIntegration = (ctx: DomainContext): DomainContext => ({ ...ctx, actorKind: 'integration' });
+const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
+
+export interface LedgerSyncTally {
+  created: number;
+  updated: number;
+  removed: number;
+  skipped: number;
+  skippedClosed: number;
+  /** WMS billed rows taken out when billing moved to Ledger. */
+  wmsRemoved: number;
+}
+
+export interface LedgerSyncResultDTO {
+  readonly status: 'ok' | 'failed' | 'skipped';
+  readonly created: number;
+  readonly updated: number;
+  readonly removed: number;
+  readonly skippedClosed: number;
+  readonly message: string;
+}
+
+/** Ledger is open to this workspace and its tables are in this database. Never throws. */
+export const ledgerReady = scoped(async function ledgerReady(ctx: DomainContext): Promise<boolean> {
+  try {
+    if (previewAccess('ledger', ctx.orgId) !== 'full') return false;
+    return (await ledgerAvailability(ledgerDb())).available;
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'ledger.ready', error);
+    return false;
+  }
+});
+
+interface HeldRevenue {
+  readonly id: string;
+  readonly source_ref: string;
+  readonly amount_cents: string;
+  readonly revenue_date: string;
+  readonly job_id: string | null;
+  readonly client_id: string;
+}
+
+interface HeldCost {
+  readonly id: string;
+  readonly source_ref: string;
+  readonly amount_cents: string;
+  readonly cost_date: string;
+  readonly category: string;
+  readonly job_id: string | null;
+  readonly client_id: string | null;
+}
+
+const isCategory = (value: string | null): value is CostCategory => value !== null && (COST_CATEGORIES as readonly string[]).includes(value);
+
+/** Turns billing over to Ledger once it has sent an invoice, and takes WMS billed rows out of open months. */
+async function moveBillingToLedger(ctx: DomainContext, tally: LedgerSyncTally, closed: ReadonlySet<string>): Promise<void> {
+  const [setting] = await rows<{ billed_source: string }>(db, sql`SELECT billed_source FROM pulse.settings WHERE org_id = ${ctx.orgId}`);
+  if (setting?.billed_source !== 'ledger') {
+    if (!(await ledgerHasSentInvoices(ledgerDb(), ctx.orgId))) return;
+    await db.execute(sql`UPDATE pulse.settings SET billed_source = 'ledger', updated_at = now() WHERE org_id = ${ctx.orgId}`);
+  }
+  const wms = await rows<{ id: string; revenue_date: string }>(
+    db,
+    sql`SELECT id, revenue_date::text AS revenue_date FROM pulse.revenue_entries
+         WHERE org_id = ${ctx.orgId} AND source = 'wms' AND kind = 'invoice' AND source_ref LIKE 'wms:bill:%' AND deleted_at IS NULL`,
+  );
+  for (const row of wms) {
+    if (closed.has(monthStart(row.revenue_date))) continue;
+    await deleteRevenue(ctx, row.id);
+    tally.wmsRemoved += 1;
+  }
+}
+
+async function syncRevenue(ctx: DomainContext, feed: readonly PulseFeedRow[], tally: LedgerSyncTally, closed: ReadonlySet<string>, from: string): Promise<void> {
+  const clients = await rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`);
+  const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
+  const jobs = new Set((await rows<{ id: string }>(db, sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`)).map((job) => job.id));
+  const held = await rows<HeldRevenue>(
+    db,
+    sql`SELECT id, source_ref, amount_cents::text AS amount_cents, revenue_date::text AS revenue_date, job_id, client_id FROM pulse.revenue_entries
+         WHERE org_id = ${ctx.orgId} AND source = 'ledger' AND deleted_at IS NULL AND revenue_date >= ${from}::date`,
+  );
+  const byRef = new Map(held.map((row) => [row.source_ref, row]));
+  const seen = new Set<string>();
+  for (const line of feed) {
+    if (line.kind !== 'revenue') continue;
+    seen.add(line.ref);
+    const jobId = line.jobId && jobs.has(line.jobId) ? line.jobId : null;
+    const clientId = line.clientCustomerId ? (clientByCustomer.get(line.clientCustomerId) ?? null) : null;
+    if (!jobId && !clientId) {
+      tally.skipped += 1;
+      continue;
+    }
+    const have = byRef.get(line.ref);
+    if (have && have.amount_cents === line.amountCents && have.revenue_date === line.entryDate && have.job_id === jobId && (jobId || have.client_id === clientId)) continue;
+    if (closed.has(monthStart(line.entryDate)) || (have && closed.has(monthStart(have.revenue_date)))) {
+      tally.skippedClosed += 1;
+      continue;
+    }
+    await saveRevenue(ctx, {
+      id: have?.id ?? null,
+      jobId,
+      clientId: jobId ? null : clientId,
+      revenueDate: line.entryDate,
+      kind: 'invoice',
+      description: line.label,
+      amountCents: Number(line.amountCents),
+      invoiceNumber: line.documentNumber,
+      serviceLabel: line.serviceLabel,
+      approved: true,
+      source: 'ledger',
+      sourceRef: line.ref,
+    });
+    if (have) tally.updated += 1;
+    else tally.created += 1;
+  }
+  for (const row of held) {
+    if (seen.has(row.source_ref)) continue;
+    if (closed.has(monthStart(row.revenue_date))) {
+      tally.skippedClosed += 1;
+      continue;
+    }
+    await deleteRevenue(ctx, row.id);
+    tally.removed += 1;
+  }
+}
+
+async function syncCosts(ctx: DomainContext, feed: readonly PulseFeedRow[], tally: LedgerSyncTally, closed: ReadonlySet<string>, from: string): Promise<void> {
+  const clients = await rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`);
+  const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
+  const jobs = new Set((await rows<{ id: string }>(db, sql`SELECT id FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL`)).map((job) => job.id));
+  const held = await rows<HeldCost>(
+    db,
+    sql`SELECT id, source_ref, amount_cents::text AS amount_cents, cost_date::text AS cost_date, category, job_id, client_id FROM pulse.cost_entries
+         WHERE org_id = ${ctx.orgId} AND source = 'ledger' AND deleted_at IS NULL AND cost_date >= ${from}::date`,
+  );
+  const byRef = new Map(held.map((row) => [row.source_ref, row]));
+  const seen = new Set<string>();
+  for (const line of feed) {
+    if (line.kind !== 'cost' || !isCategory(line.category)) continue;
+    seen.add(line.ref);
+    const jobId = line.jobId && jobs.has(line.jobId) ? line.jobId : null;
+    const clientId = !jobId && line.clientCustomerId ? (clientByCustomer.get(line.clientCustomerId) ?? null) : null;
+    if (line.scope !== 'company' && !jobId && !clientId) {
+      tally.skipped += 1;
+      continue;
+    }
+    const have = byRef.get(line.ref);
+    if (have && have.amount_cents === line.amountCents && have.cost_date === line.entryDate && have.category === line.category && have.job_id === jobId && have.client_id === clientId) continue;
+    if (closed.has(monthStart(line.entryDate)) || (have && closed.has(monthStart(have.cost_date)))) {
+      tally.skippedClosed += 1;
+      continue;
+    }
+    await saveCost(ctx, {
+      id: have?.id ?? null,
+      jobId,
+      clientId,
+      costDate: line.entryDate,
+      category: line.category,
+      amountCents: Number(line.amountCents),
+      vendor: line.label,
+      reference: line.documentNumber,
+      source: 'ledger',
+      sourceRef: line.ref,
+    });
+    if (have) tally.updated += 1;
+    else tally.created += 1;
+  }
+  for (const row of held) {
+    if (seen.has(row.source_ref)) continue;
+    if (closed.has(monthStart(row.cost_date))) {
+      tally.skippedClosed += 1;
+      continue;
+    }
+    await deleteCost(ctx, row.id);
+    tally.removed += 1;
+  }
+}
+
+/** The work of one run. Exported for the database test. */
+export const syncLedgerFeed = scoped(async function syncLedgerFeed(ctx: DomainContext, tally: LedgerSyncTally, today: string = isoDay(new Date())): Promise<void> {
+  const from = isoDay(new Date(Date.parse(`${today}T00:00:00Z`) - LEDGER_SYNC_DAYS * 86_400_000));
+  const feed = await feedForPulse(ledgerDb(), ctx.orgId, { from, to: '9999-12-31' });
+  if (feed === null) throw new Error('Ledger could not be read.');
+  const closed = await closedMonths(db, ctx.orgId);
+  const writer = asIntegration(ctx);
+  await moveBillingToLedger(writer, tally, closed);
+  await syncRevenue(writer, feed, tally, closed, from);
+  await syncCosts(writer, feed, tally, closed, from);
+});
+
+function resultMessage(tally: LedgerSyncTally): string {
+  const parts: string[] = [];
+  if (tally.created > 0) parts.push(`${tally.created} added`);
+  if (tally.updated > 0) parts.push(`${tally.updated} updated`);
+  if (tally.removed > 0) parts.push(`${tally.removed} taken out because they left Ledger`);
+  if (tally.wmsRemoved > 0) parts.push(`${tally.wmsRemoved} warehouse bills taken out because billing now comes from Ledger`);
+  if (tally.skippedClosed > 0) parts.push(`${tally.skippedClosed} left out because the month is closed`);
+  if (tally.skipped > 0) parts.push(`${tally.skipped} skipped because their customer is not a Pulse client`);
+  return parts.length === 0 ? 'Everything from Ledger is already here.' : `From Ledger: ${parts.join(', ')}.`;
+}
+
+/** One Ledger sync with the lease. Never throws. */
+export const runLedgerSync = scoped(async function runLedgerSync(ctx: DomainContext, trigger: 'manual' | 'page' | 'cron'): Promise<LedgerSyncResultDTO> {
+  const none = { created: 0, updated: 0, removed: 0, skippedClosed: 0 };
+  if (!(await ledgerReady(ctx))) return { ...none, status: 'skipped', message: 'KitStak Ledger is not connected for this workspace.' };
+  try {
+    const [lease] = await rows<{ org_id: string }>(
+      db,
+      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, 'ledger', now() + make_interval(mins => ${LEASE_MINUTES}))
+          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = EXCLUDED.locked_until, updated_at = now()
+            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
+          RETURNING org_id`,
+    );
+    if (!lease) return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
+  } catch {
+    return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
+  }
+  const [run] = await rows<{ id: string }>(db, sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, 'ledger', 'running', ${trigger}) RETURNING id`);
+  const tally: LedgerSyncTally = { created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, wmsRemoved: 0 };
+  let failure: string | null = null;
+  try {
+    await syncLedgerFeed(ctx, tally);
+  } catch (error) {
+    failure = isDomainError(error) ? error.message : 'Something went wrong while reading Ledger. Rows already brought in stay. Try again.';
+    console.error('[pulse] ledger sync failed', { orgId: ctx.orgId, error });
+  }
+  const status = failure ? 'failed' : 'ok';
+  const counts = { wmsRemoved: tally.wmsRemoved, removed: tally.removed };
+  try {
+    if (run) {
+      await db.execute(
+        sql`UPDATE pulse.sync_runs SET finished_at = now(), status = ${status}, created = ${tally.created}, updated = ${tally.updated + tally.removed + tally.wmsRemoved}, skipped = ${tally.skipped},
+                   skipped_closed = ${tally.skippedClosed}, error = ${failure}, updated_at = now() WHERE id = ${run.id}`,
+      );
+    }
+    await db.execute(
+      sql`UPDATE pulse.sync_state
+             SET locked_until = NULL, last_run_at = now(), last_status = ${status}, last_error = ${failure},
+                 last_ok_at = CASE WHEN ${status} = 'ok' THEN now() ELSE last_ok_at END,
+                 counts = CASE WHEN ${status} = 'ok' THEN ${JSON.stringify(counts)}::jsonb ELSE counts END, updated_at = now()
+           WHERE org_id = ${ctx.orgId} AND source = 'ledger'`,
+    );
+  } catch (error) {
+    console.error('[pulse] ledger sync state not saved', { orgId: ctx.orgId, error });
+  }
+  return { status, created: tally.created, updated: tally.updated, removed: tally.removed + tally.wmsRemoved, skippedClosed: tally.skippedClosed, message: failure ?? resultMessage(tally) };
+});
+
+/** "Sync now" for Ledger on Connected apps. */
+export const syncLedgerNow = scoped(async function syncLedgerNow(ctx: DomainContext): Promise<LedgerSyncResultDTO> {
+  await requirePulse(ctx, 'job:manage');
+  return runLedgerSync(ctx, 'manual');
+});
+
+/**
+ * Background refresh from a page load or the cron tick: runs when the last run is older than ten
+ * minutes, or at once when Ledger left a `ledger_doc_changed` note. Never throws.
+ */
+export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(ctx: DomainContext, trigger: 'page' | 'cron' = 'page'): Promise<void> {
+  try {
+    if (!(await ledgerReady(ctx))) return;
+    const [state] = await rows<{ stale: boolean; note: boolean }>(
+      db,
+      sql`SELECT (s.last_run_at IS NULL OR s.last_run_at < now() - make_interval(mins => ${STALE_MINUTES})) AS stale,
+                 EXISTS (SELECT 1 FROM pulse.bridge_events e WHERE e.org_id = ${ctx.orgId} AND e.kind = 'ledger_doc_changed' AND e.processed_at IS NULL) AS note
+            FROM (SELECT 1) one LEFT JOIN pulse.sync_state s ON s.org_id = ${ctx.orgId} AND s.source = 'ledger'`,
+    );
+    if (state && !state.stale && !state.note) return;
+    const result = await runLedgerSync(ctx, trigger);
+    if (result.status === 'ok') {
+      await db.execute(sql`UPDATE pulse.bridge_events SET processed_at = now(), updated_at = now() WHERE org_id = ${ctx.orgId} AND kind = 'ledger_doc_changed' AND processed_at IS NULL`);
+    }
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'ledger.syncIfStale', error);
+  }
+});
+
+export interface LedgerConnectionDTO {
+  readonly state: 'connected' | 'not_set_up';
+  readonly url: string;
+  readonly lastSyncedAt: string | null;
+  readonly lastStatus: string | null;
+  readonly lastError: string | null;
+  /** Where billed comes from now. */
+  readonly billedSource: 'wms' | 'ledger';
+  readonly liveRevenue: number;
+  readonly liveCosts: number;
+}
+
+/** Ledger's base address for links (NEXT_PUBLIC_LEDGER_URL). */
+export function ledgerUrl(): string {
+  return (process.env.NEXT_PUBLIC_LEDGER_URL || 'http://localhost:3700').replace(/\/+$/, '');
+}
+
+/** The KitStak Ledger card on Connected apps. */
+export const getLedgerConnection = scoped(async function getLedgerConnection(ctx: DomainContext): Promise<LedgerConnectionDTO> {
+  await requirePulse(ctx, 'pulse:read');
+  const ready = await ledgerReady(ctx);
+  const [state] = await rows<{ last_ok_at: string | null; last_status: string | null; last_error: string | null }>(
+    db,
+    sql`SELECT to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, last_status, last_error
+          FROM pulse.sync_state WHERE org_id = ${ctx.orgId} AND source = 'ledger'`,
+  );
+  const [counts] = await rows<{ revenue: number; costs: number; billed_source: string | null }>(
+    db,
+    sql`SELECT (SELECT count(*)::int FROM pulse.revenue_entries WHERE org_id = ${ctx.orgId} AND source = 'ledger' AND deleted_at IS NULL) AS revenue,
+               (SELECT count(*)::int FROM pulse.cost_entries WHERE org_id = ${ctx.orgId} AND source = 'ledger' AND deleted_at IS NULL) AS costs,
+               (SELECT billed_source FROM pulse.settings WHERE org_id = ${ctx.orgId}) AS billed_source`,
+  );
+  return {
+    state: ready ? 'connected' : 'not_set_up',
+    url: ledgerUrl(),
+    lastSyncedAt: state?.last_ok_at ?? null,
+    lastStatus: state?.last_status ?? null,
+    lastError: state?.last_status === 'failed' ? (state.last_error ?? null) : null,
+    billedSource: counts?.billed_source === 'ledger' ? 'ledger' : 'wms',
+    liveRevenue: counts?.revenue ?? 0,
+    liveCosts: counts?.costs ?? 0,
+  };
+});

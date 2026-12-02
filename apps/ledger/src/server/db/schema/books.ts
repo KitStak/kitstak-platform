@@ -201,7 +201,7 @@ export const importPresets = ledgerSchema.table('import_presets', {
 
 export const bridgeEvents = ledgerSchema.table('bridge_events', {
   ...base(),
-  kind: text('kind').$type<'wms_bill_sent' | 'wms_bill_changed' | 'crew_hours_approved' | 'pulse_month_changed'>().notNull(),
+  kind: text('kind').$type<'wms_bill_sent' | 'wms_bill_changed' | 'crew_hours_approved' | 'pulse_month_changed' | 'pm_program_changed'>().notNull(),
   targetId: text('target_id').notNull(),
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
   claimedAt: tstz('claimed_at'),

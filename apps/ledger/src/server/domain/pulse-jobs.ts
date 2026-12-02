@@ -11,6 +11,7 @@ import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
+import { emitBridgeEvent, getCloseReadiness, getEarnedBilled, getReadyToBill, type BridgeExecutor, type PulseEarnedBilledRow, type PulseReadyToBillRow } from '@kitstak/pulse-bridge';
 import { orgModuleFlags } from '@/server/entitlements';
 import { isUuid, type DomainContext } from './_shared';
 
@@ -81,19 +82,65 @@ export const pulseJobLabels = scoped(async function pulseJobLabels(ctx: DomainCo
  * Pulse; else whether Pulse has closed the month itself and how many of its days are not reviewed.
  * Read only, fail soft (a failure reads as "no Pulse").
  */
-export const pulseMonthState = scoped(async function pulseMonthState(ctx: DomainContext, month: string): Promise<{ readonly closed: boolean } | null> {
+export interface PulseMonthState {
+  readonly closed: boolean;
+  /** Who closed it: Pulse itself, or Ledger's own close. Null while open. */
+  readonly closedVia: 'pulse' | 'ledger' | null;
+  readonly entriesNeedingRate: number;
+  readonly daysWithUnitsNoHours: number;
+  readonly changesWaiting: number;
+}
+
+export const pulseMonthState = scoped(async function pulseMonthState(ctx: DomainContext, month: string): Promise<PulseMonthState | null> {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
   try {
     const flags = await orgModuleFlags(ctx.orgId);
     if (!flags.pulse) return null;
-    const found = await pulseRead<{ ok: boolean }>(sql`select to_regclass('pulse.periods') is not null as ok`);
-    if (!found.rows[0]?.ok) return null;
-    const result = await pulseRead<{ closed: boolean }>(
-      sql`select exists (select 1 from pulse.periods where org_id = ${ctx.orgId}::uuid and status = 'closed' and period_month = ${`${month}-01`}::date) as closed`,
+    const ready = await asSystem('sibling read: this workspace own Pulse close checks for the month (the Pulse schema has no Ledger policy)', () =>
+      getCloseReadiness(db as unknown as BridgeExecutor, ctx.orgId, { month }),
     );
-    return { closed: Boolean(result.rows[0]?.closed) };
+    if (!ready) return null;
+    return {
+      closed: ready.status === 'closed',
+      closedVia: ready.closedVia,
+      entriesNeedingRate: ready.entriesNeedingRate,
+      daysWithUnitsNoHours: ready.daysWithUnitsNoHours,
+      changesWaiting: ready.changesWaiting,
+    };
   } catch (error) {
     softFail('month', error);
     return null;
+  }
+});
+
+/** Pulse jobs with work done and not on an invoice, for one customer or all. Null without Pulse. */
+export const pulseReadyToBill = scoped(async function pulseReadyToBill(ctx: DomainContext, coreCustomerId: string | null): Promise<readonly PulseReadyToBillRow[] | null> {
+  if (coreCustomerId !== null && !isUuid(coreCustomerId)) return [];
+  if (!(await pulseJobsAvailable(ctx))) return null;
+  return asSystem('sibling read: this workspace own Pulse jobs ready to invoice (the Pulse schema has no Ledger policy)', () =>
+    getReadyToBill(db as unknown as BridgeExecutor, ctx.orgId, { coreCustomerId }),
+  );
+});
+
+/** Earned and billed per Pulse job through a date, for the month end accrual. Null without Pulse. */
+export const pulseEarnedBilled = scoped(async function pulseEarnedBilled(ctx: DomainContext, through: string): Promise<readonly PulseEarnedBilledRow[] | null> {
+  if (!(await pulseJobsAvailable(ctx))) return null;
+  return asSystem('sibling read: this workspace own Pulse earned and billed amounts for the accrual (the Pulse schema has no Ledger policy)', () =>
+    getEarnedBilled(db as unknown as BridgeExecutor, ctx.orgId, { through }),
+  );
+});
+
+/**
+ * Tells Pulse a sent document changed (sent, edited, voided, a bill approved), so Pulse refreshes
+ * its Ledger rows on its next request instead of waiting for its timer. Never throws.
+ */
+export const notePulseLedgerChange = scoped(async function notePulseLedgerChange(ctx: DomainContext, documentId: string): Promise<void> {
+  try {
+    if (!(await pulseJobsAvailable(ctx))) return;
+    await asSystem('sibling write: a change note in this workspace own Pulse queue (the Pulse schema has no Ledger policy)', () =>
+      emitBridgeEvent(db as unknown as BridgeExecutor, { orgId: ctx.orgId }, { kind: 'ledger_doc_changed', targetId: documentId }),
+    );
+  } catch (error) {
+    softFail('change note', error);
   }
 });

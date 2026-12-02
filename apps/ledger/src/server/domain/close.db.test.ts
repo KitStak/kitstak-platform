@@ -178,6 +178,12 @@ const HEADERS: readonly (readonly [string, string, string])[] = [
   ['transfers', 'transferred_on', 'amount_cents'],
 ];
 
+/** Pulse is in this database with the door Ledger closes it through (Pulse migration 0018). */
+async function pulseHereIn(org: TestOrg): Promise<boolean> {
+  const [row] = await org.query<{ ok: boolean }>("select to_regprocedure('pulse.ledger_set_month(uuid, uuid, date, boolean, text)') is not null as ok");
+  return row?.ok === true;
+}
+
 describe.skipIf(!ready)('month end close on the database', () => {
   beforeAll(() => {
     vi.stubEnv('LEDGER_DB_GUARD', '1');
@@ -275,6 +281,9 @@ describe.skipIf(!ready)('month end close on the database', () => {
       for (const step of view.steps) if (step.status === 'warning' && !step.ticked) await tickCloseStep(w.owner, month, step.key, true);
       for (const task of view.tasks) if (!task.doneAt) await setCloseTaskDone(w.owner, task.id, true);
     };
+    const pulseHere = () => pulseHereIn(w.org);
+    const pulsePeriod = async (month: string) =>
+      (await w.org.query<{ status: string; closed_via: string; snapshot_pending: boolean }>('select status, closed_via, snapshot_pending from pulse.periods where org_id = $1 and period_month = $2::date', [w.org.orgId, `${month}-01`]))[0] ?? null;
 
     beforeAll(async () => {
       w = await makeWorld('close-run');
@@ -305,7 +314,7 @@ describe.skipIf(!ready)('month end close on the database', () => {
       const view = await closeMonthView(w.owner, M);
       const status = Object.fromEntries(view.steps.map((step) => [step.key, step.status]));
       expect(status).toMatchObject({ invoices_sent: 'blocked', bills_entered: 'done', expenses_done: 'done', accrual: 'blocked', payroll_booked: 'warning', sync_clear: 'na', wms_billed: 'na' });
-      expect(['na', 'warning']).toContain(status.pulse_checks);
+      expect(['na', 'warning', 'done']).toContain(status.pulse_checks);
       expect(view.tasks).toEqual([expect.objectContaining({ title: 'Send the month pack to the owner', ownerId: w.roles.bookkeeper.userId, dueDate: `${addMonths(M, 1)}-05`, doneAt: null })]);
       expect(await failure(closeMonth(w.owner, M))).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/cannot close yet.*No draft invoices/) });
       // Only someone who closes months ticks a warning; it is stored with their name.
@@ -348,6 +357,10 @@ describe.skipIf(!ready)('month end close on the database', () => {
       const json = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
       expect(snap.trialBalance).toEqual(json(await trialBalance(w.owner, end)));
       expect(snap.trialBalance.balanced).toBe(true);
+      // Pulse closed in the same transaction, marked as closed by Ledger, its snapshot still to fill.
+      if (await pulseHere()) {
+        expect(await pulsePeriod(M)).toEqual({ status: 'closed', closed_via: 'ledger', snapshot_pending: true });
+      }
       expect(snap.profitAndLoss).toEqual(json((await profitAndLoss(w.owner, { period: 'month', month: M })).report));
       expect(snap.profitAndLoss.income.lines).toContainEqual(expect.objectContaining({ number: '4950', amountCents: '350000' }));
       expect(snap.profitAndLoss.netProfitCents).toBe(String(900_000 + 350_000 - 42_000));
@@ -369,6 +382,22 @@ describe.skipIf(!ready)('month end close on the database', () => {
     it('only the owner reopens, with a reason, and only the latest closed month', async () => {
       await clearWarnings(last);
       await saveAccrualReview(w.owner, last, { rows: [], note: null });
+      if (await pulseHere()) {
+        // A failure in Pulse undoes Ledger's close: the month stays open in both.
+        await w.org.query(
+          `create or replace function pulse.test_refuse_close() returns trigger language plpgsql as $$ begin
+             if new.org_id = '${w.org.orgId}'::uuid then raise exception 'Pulse refused the close'; end if; return new; end $$`,
+        );
+        await w.org.query('create trigger test_refuse_close before insert or update on pulse.periods for each row execute function pulse.test_refuse_close()');
+        try {
+          await expect(closeMonth(w.owner, last)).rejects.toThrow();
+        } finally {
+          await w.org.query('drop trigger if exists test_refuse_close on pulse.periods');
+          await w.org.query('drop function if exists pulse.test_refuse_close()');
+        }
+        expect((await closeMonthView(w.owner, last)).state).not.toBe('closed');
+        expect((await pulsePeriod(last))?.status ?? 'open').toBe('open');
+      }
       await closeMonth(w.owner, last);
       expect(await failure(reopenMonth(w.owner, M, 'Fix a bill'))).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/latest closed month/) });
       expect(await w.org.query(`update ledger.periods set status = 'open', reopened_at = now(), reopen_reason = 'raw' where org_id = $1 and period_month = $2::date`, [w.org.orgId, `${M}-01`]).then(() => null, (error: { code: string }) => error.code)).toBe('KL010');
@@ -380,6 +409,12 @@ describe.skipIf(!ready)('month end close on the database', () => {
       expect(reopened.accrual).toBeNull();
       const [activity] = await w.org.query<{ meta: { reason: string } }>(`select meta from ledger.activity where org_id = $1 and verb = 'period.reopened'`, [w.org.orgId]);
       expect(activity?.meta.reason).toBe('A bill came in late');
+      if (await pulseHere()) {
+        // Pulse opened with it, and its activity says why.
+        expect((await pulsePeriod(last))?.status).toBe('open');
+        const [pulseActivity] = await w.org.query<{ after: { reopenReason: string } }>(`select after from pulse.activity where org_id = $1 and verb = 'period.reopened' order by created_at desc limit 1`, [w.org.orgId]);
+        expect(pulseActivity?.after.reopenReason).toBe('A bill came in late');
+      }
     });
 
     it('reclosing a reopened month replaces its accrual: the old one is reversed and the new one booked', async () => {

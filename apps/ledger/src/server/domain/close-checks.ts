@@ -19,7 +19,7 @@ import type { CloseStepKey, StepStatus, Tick } from '@/lib/calc/close';
 import { formatIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
-import { pulseMonthState } from './pulse-jobs';
+import { pulseMonthState, type PulseMonthState } from './pulse-jobs';
 import { wmsBillsNotInvoiced, type WmsBillNotInvoiced } from './wms-purchase-orders';
 import type { DomainContext } from './_shared';
 
@@ -54,8 +54,19 @@ export interface AccrualReviewState {
 /** What the sibling apps say about the month, read before the close transaction. */
 export interface SiblingFacts {
   readonly wms: readonly WmsBillNotInvoiced[] | null;
-  readonly pulse: { readonly closed: boolean } | null;
+  readonly pulse: PulseMonthState | null;
   readonly pulseUrl: string;
+}
+
+/** "2 entries with no labor rate and 1 day with units and no hours", or null when Pulse is clear. */
+export function pulseLeftWords(pulse: { readonly entriesNeedingRate: number; readonly daysWithUnitsNoHours: number; readonly changesWaiting: number }): string | null {
+  const parts: string[] = [];
+  const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  if (pulse.entriesNeedingRate > 0) parts.push(n(pulse.entriesNeedingRate, 'entry with no labor rate', 'entries with no labor rate'));
+  if (pulse.daysWithUnitsNoHours > 0) parts.push(n(pulse.daysWithUnitsNoHours, 'day with units and no hours', 'days with units and no hours'));
+  if (pulse.changesWaiting > 0) parts.push(n(pulse.changesWaiting, 'change from other apps not taken in yet', 'changes from other apps not taken in yet'));
+  if (parts.length === 0) return null;
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 export const siblingFacts = scoped(async function siblingFacts(ctx: DomainContext, month: string, pulseUrl: string): Promise<SiblingFacts> {
@@ -227,11 +238,15 @@ export const closeSteps = scoped(async function closeSteps(
   // pulse_checks
   const pulse = input.siblings.pulse;
   if (pulse === null) out.push(step('pulse_checks', 'warning', 'na', 'Pulse is not used in this workspace.'));
-  else if (pulse.closed) out.push(step('pulse_checks', 'warning', 'done', 'Pulse has closed this month too.'));
-  else
+  else if (pulse.closed) out.push(step('pulse_checks', 'warning', 'done', pulse.closedVia === 'ledger' ? 'Pulse was closed with this month.' : 'Pulse has closed this month too.'));
+  else {
+    const left = pulseLeftWords(pulse);
     out.push(
-      step('pulse_checks', 'warning', 'warning', 'Pulse has not closed this month yet. Look at its checks (rates, days not reviewed, programs not settled) before you close here.', { fixHref: `${input.siblings.pulseUrl}/close`, fixLabel: 'Open Pulse close' }, ticks),
+      left
+        ? step('pulse_checks', 'warning', 'warning', `Pulse still has ${left} for this month. Fix them in Pulse, or tick this to close anyway. Closing here closes Pulse too.`, { fixHref: `${input.siblings.pulseUrl}/close`, fixLabel: 'Open Pulse close' }, ticks)
+        : step('pulse_checks', 'warning', 'done', 'Pulse has nothing left to fix this month. Closing here closes Pulse too.'),
     );
+  }
 
   // accrual
   const accrual = input.accrual;

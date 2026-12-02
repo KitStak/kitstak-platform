@@ -31,6 +31,12 @@ export interface InvoiceLineInput {
   /** Null when the line is not taxed. */
   readonly taxRateId: string | null;
   readonly serviceDate: string | null;
+  /** The line's own source key (`wms:line:<id>`, `pulse:job:<id>`), kept across draft saves. */
+  readonly sourceRef?: string | null;
+  /** The Pulse job this line bills. */
+  readonly pulseJobId?: string | null;
+  /** True when the amount comes from the source app and is changed there, not here. */
+  readonly amountFromSource?: boolean;
 }
 
 export interface InvoiceInput {
@@ -58,6 +64,9 @@ export interface PreparedLine {
   readonly amountCents: Cents;
   readonly taxCents: Cents;
   readonly serviceDate: string | null;
+  readonly sourceRef: string | null;
+  readonly pulseJobId: string | null;
+  readonly amountFromSource: boolean;
 }
 
 export interface PreparedDocument {
@@ -279,6 +288,9 @@ export const prepareLines = scoped(async function prepareLines(tx: Transaction, 
       amountCents: stamped.amountCents,
       taxCents: stamped.taxCents,
       serviceDate: line.serviceDate,
+      sourceRef: textOrNull(line.sourceRef ?? null)?.slice(0, 200) ?? null,
+      pulseJobId: line.pulseJobId && isUuid(line.pulseJobId) ? line.pulseJobId : null,
+      amountFromSource: line.amountFromSource === true && Boolean(line.sourceRef),
     };
   });
 }, 1);
@@ -316,7 +328,7 @@ export const prepareDocument = scoped(async function prepareDocument(tx: Transac
 }, 1);
 
 export interface DraftSource {
-  readonly source?: 'manual' | 'recurring' | 'csv' | 'sample';
+  readonly source?: 'manual' | 'recurring' | 'csv' | 'sample' | 'wms' | 'pulse' | 'program';
   readonly sourceRef?: string | null;
   readonly recurringInvoiceId?: string | null;
   readonly creditForInvoiceId?: string | null;
@@ -359,6 +371,31 @@ export const insertDraft = scoped(async function insertDraft(tx: Transaction, ct
   return row.id;
 }, 1);
 
+/**
+ * Keeps the source of each line across a draft save. The form sends lines without their source
+ * key, so a line keeps the source of the line it replaces when the description is the same. A line
+ * whose amount comes from the source app (a warehouse bill line) keeps its quantity and price: the
+ * price is changed in that app, and Ledger picks up the change.
+ */
+export const keepSourceLines = scoped(async function keepSourceLines(tx: Transaction, ctx: DomainContext, invoiceId: string, lines: readonly InvoiceLineInput[]): Promise<InvoiceLineInput[]> {
+  const result = await tx.execute<{ description: string; quantity: string; unit_price: string; source_ref: string; pulse_job_id: string | null; amount_from_source: boolean }>(
+    sql`select description, quantity::text as quantity, unit_price::text as unit_price, source_ref, pulse_job_id::text as pulse_job_id, amount_from_source
+          from ledger.invoice_lines where org_id = ${ctx.orgId}::uuid and invoice_id = ${invoiceId}::uuid and source_ref is not null order by position`,
+  );
+  if (result.rows.length === 0) return [...lines];
+  const byDescription = new Map(result.rows.map((row) => [row.description.trim(), row]));
+  const same = (a: string, b: string) => Number(a) === Number(b);
+  return lines.map((line, index) => {
+    if (line.sourceRef) return line;
+    const was = byDescription.get(line.description.trim());
+    if (!was) return line;
+    if (was.amount_from_source && (!same(was.quantity, line.quantity) || !same(was.unit_price, line.unitPrice))) {
+      throw invalid(`Line ${index + 1} comes from the warehouse bill. Change its price in WMS, and Ledger picks up the change.`, { [`lines.${index}.unitPrice`]: 'Set by the warehouse bill.' });
+    }
+    return { ...line, sourceRef: was.source_ref, pulseJobId: line.pulseJobId ?? was.pulse_job_id, amountFromSource: was.amount_from_source };
+  });
+}, 1);
+
 /** Replaces the lines of one invoice with stamped lines. */
 export const writeLines = scoped(async function writeLines(tx: Transaction, ctx: DomainContext, invoiceId: string, lines: readonly PreparedLine[]): Promise<void> {
   await tx.execute(sql`delete from ledger.invoice_lines where org_id = ${ctx.orgId}::uuid and invoice_id = ${invoiceId}::uuid`);
@@ -378,6 +415,9 @@ export const writeLines = scoped(async function writeLines(tx: Transaction, ctx:
       rateMillionths: line.rateMillionths,
       taxCents: line.taxCents,
       serviceDate: line.serviceDate,
+      sourceRef: line.sourceRef,
+      pulseJobId: line.pulseJobId,
+      amountFromSource: line.amountFromSource,
     })),
   );
 }, 1);

@@ -2,6 +2,8 @@ import 'server-only';
 import Link from 'next/link';
 import { Plus, Repeat } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
+import { takeInWmsBills, wmsBillSchema } from '@/server/domain/wms-bills';
+import { pulseJobsAvailable } from '@/server/domain/pulse-jobs';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
@@ -38,13 +40,26 @@ export async function InvoicesPage({ tab: rawTab, q: rawQ, customer }: { readonl
   if (page.blocked) return <PageBlocked title="Invoices" role={page.access.role} />;
   const tab: InvoiceTab = (INVOICE_TABS as readonly string[]).includes(rawTab ?? '') ? (rawTab as InvoiceTab) : 'open';
   const q = rawQ?.trim().slice(0, 80) ?? '';
-  const { rows, counts } = await listInvoices(page.ctx, { tab, q, customerId: customer && isUuid(customer) ? customer : null });
   const canWrite = page.can('invoice:write');
+  // Bills WMS sent are drafted before the list is read, so a sent bill shows here at once.
+  if (canWrite) await takeInWmsBills(page.ctx).catch((error: unknown) => console.error('[ledger] WMS bills take in failed', error instanceof Error ? error.message : error));
+  const [hasWms, hasPulse] = canWrite ? await Promise.all([wmsBillSchema(page.ctx).then((schema) => schema !== null), pulseJobsAvailable(page.ctx)]) : [false, false];
+  const { rows, counts } = await listInvoices(page.ctx, { tab, q, customerId: customer && isUuid(customer) ? customer : null });
   const actions = canWrite ? (
     <div className="flex flex-wrap gap-2">
       <ButtonLink href={routes.recurring()} variant="secondary" icon={<Repeat aria-hidden className="size-4" />}>
         Recurring
       </ButtonLink>
+      {hasWms ? (
+        <ButtonLink href={`${routes.newInvoice()}?from=wms`} variant="secondary">
+          From WMS
+        </ButtonLink>
+      ) : null}
+      {hasPulse ? (
+        <ButtonLink href={`${routes.newInvoice()}?from=pulse`} variant="secondary">
+          From Pulse
+        </ButtonLink>
+      ) : null}
       <ButtonLink href={`${routes.newInvoice()}?kind=credit_note`} variant="secondary">
         New credit note
       </ButtonLink>

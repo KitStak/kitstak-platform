@@ -7,6 +7,7 @@
  *   Access   resolvePulseAccess (the one rule for "who is this person in Pulse")
  *   Crew     listLaborClasses · getLoadedRate · getTargetPace · listFloorJobs · getIndirectShare (docs/crew/SPEC.md 8.2)
  *   Events   emitBridgeEvent (a record changed, Pulse should refresh it)
+ *   Ledger   getReadyToBill · getEarnedBilled · getCloseReadiness · lockMonthForLedger · reopenMonthForLedger (docs/ledger/SPEC.md 9.4)
  *   Links    pulseUrls(base) (deep link builders, also at `@kitstak/pulse-bridge/urls`)
  *
  * Every call takes the host app's Drizzle executor. Reads never throw: they answer
@@ -20,5 +21,6 @@ export { getOrgSummary, getJobsForRecord, getJobSummaries, getClientProfit, list
 export { emitBridgeEvent } from './events';
 export { getIndirectShare, getLoadedRate, getTargetPace, listFloorJobs, listLaborClasses, type PulseFloorJob, type PulseIndirectShare, type PulseLaborClassRef, type PulseLoadedRate, type PulseTargetPace } from './crew';
 export { pulseUrls, type PulseUrls, type NewJobFromDeal } from './urls';
+export { getReadyToBill, getEarnedBilled, getCloseReadiness, lockMonthForLedger, reopenMonthForLedger, type PulseReadyToBillRow, type PulseEarnedBilledRow, type PulseCloseReadiness, type PulseLockResult } from './ledger';
 export { formatCents, formatMarginBp, formatQuantity, statusTone, type PulseTone } from './format';
 export * from './types';

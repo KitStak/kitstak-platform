@@ -1,0 +1,332 @@
+/**
+ * Money reads for the siblings (docs/ledger/SPEC.md 9.1, 9.6, 9.7, 10): a customer's balance, the
+ * open invoices list, the invoice a WMS bill, Pulse job or program period landed on, the Portal money
+ * tiles, the switcher badge and the setup signals.
+ *
+ * Every read resolves the reader's Ledger access first (`resolveLedgerAccess`). AR amounts need
+ * `money:read` or the per person `sees_balances` switch, AP amounts need `ap:read`; without them the
+ * amount fields are `null` and the answer carries `moneyHidden: true`, while counts and days past
+ * due stay (CRM shows "34 days past due · 3 open invoices" with no amount). Reads never throw: a
+ * database without Ledger, a person with no Ledger role, or an error answers `{ available: false }`.
+ * Dates use the workspace's own time zone from `ledger.settings`.
+ */
+import { sql } from 'drizzle-orm';
+import { ledgerAvailability } from './availability';
+import { resolveLedgerAccess } from './access';
+import { isUuid, list, query, queryOne, toCount, type BridgeExecutor } from './executor';
+import type {
+  CustomerBalance,
+  CustomerBalances,
+  InvoiceForSource,
+  LedgerAccess,
+  LedgerAttention,
+  LedgerMoneyTiles,
+  LedgerReader,
+  LedgerSetupSignals,
+  LedgerUnavailable,
+  OpenInvoices,
+} from './types';
+
+const unavailable = (reason: LedgerUnavailable['reason']): LedgerUnavailable => ({ available: false, reason });
+
+/** Availability plus access, the opening of every read. */
+async function open(db: BridgeExecutor, who: LedgerReader): Promise<{ readonly access: LedgerAccess } | LedgerUnavailable> {
+  if (!isUuid(who.orgId) || !isUuid(who.userId)) return unavailable('error');
+  const availability = await ledgerAvailability(db);
+  if (!availability.available) return unavailable(availability.reason);
+  const access = await resolveLedgerAccess(db, who);
+  if (access.role === 'none' && !access.seesBalances) return unavailable('no_access');
+  return { access };
+}
+
+const seesAr = (access: LedgerAccess): boolean => access.seesBalances || access.rights.includes('money:read');
+const seesAp = (access: LedgerAccess): boolean => access.rights.includes('ap:read');
+const money = (shown: boolean, value: unknown): string | null => (shown ? String(value ?? '0') : null);
+
+/** The workspace's today, from Ledger's own time zone. */
+const todaySql = (orgId: string) => sql`coalesce((select (now() at time zone s.timezone)::date from ledger.settings s where s.org_id = ${orgId}::uuid), current_date)`;
+
+interface BalanceRow {
+  readonly customer_id: string;
+  readonly balance: string;
+  readonly past_due: string;
+  readonly in_dispute: string;
+  readonly open_count: number;
+  readonly oldest_number: string | null;
+  readonly oldest_due: string | null;
+  readonly oldest_days: number | null;
+  readonly promise_date: string | null;
+  readonly promise_amount: string | null;
+  readonly promise_status: string | null;
+}
+
+function balanceSql(orgId: string, customerIds: readonly string[]) {
+  return sql`
+    with today as (select ${todaySql(orgId)} as d),
+    open_inv as (
+      select i.id, i.customer_id, i.number, i.due_date, i.balance_cents
+        from ledger.invoices i
+       where i.org_id = ${orgId}::uuid and i.customer_id in ${list(customerIds)} and i.kind = 'invoice'
+         and i.status in ('sent', 'partially_paid') and i.deleted_at is null and i.balance_cents > 0
+    )
+    select c.id as customer_id,
+           (coalesce((select sum(o.balance_cents) from open_inv o where o.customer_id = c.id), 0)
+             - coalesce((select sum(n.balance_cents) from ledger.invoices n where n.org_id = c.org_id and n.customer_id = c.id and n.kind = 'credit_note'
+                           and n.status = 'open' and n.deleted_at is null), 0)
+             - coalesce((select sum(p.unapplied_cents) from ledger.payments p where p.org_id = c.org_id and p.customer_id = c.id and p.kind = 'received'), 0))::text as balance,
+           coalesce((select sum(o.balance_cents) from open_inv o, today where o.customer_id = c.id and o.due_date < today.d), 0)::text as past_due,
+           coalesce((select sum(d.amount_cents) from ledger.disputes d join open_inv o on o.id = d.invoice_id where d.org_id = c.org_id and d.status = 'open' and o.customer_id = c.id), 0)::text as in_dispute,
+           (select count(*)::int from open_inv o where o.customer_id = c.id) as open_count,
+           oldest.number as oldest_number, oldest.due_date::text as oldest_due, oldest.days as oldest_days,
+           pr.promised_date::text as promise_date, pr.amount_cents::text as promise_amount, pr.status as promise_status
+      from core.customers c
+      left join lateral (select o.number, o.due_date, greatest((select d from today) - o.due_date, 0)::int as days
+                           from open_inv o where o.customer_id = c.id order by o.due_date nulls last, o.number limit 1) oldest on true
+      left join lateral (select p.promised_date, p.amount_cents, p.status from ledger.promises p
+                          where p.org_id = c.org_id and p.customer_id = c.id and p.status in ('pending', 'missed')
+                          order by (p.status = 'pending') desc, p.promised_date desc limit 1) pr on true
+     where c.org_id = ${orgId}::uuid and c.id in ${list(customerIds)}`;
+}
+
+function toBalance(row: BalanceRow, shown: boolean): CustomerBalance {
+  return {
+    available: true,
+    coreCustomerId: row.customer_id,
+    moneyHidden: !shown,
+    balanceCents: money(shown, row.balance),
+    pastDueCents: money(shown, row.past_due),
+    inDisputeCents: money(shown, row.in_dispute),
+    openCount: toCount(row.open_count),
+    oldestOpen: row.oldest_number ? { number: row.oldest_number, dueDate: row.oldest_due, daysPastDue: toCount(row.oldest_days) } : null,
+    promise: row.promise_date ? { date: row.promise_date, amountCents: money(shown, row.promise_amount), status: row.promise_status === 'missed' ? 'missed' : 'pending' } : null,
+  };
+}
+
+/** The customer a CRM account item is linked to (`crm.customer_links`, else Ledger's own pointer). */
+async function customerForCrmItem(db: BridgeExecutor, orgId: string, itemId: string): Promise<string | null> {
+  const crm = await queryOne<{ ok: boolean }>(db, sql`select to_regclass('crm.customer_links') is not null as ok`);
+  if (crm?.ok) {
+    const linked = await queryOne<{ id: string }>(
+      db,
+      sql`select core_customer_id::text as id from crm.customer_links where org_id = ${orgId}::uuid and item_id = ${itemId}::uuid limit 1`,
+    );
+    if (linked) return linked.id;
+  }
+  const own = await queryOne<{ id: string }>(
+    db,
+    sql`select customer_id::text as id from ledger.customer_profiles where org_id = ${orgId}::uuid and crm_account_item_id = ${itemId}::uuid limit 1`,
+  );
+  return own?.id ?? null;
+}
+
+/** One customer's balance, past due, in dispute, oldest open invoice and promise (CRM Money tab). */
+export async function getCustomerBalance(
+  db: BridgeExecutor,
+  who: LedgerReader,
+  target: { readonly coreCustomerId?: string | null; readonly crmAccountItemId?: string | null },
+): Promise<CustomerBalance | LedgerUnavailable> {
+  try {
+    const opened = await open(db, who);
+    if (!('access' in opened)) return opened;
+    let customerId = target.coreCustomerId && isUuid(target.coreCustomerId) ? target.coreCustomerId : null;
+    if (!customerId && target.crmAccountItemId && isUuid(target.crmAccountItemId)) customerId = await customerForCrmItem(db, who.orgId, target.crmAccountItemId);
+    if (!customerId) return unavailable('not_linked');
+    const row = await queryOne<BalanceRow>(db, balanceSql(who.orgId, [customerId]));
+    if (!row) return unavailable('not_linked');
+    return toBalance(row, seesAr(opened.access));
+  } catch {
+    return unavailable('error');
+  }
+}
+
+/** Balances for a list of customers at once (balance columns on CRM boards). At most 500 ids. */
+export async function getCustomerBalances(db: BridgeExecutor, who: LedgerReader, input: { readonly coreCustomerIds: readonly string[] }): Promise<CustomerBalances | LedgerUnavailable> {
+  try {
+    const opened = await open(db, who);
+    if (!('access' in opened)) return opened;
+    const ids = [...new Set(input.coreCustomerIds.filter(isUuid))].slice(0, 500);
+    if (ids.length === 0) return { available: true, moneyHidden: !seesAr(opened.access), byCustomer: {} };
+    const rows = await query<BalanceRow>(db, balanceSql(who.orgId, ids));
+    const shown = seesAr(opened.access);
+    const byCustomer: Record<string, CustomerBalance> = {};
+    for (const row of rows) byCustomer[row.customer_id] = toBalance(row, shown);
+    return { available: true, moneyHidden: !shown, byCustomer };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+/** A customer's open invoices, oldest due first. */
+export async function listOpenInvoices(db: BridgeExecutor, who: LedgerReader, input: { readonly coreCustomerId: string; readonly limit?: number }): Promise<OpenInvoices | LedgerUnavailable> {
+  try {
+    const opened = await open(db, who);
+    if (!('access' in opened)) return opened;
+    if (!isUuid(input.coreCustomerId)) return unavailable('not_linked');
+    const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const shown = seesAr(opened.access);
+    const rows = await query<{ id: string; number: string; issue_date: string; due_date: string | null; total: string; balance: string; status: string; days: number }>(
+      db,
+      sql`select i.id::text, i.number, i.issue_date::text, i.due_date::text, i.total_cents::text as total, i.balance_cents::text as balance, i.status,
+                 greatest(${todaySql(who.orgId)} - coalesce(i.due_date, i.issue_date), 0)::int as days
+            from ledger.invoices i
+           where i.org_id = ${who.orgId}::uuid and i.customer_id = ${input.coreCustomerId}::uuid and i.kind = 'invoice'
+             and i.status in ('sent', 'partially_paid') and i.deleted_at is null and i.balance_cents > 0
+           order by i.due_date nulls last, i.number limit ${limit}`,
+    );
+    return {
+      available: true,
+      moneyHidden: !shown,
+      invoices: rows.map((row) => ({
+        id: row.id,
+        number: row.number,
+        issueDate: row.issue_date,
+        dueDate: row.due_date,
+        totalCents: money(shown, row.total),
+        balanceCents: money(shown, row.balance),
+        status: row.status === 'partially_paid' ? 'partially_paid' : 'sent',
+        daysPastDue: toCount(row.days),
+        path: `/invoices/${encodeURIComponent(row.number)}`,
+      })),
+    };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+
+/**
+ * The live invoice a sibling record is on (WMS bill detail: "On invoice INV-1042 · Sent"). A program
+ * answers for any output or fee row whose ref starts with `id`. Null when it is on none.
+ */
+export async function getInvoiceForSource(
+  db: BridgeExecutor,
+  who: LedgerReader,
+  source: { readonly type: 'wms_bill' | 'pulse_job' | 'program'; readonly id: string },
+): Promise<InvoiceForSource | null | LedgerUnavailable> {
+  try {
+    const opened = await open(db, who);
+    if (!('access' in opened)) return opened;
+    const id = source.id.trim();
+    if (!id || id.length > 200) return null;
+    const match =
+      source.type === 'wms_bill'
+        ? sql`s.source_type = 'wms_bill' and s.source_ref = ${`wms:bill:${id}`}`
+        : source.type === 'pulse_job'
+          ? sql`s.source_type = 'pulse_job' and s.source_ref like ${`pulse:job:${id}:%`}`
+          : sql`s.source_type in ('program_output', 'program_fee') and s.meta ->> 'programId' = ${id}`;
+    const row = await queryOne<{ id: string; number: string | null; status: string; total: string; issue_date: string }>(
+      db,
+      sql`select i.id::text, i.number, i.status, i.total_cents::text as total, i.issue_date::text
+            from ledger.invoice_sources s join ledger.invoices i on i.org_id = s.org_id and i.id = s.invoice_id
+           where s.org_id = ${who.orgId}::uuid and s.active and i.deleted_at is null and i.status <> 'void' and ${match}
+           order by i.issue_date desc, i.created_at desc limit 1`,
+    );
+    if (!row) return null;
+    const shown = seesAr(opened.access);
+    return {
+      invoiceId: row.id,
+      number: row.number,
+      status: row.status as InvoiceForSource['status'],
+      issueDate: row.issue_date,
+      totalCents: money(shown, row.total),
+      moneyHidden: !shown,
+      path: `/invoices/${encodeURIComponent(row.number ?? row.id)}`,
+    };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+/** Portal tiles: owed to you, past due, bills due in 7 days, bills past due. Each amount by its right. */
+export async function getMoneyTiles(db: BridgeExecutor, who: LedgerReader): Promise<LedgerMoneyTiles | LedgerUnavailable> {
+  try {
+    const opened = await open(db, who);
+    if (!('access' in opened)) return opened;
+    const row = await queryOne<{ owed: string; past_due: string; past_due_count: number; bills_due: string; bills_due_count: number; bills_past: string; bills_past_count: number }>(
+      db,
+      sql`with today as (select ${todaySql(who.orgId)} as d)
+          select
+            coalesce((select sum(balance_cents) from ledger.invoices where org_id = ${who.orgId}::uuid and kind = 'invoice' and status in ('sent', 'partially_paid') and deleted_at is null), 0)::text as owed,
+            coalesce((select sum(balance_cents) from ledger.invoices, today where org_id = ${who.orgId}::uuid and kind = 'invoice' and status in ('sent', 'partially_paid') and deleted_at is null and due_date < today.d), 0)::text as past_due,
+            (select count(*)::int from ledger.invoices, today where org_id = ${who.orgId}::uuid and kind = 'invoice' and status in ('sent', 'partially_paid') and deleted_at is null and due_date < today.d) as past_due_count,
+            coalesce((select sum(balance_cents) from ledger.bills, today where org_id = ${who.orgId}::uuid and kind = 'bill' and status in ('approved', 'scheduled') and balance_cents > 0 and deleted_at is null
+                        and due_date between today.d and today.d + 7), 0)::text as bills_due,
+            (select count(*)::int from ledger.bills, today where org_id = ${who.orgId}::uuid and kind = 'bill' and status in ('approved', 'scheduled') and balance_cents > 0 and deleted_at is null
+                        and due_date between today.d and today.d + 7) as bills_due_count,
+            coalesce((select sum(balance_cents) from ledger.bills, today where org_id = ${who.orgId}::uuid and kind = 'bill' and status in ('approved', 'scheduled') and balance_cents > 0 and deleted_at is null
+                        and due_date < today.d), 0)::text as bills_past,
+            (select count(*)::int from ledger.bills, today where org_id = ${who.orgId}::uuid and kind = 'bill' and status in ('approved', 'scheduled') and balance_cents > 0 and deleted_at is null
+                        and due_date < today.d) as bills_past_count`,
+    );
+    const ar = seesAr(opened.access);
+    const ap = seesAp(opened.access);
+    return {
+      available: true,
+      seesAr: ar,
+      seesAp: ap,
+      owedToYouCents: money(ar, row?.owed),
+      pastDueCents: money(ar, row?.past_due),
+      pastDueCount: ar ? toCount(row?.past_due_count) : null,
+      billsDueSoonCents: money(ap, row?.bills_due),
+      billsDueSoonCount: ap ? toCount(row?.bills_due_count) : null,
+      billsPastDueCents: money(ap, row?.bills_past),
+      billsPastDueCount: ap ? toCount(row?.bills_past_count) : null,
+    };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+/** The switcher badge: approvals waiting for this person, promises missed, sync problems. */
+export async function getAttentionCount(db: BridgeExecutor, who: LedgerReader): Promise<LedgerAttention | LedgerUnavailable> {
+  try {
+    const opened = await open(db, who);
+    if (!('access' in opened)) return opened;
+    const { access } = opened;
+    const approves = access.rights.includes('bill:approve') || access.rights.includes('expense:approve');
+    const collections = access.rights.includes('collections:manage');
+    const leads = access.rights.includes('writeoff:approve');
+    const sync = access.rights.includes('sync:manage');
+    const row = await queryOne<{ bills: number; expenses: number; write_offs: number; promises: number; sync: number }>(
+      db,
+      sql`select
+            (select count(*)::int from ledger.bills where org_id = ${who.orgId}::uuid and status = 'draft' and approval_requested_at is not null and deleted_at is null and approver_id = ${who.userId}::uuid) as bills,
+            (select count(*)::int from ledger.expenses where org_id = ${who.orgId}::uuid and status = 'submitted' and deleted_at is null and approver_id = ${who.userId}::uuid) as expenses,
+            (select count(*)::int from ledger.write_offs where org_id = ${who.orgId}::uuid and status = 'waiting_approval') as write_offs,
+            (select count(*)::int from ledger.promises where org_id = ${who.orgId}::uuid and status = 'missed' and resolved_at > now() - interval '30 days') as promises,
+            (select count(*)::int from ledger.sync_queue where org_id = ${who.orgId}::uuid and parked_at is not null) as sync`,
+    );
+    const approvals = (approves ? toCount(row?.bills) + toCount(row?.expenses) : 0) + (leads ? toCount(row?.write_offs) : 0);
+    const promisesMissed = collections ? toCount(row?.promises) : 0;
+    const syncProblems = sync ? toCount(row?.sync) : 0;
+    return { available: true, approvals, promisesMissed, syncProblems, total: approvals + promisesMissed + syncProblems };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+/**
+ * The counts behind the Portal guide's Ledger steps (SPEC 10). A system read: no person, no money.
+ * Null when Ledger is not here or the read failed; the guide then shows each step as to do.
+ */
+export async function getSetupSignals(db: BridgeExecutor, orgId: string): Promise<LedgerSetupSignals | null> {
+  if (!isUuid(orgId)) return null;
+  try {
+    const availability = await ledgerAvailability(db);
+    if (!availability.available) return null;
+    const row = await queryOne<{ customers: number; invoices: number; bills: number; bank: number; books: number }>(
+      db,
+      sql`select
+            ((select count(*) from ledger.customer_profiles where org_id = ${orgId}::uuid)
+              + (select count(*) from ledger.customer_profiles where org_id = ${orgId}::uuid and cardinality(billing_emails) > 0))::int as customers,
+            (select count(*)::int from ledger.invoices where org_id = ${orgId}::uuid and kind = 'invoice' and status <> 'draft' and not is_sample and deleted_at is null) as invoices,
+            (select count(*)::int from ledger.bills where org_id = ${orgId}::uuid and not is_sample and deleted_at is null) as bills,
+            (select count(*)::int from ledger.bank_imports where org_id = ${orgId}::uuid) as bank,
+            (select count(*)::int from ledger.sync_connections where org_id = ${orgId}::uuid and status = 'connected') as books`,
+    );
+    if (!row) return null;
+    return { customers: toCount(row.customers), sentInvoices: toCount(row.invoices), bills: toCount(row.bills), bankImports: toCount(row.bank), booksConnected: toCount(row.books) > 0 };
+  } catch {
+    return null;
+  }
+}

@@ -32,6 +32,10 @@ export const invoices = ledgerSchema.table('invoices', {
   voidedAt: tstz('voided_at'),
   voidedBy: uuid('voided_by'),
   voidReason: text('void_reason'),
+  sourceFlag: text('source_flag'),
+  sourceFlaggedAt: tstz('source_flagged_at'),
+  sourceFlagClearedAt: tstz('source_flag_cleared_at'),
+  sourceFlagClearedBy: uuid('source_flag_cleared_by'),
   ...posting(),
   ...deletedAt(),
   ...version(),
@@ -58,6 +62,8 @@ export const invoiceLines = ledgerSchema.table('invoice_lines', {
   ...lineColumns(),
   serviceDate: date('service_date'),
   amountFromSource: boolean('amount_from_source').notNull().default(false),
+  /** The line's own source key (`wms:line:<id>`, `pulse:job:<id>`, ...), kept across draft saves (0011). */
+  sourceRef: text('source_ref'),
 });
 
 export const invoiceSources = ledgerSchema.table('invoice_sources', {

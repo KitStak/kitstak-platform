@@ -21,6 +21,7 @@ import { orgLedgerAccess } from '@/server/entitlements';
 import { todayInZone } from '@/lib/dates';
 import { deliverQueuedInvoiceEmails } from './invoice-email';
 import { makeDueRecurringDrafts } from './recurring';
+import { takeInWmsBills } from './wms-bills';
 import { checkPromises } from './collections';
 import { deliverReminders, runReminders } from './reminders';
 import { runSyncWorker } from './sync-worker';
@@ -34,6 +35,8 @@ export interface TickResult {
   readonly rolesRemoved: number;
   readonly recurringDrafts: number;
   readonly recurringClosedMonth: number;
+  /** Invoice drafts made or redrawn from warehouse bills. */
+  readonly wmsDrafts: number;
   readonly emailsTried: number;
   readonly promisesKept: number;
   readonly promisesMissed: number;
@@ -56,7 +59,7 @@ export async function runTick(): Promise<TickResult> {
     );
     const openOrgs = orgs.rows.filter((org) => orgLedgerAccess(org) === 'full');
     const open = openOrgs.map((org) => org.id);
-    if (open.length === 0) return { orgs: 0, rolesRemoved: 0, recurringDrafts: 0, recurringClosedMonth: 0, emailsTried: 0, promisesKept: 0, promisesMissed: 0, reminders: 0, syncPushed: 0, syncFailed: 0, remoteChanges: 0, failures: 0 };
+    if (open.length === 0) return { orgs: 0, rolesRemoved: 0, recurringDrafts: 0, recurringClosedMonth: 0, wmsDrafts: 0, emailsTried: 0, promisesKept: 0, promisesMissed: 0, reminders: 0, syncPushed: 0, syncFailed: 0, remoteChanges: 0, failures: 0 };
     const synced = await db.execute<{ org_id: string }>(sql`select org_id from ledger.sync_connections where status = 'connected' and mapped_at is not null`);
     const withSync = new Set(synced.rows.map((row) => row.org_id));
     let syncPushed = 0;
@@ -69,6 +72,7 @@ export async function runTick(): Promise<TickResult> {
     );
     let recurringDrafts = 0;
     let recurringClosedMonth = 0;
+    let wmsDrafts = 0;
     let emailsTried = 0;
     let failures = 0;
     let promisesKept = 0;
@@ -81,6 +85,9 @@ export async function runTick(): Promise<TickResult> {
         recurringDrafts += run.made;
         recurringClosedMonth += run.closedMonth;
         failures += run.failed;
+        const bills = await takeInWmsBills(ctx);
+        wmsDrafts += bills.drafted;
+        failures += bills.failed;
         const mail = await deliverQueuedInvoiceEmails(ctx);
         emailsTried += mail.tried;
         failures += mail.failures;
@@ -103,7 +110,7 @@ export async function runTick(): Promise<TickResult> {
         console.error('[ledger] cron tick step failed', { orgId: org.id, error: error instanceof Error ? error.message : String(error) });
       }
     }
-    return { orgs: open.length, rolesRemoved: count(removed), recurringDrafts, recurringClosedMonth, emailsTried, promisesKept, promisesMissed, reminders, syncPushed, syncFailed, remoteChanges, failures };
+    return { orgs: open.length, rolesRemoved: count(removed), recurringDrafts, recurringClosedMonth, wmsDrafts, emailsTried, promisesKept, promisesMissed, reminders, syncPushed, syncFailed, remoteChanges, failures };
   });
 }
 

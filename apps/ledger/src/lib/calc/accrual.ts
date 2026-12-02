@@ -60,3 +60,34 @@ export function reversalDate(month: string): string {
   const index = Number(month.slice(5, 7));
   return index === 12 ? `${year + 1}-01-01` : `${year}-${String(index + 1).padStart(2, '0')}-01`;
 }
+
+export interface PulseEarnedBilled {
+  readonly coreCustomerId: string | null;
+  readonly earnedCents: string;
+  readonly billedCents: string;
+}
+
+export interface SuggestedAccrualRow {
+  readonly customerId: string | null;
+  readonly label: string;
+  readonly earnedCents: string;
+  readonly billedCents: string;
+}
+
+/**
+ * Pulse's earned and billed per job, summed per customer, as the starting rows of the accrual
+ * review (SPEC 4.10). Jobs with no customer, or a customer not in `names`, go on one "Other work" row.
+ */
+export function accrualRowsFromPulse(jobs: readonly PulseEarnedBilled[], names: ReadonlyMap<string, string>): SuggestedAccrualRow[] {
+  const sums = new Map<string, { customerId: string | null; label: string; earned: Cents; billed: Cents }>();
+  for (const job of jobs) {
+    const known = job.coreCustomerId !== null && names.has(job.coreCustomerId) ? job.coreCustomerId : null;
+    const key = known ?? 'other';
+    const was = sums.get(key) ?? { customerId: known, label: known ? names.get(known)! : 'Other work', earned: ZERO, billed: ZERO };
+    sums.set(key, { ...was, earned: was.earned + BigInt(job.earnedCents), billed: was.billed + BigInt(job.billedCents) });
+  }
+  return [...sums.values()]
+    .filter((row) => row.earned !== row.billed)
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .map((row) => ({ customerId: row.customerId, label: row.label, earnedCents: row.earned.toString(), billedCents: row.billed.toString() }));
+}

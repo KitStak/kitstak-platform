@@ -174,5 +174,6 @@ export const programBilling = ledgerSchema.table('program_billing', {
   cadence: text('cadence').$type<'weekly' | 'monthly'>().notNull(),
   weekday: smallint('weekday'),
   nextPeriodStart: date('next_period_start'),
+  lastPeriodStart: date('last_period_start'),
   active: boolean('active').notNull().default(true),
 });

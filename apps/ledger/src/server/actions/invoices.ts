@@ -12,6 +12,7 @@ import { appOrigin, deliverInvoiceEmail } from '@/server/domain/invoice-email';
 import { publicInvoicePath } from '@/server/domain/public-links';
 import { runRecurringNow, saveRecurring, setRecurringActive, type RecurringRunResult } from '@/server/domain/recurring';
 import { postManualEntry, reverseManualEntry } from '@/server/domain/journal';
+import { notePulseLedgerChange } from '@/server/domain/pulse-jobs';
 import type { DomainContext } from '@/server/domain/_shared';
 import { parseMoney } from '@/lib/money';
 import { createInvoiceDraftOperation, invoiceSchema, iso, lineSchema, optionalId, optionalText } from '@/server/operations/invoices';
@@ -49,6 +50,7 @@ export async function editSentInvoiceAction(input: z.input<typeof editSentSchema
     const { id, version, resend, ...rest } = data;
     const done = await editSentInvoice(ctx, id, rest, version, { resend });
     deliverLater(ctx, done.emailId, done.token);
+    after(() => notePulseLedgerChange(ctx, id));
     return { emailed: done.emailId !== null };
   });
 }
@@ -63,6 +65,7 @@ export async function sendInvoiceAction(input: z.input<typeof sendSchema>): Prom
   return runAction(sendSchema, input, async (data, ctx) => {
     const sent = await sendInvoice(ctx, data.id, { email: data.email, version: data.version ?? null });
     deliverLater(ctx, sent.emailId, sent.token);
+    after(() => notePulseLedgerChange(ctx, data.id));
     return { number: sent.number, emailed: sent.emailId !== null, link: `${appOrigin()}${publicInvoicePath(sent.token)}` };
   });
 }
@@ -79,7 +82,10 @@ export async function copyLinkAction(input: { id: string }): Promise<ActionResul
 }
 
 export async function voidInvoiceAction(input: { id: string; reason: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), reason: z.string().trim().min(3, 'Say why it is void.').max(500) }), input, (data, ctx) => voidInvoice(ctx, data.id, data.reason));
+  return runAction(z.object({ id: z.uuid(), reason: z.string().trim().min(3, 'Say why it is void.').max(500) }), input, async (data, ctx) => {
+    await voidInvoice(ctx, data.id, data.reason);
+    after(() => notePulseLedgerChange(ctx, data.id));
+  });
 }
 
 export async function creditLineAction(input: { invoiceId: string; lineId: string }): Promise<ActionResult<{ id: string }>> {

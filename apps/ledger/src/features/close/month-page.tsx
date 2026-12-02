@@ -246,7 +246,7 @@ export async function CloseMonthPage({ month }: { readonly month: string }) {
                   monthEndLabel={formatIsoDate(view.monthEnd)}
                   nextDayLabel={formatIsoDate(reversalDate(view.month))}
                   customers={view.customers}
-                  initial={view.accrual?.rows ?? []}
+                  initial={view.accrual?.rows ?? view.suggestedAccrual}
                   canEdit={canClose && !closed}
                 />
               </Panel>

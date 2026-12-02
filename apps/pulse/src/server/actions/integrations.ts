@@ -1,6 +1,6 @@
 'use server';
 import { z } from 'zod';
-import { bringCrewWages, previewCrewWages, runSync, setLinkImportsTime, syncCrewNow } from '@/server/domain';
+import { bringCrewWages, previewCrewWages, runSync, setLinkImportsTime, syncCrewNow, syncLedgerNow } from '@/server/domain';
 import { runAction } from './_action';
 import { uuid } from './schemas';
 
@@ -30,4 +30,9 @@ export async function previewCrewWagesAction(input: z.input<typeof emptySchema> 
 /** Saves the classes and rates from Crew, then Crew stops using its own wages. */
 export async function bringCrewWagesAction(input: z.input<typeof emptySchema> = {}) {
   return runAction(emptySchema, input, (_data, ctx) => bringCrewWages(ctx));
+}
+
+/** "Sync now" on the KitStak Ledger card: brings sent invoices in as billed and approved bills as costs. */
+export async function syncLedgerNowAction(input: z.input<typeof emptySchema> = {}) {
+  return runAction(emptySchema, input, (_data, ctx) => syncLedgerNow(ctx));
 }

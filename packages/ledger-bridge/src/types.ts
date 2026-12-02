@@ -87,3 +87,111 @@ export type LedgerStatus = keyof typeof LEDGER_STATUS_LABELS;
 
 /** Words the siblings show for a preview org that is not let in (SPEC 3.1). */
 export const LEDGER_PREVIEW_LOCKED = 'Ledger is in early preview. Ask KitStak to add your workspace.';
+
+/** A read that could not answer: Ledger is not here, the person has no Ledger role, or it failed. */
+export interface LedgerUnavailable {
+  readonly available: false;
+  readonly reason: 'not_installed' | 'no_access' | 'not_linked' | 'error';
+}
+
+/** One customer's money position (CRM Money tab, header line). */
+export interface CustomerBalance {
+  readonly available: true;
+  readonly coreCustomerId: string;
+  readonly moneyHidden: boolean;
+  /** Open invoices less open credit notes less money received and not yet applied. */
+  readonly balanceCents: string | null;
+  readonly pastDueCents: string | null;
+  readonly inDisputeCents: string | null;
+  readonly openCount: number;
+  readonly oldestOpen: { readonly number: string; readonly dueDate: string | null; readonly daysPastDue: number } | null;
+  readonly promise: { readonly date: string; readonly amountCents: string | null; readonly status: 'pending' | 'missed' } | null;
+}
+
+export interface CustomerBalances {
+  readonly available: true;
+  readonly moneyHidden: boolean;
+  readonly byCustomer: Readonly<Record<string, CustomerBalance>>;
+}
+
+export interface OpenInvoiceRow {
+  readonly id: string;
+  readonly number: string;
+  readonly issueDate: string;
+  readonly dueDate: string | null;
+  readonly totalCents: string | null;
+  readonly balanceCents: string | null;
+  readonly status: 'sent' | 'partially_paid';
+  readonly daysPastDue: number;
+  /** Path inside Ledger; join with `ledgerUrls(base)` or the Ledger origin. */
+  readonly path: string;
+}
+
+export interface OpenInvoices {
+  readonly available: true;
+  readonly moneyHidden: boolean;
+  readonly invoices: readonly OpenInvoiceRow[];
+}
+
+export interface InvoiceForSource {
+  readonly invoiceId: string;
+  readonly number: string | null;
+  readonly status: 'draft' | 'sent' | 'partially_paid' | 'paid' | 'void';
+  readonly issueDate: string;
+  readonly totalCents: string | null;
+  readonly moneyHidden: boolean;
+  readonly path: string;
+}
+
+/** Portal home tiles. AR fields follow `money:read`, AP fields follow `ap:read`. */
+export interface LedgerMoneyTiles {
+  readonly available: true;
+  readonly seesAr: boolean;
+  readonly seesAp: boolean;
+  readonly owedToYouCents: string | null;
+  readonly pastDueCents: string | null;
+  readonly pastDueCount: number | null;
+  readonly billsDueSoonCents: string | null;
+  readonly billsDueSoonCount: number | null;
+  readonly billsPastDueCents: string | null;
+  readonly billsPastDueCount: number | null;
+}
+
+export interface LedgerAttention {
+  readonly available: true;
+  readonly approvals: number;
+  readonly promisesMissed: number;
+  readonly syncProblems: number;
+  readonly total: number;
+}
+
+/** Counts behind the Portal guide steps (SPEC 10). */
+export interface LedgerSetupSignals {
+  readonly customers: number;
+  readonly sentInvoices: number;
+  readonly bills: number;
+  readonly bankImports: number;
+  readonly booksConnected: boolean;
+}
+
+/** One row of the Pulse feed (SPEC 9.4): revenue from invoice lines, cost from bill and expense lines. */
+export interface PulseFeedRow {
+  readonly kind: 'revenue' | 'cost';
+  /** `ledger:line:<id>`, stable for the life of the line. */
+  readonly ref: string;
+  readonly jobId: string | null;
+  readonly clientCustomerId: string | null;
+  readonly entryDate: string;
+  readonly amountCents: string;
+  /** Pulse cost category for cost rows; null for revenue. */
+  readonly category: string | null;
+  /** `job`, `client`, or `company` (a cost line with no tag on a company category account). */
+  readonly scope: 'job' | 'client' | 'company';
+  readonly label: string;
+  /** WMS operation type of a line that came from a WMS bill, so Pulse's warehouse rule still applies. */
+  readonly serviceLabel: string | null;
+  readonly documentNumber: string | null;
+}
+
+export const LEDGER_EVENT_KINDS = ['wms_bill_sent', 'wms_bill_changed', 'crew_hours_approved', 'pulse_month_changed', 'pm_program_changed'] as const;
+export type LedgerEventKind = (typeof LEDGER_EVENT_KINDS)[number];
