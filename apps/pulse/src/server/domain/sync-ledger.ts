@@ -50,6 +50,8 @@ export interface LedgerSyncTally {
   skippedClosed: number;
   /** WMS billed rows taken out when billing moved to Ledger. */
   wmsRemoved: number;
+  /** Rows Pulse refused, with the reason; picked up again on a later run. */
+  refused: { ref: string; reason: string }[];
 }
 
 export interface LedgerSyncResultDTO {
@@ -89,6 +91,22 @@ interface HeldCost {
   readonly category: string;
   readonly job_id: string | null;
   readonly client_id: string | null;
+}
+
+/**
+ * Saves one row; a row Pulse refuses (a validation rule, such as a date after today) is counted as
+ * skipped and the run goes on, so one row cannot fail the whole sync. Other errors still stop it.
+ */
+async function keepGoing(tally: LedgerSyncTally, ref: string, save: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await save();
+    return true;
+  } catch (error) {
+    if (!isDomainError(error)) throw error;
+    tally.skipped += 1;
+    tally.refused.push({ ref, reason: error.message });
+    return false;
+  }
 }
 
 const isCategory = (value: string | null): value is CostCategory => value !== null && (COST_CATEGORIES as readonly string[]).includes(value);
@@ -138,7 +156,7 @@ async function syncRevenue(ctx: DomainContext, feed: readonly PulseFeedRow[], ta
       tally.skippedClosed += 1;
       continue;
     }
-    await saveRevenue(ctx, {
+    const saved = await keepGoing(tally, line.ref, () => saveRevenue(ctx, {
       id: have?.id ?? null,
       jobId,
       clientId: jobId ? null : clientId,
@@ -151,7 +169,8 @@ async function syncRevenue(ctx: DomainContext, feed: readonly PulseFeedRow[], ta
       approved: true,
       source: 'ledger',
       sourceRef: line.ref,
-    });
+    }));
+    if (!saved) continue;
     if (have) tally.updated += 1;
     else tally.created += 1;
   }
@@ -179,6 +198,7 @@ async function syncCosts(ctx: DomainContext, feed: readonly PulseFeedRow[], tall
   const seen = new Set<string>();
   for (const line of feed) {
     if (line.kind !== 'cost' || !isCategory(line.category)) continue;
+    const category = line.category;
     seen.add(line.ref);
     const jobId = line.jobId && jobs.has(line.jobId) ? line.jobId : null;
     const clientId = !jobId && line.clientCustomerId ? (clientByCustomer.get(line.clientCustomerId) ?? null) : null;
@@ -192,18 +212,19 @@ async function syncCosts(ctx: DomainContext, feed: readonly PulseFeedRow[], tall
       tally.skippedClosed += 1;
       continue;
     }
-    await saveCost(ctx, {
+    const saved = await keepGoing(tally, line.ref, () => saveCost(ctx, {
       id: have?.id ?? null,
       jobId,
       clientId,
       costDate: line.entryDate,
-      category: line.category,
+      category,
       amountCents: Number(line.amountCents),
       vendor: line.label,
       reference: line.documentNumber,
       source: 'ledger',
       sourceRef: line.ref,
-    });
+    }));
+    if (!saved) continue;
     if (have) tally.updated += 1;
     else tally.created += 1;
   }
@@ -221,7 +242,8 @@ async function syncCosts(ctx: DomainContext, feed: readonly PulseFeedRow[], tall
 /** The work of one run. Exported for the database test. */
 export const syncLedgerFeed = scoped(async function syncLedgerFeed(ctx: DomainContext, tally: LedgerSyncTally, today: string = isoDay(new Date())): Promise<void> {
   const from = isoDay(new Date(Date.parse(`${today}T00:00:00Z`) - LEDGER_SYNC_DAYS * 86_400_000));
-  const feed = await feedForPulse(ledgerDb(), ctx.orgId, { from, to: '9999-12-31' });
+  // Only up to today: Pulse keeps no rows dated ahead (a bill dated next week comes in on that day).
+  const feed = await feedForPulse(ledgerDb(), ctx.orgId, { from, to: today });
   if (feed === null) throw new Error('Ledger could not be read.');
   const closed = await closedMonths(db, ctx.orgId);
   const writer = asIntegration(ctx);
@@ -237,7 +259,10 @@ function resultMessage(tally: LedgerSyncTally): string {
   if (tally.removed > 0) parts.push(`${tally.removed} taken out because they left Ledger`);
   if (tally.wmsRemoved > 0) parts.push(`${tally.wmsRemoved} warehouse bills taken out because billing now comes from Ledger`);
   if (tally.skippedClosed > 0) parts.push(`${tally.skippedClosed} left out because the month is closed`);
-  if (tally.skipped > 0) parts.push(`${tally.skipped} skipped because their customer is not a Pulse client`);
+  const refused = tally.refused.length;
+  const unmatched = tally.skipped - refused;
+  if (unmatched > 0) parts.push(`${unmatched} skipped because their customer is not a Pulse client`);
+  if (refused > 0) parts.push(`${refused} skipped because Pulse could not take them yet`);
   return parts.length === 0 ? 'Everything from Ledger is already here.' : `From Ledger: ${parts.join(', ')}.`;
 }
 
@@ -258,10 +283,11 @@ export const runLedgerSync = scoped(async function runLedgerSync(ctx: DomainCont
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
   const [run] = await rows<{ id: string }>(db, sql`INSERT INTO pulse.sync_runs (org_id, source, status, trigger) VALUES (${ctx.orgId}, 'ledger', 'running', ${trigger}) RETURNING id`);
-  const tally: LedgerSyncTally = { created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, wmsRemoved: 0 };
+  const tally: LedgerSyncTally = { created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, wmsRemoved: 0, refused: [] };
   let failure: string | null = null;
   try {
     await syncLedgerFeed(ctx, tally);
+    if (tally.refused.length > 0) console.warn('[pulse] ledger rows refused', { orgId: ctx.orgId, refused: tally.refused.slice(0, 20) });
   } catch (error) {
     failure = isDomainError(error) ? error.message : 'Something went wrong while reading Ledger. Rows already brought in stay. Try again.';
     console.error('[pulse] ledger sync failed', { orgId: ctx.orgId, error });

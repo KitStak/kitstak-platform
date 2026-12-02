@@ -12,11 +12,14 @@ import type { PulseFeedRow } from '@kitstak/ledger-bridge';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 
-const fake = vi.hoisted(() => ({ rows: [] as PulseFeedRow[], sent: true }));
+const fake = vi.hoisted(() => ({ rows: [] as PulseFeedRow[], sent: true, range: null as { from: string; to: string } | null }));
 
 vi.mock('@kitstak/ledger-bridge', async (original) => ({
   ...(await original<typeof import('@kitstak/ledger-bridge')>()),
-  feedForPulse: async () => fake.rows,
+  feedForPulse: async (_db: unknown, _orgId: string, range: { from: string; to: string }) => {
+    fake.range = range;
+    return fake.rows;
+  },
   ledgerHasSentInvoices: async () => fake.sent,
   ledgerAvailability: async () => ({ available: true }),
 }));
@@ -25,7 +28,7 @@ const { createClient, createJob, saveRevenue, syncLedgerFeed } = await import('.
 const ready = await databaseReady();
 
 const day = (back: number): string => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-const tally = () => ({ created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, wmsRemoved: 0 });
+const tally = () => ({ created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, wmsRemoved: 0, refused: [] as { ref: string; reason: string }[] });
 
 describe.skipIf(!ready)('Ledger invoices as billed in Pulse (SPEC 9.4)', () => {
   let org: TestOrg;
@@ -109,6 +112,42 @@ describe.skipIf(!ready)('Ledger invoices as billed in Pulse (SPEC 9.4)', () => {
     const billed = await billedByJob();
     expect(billed[jobA]).toBe(String(120_000 + 30_000 - 20_000 + 50_000));
     expect(billed[jobB]).toBeUndefined();
+  }, 60_000);
+
+  it('asks the feed only up to today, and a row Pulse refuses is skipped while the rest come in', async () => {
+    const today = day(0);
+    const cost = (id: string, date: string, cents: number): PulseFeedRow => ({
+      kind: 'cost',
+      ref: `ledger:line:${id}`,
+      jobId: jobA,
+      clientCustomerId: customerId,
+      entryDate: date,
+      amountCents: String(cents),
+      category: 'packaging',
+      scope: 'job',
+      label: 'Cartons Inc',
+      serviceLabel: null,
+      documentNumber: 'BILL-1041',
+    });
+    // An approved bill dated three days ahead (BILL-1041 on the kitstak seed) next to one dated today.
+    fake.rows = [line('a1', jobA, 120_000), line('a2', jobA, 30_000), line('c1', jobA, -20_000), cost('f1', day(-3), 7_500), cost('t1', day(1), 2_500)];
+    const run = tally();
+    await syncLedgerFeed(owner, run, today);
+    expect(fake.range?.to).toBe(today);
+    expect(run.skipped).toBe(1);
+    expect(run.refused.map((row) => row.ref)).toEqual(['ledger:line:f1']);
+    expect(run.refused[0]!.reason).toMatch(/cannot be dated after today/);
+    expect(run.created).toBe(1);
+    const costs = await org.query<{ ref: string }>("select source_ref as ref from pulse.cost_entries where org_id = $1 and source = 'ledger' and deleted_at is null", [org.orgId]);
+    expect(costs.map((row) => row.ref)).toEqual(['ledger:line:t1']);
+  }, 60_000);
+
+  it('runLedgerSync finishes ok even when one Ledger row is dated after today', async () => {
+    const { runLedgerSync } = await import('./sync-ledger');
+    const result = await runLedgerSync(owner, 'manual');
+    expect(result.status).toBe('ok');
+    const [state] = await org.query<{ last_status: string }>("select last_status from pulse.sync_state where org_id = $1 and source = 'ledger'", [org.orgId]);
+    expect(state!.last_status).toBe('ok');
   }, 60_000);
 
   it('a Ledger row cannot be changed by hand', async () => {
