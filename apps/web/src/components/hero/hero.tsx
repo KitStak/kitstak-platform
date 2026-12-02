@@ -12,6 +12,7 @@ export function Hero() {
           <h1 id="hero-heading" className={styles.title}>
             Your everyday business suite
           </h1>
+          <span className={styles.rule} aria-hidden="true" />
           <p className={styles.lead}>
             Customers and sales, projects, inventory, job profit, people and finances in one system, for growing
             businesses.
