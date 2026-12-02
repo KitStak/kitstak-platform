@@ -20,6 +20,7 @@ import {
 import { getProjectsCardCounts } from '@/server/onboarding';
 import { CreateOrgForm } from '@/features/launcher/create-org-form';
 import { LogoMark } from '@/features/shell/logo';
+import { firstNameOf, pickGreeting } from '@/lib/greetings';
 
 export const metadata: Metadata = { title: 'Apps' };
 
@@ -211,5 +212,8 @@ export default async function LauncherPage() {
     );
   }
 
-  return <AppLauncher apps={apps} actions={actions} shortcut={shortcut} />;
+  // A new greeting each visit, in the organization's time zone ("Good morning" only in the morning).
+  const greeting = pickGreeting(new Date(), timeZone);
+
+  return <AppLauncher greeting={greeting} firstName={firstNameOf(session.user.name)} apps={apps} actions={actions} shortcut={shortcut} />;
 }
