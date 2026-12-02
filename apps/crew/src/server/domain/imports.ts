@@ -658,6 +658,18 @@ export const undoImport = scoped(async function undoImport(ctx: DomainContext, b
   });
 });
 
+/** Takes a file that was never brought in off the import page. Nothing it named was made or changed. */
+export const discardImport = scoped(async function discardImport(ctx: DomainContext, batchId: string): Promise<void> {
+  const access = await requireImport(ctx);
+  await inTx(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-import:${batchId}`}))`);
+    const batch = await loadBatch(tx, ctx, access, batchId);
+    if (batch.status !== 'uploading' && batch.status !== 'checked') throw conflict('This import was already brought in.');
+    await tx.delete(importBatches).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
+    await logActivity(tx, ctx, { verb: 'import.discarded', entityType: 'import_batch', entityId: batchId, before: { stream: batch.stream, rows: batch.totalRows } });
+  });
+});
+
 /* Reading --------------------------------------------------------------------------------------- */
 
 export interface ImportBatchSummary {
@@ -670,6 +682,7 @@ export interface ImportBatchSummary {
   readonly createdAt: string;
   readonly committedAt: string | null;
   readonly undoUntil: string | null;
+  readonly createdBy: string | null;
   readonly createdByName: string | null;
 }
 
@@ -684,6 +697,7 @@ function toSummary(batch: typeof importBatches.$inferSelect, createdByName: stri
     createdAt: batch.createdAt.toISOString(),
     committedAt: batch.committedAt?.toISOString() ?? null,
     undoUntil: batch.undoUntil?.toISOString() ?? null,
+    createdBy: batch.createdBy,
     createdByName,
   };
 }

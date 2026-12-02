@@ -177,15 +177,22 @@ export interface AgencyInput {
   readonly notes?: string | null;
 }
 
+function cleanEmail(value: string | null | undefined): string | null {
+  const email = cleanText(value)?.toLowerCase() ?? null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('That is not an email address.', { email: 'That is not an email address.' });
+  return email;
+}
+
 export const createAgency = scoped(async function createAgency(ctx: DomainContext, input: AgencyInput): Promise<{ readonly id: string; readonly created: boolean }> {
   const access = await requireManage(ctx);
+  const email = cleanEmail(input.email);
   return inTx(async (tx) => {
-    const { vendor, created } = await upsertVendorKind(tx, ctx, { name: input.name, kind: 'temp_agency', email: input.email, phone: input.phone });
+    const { vendor, created } = await upsertVendorKind(tx, ctx, { name: input.name, kind: 'temp_agency', email, phone: input.phone });
     // A company that is there already keeps its details unless the role may change it.
-    if (!created && managesVendors(access) && (cleanText(input.email) || cleanText(input.phone) || cleanText(input.notes))) {
+    if (!created && managesVendors(access) && (email || cleanText(input.phone) || cleanText(input.notes))) {
       await tx
         .update(vendors)
-        .set({ email: vendor.email ?? cleanText(input.email), phone: vendor.phone ?? cleanText(input.phone), notes: vendor.notes ?? cleanText(input.notes), updatedAt: new Date() })
+        .set({ email: vendor.email ?? email, phone: vendor.phone ?? cleanText(input.phone), notes: vendor.notes ?? cleanText(input.notes), updatedAt: new Date() })
         .where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, vendor.id)));
     } else if (created && cleanText(input.notes)) {
       await tx.update(vendors).set({ notes: cleanText(input.notes) }).where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, vendor.id)));
@@ -198,8 +205,7 @@ export const updateAgency = scoped(async function updateAgency(ctx: DomainContex
   requireVendorManage(await requireManage(ctx));
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the agency a name.', { name: 'Type a name.' });
-  const email = cleanText(input.email)?.toLowerCase() ?? null;
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('That is not an email address.', { email: 'That is not an email address.' });
+  const email = cleanEmail(input.email);
   await inTx(async (tx) => {
     const before = await loadAgency(tx, ctx.orgId, vendorId);
     await tx

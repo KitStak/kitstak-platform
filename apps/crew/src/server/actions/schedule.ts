@@ -9,39 +9,32 @@ import { z } from 'zod';
 import { deliverScheduleEmail, markNoticesRead } from '@/server/domain/notices';
 import { swapOptions } from '@/server/domain/my-work';
 import { publishPreview, publishWeek } from '@/server/domain/publish';
-import { addShiftsFromTemplates, assignPeopleToTemplate, assignPerson, clearDraft, copyLastWeek, createShift, removeShift, unassignPerson, updateShift } from '@/server/domain/schedule';
+import { clearDraft, removeShift, unassignPerson } from '@/server/domain/schedule';
 import { answerSwap, cancelRequest, decideShiftRequest, requestDrop, requestPickup, requestSwap } from '@/server/domain/shift-requests';
-import { archiveTemplate, createTemplate, updateTemplate } from '@/server/domain/templates';
+import { archiveTemplate } from '@/server/domain/templates';
+import {
+  addFromTemplatesOperation,
+  assignCrewOperation,
+  assignPersonOperation,
+  copyLastWeekOperation,
+  createShiftOperation,
+  createTemplateOperation,
+  updateShiftOperation,
+  updateTemplateOperation,
+  weekRef,
+} from '@/server/operations/schedule';
 import { runAction } from './_action';
 
 const id = z.string().uuid();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.');
-const clock = z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/, 'Use a time like 06:00.');
 const note = z.string().trim().max(500).nullable().optional();
-const weekRef = z.object({ siteId: id, weekStart: date });
 
 /* Templates */
 
-const templateSchema = z.object({
-  siteId: id,
-  areaId: id.nullable().optional(),
-  code: z.string().trim().min(1, 'Type a short code, like FIRST.').max(20),
-  name: z.string().trim().min(1, 'Type a name.').max(80),
-  startTime: clock,
-  endTime: clock,
-  unpaidBreakMinutes: z.number().int().min(0).max(240),
-  paidBreakMinutes: z.number().int().min(0).max(240).optional(),
-  weekdays: z.array(z.number().int().min(0).max(6)).min(1, 'Pick at least one day.').max(7),
-  defaultHeadcount: z.number().int().min(1).max(200),
-  color: z.string().max(20).nullable().optional(),
-  isDefault: z.boolean().optional(),
-});
-export async function createTemplateAction(input: z.input<typeof templateSchema>) {
-  return runAction(templateSchema, input, (data, ctx) => createTemplate(ctx, data));
+export async function createTemplateAction(input: z.input<typeof createTemplateOperation.schema>) {
+  return runAction(createTemplateOperation.schema, input, createTemplateOperation.run);
 }
-const updateTemplateSchema = templateSchema.extend({ templateId: id });
-export async function updateTemplateAction(input: z.input<typeof updateTemplateSchema>) {
-  return runAction(updateTemplateSchema, input, (data, ctx) => updateTemplate(ctx, data.templateId, data));
+export async function updateTemplateAction(input: z.input<typeof updateTemplateOperation.schema>) {
+  return runAction(updateTemplateOperation.schema, input, updateTemplateOperation.run);
 }
 const templateIdSchema = z.object({ templateId: id });
 export async function archiveTemplateAction(input: z.input<typeof templateIdSchema>) {
@@ -50,37 +43,14 @@ export async function archiveTemplateAction(input: z.input<typeof templateIdSche
 
 /* Shifts */
 
-const fromTemplatesSchema = weekRef.extend({ templateIds: z.array(id).max(50).nullable().optional(), dates: z.array(date).max(7).nullable().optional() });
-export async function addShiftsFromTemplatesAction(input: z.input<typeof fromTemplatesSchema>) {
-  return runAction(fromTemplatesSchema, input, (data, ctx) => addShiftsFromTemplates(ctx, data));
+export async function addShiftsFromTemplatesAction(input: z.input<typeof addFromTemplatesOperation.schema>) {
+  return runAction(addFromTemplatesOperation.schema, input, addFromTemplatesOperation.run);
 }
-const shiftSchema = z.object({
-  siteId: id,
-  workDate: date,
-  templateId: id.nullable().optional(),
-  startTime: clock.nullable().optional(),
-  endTime: clock.nullable().optional(),
-  unpaidBreakMinutes: z.number().int().min(0).max(240).nullable().optional(),
-  headcount: z.number().int().min(1).max(200).nullable().optional(),
-  areaId: id.nullable().optional(),
-  note,
-});
-export async function createShiftAction(input: z.input<typeof shiftSchema>) {
-  return runAction(shiftSchema, input, (data, ctx) => createShift(ctx, data));
+export async function createShiftAction(input: z.input<typeof createShiftOperation.schema>) {
+  return runAction(createShiftOperation.schema, input, createShiftOperation.run);
 }
-const updateShiftSchema = z.object({
-  shiftId: id,
-  version: z.number().int().min(1),
-  startTime: clock.optional(),
-  endTime: clock.optional(),
-  unpaidBreakMinutes: z.number().int().min(0).max(240).optional(),
-  headcount: z.number().int().min(1).max(200).optional(),
-  areaId: id.nullable().optional(),
-  leadPersonId: id.nullable().optional(),
-  note,
-});
-export async function updateShiftAction(input: z.input<typeof updateShiftSchema>) {
-  return runAction(updateShiftSchema, input, ({ shiftId, version, ...patch }, ctx) => updateShift(ctx, shiftId, version, patch));
+export async function updateShiftAction(input: z.input<typeof updateShiftOperation.schema>) {
+  return runAction(updateShiftOperation.schema, input, updateShiftOperation.run);
 }
 const shiftIdSchema = z.object({ shiftId: id });
 export async function removeShiftAction(input: z.input<typeof shiftIdSchema>) {
@@ -89,23 +59,21 @@ export async function removeShiftAction(input: z.input<typeof shiftIdSchema>) {
 
 /* People on shifts */
 
-const assignSchema = z.object({ shiftId: id, personId: id, overrideReason: z.string().trim().max(300).nullable().optional() });
-export async function assignPersonAction(input: z.input<typeof assignSchema>) {
-  return runAction(assignSchema, input, (data, ctx) => assignPerson(ctx, data));
+export async function assignPersonAction(input: z.input<typeof assignPersonOperation.schema>) {
+  return runAction(assignPersonOperation.schema, input, assignPersonOperation.run);
 }
 const assignmentIdSchema = z.object({ assignmentId: id });
 export async function unassignPersonAction(input: z.input<typeof assignmentIdSchema>) {
   return runAction(assignmentIdSchema, input, (data, ctx) => unassignPerson(ctx, data.assignmentId));
 }
-const crewSchema = weekRef.extend({ templateId: id, personIds: z.array(id).min(1, 'Pick at least one person.').max(200), dates: z.array(date).max(7).nullable().optional(), overrideReason: z.string().trim().max(300).nullable().optional() });
-export async function assignCrewAction(input: z.input<typeof crewSchema>) {
-  return runAction(crewSchema, input, (data, ctx) => assignPeopleToTemplate(ctx, data));
+export async function assignCrewAction(input: z.input<typeof assignCrewOperation.schema>) {
+  return runAction(assignCrewOperation.schema, input, assignCrewOperation.run);
 }
 
 /* Whole weeks */
 
-export async function copyLastWeekAction(input: z.input<typeof weekRef>) {
-  return runAction(weekRef, input, (data, ctx) => copyLastWeek(ctx, data));
+export async function copyLastWeekAction(input: z.input<typeof copyLastWeekOperation.schema>) {
+  return runAction(copyLastWeekOperation.schema, input, copyLastWeekOperation.run);
 }
 export async function clearDraftAction(input: z.input<typeof weekRef>) {
   return runAction(weekRef, input, (data, ctx) => clearDraft(ctx, data));

@@ -203,7 +203,7 @@ export const updateArea = scoped(async function updateArea(ctx: DomainContext, a
     if (!current) throw notFound('That area');
     const clean = cleanArea({ ...input, siteId: current.siteId });
     await tx.update(areas).set({ code: clean.code, name: clean.name, position: clean.position ?? current.position, updatedAt: new Date() }).where(and(eq(areas.orgId, ctx.orgId), eq(areas.id, areaId)));
-    await logActivity(tx, ctx, { verb: 'area.updated', entityType: 'area', entityId: areaId, before: { code: current.code, name: current.name }, after: { code: clean.code, name: clean.name } });
+    await logActivity(tx, ctx, { verb: 'area.updated', entityType: 'area', entityId: areaId, before: { code: current.code, name: current.name, position: current.position }, after: { code: clean.code, name: clean.name, position: clean.position ?? current.position } });
   });
 });
 

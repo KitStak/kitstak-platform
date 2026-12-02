@@ -3,7 +3,7 @@
 Lets Claude look things up across KitStak: the WMS (customers, orders, inventory, kits,
 work orders), the CRM (boards of leads, contacts, accounts, deals), Projects (projects and
 tasks) and the organization itself (modules, team). **Read only, unless you add an API
-token**: then it can also read Pulse and change CRM, Projects and Pulse data, as you, through those apps. One server
+token**: then it can also read Pulse and Crew and change CRM, Projects, Pulse and Crew data, as you, through those apps. One server
 instance works for one organization.
 
 It lives outside the pnpm workspace (`tools/`, its own `package-lock.json`) so it does not
@@ -97,6 +97,19 @@ With a token that may change Pulse data (Pulse has no database tools, so the rea
 | `pulse_import_columns`, `pulse_import_check`, `pulse_import_rows`     | What a file needs; checks a file against what is there, saves no records   |
 | `pulse_import_save`, `pulse_import_undo`, `pulse_import_discard`      | Saves the new rows of a checked file; takes them back out within 7 days; drops a file |
 
+With a token that may change Crew data (Crew has no database tools either). Crew is in preview, so the organization must be on its list:
+
+| Tools                                                                 | What they do                                                               |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `crew_get_setup`, `crew_list_people`, `crew_get_person`               | Sites, areas, labor classes, agencies, templates, people (reads). Never pay, contact or private details |
+| `crew_get_schedule`                                                   | A site week as it is being built (read)                                    |
+| `crew_save_site`, `crew_save_area`, `crew_save_labor_class`, `crew_save_agency` | Adds one, or changes one                                         |
+| `crew_add_people`, `crew_update_people`                               | Up to 50 people, all or none                                               |
+| `crew_save_shift_template`, `crew_add_shifts_from_templates`, `crew_add_shift`, `crew_change_shift` | The working schedule. Nobody is told               |
+| `crew_assign_person`, `crew_assign_crew`, `crew_copy_last_week`       | People on shifts, a whole week                                             |
+| `crew_import_columns`, `crew_import_check`, `crew_import_rows`        | What a People file needs; checks a file against what is there, saves nobody |
+| `crew_import_save`, `crew_import_undo`, `crew_import_discard`         | Adds the new people of a checked file; takes them back out within 7 days; drops a file |
+
 Private and shareable CRM boards, closed CRM workspaces and private projects are hidden
 unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 
@@ -116,7 +129,7 @@ unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
   orgs' rows there; the server filters every query to its one org (tested).
 - `KITSTAK_MCP_CLIENTS` narrows every tool to some clients.
 - Writes never use the database. They call the app's own API with a personal token that expires, can be
-  revoked in Portal, and can do no more than its owner. Nothing can be deleted, except that a Pulse import can be undone. Every write is a dry run
+  revoked in Portal, and can do no more than its owner. Nothing can be deleted, except that a Pulse or Crew import can be undone. Every write is a dry run
   (the real change, rolled back by the app) unless `dry_run: false`, which is refused until a dry run of
   exactly the same change has passed; a save uses that dry run up. The app logs every write against the token.
 - The token goes only to `KITSTAK_CRM_URL`, `KITSTAK_PROJECTS_URL` and `KITSTAK_PULSE_URL`, over https, and never follows a redirect. It is never printed.
@@ -181,7 +194,7 @@ writable role is refused.
 
 ## Later
 
-- Write tools for Pulse (docs/integration/AGENT_WRITE_API.md step 4), then WMS.
+- Write tools for Ledger (docs/integration/AGENT_WRITE_API.md), then WMS.
 - A hosted version inside the WMS app (`/api/mcp`) with Better Auth OAuth, so each user gets
   their own warehouse and client scope instead of one shared read-only role.
-- Pulse tools, then Books and People once they are on main.
+- Crew and Ledger tools for each phase as it lands.

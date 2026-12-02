@@ -1,20 +1,18 @@
 'use server';
 /** Agency actions (docs/crew/SPEC.md 6.1 `/people/agencies`). */
 import { z } from 'zod';
-import { acceptSubmissions, archiveAgency, createAgency, createAgencyLink, rejectSubmissions, revokeAgencyLink, updateAgency } from '@/server/domain/agencies';
+import { acceptSubmissions, archiveAgency, createAgencyLink, rejectSubmissions, revokeAgencyLink } from '@/server/domain/agencies';
+import { createAgencyOperation, updateAgencyOperation } from '@/server/operations/agencies';
 import { runAction } from './_action';
 
 const id = z.string().uuid();
-const text = (max: number) => z.string().trim().max(max).nullable().optional();
-const agencySchema = z.object({ name: z.string().trim().min(1, 'Type a name.').max(120), email: text(254), phone: text(40), notes: text(2000) });
 
-export async function createAgencyAction(input: z.input<typeof agencySchema>) {
-  return runAction(agencySchema, input, (data, ctx) => createAgency(ctx, data));
+export async function createAgencyAction(input: z.input<typeof createAgencyOperation.schema>) {
+  return runAction(createAgencyOperation.schema, input, createAgencyOperation.run);
 }
 
-const updateSchema = agencySchema.extend({ vendorId: id });
-export async function updateAgencyAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateAgency(ctx, data.vendorId, data));
+export async function updateAgencyAction(input: z.input<typeof updateAgencyOperation.schema>) {
+  return runAction(updateAgencyOperation.schema, input, updateAgencyOperation.run);
 }
 
 const vendorSchema = z.object({ vendorId: id });

@@ -74,7 +74,7 @@ export function CreateTokenForm({ apps }: { readonly apps: readonly TokenApp[] }
           ))}
         </div>
         <p id="api-token-apps-hint" className={error?.field === 'apps' ? 'text-sm text-danger-text' : 'text-sm text-fg-secondary'}>
-          {error?.field === 'apps' ? error.message : 'Only the apps your plan includes.'}
+          {error?.field === 'apps' ? error.message : 'Only the apps this organization has.'}
         </p>
       </fieldset>
 

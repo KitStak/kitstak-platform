@@ -502,7 +502,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
 describe.skipIf(!ready)('unit of work under the database guard', async () => {
   const { sql } = await import('drizzle-orm');
   const { db, getDb } = await import('@/server/db');
-  const { asLoginRole, asSystem, dbGuardRefusals, withOrg } = await import('@/server/db/scope');
+  const { asLoginRole } = await import('@kitstak/db/login-role');
+  const { asSystem, DB_GUARD_ROLE, dbGuardRefusals, withOrg } = await import('@/server/db/scope');
   const { currentUnitOfWork, runUnitOfWork } = await import('@/server/db/unit-of-work');
   let org: TestOrg;
 
@@ -520,7 +521,7 @@ describe.skipIf(!ready)('unit of work under the database guard', async () => {
         beforeCommit: async (tx, output) => {
           const name = async () => ((await tx.execute(sql`select current_user::text as name`)).rows[0] as { name: string }).name;
           expect(output.inside).toBe('pulse_app');
-          expect(await asLoginRole(tx, name)).not.toBe('pulse_app');
+          expect(await asLoginRole(tx, DB_GUARD_ROLE, name)).not.toBe('pulse_app');
           expect(await name()).toBe('pulse_app');
         },
       }),

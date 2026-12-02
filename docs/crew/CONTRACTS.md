@@ -12,6 +12,7 @@ What exists, who owns it and what each phase added, so nobody builds a thing twi
 | `core.vendors` (`packages/db/drizzle/0012_core_vendors.sql`, `src/schema/core/vendors.ts`) | `@kitstak/db`. Crew writes only through `upsertVendorKind` in `apps/crew/src/server/domain/vendors.ts`, adds the `temp_agency` kind, and never archives a vendor that has any other kind. Ledger writes the same table. |
 | Preview gate (`previewAccess` in `@kitstak/entitlements`) | `@kitstak/entitlements`. Crew calls it only from `apps/crew/src/server/entitlements.ts`; the layout, `pageFor`, API routes and actions all go through that file (a test enforces it). |
 | App switcher row (`@kitstak/ui/app-switcher`) | `@kitstak/ui`. Crew is a preview app: listed only when a host passes `urls.crew`, no plan badge or add to plan link. |
+| Agent endpoint (`src/server/agent`, `src/server/operations`, `/api/v1/agent`) | Crew; the endpoint itself is `@kitstak/db/agent-endpoint`. What a platform API token may read and change: `docs/integration/AGENT_WRITE_API.md` section 12. A server action and the endpoint run the same operation, so a change there is a change to both. A token reads people only through the field lists in `src/server/agent/people.ts`. |
 
 ## 2. Database
 
@@ -81,3 +82,7 @@ submissions follow site scope, and only a role with every site edits or archives
 transaction (`hashPin` and `verifyPin` return promises). Public requests get their sender from `src/server/http/sender.ts`.
 Lock order for every schedule writer: weeks, then shifts (`lockShifts`), then the request, then people. Ended and removed people get no
 email, and seeded people have `@crew-seed.example` addresses.
+
+**Agent endpoint** (2026-12-01). Platform API tokens with `crew:read` or `crew:write`. `db` joins a unit of work (`src/server/db/unit-of-work.ts`),
+so a token write is one transaction and a dry run is rolled back. Activity of a person, a shift, a template and an area keeps more fields than before. `discardImport`
+takes a file that was never brought in off the import page. New phases add their actions on purpose: `src/server/agent/actions.test.ts` freezes the list.

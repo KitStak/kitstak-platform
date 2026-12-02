@@ -18,6 +18,7 @@ const VERBS: Readonly<Record<string, string>> = {
 const FIELD_WORDS: Readonly<Record<string, string>> = {
   number: 'number',
   name: 'name',
+  preferredName: 'preferred name',
   kind: 'kind',
   status: 'status',
   homeSiteId: 'home site',
@@ -25,6 +26,8 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   laborClassId: 'labor class',
   leadPersonId: 'lead',
   agencyVendorId: 'agency',
+  agencyRef: 'agency person id',
+  language: 'language',
   startDate: 'start date',
   endDate: 'end date',
   userId: 'login',

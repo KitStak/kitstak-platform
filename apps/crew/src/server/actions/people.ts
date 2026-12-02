@@ -3,7 +3,6 @@
 import { z } from 'zod';
 import {
   bulkUpdatePeople,
-  createPerson,
   issuePinSlips,
   removePerson,
   removeWage,
@@ -11,67 +10,20 @@ import {
   setPersonPay,
   setPersonPrivate,
   setWage,
-  updatePerson,
 } from '@/server/domain/people';
-import { LANGUAGES, PAY_TYPES, PERSON_KINDS, PERSON_STATUSES } from '@/lib/csv/people';
+import { PAY_TYPES, PERSON_STATUSES } from '@/lib/csv/people';
+import { createPersonOperation, privateSchema, updatePersonOperation } from '@/server/operations/people';
 import { runAction } from './_action';
 
 const text = (max: number) => z.string().trim().max(max).nullable().optional();
 const id = z.string().uuid();
-const optionalId = id.nullable().optional();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-11-03.').nullable().optional().or(z.literal(''));
 
-const personSchema = z.object({
-  number: text(40),
-  firstName: z.string().trim().min(1, 'Type a first name.').max(80),
-  lastName: z.string().trim().min(1, 'Type a last name.').max(80),
-  preferredName: text(80),
-  kind: z.enum(PERSON_KINDS),
-  status: z.enum(PERSON_STATUSES),
-  homeSiteId: optionalId,
-  usualAreaId: optionalId,
-  laborClassId: optionalId,
-  leadPersonId: optionalId,
-  agencyVendorId: optionalId,
-  agencyRef: text(80),
-  startDate: date,
-  endDate: date,
-  language: z.enum(LANGUAGES),
-  email: text(254),
-  phone: text(40),
-  notes: text(2000),
-  userId: optionalId,
-  notifyEmail: z.boolean().optional(),
-  badge: text(120),
-});
-
-const privateSchema = z.object({
-  emergencyName: text(120),
-  emergencyPhone: text(40),
-  emergencyRelation: text(80),
-  privateNotes: text(2000),
-});
-
-const paySchema = z.object({
-  payType: z.enum(PAY_TYPES).optional(),
-  overtimeExempt: z.boolean().optional(),
-  wageCents: z.number().int().min(0).max(1_000_000).nullable().optional(),
-});
-
-const createSchema = z.object({ person: personSchema, private: privateSchema.optional(), pay: paySchema.optional() });
-
-export async function createPersonAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) =>
-    createPerson(ctx, { ...data.person, startDate: data.person.startDate || null, endDate: data.person.endDate || null, badge: data.person.badge || undefined }, { private: data.private, pay: data.pay }),
-  );
+export async function createPersonAction(input: z.input<typeof createPersonOperation.schema>) {
+  return runAction(createPersonOperation.schema, input, createPersonOperation.run);
 }
 
-const updateSchema = z.object({ personId: id, version: z.number().int().min(1), person: personSchema.omit({ badge: true }), private: privateSchema.optional() });
-
-export async function updatePersonAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) =>
-    updatePerson(ctx, data.personId, data.version, { ...data.person, startDate: data.person.startDate || null, endDate: data.person.endDate || null }, { private: data.private }),
-  );
+export async function updatePersonAction(input: z.input<typeof updatePersonOperation.schema>) {
+  return runAction(updatePersonOperation.schema, input, updatePersonOperation.run);
 }
 
 const privateOnlySchema = z.object({ personId: id, private: privateSchema });

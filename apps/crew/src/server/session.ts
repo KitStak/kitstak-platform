@@ -13,7 +13,7 @@ import { cache } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { asc, eq } from 'drizzle-orm';
-import { member, organization } from '@kitstak/db/schema';
+import { member, organization, user } from '@kitstak/db/schema';
 import { auth, type AuthSession } from '@/server/auth';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -40,7 +40,8 @@ export interface ContextUser {
 }
 
 export interface CrewContext {
-  readonly session: Session;
+  /** Null for a platform API token (`tokenContext`): there is no browser session. */
+  readonly session: Session | null;
   readonly user: ContextUser;
   readonly org: OrgSummary;
   readonly orgRole: OrgRole;
@@ -97,6 +98,19 @@ async function buildContext(session: Session | null): Promise<CrewContext | null
     orgRole: org.role,
     orgs,
   };
+}
+
+/**
+ * The context of a platform API token: its owner in its own org (never another one they belong to).
+ * Null when they are not a member there.
+ */
+export async function tokenContext(userId: string, orgId: string): Promise<CrewContext | null> {
+  const [owner] = await asSystem('token sign in: the person a platform API token belongs to', () =>
+    db.select({ id: user.id, name: user.name, email: user.email, image: user.image }).from(user).where(eq(user.id, userId)).limit(1),
+  );
+  const org = (await listUserOrgs(userId)).find((candidate) => candidate.id === orgId);
+  if (!owner || !org) return null;
+  return { session: null, user: owner, org, orgRole: org.role, orgs: [org] };
 }
 
 /** Current request's context, or null when signed out / not in any organization. */

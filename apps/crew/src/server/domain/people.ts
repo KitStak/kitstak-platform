@@ -462,6 +462,7 @@ function activityView(person: CleanPerson & { readonly number: string }): Record
   return {
     number: person.number,
     name: `${person.firstName} ${person.lastName}`,
+    preferredName: person.preferredName,
     kind: person.kind,
     status: person.status,
     homeSiteId: person.homeSiteId,
@@ -469,6 +470,8 @@ function activityView(person: CleanPerson & { readonly number: string }): Record
     laborClassId: person.laborClassId,
     leadPersonId: person.leadPersonId,
     agencyVendorId: person.agencyVendorId,
+    agencyRef: person.agencyRef,
+    language: person.language,
     startDate: person.startDate,
     endDate: person.endDate,
     userId: person.userId,
@@ -550,7 +553,7 @@ export async function writePerson(
       .set({ ...rest, number, ...(badgeHash !== undefined ? { badgeHash } : {}), updatedBy: actor, updatedAt: new Date(), version: sql`${people.version} + 1` })
       .where(and(eq(people.orgId, ctx.orgId), eq(people.id, existing.id)));
     id = existing.id;
-    const before = { number: current.number, name: `${current.firstName} ${current.lastName}`, kind: current.kind, status: current.status, homeSiteId: current.homeSiteId, usualAreaId: current.usualAreaId, laborClassId: current.laborClassId, leadPersonId: current.leadPersonId, agencyVendorId: current.agencyVendorId, startDate: current.startDate, endDate: current.endDate, userId: current.userId, email: current.email, phone: current.phone };
+    const before = { number: current.number, name: `${current.firstName} ${current.lastName}`, preferredName: current.preferredName, kind: current.kind, status: current.status, homeSiteId: current.homeSiteId, usualAreaId: current.usualAreaId, laborClassId: current.laborClassId, leadPersonId: current.leadPersonId, agencyVendorId: current.agencyVendorId, agencyRef: current.agencyRef, language: current.language, startDate: current.startDate, endDate: current.endDate, userId: current.userId, email: current.email, phone: current.phone };
     await logActivity(tx, ctx, { verb: 'person.updated', entityType: 'person', entityId: id, before, after: activityView({ ...clean, number }) });
   } else {
     number = clean.number ?? (await nextPersonNumber(tx, ctx.orgId));
