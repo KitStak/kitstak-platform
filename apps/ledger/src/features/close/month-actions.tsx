@@ -6,7 +6,9 @@
  */
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowUpRight, ListPlus, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ProjectsTaskDialog, type ProjectsChoices } from '@/features/projects/projects-task-dialog';
+import { makeCloseTaskInProjectsAction } from '@/server/actions/integrations';
 import { BrandLoader } from '@/components/ledger/brand-loader';
 import { Button, Checkbox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, IconButton, Input, IsoDatePicker, Select, Textarea, toast } from '@/components/ui';
 import { addCloseTaskAction, closeMonthAction, reopenMonthAction, removeCloseTaskAction, saveAccrualReviewAction, setCloseTaskDoneAction, tickCloseStepAction } from '@/server/actions/close';
@@ -200,12 +202,36 @@ export interface TaskView {
   readonly doneAt: string | null;
   readonly doneByName: string | null;
   readonly fromTemplate: boolean;
+  readonly pmTaskId?: string | null;
 }
 
-export function TaskList({ month, tasks, me, canClose, locked, people }: { readonly month: string; readonly tasks: readonly TaskView[]; readonly me: string; readonly canClose: boolean; readonly locked: boolean; readonly people: readonly { readonly id: string; readonly name: string }[] }) {
+/** A close task's Projects task, by Projects task id. */
+export type ProjectsTaskLinks = Readonly<Record<string, { readonly key: string; readonly url: string }>>;
+
+export function TaskList({
+  month,
+  tasks,
+  me,
+  canClose,
+  locked,
+  people,
+  projects = null,
+  projectsLinks = {},
+}: {
+  readonly month: string;
+  readonly tasks: readonly TaskView[];
+  readonly me: string;
+  readonly canClose: boolean;
+  readonly locked: boolean;
+  readonly people: readonly { readonly id: string; readonly name: string }[];
+  /** Null when KitStak Projects is not set up here: no Projects buttons. */
+  readonly projects?: ProjectsChoices | null;
+  readonly projectsLinks?: ProjectsTaskLinks;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
+  const [toProjects, setToProjects] = useState<TaskView | null>(null);
   const run = (work: () => Promise<{ ok: boolean; error?: { message: string } }>, done?: string) =>
     start(async () => {
       const result = await work();
@@ -237,6 +263,16 @@ export function TaskList({ month, tasks, me, canClose, locked, people }: { reado
                     .join(', ')}
                   data-testid="close-task"
                 />
+                {task.pmTaskId && projectsLinks[task.pmTaskId] ? (
+                  <a href={projectsLinks[task.pmTaskId]?.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-fg-link hover:underline" data-testid="close-task-projects">
+                    In Projects: {projectsLinks[task.pmTaskId]?.key}
+                    <ArrowUpRight aria-hidden className="size-3.5" />
+                  </a>
+                ) : projects && canClose && !locked && !task.pmTaskId && !task.doneAt ? (
+                  <Button variant="ghost" size="sm" leadingIcon={<ListPlus aria-hidden />} onClick={() => setToProjects(task)} data-testid="close-task-to-projects">
+                    Make a Projects task
+                  </Button>
+                ) : null}
                 {!task.fromTemplate && canClose && !locked ? <IconButton label={`Remove ${task.title}`} icon={<Trash2 aria-hidden />} variant="ghost" size="sm" onClick={() => run(() => removeCloseTaskAction({ id: task.id }), 'Task removed')} /> : null}
               </li>
             );
@@ -249,6 +285,20 @@ export function TaskList({ month, tasks, me, canClose, locked, people }: { reado
         </Button>
       ) : null}
       <AddTaskDialog open={adding} onOpenChange={setAdding} month={month} people={people} />
+      {projects && toProjects ? (
+        <ProjectsTaskDialog
+          key={toProjects.id}
+          open
+          onOpenChange={(open) => (open ? null : setToProjects(null))}
+          choices={projects}
+          heading="Make a Projects task"
+          description="The task shows up in KitStak Projects with a link back to this close."
+          initialTitle={toProjects.title}
+          initialAssigneeId={toProjects.ownerId}
+          initialDueDate={toProjects.dueDate}
+          submit={(input) => makeCloseTaskInProjectsAction({ closeTaskId: toProjects.id, ...input })}
+        />
+      ) : null}
     </div>
   );
 }

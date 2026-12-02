@@ -16,6 +16,8 @@ import { AsOfPicker } from './as-of-picker';
 import { AttentionPanels } from './attention-panels';
 import { AgingTable } from './aging-table';
 import { FollowUpActions } from './follow-up-actions';
+import { ProjectsChoicesProvider } from '@/features/projects/projects-choices';
+import { projectsForTasks } from '@/server/domain/projects-tasks';
 
 function Tile({ label, value, hint, icon, tone }: { readonly label: string; readonly value: string; readonly hint: string; readonly icon: React.ReactNode; readonly tone?: 'warning' | 'danger' }) {
   return (
@@ -37,6 +39,7 @@ export async function CollectionsPage({ asOf: rawAsOf }: { readonly asOf?: strin
   if (page.blocked) return <PageBlocked title="Collections" role={page.access.role} />;
   const [report, attention] = await Promise.all([agingReport(page.ctx, rawAsOf && isIsoDate(rawAsOf) ? rawAsOf : null), collectionsAttention(page.ctx)]);
   const canManage = page.can('collections:manage');
+  const projects = canManage ? await projectsForTasks(page.ctx) : ({ available: false } as const);
   const canRecord = page.can('payment:record');
   const viewingPast = report.asOf !== report.today;
   const queue = report.customers.filter((row) => BigInt(row.pastDueCents) > BigInt(0)).slice(0, 6);
@@ -55,6 +58,7 @@ export async function CollectionsPage({ asOf: rawAsOf }: { readonly asOf?: strin
         </div>
       }
     >
+      <ProjectsChoicesProvider value={projects.available ? { projects: projects.projects, people: projects.people } : null}>
       <div className="flex flex-col gap-5" data-testid="collections">
         <div className="flex flex-wrap items-end gap-3">
           <AsOfPicker path="/collections" asOf={report.asOf} today={report.today} />
@@ -133,6 +137,7 @@ export async function CollectionsPage({ asOf: rawAsOf }: { readonly asOf?: strin
           </>
         )}
       </div>
+      </ProjectsChoicesProvider>
     </Page>
   );
 }

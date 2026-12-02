@@ -459,6 +459,9 @@ importers:
       '@kitstak/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@kitstak/pm-bridge':
+        specifier: workspace:*
+        version: link:../../packages/pm-bridge
       '@kitstak/pulse-bridge':
         specifier: workspace:*
         version: link:../../packages/pulse-bridge

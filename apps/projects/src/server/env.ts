@@ -30,6 +30,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
   NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
   NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
+  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
   AUTH_COOKIE_DOMAIN: z
     .string()
     .regex(
@@ -105,12 +106,17 @@ export function crewUrl(): string {
   return getEnv().NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '');
 }
 
+/** KitStak Ledger's origin (docs/ledger/SPEC.md 9.5): the chip on a task Ledger made opens the invoice or the close there. */
+export function ledgerUrl(): string {
+  return getEnv().NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
+}
+
 /** All origins allowed to perform mutating requests (own URL + sibling apps + extras). */
 export function trustedOrigins(): string[] {
   const current = getEnv();
   const origins = new Set<string>([new URL(current.BETTER_AUTH_URL).origin]);
   if (current.NEXT_PUBLIC_APP_URL) origins.add(new URL(current.NEXT_PUBLIC_APP_URL).origin);
-  for (const sibling of [current.NEXT_PUBLIC_PORTAL_URL, current.NEXT_PUBLIC_CRM_URL, current.NEXT_PUBLIC_WMS_URL, current.NEXT_PUBLIC_PULSE_URL, current.NEXT_PUBLIC_CREW_URL]) {
+  for (const sibling of [current.NEXT_PUBLIC_PORTAL_URL, current.NEXT_PUBLIC_CRM_URL, current.NEXT_PUBLIC_WMS_URL, current.NEXT_PUBLIC_PULSE_URL, current.NEXT_PUBLIC_CREW_URL, current.NEXT_PUBLIC_LEDGER_URL]) {
     origins.add(new URL(sibling).origin);
   }
   for (const origin of current.TRUSTED_ORIGINS) {

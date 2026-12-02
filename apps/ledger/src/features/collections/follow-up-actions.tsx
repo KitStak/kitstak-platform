@@ -5,7 +5,10 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarCheck, FileText, Mail, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
+import { CalendarCheck, FileText, ListPlus, Mail, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
+import { useProjectsChoices } from '@/features/projects/projects-choices';
+import { ProjectsTaskDialog } from '@/features/projects/projects-task-dialog';
+import { makeFollowUpTaskAction } from '@/server/actions/integrations';
 import { Button, Checkbox, ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field, IconButton, Input, IsoDatePicker, Textarea, toast } from '@/components/ui';
 import { addCollectionNoteAction, emailStatementAction, makePromiseAction, sendReminderNowAction } from '@/server/actions/collections';
 import { addDays, formatIsoDate } from '@/lib/dates';
@@ -25,7 +28,7 @@ export interface FollowUpCustomer {
   readonly invoices: readonly FollowUpInvoice[];
 }
 
-type Open = 'reminder' | 'promise' | 'note' | 'statement' | null;
+type Open = 'reminder' | 'promise' | 'note' | 'statement' | 'task' | null;
 
 export function FollowUpActions({ customer, today, compact = false, asOf }: { readonly customer: FollowUpCustomer; readonly today: string; readonly compact?: boolean; readonly asOf?: string }) {
   const router = useRouter();
@@ -33,6 +36,9 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
   const [pending, startTransition] = useTransition();
   const late = customer.invoices.filter((row) => row.daysPastDue >= -3 && BigInt(row.balanceCents) > BigInt(0));
   const noEmail = customer.billingEmails.length === 0;
+  const projects = useProjectsChoices();
+  // The task is about the oldest open invoice (most days past due first).
+  const taskInvoice = [...customer.invoices].filter((row) => row.number).sort((a, b) => b.daysPastDue - a.daysPastDue)[0] ?? null;
 
   const run = (work: () => Promise<{ ok: boolean; message?: string }>) =>
     startTransition(async () => {
@@ -90,6 +96,11 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
             <DropdownMenuItem icon={<Mail aria-hidden />} disabled={noEmail} onSelect={() => setOpen('statement')}>
               Email the statement
             </DropdownMenuItem>
+            {projects && taskInvoice ? (
+              <DropdownMenuItem icon={<ListPlus aria-hidden />} onSelect={() => setOpen('task')}>
+                Make a task in Projects
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
@@ -110,6 +121,11 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
           <Button size="sm" variant="secondary" leadingIcon={<Mail aria-hidden />} disabled={noEmail} onClick={() => setOpen('statement')} data-testid="email-statement">
             Email statement
           </Button>
+          {projects && taskInvoice ? (
+            <Button size="sm" variant="secondary" leadingIcon={<ListPlus aria-hidden />} onClick={() => setOpen('task')} data-testid="make-task">
+              Make a task
+            </Button>
+          ) : null}
         </>
       )}
       {noEmail && !compact ? <span className="text-xs text-fg-muted">Add an invoice email on the customer to send reminders.</span> : null}
@@ -133,6 +149,18 @@ export function FollowUpActions({ customer, today, compact = false, asOf }: { re
         onConfirm={statement}
       />
       <PromiseDialog open={open === 'promise'} onOpenChange={(value) => setOpen(value ? 'promise' : null)} customer={customer} today={today} />
+      {projects && taskInvoice && open === 'task' ? (
+        <ProjectsTaskDialog
+          open
+          onOpenChange={(value) => setOpen(value ? 'task' : null)}
+          choices={projects}
+          heading={`Make a task about ${taskInvoice.number}`}
+          description={`A KitStak Projects task to follow up with ${customer.name}, linked to invoice ${taskInvoice.number}. No amount goes with it.`}
+          initialTitle={`Follow up with ${customer.name} on ${taskInvoice.number}`}
+          initialDueDate={today}
+          submit={(input) => makeFollowUpTaskAction({ invoiceId: taskInvoice.id, ...input })}
+        />
+      ) : null}
       <NoteDialog open={open === 'note'} onOpenChange={(value) => setOpen(value ? 'note' : null)} customer={customer} />
     </div>
   );

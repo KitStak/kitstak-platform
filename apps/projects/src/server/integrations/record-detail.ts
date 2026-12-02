@@ -131,7 +131,7 @@ function lineOf(row: LineRow, parts: (row: LineRow) => { value: string; tone?: R
   return { label: row.label, sku: row.sku, value, ...(tone ? { tone } : {}) };
 }
 
-async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'crm_item' | 'crm_account' | 'core_customer'>, id: string): Promise<RecordDetail | null> {
+async function wmsDetail(schema: string, type: Exclude<IntegrationTargetType, 'crm_item' | 'crm_account' | 'core_customer' | 'ledger_invoice' | 'ledger_close_task'>, id: string): Promise<RecordDetail | null> {
   /** A table in the request org's own warehouse schema. */
   const t = (table: string) => wmsTable(schema, table);
   const base = { type, id, app: 'wms' as const, url: wmsUrl(type, id), checkedAt: new Date().toISOString() };
@@ -314,6 +314,8 @@ export async function getRecordDetail(ctx: DomainContext, type: IntegrationTarge
     if (!(await isLinked(ctx, type, id))) return null;
     const availability = await integrationAvailability(ctx);
     if (type === 'crm_item' || type === 'crm_account') return availability.crm ? tidy(await crmDetail(ctx, type, id)) : null;
+    // Ledger links carry no detail here: Projects shows nothing with money (docs/ledger/SPEC.md 9.5).
+    if (type === 'ledger_invoice' || type === 'ledger_close_task') return null;
     if (!availability.wms) return null;
     const schema = await wmsSchemaFor(ctx);
     return schema ? tidy(await wmsDetail(schema, type, id)) : null;

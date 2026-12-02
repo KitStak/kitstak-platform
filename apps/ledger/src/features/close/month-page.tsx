@@ -8,6 +8,7 @@ import { Badge, ProgressBar } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { ProfitAndLossTable } from '@/features/reports/statement-tables';
 import { accrualWords, closeMonthView, type CloseMonthView, type CloseStepView } from '@/server/domain/close';
+import { closeTaskLinks, projectsForTasks } from '@/server/domain/projects-tasks';
 import { isDomainError } from '@/server/errors';
 import { ledgerPage } from '@/server/page';
 import { reversalDate } from '@/lib/calc/accrual';
@@ -189,6 +190,11 @@ export async function CloseMonthPage({ month }: { readonly month: string }) {
   const waiting = view.readiness.total - view.readiness.clear;
   const percent = view.readiness.total === 0 ? 100 : Math.round((view.readiness.clear / view.readiness.total) * 100);
   const accrualStep = view.steps.find((step) => step.key === 'accrual');
+  const [projects, links] = await Promise.all([
+    canClose && !closed ? projectsForTasks(page.ctx) : Promise.resolve({ available: false as const }),
+    closeTaskLinks(page.ctx, view.tasks.map((task) => task.pmTaskId ?? '').filter(Boolean)),
+  ]);
+  const projectsLinks = Object.fromEntries(links);
   return (
     <Page
       title={`Close ${view.label}`}
@@ -254,7 +260,16 @@ export async function CloseMonthPage({ month }: { readonly month: string }) {
           </div>
           <div className="flex flex-col gap-5 xl:sticky xl:top-4 xl:self-start">
             <Panel title="Your close tasks">
-              <TaskList month={view.month} tasks={view.tasks} me={page.ctx.userId} canClose={canClose} locked={closed} people={view.people} />
+              <TaskList
+                month={view.month}
+                tasks={view.tasks}
+                me={page.ctx.userId}
+                canClose={canClose}
+                locked={closed}
+                people={view.people}
+                projects={projects.available ? { projects: projects.projects, people: projects.people } : null}
+                projectsLinks={projectsLinks}
+              />
               {page.can('settings:manage') ? (
                 <Link href={routes.settings('close')} className="mt-3 inline-block text-sm font-medium text-fg-link hover:underline">
                   Change the tasks for every month

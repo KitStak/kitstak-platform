@@ -65,6 +65,8 @@ export const INTEGRATION_TARGET_TYPES = [
   'wms_work_order',
   'wms_receipt',
   'wms_count',
+  'ledger_invoice',
+  'ledger_close_task',
 ] as const;
 export type IntegrationTargetType = (typeof INTEGRATION_TARGET_TYPES)[number];
 
@@ -192,6 +194,8 @@ export const INTEGRATION_TARGET_LABELS: Readonly<Record<IntegrationTargetType, s
   wms_work_order: 'WMS work order',
   wms_receipt: 'WMS receipt',
   wms_count: 'WMS cycle count',
+  ledger_invoice: 'Ledger invoice',
+  ledger_close_task: 'Ledger close',
 };
 
 /** Max upload size for attachments (bytes). */

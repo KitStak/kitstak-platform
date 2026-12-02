@@ -57,6 +57,13 @@
       "when": 1795392000000,
       "tag": "0007_notification_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795478400000,
+      "tag": "0008_ledger_links",
+      "breakpoints": true
     }
   ]
 }

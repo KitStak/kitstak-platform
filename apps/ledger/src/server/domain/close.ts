@@ -70,6 +70,8 @@ export interface CloseTaskView {
   readonly doneAt: string | null;
   readonly doneByName: string | null;
   readonly fromTemplate: boolean;
+  /** The Projects task made from this close task (SPEC 9.5), or null. */
+  readonly pmTaskId?: string | null;
 }
 
 type PeriodRow = {
@@ -201,13 +203,13 @@ export interface CloseMonthView {
 }
 
 async function taskRows(exec: Executor, orgId: string, month: string): Promise<CloseTaskView[]> {
-  const result = await exec.execute<{ id: string; title: string; owner_id: string | null; owner: string | null; due_date: string | null; done_at: string | null; done_by: string | null; template_id: string | null }>(
-    sql`select t.id, t.title, t.owner_id, o.name as owner, t.due_date::text, t.done_at::text, d.name as done_by, t.template_id
+  const result = await exec.execute<{ id: string; title: string; owner_id: string | null; owner: string | null; due_date: string | null; done_at: string | null; done_by: string | null; template_id: string | null; pm_task_id: string | null }>(
+    sql`select t.id, t.title, t.owner_id, o.name as owner, t.due_date::text, t.done_at::text, d.name as done_by, t.template_id, t.pm_task_id
           from ledger.close_tasks t left join core."user" o on o.id = t.owner_id left join core."user" d on d.id = t.done_by
          where t.org_id = ${orgId}::uuid and t.period_month = ${`${month}-01`}::date
          order by (select tt.position from ledger.close_task_templates tt where tt.id = t.template_id) nulls last, t.created_at`,
   );
-  return result.rows.map((row) => ({ id: row.id, title: row.title, ownerId: row.owner_id, ownerName: row.owner, dueDate: row.due_date, doneAt: row.done_at, doneByName: row.done_by, fromTemplate: row.template_id !== null }));
+  return result.rows.map((row) => ({ id: row.id, title: row.title, ownerId: row.owner_id, ownerName: row.owner, dueDate: row.due_date, doneAt: row.done_at, doneByName: row.done_by, fromTemplate: row.template_id !== null, pmTaskId: row.pm_task_id }));
 }
 
 /** Makes this month's tasks from the template, once per template row (idempotent). */

@@ -5,6 +5,8 @@ import { ButtonLink } from '@/components/ledger/button-link';
 import { Badge } from '@/components/ui';
 import { AgingBar } from '@/features/collections/aging-bar';
 import { FollowUpActions } from '@/features/collections/follow-up-actions';
+import { ProjectsChoicesProvider } from '@/features/projects/projects-choices';
+import { projectsForTasks } from '@/server/domain/projects-tasks';
 import { agingReport } from '@/server/domain/aging-reads';
 import { customerHistory } from '@/server/domain/customer-history';
 import { listPayments } from '@/server/domain/payment-reads';
@@ -18,6 +20,7 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
   const [report, payments, history] = await Promise.all([agingReport(page.ctx, null, customerId), listPayments(page.ctx, { tab: 'received', customerId }), customerHistory(page.ctx, customerId)]);
   const row = report.customers[0] ?? null;
   const canManage = page.can('collections:manage');
+  const projects = canManage ? await projectsForTasks(page.ctx) : ({ available: false } as const);
   const canRecord = page.can('payment:record');
   return (
     <>
@@ -65,10 +68,12 @@ export async function CustomerMoney({ page, customerId, name, billingEmails }: {
             </p>
           ) : null}
           {canManage ? (
-            <FollowUpActions
-              customer={{ customerId, name, billingEmails, invoices: row?.invoices.map((invoice) => ({ id: invoice.id, number: invoice.number, balanceCents: invoice.balanceCents, daysPastDue: invoice.daysPastDue })) ?? [] }}
-              today={report.today}
-            />
+            <ProjectsChoicesProvider value={projects.available ? { projects: projects.projects, people: projects.people } : null}>
+              <FollowUpActions
+                customer={{ customerId, name, billingEmails, invoices: row?.invoices.map((invoice) => ({ id: invoice.id, number: invoice.number, balanceCents: invoice.balanceCents, daysPastDue: invoice.daysPastDue })) ?? [] }}
+                today={report.today}
+              />
+            </ProjectsChoicesProvider>
           ) : (
             <a href={`/api/v1/customers/${customerId}/statement`} target="_blank" rel="noopener" className="text-sm underline">
               Statement PDF

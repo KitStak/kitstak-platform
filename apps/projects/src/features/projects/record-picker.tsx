@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Command } from 'cmdk';
-import { Building2, Check, ChevronsUpDown, Handshake, Package, Search, Users, Warehouse } from 'lucide-react';
+import { Building2, CalendarCheck, Check, ChevronsUpDown, Handshake, Package, ReceiptText, Search, Users, Warehouse } from 'lucide-react';
 import { Button, Popover, PopoverContent, PopoverTrigger, Spinner, cn } from '@/components/ui';
 import { INTEGRATION_TARGET_LABELS, type IntegrationTargetType } from '@/lib/constants';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
@@ -20,6 +20,8 @@ export const TARGET_ICONS: Readonly<Record<IntegrationTargetType, ReactNode>> = 
   wms_work_order: <Warehouse aria-hidden />,
   wms_receipt: <Package aria-hidden />,
   wms_count: <Warehouse aria-hidden />,
+  ledger_invoice: <ReceiptText aria-hidden />,
+  ledger_close_task: <CalendarCheck aria-hidden />,
 };
 
 const NOUN: Readonly<Record<IntegrationTargetType, string>> = {
@@ -30,6 +32,8 @@ const NOUN: Readonly<Record<IntegrationTargetType, string>> = {
   wms_work_order: 'work orders',
   wms_receipt: 'receipts',
   wms_count: 'cycle counts',
+  ledger_invoice: 'Ledger invoices',
+  ledger_close_task: 'Ledger close tasks',
 };
 
 const SEARCH_HINT: Readonly<Record<IntegrationTargetType, string>> = {
@@ -40,6 +44,8 @@ const SEARCH_HINT: Readonly<Record<IntegrationTargetType, string>> = {
   wms_work_order: 'Search work orders…',
   wms_receipt: 'Search receipts…',
   wms_count: 'Search cycle counts…',
+  ledger_invoice: 'Ledger invoices are linked from Ledger.',
+  ledger_close_task: 'Close tasks are linked from Ledger.',
 };
 
 export function RecordPicker({
