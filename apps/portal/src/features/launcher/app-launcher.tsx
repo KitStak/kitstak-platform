@@ -1,7 +1,9 @@
 'use client';
-import { useId, useState } from 'react';
-import { ArrowRight, Search } from 'lucide-react';
-import { AppIcon } from '@kitstak/ui/app-icon';
+import { useId, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { Plus, Search } from 'lucide-react';
+import { AppIcon, type AppIconId } from '@kitstak/ui/app-icon';
+import { Logo } from '@kitstak/ui/logo';
 import { filterApps, type SearchableApp } from '@/lib/app-search';
 import { cn } from '@/components/ui';
 
@@ -20,68 +22,104 @@ export interface LauncherApp extends SearchableApp {
   readonly planNote: LauncherPlanNote | null;
 }
 
+/** A pill under the search box: a one click way to a common Portal task. */
+export interface LauncherAction {
+  readonly id: string;
+  readonly label: string;
+  readonly href: string;
+}
+
+/** The last tile in the row: a (+) that leads to adding more apps. */
+export interface LauncherShortcut {
+  readonly label: string;
+  readonly href: string;
+}
+
 const NOTE_TONE: Readonly<Record<LauncherPlanNote['tone'], string>> = {
   muted: 'text-fg-muted',
   warning: 'font-medium text-warning-text',
   danger: 'font-medium text-danger-text',
 };
 
-/** One app: its icon, name and tagline. The whole tile opens the app in a new tab. */
-function AppTile({ app }: { readonly app: LauncherApp }) {
+const DOT_TONE: Readonly<Record<LauncherPlanNote['tone'], string>> = {
+  muted: 'bg-fg-muted',
+  warning: 'bg-warning-text',
+  danger: 'bg-danger-text',
+};
+
+const TILE_CLASS = cn(
+  'group flex w-[104px] flex-col items-center gap-2.5 rounded-2xl px-1 py-3 text-center',
+  'transition-colors duration-[var(--duration-fast)] ease-out hover:bg-hover',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+);
+
+/** The round icon well every tile shares. */
+function IconWell({ icon, dot }: { readonly icon: AppIconId | 'add'; readonly dot?: LauncherPlanNote['tone'] }) {
   return (
-    <a
-      href={app.href}
-      target="_blank"
-      rel="noopener"
-      data-testid={`tile-${app.module}`}
+    <span
       className={cn(
-        'group flex items-center gap-5 rounded-2xl border border-border-default bg-panel p-5 sm:gap-6 sm:p-6',
-        'transition-[border-color,box-shadow] duration-[var(--duration-fast)] ease-out',
-        'hover:border-border-strong hover:shadow-md',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        'relative flex size-16 items-center justify-center rounded-full border border-border-subtle bg-panel shadow-sm',
+        'transition-[box-shadow,transform] duration-[var(--duration-fast)] ease-out group-hover:-translate-y-0.5 group-hover:shadow-md',
       )}
     >
-      <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-sunken sm:size-20">
-        <AppIcon app={app.module} size={64} />
+      {icon === 'add' ? <Plus aria-hidden className="size-7 text-icon group-hover:text-fg" /> : <AppIcon app={icon} size={44} />}
+      {dot && dot !== 'muted' ? (
+        <span aria-hidden className={cn('absolute top-0.5 right-0.5 size-3 rounded-full ring-2 ring-app', DOT_TONE[dot])} />
+      ) : null}
+    </span>
+  );
+}
+
+/** One app: its icon and short name. Opens the app in a new tab. */
+function AppTile({ app }: { readonly app: LauncherApp }) {
+  return (
+    <a href={app.href} target="_blank" rel="noopener" data-testid={`tile-${app.module}`} className={TILE_CLASS}>
+      <IconWell icon={app.module} dot={app.planNote?.tone} />
+      <span className="w-full truncate text-sm font-medium text-fg">{shortName(app.name)}</span>
+      <span className="sr-only">
+        {app.name}. {app.tagline}. (opens in a new tab)
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-lg font-semibold text-fg sm:text-xl">{app.name}</span>
-        <span className="mt-0.5 text-sm text-fg-secondary sm:text-lg">{app.tagline}</span>
-        {app.planNote ? (
-          <span data-testid={`tile-plan-${app.module}`} data-tone={app.planNote.tone} className={cn('mt-1 text-xs', NOTE_TONE[app.planNote.tone])}>
-            {app.planNote.text}
-          </span>
-        ) : null}
-      </span>
-      <ArrowRight
-        aria-hidden
-        className="size-5 shrink-0 text-icon transition-transform duration-[var(--duration-fast)] group-hover:translate-x-0.5 group-hover:text-fg"
-      />
-      <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
 }
 
-/** The home page: the apps on the plan, two to a row, and a search box that filters them. */
-export function AppLauncher({ apps }: { readonly apps: readonly LauncherApp[] }) {
+/** "KitStak CRM" reads as "CRM" under its icon: the KitStak lettering is already above. */
+function shortName(name: string): string {
+  return name.replace(/^KitStak\s+/, '');
+}
+
+/**
+ * The home page, laid out like a search engine's front page: the KitStak lettering, one search
+ * box, quick action pills, then a single row of app icons with their names. Typing filters the
+ * row; Enter opens the first app that matches.
+ */
+export function AppLauncher({
+  apps,
+  actions,
+  shortcut,
+}: {
+  readonly apps: readonly LauncherApp[];
+  readonly actions: readonly LauncherAction[];
+  readonly shortcut: LauncherShortcut | null;
+}) {
   const [query, setQuery] = useState('');
   const searchId = useId();
   const shown = filterApps(apps, query);
+  const searching = query.trim().length > 0;
+  const notes = apps.filter((app) => app.planNote !== null);
+
+  const openFirst = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const first = shown[0];
+    if (searching && first) window.open(first.href, '_blank', 'noopener');
+  };
 
   return (
-    <div className="flex flex-col gap-6">
-      {shown.length > 0 ? (
-        <section aria-label="Your apps" className="grid gap-5 sm:grid-cols-2">
-          {shown.map((app) => (
-            <AppTile key={app.module} app={app} />
-          ))}
-        </section>
-      ) : (
-        <p role="status" className="rounded-2xl border border-dashed border-border-default px-6 py-8 text-center text-md text-fg-secondary">
-          No apps match “{query.trim()}”.
-        </p>
-      )}
-      <div className="relative">
+    <div className="flex flex-col items-center pt-[6vh] sm:pt-[10vh]">
+      <h1 className="sr-only">Your apps</h1>
+      <Logo size={88} className="max-w-[85vw]" />
+
+      <form role="search" onSubmit={openFirst} className="relative mt-10 w-full max-w-[640px]">
         <label htmlFor={searchId} className="sr-only">
           Search apps
         </label>
@@ -93,12 +131,67 @@ export function AppLauncher({ apps }: { readonly apps: readonly LauncherApp[] })
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search apps…"
           autoComplete="off"
+          // The page is the search box: it takes the cursor as soon as it loads.
+          autoFocus
           className={cn(
-            'h-14 w-full rounded-2xl border border-border-input bg-panel pr-5 pl-14 text-md text-fg placeholder:text-fg-muted',
-            'hover:border-border-input-hover focus-visible:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+            'h-14 w-full rounded-full border border-border-input bg-panel pr-6 pl-14 text-md text-fg shadow-sm placeholder:text-fg-muted',
+            'transition-shadow duration-[var(--duration-fast)] hover:border-border-input-hover hover:shadow-md',
+            'focus-visible:border-border-strong focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
           )}
         />
-      </div>
+      </form>
+
+      {actions.length > 0 ? (
+        <nav aria-label="Quick actions" className="mt-5 flex max-w-[640px] flex-wrap justify-center gap-2.5">
+          {actions.map((action) => (
+            <Link
+              key={action.id}
+              href={action.href}
+              data-testid={`action-${action.id}`}
+              className={cn(
+                'inline-flex h-9 items-center rounded-full border border-border-default bg-panel px-4 text-sm font-medium text-fg-secondary',
+                'transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:text-fg',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-coarse:h-11',
+              )}
+            >
+              {action.label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
+      <section aria-label="Your apps" className="mt-14 flex w-full max-w-[820px] flex-wrap justify-center gap-x-2 gap-y-4">
+        {shown.map((app) => (
+          <AppTile key={app.module} app={app} />
+        ))}
+        {shortcut && !searching ? (
+          <Link href={shortcut.href} data-testid="tile-add-more" className={TILE_CLASS}>
+            <IconWell icon="add" />
+            <span className="w-full truncate text-sm font-medium text-fg">{shortcut.label}</span>
+          </Link>
+        ) : null}
+      </section>
+
+      {searching && shown.length === 0 ? (
+        <p role="status" className="mt-2 text-md text-fg-secondary">
+          No apps match “{query.trim()}”.
+        </p>
+      ) : null}
+
+      {notes.length > 0 ? (
+        <ul aria-label="Plan notes" className="mt-8 flex flex-col items-center gap-1 text-center text-xs">
+          {notes.map((app) => (
+            <li key={app.module} className="text-fg-muted">
+              {shortName(app.name)} ·{' '}
+              {app.planNote ? (
+                <span data-testid={`tile-plan-${app.module}`} data-tone={app.planNote.tone} className={NOTE_TONE[app.planNote.tone]}>
+                  {app.planNote.text}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
