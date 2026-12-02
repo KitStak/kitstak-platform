@@ -61,6 +61,12 @@ Read in this order: `DECISIONS.md`, `SPEC.md`, `CONTRACTS.md`.
 | [`ledger/REFERENCE.md`](ledger/REFERENCE.md)                                   | KitStak \| Ledger: invoices, collections, bills, expenses, reconciliation, month-end close | Reference |
 | [`crew/REFERENCE.md`](crew/REFERENCE.md)                                       | KitStak \| Crew: people, shifts, time clock, attendance, skills, labor planning            | Reference |
 
+## QA
+
+| Doc                                        | What it is                                                     | Status    |
+| ------------------------------------------ | -------------------------------------------------------------- | --------- |
+| [`MASTER_FIX_LIST.md`](MASTER_FIX_LIST.md) | Open items from end-to-end QA as of Dec 1, 2026 (F-01 to F-70) | Reference |
+
 ## Archive
 
 Raw reviewer output from the build rounds. The findings are already folded into the specs and contracts above.
