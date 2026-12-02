@@ -295,6 +295,37 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
     expect(view.steps.find((step) => step.key === 'sync_clear')).toMatchObject({ status: 'done' });
   }, 120_000);
 
+  it('keeps Customer credits in QuickBooks Accounts Receivable: kept apart, the totals differ as QuickBooks books them', async () => {
+    const ar = sandbox.accountId('Accounts Receivable (A/R)');
+    const apart = sandbox.seedAccount('Customer credits', 'Other Current Liability', 'OtherCurrentLiabilities');
+    const wizard = await mappingWizard(w.owner);
+    const credits = wizard.accounts.find((row) => row.number === '2400')!;
+    const choices = wizard.accounts.map((row) => ({ id: row.id, choice: row.id === credits.id ? apart : (row.current ?? 'skip') }));
+    const refused = await failure(saveMapping(w.owner, { accounts: choices, terms: [], parties: [], openings: [], startDate: `${addMonths(THIS_MONTH, -2)}-01`, taxMode: 'item_liability' }));
+    expect(refused?.code).toBe('VALIDATION');
+    expect(refused?.message).toContain('Match 2400 Customer credits to the QuickBooks Accounts Receivable account.');
+    // Mapped apart anyway (as the live run once was): the refund goes to that account, while QuickBooks keeps
+    // the unapplied 100.00 of the loose payment as a minus in A/R. The two differences net to zero.
+    const remap = async (remoteId: string) => {
+      await w.org.query(`update ledger.sync_objects set remote_id = $3 where org_id = $1 and local_type = 'account' and local_id = $2`, [w.org.orgId, credits.id, remoteId]);
+      await w.org.query(`update ledger.sync_objects set pushed_hash = 'remapped' where org_id = $1 and local_type = 'refund' and local_id = $2`, [w.org.orgId, docs.refund]);
+      await sendAgainRange(w.owner, M);
+      expect(await run()).toMatchObject({ pushed: 1, failed: 0, parked: 0 });
+    };
+    await remap(apart);
+    const refund = sandbox.rows('JournalEntry').find((row) => (row.Line as { JournalEntryLineDetail: { AccountRef: { value: string } } }[]).some((line) => line.JournalEntryLineDetail.AccountRef.value === apart));
+    expect(refund).toBeTruthy();
+    const apartReport = await checkParity(w.owner, M);
+    expect(apartReport.differences.map((row) => [row.remoteName, row.differenceCents]).sort()).toEqual([['Accounts Receivable (A/R)', '10000'], ['Customer credits', '-10000']]);
+    // Matched to A/R, the refund debits A/R for the customer and the totals agree to the cent.
+    await remap(ar);
+    const line = (sandbox.rows('JournalEntry').find((row) => row.Id === refund!.Id)!.Line as { JournalEntryLineDetail: { AccountRef: { value: string }; Entity?: { EntityRef: { value: string } } } }[]).find((row) => row.JournalEntryLineDetail.AccountRef.value === ar)!;
+    expect(line.JournalEntryLineDetail.Entity?.EntityRef.value).toBeTruthy();
+    const report = await checkParity(w.owner, M);
+    expect(report.differences).toEqual([]);
+    expect(report.matches).toBe(true);
+  }, WIDE.timeout);
+
   it('updates an edited invoice in place and voids what was voided', async () => {
     const doc = await readInvoiceDocument(w.owner, docs.editable);
     await editSentInvoice(w.roles.bookkeeper, docs.editable, invoiceInput(w, inM(9), '450.00'), doc.version);

@@ -267,7 +267,7 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
 
     // Map: QuickBooks' own A/R, A/P and Undeposited Funds by role; everything the month uses is created; the rest waits.
     const wizard = await mappingWizard(owner);
-    const accounts = wizard.accounts.map((row) => ({ id: row.id, choice: row.suggestion.kind === 'match' && ['ar', 'ap', 'undeposited'].includes(row.systemKey ?? '') ? row.suggestion.remoteId : row.used ? 'create' : 'skip' }));
+    const accounts = wizard.accounts.map((row) => ({ id: row.id, choice: row.suggestion.kind === 'match' && ['ar', 'customer_credit', 'ap', 'undeposited'].includes(row.systemKey ?? '') ? row.suggestion.remoteId : row.used ? 'create' : 'skip' }));
     const mapping = (taxMode: TaxMode): MappingInput => ({ accounts, terms: [], parties: wizard.parties.map((row) => ({ kind: row.kind, id: row.id, choice: 'create' })), openings: [], startDate: `${MONTH}-01`, taxMode });
     await saveMapping(owner, mapping('item_liability'));
     let taxMode: TaxMode = 'item_liability';

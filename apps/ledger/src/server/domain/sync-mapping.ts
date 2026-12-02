@@ -176,6 +176,13 @@ export const saveMapping = scoped(async function saveMapping(ctx: DomainContext,
     .map((key) => local.rows.find((row) => row.system_key === key))
     .filter((row) => row && !input.accounts.some((choice) => choice.id === row.id && choice.choice !== 'create' && remote.has(choice.choice)));
   if (missingRoles.length > 0) throw invalid(`Match ${missingRoles.map((row) => `${row!.number} ${row!.name}`).join(', ')} to the QuickBooks account of the same kind. QuickBooks keeps those itself, so Ledger cannot create them.`, { accounts: 'Match these.' });
+  // QuickBooks keeps a customer's unused money as a minus in Accounts Receivable, with no account of its own,
+  // so Customer credits must go there too or the customer's balance and the totals check differ (SPEC 8.2).
+  const credits = local.rows.find((row) => row.system_key === 'customer_credit');
+  const creditsChoice = credits ? input.accounts.find((choice) => choice.id === credits.id)?.choice : undefined;
+  if (credits && remote.get(creditsChoice ?? '')?.type !== 'Accounts Receivable') {
+    throw invalid(`Match ${credits.number} ${credits.name} to the QuickBooks Accounts Receivable account. QuickBooks keeps money a customer paid ahead in Accounts Receivable, not in an account of its own.`, { accounts: 'Match this.' });
+  }
   let created = 0;
   const chosen: { id: string; remoteId: string; label: string }[] = [];
   const clashes: string[] = [];

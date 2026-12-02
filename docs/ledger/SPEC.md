@@ -963,6 +963,9 @@ interface AccountingProvider {
   otherwise stops with the fix in plain words ("QuickBooks already has account 1000 named X. Map Ledger's Checking to it in Settings,
   Accounting, or change the number in QuickBooks."): the wizard refuses the save, and the worker parks the record at once, since trying again
   cannot help. It never matches an account of another type, and never reuses an item of the same name that points at another account.
+- **Customer credits go to Accounts Receivable.** QuickBooks has no account for money a customer paid ahead: an unapplied payment sits as a minus in
+  A/R. So 2400 Customer credits must be matched to the QuickBooks A/R account (the wizard refuses anything else); its refunds then debit A/R for the
+  customer, and the parity check (8.6) compares Customer credits plus Money owed to you with QuickBooks A/R.
 - QuickBooks needs a display name unique across customers, vendors and employees. When a vendor's name equals a customer's, the vendor is sent as "Name
   (vendor)" and the mapping screen says so.
 
