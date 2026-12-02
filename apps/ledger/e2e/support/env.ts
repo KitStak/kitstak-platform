@@ -3,6 +3,7 @@
  * this machine, because every flow reseeds the kitstak org's Ledger rows first.
  *
  *   E2E_BASE_URL   the running Ledger (default http://localhost:3700)
+ *   E2E_WMS_URL    the running WMS, for the Send to Ledger flow (default http://localhost:3000)
  *   E2E_EMAIL      default admin@kitstak.io (the seeded Ledger owner)
  *   E2E_PASSWORD   default: the shared seed password in apps/wms/src/server/db/seed/access.ts
  *   DATABASE_URL   default: apps/ledger/.env.local, then the repo root .env.local
@@ -18,6 +19,7 @@ loadDotenv({ path: path.join(LEDGER_DIR, '.env.local'), quiet: true });
 loadDotenv({ path: path.join(ROOT, '.env.local'), quiet: true });
 
 export const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3700';
+export const WMS_URL = process.env.E2E_WMS_URL ?? 'http://localhost:3000';
 export const ORG_SLUG = 'kitstak';
 export const AUTH_STATE = path.join(LEDGER_DIR, 'test-results', '.auth', 'admin.json');
 

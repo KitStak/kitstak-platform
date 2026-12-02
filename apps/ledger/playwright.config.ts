@@ -1,9 +1,12 @@
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { AUTH_STATE, BASE_URL } from './e2e/support/env';
+import { AUTH_STATE, BASE_URL, WMS_URL } from './e2e/support/env';
 
 /**
- * Browser checks against a running dev server (start one first, e.g. `pnpm dev`, or point
- * E2E_BASE_URL at your own port) with the seed loaded. Global setup signs in once as the seeded
+ * Browser checks against the Ledger and WMS dev servers with the seed loaded. Playwright starts
+ * them (`pnpm dev` in apps/ledger and apps/wms) unless they already answer at E2E_BASE_URL and
+ * E2E_WMS_URL; flow 3 clicks "Send to Ledger" on the real WMS bill page. Both apps sign in through
+ * the same KitStak session cookie, so one sign in covers both on localhost. Global setup signs in once as the seeded
  * Ledger owner. Every flow reseeds the kitstak org's Ledger rows before it starts, so the flows run
  * one at a time against the local database (e2e/support/env.ts refuses a remote one).
  *   E2E_BASE_URL=http://localhost:3711 npx playwright test
@@ -23,6 +26,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
+  webServer: [
+    { command: 'pnpm dev', cwd: __dirname, port: Number(new URL(BASE_URL).port || 80), reuseExistingServer: true, timeout: 300_000, stdout: 'ignore', stderr: 'pipe' },
+    { command: 'pnpm dev', cwd: path.resolve(__dirname, '..', 'wms'), port: Number(new URL(WMS_URL).port || 80), reuseExistingServer: true, timeout: 300_000, stdout: 'ignore', stderr: 'pipe' },
+  ],
   use: {
     baseURL: BASE_URL,
     storageState: AUTH_STATE,

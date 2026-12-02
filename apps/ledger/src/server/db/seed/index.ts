@@ -25,6 +25,7 @@ import { insertVendor, saveVendor } from '@/server/domain/vendors';
 import type { DomainContext } from '@/server/domain/_shared';
 import type { Transaction } from '@/server/db';
 import { seedSync } from './sync';
+import { seedIntegrations } from './integrations';
 import { ensureLedgerOnlyOrg, LEDGER_ONLY_SLUG } from './ledger-only-org';
 import { seedLedgerOnly } from './ledger-only';
 
@@ -223,6 +224,11 @@ async function main(): Promise<void> {
 `);
       const off8 = Object.entries(closed.checks).filter(([, ok]) => !ok);
       if (off8.length > 0) throw new Error(`Seed checks failed: ${off8.map(([name]) => name).join(', ')}`);
+      const joined = await seedIntegrations(owner);
+      process.stdout.write(`db:seed - ${slug} from other apps: ${JSON.stringify(joined)}
+`);
+      const off10 = Object.entries(joined.checks).filter(([, ok]) => !ok);
+      if (off10.length > 0) throw new Error(`Seed checks failed: ${off10.map(([name]) => name).join(', ')}`);
       const synced = await seedSync(owner);
       process.stdout.write(`db:seed - ${slug} sync: ${JSON.stringify(synced)}
 `);
@@ -233,7 +239,7 @@ async function main(): Promise<void> {
   const steps =
     slug === LEDGER_ONLY_SLUG
       ? 'steps 1, 2 and 4 to 7 (setup, customers and vendors, invoices, bills, expenses, bank)'
-      : 'steps 1, 2, 4, 5, 6, 7, 8 and 9 (setup, customers and vendors, invoices, collections, bills, expenses, bank, close, QuickBooks not connected)';
+      : 'steps 1, 2, 4, 5, 6, 7, 8, 9 and 10 (setup, customers and vendors, invoices, collections, bills, expenses, bank, close, invoices from WMS, Pulse and programs, QuickBooks not connected)';
   process.stdout.write(`db:seed - ${slug} ${steps} done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 

@@ -112,6 +112,8 @@ Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark
 `E2E_BASE_URL=http://localhost:3700 npx playwright test`. Each flow reseeds the kitstak org's Ledger rows first, so they run one at a time and only
 against a local database. A second dev server beside another one: `NEXT_DIST_DIR=.next-e2e` plus `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` and
 `TRUSTED_ORIGINS` for its port.
-Integration flows 3 and 4 (`e2e/integrations.spec.ts`) drive the WMS and Pulse sides through `@kitstak/ledger-bridge` and
-`@kitstak/pulse-bridge` on the same database, so only Ledger has to run; the WMS Send to Ledger route itself is tested in
-`apps/wms/tests/unit/ledger/`.
+Integration flow 3 (`e2e/integrations.spec.ts`) clicks Send to Ledger on the real WMS bill page: `playwright.config.ts` starts the
+Ledger and WMS dev servers (`pnpm dev`, ports 3700 and 3000, or reuses ones already up; `E2E_WMS_URL` for another port) and the
+localhost session cookie signs the Ledger owner in to both. Flow 4 drives Pulse through `@kitstak/pulse-bridge` on the same database.
+Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill, sends 4 invoices from Pulse Ready to bill and 2 program invoices.
+CRM accounts become customers through Add from CRM on the customer list (`domain/crm-accounts.ts`, SPEC 9.6, fail soft without the CRM).

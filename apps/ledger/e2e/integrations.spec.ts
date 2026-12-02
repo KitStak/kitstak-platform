@@ -1,12 +1,12 @@
 /**
  * Phase 9 (integrations) browser flows, docs/ledger/SPEC.md 14, on the kitstak org:
- *   flow 3: WMS sends an approved bill to Ledger; the draft has the exact WMS amounts; send it; the
- *           WMS bill page's read ("On invoice") finds the sent invoice.
+ *   flow 3: on the WMS bill page the admin clicks Send to Ledger; the Ledger draft has the exact WMS
+ *           amounts; mark it sent; the reloaded WMS bill page reads "On invoice INV-... · Sent".
  *   flow 4: Create invoice from Pulse's Ready to bill; the Pulse feed bills the job by exactly the
  *           invoice amount, and the WMS bill's lines never count toward a Pulse job.
- * The WMS and Pulse sides go through the same @kitstak bridges those apps call (one shared Postgres),
- * so only the Ledger server has to run. The WMS button's own route is tested in
- * apps/wms/tests/unit/ledger/send-to-ledger-route.test.ts.
+ * Flow 3 drives the real WMS dev server (playwright.config.ts starts it); the localhost session
+ * cookie is shared, so the Ledger owner is signed in to WMS too. Flow 4's Pulse side goes through the
+ * @kitstak bridge Pulse calls (one shared Postgres).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -14,7 +14,7 @@ import { Pool } from 'pg';
 import { emitLedgerEvent, feedForPulse, getInvoiceForSource, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { getReadyToBill } from '@kitstak/pulse-bridge';
 import { one, query, reseedLedger } from './support/db';
-import { databaseUrl, ORG_SLUG } from './support/env';
+import { databaseUrl, ORG_SLUG, WMS_URL } from './support/env';
 import { expectNoPageScroll, resetShots, shot } from './support/flow';
 
 test.describe.configure({ mode: 'serial' });
@@ -53,7 +53,17 @@ async function markSent(page: Page): Promise<string> {
   return decodeURIComponent(new URL(page.url()).pathname.split('/').pop()!);
 }
 
-test('flow 3: a bill sent from WMS becomes a draft with the exact amounts, then shows as on an invoice', async ({ page }, info) => {
+/** The money as Ledger and WMS print it: $1,234.56. */
+function money(cents: string): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(cents) / 100);
+}
+
+/** The line under the WMS bill header, as one string ("On invoice INV-1042 · Sent"). */
+function invoiceLine(page: Page) {
+  return page.locator('p', { hasText: 'On invoice' });
+}
+
+test('flow 3: Send to Ledger on the WMS bill page makes a draft with the exact amounts, and the bill page then reads On invoice', async ({ page }, info) => {
   const { id: orgId, ownerId } = await org();
   const { schema_name: schema } = await one<{ schema_name: string }>(`select schema_name from core.wms_tenants where org_id = ${ORG}`);
   expect(schema).toMatch(/^wms[a-z0-9_]*$/);
@@ -66,24 +76,58 @@ test('flow 3: a bill sent from WMS becomes a draft with the exact amounts, then 
       order by r.period_end desc, r.bill_number limit 1`,
   );
   expect(bill.lines, 'the WMS bill lines add up to its total').toBe(bill.cents);
+  const ref = `wms:bill:${bill.id}`;
+  const live = () =>
+    query<{ id: string; status: string }>(
+      `select id::text, status from ledger.invoices where org_id = ${ORG} and source = 'wms' and source_ref = $1 and deleted_at is null and status <> 'void'`,
+      [ref],
+    );
 
-  // WMS: "Send to Ledger" leaves the note the WMS route leaves.
-  await expect(emitLedgerEvent(bridge, { orgId, kind: 'wms_bill_sent', targetId: bill.id, payload: { billNumber: bill.bill_number } })).resolves.toBe(true);
-  // Ledger takes the note in when someone who writes invoices opens the list.
+  // The seed drafts every approved bill. The bookkeeper deletes this bill's draft in Ledger, so the
+  // bill is on no invoice and WMS offers Send to Ledger again.
+  const [seeded] = await live();
+  if (seeded) {
+    expect(seeded.status).toBe('draft');
+    await page.goto(`/invoices/${seeded.id}`);
+    await page.getByRole('button', { name: 'Delete draft' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete draft' }).click();
+    await expect.poll(async () => (await live()).length).toBe(0);
+  }
+
+  // WMS: the admin opens the approved bill and clicks Send to Ledger.
+  const wmsBill = `${WMS_URL}/billing/reports/${bill.id}`;
+  await page.goto(wmsBill);
+  await expect(page.getByRole('heading', { name: `Bill ${bill.bill_number}` })).toBeVisible();
+  const send = page.getByRole('button', { name: 'Send to Ledger' });
+  await expect(send).toBeEnabled();
+  await expect(invoiceLine(page)).toHaveCount(0);
+  await expectNoPageScroll(page);
+  await shot(page, info, 'wms-bill-approved');
+  await send.click();
+  await expect(page.getByText('Sent to Ledger', { exact: true })).toBeVisible();
+  await shot(page, info, 'wms-sent-to-ledger');
+
+  // Ledger takes the note in when someone who writes invoices opens the list: one draft, at the
+  // bill's exact amounts.
   await page.goto('/invoices');
   await expect(page.getByRole('heading', { name: 'Invoices', exact: true })).toBeVisible();
+  await expect.poll(async () => (await live()).length, { timeout: 60_000 }).toBe(1);
   const draft = await one<{ id: string; status: string; subtotal: string; total: string; line_sum: string }>(
     `select i.id::text, i.status, i.subtotal_cents::text as subtotal, i.total_cents::text as total,
             (select coalesce(sum(amount_cents), 0)::text from ledger.invoice_lines l where l.org_id = i.org_id and l.invoice_id = i.id) as line_sum
        from ledger.invoices i where i.org_id = ${ORG} and i.source = 'wms' and i.source_ref = $1 and i.deleted_at is null`,
-    [`wms:bill:${bill.id}`],
+    [ref],
   );
   expect(draft.status).toBe('draft');
   expect(draft.subtotal).toBe(bill.cents);
   expect(draft.total).toBe(bill.cents);
   expect(draft.line_sum).toBe(bill.cents);
+  await page.goto('/invoices?tab=drafts');
+  await expect(page.getByRole('table', { name: 'Invoices' }).getByRole('row').filter({ hasText: 'Apex Threads Co.' }).filter({ hasText: money(bill.cents) })).not.toHaveCount(0);
+  await shot(page, info, 'ledger-drafts-with-wms-draft');
   await page.goto(`/invoices/${draft.id}`);
   await expect(page.getByTestId('mark-sent')).toBeVisible();
+  await expect(page.getByText(money(bill.cents)).first()).toBeVisible();
   await expectNoPageScroll(page);
   await shot(page, info, 'draft-from-wms-bill');
 
@@ -111,14 +155,21 @@ test('flow 3: a bill sent from WMS becomes a draft with the exact amounts, then 
   const sent = await one<{ status: string; total: string }>(`select status, total_cents::text as total from ledger.invoices where org_id = ${ORG} and number = $1`, [number]);
   expect(sent).toEqual({ status: 'sent', total: bill.cents });
 
-  // WMS: the bill page asks which invoice the bill is on and reads "On invoice INV-...".
+  // WMS: reload the bill page; it reads "On invoice INV-... · Sent" and no longer offers Send.
+  await page.goto(wmsBill);
+  await expect(page.getByRole('heading', { name: `Bill ${bill.bill_number}` })).toBeVisible();
+  await expect(invoiceLine(page)).toHaveText(new RegExp(`On invoice\\s+${number}\\s+·\\s+Sent`));
+  await expect(page.getByRole('button', { name: 'Send to Ledger' })).toBeDisabled();
+  await expectNoPageScroll(page);
+  await shot(page, info, 'wms-bill-on-invoice');
   const onInvoice = await getInvoiceForSource(bridge, { orgId, userId: ownerId }, { type: 'wms_bill', id: bill.id });
   expect(onInvoice).toMatchObject({ number, status: 'sent' });
+
   // A second send of the same bill makes no second invoice.
   await emitLedgerEvent(bridge, { orgId, kind: 'wms_bill_sent', targetId: bill.id, payload: { billNumber: bill.bill_number } });
   await page.goto('/invoices');
-  const count = await one<{ n: number }>(`select count(*)::int as n from ledger.invoices where org_id = ${ORG} and source_ref = $1 and deleted_at is null and status <> 'void'`, [`wms:bill:${bill.id}`]);
-  expect(count.n).toBe(1);
+  await expect(page.getByRole('heading', { name: 'Invoices', exact: true })).toBeVisible();
+  expect((await live()).length).toBe(1);
 });
 
 test('flow 4: Ready to bill from Pulse; the job is billed by exactly the invoice, with no WMS double count', async ({ page }, info) => {
