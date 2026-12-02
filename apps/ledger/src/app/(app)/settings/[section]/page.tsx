@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
-import { EmptyState } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { SETTINGS_SECTIONS } from '@/features/routes/catalog';
 import { PeopleList } from '@/features/settings/people-list';
@@ -17,19 +16,28 @@ import { ShowTabs } from '@/features/setup/parts';
 import { ledgerPage, type LedgerPage } from '@/server/page';
 import { CloseTemplateEditor } from '@/features/settings/close-template-editor';
 import { closeTemplate } from '@/server/domain/close-template';
+import { GeneralEditor } from '@/features/settings/general-editor';
+import { SamplePanel } from '@/features/settings/sample-panel';
+import { AuditLogView } from '@/features/reports/more-reports';
+import { getGeneralSettings } from '@/server/domain/general-settings';
+import { sampleState } from '@/server/domain/sample';
+import { formatIsoDate } from '@/lib/dates';
 
 export const metadata: Metadata = { title: 'Settings' };
 
 const LISTS = new Set(['accounts', 'terms', 'items', 'tax']);
 const DOC_WORDS: Readonly<Record<string, string>> = { invoice: 'Invoices', credit_note: 'Credit notes', journal: 'Entries', bill: 'Bills', payment: 'Payments', expense: 'Expenses', vendor_credit: 'Vendor credits', bill_payment: 'Bill payments', reimbursement_payment: 'Payments to people' };
 
-const EMPTY: Readonly<Record<string, string>> = {
-  general: 'Your company name, address and logo go on every invoice. Payment instructions are printed at the foot.',
-  sample: 'Load a small sample to try Ledger: 3 customers, 6 invoices, 4 bills and a statement. Clear it in one step.',
-  audit: 'Every change in Ledger writes who did it and when. The log shows here.',
-};
+type Query = Readonly<Record<string, string | undefined>>;
 
-async function SectionBody({ slug, page, archived }: { readonly slug: string; readonly page: LedgerPage; readonly archived: boolean }) {
+async function SectionBody({ slug, page, archived, query }: { readonly slug: string; readonly page: LedgerPage; readonly archived: boolean; readonly query: Query }) {
+  if (slug === 'general') return <GeneralEditor settings={await getGeneralSettings(page.ctx)} canManage={page.can('settings:manage')} />;
+  if (slug === 'sample') {
+    const state = await sampleState(page.ctx);
+    const loadedOn = state.loadedAt ? formatIsoDate(state.loadedAt.toISOString().slice(0, 10)) : null;
+    return <SamplePanel loaded={state.loadedAt !== null} loadedOn={loadedOn} invoices={state.invoices} bills={state.bills} payments={state.payments} canManage={page.can('settings:manage')} />;
+  }
+  if (slug === 'audit') return <AuditLogView page={page} query={query} path="/settings/audit" />;
   if (slug === 'people') {
     const people = await listPeople(page.ctx);
     return <PeopleList people={people} actorRole={page.access.role} canManage={page.can('roles:manage')} />;
@@ -69,7 +77,7 @@ async function SectionBody({ slug, page, archived }: { readonly slug: string; re
     return <CloseTemplateEditor rows={data.rows} people={data.people} canManage={page.can('settings:manage')} />;
   }
   if (slug === 'math') return <MathPage />;
-  return <EmptyState title="Nothing set here yet" description={EMPTY[slug] ?? ''} illustration="workspace" />;
+  notFound();
 }
 
 export default async function RoutePage({
@@ -80,7 +88,9 @@ export default async function RoutePage({
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { section } = await params;
-  const { show } = await searchParams;
+  const raw = await searchParams;
+  const { show } = raw;
+  const query: Query = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]).filter(([key]) => key !== 'show'));
   const archived = show === 'archived' && LISTS.has(section);
   const meta = SETTINGS_SECTIONS.find((entry) => entry.slug === section);
   if (!meta) notFound();
@@ -99,7 +109,7 @@ export default async function RoutePage({
       tabs={LISTS.has(section) ? <ShowTabs path={`/settings/${section}`} archived={archived} /> : undefined}
     >
       <Panel>
-        <SectionBody slug={section} page={page} archived={archived} />
+        <SectionBody slug={section} page={page} archived={archived} query={query} />
       </Panel>
     </Page>
   );

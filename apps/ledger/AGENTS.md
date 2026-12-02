@@ -117,3 +117,32 @@ Ledger and WMS dev servers (`pnpm dev`, ports 3700 and 3000, or reuses ones alre
 localhost session cookie signs the Ledger owner in to both. Flow 4 drives Pulse through `@kitstak/pulse-bridge` on the same database.
 Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill, sends 4 invoices from Pulse Ready to bill and 2 program invoices.
 CRM accounts become customers through Add from CRM on the customer list (`domain/crm-accounts.ts`, SPEC 9.6, fail soft without the CRM).
+
+Phase 10: polish and proof (SPEC 13). Reports list and filters (`features/reports/more-reports.tsx`, `report-filters.tsx`, pure math in
+`lib/calc/report-math.ts`), the audit log at `/reports/audit-log` and `/settings/audit` (`audit-rows.tsx`). The move from QuickBooks (7.2) at
+`/import/opening` (`domain/opening.ts`, migration `0012_ledger_opening.sql`): opening date, trial balance (no AR or AP rows), open invoices and
+bills checked against the old books' totals to the cent, then Finish closes Before Ledger for good. Every stream in the import center
+(`server/csv/doc-streams.ts`, `domain/doc-import.ts`: invoices, bills, expenses, payroll runs plus the 4 opening streams; all or nothing;
+a second run is unchanged) and Export everything as one zip (`/api/v1/export/everything.zip`, `lib/zip.ts`). Settings General (name, address,
+remit text, time zone, working days, PDF footer, logo through `/api/v1/attachments?for=logo`) in `domain/general-settings.ts`; Sample data
+load and clear in `domain/sample.ts`. Seed step 3 (`seed/opening.ts`); `pnpm db:seed <slug> --fresh` stops after setup (flow 11 uses it on
+`ledger-only`). Flow 11 `e2e/migration.spec.ts`, flow 15 `e2e/axe.spec.ts` (WCAG 2.1 A and AA, no serious or critical issue on 13 screens).
+On Windows, start `pnpm dev` first and let Playwright reuse it: a server Playwright starts cold can reload pages while it compiles.
+Not done in Phase 10: the 20,000 invoice performance fixture (SPEC 12) and the screenshots for `ledger-shots.ts`.
+
+Site promises (`apps/web/src/components/ledger/ledger-content.ts`, `apps/web/content/docs/ledger/*`) and the screen that keeps each:
+- [x] Invoices from WMS bill lines: Send to Ledger on the WMS bill page, drafts on `/invoices` (flow 3).
+- [x] Invoices from Pulse Ready to bill and from a program price card (`pulse-bridge`, `program-invoices.ts`, flow 4).
+- [x] Terms, sales tax rate table, credits, recurring invoices: `/settings/terms`, `/settings/tax`, `/invoices/recurring`.
+- [x] PDF and email: Send on `/invoices/[ref]` (PDF route, the shared mail service).
+- [x] Aging in 5 buckets, reminders on a schedule, promises, disputes on a line, partial payments and write offs: `/collections`, invoice page.
+- [ ] Pay links through Stripe: not built; the site already says when they arrive is still being decided.
+- [x] Vendor bills, approve, schedule, pay: `/bills`, `/bills/pay`; match to what arrived (receipt check on the bill).
+- [x] Temp agency check against Crew hours: the bill page check (`crew-hours.ts`); reads "Connect Crew" until Crew shares approved hours.
+- [x] Receipt photos, categories, job or client tags counting as Pulse cost, reimbursements: `/expenses`.
+- [ ] Bank and card feeds that come in on their own: statements come in as CSV, OFX or QFX files on `/bank`; no live feed yet.
+- [x] Matched to invoices and bills, what does not match flagged: `/bank/[id]` matching and reconcile.
+- [x] Close checklist with owners, accruals, lock with a logged reason to reopen, Pulse checks as a step: `/close`, `/close/[month]`.
+- [x] CRM shows balance, oldest open invoice and days past due (`ledger-bridge`, CRM balance column); Add from CRM on customers.
+- [x] Projects tasks for collection follow ups and close items (`projects-task-dialog.tsx`).
+- [x] Docs pages (what is Ledger, invoices, collections, bills, expenses, bank reconciliation, close, connected apps) map to the screens above.

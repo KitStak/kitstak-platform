@@ -76,6 +76,11 @@ export interface SaveOptions {
   readonly isSample?: boolean;
   /** Where a bill came from (`source`), for imports and the seed. */
   readonly source?: 'manual' | 'csv' | 'sample' | 'wms' | 'crew';
+  /** The row key of an import (`bills.csv` bill_ref) and its batch. */
+  readonly sourceRef?: string | null;
+  readonly importBatchId?: string | null;
+  /** Stay a draft: no auto approval on entry (imports make drafts, SPEC 7). */
+  readonly draftOnly?: boolean;
 }
 
 export interface SavedBill {
@@ -307,33 +312,36 @@ async function afterSave(tx: Transaction, ctx: DomainContext, id: string, kind: 
 /** Enters a bill or a vendor credit (a draft, or approved on entry by the auto approve rule). */
 export const createBill = scoped(async function createBill(ctx: DomainContext, input: BillInput, options: SaveOptions = {}): Promise<SavedBill> {
   await requireRight(ctx, 'bill:enter');
-  const kind: BillKind = input.kind === 'vendor_credit' ? 'vendor_credit' : 'bill';
   try {
-    return await db.transaction(async (tx) => {
-      const doc = await prepare(tx, ctx, input);
-      await checkDuplicates(tx, ctx, kind, doc, null, options.allowDuplicate ?? false);
-      const number = await nextNumber(tx, ctx, kind === 'bill' ? 'bill' : 'vendor_credit');
-      const by = actorUserId(ctx);
-      const source = options.source ?? (options.isSample ? 'sample' : 'manual');
-      const result = await tx.execute<{ id: string }>(
-        sql`insert into ledger.bills (org_id, kind, number, vendor_id, vendor_ref, bill_date, due_date, terms_id, status, total_cents, paid_cents, credited_cents, balance_cents,
-                                      approver_id, memo, agency_week_start, billed_hours, source, is_sample, created_by, updated_by)
-            values (${ctx.orgId}::uuid, ${kind}, ${number}, ${doc.vendorId}::uuid, ${doc.vendorRef}, ${doc.billDate}::date, ${doc.dueDate}::date, ${doc.termsId}::uuid, 'draft',
-                    ${doc.totalCents.toString()}::bigint, 0, 0, ${doc.totalCents.toString()}::bigint, ${doc.defaultApproverId}::uuid, ${doc.memo}, ${doc.agencyWeekStart}::date,
-                    ${doc.billedHours}::numeric, ${source}, ${options.isSample ?? false}, ${by}::uuid, ${by}::uuid)
-            returning id`,
-      );
-      const id = result.rows[0]!.id;
-      await writeLines(tx, ctx, id, doc);
-      await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
-      await logActivity(tx, ctx, { verb: `${kind}.created`, entityType: 'bill', entityId: id, after: { number, ...snapshot(doc) } });
-      const after = await afterSave(tx, ctx, id, kind, doc, options);
-      return { id, number, ...after };
-    });
+    return await db.transaction((tx) => createBillInTx(tx, ctx, input, options));
   } catch (error) {
     throw friendly(error);
   }
 });
+
+/** The entry inside the caller's transaction (an import brings many bills in one). Rights are the caller's job. */
+export const createBillInTx = scoped(async function createBillInTx(tx: Transaction, ctx: DomainContext, input: BillInput, options: SaveOptions = {}): Promise<SavedBill> {
+  const kind: BillKind = input.kind === 'vendor_credit' ? 'vendor_credit' : 'bill';
+  const doc = await prepare(tx, ctx, input);
+  await checkDuplicates(tx, ctx, kind, doc, null, options.allowDuplicate ?? false);
+  const number = await nextNumber(tx, ctx, kind === 'bill' ? 'bill' : 'vendor_credit');
+  const by = actorUserId(ctx);
+  const source = options.source ?? (options.isSample ? 'sample' : 'manual');
+  const result = await tx.execute<{ id: string }>(
+    sql`insert into ledger.bills (org_id, kind, number, vendor_id, vendor_ref, bill_date, due_date, terms_id, status, total_cents, paid_cents, credited_cents, balance_cents,
+                                  approver_id, memo, agency_week_start, billed_hours, source, source_ref, import_batch_id, is_sample, created_by, updated_by)
+        values (${ctx.orgId}::uuid, ${kind}, ${number}, ${doc.vendorId}::uuid, ${doc.vendorRef}, ${doc.billDate}::date, ${doc.dueDate}::date, ${doc.termsId}::uuid, 'draft',
+                ${doc.totalCents.toString()}::bigint, 0, 0, ${doc.totalCents.toString()}::bigint, ${doc.defaultApproverId}::uuid, ${doc.memo}, ${doc.agencyWeekStart}::date,
+                ${doc.billedHours}::numeric, ${source}, ${options.sourceRef ?? null}, ${options.importBatchId ?? null}::uuid, ${options.isSample ?? false}, ${by}::uuid, ${by}::uuid)
+        returning id`,
+  );
+  const id = result.rows[0]!.id;
+  await writeLines(tx, ctx, id, doc);
+  await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
+  await logActivity(tx, ctx, { verb: `${kind}.created`, entityType: 'bill', entityId: id, after: { number, ...snapshot(doc) } });
+  const after = options.draftOnly ? { status: 'draft', autoApproved: false } : await afterSave(tx, ctx, id, kind, doc, options);
+  return { id, number, ...after };
+}, 1);
 
 /** Saves a draft bill. `version` is the version the person saw. */
 export const updateBill = scoped(async function updateBill(ctx: DomainContext, id: string, input: BillInput, version: number, options: SaveOptions = {}): Promise<SavedBill> {

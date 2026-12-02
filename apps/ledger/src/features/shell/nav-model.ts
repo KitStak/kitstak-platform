@@ -18,9 +18,12 @@ export function badgeFor(entry: NavEntry, badges: ShellBadges | undefined): numb
   return entry.badge ? (badges?.[entry.badge] ?? 0) : 0;
 }
 
-/** Accessible name for an entry with a live count ("Bills, 3 bills waiting for you"). */
-export function badgeLabel(entry: NavEntry, badge: number): string | undefined {
-  return badge > 0 && entry.badge ? `${entry.label}, ${BADGE_WORDS[entry.badge](badge)}` : undefined;
+/**
+ * Words a screen reader hears after a live count ("3", then "bank lines to match"). The link keeps
+ * its visible text as its name, so the name a person sees is the name a voice user says.
+ */
+export function badgeWords(entry: NavEntry, badge: number): string | undefined {
+  return badge > 0 && entry.badge ? BADGE_WORDS[entry.badge](badge).replace(/^\d+ /, '') : undefined;
 }
 
 /** The signed in person's entries, split the way every surface shows them: main links and the More group. */

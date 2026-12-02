@@ -61,6 +61,9 @@ export interface ExpenseSaveOptions {
   readonly submit?: { readonly approverId: string | null } | null;
   readonly isSample?: boolean;
   readonly source?: 'manual' | 'csv' | 'sample';
+  /** The row key of an import (`expenses.csv` expense_ref) and its batch. */
+  readonly sourceRef?: string | null;
+  readonly importBatchId?: string | null;
 }
 
 export interface SavedExpense {
@@ -250,31 +253,34 @@ function assertMine(ctx: DomainContext, head: ExpenseHead): void {
 /** Enters an expense (a draft, or sent for approval when `submit` is given). */
 export const createExpense = scoped(async function createExpense(ctx: DomainContext, input: ExpenseInput, options: ExpenseSaveOptions = {}): Promise<SavedExpense> {
   await requireRight(ctx, 'expense:submit');
-  const by = actorUserId(ctx);
-  if (!by) throw invalid('An expense belongs to a person. Sign in to add one.');
-  const now = await orgToday(ctx);
   try {
-    return await db.transaction(async (tx) => {
-      const doc = await prepare(tx, ctx, input, now);
-      const number = await nextNumber(tx, ctx, 'expense');
-      const source = options.source ?? (options.isSample ? 'sample' : 'manual');
-      const result = await tx.execute<{ id: string }>(
-        sql`insert into ledger.expenses (org_id, number, kind, spent_on, submitted_by, paid_from_account_id, merchant, amount_cents, status, memo, source, is_sample, created_by, updated_by)
-            values (${ctx.orgId}::uuid, ${number}, ${doc.kind}, ${doc.spentOn}::date, ${by}::uuid, ${doc.paidFromAccountId}::uuid, ${doc.merchant}, ${doc.amountCents.toString()}::bigint,
-                    'draft', ${doc.memo}, ${source}, ${options.isSample ?? false}, ${by}::uuid, ${by}::uuid)
-            returning id`,
-      );
-      const id = result.rows[0]!.id;
-      await writeLines(tx, ctx, id, doc);
-      await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
-      await logActivity(tx, ctx, { verb: 'expense.created', entityType: 'expense', entityId: id, after: { number, ...snapshot(doc) } });
-      if (options.submit) await submitInTx(tx, ctx, id, options.submit.approverId);
-      return { id, number, status: options.submit ? 'submitted' : 'draft' };
-    });
+    return await db.transaction((tx) => createExpenseInTx(tx, ctx, input, options));
   } catch (error) {
     throw asDomainError(error);
   }
 });
+
+/** The entry inside the caller's transaction (an import brings many expenses in one). Rights are the caller's job. */
+export const createExpenseInTx = scoped(async function createExpenseInTx(tx: Transaction, ctx: DomainContext, input: ExpenseInput, options: ExpenseSaveOptions = {}): Promise<SavedExpense> {
+  const by = actorUserId(ctx);
+  if (!by) throw invalid('An expense belongs to a person. Sign in to add one.');
+  const now = await orgToday(ctx);
+  const doc = await prepare(tx, ctx, input, now);
+  const number = await nextNumber(tx, ctx, 'expense');
+  const source = options.source ?? (options.isSample ? 'sample' : 'manual');
+  const result = await tx.execute<{ id: string }>(
+    sql`insert into ledger.expenses (org_id, number, kind, spent_on, submitted_by, paid_from_account_id, merchant, amount_cents, status, memo, source, source_ref, import_batch_id, is_sample, created_by, updated_by)
+        values (${ctx.orgId}::uuid, ${number}, ${doc.kind}, ${doc.spentOn}::date, ${by}::uuid, ${doc.paidFromAccountId}::uuid, ${doc.merchant}, ${doc.amountCents.toString()}::bigint,
+                'draft', ${doc.memo}, ${source}, ${options.sourceRef ?? null}, ${options.importBatchId ?? null}::uuid, ${options.isSample ?? false}, ${by}::uuid, ${by}::uuid)
+        returning id`,
+  );
+  const id = result.rows[0]!.id;
+  await writeLines(tx, ctx, id, doc);
+  await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
+  await logActivity(tx, ctx, { verb: 'expense.created', entityType: 'expense', entityId: id, after: { number, ...snapshot(doc) } });
+  if (options.submit) await submitInTx(tx, ctx, id, options.submit.approverId);
+  return { id, number, status: options.submit ? 'submitted' : 'draft' };
+}, 1);
 
 /** Saves a draft or sent back expense. `version` is the version the person saw. */
 export const updateExpense = scoped(async function updateExpense(ctx: DomainContext, id: string, input: ExpenseInput, version: number, options: ExpenseSaveOptions = {}): Promise<SavedExpense> {

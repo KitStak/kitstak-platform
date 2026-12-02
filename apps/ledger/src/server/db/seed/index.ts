@@ -3,7 +3,7 @@
  * steps 1 and 2: wipe the org's `ledger` rows under `ledger.allow_purge`, then build the setup through
  * the domain layer: the default chart, terms, numbering and reminders (`writeDefaults`), the
  * items, the Austin tax rate, the WMS and program fee mappings and the demo roles. Phase 2 adds the
- * invoices of step 4 (invoices.ts) and its checks. Later phases add the rest. Prints row counts at the end.
+ * invoices of step 4 (invoices.ts) and its checks; Phase 10 adds step 3, the opening (opening.ts). Later phases add the rest. Prints row counts at the end.
  */
 import path from 'node:path';
 import { config as loadDotenv } from 'dotenv';
@@ -15,6 +15,7 @@ import { writeDefaults } from '@/server/domain/setup';
 import { purgeLedgerRows } from '@/server/domain/purge';
 import { SEED_CUSTOMER_PROFILES, SEED_ITEMS, SEED_MAPPINGS, SEED_ROLES, SEED_TAX_RATE, seedVendorsFor } from './setup-data';
 import { seedInvoices } from './invoices';
+import { seedOpening } from './opening';
 import { seedCollections } from './collections';
 import { seedBills } from './bills';
 import { seedExpenses } from './expenses';
@@ -174,11 +175,17 @@ async function roleContext(org: { id: string; slug: string }, role: 'owner' | 'b
 }
 
 async function main(): Promise<void> {
-  const slug = process.argv[2]?.trim() || 'kitstak';
+  const slug = process.argv.slice(2).find((arg) => !arg.startsWith('--'))?.trim() || 'kitstak';
   if (slug === LEDGER_ONLY_SLUG) process.stdout.write(`db:seed - ${slug} core rows: ${JSON.stringify((await ensureLedgerOnlyOrg()).made)}
 `);
   const org = await findOrg(slug);
   await seedSetup(org.id, org.slug);
+  // `--fresh`: steps 1 and 2 only, the books of a shop that has just started Ledger (e2e flow 11 moves it from QuickBooks).
+  if (process.argv.includes('--fresh')) {
+    process.stdout.write(`db:seed - ${slug} steps 1 and 2 only (fresh books): ${JSON.stringify(await counts(org.id))}
+`);
+    return;
+  }
   const owner = await roleContext(org, 'owner');
   if (owner && org.slug === LEDGER_ONLY_SLUG) {
     const bookkeeper = await roleContext(org, 'bookkeeper');
@@ -189,6 +196,11 @@ async function main(): Promise<void> {
     const broken = Object.entries(made.checks).filter(([, ok]) => !ok);
     if (broken.length > 0) throw new Error(`Seed checks failed: ${broken.map(([name]) => name).join(', ')}`);
   } else if (owner && org.slug in SEED_CUSTOMER_PROFILES) {
+    const opened = await seedOpening(owner);
+    process.stdout.write(`db:seed - ${slug} opening: ${JSON.stringify(opened)}
+`);
+    const unopened = Object.entries(opened.checks).filter(([, ok]) => !ok);
+    if (unopened.length > 0) throw new Error(`Seed checks failed: ${unopened.map(([name]) => name).join(', ')}`);
     const made = await seedInvoices(owner);
     process.stdout.write(`db:seed - ${slug} invoices: ${JSON.stringify(made)}\n`);
     const broken = Object.entries(made.checks).filter(([, ok]) => !ok);
@@ -239,7 +251,7 @@ async function main(): Promise<void> {
   const steps =
     slug === LEDGER_ONLY_SLUG
       ? 'steps 1, 2 and 4 to 7 (setup, customers and vendors, invoices, bills, expenses, bank)'
-      : 'steps 1, 2, 4, 5, 6, 7, 8, 9 and 10 (setup, customers and vendors, invoices, collections, bills, expenses, bank, close, invoices from WMS, Pulse and programs, QuickBooks not connected)';
+      : 'steps 1 to 10 (setup, customers and vendors, opening date and balances, invoices, collections, bills, expenses, bank, close, invoices from WMS, Pulse and programs, QuickBooks not connected)';
   process.stdout.write(`db:seed - ${slug} ${steps} done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 

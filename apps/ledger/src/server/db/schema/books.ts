@@ -67,6 +67,7 @@ export const periods = ledgerSchema.table('periods', {
   checklist: jsonb('checklist').$type<Record<string, unknown>>(),
   snapshot: jsonb('snapshot').$type<Record<string, unknown>>(),
   pulseLocked: boolean('pulse_locked').notNull().default(false),
+  beforeLedger: boolean('before_ledger').notNull().default(false),
 });
 
 export const closeTaskTemplates = ledgerSchema.table('close_task_templates', {

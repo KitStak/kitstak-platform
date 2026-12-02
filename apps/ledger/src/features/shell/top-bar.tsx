@@ -70,16 +70,16 @@ function NotificationsMenu() {
         if (!open && unread > 0) void markNotificationsReadAction().then(() => router.refresh());
       }}
     >
-      <DropdownMenuTrigger asChild>
-        <span className="relative inline-flex">
+      <span className="relative inline-flex">
+        <DropdownMenuTrigger asChild>
           <IconButton label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'} icon={<Bell aria-hidden />} data-testid="topbar-notifications" />
-          {unread > 0 ? (
-            <span aria-hidden className="pointer-events-none absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-fg tabular-nums">
-              {unread > 9 ? '9+' : unread}
-            </span>
-          ) : null}
-        </span>
-      </DropdownMenuTrigger>
+        </DropdownMenuTrigger>
+        {unread > 0 ? (
+          <span aria-hidden className="pointer-events-none absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-fg tabular-nums">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        ) : null}
+      </span>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>Notifications</DropdownMenuLabel>
         {rows.length === 0 ? (

@@ -83,11 +83,12 @@ type PeriodRow = {
   reopened_at: string | null;
   reopened_by: string | null;
   reopen_reason: string | null;
+  before_ledger: boolean;
   checklist: ChecklistJson | null;
   snapshot: CloseSnapshot | null;
 };
 
-const PERIOD_COLUMNS = sql`p.id, to_char(p.period_month, 'YYYY-MM') as month, p.status, p.closed_at::text, cu.name as closed_by, p.reopened_at::text, ru.name as reopened_by, p.reopen_reason, p.checklist, p.snapshot`;
+const PERIOD_COLUMNS = sql`p.id, to_char(p.period_month, 'YYYY-MM') as month, p.status, p.closed_at::text, cu.name as closed_by, p.reopened_at::text, ru.name as reopened_by, p.reopen_reason, p.checklist, p.snapshot, p.before_ledger`;
 
 async function periodRow(exec: Executor, orgId: string, month: string, lock = false): Promise<PeriodRow | null> {
   const result = await exec.execute<PeriodRow>(
@@ -124,6 +125,8 @@ export interface CloseMonthSummary {
   readonly netProfitCents: string | null;
   readonly incomeCents: string | null;
   readonly accrualCents: string | null;
+  /** The opening month (SPEC 7.2): closed for good, with every month before it. */
+  readonly beforeLedger: boolean;
 }
 
 export interface CloseOverview {
@@ -165,6 +168,7 @@ export const closeOverview = scoped(async function closeOverview(ctx: DomainCont
         netProfitCents: snap?.profitAndLoss?.netProfitCents ?? null,
         incomeCents: snap?.profitAndLoss?.income?.totalCents ?? null,
         accrualCents: closed ? (row?.accrual ?? null) : null,
+        beforeLedger: row?.before_ledger ?? false,
       };
     });
   let nextReadiness: Readiness | null = null;
@@ -512,6 +516,7 @@ export const reopenMonth = scoped(async function reopenMonth(ctx: DomainContext,
     await db.transaction(async (tx) => {
       const row = await periodRow(tx, ctx.orgId, month, true);
       if (!row || row.status !== 'closed') throw conflict(`${monthLabel(month)} is not closed.`);
+      if (row.before_ledger) throw conflict(`${monthLabel(month)} holds your books from before Ledger. It stays closed for good.`);
       const facts = await monthFacts(tx, ctx);
       const latest = latestClosed(facts.closed);
       if (latest !== month) throw conflict(`Only the latest closed month can be reopened. Reopen ${monthLabel(latest ?? month)} first.`);

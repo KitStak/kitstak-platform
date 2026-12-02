@@ -1,8 +1,5 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Page } from '@/components/layout/page';
-import { ButtonLink } from '@/components/ledger/button-link';
-import { EmptyState } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { REPORTS } from '@/features/routes/catalog';
 import { ledgerPage } from '@/server/page';
@@ -11,6 +8,7 @@ import { ArAgingReport, CustomerStatementReport } from '@/features/reports/colle
 import { ApAgingReport } from '@/features/reports/ap-aging-report';
 import { UnmatchedBankReport } from '@/features/reports/bank-reports';
 import { BalanceSheetPage, ClosePackPage, ProfitAndLossPage } from '@/features/reports/financial-reports';
+import { AuditLogPage, CashPage, EarnedVsBilledPage, GeneralLedgerPage, SalesTaxPage, Vendor1099Page } from '@/features/reports/more-reports';
 
 export const metadata: Metadata = { title: 'Report' };
 
@@ -30,17 +28,12 @@ export default async function RoutePage({ params, searchParams }: { readonly par
   if (slug === 'ap-aging') return <ApAgingReport page={page} asOf={one(query.asOf)} view={one(query.view)} />;
   if (slug === 'unmatched-bank') return <UnmatchedBankReport page={page} asOf={one(query.asOf)} />;
   if (slug === 'customer-statement') return <CustomerStatementReport page={page} customer={one(query.customer)} asOf={one(query.asOf)} />;
-  return (
-    <Page
-      title={report.title}
-      subtitle={report.description}
-      actions={
-        <ButtonLink href="/reports" variant="secondary">
-          All reports
-        </ButtonLink>
-      }
-    >
-      <EmptyState title="No numbers yet" description="This report reads the same books as every screen. It fills in once invoices are sent, bills approved or a statement brought in." illustration="board" />
-    </Page>
-  );
+  const flat = Object.fromEntries(Object.entries(query).map(([key, value]) => [key, one(value)]));
+  if (slug === 'general-ledger') return <GeneralLedgerPage page={page} query={flat} />;
+  if (slug === 'sales-tax') return <SalesTaxPage page={page} query={flat} />;
+  if (slug === 'vendor-1099') return <Vendor1099Page page={page} query={flat} />;
+  if (slug === 'cash') return <CashPage page={page} query={flat} />;
+  if (slug === 'earned-vs-billed') return <EarnedVsBilledPage page={page} query={flat} />;
+  if (slug === 'audit-log') return <AuditLogPage page={page} query={flat} />;
+  notFound();
 }

@@ -115,7 +115,7 @@ export const readAttachment = scoped(async function readAttachment(ctx: DomainCo
   if (!row || !row.data) throw notFound('That file');
   const mine = row.uploaded_by !== null && row.uploaded_by === actorUserId(ctx);
   const allowed =
-    row.entity_id === null ? mine : row.entity_type === 'bill' ? await canReadBill(ctx, row.entity_id) : row.entity_type === 'expense' ? await canReadExpense(ctx, row.entity_id) : mine;
+    row.entity_type === 'settings' ? (await ledgerAccessFor(ctx)).rights.includes('money:read') : row.entity_id === null ? mine : row.entity_type === 'bill' ? await canReadBill(ctx, row.entity_id) : row.entity_type === 'expense' ? await canReadExpense(ctx, row.entity_id) : mine;
   if (!allowed) throw notFound('That file');
   return { name: row.name, contentType: row.content_type, bytes: Buffer.from(row.data) };
 });

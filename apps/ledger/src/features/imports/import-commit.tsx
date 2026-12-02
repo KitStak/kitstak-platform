@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Button, Checkbox, toast } from '@/components/ui';
 import { commitImportAction } from '@/server/actions/imports';
 
-export function ImportCommit({ batchId, errors, writes }: { readonly batchId: string; readonly errors: number; readonly writes: number }) {
+export function ImportCommit({ batchId, errors, writes, allOrNothing = false }: { readonly batchId: string; readonly errors: number; readonly writes: number; readonly allOrNothing?: boolean }) {
   const router = useRouter();
   const [skip, setSkip] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -24,7 +24,7 @@ export function ImportCommit({ batchId, errors, writes }: { readonly batchId: st
     });
   return (
     <div className="flex flex-col gap-3" data-testid="import-commit">
-      {errors > 0 ? (
+      {errors > 0 && !allOrNothing ? (
         <Checkbox
           checked={skip}
           onCheckedChange={(next) => setSkip(next === true)}
@@ -37,7 +37,7 @@ export function ImportCommit({ batchId, errors, writes }: { readonly batchId: st
         <Button onClick={commit} loading={pending} disabled={blocked || writes === 0} data-testid="import-commit-button">
           {writes === 0 ? 'Nothing to bring in' : `Bring in ${writes} row${writes === 1 ? '' : 's'}`}
         </Button>
-        {blocked ? <span className="text-sm text-fg-secondary">Fix the rows with problems, or choose to skip them.</span> : null}
+        {blocked ? <span className="text-sm text-fg-secondary">{allOrNothing ? 'Documents come in all together. Fix the rows with problems and check the file again.' : 'Fix the rows with problems, or choose to skip them.'}</span> : null}
       </div>
     </div>
   );

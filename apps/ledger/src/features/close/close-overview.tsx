@@ -30,7 +30,7 @@ function MonthRow({ row, seesMoney }: { readonly row: CloseMonthSummary; readonl
         <span className="min-w-0">
           <span className="block font-medium text-fg">{row.label}</span>
           <span className="block truncate text-xs text-fg-muted">
-            {row.state === 'closed' ? `Closed${row.closedAt ? ` ${formatIsoDate(row.closedAt.slice(0, 10))}` : ''}${row.closedBy ? ` by ${row.closedBy}` : ''}` : row.reopenReason ? `Reopened: ${row.reopenReason}` : look.words}
+            {row.beforeLedger ? 'Before Ledger: closed for good with every month before it' : row.state === 'closed' ? `Closed${row.closedAt ? ` ${formatIsoDate(row.closedAt.slice(0, 10))}` : ''}${row.closedBy ? ` by ${row.closedBy}` : ''}` : row.reopenReason ? `Reopened: ${row.reopenReason}` : look.words}
           </span>
         </span>
         <span className="hidden text-right text-sm sm:block">
