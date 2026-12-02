@@ -13,7 +13,13 @@ import { createPgDb, createPgPool, type KitstakPgDatabase, type KitstakPgTransac
 import { env } from '@/server/env';
 import type { SearchSource } from './context';
 
-export const SEARCH_POOL_MAX = 3;
+/**
+ * One connection for each app a search can read (crm, wms, projects, pulse, crew, ledger), so all of
+ * them run at the same time. With fewer, the apps wait in line for a connection, and on production
+ * every statement is a round trip to a database in another region: 3 connections made each search
+ * take about 2 seconds.
+ */
+export const SEARCH_POOL_MAX = 6;
 export const SEARCH_STATEMENT_TIMEOUT_MS = 2_000;
 
 interface SearchDbGlobal {
