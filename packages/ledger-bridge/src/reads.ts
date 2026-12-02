@@ -15,6 +15,7 @@ import { ledgerAvailability } from './availability';
 import { resolveLedgerAccess } from './access';
 import { isUuid, list, query, queryOne, toCount, type BridgeExecutor } from './executor';
 import type {
+  CrmItemCustomers,
   CustomerBalance,
   CustomerBalances,
   InvoiceForSource,
@@ -360,6 +361,34 @@ export async function getPastDueCustomers(db: BridgeExecutor, orgId: string, inp
       available: true,
       customers: rows.map((row) => ({ coreCustomerId: row.customer_id, daysPastDue: toCount(row.days), pastDueCount: toCount(row.past_due) })),
     };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+/**
+ * CRM account items that are Ledger customers by Ledger's own pointer
+ * (`customer_profiles.crm_account_item_id`, set when Ledger turns a CRM account into a customer):
+ * item id to core customer id. The CRM adds its own `crm.customer_links` on top. At most 2000 ids
+ * per read; bad ids are dropped. A system read of ids only, never money. Never throws.
+ */
+export async function customersForCrmItems(
+  db: BridgeExecutor,
+  orgId: string,
+  input: { readonly itemIds: readonly string[] },
+): Promise<CrmItemCustomers | LedgerUnavailable> {
+  if (!isUuid(orgId)) return unavailable('error');
+  const ids = [...new Set(input.itemIds.filter(isUuid))].slice(0, 2000);
+  try {
+    const availability = await ledgerAvailability(db);
+    if (!availability.available) return unavailable(availability.reason);
+    if (ids.length === 0) return { available: true, byItem: {} };
+    const rows = await query<{ item_id: string; customer_id: string }>(
+      db,
+      sql`select p.crm_account_item_id::text as item_id, p.customer_id::text as customer_id from ledger.customer_profiles p
+           where p.org_id = ${orgId}::uuid and p.crm_account_item_id::text in ${list(ids)}`,
+    );
+    return { available: true, byItem: Object.fromEntries(rows.map((row) => [row.item_id, row.customer_id])) };
   } catch {
     return unavailable('error');
   }

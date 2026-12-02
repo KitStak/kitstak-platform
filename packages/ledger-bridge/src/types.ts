@@ -176,6 +176,12 @@ export interface PastDueCustomer {
   readonly pastDueCount: number;
 }
 
+/** CRM account item id to core customer id, by Ledger's own pointer (`customersForCrmItems`). */
+export interface CrmItemCustomers {
+  readonly available: true;
+  readonly byItem: Readonly<Record<string, string>>;
+}
+
 export interface PastDueCustomers {
   readonly available: true;
   readonly customers: readonly PastDueCustomer[];

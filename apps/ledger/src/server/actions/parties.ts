@@ -2,6 +2,7 @@
 /** Customer and vendor actions (SPEC 5.1, 5.2). The domain checks the Ledger right of each. */
 import { z } from 'zod';
 import { archiveVendor, restoreVendor } from '@/server/domain/vendors';
+import { addCustomerFromCrm } from '@/server/domain/crm-accounts';
 import { createCustomerOperation, createVendorOperation, updateCustomerOperation, updateVendorOperation } from '@/server/operations/parties';
 import { runAction, type ActionResult } from './_action';
 
@@ -25,4 +26,11 @@ const archiveSchema = z.object({ id: z.uuid(), archived: z.boolean(), confirmCre
 
 export async function setVendorArchivedAction(input: z.input<typeof archiveSchema>): Promise<ActionResult<void>> {
   return runAction(archiveSchema, input, (data, ctx) => (data.archived ? archiveVendor(ctx, data.id, { confirmCrew: data.confirmCrew }) : restoreVendor(ctx, data.id)));
+}
+
+const fromCrmSchema = z.object({ itemId: z.uuid(), code: z.string().trim().max(40).nullable().optional() });
+
+/** "Add from CRM" (SPEC 9.6): one CRM account becomes a customer, linked both ways. */
+export async function addCustomerFromCrmAction(input: z.input<typeof fromCrmSchema>): Promise<ActionResult<{ id: string }>> {
+  return runAction(fromCrmSchema, input, async (data, ctx) => ({ id: await addCustomerFromCrm(ctx, data.itemId, data.code ?? null) }));
 }

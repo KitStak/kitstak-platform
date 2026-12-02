@@ -73,6 +73,7 @@ const AS_SYSTEM_ALLOWED: Readonly<Record<string, string>> = {
   'server/domain/wms-bills.ts': "sibling read of this workspace's own warehouse bills and their lines, drafted as invoices: WMS schemas have no Ledger policy",
   'server/domain/projects-tasks.ts': "sibling read and write of this workspace's own Projects tasks (collections follow ups and close tasks, SPEC 9.5): the pm schema has no Ledger policy",
   'server/domain/program-invoices.ts': "sibling read of this workspace's own program output and fees, drafted as cadence invoices (SPEC 9.5): the pm schema has no Ledger policy",
+  'server/domain/crm-accounts.ts': "sibling read of this workspace's own CRM accounts and the crm.customer_links write when one becomes a customer (SPEC 9.6): the crm schema has no Ledger policy",
   'server/domain/wms-purchase-orders.ts': "sibling read of this workspace's own warehouse schema (purchase orders and receipts) for the bill match: WMS schemas have no Ledger policy",
 };
 

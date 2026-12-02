@@ -10,6 +10,8 @@ import { listTaxRates } from '@/server/domain/tax-rates';
 import { ledgerPage } from '@/server/page';
 import { routes } from '@/lib/routes';
 import { CustomerForm } from './customer-form';
+import { CrmAccountPicker } from './crm-account-picker';
+import { crmAccountsToAdd } from '@/server/domain/crm-accounts';
 
 /** `/customers` (SPEC 6): who you invoice, with invoice emails and terms. Balances arrive with invoices. */
 export async function CustomersPage() {
@@ -18,11 +20,14 @@ export async function CustomersPage() {
   if (page.blocked) return <PageBlocked title="Customers" role={page.access.role} />;
   const [customers, terms, rates] = await Promise.all([listCustomers(page.ctx), listPaymentTerms(page.ctx), listTaxRates(page.ctx)]);
   const canWrite = page.can('invoice:write');
+  // CRM accounts that are not customers yet (SPEC 9.6). Hidden without the CRM or the right.
+  const fromCrm = canWrite ? await crmAccountsToAdd(page.ctx) : { available: false as const };
   const termOptions = terms.map((row) => ({ value: row.id, label: row.name }));
   const rateOptions = rates.map((row) => ({ value: row.id, label: row.name }));
   const actions = (
     <div className="flex flex-wrap gap-2">
       <CsvLinks stream="customers" file="customers.csv" canImport={canWrite && page.can('import:run')} canExport={page.can('export:run')} />
+      {fromCrm.available && fromCrm.accounts.length > 0 ? <CrmAccountPicker accounts={fromCrm.accounts} /> : null}
       {canWrite ? <CustomerForm customer={null} terms={termOptions} rates={rateOptions} /> : null}
     </div>
   );

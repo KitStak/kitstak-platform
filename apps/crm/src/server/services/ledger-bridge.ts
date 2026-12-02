@@ -15,6 +15,7 @@ import { previewAccess } from '@kitstak/entitlements';
 import {
   getCustomerBalance,
   getCustomerBalances,
+  customersForCrmItems,
   getPastDueCustomers,
   LEDGER_STATUS_LABELS,
   ledgerOpenFor,
@@ -66,7 +67,7 @@ export interface ItemLedgerDto {
   readonly balanceColumn: { readonly exists: boolean; readonly canAdd: boolean };
 }
 
-const bridgeDb = (ctx: ServiceContext) => ctx.db as unknown as BridgeExecutor;
+const bridgeDb = (ctx: Pick<ServiceContext, 'db'>) => ctx.db as unknown as BridgeExecutor;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function ledgerBase(): string {
@@ -170,22 +171,20 @@ export async function addLedgerBalanceColumn(ctx: ServiceContext, itemId: string
   } as Parameters<typeof createColumn>[2]);
 }
 
-/** CRM account item → Ledger customer, through `crm.customer_links`, else Ledger's own pointer. */
-async function customersForItems(ctx: ServiceContext, itemIds: readonly string[]): Promise<Map<string, string>> {
-  const ids = itemIds.filter((id) => UUID.test(id));
+/**
+ * CRM account item → Ledger customer: the CRM's own `crm.customer_links` first, else Ledger's own
+ * pointer read through the bridge (`customersForCrmItems`), never Ledger's tables directly.
+ */
+async function customersForItems(ctx: Pick<ServiceContext, 'db' | 'orgId'>, itemIds: readonly string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(itemIds.filter((id) => UUID.test(id)))];
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
+  const own = await customersForCrmItems(bridgeDb(ctx), ctx.orgId, { itemIds: ids });
+  if (own.available) for (const [itemId, customerId] of Object.entries(own.byItem)) out.set(itemId, customerId);
   const list = sql.join(
     ids.map((id) => sql`${id}::uuid`),
     sql`, `,
   );
-  const own = rowsOf<{ item_id: string; customer_id: string }>(
-    await ctx.db.execute(
-      sql`select p.crm_account_item_id::text as item_id, p.customer_id::text as customer_id from ledger.customer_profiles p
-           where p.org_id = ${ctx.orgId} and p.crm_account_item_id in (${list})`,
-    ),
-  );
-  for (const row of own) out.set(row.item_id, row.customer_id);
   const linked = rowsOf<{ item_id: string; customer_id: string }>(
     await ctx.db.execute(
       sql`select cl.item_id::text as item_id, cl.core_customer_id::text as customer_id from crm.customer_links cl
@@ -233,6 +232,8 @@ export async function ledgerBalanceValues(
 }
 
 const MAX_ITEMS_PER_AUTOMATION = 500;
+/** Account items read per board per scan (the bridge maps at most 2000 ids at a time). */
+const MAX_BOARD_ITEMS = 2000;
 
 export interface PastDueScanSummary {
   readonly date: string;
@@ -271,23 +272,21 @@ export async function runLedgerPastDueScan(ctx: ServiceContext, today = new Date
     const late = await getPastDueCustomers(bridgeDb(ctx), ctx.orgId, { minDays: days });
     if (!late.available || late.customers.length === 0) continue;
     const daysByCustomer = new Map(late.customers.map((customer) => [customer.coreCustomerId, customer.daysPastDue]));
-    const customerList = sql.join(
-      [...daysByCustomer.keys()].map((id) => sql`${id}::uuid`),
-      sql`, `,
-    );
-    const due = rowsOf<{ id: string; customer_id: string }>(
+    const board = rowsOf<{ id: string }>(
       await ctx.db.execute(
-        sql`select i.id::text as id, coalesce(cl.core_customer_id, p.customer_id)::text as customer_id
-              from ${items} i
-              left join crm.customer_links cl on cl.org_id = i.org_id and cl.item_id = i.id
-              left join ledger.customer_profiles p on p.org_id = i.org_id and p.crm_account_item_id = i.id
+        sql`select i.id::text as id from ${items} i
              where i.board_id = ${row.boardId} and i.org_id = ${ctx.orgId} and i.parent_item_id is null
                and i.deleted_at is null and i.archived_at is null
-               and coalesce(cl.core_customer_id, p.customer_id) in (${customerList})
                and not exists (select 1 from ${automationRuns} r where r.automation_id = ${row.id} and r.item_id = i.id and r.trigger_event ->> 'scanDate' = ${today})
-             limit ${MAX_ITEMS_PER_AUTOMATION}`,
+             order by i.created_at, i.id
+             limit ${MAX_BOARD_ITEMS}`,
       ),
     );
+    const customerOf = await customersForItems(ctx, board.map((item) => item.id));
+    const due = board
+      .map((item) => ({ id: item.id, customer_id: customerOf.get(item.id) ?? '' }))
+      .filter((item) => daysByCustomer.has(item.customer_id))
+      .slice(0, MAX_ITEMS_PER_AUTOMATION);
     for (const item of due) {
       const result = await runAutomation(ctx, automation, item.id, {
         type: 'account_past_due',
