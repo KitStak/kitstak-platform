@@ -13,6 +13,7 @@
  * Receiving shift next week with the expired card holder on it, then runs the card notices once. Phase 7 adds
  * the labor plan: target paces, the temp rate, work for the next 14 days and the last 7 at MLT1 with morning
  * snapshots, new work coming, and the story day (Tuesday next week at KS2: 85.00 hours, 11 needed, 8 in the draft, 3 short).
+ * Phase 8 runs Sync now for every sibling app in this database (Pulse, Projects, WMS, CRM) and skips the rest.
  * Idempotent: run it as often as you like. `--reset-clock` first takes away the clock story (punches, fixes, time
  * cards, approvals, payroll files) so Phases 3 and 4 make it again with today's dates. Later phases
  * add punches and the `northwind-robotics` and `crew-only` stories.
@@ -26,6 +27,7 @@ import { seedPhase4 } from './phase4';
 import { seedPhase5 } from './phase5';
 import { seedPhase6 } from './phase6';
 import { seedPhase7 } from './phase7';
+import { seedPhase8 } from './phase8';
 import { resetClock } from './reset-clock';
 
 function argument(name: string): string | undefined {
@@ -65,6 +67,10 @@ async function main(): Promise<void> {
   process.stdout.write(`db:seed: phase 7 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(plan)}
 `);
   if (!plan.checks[0]?.startsWith('ok')) throw new Error(`Phase 7 checks failed: ${plan.checks.join('; ')}`);
+  const synced = await seedPhase8(ctx);
+  process.stdout.write(`db:seed: phase 8 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(synced)}
+`);
+  if (!synced.checks[0]?.startsWith('ok')) throw new Error(`Phase 8 checks failed: ${synced.checks.join('; ')}`);
   if (process.env.NODE_ENV !== 'production') process.stdout.write(`db:seed: every seeded person has kiosk PIN ${SEED_PIN} (local dev only)\n`);
 }
 

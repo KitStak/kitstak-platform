@@ -17,6 +17,7 @@ import { addDays } from '@/lib/dates';
 import type { BreakKind } from '@/lib/time/presets';
 import { allowedNext, currentRun, type ClockState, type PunchKind } from '@/lib/time/segments';
 import { formatClock } from '@/lib/time/zone';
+import { readFloorJobs } from '@/server/integrations/readers';
 import { todayInZone } from './_shared';
 import { openQueuedPin, readPersonToken, signPersonToken } from './kiosk-keys';
 import { hashBadge, sha256, verifyPin } from './pins';
@@ -140,7 +141,7 @@ export interface KioskState {
   readonly skewSeconds: number | null;
   readonly roster: readonly KioskPerson[];
   readonly areas: readonly KioskArea[];
-  /** Pulse jobs to switch to (Phase 8, when Pulse is present). Empty until then. */
+  /** Pulse jobs at the site's linked Pulse site to switch to (SPEC 8.2). Empty without Pulse or a link. */
   readonly jobs: readonly { readonly id: string; readonly name: string }[];
 }
 
@@ -263,7 +264,13 @@ export async function kioskState(token: string, input: { readonly deviceTime?: s
       .update(kioskDevices)
       .set({ lastSeenAt: now, ...(skew !== null ? { clockSkewSeconds: skew } : {}), ...(input.appVersion ? { appVersion: input.appVersion.slice(0, 40) } : {}) })
       .where(and(eq(kioskDevices.orgId, device.orgId), eq(kioskDevices.id, device.id)));
-    const [roster, areaRows, config] = await Promise.all([rosterOf(db, device, now), siteAreas(db, device), db.select({ pinLength: settings.pinLength }).from(settings).where(eq(settings.orgId, device.orgId))]);
+    const [roster, areaRows, config, link] = await Promise.all([
+      rosterOf(db, device, now),
+      siteAreas(db, device),
+      db.select({ pinLength: settings.pinLength }).from(settings).where(eq(settings.orgId, device.orgId)),
+      db.select({ pulseSiteId: sites.pulseSiteId }).from(sites).where(and(eq(sites.orgId, device.orgId), eq(sites.id, device.siteId))),
+    ]);
+    const floorJobs = await readFloorJobs(device.orgId, link[0]?.pulseSiteId ?? null);
     return {
       device: {
         name: device.name,
@@ -281,7 +288,7 @@ export async function kioskState(token: string, input: { readonly deviceTime?: s
       skewSeconds: skew,
       roster,
       areas: areaRows,
-      jobs: [],
+      jobs: floorJobs.map((job) => ({ id: job.id, name: `${job.number} ${job.name}` })),
     };
   });
 }

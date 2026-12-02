@@ -28,11 +28,13 @@ import {
   shiftAssignments,
   shiftTemplates,
   shifts,
+  sites,
   timeOffRequests,
   type SnapshotInput,
 } from '@/server/db/schema';
 import { ACTIVITY_LABELS, ACTIVITY_UNITS, calcPlanDay, explainDay, gapState, isPlanActivity, pickPace, PACE_SOURCE_WORDS, unitsText, type GapState, type PaceRow, type PaceSource, type PlanActivity, type PlanCalcResult } from '@/lib/plan';
 import { addDays } from '@/lib/dates';
+import { readLoadedRate, readPulsePaces } from '@/server/integrations/readers';
 import { weekStartOf } from '@/lib/time/zone';
 
 export interface PlanSite {
@@ -92,8 +94,23 @@ export interface TempRate {
   readonly classId: string;
   readonly className: string;
   readonly cents: number;
-  /** Always true until Pulse rates arrive in Phase 8: "wage only, not the real cost". */
+  /** True for the Crew wage ("wage only, not the real cost"); false for the Pulse real cost of an hour. */
   readonly wageOnly: boolean;
+}
+
+/**
+ * The temp class's real cost of an hour from Pulse (SPEC 8.2: rates stay in Pulse), when the class
+ * mirrors a Pulse class and the reader may see wages in Pulse. Null otherwise, so the Crew wage is used.
+ */
+async function pulseTempRate(executor: Executor, orgId: string, userId: string, siteId: string, date: string): Promise<TempRate | null> {
+  const [setting] = await executor.select({ classId: settings.planTempClassId }).from(settings).where(eq(settings.orgId, orgId));
+  const classes = await executor.select().from(laborClasses).where(and(eq(laborClasses.orgId, orgId), isNull(laborClasses.deletedAt), isNull(laborClasses.archivedAt))).orderBy(asc(laborClasses.name));
+  const chosen = (setting?.classId ? classes.find((row) => row.id === setting.classId) : undefined) ?? classes.find((row) => row.kind === 'temp_agency' && row.pulseLaborClassId !== null);
+  if (!chosen?.pulseLaborClassId) return null;
+  const [site] = await executor.select({ pulseSiteId: sites.pulseSiteId }).from(sites).where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
+  const answer = await readLoadedRate({ orgId, userId }, { laborClassId: chosen.pulseLaborClassId, pulseSiteId: site?.pulseSiteId ?? null, date }).catch(() => null);
+  if (!answer?.available || answer.source === 'none') return null;
+  return { classId: chosen.id, className: chosen.name, cents: answer.loadedRateCents, wageOnly: false };
 }
 
 export interface ShiftBasis {
@@ -196,6 +213,8 @@ export async function scheduledByDate(executor: Executor, orgId: string, site: P
 export interface PlanRunOptions {
   /** Reader may see pay: temp cost is worked out. */
   readonly canSeePay: boolean;
+  /** The reader, so the temp cost can use the Pulse real cost of an hour when they may see it there. */
+  readonly userId?: string | null;
 }
 
 export interface PlanRun {
@@ -211,19 +230,24 @@ export async function planDays(executor: Executor, orgId: string, site: PlanSite
   const from = dates[0]!;
   const to = dates.at(-1)!;
   const shift = await defaultShift(executor, orgId, site);
-  const rate = options.canSeePay ? await tempRate(executor, orgId) : null;
+  const crewRate = options.canSeePay ? await tempRate(executor, orgId) : null;
+  const rate = options.canSeePay && options.userId ? ((await pulseTempRate(executor, orgId, options.userId, site.id, from)) ?? crewRate) : crewRate;
   const bp = await indirectBpOf(executor, orgId);
   const paces = await loadPaces(executor, orgId);
   const inputRows = await executor.select().from(planInputs).where(and(eq(planInputs.orgId, orgId), eq(planInputs.siteId, site.id), isNull(planInputs.deletedAt), gte(planInputs.workDate, from), lte(planInputs.workDate, to))).orderBy(asc(planInputs.workDate), asc(planInputs.createdAt));
   const dayRows = await executor.select().from(planDaysTable).where(and(eq(planDaysTable.orgId, orgId), eq(planDaysTable.siteId, site.id), gte(planDaysTable.workDate, from), lte(planDaysTable.workDate, to)));
   const counts = await scheduledByDate(executor, orgId, site, dates);
+  // Rows linked to a Pulse job take the job's target pace when no pace is typed (SPEC 8.2 flow in). Quiet when Pulse is absent.
+  const jobIds = [...new Set(inputRows.filter((row) => row.pulseJobId && row.unitsPerLaborHour === null).map((row) => row.pulseJobId!))];
+  const pulsePaces = jobIds.length > 0 ? await readPulsePaces(orgId, jobIds).catch(() => new Map<string, { unitsPerLaborHour: string | null }>()) : new Map<string, { unitsPerLaborHour: string | null }>();
   const days = dates.map((date): PlanDayDto => {
     const rows = inputRows.filter((row) => row.workDate === date);
     const dayRow = dayRows.find((row) => row.workDate === date);
     const count = counts.get(date) ?? { scheduled: 0, fromDraft: false, draftExtra: 0, status: 'none' as const };
     const picked = rows.map((row) => {
       const activity = isPlanActivity(row.activity) ? row.activity : 'other';
-      return { row, activity, pick: pickPace({ pace: row.unitsPerLaborHour, siteId: site.id, activity, workDate: date }, paces) };
+      const pulsePace = row.pulseJobId ? (pulsePaces.get(row.pulseJobId)?.unitsPerLaborHour ?? null) : null;
+      return { row, activity, pick: pickPace({ pace: row.unitsPerLaborHour, pulsePace, siteId: site.id, activity, workDate: date }, paces) };
     });
     const calc = calcPlanDay({
       inputs: picked.map(({ row, pick }) => ({ key: row.id, units: row.units, pace: pick.pace, setupHours: row.setupHours })),

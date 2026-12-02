@@ -775,6 +775,21 @@ export interface LogGridDTO {
   readonly canEdit: boolean;
   readonly lockedReason: string | null;
   readonly totals: { readonly unitsGood: DecimalString; readonly hours: DecimalString; readonly indirectHours: DecimalString; readonly paidHours: DecimalString };
+  /**
+   * Labor hours the KitStak Crew time clock saw per job and class on this day (docs/crew/SPEC.md 8.2):
+   * a suggestion only, written when the supervisor saves the line. Empty when Crew is not here.
+   */
+  readonly crewHours?: readonly LogCrewHoursDTO[];
+}
+
+/** One Crew suggestion on the Log grid: "Crew: 46.50 labor hours, 6 people". */
+export interface LogCrewHoursDTO {
+  readonly jobId: string;
+  readonly laborClassId: string | null;
+  readonly laborHours: DecimalString;
+  readonly people: number;
+  /** People still clocked in on the job, so the hours keep growing today. */
+  readonly stillWorking: number;
 }
 
 /** Result of saving one grid row: the fresh row and the job numbers people watch while typing. */

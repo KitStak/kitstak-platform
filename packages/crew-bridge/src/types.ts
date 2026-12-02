@@ -69,3 +69,115 @@ export interface CrewPersonRef {
   readonly siteName: string;
   readonly wmsUserId: string | null;
 }
+
+/* Phase 8 reads (SPEC 8.1) ------------------------------------------------------------------- */
+
+/** Why a read has nothing to say. `not_installed`: no `crew` schema here (or not this phase's tables). */
+export type CrewUnavailableReason = 'not_installed' | 'bad_input' | 'failed';
+
+export interface CrewUnavailable {
+  readonly available: false;
+  readonly reason: CrewUnavailableReason;
+}
+
+/** The answer of every Phase 8 read: rows when Crew is here, or why not. Never throws. */
+export type CrewRows<T> = { readonly available: true; readonly rows: readonly T[] } | CrewUnavailable;
+
+/**
+ * One person's approved hours on one work day (SPEC 8.1 `listApprovedHours`). Hours are hundredths
+ * converted once per bucket ("8.50"), the same numbers as the timesheet and the payroll file. The labor
+ * class is the person's class; `pulseLaborClassId` is set when that class mirrors a Pulse class.
+ */
+export interface CrewApprovedHoursRow {
+  readonly personId: string;
+  readonly number: string;
+  readonly name: string;
+  readonly siteId: string;
+  readonly siteCode: string;
+  readonly pulseSiteId: string | null;
+  readonly weekStart: string;
+  readonly workDate: string;
+  readonly laborClassId: string | null;
+  readonly laborClassCode: string | null;
+  readonly pulseLaborClassId: string | null;
+  readonly regularHours: string;
+  readonly overtimeHours: string;
+  readonly doubleTimeHours: string;
+  /** regular + overtime + double time, each converted once, then added. */
+  readonly totalHours: string;
+  readonly approvedAt: string;
+}
+
+/** A site week's approval state inside the asked range: a reader drops rows of a week that is no longer approved. */
+export interface CrewWeekState {
+  readonly siteId: string;
+  readonly pulseSiteId: string | null;
+  readonly weekStart: string;
+  readonly status: 'approved' | 'reopened';
+  readonly at: string;
+}
+
+export type CrewApprovedHours =
+  | { readonly available: true; readonly rows: readonly CrewApprovedHoursRow[]; readonly weeks: readonly CrewWeekState[] }
+  | CrewUnavailable;
+
+/** Labor hours per Pulse job and class for a day, from the time clock (SPEC 8.2 flow out 2). */
+export interface CrewSuggestedJobHours {
+  readonly pulseJobId: string;
+  readonly pulseLaborClassId: string | null;
+  /** "46.50": closed work today plus work still going on now. */
+  readonly laborHours: string;
+  readonly people: number;
+  /** People still clocked in on this job right now (their hours keep growing). */
+  readonly stillWorking: number;
+}
+
+/** A person clocked in right now (SPEC 8.1 `getWhoIsOnSite`). */
+export interface CrewOnSitePerson {
+  readonly personId: string;
+  readonly number: string;
+  readonly name: string;
+  readonly kind: 'employee' | 'temp' | 'seasonal';
+  readonly siteId: string;
+  readonly siteName: string;
+  readonly wmsWarehouseId: string | null;
+  readonly areaId: string | null;
+  readonly areaName: string | null;
+  readonly pulseJobId: string | null;
+  /** When the current run started (clock in, or the last switch or break end). */
+  readonly since: string;
+  readonly onBreak: boolean;
+  readonly wmsUserId: string | null;
+}
+
+export type CrewCertStatus = 'good' | 'ending_soon' | 'expired';
+
+/** What one person is cleared for on a date (SPEC 8.1 `getClearances`). The card that lasts longest counts. */
+export interface CrewClearance {
+  readonly personId: string;
+  readonly number: string;
+  readonly name: string;
+  readonly wmsUserId: string | null;
+  readonly certs: readonly { readonly code: string; readonly name: string; readonly status: CrewCertStatus; readonly expiresOn: string | null }[];
+  readonly skills: readonly { readonly name: string; readonly kind: string; readonly level: number }[];
+}
+
+/** Approved hours of one agency for one week (SPEC 8.6). */
+export interface CrewAgencyHours {
+  readonly vendorId: string;
+  readonly vendorName: string;
+  readonly weekStart: string;
+  readonly hours: string;
+  readonly people: readonly { readonly personId: string; readonly number: string; readonly name: string; readonly agencyRef: string | null; readonly hours: string }[];
+  /** Site weeks of this agency's people that are not approved yet (their hours are not counted). */
+  readonly weeksWaiting: number;
+}
+
+/** One approved day out (SPEC 8.1 `getTimeOff`): no type and no reason. */
+export interface CrewTimeOffDay {
+  readonly personId: string;
+  readonly userId: string | null;
+  readonly date: string;
+  /** False for part of a day. */
+  readonly fullDay: boolean;
+}

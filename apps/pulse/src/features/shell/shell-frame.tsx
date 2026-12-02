@@ -3,7 +3,8 @@ import { AppShell } from './app-shell';
 import type { ShellContextValue } from './shell-context';
 import { getBadges, getProgramsAvailability, pulseAccessFor, toDomainContext } from '@/server/domain';
 import { orgModuleFlags } from '@/server/entitlements';
-import { appUrls } from '@/server/env';
+import { previewAccess } from '@kitstak/entitlements';
+import { appUrls, crewUrl } from '@/server/env';
 import { integrationAvailability } from '@/server/integrations';
 import { getPlanView, pulseBillingLink } from '@/server/plan';
 import type { PulseContext } from '@/server/session';
@@ -24,7 +25,8 @@ export async function loadShell(context: PulseContext) {
   // Not in the plan: the lock screen. View only (trial over, payment late, paused, plan ended)
   // still opens the app, with the banner on top; the server refuses every change.
   const entitled = plan.access !== 'locked';
-  const urls = appUrls();
+  // KitStak Crew shows in the switcher only for an org the preview gate lets in (docs/crew/SPEC.md 8.7).
+  const urls = previewAccess('crew', context.org.id) === 'full' ? { ...appUrls(), crew: crewUrl() } : appUrls();
   // Counts for the Jobs entry and the bell. Never blocks the shell: a failed read shows no badge.
   const counts = entitled && access.role !== 'none' ? await getBadges(ctx).catch(() => null) : null;
   // Programs in the top bar only when the tracker can be shown here. Never blocks the shell either.

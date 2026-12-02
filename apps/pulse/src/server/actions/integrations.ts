@@ -1,6 +1,6 @@
 'use server';
 import { z } from 'zod';
-import { runSync, setLinkImportsTime } from '@/server/domain';
+import { bringCrewWages, previewCrewWages, runSync, setLinkImportsTime, syncCrewNow } from '@/server/domain';
 import { runAction } from './_action';
 import { uuid } from './schemas';
 
@@ -14,4 +14,20 @@ const importsTimeSchema = z.object({ linkId: uuid, importsTime: z.boolean() });
 /** Count (or stop counting) a linked project's logged time as this job's labor hours. */
 export async function setLinkImportsTimeAction(input: z.input<typeof importsTimeSchema>) {
   return runAction(importsTimeSchema, input, (data, ctx) => setLinkImportsTime(ctx, data.linkId, data.importsTime));
+}
+
+const emptySchema = z.object({}).strict();
+/** "Sync now" on the KitStak Crew card: pulls approved Crew hours into paid hours. */
+export async function syncCrewNowAction(input: z.input<typeof emptySchema> = {}) {
+  return runAction(emptySchema, input, (_data, ctx) => syncCrewNow(ctx));
+}
+
+/** The preview of "Bring labor classes and wages from Crew". Reads only. */
+export async function previewCrewWagesAction(input: z.input<typeof emptySchema> = {}) {
+  return runAction(emptySchema, input, (_data, ctx) => previewCrewWages(ctx), { revalidate: false });
+}
+
+/** Saves the classes and rates from Crew, then Crew stops using its own wages. */
+export async function bringCrewWagesAction(input: z.input<typeof emptySchema> = {}) {
+  return runAction(emptySchema, input, (_data, ctx) => bringCrewWages(ctx));
 }

@@ -257,3 +257,27 @@ and `crm_deal_item_id` are ready for them).
 Playwright `e2e/plan.spec.ts` (flow 11, desk and phone, light and dark): as payroll the KS2 story Tuesday reads 3 people short
 with $468.00 of temps, Fill the gap opens the schedule with the dialog set to 3 open slots on First (closed without saving);
 as the MLT1 supervisor the page has no temp cost and no dollar amount.
+
+### Phase 8: integrations (2026-12-02)
+
+No new Crew migration (next is still **0009**); Pulse added `0017_crew_hours.sql`. Bridge reads (SPEC 8.1) in
+`@kitstak/crew-bridge` (`hours.ts`: `listApprovedHours`, `getSuggestedJobHours`, `getAgencyHours`; `floor.ts`: `getWhoIsOnSite`,
+`getClearances`, `getTimeOff`; `wages.ts`: `getClassWages`, `markWagesSent`), `@kitstak/pulse-bridge` `crew.ts` (`listLaborClasses`,
+`getLoadedRate`, `getTargetPace`, `listFloorJobs`, `getIndirectShare`) and `@kitstak/pm-bridge` `builds.ts` (`listPlannedBuilds`).
+Crew side: `src/server/integrations/sibling.ts` (detection: on the plan and `to_regclass`, WMS through the org's own tenant
+schema; everything fails soft), `readers.ts` (every reader answers `available: false` when not connected or on any error),
+`sync.ts` (`runAppSync` with a 5 minute lease on `crew.sync_state` and a `crew.sync_runs` row; `syncNow` needs settings:manage;
+`syncIfStale` runs every connected app older than 10 minutes from a page load or the cron tick). Pulse links sites by WMS
+warehouse then code and mirrors labor classes (`source = 'pulse'`, archived when Pulse archives them); Projects builds and WMS
+work become plan inputs (`pm_build:<task>`, `wms_*` refs, `locked_fields` label, units and work date); won CRM deals become
+plan signals (`crm_deal:<id>`). `planDays` uses the Pulse target pace (row, then Pulse, then site) and the Pulse loaded rate of
+the temp class's mirrored class (no longer "wage only"). The kiosk lists the Pulse jobs of the site's linked Pulse site.
+Route `/settings/apps` (state per app, last sync, Sync now, Sync all now, site links to Pulse site and WMS warehouse, the by
+hand person to WMS user link); `BUILT_PHASE = 8`. `GET /api/v1/me` reports real integration availability.
+Pulse side: source `crew` on `time_punches` (approved weeks in, a reopened week out, a closed month skipped, idempotent;
+Crew hours cannot be edited in Pulse), the Log grid chip "Crew: N labor hours" with Use these hours (writes nothing until
+Save), "Bring labor classes and wages from Crew" on Connected apps with a preview, and the Crew row in the app switcher for
+orgs the preview gate lets in. Seed `seed/phase8.ts` runs Sync now for every app (idempotent).
+Not built in Phase 8: WMS Labor Analytics names through `getPeopleForWmsUsers` and the who is on site fixture, Projects
+workload "Out" days through `getTimeOff`, Ledger agency hours behind `crewAvailability`, the Crew row in the Projects, CRM, WMS
+and Portal switchers, the Portal tile and onboarding steps, "Use my last 90 days" on `/plan`.

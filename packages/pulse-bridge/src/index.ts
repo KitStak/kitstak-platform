@@ -5,6 +5,7 @@
  *   Reads    getOrgSummary · getJobsForRecord · getJobSummaries · getClientProfit ·
  *            listJobsNeedingAttention · getAttentionCount · getSetupSignals
  *   Access   resolvePulseAccess (the one rule for "who is this person in Pulse")
+ *   Crew     listLaborClasses · getLoadedRate · getTargetPace · listFloorJobs · getIndirectShare (docs/crew/SPEC.md 8.2)
  *   Events   emitBridgeEvent (a record changed, Pulse should refresh it)
  *   Links    pulseUrls(base) (deep link builders, also at `@kitstak/pulse-bridge/urls`)
  *
@@ -17,6 +18,7 @@ export { pulseAvailability, resetAvailabilityCache, rowsOf, type BridgeExecutor,
 export { resolvePulseAccess, resolveAccess, pulseRoleFromWmsUser, pulseRoleFromOrgRole, parseOrgRole, isPulseRole, type AccessInputs, type OrgRole } from './access';
 export { getOrgSummary, getJobsForRecord, getJobSummaries, getClientProfit, listJobsNeedingAttention, getAttentionCount, getSetupSignals, lastDays, thisMonth } from './read';
 export { emitBridgeEvent } from './events';
+export { getIndirectShare, getLoadedRate, getTargetPace, listFloorJobs, listLaborClasses, type PulseFloorJob, type PulseIndirectShare, type PulseLaborClassRef, type PulseLoadedRate, type PulseTargetPace } from './crew';
 export { pulseUrls, type PulseUrls, type NewJobFromDeal } from './urls';
 export { formatCents, formatMarginBp, formatQuantity, statusTone, type PulseTone } from './format';
 export * from './types';

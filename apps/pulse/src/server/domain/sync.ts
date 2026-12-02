@@ -42,6 +42,7 @@ import { deleteProductionEntries, saveProductionEntry } from './production';
 import { assertOpen, closedMonths, finishWrite, newTouched, restampFixedJob, restampProduction, touchDay, touchJob } from './recalc';
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
+import { crewSyncIfStale } from './sync-crew';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
 
 const SOURCES: readonly SiblingApp[] = ['crm', 'wms', 'projects'];
@@ -617,6 +618,8 @@ export const syncIfStale = scoped(async function syncIfStale(ctx: DomainContext,
         else await finishBridgeEvents(ctx, events, { outcome: 'busy' });
       } else if (!fresh.has(source)) await runOne(ctx, source, trigger);
     }
+    // Approved Crew hours (docs/crew/SPEC.md 8.2): its own lease and its own ten minutes.
+    await crewSyncIfStale(ctx, trigger);
   } catch (error) {
     console.error('[pulse] background sync skipped', { orgId: ctx.orgId, error: error instanceof Error ? error.message : String(error) });
   }

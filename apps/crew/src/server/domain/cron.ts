@@ -13,6 +13,10 @@ import { asSystem, withOrg } from '@/server/db/scope';
 import { sites } from '@/server/db/schema';
 import { rolloverDue, rolloverSite } from './attendance-engine';
 import { sendCertNotices } from './cert-notices';
+import { syncIfStale } from '@/server/integrations/sync';
+
+/** No user acts on a cron sync; activity rows carry no actor (`actorKind = integration`). */
+const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
 
 export interface TickResult {
   readonly sitesChecked: number;
@@ -21,6 +25,8 @@ export interface TickResult {
   readonly eventsRemoved: number;
   readonly failed: number;
   readonly certNotices: number;
+  /** Workspaces whose connected apps were synced (SPEC 8: the cron tick keeps them fresh). */
+  readonly synced: number;
 }
 
 export async function runTick(now: Date = new Date()): Promise<TickResult> {
@@ -53,5 +59,11 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
       console.error('[crew] card notices failed', { orgId, error: error instanceof Error ? error.message : String(error) });
     }
   }
-  return { sitesChecked: siteRows.length, sitesRolled: rolled, eventsAdded: added, eventsRemoved: removed, failed, certNotices };
+  let synced = 0;
+  for (const orgId of [...new Set(siteRows.map((site) => site.orgId))]) {
+    // Connected apps (SPEC 8): Pulse classes, Projects builds, WMS work and CRM deals. Never throws.
+    await withOrg(orgId, () => syncIfStale({ orgId, orgSlug: '', userId: SYSTEM_USER, userName: 'Crew', orgRole: 'owner', actorKind: 'integration' }, 'cron'));
+    synced += 1;
+  }
+  return { sitesChecked: siteRows.length, sitesRolled: rolled, eventsAdded: added, eventsRemoved: removed, failed, certNotices, synced };
 }

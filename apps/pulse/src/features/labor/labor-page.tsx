@@ -1,4 +1,4 @@
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, Users } from 'lucide-react';
 import { Page } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { ExportStreamLink } from '@/components/pulse/export-link';
@@ -7,7 +7,7 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { LABOR_TABS, routes, type LaborTab } from '@/lib/routes';
 import { todayIso } from '@/lib/dates';
 import { addDays } from '@/lib/profit';
-import { getLaborSummary, getSettings, listLaborClasses, listLaborRates, listSites } from '@/server/domain';
+import { crewReady, getLaborSummary, getSettings, listLaborClasses, listLaborRates, listSites } from '@/server/domain';
 import { pulsePage } from '@/server/page';
 import { CostView } from './cost-view';
 import { RatesView } from './rates-view';
@@ -49,12 +49,19 @@ export async function LaborPage({
   const timeSummary = tab === 'time' ? await getLaborSummary(page.ctx, timeRange).catch(() => undefined) : undefined;
   const importStream = tab === 'rates' ? 'labor_rates' : 'paid_hours';
   const canImport = tab === 'rates' ? page.can('rate:manage') : page.can('import:run');
+  // Wages move to Pulse the day Pulse is added to a Crew workspace (docs/crew/SPEC.md 8.2).
+  const fromCrew = tab === 'rates' && page.can('rate:manage') && (await crewReady(page.ctx).catch(() => false));
   return (
     <Page
       title="Labor"
       actions={
         <>
           {tab === 'rates' ? <ExportStreamLink stream="labor_rates" /> : null}
+          {fromCrew ? (
+            <ButtonLink href={`${routes.settingsApps()}#crew`} variant="secondary" icon={<Users aria-hidden />}>
+              Bring labor classes and wages from Crew
+            </ButtonLink>
+          ) : null}
           {canImport && tab !== 'cost' ? (
             <ButtonLink
               href={routes.newImport(importStream)}
