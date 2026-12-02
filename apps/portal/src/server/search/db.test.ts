@@ -6,7 +6,8 @@ import type { SearchContext, SearchSource } from './context';
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/env', () => ({ env: { DATABASE_URL: 'postgres://unused' } }));
 
-const { SEARCH_STATEMENT_TIMEOUT_MS, timeLimited } = await import('./db');
+const { SEARCH_POOL_MAX, SEARCH_STATEMENT_TIMEOUT_MS, timeLimited } = await import('./db');
+const { MODULES } = await import('@kitstak/entitlements');
 
 /** A stand in for the pool: records what the transaction was asked to do. */
 function fakeDb() {
@@ -112,5 +113,11 @@ describe('timeLimited', () => {
         throw boom;
       })(ctx),
     ).rejects.toBe(boom);
+  });
+});
+
+describe('SEARCH_POOL_MAX', () => {
+  test('gives every app its own connection, so none waits for another', () => {
+    expect(SEARCH_POOL_MAX).toBeGreaterThanOrEqual(MODULES.length);
   });
 });
