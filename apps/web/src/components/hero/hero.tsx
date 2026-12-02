@@ -9,7 +9,6 @@ export function Hero() {
     <section id="top" className={styles.hero} aria-labelledby="hero-heading">
       <div className="container">
         <div className={styles.copy}>
-          <span className={styles.rule} aria-hidden="true" />
           <h1 id="hero-heading" className={styles.title}>
             Your everyday business suite
           </h1>
