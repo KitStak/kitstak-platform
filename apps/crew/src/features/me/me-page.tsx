@@ -7,9 +7,12 @@ import { pageFor } from '@/server/page';
 import { readTimeCard } from '@/server/domain/time-card-view';
 import { addDays } from '@/lib/dates';
 import { MeView } from './me-view';
+import { MyTimeOff } from './my-time-off';
+import { readMyTimeOff } from '@/server/domain/time-off-reads';
+import { myCalledOutShifts } from '@/server/domain/attendance';
 import { MyTimeCard } from './my-time-card';
 
-/** `/me` My work (docs/crew/SPEC.md 6.1), shifts, open shifts, requests and notices (Phase 2), and my time card (Phase 3). */
+/** `/me` My work (docs/crew/SPEC.md 6.1), shifts, open shifts, requests and notices (Phase 2), my time card (Phase 3), my time off and I will miss my shift (Phase 5). */
 export async function MePage() {
   const { ctx, can, locked } = await pageFor('/me');
   if (locked) return null;
@@ -25,11 +28,16 @@ export async function MePage() {
   const work = await getMyWork(ctx);
   const thisWeek = await readTimeCard(ctx, work.person.id, work.today);
   const lastWeek = await readTimeCard(ctx, work.person.id, addDays(thisWeek.weekStart, -1));
+  const timeOff = await readMyTimeOff(ctx);
+  const calledOut = [...(await myCalledOutShifts(ctx.orgId, work.person.id))];
   return (
     <Page title="My work" icon={<UserRound aria-hidden className="size-6 text-icon" />} subtitle={`${work.person.name}, ${work.person.number}, ${work.person.siteName}`}>
       <div className="flex flex-col gap-4">
         <MyTimeCard thisWeek={thisWeek} lastWeek={lastWeek} />
-        <MeView work={work} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <MyTimeOff data={timeOff} />
+        </div>
+        <MeView work={work} calledOut={calledOut} />
       </div>
     </Page>
   );

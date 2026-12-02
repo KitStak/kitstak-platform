@@ -5,27 +5,30 @@
  * who already went home, and who is here with no shift. Refreshes every 30 seconds, so a supervisor
  * can keep it open on the floor. One tap opens the person's time card.
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlarmClock, Coffee, DoorOpen, HardHat, RefreshCw, UserX } from 'lucide-react';
+import { AlarmClock, CalendarOff, Coffee, DoorOpen, HardHat, PhoneOff, RefreshCw, UserX } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Teach } from '@/components/crew/teach';
 import { ButtonLink } from '@/components/crew/button-link';
-import { Badge, ToggleGroup } from '@/components/ui';
+import { Badge, Button, ToggleGroup } from '@/components/ui';
+import { CalledOutDialog } from '@/features/attendance/event-bits';
 import { cn } from '@/components/ui/cn';
 import type { TodayPerson, TodaySite } from '@/server/domain/today-board';
 import { routes } from '@/lib/routes';
 
 const REFRESH_MS = 30_000;
 
-function PersonRow({ person, kind, canOpen }: { readonly person: TodayPerson; readonly kind: 'here' | 'notHere' | 'done'; readonly canOpen: boolean }) {
+function PersonRow({ person, kind, canOpen, onCallOut }: { readonly person: TodayPerson; readonly kind: 'here' | 'notHere' | 'done' | 'out'; readonly canOpen: boolean; readonly onCallOut?: (person: TodayPerson) => void }) {
   const late = kind === 'notHere' && person.lateMinutes !== null;
   const line =
     kind === 'here'
       ? person.state === 'on_break'
         ? `${person.breakKind === 'rest' ? 'Rest' : 'Meal'} break since ${person.sinceText ?? ''}`
         : `In since ${person.sinceText ?? ''}`
+      : kind === 'out'
+        ? `${person.outText ?? 'Out'}${person.shiftText ? `, shift ${person.shiftText}` : ''}`
       : kind === 'done'
         ? `Went home at ${person.doneText ?? ''}`
         : person.missed
@@ -39,7 +42,7 @@ function PersonRow({ person, kind, canOpen }: { readonly person: TodayPerson; re
         aria-hidden
         className={cn(
           'size-2.5 shrink-0 rounded-full',
-          kind === 'here' ? (person.state === 'on_break' ? 'bg-warning' : 'bg-success') : kind === 'done' ? 'bg-border-strong' : late ? 'bg-warning' : 'bg-border-default',
+          kind === 'here' ? (person.state === 'on_break' ? 'bg-warning' : 'bg-success') : kind === 'done' || kind === 'out' ? 'bg-border-strong' : late ? 'bg-warning' : 'bg-border-default',
         )}
       />
       <span className="min-w-0 flex-1">
@@ -50,8 +53,14 @@ function PersonRow({ person, kind, canOpen }: { readonly person: TodayPerson; re
       {kind === 'here' && person.state === 'on_break' ? <Coffee aria-label="On break" className="size-4 shrink-0 text-warning-text" /> : null}
     </>
   );
+  const callOut = kind === 'notHere' && onCallOut ? (
+    <Button size="xs" variant="ghost" className="shrink-0" leadingIcon={<PhoneOff aria-hidden />} onClick={() => onCallOut(person)} data-testid="today-called-out">
+      Called out
+    </Button>
+  ) : null;
   return (
-    <li>
+    <li className="flex items-center gap-1">
+      <div className="min-w-0 flex-1">
       {canOpen ? (
         <Link href={routes.timePerson(person.personId)} className="flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus" data-testid="today-person">
           {body}
@@ -61,6 +70,8 @@ function PersonRow({ person, kind, canOpen }: { readonly person: TodayPerson; re
           {body}
         </div>
       )}
+      </div>
+      {callOut}
     </li>
   );
 }
@@ -79,6 +90,7 @@ function Stat({ label, value, tone = 'neutral', icon }: { readonly label: string
 
 export function TodayView({ sites, canOpenCards, canMakeKiosk }: { readonly sites: readonly TodaySite[]; readonly canOpenCards: boolean; readonly canMakeKiosk: boolean }) {
   const router = useRouter();
+  const [calling, setCalling] = useState<{ person: TodayPerson; date: string } | null>(null);
   const pathname = usePathname();
   const params = useSearchParams();
   const wanted = params.get('site');
@@ -132,6 +144,12 @@ export function TodayView({ sites, canOpenCards, canMakeKiosk }: { readonly site
         <Stat label={`Late past ${site.lateGraceMinutes} minutes`} value={site.counts.late} tone={site.counts.late > 0 ? 'danger' : 'neutral'} icon={<AlarmClock aria-hidden className="size-5" />} />
         <Stat label="Not here yet" value={site.counts.notHereYet} icon={<UserX aria-hidden className="size-5" />} />
       </div>
+      {site.counts.out > 0 ? (
+        <p className="-mt-1 flex items-center gap-1.5 text-sm text-fg-secondary">
+          <CalendarOff aria-hidden className="size-4" />
+          {site.counts.out} {site.counts.out === 1 ? 'person is' : 'people are'} out today.
+        </p>
+      ) : null}
 
       {empty ? (
         <Panel>
@@ -177,7 +195,7 @@ export function TodayView({ sites, canOpenCards, canMakeKiosk }: { readonly site
                   {area.notHere.length > 0 ? (
                     <div>
                       <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">Scheduled, not here yet</p>
-                      <ul>{area.notHere.map((person) => <PersonRow key={person.personId} person={person} kind="notHere" canOpen={canOpenCards} />)}</ul>
+                      <ul>{area.notHere.map((person) => <PersonRow key={person.personId} person={person} kind="notHere" canOpen={canOpenCards} onCallOut={site.canCallOut ? (item) => setCalling({ person: item, date: site.today }) : undefined} />)}</ul>
                     </div>
                   ) : null}
                   {area.done.length > 0 ? (
@@ -193,12 +211,20 @@ export function TodayView({ sites, canOpenCards, canMakeKiosk }: { readonly site
         </div>
       )}
 
+      {site.out.length > 0 ? (
+        <Panel title={`Out today (${site.out.length})`}>
+          <p className="mb-2 text-sm text-fg-secondary">Scheduled today and not coming: approved time off or called out. They never show as late or a no show.</p>
+          <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3" data-testid="today-out">{site.out.map((person) => <PersonRow key={person.personId} person={person} kind="out" canOpen={canOpenCards} />)}</ul>
+        </Panel>
+      ) : null}
+
       {site.noShift.length > 0 ? (
         <Panel title={`Here with no shift (${site.noShift.length})`}>
           <p className="mb-2 text-sm text-fg-secondary">These people clocked in but are not on the published schedule today. Their time cards will say so.</p>
           <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{site.noShift.map((person) => <PersonRow key={person.personId} person={person} kind="here" canOpen={canOpenCards} />)}</ul>
         </Panel>
       ) : null}
+      {calling ? <CalledOutDialog today={calling.date} date={calling.date} personId={calling.person.personId} personName={calling.person.name} onClose={() => setCalling(null)} /> : null}
     </div>
   );
 }

@@ -18,6 +18,9 @@ import { crewAccessFor } from './access';
 import type { DomainContext } from './_shared';
 import { readNeedsFix, readTodayBoard, type NeedsFixRow, type TodaySite } from './today-board';
 import { readWeeksToApprove } from './approvals';
+import { readAttendance } from './attendance';
+import { countTimeOffWaiting } from './time-off-reads';
+import { canCrew } from '@/lib/permissions';
 
 export interface HomeSite {
   readonly board: TodaySite;
@@ -36,11 +39,16 @@ export interface HomeDto {
   readonly isLead: boolean;
   /** Ended weeks with hours that are not approved yet, newest first (supervisors and up). */
   readonly weeksToApprove: Awaited<ReturnType<typeof readWeeksToApprove>>;
+  /** Time off waiting for a decision in the reader's sites (supervisors and up). */
+  readonly timeOffWaiting: Awaited<ReturnType<typeof countTimeOffWaiting>>;
+  /** Unexcused attendance events of the last 14 days (supervisors and up), or null for readers who do not see attendance. */
+  readonly attendanceWeek: { readonly late: number; readonly earlyOut: number; readonly noShow: number; readonly calledOut: number } | null;
 }
 
 export const readHome = scoped(async function readHome(ctx: DomainContext): Promise<HomeDto> {
   const access = await crewAccessFor(ctx);
-  const [boards, needsFix, signals, weeksToApprove] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId }).catch(() => null), readWeeksToApprove(ctx)]);
+  const [boards, needsFix, signals, weeksToApprove, timeOffWaiting] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId }).catch(() => null), readWeeksToApprove(ctx), countTimeOffWaiting(ctx)]);
+  const attendanceWeek = canCrew(access.role, 'attendance:read') ? await readAttendance(ctx, {}).then((dto) => ({ late: dto.totals.late, earlyOut: dto.totals.early_out, noShow: dto.totals.no_call_no_show, calledOut: dto.totals.called_out })).catch(() => null) : null;
   const siteRows = boards.length > 0 ? await db.select({ id: sites.id, weekStart: sites.weekStart }).from(sites).where(and(eq(sites.orgId, ctx.orgId), inArray(sites.id, boards.map((board) => board.siteId)))) : [];
   const out: HomeSite[] = [];
   for (const board of boards) {
@@ -67,5 +75,5 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     });
   }
   const steps = setupChecklist(signals);
-  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', weeksToApprove };
+  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', weeksToApprove, timeOffWaiting, attendanceWeek };
 });

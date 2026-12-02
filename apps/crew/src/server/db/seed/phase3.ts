@@ -8,6 +8,9 @@
  *   - yesterday: one person forgot to clock out (Needs a fix: no clock out);
  *   - two days ago: one person never ended their meal break (Needs a fix: break with no end);
  *   - today: the first shift is in (two on a meal break around 10:00), two people are late.
+ *   - the attendance story at MLT1 (attendance-story.ts): on the latest past days with shifts, three people come
+ *     in late (17, 12 and 9 minutes), one leaves 45 minutes early, one never comes, and one stays home on time
+ *     off that Phase 5 approves. Nobody else is late past the 5 minute grace. Phase 5's rollover finds the events.
  * Idempotent: every seeded punch has a fixed client_ref, so a second run stores nothing new.
  * Local dev only: the time clock links are derived from the org id and printed.
  */
@@ -22,6 +25,7 @@ import { newKioskKeyPair } from '@/server/domain/kiosk-keys';
 import { recordPunch } from '@/server/domain/punches';
 import { addDays } from '@/lib/dates';
 import { weekStartOf } from '@/lib/time/zone';
+import { attendanceStory, storyFor } from './attendance-story';
 
 export interface Phase3Summary {
   readonly devices: number;
@@ -80,6 +84,7 @@ export const seedPhase3 = scoped(async function seedPhase3(ctx: DomainContext, o
       .where(and(eq(publishedAssignments.orgId, ctx.orgId), eq(publishedShifts.siteId, site.id), eq(publishedShifts.status, 'active'), gte(publishedShifts.workDate, from), lte(publishedShifts.workDate, today), isNull(people.deletedAt)))
       .orderBy(asc(people.number), asc(publishedShifts.startAt));
     const order = [...new Set(rows.map((row) => row.personId))];
+    const story = site.code.toUpperCase() === 'MLT1' ? attendanceStory(rows, today) : [];
     // The meal that never ended: the person's last shift at least two days ago.
     const breakDayOf = (personId: string) => rows.filter((entry) => entry.personId === personId && entry.workDate <= addDays(today, -2)).map((entry) => entry.workDate).sort().at(-1) ?? null;
     for (const row of rows) {
@@ -92,13 +97,15 @@ export const seedPhase3 = scoped(async function seedPhase3(ctx: DomainContext, o
       if (lateToday) continue; // Two people are late today and not here yet.
       // The person who forgot to clock out yesterday is still open on the board today: a supervisor fixes it first.
       if (isToday && i === 2) continue;
+      const pick = storyFor(story, row.personId, row.workDate);
+      if (pick?.role === 'no_show' || pick?.role === 'time_off') continue; // Never came, or home on time off.
       const start = row.startAt.getTime();
       const end = row.endAt.getTime();
-      const inAt = start + jitter(i, day, 9, i % 11 === 5 ? 14 : -2);
+      const inAt = pick?.role === 'late' ? start + pick.minutes * MINUTE + 20_000 : start + jitter(i, day, 9, -2);
       const mealAt = start + 4 * 60 * MINUTE + jitter(i, day, 11);
       const mealMinutes = i % 13 === 4 ? 25 : 30;
       const stayLate = lastWeek && i < 3;
-      const outAt = (stayLate ? end + 90 * MINUTE : end) + jitter(i + 3, day, 7);
+      const outAt = pick?.role === 'early_out' ? end - pick.minutes * MINUTE : (stayLate ? end + 90 * MINUTE : end) + jitter(i + 3, day, 7);
       // Last Wednesday at MLT1 the seventh person forgot to clock out: the fix a supervisor makes before approving that week.
       const forgotLastWeek = site.code.toUpperCase() === 'MLT1' && i === 6 && row.workDate === addDays(from, 3);
       const forgotOut = (daysAgo === 1 && i === 2) || forgotLastWeek;

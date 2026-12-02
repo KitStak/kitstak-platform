@@ -1,6 +1,6 @@
 /**
  * `pnpm -F kitstak-crew db:seed --reset-clock`: before Phases 3 and 4 run, takes away the org's clock
- * story (punches, fixes, time cards, approvals, payroll files) under `crew.allow_purge`, so the seed makes
+ * story (punches, fixes, time cards, attendance events and the rollover mark, approvals, payroll files) under `crew.allow_purge`, so the seed makes
  * it again from scratch with today's dates. Local dev only: the seed refuses to run in production.
  * The browser checks (apps/crew/e2e, flow 7) use it to put the waiting MLT1 week back after they approve it.
  */
@@ -23,6 +23,11 @@ export async function resetClock(orgId: string): Promise<ResetClockSummary> {
     await client.query('delete from crew.punch_edits where org_id = $1', [orgId]);
     await client.query('delete from crew.time_segments where org_id = $1', [orgId]);
     await client.query('delete from crew.time_days where org_id = $1', [orgId]);
+    // Attendance is found from the punches: it goes with them, and the next rollover finds it again.
+    if ((await client.query("select to_regclass('crew.attendance_events') is not null as ok")).rows[0]?.ok) {
+      await client.query('delete from crew.attendance_events where org_id = $1', [orgId]);
+      await client.query('update crew.sites set last_rollover_date = null where org_id = $1', [orgId]);
+    }
     const punches = await client.query('delete from crew.punches where org_id = $1', [orgId]);
     const approvals = await client.query('delete from crew.week_approvals where org_id = $1', [orgId]);
     const files = await client.query<{ file_attachment_id: string | null }>('delete from crew.payroll_exports where org_id = $1 returning file_attachment_id', [orgId]);

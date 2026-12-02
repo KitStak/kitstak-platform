@@ -6,7 +6,7 @@
  */
 import { useMemo, useState, type DragEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Copy, Eraser, Plus, Send, UserPlus, Users, X } from 'lucide-react';
+import { AlertTriangle, CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Copy, Eraser, Plus, Send, UserPlus, Users, X } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Combobox, ConfirmDialog, IconButton, Popover, PopoverContent, PopoverTrigger, Select, Tooltip } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
@@ -323,7 +323,7 @@ export function ScheduleView({ week, pickable }: { readonly week: ScheduleWeekDt
                   </tr>
                 ))}
                 {areas.map(([area, rows]) => (
-                  <AreaRows key={area} area={area} rows={rows} dates={week.dates} chipsByPerson={chipsByPerson} editable={editable} />
+                  <AreaRows key={area} area={area} rows={rows} dates={week.dates} chipsByPerson={chipsByPerson} editable={editable} out={week.out} />
                 ))}
               </tbody>
               <tfoot>
@@ -360,7 +360,7 @@ export function ScheduleView({ week, pickable }: { readonly week: ScheduleWeekDt
   );
 }
 
-function AreaRows({ area, rows, dates, chipsByPerson, editable }: { readonly area: string; readonly rows: ScheduleWeekDto['people']; readonly dates: readonly string[]; readonly chipsByPerson: Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>; readonly editable: boolean }) {
+function AreaRows({ area, rows, dates, chipsByPerson, editable, out }: { readonly area: string; readonly rows: ScheduleWeekDto['people']; readonly dates: readonly string[]; readonly chipsByPerson: Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>; readonly editable: boolean; readonly out?: ScheduleWeekDto['out'] }) {
   return (
     <>
       <tr className="border-b border-border-subtle bg-sunken/60">
@@ -392,6 +392,12 @@ function AreaRows({ area, rows, dates, chipsByPerson, editable }: { readonly are
             {dates.map((date) => (
               <td key={date} className="px-1.5 py-1.5">
                 <div className="flex flex-col gap-1">
+                  {out?.[person.id]?.[date] ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-border-default bg-sunken px-1.5 py-0.5 text-xs font-medium text-fg-secondary" data-testid="grid-out" title={`Approved time off: ${out[person.id]![date]}`}>
+                      <CalendarOff aria-hidden className="size-3" />
+                      {out[person.id]![date]}
+                    </span>
+                  ) : null}
                   {chips.filter((entry) => entry.shift.workDate === date).map((entry) => (
                     <PersonChip key={entry.chip.id} shift={entry.shift} chip={entry.chip} editable={editable} />
                   ))}
@@ -412,8 +418,15 @@ function DayList({ week }: { readonly week: ScheduleWeekDto }) {
     <div className="flex flex-col gap-3 md:hidden" data-testid="schedule-day-list">
       {week.dates.map((date) => {
         const today = week.shifts.filter((shift) => shift.workDate === date);
+        const outToday = week.people.filter((person) => week.out[person.id]?.[date]);
         return (
           <Panel key={date} title={shortDay(date)}>
+            {outToday.length > 0 ? (
+              <p className="mb-2 flex flex-wrap items-center gap-1 text-xs text-fg-secondary" data-testid="day-out">
+                <CalendarOff aria-hidden className="size-3.5" />
+                Out: {outToday.map((person) => `${person.name} (${week.out[person.id]![date]})`).join(', ')}
+              </p>
+            ) : null}
             {today.length === 0 ? (
               <p className="text-sm text-fg-muted">No shifts.</p>
             ) : (

@@ -17,6 +17,8 @@ import { GeneralPanel } from './general-panel';
 import { RolesPanel } from './roles-panel';
 import { NoticesPanel, SamplePanel } from './schedule-panel';
 import { SitesPanel } from './sites-panel';
+import { TimeOffTypesPanel } from './time-off-types-panel';
+import { listTimeOffTypes } from '@/server/domain/time-off-balances';
 
 const READY = [
   { title: 'Labor rules', href: routes.settingsRules(), detail: 'Overtime, rounding, grace times and meal break checks, per site.' },
@@ -25,16 +27,15 @@ const READY = [
 ];
 
 const LATER = [
-  { title: 'Time off types', href: null, phase: 5 as const },
   { title: 'Connected apps', href: routes.settingsApps(), phase: 8 as const },
 ];
 
-/** `/settings` (docs/crew/SPEC.md 6.1): General, Sites and areas, Labor classes, People and roles. */
+/** `/settings` (docs/crew/SPEC.md 6.1): General, Sites and areas, Labor classes, People and roles, Time off types. */
 export async function SettingsPage() {
   const { ctx, can, locked, access } = await pageFor('/settings');
   if (locked) return null;
   if (!can('settings:manage')) return <BlockedPage title="Settings" role={access.role} />;
-  const [settings, sites, classes, members] = await Promise.all([loadSettings(ctx.orgId), listSitesWithAreas(ctx), listLaborClasses(ctx), can('roles:manage') ? listRoles(ctx) : Promise.resolve([])]);
+  const [settings, sites, classes, members, timeOffTypes] = await Promise.all([loadSettings(ctx.orgId), listSitesWithAreas(ctx), listLaborClasses(ctx), can('roles:manage') ? listRoles(ctx) : Promise.resolve([]), listTimeOffTypes(ctx)]);
   const sample = can('sample:manage') ? await sampleStatus(ctx) : null;
   return (
     <Page title="Settings" icon={<Settings2 aria-hidden className="size-6 text-icon" />} subtitle="Set Crew up for how your floor works.">
@@ -52,6 +53,7 @@ export async function SettingsPage() {
             me={ctx.userId}
           />
         ) : null}
+        <TimeOffTypesPanel types={timeOffTypes} />
         <NoticesPanel scheduleEmail={settings.scheduleEmail} />
         {sample ? <SamplePanel loaded={sample.loaded} loadedAt={sample.loadedAt} people={sample.people} /> : null}
         <Panel title="Time clock and labor rules">

@@ -28,6 +28,7 @@ import { inTx, isUuid, todayInZone, type DomainContext } from './_shared';
 import { clockStatuses } from './kiosk-public';
 import { addNotices } from './notices';
 import { personName } from './schedule-dto';
+import { ensureTimeOffTypes, paidTypeCodes } from './time-off-core';
 import { approvalRow, hoursHash, nameOr, siteWeekDays, userNames, type SiteWeekDay, type WeekApprovalRecord } from './week-hours';
 
 export type WeekState = 'open' | 'not_over' | 'blocked' | 'ready' | 'approved' | 'empty';
@@ -36,6 +37,10 @@ export interface SheetDayCell {
   readonly date: string;
   readonly minutes: number;
   readonly hours100: number;
+  /** Paid time off hours inside `hours100`. */
+  readonly timeOff100: number;
+  /** Time off of any kind that day (a lead sees "Out" with no type). */
+  readonly timeOffLabel: string | null;
   readonly exceptions: readonly { readonly code: string; readonly label: string; readonly blocking: boolean; readonly accepted: boolean }[];
   readonly inProgress: boolean;
 }
@@ -51,6 +56,8 @@ export interface SheetRow {
   readonly regular100: number;
   readonly overtime100: number;
   readonly doubleTime100: number;
+  /** Paid time off hours (SPEC 4.8); 0 for a lead, who sees time off as "Out" only. */
+  readonly timeOff100: number;
   readonly total100: number;
   readonly blocking: number;
   readonly warnings: number;
@@ -92,7 +99,7 @@ export interface TimesheetDto {
   readonly state: WeekState;
   readonly rows: readonly SheetRow[];
   readonly hiddenByFilter: number;
-  readonly totals: { readonly regular100: number; readonly overtime100: number; readonly doubleTime100: number; readonly total100: number; readonly perDay: readonly number[]; readonly people: number };
+  readonly totals: { readonly regular100: number; readonly overtime100: number; readonly doubleTime100: number; readonly timeOff100: number; readonly total100: number; readonly perDay: readonly number[]; readonly people: number };
   readonly blockers: readonly SheetIssue[];
   readonly warnings: readonly SheetIssue[];
   readonly approval: ApprovalDto | null;
@@ -179,12 +186,19 @@ export const readTimesheet = scoped(async function readTimesheet(ctx: DomainCont
   if (!chosen) {
     const today = todayInZone('UTC');
     const weekStart = weekStartOf(today, 0);
-    return { sites: [], site: null, weekStart, weekDates: weekDates(weekStart), today, state: 'empty', rows: [], hiddenByFilter: 0, totals: { regular100: 0, overtime100: 0, doubleTime100: 0, total100: 0, perDay: [0, 0, 0, 0, 0, 0, 0], people: 0 }, blockers: [], warnings: [], approval: null, lastExport: null, hoursHash: '', agencies, can, readOnly: true };
+    return { sites: [], site: null, weekStart, weekDates: weekDates(weekStart), today, state: 'empty', rows: [], hiddenByFilter: 0, totals: { regular100: 0, overtime100: 0, doubleTime100: 0, timeOff100: 0, total100: 0, perDay: [0, 0, 0, 0, 0, 0, 0], people: 0 }, blockers: [], warnings: [], approval: null, lastExport: null, hoursHash: '', agencies, can, readOnly: true };
   }
   const today = todayInZone(chosen.timezone);
   const weekStart = filters.week && isRealDate(filters.week) ? weekStartOf(filters.week, chosen.weekStart) : await defaultWeek(ctx.orgId, chosen.id, today, chosen.weekStart);
   const dates = weekDates(weekStart);
   const days = await siteWeekDays(db, ctx.orgId, chosen.id, weekStart);
+  const paid = access.role === 'lead' ? [] : await paidTypeCodes(db, ctx.orgId);
+  const offName = new Map((await ensureTimeOffTypes(db, ctx.orgId)).map((type) => [type.code, type.name]));
+  const offLabel = (day: SiteWeekDay): string | null => {
+    const codes = Object.keys(day.timeOffMinutes).filter((code) => (day.timeOffMinutes[code] ?? 0) > 0);
+    if (codes.length === 0) return null;
+    return access.role === 'lead' ? 'Out' : codes.map((code) => offName.get(code) ?? code).join(', ');
+  };
   const personIds = [...new Set(days.map((day) => day.personId))];
   const personRows = personIds.length > 0
     ? await db
@@ -234,7 +248,9 @@ export const readTimesheet = scoped(async function readTimesheet(ctx: DomainCont
       return {
         date,
         minutes: day.workedMinutes,
-        hours100: dayHours(day).total,
+        hours100: dayHours(day, paid).total,
+        timeOff100: Object.values(dayHours(day, paid).timeOff).reduce((sum, value) => sum + value, 0),
+        timeOffLabel: offLabel(day),
         exceptions: codes.map((code) => ({ code, label: EXCEPTION_LABELS[code as TimeException] ?? code, blocking: isBlocking(code), accepted: !isBlocking(code) && isAccepted })),
         inProgress: stillGoing(day),
       };
@@ -250,7 +266,8 @@ export const readTimesheet = scoped(async function readTimesheet(ctx: DomainCont
       regular100: sumDayHours100(mine.map((day) => day.regularMinutes)),
       overtime100: sumDayHours100(mine.map((day) => day.otMinutes)),
       doubleTime100: sumDayHours100(mine.map((day) => day.dtMinutes)),
-      total100: mine.reduce((sum, day) => sum + dayHours(day).total, 0),
+      timeOff100: mine.reduce((sum, day) => sum + Object.values(dayHours(day, paid).timeOff).reduce((acc, value) => acc + value, 0), 0),
+      total100: mine.reduce((sum, day) => sum + dayHours(day, paid).total, 0),
       blocking,
       warnings: warningCount,
     });
@@ -279,6 +296,7 @@ export const readTimesheet = scoped(async function readTimesheet(ctx: DomainCont
       regular100: filtered.reduce((sum, row) => sum + row.regular100, 0),
       overtime100: filtered.reduce((sum, row) => sum + row.overtime100, 0),
       doubleTime100: filtered.reduce((sum, row) => sum + row.doubleTime100, 0),
+      timeOff100: filtered.reduce((sum, row) => sum + row.timeOff100, 0),
       total100: filtered.reduce((sum, row) => sum + row.total100, 0),
       perDay: dates.map((_, index) => filtered.reduce((sum, row) => sum + (row.days[index]?.hours100 ?? 0), 0)),
       people: filtered.length,
@@ -342,7 +360,8 @@ export const approveWeek = scoped(async function approveWeek(ctx: DomainContext,
     const accepted: AcceptedWarning[] = warned.map((day) => ({ personId: day.personId, workDate: day.workDate, codes: [...day.exceptions] }));
     const minutes = days.reduce((sum, day) => sum + day.workedMinutes, 0);
     const peopleCount = new Set(days.map((day) => day.personId)).size;
-    const hours100 = days.reduce((sum, day) => sum + dayHours(day).total, 0);
+    const paid = await paidTypeCodes(tx, ctx.orgId);
+    const hours100 = days.reduce((sum, day) => sum + dayHours(day, paid).total, 0);
     const now = new Date();
     const values = { status: 'approved', approvedBy: ctx.userId, approvedAt: now, accepted, hoursHash: hash, approvedMinutes: minutes, people: peopleCount, updatedAt: now };
     const [row] = existing

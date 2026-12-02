@@ -15,10 +15,13 @@ import { ImportBatchView } from './import-batch';
 import { ImportUpload } from './import-center';
 import { BATCH_STATUS } from './words';
 
+const READY_ELSEWHERE = [
+  { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import a balance file on Time off, Balances. Every row is checked first.' },
+];
+
 const LATER = [
   { name: 'Certifications', phase: 6 as const },
   { name: 'Skills', phase: 6 as const },
-  { name: 'Time off balances', phase: 5 as const },
   { name: 'Plan inputs', phase: 7 as const },
 ];
 
@@ -39,6 +42,14 @@ export async function ImportsPage() {
         <ImportUpload canSeePay={can('pay:manage')} canSeePrivate={access.canSeePrivate} />
         <Panel title="More files">
           <ul className="grid gap-2 sm:grid-cols-4">
+            {READY_ELSEWHERE.map((stream) => (
+              <li key={stream.name} className="rounded-lg border border-border-subtle bg-panel p-3">
+                <Link href={stream.href} className="text-sm font-medium text-fg-link hover:underline">
+                  {stream.name}
+                </Link>
+                <p className="text-xs text-fg-muted">{stream.detail}</p>
+              </li>
+            ))}
             {LATER.map((stream) => (
               <li key={stream.name} className="rounded-lg border border-border-subtle bg-sunken p-3">
                 <p className="text-sm font-medium text-fg">{stream.name}</p>

@@ -20,6 +20,7 @@ import { areas, attachments, laborClasses, payrollExports, people, personPay, pu
 import { invalid, notFound } from '@/server/errors';
 import { exportFileName, toCsv } from '@/lib/csv/write';
 import { addDays, formatDate, isRealDate } from '@/lib/dates';
+import { paidTypeCodes } from './time-off-core';
 import { buildHoursFile, dayHours, hours100Text, isoLocal, PAYROLL_LAYOUT_LABELS, type HoursApproval, type HoursFile, type HoursPerson, type HoursSite, type PayrollLayout } from '@/lib/time/hours';
 import { roundPunch } from '@/lib/time/round';
 import { weekStartOf } from '@/lib/time/zone';
@@ -98,7 +99,8 @@ async function buildFile(executor: Executor, orgId: string, picks: readonly Week
   }
   const peopleMap = await peopleFor(executor, orgId, [...new Set(days.map((day) => day.personId))], withPayType);
   const siteMap = new Map<string, HoursSite>(siteRows.map((row) => [row.id, { id: row.id, code: row.code, timezone: row.timezone }]));
-  const file = buildHoursFile({ layout, days, people: peopleMap, sites: siteMap, approvals, withPayType });
+  const paidTypes = await paidTypeCodes(executor, orgId);
+  const file = buildHoursFile({ layout, days, people: peopleMap, sites: siteMap, approvals, paidTypes, withPayType });
   const starts = unique.map((pick) => pick.weekStart).sort();
   const hash = createHash('sha256').update(weeks.map((week) => `${weekKey(week)}|${week.hoursHash}`).sort().join('\n')).digest('hex');
   return { file, weeks, siteIds, weekStart: starts[0]!, weekEnd: addDays(starts.at(-1)!, 6), hash };
@@ -243,6 +245,7 @@ export const readExportCenter = scoped(async function readExportCenter(ctx: Doma
   const names = await userNames(db, [...approvals.map((row) => row.approvedBy), ...pastRows.map((row) => row.createdBy)]);
   const currentHash = new Map(approvals.filter((row) => row.status === 'approved').map((row) => [`${row.siteId}|${row.weekStart}`, row.hoursHash]));
   const weeks: ExportableWeek[] = [];
+  const paidTypes = await paidTypeCodes(db, ctx.orgId);
   for (const site of siteRows) {
     const thisWeek = weekStartOf(todayInZone(site.timezone), site.weekStart);
     for (let back = 1; back <= 16; back += 1) {
@@ -254,7 +257,7 @@ export const readExportCenter = scoped(async function readExportCenter(ctx: Doma
       const days = await siteWeekDays(db, ctx.orgId, site.id, weekStart);
       if (days.length === 0 && !approval) continue;
       peopleCount = new Set(days.map((day) => day.personId)).size;
-      hours100 = days.reduce((sum, day) => sum + dayHours(day).total, 0);
+      hours100 = days.reduce((sum, day) => sum + dayHours(day, paidTypes).total, 0);
       const last = pastRows.find((row) => row.weeks.some((item) => item.siteId === site.id && item.weekStart === weekStart));
       const then = last?.weeks.find((item) => item.siteId === site.id && item.weekStart === weekStart);
       weeks.push({
@@ -314,7 +317,7 @@ export const exportHoursCsv = scoped(async function exportHoursCsv(ctx: DomainCo
   const picks = await approvedWeeksBetween(ctx, input.siteId && isUuid(input.siteId) ? input.siteId : null, from, to, (siteId) => siteInScope(access, siteId));
   const fileName = exportFileName('hours', ctx.orgSlug, from, to);
   if (picks.length === 0) {
-    const columns = buildHoursFile({ layout: 'generic_week', days: [], people: new Map(), sites: new Map(), approvals: [], withPayType: access.canSeePay }).columns;
+    const columns = buildHoursFile({ layout: 'generic_week', days: [], people: new Map(), sites: new Map(), approvals: [], paidTypes: await paidTypeCodes(db, ctx.orgId), withPayType: access.canSeePay }).columns;
     return { fileName, csv: toCsv(columns, []), rows: 0 };
   }
   const built = await buildFile(db, ctx.orgId, picks, 'generic_week', access.canSeePay);

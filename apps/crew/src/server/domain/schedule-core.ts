@@ -4,6 +4,7 @@
  * place an assignment is written. Not an entry point: callers check the role first.
  */
 import 'server-only';
+import { approvedTimeOffBetween } from './time-off-days';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
 import { areas, people, publishedAssignments, publishedShifts, scheduleWeeks, shiftAssignments, shiftTemplates, shifts, siteRules, sites } from '@/server/db/schema';
@@ -162,10 +163,11 @@ export async function clearanceWarnings(...check: readonly [executor: Executor, 
   return [];
 }
 
-/** Approved time off on the shift date (SPEC 4.8). Time off arrives in Phase 5; empty until then. */
-export async function timeOffWarnings(...check: readonly [executor: Executor, orgId: string, personId: string, target: WarningTarget]): Promise<ScheduleWarning[]> {
-  void check;
-  return [];
+/** Approved time off on the shift date (SPEC 4.8): putting the person on the shift anyway needs a typed reason. */
+export async function timeOffWarnings(executor: Executor, orgId: string, personId: string, target: WarningTarget): Promise<ScheduleWarning[]> {
+  const rows = await approvedTimeOffBetween(executor, orgId, target.workDate, target.workDate, [personId]);
+  if (rows.length === 0) return [];
+  return [{ kind: 'time_off', text: `Approved time off that day (${rows.map((row) => row.typeName).join(', ')}).` }];
 }
 
 const toPersonShift = (row: Pick<PersonShiftRow, 'shiftId' | 'workDate' | 'startAt' | 'endAt' | 'unpaidBreakMinutes'>, weekStart: string): PersonShift => ({

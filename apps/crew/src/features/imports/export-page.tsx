@@ -1,4 +1,5 @@
 import 'server-only';
+import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { BlockedPage } from '@/features/people/blocked';
@@ -8,8 +9,12 @@ import { arrivesIn } from '@/lib/pages';
 import { todayInZone } from '@/server/domain/_shared';
 import { HoursExport, PeopleExport } from './export-view';
 
+const READY_ELSEWHERE = [
+  { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import, set and adjust them on Time off, Balances.' },
+  { name: 'Attendance', href: '/attendance', detail: 'Download the CSV on Attendance, with your filters.' },
+];
+
 const LATER = [
-  { name: 'Time off balances', phase: 5 as const },
   { name: 'Certifications and skills', phase: 6 as const },
   { name: 'Plan inputs', phase: 7 as const },
 ];
@@ -27,6 +32,14 @@ export async function ExportPage() {
         <HoursExport sites={options.sites} canSeePay={access.canSeePay} today={todayInZone('UTC')} />
         <Panel title="More files">
           <ul className="grid gap-2 sm:grid-cols-3">
+            {READY_ELSEWHERE.map((stream) => (
+              <li key={stream.name} className="rounded-lg border border-border-subtle bg-panel p-3">
+                <Link href={stream.href} className="text-sm font-medium text-fg-link hover:underline">
+                  {stream.name}
+                </Link>
+                <p className="text-xs text-fg-muted">{stream.detail}</p>
+              </li>
+            ))}
             {LATER.map((stream) => (
               <li key={stream.name} className="rounded-lg border border-border-subtle bg-sunken p-3">
                 <p className="text-sm font-medium text-fg">{stream.name}</p>

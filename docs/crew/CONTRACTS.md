@@ -143,3 +143,43 @@ approve on `/time`, a fix from a page opened before the approval is refused with
 reason and sees "This week was sent to payroll on ... You will need a new export.") and `e2e/payroll-export.spec.ts` (flow 8: on
 `/time/export` the KS2 week by week and by day, preview and download, both CSV files' `total_hours` add up to the timesheet total), each
 at 1440 and 390, light and dark. Flow 7 re-runs the seed with `--reset-clock` when the waiting week was already used.
+**Phase 5: attendance and time off** (2026-12-02). Migration `0006_crew_attendance.sql` (5.5): `attendance_events` (auto or manual,
+excuse with reason, void with reason that stays on record, `shift_start`/`shift_end` snapshot, unique live per person, shift and kind),
+`time_off_types` (code, name, paid, uses a balance, color; Paid time off, Sick and Unpaid made on first use), `time_off_requests` (`days`
+jsonb with each work day and its minutes, `total_minutes`, `cleared_shifts`), `time_off_ledger` (set, adjust, used, import; `import_ref`
+for undo). No new site column: `sites.last_rollover_date` (0000) is the rollover mark. Pure modules: `src/lib/time/attendance.ts`
+(`detectAttendance`, late and early out in whole minutes cut down and counted only past the grace, so 5:59 late is on time with a
+5 minute grace; a clock in or out counts for a shift within 240 minutes of it; a missing clock out is never an early out) and
+`src/lib/time-off.ts` (`planTimeOffDays`, balances, set deltas). Domain: `attendance-engine.ts` (`recomputeAttendanceDay`,
+`rolloverSite`, `rolloverDue`, `recomputePersonDays`), `attendance.ts` (reads, excuse, void, `markCalledOut`, `reportMissedShift`,
+CSV), `time-off.ts` (preview, ask, decide, cancel), `time-off-balances.ts` (set, adjust, import check and commit, undo, types),
+`time-off-reads.ts` (the page, a person, my time off, the waiting count), `time-off-core.ts`/`time-off-days.ts` (types, day planning,
+approved weeks, rebuilds), `cron.ts` (`runTick`), `deciders.ts` (who hears about an ask). Routes: `/attendance`, `/time-off` (Waiting,
+Who is out, Balances, Decided), person tabs Attendance and Time off, `/me` My time off and "I will miss it", Today "Out today" and
+"Called out", Home "Time off waiting" and "Attendance, last 14 days", Settings "Time off types", nav badges (Time: needs a fix, Time
+off: waiting), the schedule grid marks approved time off ("Out" for leads and viewers). API: `GET /api/v1/export/attendance.csv`,
+`GET /api/v1/cron/tick` (Vercel Cron every 15 minutes, `CRON_SECRET` bearer). Notices: `time_off_asked` (to the deciders),
+`time_off_approved`, `time_off_declined`, `time_off_cancelled` (to the person), `called_out` (to the deciders).
+How it fits the earlier phases: approved time off is written into `time_days.time_off_minutes` by `rebuildTimeCards` (a day of its own,
+worked 0, when nobody punched), so the hours hash, the timesheet ("Off" hours inside the total) and the payroll file (`<code>_hours` per
+paid type, inside `total_hours`) agree to the cent of an hour; Unpaid is shown but never paid. A punch, a fix or a time off change on a
+day the rollover already worked recomputes that day at once (`recomputePersonDays` in `recordPunch`, `editPunch` and time off writes);
+later days wait for the rollover. `timeOffWarnings` (schedule) now warns on approved time off and asks for a typed reason.
+Choices made here (owner can change): **which days a request uses**: a day with a scheduled shift (draft or published) uses the shift's
+paid minutes; a day with no shift in a week that has shifts for the person is a day off; in a week not scheduled yet Monday to Friday are
+8 hour days. The days are worked out again at approval. **Balances may go below zero** (the approver sees it in amber and decides).
+**Approving can take the person off the shifts it covers from today on** (default on for full days, off for part of a day; the slots stay
+open and a published week shows "Changed since publish"). **Time off in a week approved for payroll is refused** (approve or cancel)
+until payroll reopens it. A person may ask up to 14 days back, a supervisor up to 60. A supervisor's own time off is decided by
+someone else. Who hears about an ask: the site's supervisors, else payroll, admins and owners with a Crew role, else workspace owners and
+admins. The first rollover of a site reaches back 7 days. A voided event is kept and never made again; an automatic event that stops
+being true (a fix, approved time off) is soft deleted unless voided. Called out stops a no call no show only (a late still counts if they
+come in late after calling). Leads and viewers never read attendance or time off details: the today board and the schedule say "Out".
+Seed (`kitstak`): balances for employees (Paid time off 16 to 48 hours, Sick 24), 3 approved time off (the story day at MLT1 that
+covers a shift, two days next week at MLT1 over a draft shift, three days at KS2 in two weeks) and 2 waiting (Jonah Okafor asking for
+himself, a part day Sick entered for an employee). Phase 3 now makes the attendance story at MLT1 (`seed/attendance-story.ts`): on the
+latest past days with shifts, three lates (17, 12, 9 minutes), one early out (45), one no call no show, one day home on time off; nobody
+else is late past the grace. Phase 5 approves the time off, then runs the rollover; the seed never writes an event, and its checks fail
+the run if the engine does not find exactly the story. `--reset-clock` also clears attendance events and the rollover mark.
+Not built in Phase 5: an attendance points policy (later, 0.2 item 4); accrual (none in the first release); Projects workload time off
+and other cross app reads (Phase 8).

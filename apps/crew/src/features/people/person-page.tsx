@@ -19,6 +19,10 @@ import { readTimeCard } from '@/server/domain/time-card-view';
 import { PersonForm } from './person-form';
 import { PersonOverviewRead } from './person-overview-read';
 import { PersonPay } from './person-pay';
+import { PersonAttendance } from './person-attendance';
+import { PersonTimeOff } from './person-time-off';
+import { readPersonAttendance } from '@/server/domain/attendance';
+import { readPersonTimeOff } from '@/server/domain/time-off-reads';
 
 export const PERSON_TABS = [
   { id: 'overview', label: 'Overview', phase: 1 },
@@ -32,7 +36,7 @@ export const PERSON_TABS = [
 ] as const satisfies readonly { id: string; label: string; phase: BuildPhase }[];
 export type PersonTab = (typeof PERSON_TABS)[number]['id'];
 
-/** `/people/[id]` (docs/crew/SPEC.md 6.1): tabs Overview, Pay and Activity now; the others arrive with their phases. */
+/** `/people/[id]` (docs/crew/SPEC.md 6.1): Overview, Schedule, Time, Attendance, Time off, Pay and Activity; Skills arrives with Phase 6. */
 export async function PersonPage({ personId, tab, week }: { readonly personId: string; readonly tab: string | undefined; readonly week?: string | null }) {
   const path = routes.person(personId);
   const { ctx, can, locked, access } = await pageFor(path);
@@ -58,8 +62,10 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
   const current: PersonTab = (tabs.find((entry) => entry.id === tab)?.id ?? 'overview') as PersonTab;
   const manage = can('person:manage');
   const options = manage ? await personFormOptions(ctx) : null;
-  const later = tabs.find((entry) => entry.id === current && entry.phase > 1 && entry.id !== 'time');
+  const later = tabs.find((entry) => entry.id === current && entry.phase > 1 && entry.id !== 'time' && entry.id !== 'attendance' && entry.id !== 'time-off');
   const card = current === 'time' && access.role !== 'viewer' ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null) : null;
+  const attendance = current === 'attendance' && can('attendance:read') ? await readPersonAttendance(ctx, person.id) : null;
+  const timeOff = current === 'time-off' ? await readPersonTimeOff(ctx, person.id).catch(() => null) : null;
   const icon = PAGE_ICONS.person;
   const Icon = icon;
   return (
@@ -91,7 +97,7 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
           ))}
         </nav>
       }
-      width={current === 'activity' || current === 'time' ? 'default' : 'narrow'}
+      width={current === 'activity' || current === 'time' || current === 'attendance' || current === 'time-off' ? 'default' : 'narrow'}
     >
       {later ? (
         <Panel>
@@ -103,6 +109,22 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
         ) : (
           <Panel>
             <Teach icon={UserRound} size="sm" title="Time cards are not part of your role" why="Owners, admins, payroll, the supervisor of this site and the lead of this crew see time cards." testId="person-time-blocked" />
+          </Panel>
+        )
+      ) : current === 'attendance' ? (
+        attendance ? (
+          <PersonAttendance personId={person.id} personName={person.displayName} data={attendance} />
+        ) : (
+          <Panel>
+            <Teach icon={UserRound} size="sm" title="Attendance is not part of your role" why="Owners, admins, payroll and the supervisor of this site see attendance. Leads and viewers do not." testId="person-attendance-blocked" />
+          </Panel>
+        )
+      ) : current === 'time-off' ? (
+        timeOff ? (
+          <PersonTimeOff data={timeOff} />
+        ) : (
+          <Panel>
+            <Teach icon={UserRound} size="sm" title="Time off details are not part of your role" why="Supervisors of this site, payroll and the person see time off. The schedule shows everyone else that they are out." testId="person-time-off-blocked" />
           </Panel>
         )
       ) : current === 'pay' ? (

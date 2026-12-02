@@ -77,7 +77,7 @@ describe('every route of SPEC 6.1 exists', () => {
 
   it('a page of a built phase renders its real screen, not the teaching state', () => {
     const built = CREW_PAGES.filter((entry) => entry.phase <= BUILT_PHASE && !entry.path.startsWith('/join'));
-    expect(built.map((page) => page.id).sort()).toEqual(['agencies', 'agency', 'clock', 'export', 'home', 'import', 'import-batch', 'me', 'people', 'people-new', 'person', 'schedule', 'schedule-requests', 'schedule-templates', 'settings', 'settings-kiosks', 'settings-rules', 'time', 'time-export', 'time-fixes', 'time-person', 'today']);
+    expect(built.map((page) => page.id).sort()).toEqual(['agencies', 'agency', 'attendance', 'clock', 'export', 'home', 'import', 'import-batch', 'me', 'people', 'people-new', 'person', 'schedule', 'schedule-requests', 'schedule-templates', 'settings', 'settings-kiosks', 'settings-rules', 'time', 'time-export', 'time-fixes', 'time-off', 'time-person', 'today']);
     for (const page of built) {
       const folder = SPEC_ROUTES.find(([route]) => route === page.path)![1];
       expect(fs.readFileSync(path.join(APP, folder, 'page.tsx'), 'utf8'), page.path).not.toContain('<PhasePage');

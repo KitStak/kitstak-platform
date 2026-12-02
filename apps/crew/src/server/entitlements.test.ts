@@ -57,7 +57,8 @@ describe('every gate goes through orgCrewAccess', () => {
   });
 
   it('every signed in API route under /api/v1 uses apiRoute or csvRoute (and so the gate)', () => {
-    const routes = files.filter((file) => /[\\/]app[\\/]api[\\/]v1[\\/].*route\.ts$/.test(file) && !/[\\/](agency|agent|kiosk)[\\/]/.test(file));
+    // cron: the scheduler, bearer token only, no signed in user (it works each workspace in its own scope).
+    const routes = files.filter((file) => /[\\/]app[\\/]api[\\/]v1[\\/].*route\.ts$/.test(file) && !/[\\/](agency|agent|kiosk|cron)[\\/]/.test(file));
     expect(routes.length).toBeGreaterThan(0);
     for (const file of routes) expect(fs.readFileSync(file, 'utf8'), file).toMatch(/\b(apiRoute|csvRoute)(<[^>]*>)?\(/);
     expect(read('server/http/api.ts').match(/assertPlanAllows\(context\.org/g)?.length).toBe(2);

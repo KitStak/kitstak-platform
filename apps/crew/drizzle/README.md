@@ -58,3 +58,10 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   an INSERT that will conflict with an existing row is left to ON CONFLICT (DO NOTHING changes nothing, DO UPDATE fires the UPDATE
   check), so seeds that re-insert their rule rows keep working. RLS and crew_app grants on both tables. Nothing new to delete for
   tests: both tables cascade from the org. The attendance migration of Phase 5 is 0006.
+- **0006_crew_attendance** (Phase 5). SPEC 5.5: `attendance_events` (kind late, early_out, no_call_no_show, called_out; source auto or
+  manual, called out always manual; excuse needs a reason; void keeps the row with a reason; `deleted_at` for automatic events that stop
+  being true; unique live `(org_id, person_id, shift_id, kind)`), `time_off_types` (code `^[A-Z][A-Z0-9_]{0,11}$`, unique live per org),
+  `time_off_requests` (span at most 92 days, `days jsonb`, `total_minutes`, `cleared_shifts`, a decline needs a reason),
+  `time_off_ledger` (minutes plus or minus; a `used` row needs its request). Composite FKs to people, sites and types; everything here
+  cascades from the person, so purging a person takes their rows. No new site column: the rollover mark is `sites.last_rollover_date`
+  from 0000. RLS and crew_app grants on all four. Safe to run again. The skills migration of Phase 6 is 0007.

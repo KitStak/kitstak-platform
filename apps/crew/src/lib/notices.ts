@@ -7,7 +7,7 @@
  */
 import { formatDate } from './dates';
 
-export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined', 'swap_asked', 'swap_agreed', 'swap_refused', 'swap_approved', 'swap_declined', 'week_reopened', 'week_approved'] as const;
+export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined', 'swap_asked', 'swap_agreed', 'swap_refused', 'swap_approved', 'swap_declined', 'week_reopened', 'week_approved', 'time_off_asked', 'time_off_approved', 'time_off_declined', 'time_off_cancelled', 'called_out'] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export interface NoticeShift {
@@ -100,6 +100,26 @@ export function renderNotice(kind: string, params: Readonly<Record<string, unkno
     return {
       title: `${asString(params.siteName, 'A site')}: the week of ${formatDate(asString(params.weekStart))} is approved`,
       body: `${asString(params.name, 'A supervisor')} approved ${asString(params.hours, '0.00')} hours for ${count(Number(params.people ?? 0), 'person', 'people')}. It is ready for the payroll export.`,
+    };
+  }
+  if (kind === 'time_off_asked' || kind === 'time_off_approved' || kind === 'time_off_declined' || kind === 'time_off_cancelled') {
+    const start = asString(params.startDate, '2000-01-01');
+    const end = asString(params.endDate, start);
+    const when = start === end ? shortDay(start) : `${shortDay(start)} to ${shortDay(end)}`;
+    const type = asString(params.typeName, 'Time off');
+    const hours = asString(params.hours);
+    const hoursWords = hours ? ` ${hours} hours.` : '';
+    const note = asString(params.note).trim();
+    if (kind === 'time_off_asked') return { title: `${asString(params.name, 'Someone')} asks for time off`, body: `${type}, ${when}.${hoursWords} Approve or decline it on Time off.` };
+    if (kind === 'time_off_approved') return { title: 'Your time off was approved', body: `${type}, ${when}.${hoursWords}${note ? ` Note: ${note}` : ''}` };
+    if (kind === 'time_off_declined') return { title: 'Your time off was declined', body: `${type}, ${when}.${note ? ` Why: ${note}` : ''}` };
+    return { title: 'Your time off was cancelled', body: `${type}, ${when}. ${asString(params.name, 'Your supervisor')} cancelled it.${note ? ` Why: ${note}` : ''}` };
+  }
+  if (kind === 'called_out') {
+    const note = asString(params.note).trim();
+    return {
+      title: `${asString(params.name, 'Someone')} will miss a shift`,
+      body: `${shortDay(asString(params.date, '2000-01-01'))}, ${asString(params.time)} at ${asString(params.siteName, 'your site')}.${note ? ` They said: ${note}` : ''} The slot may need someone else.`,
     };
   }
   return { title: 'An update from Crew', body: 'Open My work to see it.' };

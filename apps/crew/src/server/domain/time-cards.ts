@@ -16,6 +16,7 @@ import type { PunchKind } from '@/lib/time/segments';
 import { secondsToMinutes } from '@/lib/time/round';
 import { weekStartOf } from '@/lib/time/zone';
 import { publishedPersonShifts } from './schedule-core';
+import { timeOffMinutesByDate } from './time-off-days';
 
 export type SiteRuleRecord = typeof siteRules.$inferSelect;
 export type PunchRecord = typeof punches.$inferSelect;
@@ -157,8 +158,15 @@ export async function rebuildTimeCards(tx: Executor, orgId: string, personId: st
     })),
   );
   if (segmentRows.length > 0) await tx.insert(timeSegments).values(segmentRows);
+  // Approved time off (SPEC 4.8): minutes per type code on the day, and a day of its own when nobody punched.
+  const timeOff = await timeOffMinutesByDate(tx, orgId, personId, basis.weekStart, end);
+  const punchedDates = new Set(card.days.map((day) => day.workDate));
+  const offOnly = frozenSites.includes(basis.homeSiteId) ? [] : [...timeOff.keys()].filter((date) => !punchedDates.has(date) && !frozenDays.has(date)).sort();
+  const now = new Date();
+  if (offOnly.length > 0) {
+    await tx.insert(timeDays).values(offOnly.map((date) => ({ orgId, personId, workDate: date, siteId: basis.homeSiteId, weekStart: basis.weekStart, timeOffMinutes: timeOff.get(date) ?? {}, exceptions: [], rulesId, builtAt: now })));
+  }
   if (live.length > 0) {
-    const now = new Date();
     await tx.insert(timeDays).values(
       live.map((day) => ({
         orgId,
@@ -176,6 +184,7 @@ export async function rebuildTimeCards(tx: Executor, orgId: string, personId: st
         regularMinutes: day.regularMinutes,
         otMinutes: day.otMinutes,
         dtMinutes: day.dtMinutes,
+        timeOffMinutes: timeOff.get(day.workDate) ?? {},
         exceptions: [...day.exceptions],
         rulesId,
         builtAt: now,

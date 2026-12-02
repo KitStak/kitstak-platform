@@ -1,6 +1,6 @@
 import 'server-only';
 import Link from 'next/link';
-import { AlarmClock, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Lock, LockOpen, Smartphone, Tablet, TriangleAlert, Wrench } from 'lucide-react';
+import { AlarmClock, ArrowRight, CalendarDays, CalendarOff, ListChecks, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Lock, LockOpen, Smartphone, Tablet, TriangleAlert, Wrench } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/crew/button-link';
 import { Badge, ProgressBar } from '@/components/ui';
@@ -217,6 +217,72 @@ export async function HomePage() {
               ))}
             </ul>
           </Panel>
+        ) : null}
+
+        {home.timeOffWaiting.count > 0 || home.attendanceWeek ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {home.timeOffWaiting.count > 0 ? (
+              <Panel
+                title={
+                  <span className="flex items-center gap-2">
+                    <CalendarOff aria-hidden className="size-4 text-icon" />
+                    Time off waiting
+                    <Badge tone="warning">{home.timeOffWaiting.count}</Badge>
+                  </span>
+                }
+                action={
+                  <Link href={routes.timeOff()} className="text-sm font-medium text-fg-link hover:underline">
+                    Decide
+                  </Link>
+                }
+              >
+                <ul className="divide-y divide-border-subtle" data-testid="home-time-off">
+                  {home.timeOffWaiting.first.map((request) => (
+                    <li key={request.id}>
+                      <Link href={routes.timeOff()} className="flex items-center gap-3 px-1 py-2.5 hover:bg-muted">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-fg">{request.name}</span>
+                          <span className="block truncate text-xs text-fg-secondary">
+                            {request.typeName}, {request.startDate === request.endDate ? formatDate(request.startDate) : `${formatDate(request.startDate)} to ${formatDate(request.endDate)}`}
+                          </span>
+                        </span>
+                        <ArrowRight aria-hidden className="size-4 shrink-0 text-icon" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ) : null}
+            {home.attendanceWeek ? (
+              <Panel
+                title={
+                  <span className="flex items-center gap-2">
+                    <ListChecks aria-hidden className="size-4 text-icon" />
+                    Attendance, last 14 days
+                  </span>
+                }
+                action={
+                  <Link href={routes.attendance()} className="text-sm font-medium text-fg-link hover:underline">
+                    Open Attendance
+                  </Link>
+                }
+              >
+                <dl className="grid grid-cols-4 gap-2 text-center" data-testid="home-attendance">
+                  {[
+                    ['Late', home.attendanceWeek.late, 'text-warning-text'],
+                    ['Left early', home.attendanceWeek.earlyOut, 'text-warning-text'],
+                    ['No show', home.attendanceWeek.noShow, 'text-danger-text'],
+                    ['Called out', home.attendanceWeek.calledOut, 'text-fg'],
+                  ].map(([label, value, tone]) => (
+                    <div key={label as string} className="rounded-lg bg-sunken px-2 py-2">
+                      <dt className="text-xs text-fg-secondary">{label}</dt>
+                      <dd className={`text-xl font-semibold tabular-nums ${(value as number) > 0 ? (tone as string) : 'text-fg-muted'}`}>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Panel>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-3">

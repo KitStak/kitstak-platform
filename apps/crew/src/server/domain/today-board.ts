@@ -14,6 +14,9 @@ import { addDays } from '@/lib/dates';
 import { EXCEPTION_LABELS, isBlocking } from '@/lib/time/card';
 import { formatClock, weekStartOf } from '@/lib/time/zone';
 import { requireCrew } from './access';
+import { calledOutOn } from './attendance';
+import { approvedTimeOffBetween } from './time-off-days';
+import { canCrew } from '@/lib/permissions';
 import { todayInZone, type DomainContext } from './_shared';
 import { clockStatuses } from './kiosk-public';
 import { personName } from './schedule-dto';
@@ -36,6 +39,8 @@ export interface TodayPerson {
   readonly doneText: string | null;
   /** The shift ended and they never came. */
   readonly missed: boolean;
+  /** Out today: the time off type or "Called out" for supervisors and up, "Out" for a lead or a viewer. */
+  readonly outText: string | null;
 }
 
 export interface TodayArea {
@@ -54,9 +59,13 @@ export interface TodaySite {
   readonly today: string;
   readonly nowText: string;
   readonly lateGraceMinutes: number;
-  readonly counts: { readonly here: number; readonly onBreak: number; readonly notHereYet: number; readonly late: number; readonly noShift: number; readonly scheduled: number; readonly done: number };
+  readonly counts: { readonly here: number; readonly onBreak: number; readonly notHereYet: number; readonly late: number; readonly noShift: number; readonly scheduled: number; readonly done: number; readonly out: number };
   readonly areas: readonly TodayArea[];
   readonly noShift: readonly TodayPerson[];
+  /** Scheduled today and out (time off or called out). */
+  readonly out: readonly TodayPerson[];
+  /** The reader may mark someone as called out here. */
+  readonly canCallOut: boolean;
 }
 
 interface SiteRow {
@@ -66,7 +75,7 @@ interface SiteRow {
   readonly weekStart: number;
 }
 
-async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: string | null) => boolean, ctx: DomainContext, now: Date): Promise<TodaySite> {
+async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: string | null) => boolean, ctx: DomainContext, now: Date, sight: { readonly reasons: boolean; readonly callOut: boolean }): Promise<TodaySite> {
   const today = todayInZone(site.timezone, now);
   const { rules } = await rulesInForce(db, ctx.orgId, site.id, weekStartOf(today, site.weekStart));
   const shiftRows = await db
@@ -84,6 +93,15 @@ async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: st
   const personRows = ids.length > 0 ? await db.select({ id: people.id, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName, kind: people.kind, usualAreaId: people.usualAreaId, leadPersonId: people.leadPersonId }).from(people).where(and(eq(people.orgId, ctx.orgId), inArray(people.id, ids))) : [];
   const statuses = await clockStatuses(db, ctx.orgId, ids, now);
   const todaysDays = ids.length > 0 ? await db.select({ personId: timeDays.personId, lastOut: timeDays.lastOut, firstIn: timeDays.firstIn }).from(timeDays).where(and(eq(timeDays.orgId, ctx.orgId), inArray(timeDays.personId, ids), eq(timeDays.workDate, today))) : [];
+  const offRows = ids.length > 0 ? await approvedTimeOffBetween(db, ctx.orgId, today, today, ids) : [];
+  const calledOut = await calledOutOn(ctx.orgId, site.id, today);
+  const outOf = (personId: string): string | null => {
+    const off = offRows.find((row) => row.personId === personId);
+    if (off) return sight.reasons ? off.typeName : 'Out';
+    if (calledOut.has(personId)) return sight.reasons ? 'Called out' : 'Out';
+    return null;
+  };
+  const out: TodayPerson[] = [];
   const areaRows = await db.select({ id: areas.id, name: areas.name, color: areas.color }).from(areas).where(and(eq(areas.orgId, ctx.orgId), eq(areas.siteId, site.id), isNull(areas.deletedAt))).orderBy(asc(areas.position), asc(areas.name));
 
   const groups = new Map<string, { here: TodayPerson[]; notHere: TodayPerson[]; done: TodayPerson[] }>();
@@ -117,12 +135,14 @@ async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: st
       lateMinutes,
       doneText: state === 'off' && day?.lastOut ? formatClock(day.lastOut, site.timezone) : null,
       missed: Boolean(shift && state === 'off' && !day?.firstIn && shift.endAt.getTime() <= now.getTime()),
+      outText: shift ? outOf(person.id) : null,
     };
     if (shift) scheduled += 1;
     if (state !== 'off') {
       group(status?.areaId ?? shift?.areaId ?? person.usualAreaId).here.push(entry);
       if (!shift) noShift.push(entry);
     } else if (day?.lastOut) group(shift?.areaId ?? person.usualAreaId).done.push(entry);
+    else if (shift && entry.outText) out.push({ ...entry, lateMinutes: null, missed: false });
     else if (shift) {
       if (lateMinutes !== null) late += 1;
       group(shift.areaId ?? person.usualAreaId).notHere.push(entry);
@@ -151,9 +171,12 @@ async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: st
       noShift: noShift.length,
       scheduled,
       done: areasOut.reduce((sum, area) => sum + area.done.length, 0),
+      out: out.length,
     },
     areas: areasOut,
     noShift: noShift.sort(byName),
+    out: out.sort(byName),
+    canCallOut: sight.callOut,
   };
 }
 
@@ -171,7 +194,8 @@ export const readTodayBoard = scoped(async function readTodayBoard(ctx: DomainCo
   }
   const visible = (personId: string, shiftLead: string | null) => crew === null || crew.has(personId) || (access.linkedPersonId !== null && shiftLead === access.linkedPersonId);
   const now = new Date();
-  return Promise.all(wanted.map((site) => boardFor(site, visible, ctx, now)));
+  const sight = { reasons: canCrew(access.role, 'attendance:read'), callOut: canCrew(access.role, 'attendance:edit') };
+  return Promise.all(wanted.map((site) => boardFor(site, visible, ctx, now, sight)));
 });
 
 export interface NeedsFixRow {

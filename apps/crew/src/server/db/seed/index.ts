@@ -7,6 +7,8 @@
  * this week published and a draft of next week. Phase 3 adds a time clock per site, the MLT1 fence and
  * punches from the start of last week up to now. Phase 4 makes four punch edits with reasons, approves KS2 last
  * week and sends it to payroll once, and leaves MLT1 last week waiting on purpose (a forgotten clock out to fix).
+ * Phase 5 sets time off balances, makes 3 approved and 2 waiting time off requests, and runs the attendance day
+ * rollover, which finds the story's lates, early out and no call no show from the punches.
  * Idempotent: run it as often as you like. `--reset-clock` first takes away the clock story (punches, fixes, time
  * cards, approvals, payroll files) so Phases 3 and 4 make it again with today's dates. Later phases
  * add punches and the `northwind-robotics` and `crew-only` stories.
@@ -17,6 +19,7 @@ import { SEED_PIN, seedPhase1 } from './phase1';
 import { seedPhase2 } from './phase2';
 import { seedPhase3 } from './phase3';
 import { seedPhase4 } from './phase4';
+import { seedPhase5 } from './phase5';
 import { resetClock } from './reset-clock';
 
 function argument(name: string): string | undefined {
@@ -26,7 +29,7 @@ function argument(name: string): string | undefined {
 
 async function main(): Promise<void> {
   const slug = argument('org') ?? 'kitstak';
-  if (slug !== 'kitstak') throw new Error(`Phases 0 to 4 have a seed for org kitstak only (asked for ${slug}).`);
+  if (slug !== 'kitstak') throw new Error(`Phases 0 to 5 have a seed for org kitstak only (asked for ${slug}).`);
   const ctx = await seedContext(slug);
   const started = Date.now();
   const summary = await seedPhase0(ctx);
@@ -45,6 +48,9 @@ async function main(): Promise<void> {
   for (const link of clock.kioskLinks) process.stdout.write(`db:seed: time clock ${link} (local dev only)\n`);
   const hours = await seedPhase4(ctx);
   process.stdout.write(`db:seed: phase 4 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(hours)}\n`);
+  const attendance = await seedPhase5(ctx);
+  process.stdout.write(`db:seed: phase 5 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(attendance)}\n`);
+  if (!attendance.checks[0]?.startsWith('ok')) throw new Error(`Phase 5 checks failed: ${attendance.checks.join('; ')}`);
   if (process.env.NODE_ENV !== 'production') process.stdout.write(`db:seed: every seeded person has kiosk PIN ${SEED_PIN} (local dev only)\n`);
 }
 

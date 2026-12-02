@@ -23,6 +23,7 @@ import { inTx, isUuid, type DomainContext } from './_shared';
 import { siteInScope } from './people';
 import { isWeekApproved } from './punches';
 import { rebuildTimeCards, type PunchRecord } from './time-cards';
+import { recomputePersonDays } from './attendance-engine';
 import { nameOr, userNames } from './week-hours';
 
 export interface EditPunchInput {
@@ -114,6 +115,7 @@ export const editPunch = scoped(async function editPunch(ctx: DomainContext, inp
         .returning({ id: punchEdits.id });
       await tx.update(punches).set({ supersededAt: editedAt, supersededByEditId: edit!.id }).where(and(eq(punches.orgId, ctx.orgId), eq(punches.id, old!.id)));
       await rebuildTimeCards(tx, ctx.orgId, person.id, workDate);
+      await recomputePersonDays(tx, ctx.orgId, person.id, [workDate]);
       await logActivity(tx, ctx, { verb: 'punch.voided', entityType: 'person', entityId: person.id, before: { ...before }, after: { reasonCode: input.reasonCode, reason, workDate } });
       return { editId: edit!.id, newPunchId: null };
     }
@@ -165,6 +167,7 @@ export const editPunch = scoped(async function editPunch(ctx: DomainContext, inp
       .returning({ id: punchEdits.id });
     if (old) await tx.update(punches).set({ supersededAt: editedAt, supersededByEditId: edit!.id }).where(and(eq(punches.orgId, ctx.orgId), eq(punches.id, old.id)));
     await rebuildTimeCards(tx, ctx.orgId, person.id, workDate);
+    await recomputePersonDays(tx, ctx.orgId, person.id, [workDate]);
     await logActivity(tx, ctx, { verb: old ? 'punch.changed' : 'punch.added', entityType: 'person', entityId: person.id, before: before ? { ...before } : null, after: { ...after, reasonCode: input.reasonCode, reason, workDate } });
     return { editId: edit!.id, newPunchId: made!.id };
   });

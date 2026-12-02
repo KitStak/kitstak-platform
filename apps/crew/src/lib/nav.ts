@@ -29,7 +29,7 @@ export interface NavEntry {
   /** Shown to leads (SPEC 6: leads see Today, Schedule, Time, Plan). */
   readonly forLeads?: boolean;
   /** Which live count shows as a badge on this entry. */
-  readonly badge?: 'needsFix';
+  readonly badge?: 'needsFix' | 'timeOff';
 }
 
 export const NAV: readonly NavEntry[] = [
@@ -40,7 +40,7 @@ export const NAV: readonly NavEntry[] = [
   { id: 'people', group: 'main', label: 'People', description: 'Everyone on the floor, temps included, with agencies and imports.', href: routes.people(), prefixes: ['/people'], keywords: ['employees', 'temps', 'agencies', 'roster', 'crew'], chord: 'P', needs: 'person:manage' },
   { id: 'attendance', group: 'main', label: 'Attendance', description: 'Late, early out, no call no show and called out, by site and date.', href: routes.attendance(), prefixes: ['/attendance'], keywords: ['late', 'no call no show', 'called out', 'excuse'], chord: 'A', needs: 'attendance:read' },
   { id: 'plan', group: 'main', label: 'Plan', description: 'How many people each day needs against how many are scheduled.', href: routes.plan(), prefixes: ['/plan'], keywords: ['labor plan', 'people short', 'gap', 'temps', 'pace'], chord: 'L', needs: 'plan:read', forLeads: true },
-  { id: 'time-off', group: 'more', label: 'Time off', description: 'Requests to decide, who is out, and balances.', href: routes.timeOff(), prefixes: ['/time-off'], keywords: ['pto', 'vacation', 'sick', 'requests', 'balances'], chord: 'O', needs: 'timeoff:decide' },
+  { id: 'time-off', group: 'more', label: 'Time off', description: 'Requests to decide, who is out, and balances.', href: routes.timeOff(), prefixes: ['/time-off'], keywords: ['pto', 'vacation', 'sick', 'requests', 'balances'], chord: 'O', needs: 'timeoff:decide', badge: 'timeOff' },
   { id: 'skills', group: 'more', label: 'Skills', description: 'Certifications and skills by person, with cards ending soon.', href: routes.skills(), prefixes: ['/skills'], keywords: ['certifications', 'forklift', 'training', 'matrix'], chord: 'K', needs: 'crew:read' },
   { id: 'import', group: 'more', label: 'Import and export', description: 'Bring in spreadsheets and download your data as CSV files.', href: routes.importCenter(), prefixes: ['/import', '/export'], keywords: ['csv', 'spreadsheet', 'upload', 'download', 'template'], chord: 'I', needs: 'import:run' },
   { id: 'settings', group: 'more', label: 'Settings', description: 'Sites and areas, labor rules, time clocks, roles and connected apps.', href: routes.settings(), prefixes: ['/settings'], keywords: ['sites', 'areas', 'rules', 'kiosks', 'roles', 'apps'], chord: ',', needs: 'settings:manage' },

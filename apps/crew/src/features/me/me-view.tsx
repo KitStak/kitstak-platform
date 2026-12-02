@@ -1,7 +1,8 @@
 'use client';
 /** My work (docs/crew/SPEC.md 6.1 `/me`): my shifts with swap and drop, open shifts to pick up, my requests and notices. */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeftRight, Bell, CalendarCheck, CalendarX, Check, Hand, Hourglass, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Bell, CalendarCheck, CalendarX, Check, Hand, Hourglass, PhoneOff, X } from 'lucide-react';
+import { reportMissedShiftAction } from '@/server/actions/attendance';
 import { Panel } from '@/components/layout/page';
 import { Teach } from '@/components/crew/teach';
 import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Select, toast } from '@/components/ui';
@@ -80,9 +81,41 @@ function SwapDialog({ shift, onClose }: { readonly shift: MyShiftDto; readonly o
   );
 }
 
-export function MeView({ work }: { readonly work: MyWorkDto }) {
+function MissDialog({ shift, onClose }: { readonly shift: MyShiftDto; readonly onClose: () => void }) {
+  const { run, pending } = useRun();
+  const [note, setNote] = useState('');
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent size="sm" data-testid="miss-dialog">
+        <DialogHeader title="Tell your supervisor you will miss this shift" description={`${shortDay(shift.workDate)}, ${shift.time}. They get a notice right away, and it counts as called out, not a no show.`} />
+        <DialogBody>
+          <Field label="Why (optional)">{({ inputId }) => <Input id={inputId} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Like: I am sick" />}</Field>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            loading={pending === 'miss'}
+            leadingIcon={<PhoneOff aria-hidden />}
+            onClick={async () => {
+              if (await run('miss', () => reportMissedShiftAction({ shiftId: shift.id, note: note || null }), { success: 'Your supervisor was told', failure: 'Could not tell your supervisor' })) onClose();
+            }}
+            data-testid="miss-save"
+          >
+            Tell my supervisor
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function MeView({ work, calledOut = [] }: { readonly work: MyWorkDto; readonly calledOut?: readonly string[] }) {
   const { run, pending } = useRun();
   const [swapping, setSwapping] = useState<MyShiftDto | null>(null);
+  const [missing, setMissing] = useState<MyShiftDto | null>(null);
+  const told = new Set(calledOut);
   const closeSwap = useCallback(() => setSwapping(null), []);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -93,8 +126,15 @@ export function MeView({ work }: { readonly work: MyWorkDto }) {
           <ul className="divide-y divide-border-subtle">
             {work.shifts.map((shift) => (
               <ShiftLine key={shift.id} shift={shift}>
-                {shift.pending ? null : (
+                {told.has(shift.id) ? (
+                  <Badge tone="info" icon={<PhoneOff aria-hidden className="size-3" />}>
+                    You said you will miss it
+                  </Badge>
+                ) : shift.pending ? null : (
                   <>
+                    <Button size="sm" variant="ghost" leadingIcon={<PhoneOff aria-hidden />} onClick={() => setMissing(shift)} data-testid="miss-shift">
+                      I will miss it
+                    </Button>
                     <Button size="sm" variant="secondary" leadingIcon={<ArrowLeftRight aria-hidden />} onClick={() => setSwapping(shift)}>
                       Swap
                     </Button>
@@ -209,11 +249,11 @@ export function MeView({ work }: { readonly work: MyWorkDto }) {
 
       <Panel title="Coming to My work">
         <ul className="flex flex-col gap-1 text-sm text-fg-secondary">
-          <li>Time off, and telling your supervisor you will miss a shift. {arrivesIn(5)}.</li>
           <li>My certifications and when they end. {arrivesIn(6)}.</li>
         </ul>
       </Panel>
       {swapping ? <SwapDialog shift={swapping} onClose={closeSwap} /> : null}
+      {missing ? <MissDialog shift={missing} onClose={() => setMissing(null)} /> : null}
     </div>
   );
 }

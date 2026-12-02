@@ -9,3 +9,4 @@ export * from './people';
 export * from './control';
 export * from './schedule';
 export * from './clock';
+export * from './attendance';

@@ -16,6 +16,7 @@ import { currentRun, DOUBLE_TAP_SECONDS, isDoubleTap, OPEN_SHIFT_LIMIT_MINUTES, 
 import { wallClock, weekStartOf } from '@/lib/time/zone';
 import { publishedPersonShifts } from './schedule-core';
 import { rebuildTimeCards, type PunchRecord } from './time-cards';
+import { recomputePersonDays } from './attendance-engine';
 
 export { OPEN_SHIFT_LIMIT_MINUTES };
 
@@ -205,6 +206,8 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
     })
     .returning();
   await rebuildTimeCards(tx, orgId, input.personId, workDate);
+  // A punch on a day the rollover already worked changes that day's attendance at once (SPEC 4.7).
+  await recomputePersonDays(tx, orgId, input.personId, [workDate]);
   return { status: 'saved', punch: punch!, clock: await clockStatus(tx, orgId, input.personId, new Date(Math.max(Date.now(), input.at.getTime()))) };
 }
 

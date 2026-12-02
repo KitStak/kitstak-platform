@@ -7,6 +7,7 @@
     { "idx": 2, "version": "7", "when": 1796428800000, "tag": "0002_crew_schedule", "breakpoints": true },
     { "idx": 3, "version": "7", "when": 1796515200000, "tag": "0003_crew_published", "breakpoints": true },
     { "idx": 4, "version": "7", "when": 1796601600000, "tag": "0004_crew_clock", "breakpoints": true },
-    { "idx": 5, "version": "7", "when": 1796688000000, "tag": "0005_crew_approvals", "breakpoints": true }
+    { "idx": 5, "version": "7", "when": 1796688000000, "tag": "0005_crew_approvals", "breakpoints": true },
+    { "idx": 6, "version": "7", "when": 1796774400000, "tag": "0006_crew_attendance", "breakpoints": true }
   ]
 }
