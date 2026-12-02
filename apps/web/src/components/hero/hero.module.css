@@ -29,7 +29,7 @@
   height: 4px;
   margin: 0 auto 22px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #c8102e 0%, #c8102e 45%, #1f5fbf 55%, #1f5fbf 100%);
+  background: linear-gradient(90deg, #c8102e 0 50%, #1f5fbf 50% 100%);
 }
 .copy {
   max-width: 760px;

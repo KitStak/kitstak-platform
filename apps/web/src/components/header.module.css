@@ -4,16 +4,18 @@
   z-index: var(--z-header);
   background: #ffffff;
   color: var(--text-primary);
-  border-bottom: 1px solid #e5e5e0;
+  border-bottom: 0;
 }
-.header::before {
+.header::after {
   content: '';
   position: absolute;
-  top: 0;
   left: 0;
   right: 0;
-  height: 5px;
-  background: linear-gradient(90deg, #c8102e 0%, #c8102e 45%, #1f5fbf 55%, #1f5fbf 100%);
+  bottom: 0;
+  z-index: 1;
+  height: 4px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #c8102e 0 50%, #1f5fbf 50% 100%);
 }
 .header[data-tinted] {
   background: var(--surface-brand);
@@ -127,6 +129,7 @@
   position: absolute;
   top: calc(100% - 8px);
   left: 0;
+  z-index: 2;
   min-width: 180px;
   padding: 8px;
   background: #ffffff;
