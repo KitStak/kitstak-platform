@@ -11,6 +11,7 @@ import {
   payWith,
   runTestTool,
   setStepper,
+  skipToRenewal,
   sql,
   textOf,
   trialAccount,
@@ -98,7 +99,7 @@ test.describe('the amount shown is the amount charged', () => {
 
     // Renewal: the invoice total is the number billing home showed.
     await openBilling(page);
-    await runTestTool(page, 'shift-30');
+    await skipToRenewal(page, orgId);
     await runTestTool(page, 'run-due');
     const invoices = await invoicesOf(orgId);
     const renewal = invoices[invoices.length - 1];
