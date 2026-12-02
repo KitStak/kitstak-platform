@@ -12,7 +12,9 @@
  *      the same thing and QuickBooks answers with the first result, so it never makes two.
  *   4. A stale SyncToken refetches; it only becomes a conflict when the fields Ledger owns differ.
  *   5. Failures retry at 1, 5, 15 and 60 minutes, then every 6 hours; the 8th parks the row with its
- *      error in plain words. A refused sign in sets `needs_reconnect` and stops the run.
+ *      error in plain words. A setup record whose number or name QuickBooks already has is matched
+ *      when it is the same record, else the row parks at once with the fix. A refused sign in sets
+ *      `needs_reconnect` and stops the run.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -20,7 +22,7 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { buildSyncDoc, itemAccounts } from '@/server/sync/docs';
 import { isSyncError, SyncError } from '@/server/sync/errors';
-import { vendorDisplayName } from '@/server/sync/matching';
+import { accountClash, partyClash, vendorDisplayName } from '@/server/sync/matching';
 import { needsOf, type AccountingProvider, type DocNeeds, type RemoteIds } from '@/server/sync/provider';
 import { getProvider } from '@/server/sync/registry';
 import { afterFailure, hashOf, LEASE_MINUTES, requestIdFor } from '@/server/sync/rules';
@@ -151,7 +153,14 @@ class Session {
       email = found.rows[0].email;
       tracks1099 = found.rows[0].tracks === true;
     }
-    const remoteId = await this.call((conn) => this.provider.createParty(conn, kind, { displayName, email, tracks1099 }, this.rid(kind, id)));
+    const remoteId = await this.call((conn) => this.provider.createParty(conn, kind, { displayName, email, tracks1099 }, this.rid(kind, id))).catch(async (error: unknown) => {
+      if (!(isSyncError(error) && error.kind === 'duplicate')) throw error;
+      // The name is taken there: one of the same kind and name is the match SPEC 8.2 makes; else it parks.
+      const sameKind = await this.call((conn) => (kind === 'customer' ? this.provider.listCustomers(conn, displayName) : this.provider.listVendors(conn, displayName)));
+      const outcome = partyClash(kind, displayName, sameKind);
+      if (outcome.kind === 'park') throw new SyncError('duplicate', outcome.message, { remoteCode: error.remoteCode });
+      return outcome.remoteId;
+    });
     await saveObject(db, this.ctx, { localType: kind, localId: id, remoteType: kind === 'customer' ? 'Customer' : 'Vendor', remoteId, status: 'synced', label: displayName, pushed: true });
     await writeExternalRef(db, this.ctx, kind, id, remoteId);
     this.ids.set(`${kind}:${id}`, remoteId);
@@ -207,8 +216,13 @@ class Session {
     const known = await remoteIdsOf(db, this.ctx, ['clearing_account', 'clearing_item']);
     let account = known.get(`clearing_account:${anchor}`)?.remoteId;
     if (!account) {
-      const created = await this.call((conn) => this.provider.createAccount(conn, { name: 'Sales tax clearing', number: '', type: 'Income', subtype: 'ServiceFeeIncome' }, this.rid('clearing_account', anchor)));
-      account = created;
+      const spec = { name: 'Sales tax clearing', number: '', type: 'Income', subtype: 'ServiceFeeIncome' };
+      account = await this.call((conn) => this.provider.createAccount(conn, spec, this.rid('clearing_account', anchor))).catch(async (error: unknown) => {
+        if (!(isSyncError(error) && error.kind === 'duplicate')) throw error;
+        const outcome = accountClash(spec, await this.call((conn) => this.provider.listAccounts(conn)));
+        if (outcome.kind === 'park') throw new SyncError('duplicate', outcome.message, { remoteCode: error.remoteCode });
+        return outcome.remoteId;
+      });
       await saveObject(db, this.ctx, { localType: 'clearing_account', localId: anchor, remoteType: 'Account', remoteId: account, status: 'synced', label: 'Sales tax clearing', pushed: true });
     }
     let item = known.get(`clearing_item:${anchor}`)?.remoteId;
@@ -390,7 +404,8 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
   const message = isSyncError(error) ? error.message : 'Something went wrong on our side while sending. Ledger tries again on its own.';
   if (!isSyncError(error)) console.error('[ledger] sync push failed', error);
   const attempts = row.attempts + 1;
-  const step = afterFailure(attempts);
+  // A clash with a record already in QuickBooks needs a person, so waiting and trying again cannot help: it parks now.
+  const step = isSyncError(error) && error.kind === 'duplicate' ? ({ park: true } as const) : afterFailure(attempts);
   const doc = isDocType(row.local_type) ? await buildSyncDoc(db, ctx, row.local_type, row.local_id).catch(() => null) : null;
   await db.transaction(async (tx) => {
     if (step.park) {

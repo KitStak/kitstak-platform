@@ -11,3 +11,7 @@ Deposit update without DepositToAccountRef. `trial-balance-sections.json` is wri
 documented report shape with the variants a real company returns: nested Section rows with headers
 and summaries, ColKey metadata, a sub account, a comma in an amount, a row with both columns, and the
 grand total.
+
+`fault-duplicate-number.json` carries the Detail the second live run (2026-12-02) answered when it
+created an account whose number an earlier run's account held; the code and Message are Intuit's
+documented business validation fault.

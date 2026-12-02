@@ -6,6 +6,8 @@
  * data capture and the TrialBalance report. Like QuickBooks it:
  *   - answers a repeated `requestid` with the first result (so a retry never makes two);
  *   - refuses an update with a stale SyncToken (fault 5010);
+ *   - refuses a new account, item, customer or vendor whose name is taken (fault 6240), and a new
+ *     account whose AcctNum another account uses (business validation fault 6000);
  *   - refuses a full update without a field QuickBooks requires, and a Deposit update without
  *     DepositToAccountRef even when sparse (fault 2020, as a live sandbox answered);
  *   - works out its trial balance from the objects it holds, posting each as QuickBooks does, for the
@@ -245,6 +247,10 @@ export class QboSandbox {
       const taken = ['Customer', 'Vendor'].includes(entity) ? [...this.tables.get('Customer')!.values(), ...this.tables.get('Vendor')!.values()] : [...table.values()];
       if (taken.some((row) => String(row[nameKey]).toLowerCase() === String(body[nameKey]).toLowerCase())) return this.fault(400, '6240', 'Duplicate Name Exists Error', 'The name supplied already exists.');
     }
+    // An account number is unique across the chart, inactive accounts included (the live sandbox answered this way).
+    const acctNum = typeof body.AcctNum === 'string' ? body.AcctNum.trim() : '';
+    if (entity === 'Account' && acctNum !== '' && [...table.values()].some((row) => String(row.AcctNum ?? '').trim() === acctNum))
+      return this.fault(400, '6000', 'A business validation error has occurred while processing your request', 'Business Validation Error: Another account is already using this number. Please use a different number.');
     const id = this.id();
     const row = this.finish(entity, { ...body, Id: id, SyncToken: '0', MetaData: { CreateTime: now, LastUpdatedTime: now } });
     if (entity === 'Account') row.FullyQualifiedName = row.Name;

@@ -388,3 +388,40 @@ describe('rate limits (Intuit per company limits)', () => {
     for (const release of releases.slice(1)) release();
   });
 });
+
+describe('setup records QuickBooks already has the number or name of', () => {
+  it('reads a taken account number as a duplicate, in plain words', async () => {
+    const { provider } = replay([{ match: is('POST', '/account'), status: 400, file: 'fault-duplicate-number.json' }]);
+    await expect(provider.createAccount(conn, { name: 'Checking', number: '1000', type: 'Bank', subtype: 'Checking' }, 'r')).rejects.toMatchObject({
+      kind: 'duplicate',
+      remoteCode: '6000',
+      message: "QuickBooks already has an account with this number. Match Ledger's account to it in Settings, Accounting, or change the number in QuickBooks.",
+    });
+  });
+
+  it('the company in memory refuses a taken AcctNum and a taken name the way QuickBooks does', async () => {
+    const sandbox = new QboSandbox();
+    const live: Connection = { realmId: sandbox.realmId, tokens: { ...conn.tokens, accessToken: sandbox.accessToken } };
+    const provider = sandbox.provider();
+    sandbox.seedAccount('Checking 4d6e4a', 'Bank', 'Checking', '1000');
+    await expect(provider.createAccount(live, { name: 'Checking bf985d', number: '1000', type: 'Bank', subtype: 'Checking' }, 'a1')).rejects.toMatchObject({ kind: 'duplicate', remoteCode: '6000' });
+    await expect(provider.createAccount(live, { name: 'checking 4d6e4a', number: '1001', type: 'Bank', subtype: 'Checking' }, 'a2')).rejects.toMatchObject({ kind: 'duplicate', remoteCode: '6240' });
+    // No number at all never clashes on the number.
+    expect(await provider.createAccount(live, { name: 'Sales tax clearing', number: '', type: 'Income', subtype: 'ServiceFeeIncome' }, 'a3')).toBeTruthy();
+    expect(sandbox.rows('Account').filter((row) => row.AcctNum === '1000')).toHaveLength(1);
+  });
+
+  it('never reuses an item of the same name that points at another account', async () => {
+    const sandbox = new QboSandbox();
+    const live: Connection = { realmId: sandbox.realmId, tokens: { ...conn.tokens, accessToken: sandbox.accessToken } };
+    const provider = sandbox.provider();
+    const mine = sandbox.seedAccount('Bad debt', 'Expense', 'BadDebts', '6900');
+    const other = sandbox.seedAccount('Bad debt old', 'Expense', 'BadDebts', '6901');
+    const item = sandbox.makeInQuickBooks('Item', { Name: 'Bad debt 6900', Type: 'Service', IncomeAccountRef: { value: mine }, Active: true });
+    expect(await provider.ensureItem(live, { name: 'Bad debt 6900', accountId: mine }, 'i1')).toBe(item.Id);
+    await expect(provider.ensureItem(live, { name: 'Bad debt 6900', accountId: other }, 'i2')).rejects.toMatchObject({
+      kind: 'duplicate',
+      message: 'QuickBooks already has an item named Bad debt 6900 on another income account. Rename that item in QuickBooks, or point it at the account Ledger uses, then send it again.',
+    });
+  });
+});

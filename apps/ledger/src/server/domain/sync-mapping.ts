@@ -1,7 +1,9 @@
 /**
  * The mapping wizard (docs/ledger/SPEC.md 8.2): runs once and can be edited.
  *   1. Accounts: each Ledger account matched to a QuickBooks account by number, then name (or its
- *      role, like Accounts Receivable), or "Create it in QuickBooks" (made when saved).
+ *      role, like Accounts Receivable), or "Create it in QuickBooks" (made when saved). When QuickBooks
+ *      says the number or name is taken, the same account (number, name and type) is matched; anything
+ *      else stops the save with the fix in plain words, never a match to an account of another type.
  *   2. Terms: matched by name, or made on first send.
  *   3. Customers and vendors: matched by name, then email; unmatched ones are made on first send.
  *      A vendor named like a customer goes as "Name (vendor)".
@@ -17,7 +19,7 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid } from '@/server/errors';
 import { isSyncError, SyncError } from '@/server/sync/errors';
-import { remoteAccountKind, suggestAccount, suggestParty, vendorDisplayName, type AccountSuggestion, type LocalAccount, type PartySuggestion } from '@/server/sync/matching';
+import { accountClash, remoteAccountKind, suggestAccount, suggestParty, vendorDisplayName, type AccountSuggestion, type LocalAccount, type PartySuggestion } from '@/server/sync/matching';
 import type { AccountingProvider } from '@/server/sync/provider';
 import { getProvider } from '@/server/sync/registry';
 import { requestIdFor } from '@/server/sync/rules';
@@ -176,6 +178,7 @@ export const saveMapping = scoped(async function saveMapping(ctx: DomainContext,
   if (missingRoles.length > 0) throw invalid(`Match ${missingRoles.map((row) => `${row!.number} ${row!.name}`).join(', ')} to the QuickBooks account of the same kind. QuickBooks keeps those itself, so Ledger cannot create them.`, { accounts: 'Match these.' });
   let created = 0;
   const chosen: { id: string; remoteId: string; label: string }[] = [];
+  const clashes: string[] = [];
   for (const choice of input.accounts) {
     const account = byId.get(choice.id);
     if (!account || choice.choice === 'skip' || choice.choice === '') continue;
@@ -186,14 +189,19 @@ export const saveMapping = scoped(async function saveMapping(ctx: DomainContext,
         chosen.push({ id: account.id, remoteId, label: `${account.number} ${account.name}` });
         created += 1;
       } catch (error) {
-        if (isSyncError(error)) throw invalid(`QuickBooks did not create ${account.number} ${account.name}: ${error.message}`, { accounts: 'Pick an existing account for it.' });
-        throw error;
+        if (!isSyncError(error)) throw error;
+        if (error.kind !== 'duplicate') throw invalid(`QuickBooks did not create ${account.number} ${account.name}: ${error.message}`, { accounts: 'Pick an existing account for it.' });
+        // The number or name is taken there: the same account is matched, anything else waits for a person (SPEC 8.2).
+        const outcome = accountClash({ number: account.number, name: account.name, type: kind.type }, await provider.listAccounts(conn));
+        if (outcome.kind === 'match') chosen.push({ id: account.id, remoteId: outcome.remoteId, label: `${account.number} ${account.name}` });
+        else clashes.push(outcome.message);
       }
     } else {
       if (!remote.has(choice.choice)) throw invalid(`Pick a QuickBooks account for ${account.number} ${account.name}.`, { accounts: 'Pick one.' });
       chosen.push({ id: account.id, remoteId: choice.choice, label: `${account.number} ${account.name}` });
     }
   }
+  if (clashes.length > 0) throw invalid(clashes.join(' '), { accounts: 'Match these to the QuickBooks accounts, or change the numbers.' });
   await db.transaction(async (tx) => {
     for (const row of chosen) {
       await saveObject(tx, ctx, { localType: 'account', localId: row.id, remoteType: 'Account', remoteId: row.remoteId, status: 'synced', label: row.label, lastError: null });

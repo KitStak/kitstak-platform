@@ -958,6 +958,11 @@ interface AccountingProvider {
 - **Mapping wizard** (runs once, can be edited): accounts (each Ledger account matched to a QuickBooks account by number, then name; or "Create it in
   QuickBooks"); terms; tax approach (8.4); customers and vendors (matched by name, then email; unmatched ones are created on first push); start date (default
   the first open month; nothing dated before it is sent, because it is already in QuickBooks).
+- **Number or name already used there.** When QuickBooks refuses to make a setup record because its account number or name is taken, Ledger
+  matches only the same record (an account with the same number, name and type, active; a customer or vendor of the same kind and name) and
+  otherwise stops with the fix in plain words ("QuickBooks already has account 1000 named X. Map Ledger's Checking to it in Settings,
+  Accounting, or change the number in QuickBooks."): the wizard refuses the save, and the worker parks the record at once, since trying again
+  cannot help. It never matches an account of another type, and never reuses an item of the same name that points at another account.
 - QuickBooks needs a display name unique across customers, vendors and employees. When a vendor's name equals a customer's, the vendor is sent as "Name
   (vendor)" and the mapping screen says so.
 

@@ -26,9 +26,10 @@
  * sandbox company). LEDGER_INTEGRATION_KEY seals the tokens when set. Intuit rotates refresh tokens,
  * so take a fresh one from the playground before each run.
  *
- * Each run uses its own tag on account, customer and vendor names, and a random month between 2010
- * and 2019 (QBO_LIVE_MONTH overrides it), so the sandbox's sample data and earlier runs stay out of
- * the totals check.
+ * Each run uses its own tag on account, customer and vendor names, on account numbers (QuickBooks
+ * refuses a number another account holds, and earlier runs stay in the shared sandbox) and on document
+ * numbers, and a random month between 2010 and 2019 (QBO_LIVE_MONTH overrides it), so the sandbox's
+ * sample data and earlier runs neither clash nor enter the totals check. Nothing is deleted there.
  */
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -71,6 +72,12 @@ const secrets = Boolean(env.QBO_CLIENT_ID && env.QBO_CLIENT_SECRET && env.QBO_SA
 const live = secrets && (await databaseReady()) && (await dbGuardStatus()).ready;
 const B = (n: number) => BigInt(n);
 const TAG = randomBytes(3).toString('hex');
+/**
+ * Three digits from the tag, added to every account number Ledger creates there (1000 becomes 1000417).
+ * Seven characters in all, the shortest account number limit QuickBooks has; one earlier run in a
+ * thousand shares them, and then the save stops with the clash message instead of passing.
+ */
+const NUMBER_TAG = String(parseInt(TAG, 16) % 1000).padStart(3, '0');
 const pickMonth = (): string => {
   if (env.QBO_LIVE_MONTH && /^\d{4}-\d{2}$/.test(env.QBO_LIVE_MONTH)) return env.QBO_LIVE_MONTH;
   const year = 2010 + Math.floor(Math.random() * 10);
@@ -180,9 +187,15 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
     bk = roles.bookkeeper!;
     approver = roles.approver!;
     submitter = roles.submitter!;
-    // Names carry the run tag, so what Ledger creates there never matches the sample company or an earlier run.
-    await org.query(`update ledger.accounts set name = name || ' ' || $2 where org_id = $1 and system_key is distinct from 'ar' and system_key is distinct from 'ap' and system_key is distinct from 'undeposited'`, [org.orgId, TAG]);
-    for (const row of await org.query<{ id: string; number: string }>('select id, number from ledger.accounts where org_id = $1', [org.orgId])) account[row.number] = row.id;
+    // Names and numbers carry the run tag, so what Ledger creates there never matches the sample company or an earlier run:
+    // QuickBooks keeps an account number unique, so 1000 from an earlier run would refuse this run's 1000.
+    await org.query(
+      `update ledger.accounts set name = name || ' ' || $2, number = number || $3 where org_id = $1 and system_key is distinct from 'ar' and system_key is distinct from 'ap' and system_key is distinct from 'undeposited'`,
+      [org.orgId, TAG, NUMBER_TAG],
+    );
+    // Document numbers too, so the timeout test counts only this run's invoice by DocNumber.
+    await org.query(`update ledger.number_sequences set prefix = prefix || $2 || '-' where org_id = $1`, [org.orgId, TAG]);
+    for (const row of await org.query<{ id: string; number: string }>('select id, number from ledger.accounts where org_id = $1', [org.orgId])) account[row.number.endsWith(NUMBER_TAG) ? row.number.slice(0, -NUMBER_TAG.length) : row.number] = row.id;
     const profile = { phone: null, billingContactName: null, billingAddress: null, termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: true, notes: null };
     customer = await createCustomer(owner, { ...profile, code: `L${TAG}`.toUpperCase().slice(0, 8), name: `Ledger Live Customer ${TAG}`, billingEmails: [`ap-${TAG}@example.com`] });
     vendor = await createVendor(owner, { name: `Ledger Live Vendor ${TAG}`, kinds: ['supplier'], email: `ar-${TAG}@example.com`, phone: null, address: null, notes: null, termsId: null, defaultAccountId: account['5200']!, tracks1099: false, w9OnFile: false });

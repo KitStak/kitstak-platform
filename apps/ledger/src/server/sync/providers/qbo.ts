@@ -11,7 +11,7 @@
  * per company. This provider keeps a per company window under `MAX_PER_MINUTE` and `MAX_AT_ONCE`, and
  * a 429 answer becomes a `rate_limited` error carrying Retry-After, which the worker waits out.
  */
-import { SyncError, plainQboFault } from '../errors';
+import { duplicateFault, SyncError, plainQboFault } from '../errors';
 import type { AccountingProvider, PushRequest } from '../provider';
 import type { Connection, DocType, RemoteAccount, RemoteChange, RemoteParty, RemoteRef, RemoteTerm, RemoteTrialBalance, SyncDoc, Tokens } from '../types';
 import { missingForUpdate, ownedHash, qboWrites, remoteSummary, type QboBody, type QboEntity } from './qbo-map';
@@ -207,7 +207,9 @@ export class QboProvider implements AccountingProvider {
       if (code === '3200' || code === '3100' || fault?.type === 'AUTHENTICATION') throw new SyncError('auth', 'QuickBooks asked to sign in again.', { remoteCode: code });
       if (code === '610' && method === 'GET') throw new SyncError('not_found', 'That record is not in QuickBooks anymore.', { remoteCode: code });
       if (response.status >= 500) throw new SyncError('network', 'QuickBooks had a problem on its side. Ledger tries again on its own.', { remoteCode: code });
-      throw new SyncError(code === '610' ? 'not_found' : 'refused', plainQboFault(code, first.Message ?? '', first.Detail ?? '', options.docDate), { remoteCode: code });
+      const plain = plainQboFault(code, first.Message ?? '', first.Detail ?? '', options.docDate);
+      if (duplicateFault(code, first.Message ?? '', first.Detail ?? '')) throw new SyncError('duplicate', plain, { remoteCode: code });
+      throw new SyncError(code === '610' ? 'not_found' : 'refused', plain, { remoteCode: code });
     }
     return json;
   }
@@ -286,7 +288,13 @@ export class QboProvider implements AccountingProvider {
   async ensureItem(conn: Connection, spec: { name: string; accountId: string }, requestId: string): Promise<string> {
     const name = spec.name.replace(/:/g, ' ').slice(0, 100);
     const found = await this.query<Record<string, unknown>>(conn, 'Item', `Name = '${q(name)}'`);
-    if (found[0]) return String(found[0].Id);
+    if (found[0]) {
+      // An item of this name on another account would send the money to the wrong account: never reuse it.
+      const account = (found[0].IncomeAccountRef as { value?: unknown } | undefined)?.value;
+      if (account !== undefined && String(account) !== spec.accountId)
+        throw new SyncError('duplicate', `QuickBooks already has an item named ${name} on another income account. Rename that item in QuickBooks, or point it at the account Ledger uses, then send it again.`);
+      return String(found[0].Id);
+    }
     const made = await this.create(conn, 'item', 'Item', { Name: name, Type: 'Service', IncomeAccountRef: { value: spec.accountId } }, requestId);
     return String(made.Id);
   }

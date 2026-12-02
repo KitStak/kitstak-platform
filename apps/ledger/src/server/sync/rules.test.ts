@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { open, parseKey, seal, SealError } from './crypto';
-import { plainQboFault } from './errors';
-import { suggestAccount, suggestParty, vendorDisplayName, remoteAccountKind } from './matching';
+import { duplicateFault, plainQboFault } from './errors';
+import { accountClash, partyClash, suggestAccount, suggestParty, vendorDisplayName, remoteAccountKind } from './matching';
 import { afterFailure, compareParity, hashOf, PARK_AFTER_FAILURES, requestIdFor, stableJson, verifyWebhook, webhookSignature } from './rules';
 import type { RemoteAccount } from './types';
 
@@ -159,5 +159,65 @@ describe('QuickBooks faults in plain words', () => {
     expect(plainQboFault('6140', 'Duplicate Document Number Error', '', null)).toMatch(/already has a record with this number/);
     expect(plainQboFault('2500', 'Invalid Reference Id', 'Invalid Reference Id : Accounts element id 99 not found', null)).toMatch(/gone or inactive/);
     expect(plainQboFault('6000', 'A business validation error has occurred', 'Something new', null)).toBe('QuickBooks refused it: Something new');
+  });
+});
+
+describe('a setup record QuickBooks already has the number or name of', () => {
+  const NUMBER = 'Business Validation Error: Another account is already using this number. Please use a different number.';
+  it('tells a taken number and a taken name from other faults', () => {
+    expect(duplicateFault('6000', 'A business validation error has occurred while processing your request', NUMBER)).toBe('number');
+    expect(duplicateFault('6240', 'Duplicate Name Exists Error', 'The name supplied already exists.')).toBe('name');
+    expect(duplicateFault('6140', 'Duplicate Document Number Error', '')).toBeNull();
+    expect(duplicateFault('6000', 'A business validation error has occurred', 'Something new')).toBeNull();
+    expect(plainQboFault('6000', 'A business validation error has occurred while processing your request', NUMBER, null)).toBe(
+      "QuickBooks already has an account with this number. Match Ledger's account to it in Settings, Accounting, or change the number in QuickBooks.",
+    );
+    expect(plainQboFault('6240', 'Duplicate Name Exists Error', 'The name supplied already exists.', null)).toMatch(/^QuickBooks already has a customer, vendor, employee, account or item with this name\./);
+  });
+
+  const remote: RemoteAccount[] = [
+    { id: '81', name: 'Checking 4d6e4a', number: '1000', type: 'Bank', subtype: 'Checking', active: true },
+    { id: '82', name: 'Rent', number: '6000', type: 'Expense', subtype: null, active: true },
+    { id: '83', name: 'Storage', number: '4100', type: 'Expense', subtype: null, active: true },
+    { id: '84', name: 'Sales tax clearing', number: null, type: 'Income', subtype: 'ServiceFeeIncome', active: true },
+    { id: '85', name: 'Old fees', number: '6800', type: 'Expense', subtype: null, active: false },
+    { id: '86', name: 'Payroll to pay', number: '9999', type: 'Other Current Liability', subtype: null, active: true },
+  ];
+
+  it('matches only the same account: same number, name and type', () => {
+    expect(accountClash({ number: '6000', name: 'Rent', type: 'Expense' }, remote)).toEqual({ kind: 'match', remoteId: '82', by: 'number' });
+    expect(accountClash({ number: '', name: 'Sales tax clearing', type: 'Income' }, remote)).toEqual({ kind: 'match', remoteId: '84', by: 'name' });
+  });
+
+  it('parks a number another account holds, with the fix in plain words', () => {
+    expect(accountClash({ number: '1000', name: 'Checking bf985d', type: 'Bank' }, remote)).toEqual({
+      kind: 'park',
+      message: "QuickBooks already has account 1000 named Checking 4d6e4a. Map Ledger's Checking bf985d to it in Settings, Accounting, or change the number in QuickBooks.",
+    });
+  });
+
+  it('never matches an account of another type, and says which type it is', () => {
+    expect(accountClash({ number: '4100', name: 'Storage', type: 'Income' }, remote)).toEqual({
+      kind: 'park',
+      message: "QuickBooks already has account 4100 named Storage, and it is an Expense account, not an Income account. Change the number of one of them, in QuickBooks or in Ledger's chart of accounts, then save again.",
+    });
+  });
+
+  it('parks an inactive account, a name with another number, and a clash it cannot find', () => {
+    expect(accountClash({ number: '6800', name: 'Old fees', type: 'Expense' }, remote)).toMatchObject({ kind: 'park', message: expect.stringContaining('inactive there') });
+    expect(accountClash({ number: '2300', name: 'Payroll to pay', type: 'Other Current Liability' }, remote)).toEqual({
+      kind: 'park',
+      message: "QuickBooks already has an account named Payroll to pay. Map Ledger's Payroll to pay to it in Settings, Accounting, or change the name in QuickBooks.",
+    });
+    expect(accountClash({ number: '7000', name: 'Nowhere', type: 'Expense' }, remote)).toMatchObject({ kind: 'park', message: expect.stringContaining('could not find which account') });
+  });
+
+  it('matches a customer or vendor of the same kind by name; a name the other kind holds parks', () => {
+    const vendors = [{ id: '61', name: 'Ridgeway Packaging', email: null, active: true }];
+    expect(partyClash('vendor', 'ridgeway packaging', vendors)).toEqual({ kind: 'match', remoteId: '61', by: 'name' });
+    expect(partyClash('customer', 'Clash Roasters', [])).toEqual({
+      kind: 'park',
+      message: 'QuickBooks already uses the name Clash Roasters for another customer, vendor or employee, so it cannot add this customer. Match Clash Roasters in Settings, Accounting, or rename one of them in QuickBooks, then send it again.',
+    });
   });
 });
