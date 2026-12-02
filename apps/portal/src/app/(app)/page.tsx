@@ -21,6 +21,8 @@ import { getProjectsCardCounts } from '@/server/onboarding';
 import { CreateOrgForm } from '@/features/launcher/create-org-form';
 import { LogoMark } from '@/features/shell/logo';
 import { firstNameOf, pickGreeting } from '@/lib/greetings';
+import { buildSearchHints } from '@/lib/search-hints';
+import { getSearchHintNames } from '@/server/search-hints';
 
 export const metadata: Metadata = { title: 'Apps' };
 
@@ -173,9 +175,10 @@ export default async function LauncherPage() {
   };
 
   // The Projects card says what is in it ("9 projects · 4 programs") once anything is.
-  const projectsCounts = modules.some((state) => state.module === 'projects' && state.entitled)
-    ? await getProjectsCardCounts(activeOrg.id)
-    : null;
+  const [projectsCounts, hintNames] = await Promise.all([
+    modules.some((state) => state.module === 'projects' && state.entitled) ? getProjectsCardCounts(activeOrg.id) : null,
+    getSearchHintNames(activeOrg.id),
+  ]);
 
   // Apps that are not on the plan are left out; Billing lists them. A view only app still opens.
   const apps: readonly LauncherApp[] = modules
@@ -215,5 +218,17 @@ export default async function LauncherPage() {
   // A new greeting each visit, in the organization's time zone ("Good morning" only in the morning).
   const greeting = pickGreeting(new Date(), timeZone);
 
-  return <AppLauncher greeting={greeting} firstName={firstNameOf(session.user.name)} apps={apps} actions={actions} shortcut={shortcut} />;
+  // Questions about the team's own customers and job types, picked on the server like the greeting.
+  const searchHints = buildSearchHints(hintNames);
+
+  return (
+    <AppLauncher
+      greeting={greeting}
+      firstName={firstNameOf(session.user.name)}
+      searchHints={searchHints}
+      apps={apps}
+      actions={actions}
+      shortcut={shortcut}
+    />
+  );
 }
