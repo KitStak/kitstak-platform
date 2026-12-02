@@ -24,6 +24,7 @@ import { siteInScope } from './people';
 import { loadSite, requireSiteScope } from './schedule-core';
 import { createShift, scheduleSites, updateShift } from './schedule';
 import { loadPaces, planDays, tempRate, type PlanDayDto, type PlanSite, type ShiftBasis, type TempRate } from './plan-core';
+import { isAppConnected, readIndirectShare } from '@/server/integrations/readers';
 
 /** How far ahead the plan looks (SPEC 6.1: next 14 days). */
 export const PLAN_DAYS_AHEAD = 14;
@@ -31,6 +32,8 @@ export const PLAN_DAYS_AHEAD = 14;
 export const PLAN_DAYS_BACK = 7;
 /** How far ahead new work coming is read (SPEC 8.5: 120 days). */
 export const SIGNAL_DAYS_AHEAD = 120;
+/** "Use my last 90 days" reads Pulse over the 90 days before today (SPEC 8.2). */
+export const INDIRECT_LOOKBACK_DAYS = 90;
 
 const toPlanSite = (site: typeof sites.$inferSelect): PlanSite => ({ id: site.id, code: site.code, name: site.name, timezone: site.timezone, weekStart: site.weekStart, defaultTemplateId: site.defaultTemplateId });
 
@@ -82,6 +85,8 @@ export interface PlanPageDto {
   /** Paces in force for this site (its own and all sites), for the add work preview. */
   readonly paces: readonly PaceRow[];
   readonly can: { readonly manage: boolean; readonly fill: boolean; readonly pay: boolean; readonly payManage: boolean; readonly settings: boolean };
+  /** Pulse is connected, so "Use my last 90 days" can read the share of paid time not on a job. */
+  readonly pulseConnected: boolean;
 }
 
 async function readableSite(ctx: DomainContext, access: CrewAccess, siteId: string | null | undefined): Promise<{ site: typeof sites.$inferSelect; visible: (typeof sites.$inferSelect)[] }> {
@@ -111,6 +116,7 @@ export const readPlanPage = scoped(async function readPlanPage(ctx: DomainContex
     .map(({ signal, siteName }) => ({ id: signal.id, title: signal.title, startDate: signal.startDate, peoplePerDay: signal.peoplePerDay, siteId: signal.siteId, siteName, note: signal.note, fromCrm: signal.crmDealItemId !== null, version: signal.version }));
   const paceRows = await loadPaces(db, ctx.orgId);
   const manage = canCrew(access.role, 'plan:manage') && siteInScope(access, site.id);
+  const pulseConnected = canCrew(access.role, 'settings:manage') ? await isAppConnected(ctx.orgId, 'pulse') : false;
   return {
     sites: visible.map((entry) => ({ id: entry.id, code: entry.code, name: entry.name })),
     site: { id: site.id, code: site.code, name: site.name, timezone: site.timezone },
@@ -134,6 +140,7 @@ export const readPlanPage = scoped(async function readPlanPage(ctx: DomainContex
     pacesCount: paceRows.length,
     paces: paceRows.filter((row) => row.siteId === null || row.siteId === site.id).map(({ id, siteId, activity, unitLabel, unitsPerLaborHour, effectiveFrom }) => ({ id, siteId, activity, unitLabel, unitsPerLaborHour, effectiveFrom })),
     can: { manage, fill: canCrew(access.role, 'schedule:draft') && siteInScope(access, site.id), pay, payManage: canCrew(access.role, 'pay:manage'), settings: canCrew(access.role, 'settings:manage') },
+    pulseConnected,
   };
 });
 
@@ -477,6 +484,32 @@ export const setIndirectPercent = scoped(async function setIndirectPercent(ctx: 
     await logActivity(tx, ctx, { verb: 'plan.indirect_set', entityType: 'settings', entityId: null, before: { indirectBp: before?.bp ?? 0 }, after: { indirectBp: bp } });
   });
   return { indirectBp: bp };
+});
+
+export type IndirectFromPulse =
+  | { readonly available: true; readonly percent: string | null; readonly paidHours: string; readonly notOnJobHours: string; readonly from: string; readonly to: string }
+  | { readonly available: false };
+
+/** Basis points as the percent a person types: 1250 is "12.5", 800 is "8". */
+export function bpToPercentText(bp: number): string {
+  return String(Math.round(bp) / 100);
+}
+
+/**
+ * "Use my last 90 days" (SPEC 8.2): the share of Pulse paid time that was not on a job over the 90
+ * days before today, for the whole workspace (the percent is one setting for every site). Reads only,
+ * so it changes nothing until the person saves. `available: false` when Pulse is not connected or the
+ * read fails; `percent: null` when Pulse has no paid hours in the window.
+ */
+export const readIndirectFromPulse = scoped(async function readIndirectFromPulse(ctx: DomainContext): Promise<IndirectFromPulse> {
+  const access = await requireCrew(ctx, 'settings:manage');
+  const { site } = await readableSite(ctx, access, null);
+  const today = todayInZone(site.timezone);
+  const from = addDays(today, -INDIRECT_LOOKBACK_DAYS);
+  const to = addDays(today, -1);
+  const share = await readIndirectShare(ctx.orgId, { from, to, pulseSiteId: null });
+  if (!share.available) return { available: false };
+  return { available: true, percent: share.shareBp === null ? null : bpToPercentText(share.shareBp), paidHours: share.paidHours, notOnJobHours: share.notOnJobHours, from, to };
 });
 
 /** The labor class temps are priced at and its typed hourly wage, for the temp cost (`pay:manage`). */

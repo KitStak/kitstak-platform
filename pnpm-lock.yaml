@@ -444,6 +444,9 @@ importers:
       '@kitstak/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@kitstak/crew-bridge':
+        specifier: workspace:*
+        version: link:../../packages/crew-bridge
       '@kitstak/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -622,6 +625,9 @@ importers:
       '@kitstak/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@kitstak/crew-bridge':
+        specifier: workspace:*
+        version: link:../../packages/crew-bridge
       '@kitstak/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -740,6 +746,9 @@ importers:
       '@kitstak/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@kitstak/crew-bridge':
+        specifier: workspace:*
+        version: link:../../packages/crew-bridge
       '@kitstak/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -1187,6 +1196,9 @@ importers:
       '@kitstak/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@kitstak/crew-bridge':
+        specifier: workspace:*
+        version: link:../../packages/crew-bridge
       '@kitstak/db':
         specifier: workspace:*
         version: link:../../packages/db

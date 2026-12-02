@@ -9,10 +9,11 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { invitation, member, onboardingProgress } from '@kitstak/db/schema';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import { getSetupSignals as getPulseSetupSignals, type BridgeExecutor } from '@kitstak/pulse-bridge';
+import { getSetupSignals as getCrewSetupSignals, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
 import { formatDayShort } from '@kitstak/billing/catalog';
 import type { PlanState } from '@kitstak/billing/plan-state';
 import { getPlanState } from '@kitstak/billing/server';
-import { isDevAllowAll } from '@kitstak/entitlements';
+import { isDevAllowAll, previewAccess } from '@kitstak/entitlements';
 import { billingRuntime } from '@/server/billing/runtime';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
@@ -119,7 +120,9 @@ async function getSetupSignals(
     wmsSchema
       ? countOrNull(sql`select count(*) as n from ${wmsTable(wmsSchema, table)}`, label)
       : Promise.resolve(0);
-  const [team, plan, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse] =
+  // Crew is a preview app (docs/crew/SPEC.md 3.4): its steps show only for an org the preview gate lets in.
+  const crewOpen = previewAccess('crew', orgId) === 'full';
+  const [team, plan, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse, crew] =
     await Promise.all([
       teamSignals(orgId),
       planStateOrNull(orgId),
@@ -142,6 +145,8 @@ async function getSetupSignals(
       projectsSignals(orgId),
       // to_regclass guarded inside the bridge: null when Pulse is not installed here.
       getPulseSetupSignals(db as unknown as BridgeExecutor, orgId),
+      // to_regclass guarded inside the bridge: null when Crew is not installed here.
+      crewOpen ? getCrewSetupSignals(db as unknown as CrewBridgeExecutor, { orgId }) : Promise.resolve(null),
     ]);
   const products = chosenProducts(plan, orgSlug, isDevAllowAll());
   const has = (product: SetupProduct): boolean => products.includes(product);
@@ -164,6 +169,8 @@ async function getSetupSignals(
     pulseJobs: pulse?.jobs ?? null,
     pulseEntries: pulse?.entries ?? null,
     pulseLinks: pulse?.links ?? null,
+    crewEntitled: crewOpen && crew !== null,
+    crew,
     billing: billingSignal(plan, timeZone),
   };
   return { signals, products, plan };
@@ -279,6 +286,7 @@ function stepHref(key: SetupStepKey, orgSlug: string, profile: SetupProfile | nu
   const wms = (path: string): string => `${env.NEXT_PUBLIC_WMS_URL}${path}`;
   const projects = (path: string): string => `${env.NEXT_PUBLIC_PROJECTS_URL}${path}`;
   const pulse = (path: string): string => `${env.NEXT_PUBLIC_PULSE_URL}${path}`;
+  const crew = (path: string): string => `${env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '')}${path}`;
   switch (key) {
     case 'profile':
       return { href: '/welcome', external: false };
@@ -312,6 +320,16 @@ function stepHref(key: SetupStepKey, orgSlug: string, profile: SetupProfile | nu
       return { href: pulse('/log?setup=pulse_first_entry'), external: true };
     case 'pulse_connect':
       return { href: pulse('/jobs?setup=pulse_connect'), external: true };
+    case 'crew_people':
+      return { href: crew('/people/new?setup=crew_people'), external: true };
+    case 'crew_schedule':
+      return { href: crew('/schedule?setup=crew_schedule'), external: true };
+    case 'crew_kiosk':
+      return { href: crew('/settings/kiosks?setup=crew_kiosk'), external: true };
+    case 'crew_approve':
+      return { href: crew('/time?setup=crew_approve'), external: true };
+    case 'crew_connect':
+      return { href: pulse('/settings/apps?setup=crew_connect'), external: true };
     case 'billing_plan':
       return { href: '/billing/plan', external: false };
   }

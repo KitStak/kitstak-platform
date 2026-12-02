@@ -1,7 +1,10 @@
 import type { Module } from '@kitstak/entitlements';
 
+/** The billed apps, plus KitStak Crew while it is a preview app (docs/crew/SPEC.md 8.7). */
+export type LauncherModule = Module | 'crew';
+
 export interface SearchableApp {
-  readonly module: Module;
+  readonly module: LauncherModule;
   readonly name: string;
   readonly tagline: string;
 }

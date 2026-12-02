@@ -12,12 +12,13 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { forbidden } from '@/server/errors';
 import { approvalRuleWords, approveRefusal, payRefusal, refusalWords, type BillKind } from '@/lib/calc/bills';
-import { receiptLineWords, type ReceiptCheck, type ReceiptLineCheck } from '@/lib/calc/bill-checks';
+import { agencyCheck, agencyCheckWords, receiptLineWords, type ReceiptCheck, type ReceiptLineCheck } from '@/lib/calc/bill-checks';
 import { daysBetween } from '@/lib/dates';
 import type { BillStatus, TermsKind } from '@/lib/ledger-enums';
 import { ledgerAccessFor } from './access';
 import { listBillFiles, type AttachmentRow } from './attachments';
 import { approverCount, approverOptions, billSettings } from './bill-core';
+import { crewAvailability, readAgencyHours } from './crew-hours';
 import { orgToday } from './invoices';
 import { findRecord } from './records';
 import { wmsPurchaseSchema } from './wms-purchase-orders';
@@ -176,6 +177,31 @@ export interface BillLineView {
   readonly receipt: { readonly words: string; readonly flagged: boolean } | null;
 }
 
+/**
+ * The agency hours row. Without Crew there is no comparison (`crewConnected: false`); with Crew the
+ * billed hours are set against the hours Crew approved for that agency and week.
+ */
+export type BillAgencyRow =
+  | { readonly crewConnected: false }
+  | { readonly crewConnected: true; readonly headline: string | null; readonly detail: string; readonly flagged: boolean };
+
+/** The agency row of one bill: reads Crew only for a temp agency bill. Never throws. */
+export const agencyRowFor = scoped(async function agencyRowFor(
+  ctx: DomainContext,
+  bill: { readonly isAgency: boolean; readonly kind: BillKind; readonly vendorId: string; readonly billedHours: string | null; readonly weekStart: string | null },
+  toleranceHours: string,
+): Promise<BillAgencyRow | null> {
+  if (!bill.isAgency || bill.kind !== 'bill') return null;
+  if (!(await crewAvailability(ctx)).available) return { crewConnected: false };
+  if (!bill.billedHours || !bill.weekStart) {
+    return { crewConnected: true, headline: null, detail: 'Add the billed hours and the week to this bill, and Ledger checks them against Crew.', flagged: false };
+  }
+  const crew = await readAgencyHours(ctx, { vendorId: bill.vendorId, weekStart: bill.weekStart });
+  if (!crew.available) return { crewConnected: false };
+  const words = agencyCheckWords(agencyCheck({ billedHours: bill.billedHours, crewHours: crew.hours, rateCents: null, toleranceHours }), toleranceHours, crew.weeksWaiting);
+  return { crewConnected: true, ...words };
+});
+
 export interface BillDetail {
   readonly id: string;
   readonly kind: BillKind;
@@ -201,6 +227,8 @@ export interface BillDetail {
   readonly files: readonly AttachmentRow[];
   readonly receipt: { readonly flagged: boolean; readonly checkedAt: string | null; readonly toleranceBp: number } | null;
   readonly wmsConnected: boolean;
+  /** The temp agency hours row (4.7.3). Null when the bill is not a temp agency bill. */
+  readonly agency: BillAgencyRow | null;
   readonly approval: {
     readonly approverId: string | null;
     readonly approverName: string | null;
@@ -318,6 +346,11 @@ export const getBillDetail = scoped(async function getBillDetail(ctx: DomainCont
     ledgerAccessFor(ctx),
   ]);
   const receiptLines = new Map<string, ReceiptLineCheck>((row.checks?.receipt?.lines ?? []).map((line) => [line.lineId, line]));
+  const agency = await agencyRowFor(
+    ctx,
+    { isAgency: (row.vendor_kinds ?? []).includes('temp_agency'), kind: row.kind, vendorId: row.vendor_id, billedHours: row.billed_hours, weekStart: row.agency_week_start },
+    settings.agencyHoursTolerance,
+  );
   const facts = { separateApproval: settings.separateApproval, approverCount: approvers, enteredBy: row.created_by, approvedBy: row.approved_by };
   const me = actorUserId(ctx) ?? '';
   const approveBlock = !access.rights.includes('bill:approve')
@@ -401,6 +434,7 @@ export const getBillDetail = scoped(async function getBillDetail(ctx: DomainCont
     files,
     receipt: receipt ? { flagged: receipt.flagged, checkedAt: receipt.checkedAt ?? null, toleranceBp: receipt.toleranceBp ?? settings.priceToleranceBp } : null,
     wmsConnected: wms !== null,
+    agency,
     approval: {
       approverId: row.approver_id,
       approverName: row.approver_name,

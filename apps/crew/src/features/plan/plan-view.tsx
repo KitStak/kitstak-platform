@@ -462,7 +462,7 @@ function CountsPanel({ data }: { readonly data: PlanPageDto }) {
           </div>
         ) : null}
       </dl>
-      {indirect ? <IndirectDialog open onOpenChange={setIndirect} bp={data.indirectBp} /> : null}
+      {indirect ? <IndirectDialog open onOpenChange={setIndirect} bp={data.indirectBp} pulseConnected={data.pulseConnected} /> : null}
       {rate ? <TempRateDialog open onOpenChange={setRate} classes={data.tempClasses} current={data.tempRate ? { classId: data.tempRate.classId, cents: data.tempRate.cents } : null} /> : null}
     </Panel>
   );

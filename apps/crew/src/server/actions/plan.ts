@@ -1,6 +1,7 @@
 'use server';
 /** The labor plan (docs/crew/SPEC.md 6.1 `/plan`, `/plan/paces`, and Fill the gap on `/schedule`). */
-import type { z } from 'zod';
+import { z } from 'zod';
+import { readIndirectFromPulse } from '@/server/domain/plan';
 import {
   fillGapOperation,
   removePaceOperation,
@@ -44,4 +45,9 @@ export async function removeSignalAction(input: z.input<typeof removeSignalOpera
 }
 export async function fillGapAction(input: z.input<typeof fillGapOperation.schema>) {
   return runAction(fillGapOperation.schema, input, fillGapOperation.run);
+}
+
+/** "Use my last 90 days": reads Pulse and changes nothing, so it also works while the plan is view only. */
+export async function indirectFromPulseAction() {
+  return runAction(z.object({}), {}, (_data, ctx) => readIndirectFromPulse(ctx), { read: true, revalidate: false });
 }

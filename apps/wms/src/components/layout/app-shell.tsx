@@ -83,6 +83,9 @@ const APP_URLS = {
   pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
 } as const;
 
+/** KitStak Crew origin: passed to the switcher only when the shell says the preview gate lets this org in. */
+const CREW_URL = process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800';
+
 type ProductId = 'crm' | 'wms' | 'projects' | 'pulse';
 
 /** The organization's plan as the shell needs it (docs/billing/CONTRACTS.md section 18). */
@@ -197,7 +200,7 @@ function TopBar({
           </div>
           <AppSwitcher
             current="wms"
-            urls={APP_URLS}
+            urls={entitledApps?.crew ? { ...APP_URLS, crew: CREW_URL } : APP_URLS}
             entitled={entitledApps}
             planBadges={plan?.badges}
             addHref={plan ? (app) => (app === 'portal' ? `${APP_URLS.portal}/billing/plan` : plan.addHrefs[app]) : undefined}
@@ -242,7 +245,7 @@ export function AppShell({
   readonly permissions: readonly string[];
   readonly initialContext?: InitialShellContext | null;
   readonly activeApps?: readonly string[] | null;
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean };
+  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean };
   readonly passwordChange?: 'reset' | 'expired' | null;
   readonly idleMinutes?: number | null;
   /** The organization whose warehouse is open, and the others the user can switch to. */

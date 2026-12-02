@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, IsoDatePicker, Select, Textarea } from '@/components/ui';
-import { savePaceAction, savePlanInputAction, saveSignalAction, setIndirectPercentAction, setTempRateAction } from '@/server/actions/plan';
+import { indirectFromPulseAction, savePaceAction, savePlanInputAction, saveSignalAction, setIndirectPercentAction, setTempRateAction } from '@/server/actions/plan';
 import { ACTIVITY_LABELS, ACTIVITY_UNITS, calcPlanDay, hours100Text, PLAN_ACTIVITIES, readDecimal, type PlanActivity } from '@/lib/plan';
 import { formatDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
@@ -290,12 +290,27 @@ export function SignalDialog({ open, onOpenChange, sites, today, editing }: { re
 
 /* How the plan counts: percent of time not on a job, and the temp rate ---------------------------- */
 
-export function IndirectDialog({ open, onOpenChange, bp }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly bp: number }) {
+export function IndirectDialog({ open, onOpenChange, bp, pulseConnected = false }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly bp: number; readonly pulseConnected?: boolean }) {
   const { run, pending, fields } = useRun();
   const [percent, setPercent] = useState(String(bp / 100));
+  const [fromPulse, setFromPulse] = useState<string | null>(null);
   const save = async () => {
     const done = await run('save', () => setIndirectPercentAction({ percent }), { success: 'Time not on a job saved' });
     if (done) onOpenChange(false);
+  };
+  const fillFromPulse = async () => {
+    const answer = await run('pulse', () => indirectFromPulseAction(), { failure: 'Could not read Pulse', refresh: false });
+    if (!answer) return;
+    if (!answer.available) {
+      setFromPulse('Pulse did not answer just now. Type the percent, or try again in a minute.');
+      return;
+    }
+    if (answer.percent === null) {
+      setFromPulse(`Pulse has no paid hours from ${formatDate(answer.from)} to ${formatDate(answer.to)}, so there is nothing to work from yet.`);
+      return;
+    }
+    setPercent(answer.percent);
+    setFromPulse(`From Pulse, ${formatDate(answer.from)} to ${formatDate(answer.to)}: ${Number(answer.notOnJobHours).toFixed(2)} of ${Number(answer.paidHours).toFixed(2)} paid hours were not on a job. Save to use it.`);
   };
   const shown = Number(percent);
   return (
@@ -306,6 +321,16 @@ export function IndirectDialog({ open, onOpenChange, bp }: { readonly open: bool
           <Field label="Percent of work hours" error={fields.percent ?? null}>
             {({ inputId }) => <Input id={inputId} inputMode="decimal" value={percent} onChange={(event) => setPercent(event.target.value)} data-testid="indirect-percent" />}
           </Field>
+          {pulseConnected ? (
+            <div className="flex flex-col items-start gap-1">
+              <Button variant="secondary" size="sm" loading={pending === 'pulse'} onClick={() => void fillFromPulse()} data-testid="indirect-last-90">
+                Use my last 90 days
+              </Button>
+              <p className="text-xs text-fg-muted" data-testid="indirect-last-90-note">
+                {fromPulse ?? 'Fills the percent from what Pulse logged over the last 90 days. Nothing changes until you save.'}
+              </p>
+            </div>
+          ) : null}
           {Number.isFinite(shown) && shown >= 0 ? <p className="rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary">A day with 100 hours of work gets {shown.toFixed(2)} more hours.</p> : null}
         </DialogBody>
         <DialogFooter>

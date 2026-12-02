@@ -301,6 +301,38 @@ function ApprovalCallout({ detail, canEnter }: { readonly detail: BillDetail; re
   );
 }
 
+/** The temp agency hours row: billed hours against Crew's approved hours, shown only when Crew is there. */
+function AgencyCheckRow({ detail }: { readonly detail: BillDetail }) {
+  const agency = detail.agency;
+  if (!agency || !agency.crewConnected) {
+    return (
+      <p className="text-fg-secondary" data-testid="agency-check">
+        {detail.billedHours ? `Billed ${detail.billedHours} hours${detail.agencyWeekStart ? ` for the week of ${formatIsoDate(detail.agencyWeekStart)}` : ''}. ` : ''}
+        Connect Crew to check agency hours: Ledger compares the billed hours with the hours Crew approved for this agency and week.
+      </p>
+    );
+  }
+  if (!agency.headline) {
+    return (
+      <p className="text-fg-secondary" data-testid="agency-check">
+        {agency.detail}
+      </p>
+    );
+  }
+  return (
+    <p className={`flex items-start gap-2 ${agency.flagged ? 'text-warning-text' : 'text-success-text'}`} data-testid="agency-check">
+      {agency.flagged ? <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" /> : <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />}
+      <span>
+        <span className="font-medium" data-testid="agency-check-hours">
+          {agency.headline}
+        </span>{' '}
+        {agency.detail}
+        {detail.agencyWeekStart ? ` Week of ${formatIsoDate(detail.agencyWeekStart)}.` : ''}
+      </span>
+    </p>
+  );
+}
+
 function ChecksPanel({ detail, canRecheck }: { readonly detail: BillDetail; readonly canRecheck: boolean }) {
   const hasPo = detail.lines.some((line) => line.wmsPoLineId);
   const showAgency = detail.vendor.isAgency && detail.kind === 'bill';
@@ -324,12 +356,7 @@ function ChecksPanel({ detail, canRecheck }: { readonly detail: BillDetail; read
             <p className="text-fg-secondary">This bill points at warehouse purchase orders, but the warehouse is not connected now, so it was not checked.</p>
           )
         ) : null}
-        {showAgency ? (
-          <p className="text-fg-secondary" data-testid="agency-check">
-            {detail.billedHours ? `Billed ${detail.billedHours} hours${detail.agencyWeekStart ? ` for the week of ${formatIsoDate(detail.agencyWeekStart)}` : ''}. ` : ''}
-            Connect Crew to check agency hours: Ledger compares the billed hours with the hours Crew approved for this agency and week.
-          </p>
-        ) : null}
+        {showAgency ? <AgencyCheckRow detail={detail} /> : null}
       </div>
     </Panel>
   );

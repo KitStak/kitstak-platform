@@ -25,6 +25,7 @@ export { getSetupSignals } from './signals';
 export { countBillablePeople, getPeopleForWmsUsers } from './people';
 export { getAgencyHours, getSuggestedJobHours, listApprovedHours, MAX_HOURS_RANGE_DAYS } from './hours';
 export { certStatusOn, getClearances, getTimeOff, getWhoIsOnSite } from './floor';
+export { getPortalSummary, WAITING_WEEKS_BACK } from './portal';
 export { getClassWages, markWagesSentToPulse, type CrewClassWage, type CrewClassWages } from './wages';
 export { divRoundInt, hours100Text, minutesToHours100 } from './shared';
 export { crewUrls, type CrewUrls } from './urls';

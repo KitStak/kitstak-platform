@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Settings } from 'lucide-react';
 import { Logo } from '@kitstak/ui/logo';
+import { previewAccess } from '@kitstak/entitlements';
 import { env } from '@/server/env';
 import { requirePageSession } from '@/server/session';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -66,6 +67,7 @@ export default async function AppLayout({ children }: { readonly children: React
             wmsUrl={env.NEXT_PUBLIC_WMS_URL}
             projectsUrl={env.NEXT_PUBLIC_PROJECTS_URL}
             pulseUrl={env.NEXT_PUBLIC_PULSE_URL}
+            crewUrl={activeOrg && !billingOnly && previewAccess('crew', activeOrg.id) === 'full' ? env.NEXT_PUBLIC_CREW_URL : undefined}
             entitled={entitled}
             showTrigger={false}
           />

@@ -181,3 +181,11 @@ export interface CrewTimeOffDay {
   /** False for part of a day. */
   readonly fullDay: boolean;
 }
+
+/** The Crew tile on the Portal launcher (SPEC 8.7): counts only. */
+export interface CrewPortalSummary {
+  /** People clocked in right now, at every site. */
+  readonly onSiteNow: number;
+  /** Site weeks that have ended and are not approved yet (last 8 weeks). */
+  readonly weeksToApprove: number;
+}

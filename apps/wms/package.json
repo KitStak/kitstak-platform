@@ -30,6 +30,7 @@
     "@hookform/resolvers": "7.0.3",
     "@kitstak/auth": "workspace:*",
     "@kitstak/billing": "workspace:*",
+    "@kitstak/crew-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/mail": "workspace:*",

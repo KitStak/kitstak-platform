@@ -121,13 +121,26 @@ export interface SetupSignals {
   /** Jobs linked to a CRM deal, a WMS work order or a project. */
   readonly pulseLinks?: number | null;
   /**
+   * KitStak Crew (docs/crew/SPEC.md 9): set only when the org has Crew access (the preview gate) and
+   * Crew is installed. Omitted = no Crew steps.
+   */
+  readonly crewEntitled?: boolean;
+  /** The five Crew signals from `getSetupSignals` in `@kitstak/crew-bridge`; `crew_connect` is null without Pulse. */
+  readonly crew?: {
+    readonly crew_people: boolean;
+    readonly crew_schedule: boolean;
+    readonly crew_kiosk: boolean;
+    readonly crew_approve: boolean;
+    readonly crew_connect: boolean | null;
+  } | null;
+  /**
    * Set only for a team that started a free trial or has a plan. Left out (or null) for teams on
    * a manual grant and teams with no trial: they never see the "Pick your plan" step.
    */
   readonly billing?: SetupBillingSignal | null;
 }
 
-export type SetupScope = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse';
+export type SetupScope = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse' | 'crew';
 export type SetupStepStatus = 'todo' | 'done' | 'skipped';
 
 export type SetupStepKey =
@@ -145,6 +158,11 @@ export type SetupStepKey =
   | 'pulse_first_job'
   | 'pulse_first_entry'
   | 'pulse_connect'
+  | 'crew_people'
+  | 'crew_schedule'
+  | 'crew_kiosk'
+  | 'crew_approve'
+  | 'crew_connect'
   | 'billing_plan';
 
 export const SETUP_STEP_KEYS: readonly SetupStepKey[] = [
@@ -162,6 +180,11 @@ export const SETUP_STEP_KEYS: readonly SetupStepKey[] = [
   'pulse_first_job',
   'pulse_first_entry',
   'pulse_connect',
+  'crew_people',
+  'crew_schedule',
+  'crew_kiosk',
+  'crew_approve',
+  'crew_connect',
   'billing_plan',
 ];
 
@@ -213,6 +236,9 @@ const wantsPulse = (signals: SetupSignals): boolean => signals.pulseEntitled ===
 /** Linking a job only makes sense when there is a CRM or WMS record to link it to. */
 const wantsPulseConnect = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
   wantsPulse(signals) && (wantsCrm(signals, profile) || wantsWms(signals, profile));
+const wantsCrew = (signals: SetupSignals): boolean => signals.crewEntitled === true && signals.crew !== undefined && signals.crew !== null;
+/** Sending hours to Pulse is offered only when Pulse is also in the plan (docs/crew/SPEC.md 9). */
+const wantsCrewConnect = (signals: SetupSignals): boolean => wantsCrew(signals) && wantsPulse(signals);
 /** Solo founders skip the invite step — unless a teammate or invite shows up anyway. */
 const wantsInvite = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
   profile?.teamSize !== 'solo' || signals.memberCount > 1 || signals.pendingInvites > 0;
@@ -380,6 +406,65 @@ const BLUEPRINTS: readonly StepBlueprint[] = [
     include: wantsPulseConnect,
   },
   {
+    key: 'crew_people',
+    scope: 'crew',
+    title: 'Add your people',
+    description: 'Type them in or import a list. Each person gets a number and a PIN for the time clock.',
+    cta: 'Add people',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => signals.crew?.crew_people === true,
+    include: wantsCrew,
+  },
+  {
+    key: 'crew_schedule',
+    scope: 'crew',
+    title: 'Publish your first week',
+    description: 'Put people on shifts and publish. Everyone sees when they work.',
+    cta: 'Open the schedule',
+    minutes: 5,
+    auto: true,
+    detect: (signals) => signals.crew?.crew_schedule === true,
+    requires: 'crew_people',
+    include: wantsCrew,
+  },
+  {
+    key: 'crew_kiosk',
+    scope: 'crew',
+    title: 'Set up the time clock',
+    description: 'Turn a tablet into a time clock, or let people clock in on their phones.',
+    cta: 'Set up a clock',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => signals.crew?.crew_kiosk === true,
+    requires: 'crew_people',
+    include: wantsCrew,
+  },
+  {
+    key: 'crew_approve',
+    scope: 'crew',
+    title: 'Approve a week of hours',
+    description: 'Check the time cards, fix what is missing, and approve the week for payroll.',
+    cta: 'Open hours',
+    minutes: 5,
+    auto: true,
+    detect: (signals) => signals.crew?.crew_approve === true,
+    requires: 'crew_kiosk',
+    include: wantsCrew,
+  },
+  {
+    key: 'crew_connect',
+    scope: 'crew',
+    title: 'Send hours to Pulse',
+    description: 'Approved hours show in Pulse as paid hours, with no file to move.',
+    cta: 'Connect Pulse',
+    minutes: 1,
+    auto: true,
+    detect: (signals) => signals.crew?.crew_connect === true,
+    requires: 'crew_approve',
+    include: wantsCrewConnect,
+  },
+  {
     // Always the last step. `ready` during a free trial, `done` once a card is on file or the
     // plan is paid. Never shown to teams on a manual grant or with no trial.
     key: 'billing_plan',
@@ -410,7 +495,7 @@ const LAST_STEPS: readonly SetupStepKey[] = ['billing_plan'];
 function scopeOrder(profile: SetupProfile | null): readonly SetupScope[] {
   const wmsFirst =
     profile !== null && (profile.businessType === '3pl' || profile.businessType === 'distributor');
-  return wmsFirst ? ['portal', 'wms', 'crm', 'projects', 'pulse'] : ['portal', 'crm', 'wms', 'projects', 'pulse'];
+  return wmsFirst ? ['portal', 'wms', 'crm', 'projects', 'pulse', 'crew'] : ['portal', 'crm', 'wms', 'projects', 'pulse', 'crew'];
 }
 
 /** Explicit per-step override rows from core.onboarding_progress. */
@@ -599,16 +684,21 @@ export function pickGuideSteps(steps: readonly SetupStep[], max: number = GUIDE_
     else queues.push([step]);
   }
   const chosen = new Set<SetupStepKey>();
-  for (let round = 0; chosen.size < room; round += 1) {
-    let took = false;
-    for (const queue of queues) {
-      const step = queue[round];
-      if (step && chosen.size < room) {
-        chosen.add(step.key);
-        took = true;
+  // Crew is a preview, not an app the team picked on the plan: its steps fill the quick start only
+  // when the plan's own steps leave room. Otherwise they wait under "more steps".
+  const passes = [queues.filter((queue) => queue[0]?.scope !== 'crew'), queues.filter((queue) => queue[0]?.scope === 'crew')];
+  for (const pass of passes) {
+    for (let round = 0; chosen.size < room; round += 1) {
+      let took = false;
+      for (const queue of pass) {
+        const step = queue[round];
+        if (step && chosen.size < room) {
+          chosen.add(step.key);
+          took = true;
+        }
       }
+      if (!took) break;
     }
-    if (!took) break;
   }
   // Back in plan order, so a step never shows above the one that unlocks it.
   return [...opening, ...rest.filter((step) => chosen.has(step.key)), ...closing];

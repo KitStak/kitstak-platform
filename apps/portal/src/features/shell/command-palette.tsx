@@ -41,6 +41,8 @@ export interface CommandPaletteProps {
   readonly projectsUrl?: string;
   /** KitStak Pulse origin (omitted: the Pulse entries are hidden). */
   readonly pulseUrl?: string;
+  /** KitStak Crew origin, passed only for an org the preview gate lets in (omitted: no Crew entry). */
+  readonly crewUrl?: string;
   readonly entitled: { readonly crm: boolean; readonly wms: boolean; readonly projects?: boolean; readonly pulse?: boolean };
   /** A person who only manages billing: no app rows, no launcher and no setup guide. */
   readonly billingOnly?: boolean;
@@ -121,6 +123,7 @@ export function CommandPalette({
   wmsUrl,
   projectsUrl,
   pulseUrl,
+  crewUrl,
   entitled,
   billingOnly = false,
   showTrigger = true,
@@ -329,6 +332,18 @@ export function CommandPalette({
                   external={entitled.pulse}
                 >
                   Open Pulse
+                </PaletteItem>
+              ) : null}
+              {crewUrl ? (
+                <PaletteItem
+                  value="open-crew"
+                  keywords={['crew', 'people', 'schedule', 'shifts', 'time clock', 'hours', 'time off']}
+                  onSelect={() => openApp(crewUrl)}
+                  icon={<AppIcon app="crew" size={20} className="-m-0.5" />}
+                  meta="People, shifts and the time clock"
+                  external
+                >
+                  Open Crew
                 </PaletteItem>
               ) : null}
               {pulseUrl && entitled.pulse ? (

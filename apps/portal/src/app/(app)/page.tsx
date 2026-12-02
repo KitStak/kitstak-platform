@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { Module } from '@kitstak/entitlements';
+import { previewAccess, type Module } from '@kitstak/entitlements';
+import { getPortalSummary, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
 import { formatDayShort } from '@kitstak/billing/catalog';
 import { DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
+import { db } from '@/server/db';
 import { env } from '@/server/env';
+import { CREW_TILE_NAME, crewTileTagline } from '@/lib/crew-tile';
 import { requirePageSession } from '@/server/session';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { getBillingContext } from '@/server/billing/context';
@@ -41,6 +44,24 @@ function productUrl(module: Module): string {
     case 'pulse':
       return env.NEXT_PUBLIC_PULSE_URL;
   }
+}
+
+/**
+ * The Crew tile (docs/crew/SPEC.md 8.7): only for an org the preview gate lets in, and only when Crew
+ * is installed in this database. People on site now and weeks to approve come through the bridge;
+ * when they cannot be read the tile still opens Crew with its plain description.
+ */
+async function crewTile(orgId: string): Promise<LauncherApp | null> {
+  if (previewAccess('crew', orgId) !== 'full') return null;
+  const summary = await getPortalSummary(db as unknown as CrewBridgeExecutor, { orgId });
+  if (!summary.available && summary.reason === 'not_installed') return null;
+  return {
+    module: 'crew',
+    name: CREW_TILE_NAME,
+    tagline: crewTileTagline(summary.available ? summary : null),
+    href: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
+    planNote: null,
+  };
 }
 
 /**
@@ -166,7 +187,7 @@ export default async function LauncherPage() {
     : null;
 
   // Apps that are not on the plan are left out; Billing lists them. A view only app still opens.
-  const apps: readonly LauncherApp[] = modules
+  const planApps: readonly LauncherApp[] = modules
     .filter((state) => state.entitled)
     .map((state) => ({
       module: state.module,
@@ -175,6 +196,8 @@ export default async function LauncherPage() {
       href: productUrl(state.module),
       planNote: planNoteFor(state),
     }));
+  const crew = await crewTile(activeOrg.id);
+  const apps: readonly LauncherApp[] = crew ? [...planApps, crew] : planApps;
 
   return (
     <DashboardFrame app="portal" className="mx-auto w-full max-w-[1110px]">

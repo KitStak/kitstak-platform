@@ -26,6 +26,9 @@ const { readConnectedApps, linkSite } = await import('./connected-apps');
 const readers = await import('./readers');
 const { resetSiblingCache, siblingStates, siblingTableExists } = await import('./sibling');
 const { syncNow } = await import('./sync');
+const { readIndirectFromPulse, readPlanPage } = await import('@/server/domain/plan');
+const { todayInZone } = await import('@/server/domain/_shared');
+const { addDays } = await import('@/lib/dates');
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const pulseHere = ready && (await siblingTableExists('pulse.labor_classes'));
@@ -71,6 +74,11 @@ describe.skipIf(!ready)('a crew-only workspace', () => {
     expect(await readers.readFloorJobs(org.orgId, randomUUID())).toEqual([]);
   });
 
+  it('hides "Use my last 90 days" and reads nothing from Pulse', async () => {
+    expect((await readPlanPage(owner)).pulseConnected).toBe(false);
+    expect(await readIndirectFromPulse(owner)).toEqual({ available: false });
+  });
+
   it('skips Sync now for every app and changes nothing', async () => {
     const results = await syncNow(owner, 'all');
     expect(results.map((result) => result.status)).toEqual(['skipped', 'skipped', 'skipped', 'skipped']);
@@ -95,6 +103,8 @@ describe.skipIf(!pulseHere)('with Pulse in the workspace', () => {
     resetSiblingCache();
   });
   afterAll(async () => {
+    await org.query('delete from pulse.paid_hours where org_id = $1', [org.orgId]);
+    await org.query('delete from pulse.indirect_entries where org_id = $1', [org.orgId]);
     await org.query('delete from crew.labor_classes where org_id = $1', [org.orgId]);
     await org.query('delete from pulse.labor_classes where org_id = $1', [org.orgId]);
     await org.query('delete from pulse.sites where org_id = $1', [org.orgId]);
@@ -140,5 +150,18 @@ describe.skipIf(!pulseHere)('with Pulse in the workspace', () => {
     await linkSite(owner, { siteId: crewSite, pulseSiteId: null, wmsWarehouseId: null });
     const [site] = await org.query<{ pulse_site_id: string | null }>('select pulse_site_id from crew.sites where org_id = $1 and id = $2', [org.orgId, crewSite]);
     expect(site?.pulse_site_id).toBeNull();
+  });
+
+  it('fills "Use my last 90 days" from Pulse paid hours and time not on a job', async () => {
+    expect((await readPlanPage(owner)).pulseConnected).toBe(true);
+    const empty = await readIndirectFromPulse(owner);
+    expect(empty).toMatchObject({ available: true, percent: null, paidHours: '0.00' });
+    const today = todayInZone(TZ);
+    await org.query('insert into pulse.paid_hours (org_id, site_id, work_date, paid_hours) values ($1, $2, $3, 240), ($1, $2, $4, 160), ($1, $2, $5, 999)', [org.orgId, pulseSite, addDays(today, -1), addDays(today, -90), addDays(today, -91)]);
+    await org.query("insert into pulse.indirect_entries (org_id, site_id, work_date, reason, hours) values ($1, $2, $3, 'meeting', 30), ($1, $2, $4, 'cleanup', 20), ($1, $2, $5, 'other', 8)", [org.orgId, pulseSite, addDays(today, -1), addDays(today, -40), today]);
+    const share = await readIndirectFromPulse(owner);
+    expect(share).toEqual({ available: true, percent: '12.5', paidHours: '400.00', notOnJobHours: '50.00', from: addDays(today, -90), to: addDays(today, -1) });
+    const [setting] = await org.query<{ indirect_bp: number }>('select indirect_bp from crew.settings where org_id = $1', [org.orgId]);
+    expect(setting?.indirect_bp ?? 0).not.toBe(1250);
   });
 });

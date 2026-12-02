@@ -24,6 +24,7 @@ import {
   type Range,
 } from './analytics-common';
 import { buildLabor } from './analytics-labor';
+import { crewNamesForWmsUsers } from '@/server/crew/crew-people';
 import { buildOperational } from './analytics-operational';
 
 /** Warehouses + clients in scope, and the range in the (first) warehouse's time zone. */
@@ -69,7 +70,7 @@ export async function getLaborAnalytics(
   return {
     ...base,
     gate: null,
-    ...(await buildLabor(db, page, range, wh, self)),
+    ...(await buildLabor(db, page, range, wh, self, (ids) => crewNamesForWmsUsers(auth.user.orgId, ids))),
     notice: team ? null : SELF_ONLY_NOTICE,
   };
 }

@@ -42,6 +42,16 @@ async function connected(orgId: string, app: SiblingApp): Promise<boolean> {
   return (await siblingStates(orgId))[app].state === 'connected';
 }
 
+/** Is a sibling app connected for this workspace? Never throws: any failure reads as not connected. */
+export async function isAppConnected(orgId: string, app: SiblingApp): Promise<boolean> {
+  try {
+    return await connected(orgId, app);
+  } catch (error) {
+    logSoftFail(orgId, `${app}.state`, error);
+    return false;
+  }
+}
+
 /* Pulse ------------------------------------------------------------------------------------------ */
 
 export interface PulseSiteRef {

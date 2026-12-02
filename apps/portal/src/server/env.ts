@@ -39,6 +39,8 @@ const envSchema = z.object({
   NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
   NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
   NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
+  /** KitStak Crew origin (launcher tile and guide steps, behind the preview gate; docs/crew/SPEC.md 8.7). */
+  NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
   /**
    * Cookie domain for cross-subdomain SSO (`.kitstak.io` in prod). Leave unset in dev:
    * localhost ports already share host-only `kitstak.*` cookies (BLUEPRINT.md §1.2).

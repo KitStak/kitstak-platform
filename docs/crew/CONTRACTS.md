@@ -278,6 +278,17 @@ Pulse side: source `crew` on `time_punches` (approved weeks in, a reopened week 
 Crew hours cannot be edited in Pulse), the Log grid chip "Crew: N labor hours" with Use these hours (writes nothing until
 Save), "Bring labor classes and wages from Crew" on Connected apps with a preview, and the Crew row in the app switcher for
 orgs the preview gate lets in. Seed `seed/phase8.ts` runs Sync now for every app (idempotent).
-Not built in Phase 8: WMS Labor Analytics names through `getPeopleForWmsUsers` and the who is on site fixture, Projects
-workload "Out" days through `getTimeOff`, Ledger agency hours behind `crewAvailability`, the Crew row in the Projects, CRM, WMS
-and Portal switchers, the Portal tile and onboarding steps, "Use my last 90 days" on `/plan`.
+Phase 8, second pass (the rest of SPEC 8.4 to 8.7). `@kitstak/crew-bridge` adds `portal.ts` (`getPortalSummary`: on site now
+and site weeks waiting for approval, 8 weeks back). WMS: `src/server/crew/crew-people.ts` (`crewNamesForWmsUsers`,
+`withCrewNames`, `crewOnSite`, through the platform handle, behind the preview gate, fail soft); Labor Analytics names
+associates the way Crew does and keeps the WMS user name otherwise (Receiving Performance still names by receipt user).
+Projects: `src/server/integrations/crew-time-off.ts`, `GET /api/v1/time-off` and the workload "Out" marks ("Out Mon, Tue",
+"Out all week", tooltip "From KitStak Crew"); no marks without Crew. Ledger: `src/server/domain/crew-hours.ts`
+(`crewAvailability`, `readAgencyHours`, asSystem) and `agencyRowFor` in `bill-reads.ts`; a temp agency bill shows "Agency
+billed 412 hours. Crew recorded 396." with the gap words from `agencyCheckWords`; without Crew there is no comparison, only the
+Connect Crew note. The Crew row in the Projects, CRM, WMS and Portal switchers and the Portal palette (`NEXT_PUBLIC_CREW_URL`,
+default `http://localhost:3800`) behind `previewAccess('crew')`; the Portal Crew tile (on site now, weeks to approve) and the
+Crew setup steps in the Portal guide (people, schedule, kiosk, approve, and connect when Pulse is on the plan). `/plan`:
+"Use my last 90 days" on the indirect dialog (`readIndirectFromPulse`, settings:manage, hidden when Pulse is not connected;
+fills the percent, nothing saves until Save). Not built: a WMS screen that shows who is on site (the read and its fixture
+exist), Ledger storing the agency result in `checks.agency` (the page reads it live).

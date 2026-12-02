@@ -129,3 +129,34 @@ export function agencyCheck(input: { readonly billedHours: string; readonly crew
     flagged: abs > tolerance,
   };
 }
+
+/** "412.00" reads "412", "412.50" reads "412.5", "-16.00" reads "16". */
+function hoursWords(text: string): string {
+  const plain = text.startsWith('-') ? text.slice(1) : text;
+  return plain.includes('.') ? plain.replace(/0+$/, '').replace(/\.$/, '') : plain;
+}
+
+export interface AgencyCheckWords {
+  /** "Agency billed 412 hours. Crew recorded 396." */
+  readonly headline: string;
+  /** What the gap means, in plain words. */
+  readonly detail: string;
+  readonly flagged: boolean;
+}
+
+/** The words of the agency hours row on a temp agency bill (4.7.3). */
+export function agencyCheckWords(check: AgencyCheck, toleranceHours: string, weeksWaiting = 0): AgencyCheckWords {
+  const headline = `Agency billed ${hoursWords(check.billedHours)} hours. Crew recorded ${hoursWords(check.crewHours)}.`;
+  const gap = hoursWords(check.diffHours);
+  const over = !check.diffHours.startsWith('-');
+  const waiting = weeksWaiting > 0 ? ` Some of this week's hours are not approved in Crew yet, so Crew may be low.` : '';
+  if (!check.flagged) {
+    const same = /^-?0(\.0+)?$/.test(check.diffHours);
+    return { headline, detail: `${same ? 'The hours match.' : `That is within ${hoursWords(toleranceHours)} hours, so it passes.`}${waiting}`, flagged: false };
+  }
+  return {
+    headline,
+    detail: `That is ${gap} hours ${over ? 'more' : 'fewer'} than Crew approved for this agency that week. This warns; it does not block approval.${waiting}`,
+    flagged: true,
+  };
+}

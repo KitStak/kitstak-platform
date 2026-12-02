@@ -10,6 +10,7 @@ import {
   certStatusOn,
   getAgencyHours,
   getClearances,
+  getPortalSummary,
   getSuggestedJobHours,
   getTimeOff,
   getWhoIsOnSite,
@@ -214,5 +215,35 @@ describe('getWhoIsOnSite, getClearances, getTimeOff, getAgencyHours', () => {
       available: true,
       rows: [{ vendorId: 'v1', vendorName: 'Brightway Staffing', weekStart: '2026-11-22', hours: '16.00', people: [{ personId: 'p1', number: 'T-1', name: 'A B', agencyRef: 'BW-7', hours: '16.00' }], weeksWaiting: 1 }],
     });
+  });
+});
+
+describe('getPortalSummary (the Portal tile, SPEC 8.7)', () => {
+  it('counts people on site now and site weeks waiting, nothing else', async () => {
+    const log: string[] = [];
+    const db = fakeDb(
+      [
+        installed(true),
+        tables(true),
+        [/from crew\.punches pu/, () => [
+          { person_id: 'p1', number: 'T-1', first_name: 'Ana', last_name: 'Ruiz', preferred_name: null, kind: 'temp', wms_user_id: null, site_id: 's1', site_name: 'MLT1', wms_warehouse_id: null, punch_kind: 'in', area_id: null, area_name: null, pulse_job_id: null, punched_at: '2026-12-02T12:00:00Z' },
+          { person_id: 'p2', number: 'T-2', first_name: 'Bo', last_name: 'Li', preferred_name: null, kind: 'employee', wms_user_id: null, site_id: 's1', site_name: 'MLT1', wms_warehouse_id: null, punch_kind: 'break_start', area_id: null, area_name: null, pulse_job_id: null, punched_at: '2026-12-02T12:30:00Z' },
+        ]],
+        [/from crew\.time_days d/, () => [{ n: 3 }]],
+      ],
+      log,
+    );
+    expect(await getPortalSummary(db, { orgId: ORG, now: new Date('2026-12-02T15:00:00Z') })).toEqual({ available: true, onSiteNow: 2, weeksToApprove: 3 });
+    expect(log.some((statement) => /week_approvals/.test(statement) && /status <> 'approved'/.test(statement))).toBe(true);
+  });
+
+  it('answers available: false without Crew, on bad input and on any error', async () => {
+    expect(await getPortalSummary(fakeDb([installed(false)]), { orgId: ORG })).toEqual({ available: false, reason: 'not_installed' });
+    expect(await getPortalSummary(fakeDb([]), { orgId: 'nope' })).toEqual({ available: false, reason: 'bad_input' });
+    expect((await getPortalSummary(fakeDb([installed(true), tables(true), failing(/count/)]), { orgId: ORG })).available).toBe(false);
+  });
+
+  it('counts nothing waiting before the approval tables exist', async () => {
+    expect(await getPortalSummary(fakeDb([installed(true), tables(false)]), { orgId: ORG })).toEqual({ available: true, onSiteNow: 0, weeksToApprove: 0 });
   });
 });

@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { findBillingOnlyOrg, getPageOrgMembership, getSession } from '@/server/auth/session';
 import { passwordChangeRedirect } from '@/server/auth/password-change';
 import type { OrgContextValue } from '@/features/shell/org-context';
+import { previewAccess } from '@kitstak/entitlements';
 import { orgModuleFlags } from '@/server/entitlements';
 import { env } from '@/server/env';
 import { crmBillingLink, getPlanView, portalUrl } from '@/server/plan';
@@ -43,6 +44,8 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
     orgModuleFlags(membership.organization.id),
     getPlanView({ orgId: membership.organization.id, userId: session.user.id, role: membership.roleString }),
   ]);
+  // KitStak Crew shows in the switcher only for an org the preview gate lets in (docs/crew/SPEC.md 8.7).
+  const crew = previewAccess('crew', membership.organization.id) === 'full';
   const context: OrgContextValue = {
     org: {
       id: membership.organization.id,
@@ -65,8 +68,9 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         wms: process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000',
         projects: env.NEXT_PUBLIC_PROJECTS_URL,
         pulse: env.NEXT_PUBLIC_PULSE_URL,
+        ...(crew ? { crew: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '') } : {}),
       },
-      entitled,
+      entitled: { ...entitled, crew },
       // Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included).
       // A row that is not in the plan opens the plan picker with that app turned on.
       planBadges: plan.badges,
