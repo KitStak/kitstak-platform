@@ -6,6 +6,15 @@
   color: var(--text-primary);
   border-bottom: 1px solid #e5e5e0;
 }
+.header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #c8102e 0%, #1f4e8c 55%, #0a1628 100%);
+}
 .header[data-tinted] {
   background: var(--surface-brand);
   border-bottom-color: var(--on-brand-rule);

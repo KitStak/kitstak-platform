@@ -29,13 +29,15 @@ export function Hero() {
           </p>
         </div>
         <figure className={styles.shot}>
-          <img
-            src="/pulse/shots/jobs-desktop-light-1200.webp"
-            alt="Sample job list in KitStak Pulse, with profit by job"
-            width={1200}
-            height={693}
-          />
           <figcaption>Sample data. Jobs in KitStak Pulse.</figcaption>
+          <div className={styles.frame}>
+            <img
+              src="/pulse/shots/jobs-desktop-light-1200.webp"
+              alt="Sample job list in KitStak Pulse, with profit by job"
+              width={1200}
+              height={693}
+            />
+          </div>
         </figure>
       </div>
     </section>

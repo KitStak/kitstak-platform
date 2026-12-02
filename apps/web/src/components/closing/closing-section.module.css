@@ -1,7 +1,17 @@
 .band {
+  position: relative;
   background: var(--navy);
   color: var(--navy-text);
   padding: 96px 0;
+}
+.band::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #c8102e 0%, #1f4e8c 55%, #0a1628 100%);
 }
 .inner {
   display: grid;

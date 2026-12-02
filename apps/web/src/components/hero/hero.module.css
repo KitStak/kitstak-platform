@@ -1,16 +1,35 @@
 .hero {
+  position: relative;
   background: #ffffff;
   color: var(--text-primary);
-  padding: 112px 0 72px;
+  padding: 168px 0 0;
   text-align: center;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgb(31 78 140 / 0.07), transparent 46%),
+    radial-gradient(ellipse at 100% 0%, rgb(200 16 46 / 0.05), transparent 40%),
+    radial-gradient(rgb(10 22 40 / 0.05) 1px, transparent 1px);
+  background-size: auto, auto, 22px 22px;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+}
+.hero > * {
+  position: relative;
+  z-index: 1;
 }
 .copy {
   max-width: 760px;
   margin: 0 auto;
 }
 .title {
-  font-size: var(--type-display);
-  line-height: var(--type-display-line);
+  font-size: 56px;
+  line-height: 64px;
   letter-spacing: -1px;
   font-weight: 600;
   text-wrap: balance;
@@ -19,7 +38,7 @@
   margin: 20px auto 0;
   font-size: var(--type-lead);
   line-height: var(--type-lead-line);
-  max-width: 42em;
+  max-width: 640px;
   color: var(--text-secondary);
 }
 .actions {
@@ -36,32 +55,59 @@
   color: var(--text-secondary);
 }
 .shot {
-  margin: 48px auto 0;
-  max-width: 1168px;
-  background: #ffffff;
-  border: 1px solid #e5e5e0;
-  border-radius: 8px;
-  box-shadow: 0 8px 28px rgb(10 22 40 / 0.08);
-  overflow: hidden;
-  text-align: left;
-}
-.shot img {
-  width: 100%;
-  height: auto;
+  margin: 24px auto 0;
+  max-width: 1040px;
 }
 .shot figcaption {
-  padding: 12px 16px;
-  border-top: 1px solid #e5e5e0;
+  margin: 0 0 10px;
   font-size: var(--type-small);
   line-height: var(--type-small-line);
   color: var(--text-secondary);
 }
+.frame {
+  position: relative;
+  max-height: 360px;
+  background: #ffffff;
+  border: 1px solid #e5e5e0;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 0 8px 28px rgb(10 22 40 / 0.08);
+  overflow: hidden;
+  text-align: left;
+}
+.frame img {
+  width: 100%;
+  height: auto;
+}
+.frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 160px;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0), #ffffff 78%);
+  pointer-events: none;
+}
 @media (max-width: 640px) {
   .hero {
-    padding: 96px 0 48px;
+    padding-top: 128px;
+  }
+  .title {
+    font-size: 36px;
+    line-height: 44px;
+  }
+  .lead {
+    max-width: none;
   }
   .shot {
-    margin-top: 32px;
+    margin-top: 20px;
+  }
+  .frame {
+    max-height: 200px;
+  }
+  .frame::after {
+    height: 88px;
   }
   .actions :global(.btn) {
     width: 100%;
