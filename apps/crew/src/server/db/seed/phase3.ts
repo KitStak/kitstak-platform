@@ -4,6 +4,7 @@
  * start of last week up to now, through the real punch path (`recordPunch`), so time cards, the
  * today board and Home show real facts. The story it leaves:
  *   - last week: three people stayed until 4:00 PM every day, so they have overtime;
+ *   - last Wednesday at MLT1: one person forgot to clock out, so MLT1 last week waits for a fix and approval;
  *   - yesterday: one person forgot to clock out (Needs a fix: no clock out);
  *   - two days ago: one person never ended their meal break (Needs a fix: break with no end);
  *   - today: the first shift is in (two on a meal break around 10:00), two people are late.
@@ -98,7 +99,9 @@ export const seedPhase3 = scoped(async function seedPhase3(ctx: DomainContext, o
       const mealMinutes = i % 13 === 4 ? 25 : 30;
       const stayLate = lastWeek && i < 3;
       const outAt = (stayLate ? end + 90 * MINUTE : end) + jitter(i + 3, day, 7);
-      const forgotOut = daysAgo === 1 && i === 2;
+      // Last Wednesday at MLT1 the seventh person forgot to clock out: the fix a supervisor makes before approving that week.
+      const forgotLastWeek = site.code.toUpperCase() === 'MLT1' && i === 6 && row.workDate === addDays(from, 3);
+      const forgotOut = (daysAgo === 1 && i === 2) || forgotLastWeek;
       const noBreakEnd = i === 9 && row.workDate === breakDayOf(row.personId);
       const plan: { kind: 'in' | 'out' | 'break_start' | 'break_end'; at: number; breakKind?: 'meal' }[] = [
         { kind: 'in', at: inAt },

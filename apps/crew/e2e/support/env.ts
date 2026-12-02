@@ -23,6 +23,11 @@ export const SITE_CODE = 'MLT1';
 /** Every seeded person, and every test person here, has this PIN (local dev only). */
 export const PIN = '2468';
 export const PHONE_AUTH_STATE = path.join(CREW_DIR, 'test-results', '.auth', 'phone.json');
+/** The MLT1 supervisor (fixes time cards and approves the week) and the payroll user (exports and reopens). */
+export const SUPERVISOR_EMAIL = 'j.okafor@kitstak.io';
+export const PAYROLL_EMAIL = 'finance@kitstak.io';
+export const SUPERVISOR_AUTH_STATE = path.join(CREW_DIR, 'test-results', '.auth', 'supervisor.json');
+export const PAYROLL_AUTH_STATE = path.join(CREW_DIR, 'test-results', '.auth', 'payroll.json');
 
 export function seedPassword(): string {
   const typed = process.env.E2E_PASSWORD ?? process.env.SEED_PASSWORD;

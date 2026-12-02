@@ -5,8 +5,10 @@
  * Federal preset, and five areas per site. Phase 1 adds labor classes, the Brightway Staffing
  * agency, 48 people with their leads and logins, and the explicit Crew roles. Phase 2 adds shift templates, last week and
  * this week published and a draft of next week. Phase 3 adds a time clock per site, the MLT1 fence and
- * punches from the start of last week up to now. Phase 4 fixes and approves KS2 last week and sends it to
- * payroll once, and leaves MLT1 last week waiting for approval. Idempotent: run it as often as you like. Later phases
+ * punches from the start of last week up to now. Phase 4 makes four punch edits with reasons, approves KS2 last
+ * week and sends it to payroll once, and leaves MLT1 last week waiting on purpose (a forgotten clock out to fix).
+ * Idempotent: run it as often as you like. `--reset-clock` first takes away the clock story (punches, fixes, time
+ * cards, approvals, payroll files) so Phases 3 and 4 make it again with today's dates. Later phases
  * add punches and the `northwind-robotics` and `crew-only` stories.
  */
 import { closeSeed, seedContext } from './context';
@@ -15,6 +17,7 @@ import { SEED_PIN, seedPhase1 } from './phase1';
 import { seedPhase2 } from './phase2';
 import { seedPhase3 } from './phase3';
 import { seedPhase4 } from './phase4';
+import { resetClock } from './reset-clock';
 
 function argument(name: string): string | undefined {
   const prefix = `--${name}=`;
@@ -32,6 +35,11 @@ async function main(): Promise<void> {
   process.stdout.write(`db:seed: phase 1 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(crew)}\n`);
   const schedule = await seedPhase2(ctx);
   process.stdout.write(`db:seed: phase 2 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(schedule)}\n`);
+  if (process.argv.includes('--reset-clock')) {
+    const reset = await resetClock(ctx.orgId);
+    process.stdout.write(`db:seed: reset the clock story for ${slug} ${JSON.stringify(reset)}
+`);
+  }
   const clock = await seedPhase3(ctx, { appUrl: process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL });
   process.stdout.write(`db:seed: phase 3 for ${slug} in ${Date.now() - started} ms ${JSON.stringify({ devices: clock.devices, punches: clock.punches })}\n`);
   for (const link of clock.kioskLinks) process.stdout.write(`db:seed: time clock ${link} (local dev only)\n`);

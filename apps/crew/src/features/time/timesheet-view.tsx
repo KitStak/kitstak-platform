@@ -485,7 +485,7 @@ export function TimesheetView({ sheet, only, agency }: { readonly sheet: Timeshe
                 </Link>
               </li>
             ))}
-            <li className="rounded-xl bg-sunken px-3 py-2 text-sm font-semibold text-fg tabular-nums">
+            <li className="rounded-xl bg-sunken px-3 py-2 text-sm font-semibold text-fg tabular-nums" data-testid="sheet-cards-total">
               {sheet.totals.people} {sheet.totals.people === 1 ? 'person' : 'people'}: {hours100Text(sheet.totals.total100)} hours, {hours100Text(sheet.totals.overtime100)} overtime
             </li>
           </ul>

@@ -130,3 +130,16 @@ not changed since the page opened (`hoursHash`); a supervisor cannot fix their o
 `sequence`) stops blocking once any fix is made on that day (the day is then judged by its punches alone); the by week row uses the
 person's labor class; no time off columns until Phase 5 adds paid types; QuickBooks Payroll layout not built (its format is not yet
 confirmed against QuickBooks docs, 7.1).
+**Phase 4 seed and browser checks** (2026-12-02, verifier fixes). Seed (`kitstak`, SPEC 10): four punch edits with reasons on last week,
+each through `editPunch` (first whatever Phase 3's meal break that never ended left blocking in last week, which depends on the weekday of
+the run, then KS2 Tuesday "Wrong time" from a slow tablet, MLT1 Monday "Wrong job or area" to Receiving, KS2 Thursday the same, MLT1
+Thursday a slow tablet, until there are four). KS2 last week is approved and exported (generic by week). **Choice (owner can change):
+MLT1 last week is kept waiting on purpose** instead of approved and exported as SPEC 10 says for the whole org: Phase 3 leaves one
+forgotten clock out on last Wednesday at MLT1 (the seventh person by number), so Time, Home "Weeks to approve" and Playwright flow 7
+always have a real fix to make on a fresh seed. `db:seed --reset-clock` takes away the org's punches, fixes, time cards, approvals and
+payroll files (under `crew.allow_purge`) before Phases 3 and 4 make them again with today's dates. Playwright: `e2e/approve-week.spec.ts`
+(flow 7: fix the missing clock out on `/time/<personId>`, correct it so the first fix shows struck through with who, when and why,
+approve on `/time`, a fix from a page opened before the approval is refused with the lock message, payroll exports then reopens with a
+reason and sees "This week was sent to payroll on ... You will need a new export.") and `e2e/payroll-export.spec.ts` (flow 8: on
+`/time/export` the KS2 week by week and by day, preview and download, both CSV files' `total_hours` add up to the timesheet total), each
+at 1440 and 390, light and dark. Flow 7 re-runs the seed with `--reset-clock` when the waiting week was already used.
