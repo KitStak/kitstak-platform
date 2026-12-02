@@ -6,12 +6,14 @@ import { ButtonLink } from '@/components/ledger/button-link';
 import { Badge, EmptyState } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { agingReport } from '@/server/domain/aging-reads';
+import { collectionsAttention } from '@/server/domain/collections-attention';
 import { ledgerPage } from '@/server/page';
 import { formatIsoDate, isIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 import { AgingBar } from './aging-bar';
 import { AsOfPicker } from './as-of-picker';
+import { AttentionPanels } from './attention-panels';
 import { AgingTable } from './aging-table';
 import { FollowUpActions } from './follow-up-actions';
 
@@ -33,7 +35,7 @@ export async function CollectionsPage({ asOf: rawAsOf }: { readonly asOf?: strin
   const page = await ledgerPage('/collections', 'collections');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Collections" role={page.access.role} />;
-  const report = await agingReport(page.ctx, rawAsOf && isIsoDate(rawAsOf) ? rawAsOf : null);
+  const [report, attention] = await Promise.all([agingReport(page.ctx, rawAsOf && isIsoDate(rawAsOf) ? rawAsOf : null), collectionsAttention(page.ctx)]);
   const canManage = page.can('collections:manage');
   const canRecord = page.can('payment:record');
   const viewingPast = report.asOf !== report.today;
@@ -63,6 +65,8 @@ export async function CollectionsPage({ asOf: rawAsOf }: { readonly asOf?: strin
           ) : null}
           {viewingPast ? <Badge tone="info">Showing {formatIsoDate(report.asOf)}: what was open that day</Badge> : null}
         </div>
+
+        {!viewingPast ? <AttentionPanels attention={attention} customers={report.customers} today={report.today} canApprove={page.can('writeoff:approve')} canManage={canManage} canRecord={canRecord} /> : null}
 
         {report.customers.length === 0 ? (
           <EmptyState

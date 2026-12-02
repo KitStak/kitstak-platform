@@ -36,7 +36,9 @@ Phase 3: payments with the apply grid, credits applied later, applications remov
 `receivable-core.ts`; aging as of any date (`lib/calc/aging.ts`, `domain/aging-reads.ts`; buckets less credit notes equal AR on every date,
 unapplied payments equal Customer credits, property tested in `collections.db.test.ts`); reminders on the tick (`lib/calc/reminders.ts`,
 `domain/reminders.ts`, unique per invoice and offset in the database); statements (`domain/statements.ts`, `pdf/statement.ts`); the
-Collections, Payments, AR aging and Customer statement screens, Settings Reminders, Home "Needs you" and notifications.
+Collections, Payments, AR aging and Customer statement screens, Settings Reminders, Home "Needs you" and notifications. Each Needs you item
+lands on a Collections list it is acted on from (`domain/collections-attention.ts`, `features/collections/attention-panels.tsx`: write offs
+waiting with Approve and Turn down, missed promises with the follow up buttons, open disputes).
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
 Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then

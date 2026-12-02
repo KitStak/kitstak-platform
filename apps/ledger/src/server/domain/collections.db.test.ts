@@ -10,6 +10,7 @@
  *   - write offs above the limit wait for approval; a reversal makes the invoice due again;
  *   - disputes lower the undisputed balance only, and resolve with a credit note or by dropping;
  *   - reminders: never twice for the same offset; a promise pauses them and a missed one resumes them;
+ *   - Home's write off, missed promise and dispute counts are the lists on Collections, row for row;
  *   - two payments applied to one invoice at once never overpay it;
  *   - aging equals AR for every as of date after a random sequence (a property test), and the
  *     unapplied payments equal Customer credits.
@@ -27,6 +28,8 @@ import { makeDeposit } from '@/server/domain/deposits';
 import { checkPromises, decideWriteOff, makePromise, openDispute, resolveDispute, reverseWriteOff, writeOffInvoice } from '@/server/domain/collections';
 import { runReminders, sendReminderNow, deliverReminder, previewInvoiceReminder } from '@/server/domain/reminders';
 import { agingAsOf, agingReport } from '@/server/domain/aging-reads';
+import { collectionsAttention } from '@/server/domain/collections-attention';
+import { needsYou } from '@/server/domain/home';
 import { customerStatement, emailStatement } from '@/server/domain/statements';
 import { getPaymentDetail, invoiceCollections, listPayments } from '@/server/domain/payment-reads';
 import { renderStatementPdf } from '@/server/pdf/statement';
@@ -412,6 +415,64 @@ describe.skipIf(!ready)('collections on the database', () => {
       [w.org.orgId],
     );
     expect(off).toEqual([]);
+  });
+});
+
+describe.skipIf(!ready)("Home's Needs you lands on lists Collections can act on", () => {
+  let w: World;
+
+  beforeAll(async () => {
+    vi.stubEnv('LEDGER_DB_GUARD', '1');
+    vi.stubEnv('RESEND_API_KEY', '');
+    w = await makeWorld('ledger-needs-you');
+  });
+
+  afterAll(async () => {
+    await w?.org.destroy();
+  });
+
+  it('the waiting write off, the missed promise and the open dispute are listed with what to act on', async () => {
+    const cust = await w.customer('NDS');
+    const input: InvoiceInput = {
+      customerId: cust,
+      issueDate: addDays(today, -45),
+      termsId: null,
+      dueDate: addDays(today, -15),
+      poNumber: null,
+      memo: null,
+      internalNote: null,
+      lines: [
+        { itemId: null, description: 'Storage', quantity: '1', unitPrice: '900.00', accountId: w.account['4100']!, taxRateId: null, serviceDate: null },
+        { itemId: null, description: 'Kit assembly', quantity: '1', unitPrice: '250.00', accountId: w.account['4000']!, taxRateId: null, serviceDate: null },
+      ],
+    };
+    const id = await createInvoiceDraft(w.owner, 'invoice', input);
+    await sendInvoice(w.owner, id, { email: false });
+    const invoice = await readInvoiceDocument(w.owner, id);
+
+    const empty = await collectionsAttention(w.owner);
+    expect(empty).toEqual({ writeOffsWaiting: [], promisesMissed: [], disputesOpen: [] });
+
+    const waiting = await writeOffInvoice(w.roles.bookkeeper, { invoiceId: id, amountCents: B(60000), date: today, accountId: null, reason: 'Customer closed the site' });
+    expect(waiting.waiting).toBe(true);
+    await makePromise(w.owner, { customerId: cust, invoiceIds: [id], promisedDate: today, amountCents: B(50000), note: 'Check in the mail' });
+    expect((await checkPromises(w.owner, addDays(today, 3))).missed).toBe(1);
+    await openDispute(w.owner, { invoiceLineId: invoice.lines[1]!.id, amountCents: null, reason: 'Kits came short' });
+
+    const needs = await needsYou(w.owner);
+    const lists = await collectionsAttention(w.roles.viewer);
+    expect(lists.writeOffsWaiting).toHaveLength(needs.writeOffsWaiting);
+    expect(lists.promisesMissed).toHaveLength(needs.promisesMissed);
+    expect(lists.disputesOpen).toHaveLength(needs.disputesOpen);
+    expect(lists.writeOffsWaiting[0]).toMatchObject({ id: waiting.id, invoiceNumber: invoice.number, customerId: cust, customerName: 'Customer NDS', amountCents: '60000', date: today, reason: 'Customer closed the site', askedBy: 'Collections bookkeeper' });
+    expect(lists.promisesMissed[0]).toMatchObject({ customerId: cust, promisedDate: today, amountCents: '50000', note: 'Check in the mail', invoiceNumbers: [invoice.number] });
+    expect(lists.disputesOpen[0]).toMatchObject({ invoiceNumber: invoice.number, lineDescription: 'Kit assembly', amountCents: '25000', reason: 'Kits came short' });
+    expect(await failure(collectionsAttention(w.roles.submitter))).toMatchObject({ code: 'FORBIDDEN' });
+
+    // Approved from the list, the write off leaves it and Home's count goes with it.
+    await decideWriteOff(w.roles.admin, waiting.id, true);
+    expect((await collectionsAttention(w.owner)).writeOffsWaiting).toEqual([]);
+    expect((await needsYou(w.owner)).writeOffsWaiting).toBe(0);
   });
 });
 

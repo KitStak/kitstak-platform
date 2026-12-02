@@ -1,6 +1,7 @@
 /**
  * Phase 3 (collections) browser flows, docs/ledger/SPEC.md 14:
- *   flow 1 (the Home part): Owed, Past due and "Needs you" with the seed's items;
+ *   flow 1 (the Home part): Owed, Past due and "Needs you" with the seed's items, clicked through to
+ *     the missed promise and to approving the waiting write off on Collections;
  *   flow 5 (without the bank match): a payment across two invoices, the rest applied later, a deposit with a fee;
  *   flow 6: a dispute on a line, reminders ask only for the rest, resolved with a credit note.
  * Each flow starts from a fresh Ledger seed of the kitstak org and saves a screenshot per step.
@@ -52,18 +53,44 @@ test('flow 1: Home shows what is owed, what is past due, and what needs you', as
   await expectNoPageScroll(page);
   await shot(page, info, 'home');
 
-  // Each item takes you where you act on it.
-  await needs.getByRole('link', { name: /write off is waiting/ }).click();
-  await expect(page).toHaveURL(/\/collections/);
+  // Each item takes you to a list where you act on it. The missed promise first: NovaForge's, with
+  // the follow up buttons right there.
+  await needs.getByRole('link', { name: /promise to pay was missed/ }).click();
+  await expect(page).toHaveURL(/\/collections#missed-promises$/);
+  const missed = page.getByTestId('promises-missed');
+  await expect(missed).toBeInViewport();
+  const nova = missed.getByTestId('promise-missed').filter({ hasText: 'NovaForge' });
+  await expect(nova).toContainText('The money did not come in.');
+  await expect(nova).toContainText('Still owes money');
+  await expect(nova.getByTestId('follow-up-actions')).toBeVisible();
   await expectNoPageScroll(page);
-  await shot(page, info, 'collections');
+  await shot(page, info, 'missed-promises');
 
-  // The waiting write off is Pixel & Pine's, above the limit; the owner can approve it on the invoice.
-  await page.goto('/invoices/INV-1030');
-  const writeOffs = page.getByTestId('invoice-write-offs');
-  await expect(writeOffs).toContainText('Waiting for approval');
-  await expect(writeOffs.getByTestId('approve-write-off')).toBeVisible();
+  // The waiting write off: Pixel & Pine's, above the bookkeeper's limit. The owner approves it from
+  // the list, without opening the invoice.
+  await page.goto('/');
+  await page.getByTestId('needs-you').getByRole('link', { name: /write off is waiting/ }).click();
+  await expect(page).toHaveURL(/\/collections#waiting-approval$/);
+  const waiting = page.getByTestId('write-offs-waiting');
+  await expect(waiting).toBeInViewport();
+  const row = waiting.getByTestId('write-off-waiting').filter({ hasText: 'INV-1030' });
+  await expect(row).toContainText('Pixel');
+  await expect(row.getByTestId('decline-write-off')).toBeVisible();
+  await expectNoPageScroll(page);
   await shot(page, info, 'write-off-waiting');
+  await row.getByTestId('approve-write-off').click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('comes off INV-1030');
+  await confirm.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByTestId('write-offs-waiting')).toHaveCount(0);
+  await shot(page, info, 'write-off-approved');
+
+  // Home no longer asks, and the invoice shows it written off.
+  await page.goto('/');
+  await expect(page.getByTestId('needs-you')).not.toContainText('waiting for your approval');
+  await page.goto('/invoices/INV-1030');
+  await expect(page.getByTestId('invoice-write-offs')).toContainText('Written off');
+  await shot(page, info, 'invoice-written-off');
 });
 
 test('flow 5: a payment across two invoices, the rest applied later, then deposited with a fee', async ({

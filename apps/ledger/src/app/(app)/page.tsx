@@ -7,6 +7,7 @@ import { ButtonLink } from '@/components/ledger/button-link';
 import { EmptyState } from '@/components/ui';
 import { ClaimButton } from '@/features/welcome/claim-button';
 import { AgingBar } from '@/features/collections/aging-bar';
+import { ATTENTION_ANCHORS, collectionsSection } from '@/features/collections/anchors';
 import { canClaimLedger } from '@/server/domain/access';
 import { agingReport } from '@/server/domain/aging-reads';
 import { moneyHeadline, needsYou } from '@/server/domain/home';
@@ -26,11 +27,11 @@ export default async function HomePage() {
   if (page.blocked) redirect(landingPath(page.access.role));
   const [headline, claimable, aging, needs] = await Promise.all([moneyHeadline(page.ctx), canClaimLedger(page.ctx), agingReport(page.ctx), needsYou(page.ctx)]);
   const items = [
-    needs.promisesMissed > 0 && { href: routes.collections(), text: `${plural(needs.promisesMissed, 'promise to pay was', 'promises to pay were')} missed`, tone: 'danger' },
-    needs.writeOffsWaiting > 0 && page.can('writeoff:approve') && { href: routes.collections(), text: `${plural(needs.writeOffsWaiting, 'write off is', 'write offs are')} waiting for your approval`, tone: 'warning' },
+    needs.promisesMissed > 0 && { href: collectionsSection(ATTENTION_ANCHORS.promises), text: `${plural(needs.promisesMissed, 'promise to pay was', 'promises to pay were')} missed`, tone: 'danger' },
+    needs.writeOffsWaiting > 0 && page.can('writeoff:approve') && { href: collectionsSection(ATTENTION_ANCHORS.writeOffs), text: `${plural(needs.writeOffsWaiting, 'write off is', 'write offs are')} waiting for your approval`, tone: 'warning' },
     BigInt(aging.pastDueCents) > BigInt(0) && { href: routes.collections(), text: `${formatCents(aging.pastDueCents)} is past due. Follow up in Collections`, tone: 'warning' },
     needs.drafts > 0 && { href: routes.invoices('drafts'), text: `${plural(needs.drafts, 'invoice draft is', 'invoice drafts are')} waiting to be sent`, tone: 'info' },
-    needs.disputesOpen > 0 && { href: routes.collections(), text: `${plural(needs.disputesOpen, 'dispute is', 'disputes are')} open`, tone: 'info' },
+    needs.disputesOpen > 0 && { href: collectionsSection(ATTENTION_ANCHORS.disputes), text: `${plural(needs.disputesOpen, 'dispute is', 'disputes are')} open`, tone: 'info' },
     needs.promisesDue > 0 && { href: routes.collections(), text: `${plural(needs.promisesDue, 'promise to pay comes', 'promises to pay come')} due in the next 2 days`, tone: 'info' },
     needs.paymentsToDeposit > 0 && { href: '/payments?tab=deposits', text: `${plural(needs.paymentsToDeposit, 'payment is', 'payments are')} waiting to be deposited`, tone: 'info' },
     needs.creditsToApply > 0 && { href: '/payments?tab=unapplied', text: `${plural(needs.creditsToApply, 'customer credit is', 'customer credits are')} waiting to be applied`, tone: 'info' },
