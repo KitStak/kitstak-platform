@@ -656,7 +656,9 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
                 ? t.notIn
                 : result.reason === 'on_break'
                   ? t.onBreakNow
-                  : t.notOnBreak;
+                  : result.reason === 'week_locked'
+                    ? t.weekLocked
+                    : t.notOnBreak;
           setCurrent({ ...current, person: result.person });
           setMessage(reason);
           setScreen('person');

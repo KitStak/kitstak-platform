@@ -7,7 +7,7 @@
  */
 import { formatDate } from './dates';
 
-export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined', 'swap_asked', 'swap_agreed', 'swap_refused', 'swap_approved', 'swap_declined'] as const;
+export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined', 'swap_asked', 'swap_agreed', 'swap_refused', 'swap_approved', 'swap_declined', 'week_reopened', 'week_approved'] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export interface NoticeShift {
@@ -88,6 +88,19 @@ export function renderNotice(kind: string, params: Readonly<Record<string, unkno
     return kind === 'swap_approved'
       ? { title: 'A swap you agreed to was approved', body: `You work ${when}` }
       : { title: 'A swap you were asked about was declined', body: `You keep ${when}` };
+  }
+  if (kind === 'week_reopened') {
+    const exported = asString(params.exportedOn);
+    return {
+      title: `${asString(params.siteName, 'A site')}: the week of ${formatDate(asString(params.weekStart))} was reopened`,
+      body: `${asString(params.name, 'Payroll')} reopened it: ${asString(params.reason, 'no reason given')}.${exported ? ` It was sent to payroll on ${formatDate(exported)}, so it needs a new export once it is approved again.` : ' Approve it again when the fixes are done.'}`,
+    };
+  }
+  if (kind === 'week_approved') {
+    return {
+      title: `${asString(params.siteName, 'A site')}: the week of ${formatDate(asString(params.weekStart))} is approved`,
+      body: `${asString(params.name, 'A supervisor')} approved ${asString(params.hours, '0.00')} hours for ${count(Number(params.people ?? 0), 'person', 'people')}. It is ready for the payroll export.`,
+    };
   }
   return { title: 'An update from Crew', body: 'Open My work to see it.' };
 }

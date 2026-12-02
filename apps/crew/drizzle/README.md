@@ -48,3 +48,13 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   and areas (no action); the rebuilt tables cascade. `client_ref` is unique per device (kiosk) and per person (phone). Delete
   order for tests and seeds: under `allow_purge`, clear `superseded_by_edit_id`, then punch edits, punches, kiosk devices, then
   people. The approvals migration of Phase 4 is 0005.
+- **0005_crew_approvals** (Phase 4). SPEC 5.4 approvals and exports: `week_approvals` (one row per site and week, unique; status
+  `approved` or `reopened`, `accepted` warnings, `hours_hash`, `approve_count`, plus `approved_minutes`, `people`, `version`) and
+  `payroll_exports` (the log, with `weeks jsonb` holding each site week and its hash at export, `total_minutes`, `total_hours100`,
+  `file_name`; the file is a `crew.attachments` row). The week lock: `crew.week_lock_guard()` (KC005) on INSERT, UPDATE and DELETE
+  of `punches` and `punch_edits`, checking OLD and NEW `(site_id, week_start)` through `crew.week_is_approved`; it lets through the
+  purge (`crew.allow_purge`), the org cascade and a person column going to null (the 0001 rule). `crew.rules_lock_guard()` (KC005) on
+  `site_rules` and `break_rules` refuses a rule change that applies to an approved week (from the rule's date up to the next rule);
+  an INSERT that will conflict with an existing row is left to ON CONFLICT (DO NOTHING changes nothing, DO UPDATE fires the UPDATE
+  check), so seeds that re-insert their rule rows keep working. RLS and crew_app grants on both tables. Nothing new to delete for
+  tests: both tables cascade from the org. The attendance migration of Phase 5 is 0006.

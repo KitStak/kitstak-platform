@@ -9,7 +9,7 @@
 import 'server-only';
 import { and, desc, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
-import { areas, people, publishedShifts, punches, sites } from '@/server/db/schema';
+import { activity, areas, people, publishedShifts, punches, sites } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import type { BreakKind } from '@/lib/time/presets';
 import { currentRun, DOUBLE_TAP_SECONDS, isDoubleTap, OPEN_SHIFT_LIMIT_MINUTES, nextState, stateAfter, workDateForClockIn, type ClockState, type PunchKind } from '@/lib/time/segments';
@@ -22,7 +22,7 @@ export { OPEN_SHIFT_LIMIT_MINUTES };
 export type PunchSource = 'kiosk' | 'phone' | 'web' | 'import' | 'edit' | 'system' | 'sample';
 
 /** Why a tap was refused. The kiosk and phone say it in English or Spanish. */
-export type RefuseReason = 'already_in' | 'not_in' | 'on_break' | 'not_on_break';
+export type RefuseReason = 'already_in' | 'not_in' | 'on_break' | 'not_on_break' | 'week_locked';
 
 export interface PunchInput {
   readonly personId: string;
@@ -155,6 +155,22 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
     workDate = workDateForClockIn(input.at, near.filter((shift) => shift.siteId === input.siteId), site.timezone);
   } else workDate = before.workDate ?? wallClock(input.at, site.timezone).date;
 
+  const weekStart = weekStartOf(workDate, site.weekStart);
+  if (await isWeekApproved(tx, orgId, input.siteId, weekStart)) {
+    // An approved week is locked (SPEC 4.6). The tap is refused, never lost without a trace: the
+    // activity log keeps what came in, so payroll can reopen the week and add it by hand.
+    await tx.insert(activity).values({
+      orgId,
+      actorId: input.createdBy ?? null,
+      actorKind: input.deviceId ? 'device' : input.createdBy ? 'user' : 'system',
+      verb: 'punch.refused_week_locked',
+      entityType: 'person',
+      entityId: input.personId,
+      after: { kind: input.kind, at: input.at.toISOString(), siteId: input.siteId, workDate, weekStart, source: input.source, queued: input.queued ?? false },
+    });
+    return { status: 'refused', reason: 'week_locked', clock: before };
+  }
+
   let areaId = input.areaId ?? null;
   if (!areaId && input.kind === 'switch') areaId = before.areaId;
   if (areaId) {
@@ -172,7 +188,7 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
       breakKind: input.kind === 'break_start' ? (input.breakKind ?? 'meal') : null,
       punchedAt: input.at,
       workDate,
-      weekStart: weekStartOf(workDate, site.weekStart),
+      weekStart,
       areaId: input.kind === 'in' || input.kind === 'switch' ? areaId : null,
       pulseJobId: input.kind === 'in' || input.kind === 'switch' ? (input.pulseJobId ?? null) : null,
       source: input.source,
@@ -202,4 +218,10 @@ export async function defaultArea(executor: Executor, orgId: string, personId: s
     if (row?.areaId) return row.areaId;
   }
   return person?.usualAreaId ?? null;
+}
+
+/** True when the site's week is approved, so its punches and edits are locked (SPEC 4.6, trigger KC005). */
+export async function isWeekApproved(executor: Executor, orgId: string, siteId: string, weekStart: string): Promise<boolean> {
+  const result = await executor.execute(sql`SELECT crew.week_is_approved(${orgId}::uuid, ${siteId}::uuid, ${weekStart}::date) AS approved`);
+  return Boolean((result.rows[0] as { approved?: boolean } | undefined)?.approved);
 }

@@ -54,6 +54,7 @@ export interface Words {
   readonly notIn: string;
   readonly onBreakNow: string;
   readonly notOnBreak: string;
+  readonly weekLocked: string;
   readonly smile: string;
   readonly photoIn: (seconds: number) => string;
   readonly noCamera: string;
@@ -128,6 +129,7 @@ const EN: Words = {
   notIn: 'You are not clocked in. Clock in first.',
   onBreakNow: 'You are on a break. End your break first.',
   notOnBreak: 'You are not on a break.',
+  weekLocked: 'That week is already approved for payroll. Ask your supervisor to add this punch.',
   smile: 'Look at the camera',
   photoIn: (seconds) => `Photo in ${seconds}`,
   noCamera: 'The camera did not open. Your punch is saved without a photo.',
@@ -201,6 +203,7 @@ const ES: Words = {
   notIn: 'No ha marcado entrada. Marque entrada primero.',
   onBreakNow: 'Está en descanso. Termine su descanso primero.',
   notOnBreak: 'No está en descanso.',
+  weekLocked: 'Esa semana ya está aprobada para la nómina. Pida a su supervisor que agregue esta marca.',
   smile: 'Mire a la cámara',
   photoIn: (seconds) => `Foto en ${seconds}`,
   noCamera: 'La cámara no abrió. Su marca se guardó sin foto.',

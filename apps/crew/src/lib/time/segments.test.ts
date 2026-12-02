@@ -62,6 +62,13 @@ describe('time/segments (SPEC 4.2)', () => {
     expect(buildSegments([p('in', '07:00'), p('out', '08:00', { flags: ['sequence'] })], rules).problems).toEqual(['sequence']);
   });
 
+  it('a punch that arrived out of order stops counting once a supervisor fixed the day (SPEC 4.2, 4.6)', () => {
+    const day = [p('in', '07:00'), p('out', '08:00', { flags: ['sequence'] })];
+    expect(buildSegments(day, rules, new Map(), { reviewed: true }).problems).toEqual([]);
+    // A real gap still shows after a fix.
+    expect(buildSegments([p('in', '07:00'), p('break_start', '11:00'), p('out', '15:00', { flags: ['sequence'] })], rules, new Map(), { reviewed: true }).problems).toContain('missing_break_end');
+  });
+
   it('double taps within 60 seconds count once', () => {
     const result = buildSegments([p('in', '07:00'), p('in', '07:00:40'), p('out', '15:00'), p('out', '15:00:59')], rules);
     expect(result.problems).toEqual([]);

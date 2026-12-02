@@ -2,7 +2,7 @@
  * Home (docs/crew/SPEC.md 6.1 `/`): per site, on site now, scheduled and not here yet, this week's
  * worked hours against scheduled hours, and the time cards that need a fix, worst first, plus the
  * setup checklist until it is done. Leads see their crew only (the today board already scopes).
- * Approval, time off, certifications and the plan gap join Home with their phases.
+ * Weeks waiting for approval came with Phase 4; time off, certifications and the plan gap join with their phases.
  */
 import 'server-only';
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
@@ -17,6 +17,7 @@ import { weekStartOf } from '@/lib/time/zone';
 import { crewAccessFor } from './access';
 import type { DomainContext } from './_shared';
 import { readNeedsFix, readTodayBoard, type NeedsFixRow, type TodaySite } from './today-board';
+import { readWeeksToApprove } from './approvals';
 
 export interface HomeSite {
   readonly board: TodaySite;
@@ -33,11 +34,13 @@ export interface HomeDto {
   readonly steps: readonly SetupStepState[];
   readonly setupDone: boolean;
   readonly isLead: boolean;
+  /** Ended weeks with hours that are not approved yet, newest first (supervisors and up). */
+  readonly weeksToApprove: Awaited<ReturnType<typeof readWeeksToApprove>>;
 }
 
 export const readHome = scoped(async function readHome(ctx: DomainContext): Promise<HomeDto> {
   const access = await crewAccessFor(ctx);
-  const [boards, needsFix, signals] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId }).catch(() => null)]);
+  const [boards, needsFix, signals, weeksToApprove] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId }).catch(() => null), readWeeksToApprove(ctx)]);
   const siteRows = boards.length > 0 ? await db.select({ id: sites.id, weekStart: sites.weekStart }).from(sites).where(and(eq(sites.orgId, ctx.orgId), inArray(sites.id, boards.map((board) => board.siteId)))) : [];
   const out: HomeSite[] = [];
   for (const board of boards) {
@@ -64,5 +67,5 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     });
   }
   const steps = setupChecklist(signals);
-  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead' };
+  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', weeksToApprove };
 });

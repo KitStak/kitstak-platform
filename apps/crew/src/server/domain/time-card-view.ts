@@ -13,21 +13,21 @@ import { areas, kioskDevices, people, punchEdits, punches, sites } from '@/serve
 import { forbidden, notFound } from '@/server/errors';
 import { addDays, isRealDate } from '@/lib/dates';
 import { EXCEPTION_LABELS, isBlocking, type TimeException } from '@/lib/time/card';
+import { PUNCH_LABELS } from '@/lib/time/edits';
 import { describeRules } from '@/lib/time/presets';
-import { formatClock, weekDates } from '@/lib/time/zone';
+import { formatClock, wallClock, weekDates } from '@/lib/time/zone';
+import { canCrew } from '@/lib/permissions';
+import { sumDayHours100 } from '@/lib/time/hours';
 import { crewAccessFor } from './access';
+import { approvalForDay } from './approvals';
+import { editHistory, type EditHistoryEntry } from './punch-edits';
+import { siteInScope } from './people';
 import { isUuid, todayInZone, type DomainContext } from './_shared';
 import { personName } from './schedule-dto';
 import { clockStatus } from './punches';
 import { computeWeekCard, personWeekBasis } from './time-cards';
 
-export const PUNCH_LABELS: Readonly<Record<string, string>> = {
-  in: 'Clock in',
-  out: 'Clock out',
-  break_start: 'Start break',
-  break_end: 'End break',
-  switch: 'Switch',
-};
+export { PUNCH_LABELS };
 
 export const SOURCE_LABELS: Readonly<Record<string, string>> = {
   kiosk: 'Time clock',
@@ -56,6 +56,15 @@ export interface CardPunchDto {
   readonly flags: readonly string[];
   readonly superseded: boolean;
   readonly hasPhoto: boolean;
+  /** For a fixed punch: who changed or removed it, when and why. */
+  readonly fixedNote: string | null;
+  /** A punch a supervisor made with a fix. */
+  readonly fromFix: boolean;
+  /** `HH:MM` on the site clock, for the fix form. */
+  readonly clock24: string;
+  readonly areaId: string | null;
+  /** True when the time is on the day after the work date (a night shift). */
+  readonly nextDay: boolean;
 }
 
 export interface CardSegmentDto {
@@ -98,6 +107,14 @@ export interface TimeCardDto {
   readonly blocking: number;
   readonly rules: readonly string[];
   readonly self: boolean;
+  /** Hundredths of an hour, each day converted once and then added (SPEC 4.1): the same totals as the timesheet and the payroll file. */
+  readonly hours100: { readonly worked: number; readonly regular: number; readonly overtime: number; readonly doubleTime: number };
+  /** The site week is approved: the card is locked. */
+  readonly locked: { readonly approvedBy: string; readonly approvedAt: string } | null;
+  readonly canFix: boolean;
+  readonly history: readonly EditHistoryEntry[];
+  readonly areas: readonly { readonly id: string; readonly name: string }[];
+  readonly homeSiteId: string;
 }
 
 async function canReadPerson(ctx: DomainContext, person: { readonly id: string; readonly homeSiteId: string; readonly leadPersonId: string | null }): Promise<boolean> {
@@ -124,11 +141,15 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
   if (!basis) throw notFound('That person');
   const { card, rules, punches: live } = await computeWeekCard(db, ctx.orgId, basis);
   const end = addDays(basis.weekStart, 7);
-  const [all, areaRows, edits] = await Promise.all([
+  const [all, areaRows, edits, history, locked] = await Promise.all([
     db.select().from(punches).where(and(eq(punches.orgId, ctx.orgId), eq(punches.personId, personId), gte(punches.workDate, basis.weekStart), lt(punches.workDate, end))).orderBy(asc(punches.punchedAt)),
-    db.select({ id: areas.id, name: areas.name }).from(areas).where(eq(areas.orgId, ctx.orgId)),
+    db.select({ id: areas.id, name: areas.name, siteId: areas.siteId }).from(areas).where(and(eq(areas.orgId, ctx.orgId), isNull(areas.deletedAt))),
     db.select({ workDate: punchEdits.workDate }).from(punchEdits).where(and(eq(punchEdits.orgId, ctx.orgId), eq(punchEdits.personId, personId), gte(punchEdits.workDate, basis.weekStart), lt(punchEdits.workDate, end))),
+    editHistory(ctx.orgId, personId, basis.weekStart),
+    approvalForDay(ctx.orgId, basis.homeSiteId, basis.weekStart),
   ]);
+  const fixedBy = new Map(history.filter((entry) => entry.oldPunchId).map((entry) => [entry.oldPunchId!, entry]));
+  const madeByFix = new Set(history.map((entry) => entry.newPunchId).filter((id): id is string => Boolean(id)));
   const deviceIds = [...new Set(all.map((row) => row.deviceId).filter((id): id is string => Boolean(id)))];
   const devices = deviceIds.length > 0 ? await db.select({ id: kioskDevices.id, name: kioskDevices.name }).from(kioskDevices).where(and(eq(kioskDevices.orgId, ctx.orgId), inArray(kioskDevices.id, deviceIds))) : [];
   const areaName = new Map(areaRows.map((row) => [row.id, row.name]));
@@ -160,6 +181,14 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
         flags: row.flags,
         superseded: !liveIds.has(row.id),
         hasPhoto: Boolean(row.photoId),
+        fixedNote: fixedBy.has(row.id) ? `${fixedBy.get(row.id)!.kindLabel} by ${fixedBy.get(row.id)!.editedBy}: ${fixedBy.get(row.id)!.reasonLabel}. ${fixedBy.get(row.id)!.reason}` : null,
+        fromFix: madeByFix.has(row.id),
+        clock24: (() => {
+          const wall = wallClock(row.punchedAt, tz);
+          return `${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`;
+        })(),
+        areaId: row.areaId,
+        nextDay: wallClock(row.punchedAt, tz).date > day.workDate,
       })),
     segments: day.segments.map((segment) => ({
       kind: segment.kind,
@@ -196,6 +225,18 @@ export const readTimeCard = scoped(async function readTimeCard(ctx: DomainContex
     blocking: card.days.filter((day) => day.workDate !== openDate && day.exceptions.some(isBlocking)).length,
     rules: describeRules(rules),
     self: access.linkedPersonId === personId,
+    hours100: (() => {
+      // Worked is the sum of the three buckets, each day converted once: the timesheet and file total.
+      const regular = sumDayHours100(card.days.map((day) => day.regularMinutes));
+      const overtime = sumDayHours100(card.days.map((day) => day.otMinutes));
+      const doubleTime = sumDayHours100(card.days.map((day) => day.dtMinutes));
+      return { worked: regular + overtime + doubleTime, regular, overtime, doubleTime };
+    })(),
+    locked: locked ? { approvedBy: locked.approvedBy, approvedAt: locked.approvedAt } : null,
+    canFix: !locked && canCrew(access.role, 'punch:edit') && siteInScope(access, person.homeSiteId) && !(access.role === 'supervisor' && access.linkedPersonId === personId),
+    history,
+    areas: areaRows.filter((row) => row.siteId === person.homeSiteId).map((row) => ({ id: row.id, name: row.name })),
+    homeSiteId: person.homeSiteId,
   };
 });
 

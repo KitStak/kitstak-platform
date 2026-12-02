@@ -74,6 +74,7 @@ export function toDomainError(error: unknown): unknown {
     if (pg.constraint?.endsWith('_source_ref_key')) return conflict('That row was already brought in from its source.');
     return conflict(message ?? 'That would create a duplicate. Check the code or number and try again.');
   }
+  if (pg.code === 'KC005') return conflict('That week is approved for payroll, so it is locked. Ask payroll to reopen it first.');
   if (pg.code === '23503') return invalid('That points at a record that does not exist in this workspace.');
   if (pg.code === '23514') return invalid('One of the values is outside what Crew can store. Check it and try again.');
   return error;

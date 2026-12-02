@@ -65,7 +65,7 @@ export function PhoneClockView({ initial }: { readonly initial: PhoneClockDto })
       if (data.status === 'refused') {
         if (data.reason === 'outside_fence') setNotice({ tone: 'error', text: t.blocked(distanceText(data.distanceM), clock.site.name) });
         else if (data.reason === 'off') setNotice({ tone: 'error', text: t.phoneOff });
-        else setNotice({ tone: 'error', text: data.reason === 'already_in' ? t.alreadyIn(data.sinceText) : data.reason === 'not_in' ? t.notIn : data.reason === 'on_break' ? t.onBreakNow : t.notOnBreak });
+        else setNotice({ tone: 'error', text: data.reason === 'already_in' ? t.alreadyIn(data.sinceText) : data.reason === 'not_in' ? t.notIn : data.reason === 'on_break' ? t.onBreakNow : data.reason === 'week_locked' ? t.weekLocked : t.notOnBreak });
       } else if (data.status === 'already') setNotice({ tone: 'ok', text: t.alreadyDone });
       else {
         const done = kind === 'in' ? t.doneIn(data.atText) : kind === 'out' ? t.doneOut(data.atText) : kind === 'break_start' ? (breakKind === 'rest' ? t.doneRest(data.atText) : t.doneMeal(data.atText)) : kind === 'break_end' ? t.doneBreakEnd(data.atText) : t.doneSwitch(data.atText, areaName(area));

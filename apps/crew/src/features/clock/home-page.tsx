@@ -1,6 +1,6 @@
 import 'server-only';
 import Link from 'next/link';
-import { AlarmClock, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Smartphone, Tablet, TriangleAlert, Wrench } from 'lucide-react';
+import { AlarmClock, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Lock, LockOpen, Smartphone, Tablet, TriangleAlert, Wrench } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/crew/button-link';
 import { Badge, ProgressBar } from '@/components/ui';
@@ -179,6 +179,45 @@ export async function HomePage() {
             </ul>
           )}
         </Panel>
+
+        {home.weeksToApprove.length > 0 ? (
+          <Panel
+            title={
+              <span className="flex items-center gap-2">
+                <Lock aria-hidden className="size-4 text-icon" />
+                Weeks to approve
+                <Badge tone="info">{home.weeksToApprove.length}</Badge>
+              </span>
+            }
+            action={
+              <Link href={routes.time()} className="text-sm font-medium text-fg-link hover:underline">
+                Open Time
+              </Link>
+            }
+          >
+            <ul className="divide-y divide-border-subtle" data-testid="home-weeks-to-approve">
+              {home.weeksToApprove.slice(0, 6).map((week) => (
+                <li key={`${week.siteId}${week.weekStart}`}>
+                  <Link href={routes.time(week.siteId, week.weekStart)} className="flex items-center gap-3 px-1 py-2.5 hover:bg-muted">
+                    {week.reopened ? <LockOpen aria-hidden className="size-4 shrink-0 text-warning-text" /> : <CalendarDays aria-hidden className="size-4 shrink-0 text-icon" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-fg">
+                        {week.siteName}, week of {formatDate(week.weekStart)}
+                      </span>
+                      <span className="block truncate text-xs text-fg-secondary">
+                        {week.people} {week.people === 1 ? 'person' : 'people'}
+                        {week.reopened ? ' · Reopened by payroll' : ''}
+                        {week.blocking > 0 ? ` · ${week.blocking === 1 ? '1 card needs a fix first' : `${week.blocking} cards need a fix first`}` : ' · Ready to approve'}
+                      </span>
+                    </span>
+                    {week.blocking > 0 ? <Badge tone="warning">Fix first</Badge> : <Badge tone="success">Ready</Badge>}
+                    <ArrowRight aria-hidden className="size-4 shrink-0 text-icon" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
 
         <div className="grid gap-3 sm:grid-cols-3">
           {[

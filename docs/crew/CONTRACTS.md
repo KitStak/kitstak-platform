@@ -106,6 +106,27 @@ needs the PIN, even on a badge clock (a forgotten badge is no reason to skip it)
 forgotten clock out (`currentRun`): that day keeps "No clock out" and the person can clock in the next day. A shift still going is never
 shown as "No clock out" on Home or a time card. Paid breaks count as worked minutes; rule changes apply to whole weeks (the effective date
 snaps to the site week start). Time cards count from rounded clock in and out only; the real time is always kept and shown beside it.
-Rules to keep: never write `crew.punches` outside `recordPunch` (Phase 4 edits supersede through `punch_edits`); inside a transaction run
+Rules to keep: never write `crew.punches` outside `recordPunch` and `editPunch` (`punch-edits.ts`, which supersedes through `punch_edits`); inside a transaction run
 statements one after another (one connection); a purge or test cleanup sets `crew.allow_purge` locally (the 0004 triggers let it through).
 Phase 4 adds `week_approvals`, the lock trigger on `(site_id, week_start)`, Fix on the time card and the payroll exports.
+
+**Phase 4: approve hours and export** (2026-12-01, migration `0005_crew_approvals`). Pure: `src/lib/time/hours.ts` (hundredths of an hour
+converted once per person, day and bucket, then added, so the timesheet, the time card and the file show the same totals to the cent;
+`hoursHashInput`; the by week and by day layouts of 7.1 with `buildHoursFile`; `isoLocal`), `src/lib/time/edits.ts` (reason codes and
+labels, suggested punch and reason per exception). Domain: `week-hours.ts` (site week days, the sha256 hours hash, approval row,
+login names), `approvals.ts` (`readTimesheet`, `approveWeek`, `reopenWeek`, `readWeeksToApprove`), `punch-edits.ts` (`editPunch`
+add, change or void with a reason, `editHistory`), `time-fixes.ts` (`readFixes`), `payroll-export.ts` (`previewPayrollExport`,
+`createPayrollExport`, `downloadPayrollExport`, `readExportCenter`, `exportHoursCsv`, `exportPunchesCsv`). `recordPunch` refuses a tap
+into an approved week with reason `week_locked` (kiosk and phone say so in English and Spanish) and logs `punch.refused_week_locked`;
+`rebuildTimeCards` keeps the days of an approved site week frozen; `saveLaborRules` refuses a rule date inside an approved week; KC005
+maps to a plain CONFLICT. Screens: `/time` (timesheet with Approve week, Reopen, filters, phone cards), `/time/[personId]` (Fix: add,
+change, remove with a reason, the original struck through with who and why, fixes on this day, the lock banner), `/time/fixes`,
+`/time/export` (pick approved weeks, layout, preview, download, past exports with "changed after export"), `/export` (hours.csv and
+punches.csv), Home "Weeks to approve", palette actions. API: `GET /api/v1/time/week`, `GET /api/v1/time/person`,
+`GET /api/v1/payroll/<id>.csv`, `GET /api/v1/export/hours.csv|punches.csv`. Notices: `week_approved` (to payroll), `week_reopened`
+(to the approver). Choices made here (owner can change): a week can be approved only after it ends in site time (so nobody is locked
+out of the clock mid week); every warning must be ticked "OK as is" (Tick all is one click); the approver must look at hours that have
+not changed since the page opened (`hoursHash`); a supervisor cannot fix their own time card; a punch that arrived out of order (flag
+`sequence`) stops blocking once any fix is made on that day (the day is then judged by its punches alone); the by week row uses the
+person's labor class; no time off columns until Phase 5 adds paid types; QuickBooks Payroll layout not built (its format is not yet
+confirmed against QuickBooks docs, 7.1).

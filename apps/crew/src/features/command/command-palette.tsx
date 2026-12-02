@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { CornerDownLeft, Keyboard, LayoutGrid, LogOut, Moon, Rocket, Search, Sun, TabletSmartphone, UserPlus, UserCheck } from 'lucide-react';
+import { CornerDownLeft, Download, Keyboard, LayoutGrid, Lock, LogOut, Moon, Rocket, Search, Sun, TabletSmartphone, UserPlus, UserCheck, Wrench } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
 import { Kbd, cn, toast } from '@/components/ui';
@@ -120,6 +120,21 @@ export function CommandPalette() {
             {canCrew(crewRole, 'kiosk:manage') ? (
               <Item value="Make kiosk link" keywords={['time clock', 'tablet', 'device']} icon={<TabletSmartphone aria-hidden />} onSelect={() => go(routes.settingsKiosks())}>
                 Make kiosk link
+              </Item>
+            ) : null}
+            {canCrew(crewRole, 'hours:approve') ? (
+              <Item value="Approve week" keywords={['timesheet', 'hours', 'lock', 'payroll']} icon={<Lock aria-hidden />} onSelect={() => go(routes.time())}>
+                Approve week
+              </Item>
+            ) : null}
+            {canCrew(crewRole, 'punch:edit') ? (
+              <Item value="Fix time cards" keywords={['needs a fix', 'missing clock out', 'punch']} icon={<Wrench aria-hidden />} onSelect={() => go(routes.timeFixes())}>
+                Fix time cards
+              </Item>
+            ) : null}
+            {canCrew(crewRole, 'export:payroll') ? (
+              <Item value="Payroll export" keywords={['export hours', 'csv', 'payroll file']} icon={<Download aria-hidden />} onSelect={() => go(routes.timeExport())}>
+                Payroll export
               </Item>
             ) : null}
             <Item value="Getting started" keywords={['welcome', 'setup', 'checklist']} icon={<Rocket aria-hidden />} onSelect={() => go(routes.welcome())}>

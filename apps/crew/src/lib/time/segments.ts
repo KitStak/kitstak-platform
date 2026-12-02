@@ -117,7 +117,16 @@ export type CountFrom = ReadonlyMap<string, Date>;
 
 const seconds = (from: Date, to: Date): number => Math.max(0, Math.round((to.getTime() - from.getTime()) / 1000));
 
-export function buildSegments(punches: readonly EnginePunch[], rules: SegmentRules, countFrom: CountFrom = new Map()): SegmentResult {
+/**
+ * `reviewed`: a supervisor fixed something on this day (a punch edit), so a punch that once arrived
+ * out of order (flag `sequence`) no longer counts as a problem by itself. The day is then judged by
+ * its punches alone: a real gap still shows as missing, out of order or clocked in twice.
+ */
+export interface SegmentOptions {
+  readonly reviewed?: boolean;
+}
+
+export function buildSegments(punches: readonly EnginePunch[], rules: SegmentRules, countFrom: CountFrom = new Map(), options: SegmentOptions = {}): SegmentResult {
   const sorted = [...punches].sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id));
   const kept: EnginePunch[] = [];
   for (const punch of sorted) {
@@ -154,7 +163,7 @@ export function buildSegments(punches: readonly EnginePunch[], rules: SegmentRul
 
   kept.forEach((punch, index) => {
     const at = effective[index]!;
-    if (punch.flags?.includes('sequence')) problems.add('sequence');
+    if (!options.reviewed && punch.flags?.includes('sequence')) problems.add('sequence');
     switch (punch.kind) {
       case 'in':
         if (state === 'off') {

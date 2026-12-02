@@ -5,7 +5,8 @@
  * Federal preset, and five areas per site. Phase 1 adds labor classes, the Brightway Staffing
  * agency, 48 people with their leads and logins, and the explicit Crew roles. Phase 2 adds shift templates, last week and
  * this week published and a draft of next week. Phase 3 adds a time clock per site, the MLT1 fence and
- * punches from the start of last week up to now. Idempotent: run it as often as you like. Later phases
+ * punches from the start of last week up to now. Phase 4 fixes and approves KS2 last week and sends it to
+ * payroll once, and leaves MLT1 last week waiting for approval. Idempotent: run it as often as you like. Later phases
  * add punches and the `northwind-robotics` and `crew-only` stories.
  */
 import { closeSeed, seedContext } from './context';
@@ -13,6 +14,7 @@ import { seedPhase0 } from './phase0';
 import { SEED_PIN, seedPhase1 } from './phase1';
 import { seedPhase2 } from './phase2';
 import { seedPhase3 } from './phase3';
+import { seedPhase4 } from './phase4';
 
 function argument(name: string): string | undefined {
   const prefix = `--${name}=`;
@@ -21,7 +23,7 @@ function argument(name: string): string | undefined {
 
 async function main(): Promise<void> {
   const slug = argument('org') ?? 'kitstak';
-  if (slug !== 'kitstak') throw new Error(`Phases 0 to 3 have a seed for org kitstak only (asked for ${slug}).`);
+  if (slug !== 'kitstak') throw new Error(`Phases 0 to 4 have a seed for org kitstak only (asked for ${slug}).`);
   const ctx = await seedContext(slug);
   const started = Date.now();
   const summary = await seedPhase0(ctx);
@@ -33,6 +35,8 @@ async function main(): Promise<void> {
   const clock = await seedPhase3(ctx, { appUrl: process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL });
   process.stdout.write(`db:seed: phase 3 for ${slug} in ${Date.now() - started} ms ${JSON.stringify({ devices: clock.devices, punches: clock.punches })}\n`);
   for (const link of clock.kioskLinks) process.stdout.write(`db:seed: time clock ${link} (local dev only)\n`);
+  const hours = await seedPhase4(ctx);
+  process.stdout.write(`db:seed: phase 4 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(hours)}\n`);
   if (process.env.NODE_ENV !== 'production') process.stdout.write(`db:seed: every seeded person has kiosk PIN ${SEED_PIN} (local dev only)\n`);
 }
 

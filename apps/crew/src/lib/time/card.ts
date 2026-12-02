@@ -82,6 +82,8 @@ export interface BuildWeekInput {
   /** Work dates that had a scheduled shift (else worked days get `no_shift`). */
   readonly shiftDates?: ReadonlySet<string>;
   readonly exempt?: boolean;
+  /** Work dates a supervisor fixed with a punch edit (see `buildSegments` `reviewed`). */
+  readonly reviewedDates?: ReadonlySet<string>;
 }
 
 function buildDay(workDate: string, punches: readonly CardPunch[], input: BuildWeekInput): Omit<DayCard, 'regularMinutes' | 'otMinutes' | 'dtMinutes' | 'why'> {
@@ -92,7 +94,8 @@ function buildDay(workDate: string, punches: readonly CardPunch[], input: BuildW
     const moved = roundPunch(punch.at, punch.kind, rules.roundingMode, rules.roundIncrementMinutes, timeZone);
     if (moved.getTime() !== punch.at.getTime()) rounded.set(punch.id, moved);
   }
-  const result = buildSegments(punches, rules, rounded);
+  const reviewed = input.reviewedDates?.has(workDate) ?? false;
+  const result = buildSegments(punches, rules, rounded, { reviewed });
   const sum = (kind: Segment['kind']) => result.segments.filter((segment) => segment.kind === kind).reduce((total, segment) => total + segment.seconds, 0);
   const workSeconds = sum('work');
   const paidSeconds = sum('paid_break');
@@ -104,7 +107,7 @@ function buildDay(workDate: string, punches: readonly CardPunch[], input: BuildW
   for (const punch of result.kept) {
     if (punch.verified === false) exceptions.add('unverified');
     if (punch.insideFence === false) exceptions.add('outside_fence');
-    for (const flag of punch.flags ?? []) if (flag === 'clock_skew' || flag === 'photo_missing' || flag === 'long_offline' || flag === 'sequence') exceptions.add(flag);
+    for (const flag of punch.flags ?? []) if (flag === 'clock_skew' || flag === 'photo_missing' || flag === 'long_offline' || (flag === 'sequence' && !reviewed)) exceptions.add(flag);
   }
   if (workedMinutes > LONG_DAY_MINUTES) exceptions.add('long_day');
   if (workedMinutes > 0 && input.shiftDates && !input.shiftDates.has(workDate)) exceptions.add('no_shift');

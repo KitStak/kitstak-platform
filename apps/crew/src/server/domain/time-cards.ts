@@ -6,9 +6,9 @@
  * counting minutes from every site. Not an entry point: callers check the role first.
  */
 import 'server-only';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, notInArray } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
-import { breakRules, people, personPay, punches, siteRules, sites, timeDays, timeSegments } from '@/server/db/schema';
+import { breakRules, people, personPay, punchEdits, punches, siteRules, sites, timeDays, timeSegments, weekApprovals } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import { buildWeekCard, type CardPunch, type WeekCard } from '@/lib/time/card';
 import { FEDERAL, type BreakKind, type BreakRule, type RoundIncrement, type RoundingMode, type RulePreset, type RuleSet } from '@/lib/time/presets';
@@ -99,6 +99,10 @@ export async function computeWeekCard(executor: Executor, orgId: string, basis: 
     .orderBy(asc(punches.punchedAt));
   const found = override ? { id: null, rules: override } : await rulesInForce(executor, orgId, basis.homeSiteId, basis.weekStart);
   const shifts = await publishedPersonShifts(executor, orgId, [basis.personId], basis.weekStart, end);
+  const edited = await executor
+    .selectDistinct({ workDate: punchEdits.workDate })
+    .from(punchEdits)
+    .where(and(eq(punchEdits.orgId, orgId), eq(punchEdits.personId, basis.personId), gte(punchEdits.workDate, basis.weekStart), lt(punchEdits.workDate, end)));
   const card = buildWeekCard({
     weekStart: basis.weekStart,
     timeZone: basis.timezone,
@@ -106,22 +110,39 @@ export async function computeWeekCard(executor: Executor, orgId: string, basis: 
     punches: live.map(toCardPunch),
     shiftDates: new Set(shifts.map((shift) => shift.workDate)),
     exempt: basis.exempt,
+    reviewedDates: new Set(edited.map((row) => row.workDate)),
   });
   return { card, rulesId: found.id, rules: found.rules, punches: live };
 }
 
+/** Sites whose week starting `weekStart` is approved: their time days are frozen (SPEC 4.6). */
+export async function approvedSitesForWeek(executor: Executor, orgId: string, weekStart: string): Promise<string[]> {
+  const rows = await executor
+    .select({ siteId: weekApprovals.siteId })
+    .from(weekApprovals)
+    .where(and(eq(weekApprovals.orgId, orgId), eq(weekApprovals.weekStart, weekStart), eq(weekApprovals.status, 'approved')));
+  return rows.map((row) => row.siteId);
+}
+
 /**
  * Rebuilds `time_segments` and `time_days` for the person's overtime week that holds `date`.
- * Runs in the caller's transaction, so a punch and its time card commit together.
+ * Runs in the caller's transaction, so a punch and its time card commit together. Days at a site
+ * whose week is approved are frozen: approval froze their overtime split, so they are kept as they are.
  */
 export async function rebuildTimeCards(tx: Executor, orgId: string, personId: string, date: string): Promise<WeekCard | null> {
   const basis = await personWeekBasis(tx, orgId, personId, date);
   if (!basis) return null;
   const { card, rulesId } = await computeWeekCard(tx, orgId, basis);
   const end = addDays(basis.weekStart, 7);
-  await tx.delete(timeSegments).where(and(eq(timeSegments.orgId, orgId), eq(timeSegments.personId, personId), gte(timeSegments.workDate, basis.weekStart), lt(timeSegments.workDate, end)));
-  await tx.delete(timeDays).where(and(eq(timeDays.orgId, orgId), eq(timeDays.personId, personId), gte(timeDays.workDate, basis.weekStart), lt(timeDays.workDate, end)));
-  const segmentRows = card.days.flatMap((day) =>
+  const frozenSites = await approvedSitesForWeek(tx, orgId, basis.weekStart);
+  const frozenDays = frozenSites.length > 0
+    ? new Set((await tx.select({ workDate: timeDays.workDate }).from(timeDays).where(and(eq(timeDays.orgId, orgId), eq(timeDays.personId, personId), gte(timeDays.workDate, basis.weekStart), lt(timeDays.workDate, end), inArray(timeDays.siteId, frozenSites)))).map((row) => row.workDate))
+    : new Set<string>();
+  const notFrozenSite = <T extends typeof timeSegments.siteId | typeof timeDays.siteId>(column: T) => (frozenSites.length > 0 ? notInArray(column, frozenSites) : undefined);
+  await tx.delete(timeSegments).where(and(eq(timeSegments.orgId, orgId), eq(timeSegments.personId, personId), gte(timeSegments.workDate, basis.weekStart), lt(timeSegments.workDate, end), notFrozenSite(timeSegments.siteId)));
+  await tx.delete(timeDays).where(and(eq(timeDays.orgId, orgId), eq(timeDays.personId, personId), gte(timeDays.workDate, basis.weekStart), lt(timeDays.workDate, end), notFrozenSite(timeDays.siteId)));
+  const live = card.days.filter((day) => !frozenDays.has(day.workDate) && !frozenSites.includes(day.siteId ?? basis.homeSiteId));
+  const segmentRows = live.flatMap((day) =>
     day.segments.map((segment) => ({
       orgId,
       personId,
@@ -136,10 +157,10 @@ export async function rebuildTimeCards(tx: Executor, orgId: string, personId: st
     })),
   );
   if (segmentRows.length > 0) await tx.insert(timeSegments).values(segmentRows);
-  if (card.days.length > 0) {
+  if (live.length > 0) {
     const now = new Date();
     await tx.insert(timeDays).values(
-      card.days.map((day) => ({
+      live.map((day) => ({
         orgId,
         personId,
         workDate: day.workDate,

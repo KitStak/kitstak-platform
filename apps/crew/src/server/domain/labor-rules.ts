@@ -9,8 +9,8 @@ import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { breakRules, people, punches, siteRules, sites } from '@/server/db/schema';
-import { invalid } from '@/server/errors';
-import { addDays, isRealDate } from '@/lib/dates';
+import { conflict, invalid } from '@/server/errors';
+import { addDays, formatDate, isRealDate } from '@/lib/dates';
 import { BLOCKING_EXCEPTIONS, EXCEPTION_LABELS, type TimeException } from '@/lib/time/card';
 import { describeRules, ROUND_INCREMENTS, type BreakRule, type RuleSet } from '@/lib/time/presets';
 import { formatClock, weekStartOf } from '@/lib/time/zone';
@@ -115,6 +115,10 @@ export const saveLaborRules = scoped(async function saveLaborRules(ctx: DomainCo
   return inTx(async (tx) => {
     const site = await loadSite(tx, ctx.orgId, input.siteId);
     const from = weekStartOf(input.effectiveFrom, site.weekStart);
+    const touched = (await tx.execute(sql`SELECT crew.rule_touches_approved(${ctx.orgId}::uuid, ${site.id}::uuid, ${from}::date)::text AS week`)).rows[0] as { week?: string | null } | undefined;
+    if (touched?.week) {
+      throw conflict(`The week of ${formatDate(touched.week)} is approved for payroll, and these rules would change it. Pick a start date after that week, or ask payroll to reopen it first.`);
+    }
     const values = {
       preset: rules.preset,
       roundingMode: rules.roundingMode,

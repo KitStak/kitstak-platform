@@ -1,5 +1,5 @@
-/** 5.4 Clock (migration 0004): kiosk devices, punches (append only), punch edits, and the rebuilt time segments and days. */
-import { boolean, date, integer, jsonb, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core';
+/** 5.4 Clock (migrations 0004 and 0005): kiosk devices, punches (append only), punch edits, the rebuilt time segments and days, week approvals and payroll exports. */
+import { bigint, boolean, date, integer, jsonb, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core';
 import { base, createdAt, crewSchema, deletedAt, orgId, tstz, updatedAt, version } from './_shared';
 
 export const kioskDevices = crewSchema.table('kiosk_devices', {
@@ -116,3 +116,53 @@ export const timeDays = crewSchema.table(
   },
   (t) => [primaryKey({ columns: [t.orgId, t.personId, t.workDate], name: 'time_days_pkey' })],
 );
+
+/** One warning an approver ticked "OK as is" (SPEC 4.6). */
+export interface AcceptedWarning {
+  readonly personId: string;
+  readonly workDate: string;
+  readonly codes: readonly string[];
+}
+
+/** One row per site and week (migration 0005). An approved row locks the week's punches and edits (trigger KC005). */
+export const weekApprovals = crewSchema.table('week_approvals', {
+  ...base(),
+  siteId: uuid('site_id').notNull(),
+  weekStart: date('week_start').notNull(),
+  status: text('status').notNull().default('approved'),
+  approvedBy: uuid('approved_by'),
+  approvedAt: tstz('approved_at').notNull().defaultNow(),
+  accepted: jsonb('accepted').$type<AcceptedWarning[]>().notNull().default([]),
+  reopenedBy: uuid('reopened_by'),
+  reopenedAt: tstz('reopened_at'),
+  reopenReason: text('reopen_reason'),
+  approveCount: integer('approve_count').notNull().default(1),
+  hoursHash: text('hours_hash').notNull(),
+  approvedMinutes: integer('approved_minutes').notNull().default(0),
+  people: integer('people').notNull().default(0),
+  version: version(),
+});
+
+/** One site and week inside a payroll export, with the hours hash it had then. */
+export interface ExportedWeek {
+  readonly siteId: string;
+  readonly weekStart: string;
+  readonly hoursHash: string;
+}
+
+/** The payroll export log (migration 0005). The file itself is a `crew.attachments` row. */
+export const payrollExports = crewSchema.table('payroll_exports', {
+  ...base(),
+  format: text('format').notNull(),
+  siteIds: uuid('site_ids').array().notNull(),
+  weekStart: date('week_start').notNull(),
+  weekEnd: date('week_end').notNull(),
+  weeks: jsonb('weeks').$type<ExportedWeek[]>().notNull().default([]),
+  rowCount: integer('row_count').notNull(),
+  totalMinutes: integer('total_minutes').notNull().default(0),
+  totalHours100: bigint('total_hours100', { mode: 'number' }).notNull().default(0),
+  hoursHash: text('hours_hash').notNull(),
+  fileName: text('file_name').notNull(),
+  fileAttachmentId: uuid('file_attachment_id'),
+  createdBy: uuid('created_by'),
+});
