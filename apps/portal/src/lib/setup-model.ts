@@ -134,13 +134,26 @@ export interface SetupSignals {
     readonly crew_connect: boolean | null;
   } | null;
   /**
+   * KitStak Ledger (docs/ledger/SPEC.md 10): set only when the org passes the Ledger preview gate and
+   * Ledger is installed. Omitted = no Ledger steps.
+   */
+  readonly ledgerEntitled?: boolean;
+  /** The five Ledger signals from `getSetupSignals` in `@kitstak/ledger-bridge`. */
+  readonly ledger?: {
+    readonly ledger_customer: boolean;
+    readonly ledger_first_invoice: boolean;
+    readonly ledger_first_bill: boolean;
+    readonly ledger_bank: boolean;
+    readonly ledger_books: boolean;
+  } | null;
+  /**
    * Set only for a team that started a free trial or has a plan. Left out (or null) for teams on
    * a manual grant and teams with no trial: they never see the "Pick your plan" step.
    */
   readonly billing?: SetupBillingSignal | null;
 }
 
-export type SetupScope = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse' | 'crew';
+export type SetupScope = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 export type SetupStepStatus = 'todo' | 'done' | 'skipped';
 
 export type SetupStepKey =
@@ -163,6 +176,11 @@ export type SetupStepKey =
   | 'crew_kiosk'
   | 'crew_approve'
   | 'crew_connect'
+  | 'ledger_customer'
+  | 'ledger_first_invoice'
+  | 'ledger_first_bill'
+  | 'ledger_bank'
+  | 'ledger_books'
   | 'billing_plan';
 
 export const SETUP_STEP_KEYS: readonly SetupStepKey[] = [
@@ -185,6 +203,11 @@ export const SETUP_STEP_KEYS: readonly SetupStepKey[] = [
   'crew_kiosk',
   'crew_approve',
   'crew_connect',
+  'ledger_customer',
+  'ledger_first_invoice',
+  'ledger_first_bill',
+  'ledger_bank',
+  'ledger_books',
   'billing_plan',
 ];
 
@@ -239,6 +262,7 @@ const wantsPulseConnect = (signals: SetupSignals, profile: SetupProfile | null):
 const wantsCrew = (signals: SetupSignals): boolean => signals.crewEntitled === true && signals.crew !== undefined && signals.crew !== null;
 /** Sending hours to Pulse is offered only when Pulse is also in the plan (docs/crew/SPEC.md 9). */
 const wantsCrewConnect = (signals: SetupSignals): boolean => wantsCrew(signals) && wantsPulse(signals);
+const wantsLedger = (signals: SetupSignals): boolean => signals.ledgerEntitled === true && signals.ledger !== undefined && signals.ledger !== null;
 /** Solo founders skip the invite step — unless a teammate or invite shows up anyway. */
 const wantsInvite = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
   profile?.teamSize !== 'solo' || signals.memberCount > 1 || signals.pendingInvites > 0;
@@ -465,6 +489,62 @@ const BLUEPRINTS: readonly StepBlueprint[] = [
     include: wantsCrewConnect,
   },
   {
+    key: 'ledger_customer',
+    scope: 'ledger',
+    title: 'Add a customer to invoice',
+    description: 'Pick a customer and add the email invoices go to.',
+    cta: 'Open customers',
+    minutes: 2,
+    auto: true,
+    detect: (signals) => signals.ledger?.ledger_customer === true,
+    include: wantsLedger,
+  },
+  {
+    key: 'ledger_first_invoice',
+    scope: 'ledger',
+    title: 'Send your first invoice',
+    description: 'Make an invoice, or draft one from WMS or Pulse work, and send it.',
+    cta: 'New invoice',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => signals.ledger?.ledger_first_invoice === true,
+    requires: 'ledger_customer',
+    include: wantsLedger,
+  },
+  {
+    key: 'ledger_first_bill',
+    scope: 'ledger',
+    title: 'Enter a bill',
+    description: 'Type in a bill you owe, or snap a photo of it.',
+    cta: 'New bill',
+    minutes: 2,
+    auto: true,
+    detect: (signals) => signals.ledger?.ledger_first_bill === true,
+    include: wantsLedger,
+  },
+  {
+    key: 'ledger_bank',
+    scope: 'ledger',
+    title: 'Bring in a bank statement',
+    description: 'Upload a CSV from your bank and match it to what Ledger knows.',
+    cta: 'Open bank',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => signals.ledger?.ledger_bank === true,
+    include: wantsLedger,
+  },
+  {
+    key: 'ledger_books',
+    scope: 'ledger',
+    title: 'Connect QuickBooks Online',
+    description: 'Send invoices, bills and payments to QuickBooks on their own.',
+    cta: 'Connect QuickBooks',
+    minutes: 2,
+    auto: true,
+    detect: (signals) => signals.ledger?.ledger_books === true,
+    include: wantsLedger,
+  },
+  {
     // Always the last step. `ready` during a free trial, `done` once a card is on file or the
     // plan is paid. Never shown to teams on a manual grant or with no trial.
     key: 'billing_plan',
@@ -495,7 +575,7 @@ const LAST_STEPS: readonly SetupStepKey[] = ['billing_plan'];
 function scopeOrder(profile: SetupProfile | null): readonly SetupScope[] {
   const wmsFirst =
     profile !== null && (profile.businessType === '3pl' || profile.businessType === 'distributor');
-  return wmsFirst ? ['portal', 'wms', 'crm', 'projects', 'pulse', 'crew'] : ['portal', 'crm', 'wms', 'projects', 'pulse', 'crew'];
+  return wmsFirst ? ['portal', 'wms', 'crm', 'projects', 'pulse', 'crew', 'ledger'] : ['portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
 }
 
 /** Explicit per-step override rows from core.onboarding_progress. */
@@ -686,7 +766,8 @@ export function pickGuideSteps(steps: readonly SetupStep[], max: number = GUIDE_
   const chosen = new Set<SetupStepKey>();
   // Crew is a preview, not an app the team picked on the plan: its steps fill the quick start only
   // when the plan's own steps leave room. Otherwise they wait under "more steps".
-  const passes = [queues.filter((queue) => queue[0]?.scope !== 'crew'), queues.filter((queue) => queue[0]?.scope === 'crew')];
+  const preview = (queue: (typeof queues)[number]): boolean => queue[0]?.scope === 'crew' || queue[0]?.scope === 'ledger';
+  const passes = [queues.filter((queue) => !preview(queue)), queues.filter(preview)];
   for (const pass of passes) {
     for (let round = 0; chosen.size < room; round += 1) {
       let took = false;

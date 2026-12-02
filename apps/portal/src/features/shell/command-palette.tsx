@@ -43,6 +43,8 @@ export interface CommandPaletteProps {
   readonly pulseUrl?: string;
   /** KitStak Crew origin, passed only for an org the preview gate lets in (omitted: no Crew entry). */
   readonly crewUrl?: string;
+  /** KitStak Ledger origin, passed only for an org the preview gate lets in (omitted: no Ledger entry). */
+  readonly ledgerUrl?: string;
   readonly entitled: { readonly crm: boolean; readonly wms: boolean; readonly projects?: boolean; readonly pulse?: boolean };
   /** A person who only manages billing: no app rows, no launcher and no setup guide. */
   readonly billingOnly?: boolean;
@@ -124,6 +126,7 @@ export function CommandPalette({
   projectsUrl,
   pulseUrl,
   crewUrl,
+  ledgerUrl,
   entitled,
   billingOnly = false,
   showTrigger = true,
@@ -344,6 +347,18 @@ export function CommandPalette({
                   external
                 >
                   Open Crew
+                </PaletteItem>
+              ) : null}
+              {ledgerUrl ? (
+                <PaletteItem
+                  value="open-ledger"
+                  keywords={['ledger', 'money', 'invoices', 'bills', 'books', 'accounting', 'bank']}
+                  onSelect={() => openApp(ledgerUrl)}
+                  icon={<AppIcon app="ledger" size={20} className="-m-0.5" />}
+                  meta="Bill it. Pay it. Close it."
+                  external
+                >
+                  Open Ledger
                 </PaletteItem>
               ) : null}
               {pulseUrl && entitled.pulse ? (

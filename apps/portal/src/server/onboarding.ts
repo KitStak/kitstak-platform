@@ -10,6 +10,7 @@ import { invitation, member, onboardingProgress } from '@kitstak/db/schema';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import { getSetupSignals as getPulseSetupSignals, type BridgeExecutor } from '@kitstak/pulse-bridge';
 import { getSetupSignals as getCrewSetupSignals, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
+import { getSetupSignals as getLedgerSetupSignals, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
 import { formatDayShort } from '@kitstak/billing/catalog';
 import type { PlanState } from '@kitstak/billing/plan-state';
 import { getPlanState } from '@kitstak/billing/server';
@@ -122,7 +123,9 @@ async function getSetupSignals(
       : Promise.resolve(0);
   // Crew is a preview app (docs/crew/SPEC.md 3.4): its steps show only for an org the preview gate lets in.
   const crewOpen = previewAccess('crew', orgId) === 'full';
-  const [team, plan, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse, crew] =
+  // Ledger too (docs/ledger/SPEC.md 10): after the plan's own steps, only for an org the gate lets in.
+  const ledgerOpen = previewAccess('ledger', orgId) === 'full';
+  const [team, plan, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse, crew, ledgerCounts] =
     await Promise.all([
       teamSignals(orgId),
       planStateOrNull(orgId),
@@ -147,7 +150,18 @@ async function getSetupSignals(
       getPulseSetupSignals(db as unknown as BridgeExecutor, orgId),
       // to_regclass guarded inside the bridge: null when Crew is not installed here.
       crewOpen ? getCrewSetupSignals(db as unknown as CrewBridgeExecutor, { orgId }) : Promise.resolve(null),
+      // to_regclass guarded inside the bridge: null when Ledger is not installed here or the read fails.
+      ledgerOpen ? getLedgerSetupSignals(db as unknown as LedgerBridgeExecutor, orgId) : Promise.resolve(null),
     ]);
+  const ledger = ledgerCounts
+    ? {
+        ledger_customer: ledgerCounts.customers > 0,
+        ledger_first_invoice: ledgerCounts.sentInvoices > 0,
+        ledger_first_bill: ledgerCounts.bills > 0,
+        ledger_bank: ledgerCounts.bankImports > 0,
+        ledger_books: ledgerCounts.booksConnected,
+      }
+    : null;
   const products = chosenProducts(plan, orgSlug, isDevAllowAll());
   const has = (product: SetupProduct): boolean => products.includes(product);
   const signals: SetupSignals = {
@@ -171,6 +185,8 @@ async function getSetupSignals(
     pulseLinks: pulse?.links ?? null,
     crewEntitled: crewOpen && crew !== null,
     crew,
+    ledgerEntitled: ledgerOpen && ledger !== null,
+    ledger,
     billing: billingSignal(plan, timeZone),
   };
   return { signals, products, plan };
@@ -281,6 +297,11 @@ interface StepLink {
  * to the Imports hub; 'sample' starts the CRM step in the template center where sample
  * data is on by default. External links carry ?setup=<key> for in-app arrival callouts.
  */
+/** A page of KitStak Ledger. */
+function ledgerAt(path: string): string {
+  return `${env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '')}${path}`;
+}
+
 function stepHref(key: SetupStepKey, orgSlug: string, profile: SetupProfile | null): StepLink {
   const crm = (path: string): string => `${env.NEXT_PUBLIC_CRM_URL}/${orgSlug}${path}`;
   const wms = (path: string): string => `${env.NEXT_PUBLIC_WMS_URL}${path}`;
@@ -330,6 +351,16 @@ function stepHref(key: SetupStepKey, orgSlug: string, profile: SetupProfile | nu
       return { href: crew('/time?setup=crew_approve'), external: true };
     case 'crew_connect':
       return { href: pulse('/settings/apps?setup=crew_connect'), external: true };
+    case 'ledger_customer':
+      return { href: ledgerAt('/customers?setup=ledger_customer'), external: true };
+    case 'ledger_first_invoice':
+      return { href: ledgerAt('/invoices/new?setup=ledger_first_invoice'), external: true };
+    case 'ledger_first_bill':
+      return { href: ledgerAt('/bills/new?setup=ledger_first_bill'), external: true };
+    case 'ledger_bank':
+      return { href: ledgerAt('/bank?setup=ledger_bank'), external: true };
+    case 'ledger_books':
+      return { href: ledgerAt('/settings/accounting?setup=ledger_books'), external: true };
     case 'billing_plan':
       return { href: '/billing/plan', external: false };
   }

@@ -18,6 +18,8 @@ export interface LauncherApp extends SearchableApp {
   readonly href: string;
   /** null: the app is on and there is nothing to say. */
   readonly planNote: LauncherPlanNote | null;
+  /** A quiet line of live numbers under the tagline (the Ledger tile), when there are any. */
+  readonly stat?: string | null;
 }
 
 const NOTE_TONE: Readonly<Record<LauncherPlanNote['tone'], string>> = {
@@ -47,6 +49,11 @@ function AppTile({ app }: { readonly app: LauncherApp }) {
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-lg font-semibold text-fg sm:text-xl">{app.name}</span>
         <span className="mt-0.5 text-sm text-fg-secondary sm:text-lg">{app.tagline}</span>
+        {app.stat ? (
+          <span data-testid={`tile-stat-${app.module}`} className="mt-1 text-xs tabular-nums text-fg-muted">
+            {app.stat}
+          </span>
+        ) : null}
         {app.planNote ? (
           <span data-testid={`tile-plan-${app.module}`} data-tone={app.planNote.tone} className={cn('mt-1 text-xs', NOTE_TONE[app.planNote.tone])}>
             {app.planNote.text}

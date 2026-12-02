@@ -18,6 +18,7 @@
     "@kitstak/auth": "workspace:*",
     "@kitstak/billing": "workspace:*",
     "@kitstak/crew-bridge": "workspace:*",
+    "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",

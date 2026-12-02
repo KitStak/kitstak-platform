@@ -8,6 +8,8 @@ import { DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
 import { CREW_TILE_NAME, crewTileTagline } from '@/lib/crew-tile';
+import { getMoneyTiles, ledgerOpenFor, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
+import { LEDGER_TILE_NAME, LEDGER_TILE_TAGLINE, ledgerTileStat, moneyHomeTiles, type LedgerTileCounts, type MoneyHomeTile } from '@/lib/ledger-tile';
 import { requirePageSession } from '@/server/session';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { getBillingContext } from '@/server/billing/context';
@@ -62,6 +64,48 @@ async function crewTile(orgId: string): Promise<LauncherApp | null> {
     href: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
     planNote: null,
   };
+}
+
+/**
+ * The Ledger tile and the home money tiles (docs/ledger/SPEC.md 9.7): only for an org the preview
+ * gate lets in, and only when Ledger is installed here. The numbers come through the bridge with the
+ * person's own Ledger rights, so each side is hidden from someone who may not see it. When they
+ * cannot be read the tile still opens Ledger with its tagline.
+ */
+async function ledgerHome(orgId: string, userId: string): Promise<{ readonly tile: LauncherApp; readonly money: readonly MoneyHomeTile[] } | null> {
+  const ledgerDb = db as unknown as LedgerBridgeExecutor;
+  const opened = await ledgerOpenFor(ledgerDb, orgId, (id) => previewAccess('ledger', id));
+  if (!opened.open) return null;
+  const tiles = await getMoneyTiles(ledgerDb, { orgId, userId });
+  const counts: LedgerTileCounts | null = tiles.available ? tiles : null;
+  return {
+    tile: { module: 'ledger', name: LEDGER_TILE_NAME, tagline: LEDGER_TILE_TAGLINE, stat: ledgerTileStat(counts), href: env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, ''), planNote: null },
+    money: moneyHomeTiles(counts),
+  };
+}
+
+/** The two money tiles under the apps: each opens its Ledger page. */
+function MoneyTiles({ tiles }: { readonly tiles: readonly MoneyHomeTile[] }) {
+  const base = env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
+  return (
+    <section aria-label="Money" className="mt-6 grid gap-5 sm:grid-cols-2" data-testid="home-money">
+      {tiles.map((tile) => (
+        <a
+          key={tile.key}
+          href={`${base}${tile.path}`}
+          target="_blank"
+          rel="noopener"
+          data-testid={`home-money-${tile.key}`}
+          className="flex flex-col rounded-2xl border border-border-default bg-panel p-5 transition-[border-color,box-shadow] duration-[var(--duration-fast)] ease-out hover:border-border-strong hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <span className="text-sm font-medium text-fg-secondary">{tile.label}</span>
+          <span className="mt-1 text-2xl font-semibold tabular-nums text-fg">{tile.value}</span>
+          <span className="mt-1 text-xs text-fg-muted">{tile.caption}</span>
+          <span className="sr-only">(opens KitStak Ledger in a new tab)</span>
+        </a>
+      ))}
+    </section>
+  );
 }
 
 /**
@@ -196,14 +240,17 @@ export default async function LauncherPage() {
       href: productUrl(state.module),
       planNote: planNoteFor(state),
     }));
-  const crew = await crewTile(activeOrg.id);
-  const apps: readonly LauncherApp[] = crew ? [...planApps, crew] : planApps;
+  const [crew, ledger] = await Promise.all([crewTile(activeOrg.id), ledgerHome(activeOrg.id, session.user.id)]);
+  const apps: readonly LauncherApp[] = [...planApps, ...(crew ? [crew] : []), ...(ledger ? [ledger.tile] : [])];
 
   return (
     <DashboardFrame app="portal" className="mx-auto w-full max-w-[1110px]">
       <DashboardHeader title="Your apps" />
       {apps.length > 0 ? (
-        <AppLauncher apps={apps} />
+        <>
+          <AppLauncher apps={apps} />
+          {ledger && ledger.money.length > 0 ? <MoneyTiles tiles={ledger.money} /> : null}
+        </>
       ) : (
         <NoAppsOnPlan
           canSeeBilling={access?.canView ?? false}

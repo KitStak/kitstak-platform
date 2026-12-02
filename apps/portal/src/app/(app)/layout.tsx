@@ -68,6 +68,7 @@ export default async function AppLayout({ children }: { readonly children: React
             projectsUrl={env.NEXT_PUBLIC_PROJECTS_URL}
             pulseUrl={env.NEXT_PUBLIC_PULSE_URL}
             crewUrl={activeOrg && !billingOnly && previewAccess('crew', activeOrg.id) === 'full' ? env.NEXT_PUBLIC_CREW_URL : undefined}
+            ledgerUrl={activeOrg && !billingOnly && previewAccess('ledger', activeOrg.id) === 'full' ? env.NEXT_PUBLIC_LEDGER_URL : undefined}
             entitled={entitled}
             showTrigger={false}
           />
