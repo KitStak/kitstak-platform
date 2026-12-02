@@ -61,7 +61,7 @@ test.describe('the amount shown is the amount charged', () => {
   });
 
   test('credit from a plan change: billing home shows it, the next charge is less by it, and the renewal invoice matches', async ({ page }) => {
-    const { orgId } = await paidAccount(page, 'credit', { products: ['crm'], seats: 5, warehouses: 1, interval: 'monthly' });
+    const { orgId } = await paidAccount(page, 'credit', { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
     await expect(page.getByTestId('billing-next-charge')).toContainText('$145.00');
     await expect(page.getByTestId('billing-credit')).toHaveCount(0);
 

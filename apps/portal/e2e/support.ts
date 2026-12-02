@@ -115,9 +115,9 @@ export function newPerson(label: string, name = 'Maya Chen'): Person {
   };
 }
 
-export const CART_CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
-export const CART_PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, interval: 'monthly' };
-export const CART_CRM_2: PlanSelection = { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' };
+export const CART_CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
+export const CART_PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' };
+export const CART_CRM_2: PlanSelection = { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' };
 
 /** '$395.20': what every screen must show for a cart, worked out from the one catalog. */
 export function totalOf(selection: PlanSelection): string {

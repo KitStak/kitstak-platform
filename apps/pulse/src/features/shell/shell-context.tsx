@@ -34,9 +34,17 @@ export interface ShellContextValue {
   readonly seesMoney: boolean;
   /** May this person see wages, taxes and benefits behind a labor rate? */
   readonly seesWages: boolean;
-  readonly appUrls: { readonly portal: string; readonly crm: string; readonly wms: string; readonly projects: string; readonly pulse: string };
+  readonly appUrls: {
+    readonly portal: string;
+    readonly crm: string;
+    readonly wms: string;
+    readonly projects: string;
+    readonly pulse: string;
+    readonly crew: string;
+    readonly ledger: string;
+  };
   /** Which apps the org is licensed for (app switcher locks). */
-  readonly modules: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse: boolean };
+  readonly modules: Readonly<Record<ShellProductId, boolean>>;
   /** Which sibling apps Pulse can read for this org (licensed and installed). */
   readonly integrations: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean };
   /**
@@ -55,7 +63,7 @@ export interface ShellContextValue {
   readonly plan?: ShellPlan;
 }
 
-export type ShellProductId = 'crm' | 'wms' | 'projects' | 'pulse';
+export type ShellProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 /** docs/billing/CONTRACTS.md section 18. */
 export interface ShellPlan {

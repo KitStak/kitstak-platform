@@ -10,6 +10,7 @@ export function PeopleList({ people, actorRole, canManage }: { readonly people: 
     <div className="flex flex-col gap-3">
       <p className="text-sm text-fg-secondary" data-testid="seat-count">
         {seats} of {LEDGER_SEATS} included people have a role. Expense submitters do not count.
+        {seats >= LEDGER_SEATS ? ' Every seat is in use: remove someone first to give another person a role.' : null}
       </p>
       <ul className="divide-y divide-border-subtle" data-testid="people-list">
         {people.map((person) => {

@@ -12,6 +12,7 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { agencyLinks, agencySubmissions, people, sites } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
+import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew } from '@/lib/permissions';
 import { accessDenied, crewAccessFor, type CrewAccess } from './access';
 import { cleanText, inTx, isUuid, type DomainContext } from './_shared';
@@ -282,6 +283,8 @@ export const acceptSubmissions = scoped(async function acceptSubmissions(ctx: Do
   const access = await requireManage(ctx);
   const ids = [...new Set(submissionIds)];
   if (ids.length === 0) throw invalid('Pick at least one person to accept.');
+  // Each accepted submission becomes an active temp: they must fit the people the plan pays for.
+  await assertPeopleAvailable(ctx.orgId, ids.length);
   return inTx(async (tx) => {
     const found = await tx
       .select({ row: agencySubmissions, vendorId: agencyLinks.vendorId, siteId: agencyLinks.siteId })

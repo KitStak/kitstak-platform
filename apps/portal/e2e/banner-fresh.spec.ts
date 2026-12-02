@@ -11,7 +11,7 @@ import type { PlanSelection } from '@kitstak/billing/catalog';
  * Needs the CRM running with ENTITLEMENTS_DEV_ALLOW_ALL=0 (docs/billing/DEV.md). Pulse is checked
  * too when it is up.
  */
-const CART: PlanSelection = { products: ['crm', 'pulse'], seats: 2, warehouses: 1, interval: 'monthly' };
+const CART: PlanSelection = { products: ['crm', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' };
 
 async function banner(page: Page, url: string, kind: string): Promise<{ shown: boolean; ms: number }> {
   const started = Date.now();

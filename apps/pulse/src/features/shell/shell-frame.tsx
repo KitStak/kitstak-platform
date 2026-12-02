@@ -52,6 +52,8 @@ export async function loadShell(context: PulseContext) {
       wms: pulseBillingLink({ to: 'add', product: 'wms' }),
       projects: pulseBillingLink({ to: 'add', product: 'projects' }),
       pulse: pulseBillingLink({ to: 'add', product: 'pulse' }),
+      crew: pulseBillingLink({ to: 'add', product: 'crew' }),
+      ledger: pulseBillingLink({ to: 'add', product: 'ledger' }),
     },
     plan: { access: plan.access === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
     badges: counts ? { jobsAtRisk: counts.jobsAtRisk, openAlerts: counts.openAlerts } : undefined,

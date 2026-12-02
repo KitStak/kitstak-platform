@@ -1,23 +1,38 @@
 import 'server-only';
+import type { PlanLock } from '@kitstak/billing/plan-state';
 import { AppShell } from './app-shell';
-import type { ShellContextValue } from './shell-context';
+import type { ShellContextValue, ShellProductId, ShellSwitcherProps } from './shell-context';
 import { canClaimLedger, ensureLedgerSetup, ledgerAccessFor, toDomainContext } from '@/server/domain';
 import { orgLedgerAccess, orgModuleFlags } from '@/server/entitlements';
 import { appUrls } from '@/server/env';
+import { getPlanView, ledgerBillingLink } from '@/server/plan';
 import type { LedgerContext } from '@/server/session';
 
+const PRODUCTS: readonly ShellProductId[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
+
 /**
- * Everything the signed in shell needs: the preview gate (SPEC 3.1), the person's Ledger role
- * and rights, the claim step, sibling app flags and URLs. Shared by the (app) layout and the root
- * not found page, so a 404 keeps the shell. Makes the org's defaults on the first read (SPEC 4).
+ * Everything the signed in shell needs: the plan gate (SPEC 3.1), the person's Ledger role and
+ * rights, the claim step, sibling app flags, plan badges and URLs. Shared by the (app) layout and
+ * the root not found page, so a 404 keeps the shell. Makes the org's defaults on the first read
+ * (SPEC 4). View only opens the app with the banner on top; the server refuses every change.
  */
 export async function loadShell(context: LedgerContext) {
   const ctx = toDomainContext(context);
-  const gate = orgLedgerAccess(context.org);
   const urls = appUrls();
-  const modules = await orgModuleFlags(context.org.id);
+  const [gate, flags, plan] = await Promise.all([
+    orgLedgerAccess(context.org),
+    orgModuleFlags(context.org.id),
+    getPlanView({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }),
+  ]);
+  const switcher: ShellSwitcherProps = {
+    urls,
+    modules: { ...flags, ledger: gate !== 'locked' },
+    planBadges: plan.badges,
+    addHrefs: Object.fromEntries(PRODUCTS.map((product) => [product, ledgerBillingLink({ to: 'add', product }, context.org.id)])) as Record<ShellProductId, string>,
+  };
   if (gate === 'locked') {
-    return { ctx, gate, urls, access: null, claimable: false, shellContext: null, modules };
+    const lock = plan.lock ?? fallbackLock(context.org.id, urls.portal);
+    return { ctx, gate, urls, access: null, claimable: false, shellContext: null, switcher, lock };
   }
   await ensureLedgerSetup(context.org.id);
   const [access, claimable] = await Promise.all([ledgerAccessFor(ctx), canClaimLedger(ctx)]);
@@ -29,9 +44,28 @@ export async function loadShell(context: LedgerContext) {
     ledgerRole: access.role,
     rights: access.rights,
     appUrls: urls,
-    modules,
+    modules: switcher.modules,
+    planBadges: switcher.planBadges,
+    addHrefs: switcher.addHrefs,
+    plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
   };
-  return { ctx, gate, urls, access, claimable, shellContext, modules };
+  return { ctx, gate, urls, access, claimable, shellContext, switcher, lock: null };
+}
+
+/**
+ * The lock screen when the plan view has none to give (the plan read said full while the
+ * entitlement row says locked, for example a grant ended a moment ago).
+ */
+function fallbackLock(orgId: string, portal: string): PlanLock {
+  return {
+    kind: 'not_in_plan',
+    title: 'Ledger is not in your plan yet',
+    body: 'Add Ledger to your plan in the Portal to use it.',
+    priceLine: null,
+    primary: { label: 'Add Ledger to your plan', href: ledgerBillingLink({ to: 'add', product: 'ledger' }, orgId) },
+    secondary: { label: 'Back to Portal', href: portal },
+    testId: 'plan-lock',
+  };
 }
 
 /** The signed in shell around arbitrary content (falls back to the bare content when locked). */

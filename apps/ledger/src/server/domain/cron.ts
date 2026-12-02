@@ -1,6 +1,6 @@
 /**
  * Scheduled work (docs/ledger/SPEC.md 1, 3.3, 5.7). Cross workspace by design, so each step runs
- * under `asSystem` with its reason; every org fan out checks the preview gate first.
+ * under `asSystem` with its reason; every org fan out checks the plan gate first (full access only).
  *   tick    (every 5 minutes) people who left an org lose their Ledger role row.
  *   cleanup (daily)           import raw rows after the 7 day undo window, read notifications
  *                             after 90 days, sync runs after 30 days, processed bridge events
@@ -40,7 +40,9 @@ export async function runTick(): Promise<TickResult> {
     const orgs = await db.execute<{ id: string; slug: string; timezone: string }>(
       sql`select o.id, o.slug, s.timezone from core.organization o join ledger.settings s on s.org_id = o.id`,
     );
-    const openOrgs = orgs.rows.filter((org) => orgLedgerAccess(org) === 'full');
+    // View only and locked workspaces get no scheduled work: a scheduled step only makes changes.
+    const gates = await Promise.all(orgs.rows.map(async (org) => ((await orgLedgerAccess(org)) === 'full' ? org : null)));
+    const openOrgs = gates.filter((org): org is (typeof orgs.rows)[number] => org !== null);
     const open = openOrgs.map((org) => org.id);
     if (open.length === 0) return { orgs: 0, rolesRemoved: 0, recurringDrafts: 0, recurringClosedMonth: 0, emailsTried: 0, failures: 0 };
     const removed = await db.execute(

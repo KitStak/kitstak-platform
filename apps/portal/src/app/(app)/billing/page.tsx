@@ -48,6 +48,8 @@ const APP_URL: Readonly<Record<ProductId, () => string>> = {
   wms: () => env.NEXT_PUBLIC_WMS_URL,
   projects: () => env.NEXT_PUBLIC_PROJECTS_URL,
   pulse: () => env.NEXT_PUBLIC_PULSE_URL,
+  crew: () => env.NEXT_PUBLIC_CREW_URL,
+  ledger: () => env.NEXT_PUBLIC_LEDGER_URL,
 };
 
 function first(value: string | string[] | undefined): string | undefined {

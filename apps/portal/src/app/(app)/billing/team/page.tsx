@@ -11,7 +11,7 @@ import { TeamManager } from '@/features/billing/team/team-manager';
 
 export const metadata: Metadata = { title: 'Billing team' };
 
-const CAN_DO = ['Pay bills and update the card', 'Change the plan, seats and warehouses', 'Download invoices and edit billing details'];
+const CAN_DO = ['Pay bills and update the card', 'Change the plan, seats, warehouses and people', 'Download invoices and edit billing details'];
 
 /** Who holds billing (SPEC 6.7). Owners are listed and fixed. An owner adds or removes billing managers. */
 export default async function BillingTeamPage() {

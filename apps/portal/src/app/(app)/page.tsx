@@ -28,6 +28,8 @@ const PRODUCTS: Readonly<Record<Module, ProductCopy>> = {
   wms: { name: 'KitStak WMS', tagline: 'Warehouse operations' },
   projects: { name: 'KitStak Projects', tagline: 'Projects, programs and tasks' },
   pulse: { name: 'KitStak Pulse', tagline: 'Job performance and profitability' },
+  crew: { name: 'KitStak Crew', tagline: 'People, shifts and the time clock' },
+  ledger: { name: 'KitStak Ledger', tagline: 'Invoices, bills and month end close' },
 };
 
 function productUrl(module: Module): string {
@@ -40,6 +42,10 @@ function productUrl(module: Module): string {
       return env.NEXT_PUBLIC_PROJECTS_URL;
     case 'pulse':
       return env.NEXT_PUBLIC_PULSE_URL;
+    case 'crew':
+      return env.NEXT_PUBLIC_CREW_URL;
+    case 'ledger':
+      return env.NEXT_PUBLIC_LEDGER_URL;
   }
 }
 
@@ -75,8 +81,8 @@ function NoAppsOnPlan({ canSeeBilling, canStartTrial, askWho }: { readonly canSe
       <p className="text-md font-semibold text-fg">No apps on your plan yet</p>
       <p className="mt-1 text-sm text-fg-secondary">
         {canSeeBilling
-          ? 'Add CRM, WMS, Projects or Pulse to start using them here.'
-          : `Ask ${askWho} to add CRM, WMS, Projects or Pulse. They will show up here.`}
+          ? 'Add CRM, WMS, Projects, Pulse, Crew or Ledger to start using them here.'
+          : `Ask ${askWho} to add CRM, WMS, Projects, Pulse, Crew or Ledger. They will show up here.`}
       </p>
       {canSeeBilling ? (
         <Link

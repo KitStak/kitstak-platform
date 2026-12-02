@@ -2,9 +2,11 @@
 /**
  * Signed in application frame (the Pulse anatomy): a 56px top bar that carries the navigation,
  * then the page across the full width. Hosts the command palette and the shortcuts sheet.
- * There is no plan banner or view only guard: Crew is a preview with no plan to lapse (SPEC 3.4).
+ * The plan banner (trial, payment and view only notices) sits under the top bar, never over content.
+ * In view only the server refuses every change with one plain sentence (`src/server/plan-gate.ts`).
  */
 import type { ReactNode } from 'react';
+import { PlanBanner } from '@kitstak/ui/plan-banner';
 import { CommandPalette } from '@/features/command/command-palette';
 import { ShellProvider, type ShellContextValue } from './shell-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
@@ -25,6 +27,7 @@ export function AppShell({ context, children }: { readonly context: ShellContext
       </a>
       <div data-testid="app-shell" className="flex h-dvh min-h-[480px] flex-col overflow-hidden bg-app">
         <TopBar />
+        <PlanBanner notice={context.plan?.notice ?? null} dismissible />
         <main id="main-content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none">
           <div className="h-full overflow-auto">{children}</div>
         </main>

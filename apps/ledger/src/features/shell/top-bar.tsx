@@ -77,7 +77,7 @@ function NotificationsMenu() {
  * the primary button New invoice, notifications, help, the app switcher, theme and account.
  */
 export function TopBar() {
-  const { appUrls, modules, can } = useShell();
+  const { appUrls, modules, planBadges, addHrefs, can } = useShell();
   const mod = useModKey();
   const openPalette = useShellStore((state) => state.openPalette);
 
@@ -142,7 +142,7 @@ export function TopBar() {
             <HelpMenu />
           </span>
         </nav>
-        <LedgerAppSwitcher urls={appUrls} modules={modules} />
+        <LedgerAppSwitcher urls={appUrls} modules={modules} planBadges={planBadges} addHrefs={addHrefs} />
         <ThemeToggle className="hidden sm:inline-flex" />
         <UserMenu />
       </div>

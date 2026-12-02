@@ -16,7 +16,7 @@
  * Read per call (not cached at import) so tests can toggle the switch.
  */
 import 'server-only';
-import { getModuleAccess, hasModule, isDevAllowAll, type EntitlementsDb, type ModuleAccess } from '@kitstak/entitlements';
+import { getModuleAccess, hasModule, isDevAllowAll, type EntitlementsDb, type Module, type ModuleAccess } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 
 /** True when the gate is bypassed: explicit env value, else on outside production. */
@@ -47,6 +47,8 @@ export interface OrgModuleFlags {
   readonly wms: boolean;
   readonly projects: boolean;
   readonly pulse: boolean;
+  readonly crew: boolean;
+  readonly ledger: boolean;
 }
 
 /**
@@ -54,9 +56,8 @@ export interface OrgModuleFlags {
  * closed per module on read errors so a billing hiccup only hides integrations.
  */
 export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true };
-  const read = (module: 'crm' | 'wms' | 'projects' | 'pulse') =>
-    hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
-  const [crm, wms, projects, pulse] = await Promise.all([read('crm'), read('wms'), read('projects'), read('pulse')]);
-  return { crm, wms, projects, pulse };
+  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
+  const read = (module: Module) => hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
+  const [crm, wms, projects, pulse, crew, ledger] = await Promise.all([read('crm'), read('wms'), read('projects'), read('pulse'), read('crew'), read('ledger')]);
+  return { crm, wms, projects, pulse, crew, ledger };
 }

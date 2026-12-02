@@ -42,7 +42,7 @@ export async function NewProgramPage({ searchParams }: { readonly searchParams: 
   const name = str(searchParams.name);
   const draftId = str(searchParams.draft);
   const include = str(searchParams.include) ?? null;
-  const [flags, availability] = await Promise.all([safe(orgModuleFlags(context.org.id), { crm: false, wms: false, projects: false, pulse: false }), safe(integrationAvailability(ctx), { crm: false, wms: false })]);
+  const [flags, availability] = await Promise.all([safe(orgModuleFlags(context.org.id), { crm: false, wms: false, projects: false, pulse: false, crew: false, ledger: false }), safe(integrationAvailability(ctx), { crm: false, wms: false })]);
   const crmOn = Boolean(flags.crm && availability.crm);
   const pulseOn = Boolean(flags.pulse);
 

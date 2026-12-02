@@ -21,7 +21,7 @@ export interface PlanLockView {
   readonly testId: string;
 }
 
-export type PlanLockApp = 'crm' | 'wms' | 'projects' | 'pulse';
+export type PlanLockApp = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 export interface PlanLockScreenProps {
   readonly app: PlanLockApp;
@@ -51,6 +51,14 @@ export const PLAN_LOCK_POINTS: Readonly<Record<PlanLockApp, { readonly name: str
   pulse: {
     name: 'KitStak Pulse',
     points: ['See profit by job, client and service.', 'Spot what makes money and what does not.', 'One flat price for your whole team.'],
+  },
+  crew: {
+    name: 'KitStak Crew',
+    points: ['Plan shifts and send the schedule.', 'Clock in at a kiosk or on a phone.', 'Approve hours and send them to payroll.'],
+  },
+  ledger: {
+    name: 'KitStak Ledger',
+    points: ['Send invoices and collect what you are owed.', 'Enter, approve and pay your bills.', 'Close each month with a checklist.'],
   },
 };
 
