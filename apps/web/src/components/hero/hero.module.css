@@ -26,23 +26,25 @@
 .hero > .wave {
   position: absolute;
   top: 0;
-  right: 0;
+  right: -48px;
   z-index: 0;
-  width: 720px;
-  height: 520px;
-  overflow: hidden;
+  width: 660px;
   pointer-events: none;
-  mask-image: radial-gradient(125% 108% at 100% 0%, #000 0%, #000 38%, transparent 72%);
-  -webkit-mask-image: radial-gradient(125% 108% at 100% 0%, #000 0%, #000 38%, transparent 72%);
+  mix-blend-mode: multiply;
+  mask-image:
+    linear-gradient(to left, #000 46%, transparent 80%),
+    linear-gradient(to bottom, #000 52%, transparent 94%);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(to left, #000 46%, transparent 80%),
+    linear-gradient(to bottom, #000 52%, transparent 94%);
+  -webkit-mask-composite: source-in;
 }
-.wave svg {
-  position: absolute;
-  top: -28px;
-  right: -36px;
-  width: 680px;
-  max-width: none;
+.wave picture,
+.wave img {
+  display: block;
+  width: 100%;
   height: auto;
-  pointer-events: none;
 }
 .copy {
   max-width: 760px;
@@ -115,14 +117,9 @@
 }
 @media (max-width: 1080px) {
   .hero > .wave {
-    width: 480px;
-    height: 360px;
+    width: 420px;
+    right: -36px;
     opacity: 0.72;
-  }
-  .wave svg {
-    width: 460px;
-    top: -16px;
-    right: -24px;
   }
 }
 @media (max-width: 640px) {
@@ -130,16 +127,22 @@
     padding-top: 128px;
   }
   .hero > .wave {
-    width: 168px;
-    height: 118px;
-    opacity: 1;
-    mask-image: linear-gradient(to left, #000 62%, transparent);
-    -webkit-mask-image: linear-gradient(to left, #000 62%, transparent);
+    top: 0;
+    right: 0;
+    width: 188px;
+    height: 120px;
+    overflow: hidden;
+    opacity: 0.62;
   }
-  .wave svg {
-    width: 320px;
-    top: 48px;
+  .wave picture {
+    position: absolute;
+    top: 0;
     right: -16px;
+    width: 340px;
+  }
+  .wave img {
+    width: 340px;
+    max-width: none;
   }
   .title {
     font-size: 36px;
