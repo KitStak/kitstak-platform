@@ -112,3 +112,6 @@ Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark
 `E2E_BASE_URL=http://localhost:3700 npx playwright test`. Each flow reseeds the kitstak org's Ledger rows first, so they run one at a time and only
 against a local database. A second dev server beside another one: `NEXT_DIST_DIR=.next-e2e` plus `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` and
 `TRUSTED_ORIGINS` for its port.
+Integration flows 3 and 4 (`e2e/integrations.spec.ts`) drive the WMS and Pulse sides through `@kitstak/ledger-bridge` and
+`@kitstak/pulse-bridge` on the same database, so only Ledger has to run; the WMS Send to Ledger route itself is tested in
+`apps/wms/tests/unit/ledger/`.
