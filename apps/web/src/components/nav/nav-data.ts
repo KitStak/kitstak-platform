@@ -17,7 +17,7 @@ export interface ProductNav {
   readonly links: readonly NavLink[];
 }
 
-/** The four apps that have always been open. */
+/** The four apps that were open first. */
 const CORE_NAV: readonly ProductNav[] = [
   {
     id: 'wms',
@@ -77,11 +77,19 @@ const CORE_NAV: readonly ProductNav[] = [
   },
 ];
 
+/** Deep links for a live app. None while it is coming soon: the visitor should land on the top. */
+function liveLinks(status: string | null, links: readonly NavLink[]): readonly NavLink[] {
+  return status === null ? links : [];
+}
+
 /**
- * Crew and Ledger. Before launch they get their own "Coming soon" row in the Products menu and sit
- * after the live apps in the drawer and the footer. When a go-live switch is on, that app moves into
- * PRODUCT_NAV with the others. No deep links before launch: the visitor should land on the top.
+ * Crew and Ledger. Both are live (since 2026-12-02), so they sit in PRODUCT_NAV with the others,
+ * with deep links to sections of their pages (crew-content.ts and ledger-content.ts SECTIONS). If a
+ * go-live switch is turned off, that app gets its own "Coming soon" row in the Products menu and
+ * sits after the live apps in the drawer and the footer, with no deep links.
  */
+const crewStatus = availabilityLabel('crew');
+const ledgerStatus = availabilityLabel('ledger');
 const ANNOUNCED_NAV: readonly ProductNav[] = [
   {
     id: 'crew',
@@ -89,8 +97,13 @@ const ANNOUNCED_NAV: readonly ProductNav[] = [
     name: 'KitStak Crew',
     tag: 'Crew',
     blurb: 'Shifts, a time clock and the labor plan for the floor.',
-    status: availabilityLabel('crew'),
-    links: [],
+    status: crewStatus,
+    links: liveLinks(crewStatus, [
+      { href: `${ROUTES.crew}#shifts`, label: 'Shifts and schedule' },
+      { href: `${ROUTES.crew}#clock`, label: 'Time clock' },
+      { href: `${ROUTES.crew}#attendance`, label: 'Attendance' },
+      { href: `${ROUTES.crew}#planning`, label: 'Labor plan' },
+    ]),
   },
   {
     id: 'ledger',
@@ -98,8 +111,13 @@ const ANNOUNCED_NAV: readonly ProductNav[] = [
     name: 'KitStak Ledger',
     tag: 'Ledger',
     blurb: 'Invoices, collections, bills and one month-end close.',
-    status: availabilityLabel('ledger'),
-    links: [],
+    status: ledgerStatus,
+    links: liveLinks(ledgerStatus, [
+      { href: `${ROUTES.ledger}#invoices`, label: 'Invoices' },
+      { href: `${ROUTES.ledger}#collections`, label: 'Collections' },
+      { href: `${ROUTES.ledger}#bills`, label: 'Vendor bills' },
+      { href: `${ROUTES.ledger}#close`, label: 'Month-end close' },
+    ]),
   },
 ];
 
@@ -109,7 +127,7 @@ export const PRODUCT_NAV: readonly ProductNav[] = [
   ...ANNOUNCED_NAV.filter((product) => product.status === null),
 ];
 
-/** Crew and Ledger while they are "Coming soon". Empty once both are live. */
+/** Crew or Ledger while it is "Coming soon". Empty now that both are live. */
 export const PLANNED_NAV: readonly ProductNav[] = ANNOUNCED_NAV.filter((product) => product.status !== null);
 
 /** Top-level header links (the Products menu is rendered separately, before these). */

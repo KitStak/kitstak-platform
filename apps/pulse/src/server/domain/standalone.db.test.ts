@@ -65,7 +65,7 @@ describe.skipIf(!ready)('a workspace that licenses only Pulse', () => {
     expect(await orgHasPulseModule(org.orgId)).toBe(false);
     await asSystem('test setup: grant the module in core.entitlements', () => grantModule(db as never, org.orgId, 'pulse', 'manual'));
     expect(await orgHasPulseModule(org.orgId)).toBe(true);
-    expect(await orgModuleFlags(org.orgId)).toEqual({ crm: false, wms: false, projects: false, pulse: true });
+    expect(await orgModuleFlags(org.orgId)).toEqual({ crm: false, wms: false, projects: false, pulse: true, crew: false, ledger: false });
     expect(await integrationAvailability(owner)).toEqual({ crm: false, wms: false, projects: false });
     const connected = await getConnectedApps(owner);
     expect(connected.apps.map((app) => [app.app, app.state])).toEqual([

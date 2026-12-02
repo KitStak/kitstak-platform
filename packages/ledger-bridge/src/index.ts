@@ -3,7 +3,6 @@
  * through the shared database (docs/ledger/SPEC.md section 9.1).
  *
  *   Availability  ledgerAvailability (is the ledger schema there, cached 60 s)
- *   Preview       ledgerOpenFor (the preview gate for sibling UI)
  *   Access        resolveLedgerAccess, resolveAccess, listLedgerAccess, canClaim, rightsFor
  *   Links         ledgerUrls(base)
  *
@@ -11,7 +10,6 @@
  * Every call takes the host's Drizzle executor; reads never throw.
  */
 export { ledgerAvailability, resetLedgerAvailability } from './availability';
-export { ledgerOpenFor, type LedgerGate, type LedgerGateAnswer, type LedgerOpen } from './preview';
 export {
   resolveLedgerAccess,
   resolveAccess,

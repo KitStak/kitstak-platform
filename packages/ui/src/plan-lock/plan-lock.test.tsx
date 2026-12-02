@@ -57,7 +57,7 @@ describe('PlanLockScreen', () => {
   });
 
   it('has three short lines per app, with no dashes', () => {
-    for (const app of ['crm', 'wms', 'projects', 'pulse'] as const) {
+    for (const app of ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const) {
       const meta = PLAN_LOCK_POINTS[app];
       expect(meta.points).toHaveLength(3);
       for (const point of meta.points) {

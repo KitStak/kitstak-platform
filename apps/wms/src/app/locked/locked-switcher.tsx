@@ -8,13 +8,15 @@ const URLS = {
   wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
   projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
   pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
+  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
+  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
 };
 
 export function LockedSwitcher({
   badges,
   billingOnly = false,
 }: {
-  readonly badges?: Readonly<Record<'crm' | 'wms' | 'projects' | 'pulse', AppSwitcherPlanBadge>>;
+  readonly badges?: Readonly<Partial<Record<'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger', AppSwitcherPlanBadge>>>;
   /** A person who only manages billing: the apps are listed as text, and the Portal row opens Billing. */
   readonly billingOnly?: boolean;
 }) {

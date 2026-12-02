@@ -1,6 +1,6 @@
 /**
- * Copy for /crew. Crew is a planned app with no code yet, so every line here comes from
- * docs/crew/REFERENCE.md and is written as what Crew will do, never as a screen that exists.
+ * Copy for /crew. Every line here comes from docs/crew/REFERENCE.md. The copy was written before
+ * launch; Crew is live now (CREW_IS_LIVE), and the screenshots are still placeholders (crew-shots.ts).
  * Where the reference lists an open question (section 9), the page leaves it out or says it is
  * still being decided. Copy rules: plain words, short sentences, no em or en dash.
  */
@@ -35,7 +35,7 @@ export const HERO_FACTS: readonly HeroFact[] = [
   { value: '6', label: 'parts: people, shifts, clock, attendance, skills, planning' },
   { value: '0', label: 'logins needed to clock in at the kiosk' },
   { value: '1', label: 'record per person, temps included' },
-  { value: '2', label: 'languages planned for the floor: English and Spanish' },
+  { value: '2', label: 'languages on the kiosk: English and Spanish' },
 ];
 
 export const SECTIONS: readonly SubNavSection[] = [

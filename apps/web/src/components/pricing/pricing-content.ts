@@ -26,7 +26,7 @@ export const HERO = {
 
 export const CARDS_NOTE = `Use two or more apps and save ${BUNDLE_OFF} on every one.`;
 
-/** Above the Crew and Ledger cards. */
+/** Above the coming soon cards, for an app that has a price but no app yet. Unused while every app is live. */
 export const PLANNED_LEAD = `${comingSoonNames()} ${COMING_SOON_APPS.length === 1 ? 'has a price' : 'have prices'} but no app yet. Not in the calculator. When an app opens, it counts toward the bundle.`;
 
 export const CALCULATOR = {
@@ -54,7 +54,7 @@ export const BILLING_RULES: readonly BillingRule[] = [
   {
     title: 'Changes start right away',
     lines: [
-      'Add or remove seats, warehouses or apps any time. You pay only for the days left.',
+      'Add or remove seats, warehouses, people or apps any time. You pay only for the days left.',
       `Add 1 CRM seat halfway through the month and you pay ${seat.today} today, then ${seat.eachMonth} more each month.`,
       'Remove something and the unused part becomes credit on your next bill.',
       'A day that has started counts as used. So you pay for today when you add, and credit is for the full days left.',
@@ -77,6 +77,7 @@ export const BILLING_RULES: readonly BillingRule[] = [
 ];
 
 const pulseSeats = priceOf('pulse').includedSeats;
+const ledgerSeats = priceOf('ledger').includedSeats;
 
 export const PRICING_FAQ: readonly FaqItem[] = [
   {
@@ -114,6 +115,14 @@ export const PRICING_FAQ: readonly FaqItem[] = [
   {
     question: 'How many people can use Pulse?',
     answer: `${includedSeatsLabel('pulse')}. That is ${pulseSeats} people for one flat price. For a bigger team, talk to us.`,
+  },
+  {
+    question: 'How many people can use Ledger?',
+    answer: `${includedSeatsLabel('ledger')}. That is ${ledgerSeats} people for one flat price. For a bigger team, talk to us.`,
+  },
+  {
+    question: 'Who counts as a person in Crew?',
+    answer: `Everyone Crew schedules, temps included. ${priceInWords('crew')}. They do not need a login.`,
   },
   ...COMING_SOON_APPS.map((id) => ({
     question: `When can I buy ${announcedName(id)}?`,

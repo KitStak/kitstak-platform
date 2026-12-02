@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { walkthroughHref } from '../site-links';
-import { MAX_MAILTO_LENGTH, buildMailto, parseProduct, parseTopic, starterMessage } from './contact-model';
+import { MAX_MAILTO_LENGTH, TOPICS, buildMailto, parseProduct, parseTopic, starterMessage } from './contact-model';
 import type { ContactDraft } from './contact-model';
 
 const draft = (patch: Partial<ContactDraft> = {}): ContactDraft => ({
@@ -98,10 +98,20 @@ describe('buildMailto', () => {
     expect([...url.searchParams.keys()].sort()).toEqual(['body', 'subject']);
   });
 
-  test('a planned app link asks to be told when it is ready', () => {
+  test('Crew and Ledger are products, with their own topics now that both are live', () => {
     expect(parseProduct('crew')).toBe('crew');
     expect(parseProduct('ledger')).toBe('ledger');
-    expect(starterMessage('notify', 'crew')).toBe('Please tell me when KitStak Crew is ready.');
-    expect(starterMessage('notify', null)).toBe('');
+    expect(parseTopic('crew')).toBe('crew');
+    expect(parseTopic('ledger')).toBe('ledger');
+    expect(starterMessage('demo', 'crew')).toBe('I would like a walkthrough of KitStak Crew.');
+  });
+
+  test('no "Tell me when it\'s ready" topic while no app is coming soon', () => {
+    expect(TOPICS.map((topic) => topic.id)).not.toContain('notify');
+    // An old link from before launch opens the app's own topic, with no "tell me" message.
+    expect(parseTopic('notify', 'crew')).toBe('crew');
+    expect(parseTopic('notify', 'ledger')).toBe('ledger');
+    expect(parseTopic('notify')).toBe('other');
+    expect(starterMessage(parseTopic('notify', 'crew'), 'crew')).toBe('');
   });
 });

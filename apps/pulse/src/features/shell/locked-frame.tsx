@@ -32,7 +32,7 @@ export function LockedFrame({ lock, context }: LockedFrameProps) {
         <AppSwitcher
           current="pulse"
           urls={appUrls}
-          entitled={{ crm: modules.crm, wms: modules.wms, projects: modules.projects, pulse: modules.pulse }}
+          entitled={modules}
           notInPlan={notInPlan}
           planBadges={planBadges}
           addHref={addHrefs ? (app) => (app === 'portal' ? undefined : addHrefs[app]) ?? `${appUrls.portal}/billing/plan?add=${app}` : undefined}

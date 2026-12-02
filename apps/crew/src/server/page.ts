@@ -2,7 +2,7 @@
  * Page helper for server components:
  *   const page = await pageFor('/people');
  *   if (page.locked) return null;
- * Redirects to sign in when signed out (returning to `returnTo`), checks the preview gate, builds
+ * Redirects to sign in when signed out (returning to `returnTo`), checks the plan gate, builds
  * the DomainContext and resolves the person's Crew access, so a page can hide what the role may
  * not do. The domain layer re-checks every read and write.
  *
@@ -22,7 +22,7 @@ export interface CrewPageContext {
   readonly ctx: DomainContext;
   readonly context: CrewContext;
   readonly access: CrewAccess;
-  /** The workspace is not in the preview (SPEC 3.4): render nothing. */
+  /** Crew is not in the workspace's plan (SPEC 3.4): render nothing. */
   readonly locked: boolean;
   readonly can: (action: CrewAction | 'self') => boolean;
 }

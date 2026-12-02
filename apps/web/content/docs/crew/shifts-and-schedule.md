@@ -1,13 +1,11 @@
 ---
 title: Shifts and the schedule
-description: How Crew is planned to build the weekly schedule by site and area from shift templates, with open shifts, swaps, pickups and a notice when you publish.
+description: How Crew builds the weekly schedule by site and area from shift templates, with open shifts, swaps, pickups and a notice when you publish.
 section: Shifts and time
 order: 10
 ---
 
-> **Note:** Crew is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
-
-The schedule is where you decide who works when. Crew is planned to build it by week, for each site and area, from shift templates you set up once.
+The schedule is where you decide who works when. Crew builds it by week, for each site and area, from shift templates you set up once.
 
 ## Shift templates
 
@@ -21,7 +19,7 @@ You build a week by placing templates on days, then putting people on them.
 
 ## Build the week
 
-The plan for the schedule:
+In the schedule you can:
 
 - See the week by site and area, with each person's shifts in a row.
 - Copy last week as a starting point.
@@ -36,7 +34,7 @@ The plan for the schedule:
 
 ## Publish and notify
 
-A draft schedule is only visible to the people building it. When you publish the week, everyone on it is planned to get a notice with their shifts. If you change a published shift, the people on it hear about the change.
+A draft schedule is only visible to the people building it. When you publish the week, everyone on it gets a notice with their shifts. If you change a published shift, the people on it hear about the change.
 
 ## Related
 

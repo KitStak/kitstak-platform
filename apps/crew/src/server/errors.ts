@@ -12,6 +12,8 @@ export const ERROR_CODES = [
   'NOT_ENTITLED',
   /** The plan is view only: reads work, every change is refused (docs/billing/SPEC.md section 9.4). */
   'plan.read_only',
+  /** One more person on the floor would pass the people the plan pays for (Crew is priced per person). */
+  'plan.people_limit',
   'RATE_LIMITED',
   'INTERNAL',
 ] as const;
@@ -25,6 +27,7 @@ const STATUS: Readonly<Record<ErrorCode, number>> = {
   VALIDATION: 422,
   NOT_ENTITLED: 402,
   'plan.read_only': 402,
+  'plan.people_limit': 402,
   RATE_LIMITED: 429,
   INTERNAL: 500,
 };

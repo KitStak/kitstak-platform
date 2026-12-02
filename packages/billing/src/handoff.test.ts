@@ -26,19 +26,20 @@ describe('handoff round trip', () => {
     let checked = 0;
     for (const products of everyStack()) {
       for (const interval of ['monthly', 'yearly'] as const) {
-        for (const [seats, warehouses] of [
-          [1, 1],
-          [5, 2],
-          [500, 50],
+        for (const [seats, warehouses, people] of [
+          [1, 1, 1],
+          [5, 2, 40],
+          [500, 50, 1000],
         ]) {
-          const selection: PlanSelection = { products, seats, warehouses, interval };
+          const selection: PlanSelection = { products, seats, warehouses, people, interval };
           const handoff: SignupHandoff = { selection, profile: {}, source: 'pricing' };
           expect(parseHandoff(encodeHandoff(handoff))).toEqual(handoff);
           checked += 1;
         }
       }
     }
-    expect(checked).toBe(15 * 2 * 3);
+    // 6 apps: 63 non empty stacks.
+    expect(checked).toBe(63 * 2 * 3);
   });
 
   it('parse(encode(x)) equals x for every profile answer and source', () => {
@@ -48,7 +49,7 @@ describe('handoff round trip', () => {
           for (const startMode of START_MODES) {
             for (const guided of [true, false, undefined]) {
               const handoff: SignupHandoff = {
-                selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'yearly' },
+                selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'yearly' },
                 profile: { businessType, teamSize, startMode, ...(guided === undefined ? {} : { guided }) },
                 source,
               };
@@ -67,7 +68,7 @@ describe('handoff round trip', () => {
 
   it('reads the same values from a Next searchParams record', () => {
     const handoff: SignupHandoff = {
-      selection: { products: ['crm', 'pulse'], seats: 12, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm', 'pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' },
       profile: { businessType: '3pl', guided: true },
       source: 'wizard',
     };
@@ -85,7 +86,7 @@ describe('handoff validation', () => {
       ),
     );
     expect(parsed).toEqual({
-      selection: { products: ['crm', 'wms'], seats: 1, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm', 'wms'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
       profile: {},
       source: 'direct',
     });
@@ -93,7 +94,11 @@ describe('handoff validation', () => {
 
   it('clamps numbers to the catalog limits', () => {
     const parsed = parseHandoff(new URLSearchParams('products=crm,wms&seats=900&warehouses=75'));
-    expect(parsed.selection).toEqual({ products: ['crm', 'wms'], seats: 500, warehouses: 50, interval: 'monthly' });
+    expect(parsed.selection).toEqual({ products: ['crm', 'wms'], seats: 500, warehouses: 50, people: 1, interval: 'monthly' });
+    const crew = parseHandoff(new URLSearchParams('products=crew&people=5000'));
+    expect(crew.selection).toEqual({ products: ['crew'], seats: 1, warehouses: 1, people: 1000, interval: 'monthly' });
+    expect(parseHandoff(new URLSearchParams('products=crew&people=-2')).selection?.people).toBe(1);
+    expect(parseHandoff(new URLSearchParams('products=crew,ledger&people=37')).selection?.people).toBe(37);
   });
 
   it('has no selection when no valid product is named', () => {
@@ -115,11 +120,11 @@ describe('handoff validation', () => {
 
   it('carries no price and no identity in the query', () => {
     const query = encodeHandoff({
-      selection: { products: ['crm'], seats: 3, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' },
       profile: {},
       source: 'pricing',
     }).toString();
-    expect(query).toBe('products=crm&seats=3&warehouses=1&billing=monthly&src=pricing');
+    expect(query).toBe('products=crm&seats=3&warehouses=1&people=1&billing=monthly&src=pricing');
   });
 });
 
@@ -147,7 +152,7 @@ describe('handoff identity (after the #)', () => {
 
 describe('signupUrl', () => {
   const handoff: SignupHandoff = {
-    selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' },
+    selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
     profile: { businessType: '3pl' },
     source: 'wizard',
   };
@@ -163,7 +168,7 @@ describe('signupUrl', () => {
 
   it('has no # when there is no identity', () => {
     expect(signupUrl('https://kitstak.app', handoff)).toBe(
-      'https://kitstak.app/signup?products=crm%2Cwms&seats=5&warehouses=1&billing=monthly&businessType=3pl&src=wizard',
+      'https://kitstak.app/signup?products=crm%2Cwms&seats=5&warehouses=1&people=1&billing=monthly&businessType=3pl&src=wizard',
     );
     expect(signupUrl('https://kitstak.app', handoff, {})).not.toContain('#');
   });

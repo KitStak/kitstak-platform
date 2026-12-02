@@ -4,8 +4,8 @@
  *
  *   - Signing up (`SignupHero`): reasons to start, every one something the product already does.
  *     One line that says what the person gets, a real picture of the app they chose (light or
- *     dark, like the page), four small pictures that are buttons and swap the big one, "Your free trial" with the chosen apps and
- *     the price that follows it when the link carried a cart, else the four list prices from the
+ *     dark, like the page), small pictures that are buttons and swap the big one, "Your free trial" with the chosen apps and
+ *     the price that follows it when the link carried a cart, else the list prices from the
  *     one catalog, and three promises.
  *   - Signing in, a forgotten or a new password (`SignInHero`): the screenshots and "One sign in
  *     for every KitStak app". No prices: this person is not buying.
@@ -21,7 +21,7 @@ import { useSearchParams } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { cn } from '@/components/ui';
-import { CATALOG, PRODUCT_IDS, formatMoney, percentLabel, priceTermsLabel, unitCents, type ProductId } from '@kitstak/billing/catalog';
+import { CATALOG, PRODUCT_IDS, formatMoney, percentLabel, priceTermsLabel, productListLabel, unitCents, type ProductId } from '@kitstak/billing/catalog';
 import { readHandoff, trialSummary } from '@/features/signup/cart';
 
 /**
@@ -30,26 +30,44 @@ import { readHandoff, trialSummary } from '@/features/signup/cart';
  * enough that its words can be read at the size of this panel. `line` is the one thing the person
  * gets, said in plain words, and it is true for the picture under it.
  */
-const SHOTS: Readonly<Record<ProductId, { readonly line: string; readonly caption: string; readonly alt: string }>> = {
+const SHOTS: Readonly<Record<ProductId, { readonly line: string; readonly caption: string; readonly alt: string; readonly picture: boolean }>> = {
   crm: {
     line: 'See every deal and what it is worth.',
     caption: 'Your pipeline',
     alt: 'KitStak CRM: deals by stage, from lead to won, with the value of each stage.',
+    picture: true,
   },
   wms: {
     line: 'See every open order and how long it has waited.',
     caption: 'Open orders',
     alt: 'KitStak WMS: open orders and orders in progress, grouped by how many days old they are.',
+    picture: true,
   },
   projects: {
     line: 'See what is due today and what is late.',
     caption: 'My work',
     alt: 'KitStak Projects: a task list grouped into overdue, today and upcoming.',
+    picture: true,
   },
   pulse: {
     line: 'See the profit on every job.',
     caption: 'This month',
     alt: 'KitStak Pulse: what the jobs made this month, with revenue and cost.',
+    picture: true,
+  },
+  // Crew and Ledger are new: no real picture yet, so their tile shows the app mark and what the
+  // app does, never a made up screen. Add the WebP files and set `picture: true` when they exist.
+  crew: {
+    line: 'See who is on the floor and plan the people tomorrow needs.',
+    caption: 'Today',
+    alt: 'KitStak Crew: schedules, the time clock and who is on the floor.',
+    picture: false,
+  },
+  ledger: {
+    line: 'See what you are owed and which bills are due.',
+    caption: 'Money',
+    alt: 'KitStak Ledger: invoices, bills and the month close.',
+    picture: false,
   },
 };
 
@@ -67,7 +85,21 @@ const EYEBROW = 'text-2xs font-semibold tracking-[0.08em] text-white/65 uppercas
  * One picture in the theme of the page: the light one, or the dark one in the dark theme. Both
  * are lazy, so a browser fetches only the one it shows.
  */
-function ShotImage({ product, alt, className }: { readonly product: ProductId; readonly alt: string; readonly className?: string }) {
+function ShotImage({ product, alt, className, small = false }: { readonly product: ProductId; readonly alt: string; readonly className?: string; readonly small?: boolean }) {
+  if (!SHOTS[product].picture) {
+    // No real picture of this app yet: its mark, and in the big frame what it does.
+    return (
+      <span
+        role={alt ? 'img' : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : true}
+        className={cn('flex aspect-[1120/630] w-full flex-col items-center justify-center gap-3 bg-white px-6 text-center dark:bg-[#0d0e10]', className)}
+      >
+        <AppIcon app={product} size={small ? 22 : 72} />
+        {small ? null : <span className="max-w-[32ch] text-sm font-medium text-pretty text-fg-secondary">{CATALOG.products[product].tagline}</span>}
+      </span>
+    );
+  }
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- a small static picture, fetched only when it is shown */}
@@ -98,7 +130,7 @@ function Shot({ product }: { readonly product: ProductId }) {
   );
 }
 
-/** The frame of every panel: one line, the picture and its four buttons (when there are any), then the page's own parts. */
+/** The frame of every panel: one line, the picture and its small buttons (when there are any), then the page's own parts. */
 function Panel({ products, testId, children }: { readonly products: readonly ProductId[]; readonly testId: string; readonly children: ReactNode }) {
   // The first app of the cart leads. The small pictures are buttons: each puts its app in the big
   // picture. The apps of the cart come first, then the rest.
@@ -116,7 +148,7 @@ function Panel({ products, testId, children }: { readonly products: readonly Pro
             {SHOTS[active].line}
           </p>
           <Shot product={active} />
-          <div role="group" aria-label="Pick an app to look at" className="mt-4 grid grid-cols-4 gap-3 [@media(max-height:859px)]:hidden">
+          <div role="group" aria-label="Pick an app to look at" className="mt-4 grid grid-cols-6 gap-2 [@media(max-height:859px)]:hidden">
             {order.map((product) => {
               const on = product === active;
               return (
@@ -134,7 +166,7 @@ function Panel({ products, testId, children }: { readonly products: readonly Pro
                   )}
                 >
                   <span className={cn('block overflow-hidden rounded-md border bg-white dark:bg-[#0d0e10]', on ? 'border-white' : 'border-white/15 group-hover:border-white/40')}>
-                    <ShotImage product={product} alt="" />
+                    <ShotImage product={product} alt="" small />
                   </span>
                   <span className={cn('mt-1.5 flex items-center gap-1.5 text-2xs font-medium', on ? 'text-white' : 'text-white/75')}>
                     <span className="flex size-4 shrink-0 items-center justify-center rounded-xs bg-white">
@@ -165,7 +197,7 @@ export function SignupTeaser({ products, withCart = false }: { readonly products
     // tall) the row then steps aside, so the button stays on the first screen (review round 3).
     <div data-testid="signup-teaser" className={cn('mb-4 flex items-center gap-3 lg:hidden', withCart && '[@media(max-height:779px)]:hidden')}>
       <span className="block w-[84px] shrink-0 overflow-hidden rounded-md border border-border-default bg-panel">
-        <ShotImage product={product} alt="" />
+        <ShotImage product={product} alt="" small />
       </span>
       <p className="min-w-0 text-sm font-semibold text-pretty text-fg">{SHOTS[product].line}</p>
     </div>
@@ -269,7 +301,7 @@ export function SignupHeroFallback() {
 /* ===== signing in: no prices ===== */
 
 const SIGN_IN_LINES: readonly string[] = [
-  'CRM, WMS, Projects and Pulse open with the same email and password.',
+  `${productListLabel(PRODUCT_IDS)} open with the same email and password.`,
   'Switch apps from the menu at the top. You stay signed in.',
   'Billing for all of them is in one place, the Portal.',
 ];

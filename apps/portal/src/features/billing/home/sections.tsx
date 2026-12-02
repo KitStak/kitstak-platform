@@ -15,11 +15,14 @@ import {
   addAppPriceNote,
   cardExpiry,
   cardLabel,
+  flatSeatApps,
+  onePersonSavingCents,
   oneSeatSavingCents,
   oneWarehouseSavingCents,
   perPeriod,
   planToShow,
   plural,
+  usesPeople,
   usesSeats,
 } from '../format';
 import { invoiceStatus, invoiceTitle } from '../invoices/invoice-words';
@@ -107,6 +110,7 @@ export function PlanCards({ state, copy, nextCharge, canManage, canStartTrial, b
   if (hasPlanShape) {
     if (usesSeats(plan)) facts.push(plural(plan.seats, 'seat', 'seats'));
     if (plan.products.includes('wms')) facts.push(plural(plan.warehouses, 'warehouse', 'warehouses'));
+    if (usesPeople(plan)) facts.push(`${plural(plan.people, 'person', 'people')} on the floor`);
     facts.push(plan.interval === 'yearly' ? 'Yearly' : 'Monthly');
   }
   // Admins can read billing and can start or change a trial. Paid plans need an owner or a billing manager.
@@ -262,8 +266,9 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
   const { usage, selection } = state;
   const period = perPeriod(selection.interval);
   const perUser = usesSeats(selection) && state.hasSubscription;
-  const pulseSeats = CATALOG.products.pulse.includedSeats ?? 0;
-  const pulseOnly = state.hasSubscription && !usesSeats(selection) && selection.products.includes('pulse');
+  // Pulse and Ledger: one flat price for a set number of seats, when no per user app is in the plan.
+  const flat = flatSeatApps(selection);
+  const flatOnly = state.hasSubscription && !usesSeats(selection) && flat.products.length > 0;
 
   // Open invites hold a seat, so they count as in use: the number, the bar and the hint all agree.
   const seatsHeld = usage.seatsUsed + usage.pendingInvites;
@@ -275,11 +280,11 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
       state.phase === 'trial'
         ? 'No seat limit during your free trial. Guests are always free.'
         : 'Seats are counted when you pick a plan. Guests are always free.';
-  } else if (pulseOnly) {
+  } else if (flatOnly) {
     seatHint =
-      seatsHeld >= pulseSeats
-        ? `Pulse covers up to ${pulseSeats} seats. For a bigger team, talk to us.`
-        : `Pulse covers up to ${pulseSeats} seats for one price.`;
+      seatsHeld >= flat.seats
+        ? `${flat.names} ${flat.covers} up to ${flat.seats} seats. For a bigger team, add CRM or Projects, or talk to us.`
+        : `${flat.names} ${flat.covers} up to ${flat.seats} seats for one price.`;
   } else if (perUser) {
     const held = seatsHeld;
     const saving = oneSeatSavingCents(selection);
@@ -300,6 +305,22 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
     }
   }
   const showWarehouses = state.modules.wms.inPlan || usage.warehousesUsed !== null;
+
+  // Crew: people on the floor, temps included. They use no seat and do not need to sign in.
+  const peopleUsed = usage.peopleUsed ?? null;
+  const peoplePaid = usage.peoplePaid ?? null;
+  let peopleHint: ReactNode = null;
+  if (peoplePaid !== null && peopleUsed !== null) {
+    const saving = onePersonSavingCents(selection);
+    if (peoplePaid > peopleUsed && saving > 0) {
+      peopleHint = `You pay for ${plural(peoplePaid, 'person', 'people')} and have ${peopleUsed} active in Crew. Remove one to save ${formatMoney(saving)} ${period}.`;
+    } else if (peoplePaid < peopleUsed) {
+      peopleHint = `You have ${peopleUsed} people active in Crew. Add people to your plan to cover everyone.`;
+    } else if (peoplePaid === peopleUsed) {
+      peopleHint = 'Everyone on the floor is covered by your plan.';
+    }
+  }
+  const showPeople = state.modules.crew.inPlan || peopleUsed !== null;
 
   return (
     <Card aria-labelledby="billing-usage-heading" className="p-5">
@@ -368,6 +389,37 @@ export function UsageSection({ state, canManage }: { readonly state: PlanState; 
             ) : null}
             {usage.warehousesPaid === null && state.phase === 'trial' ? (
               <p className="mt-2 text-sm text-fg-secondary">No warehouse limit during your free trial.</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {showPeople ? (
+          <div data-testid="billing-usage-people" className="border-t border-border-subtle pt-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm font-semibold text-fg">
+                {peoplePaid !== null
+                  ? `People on the floor: ${peopleUsed ?? 0} of ${peoplePaid} active`
+                  : peopleUsed === null
+                    ? 'People on the floor: none added yet'
+                    : `People on the floor: ${plural(peopleUsed, 'person', 'people')} active in Crew`}
+              </p>
+              {canManage && peoplePaid !== null ? (
+                <Link href="/billing/plan?focus=people" className="shrink-0 text-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+                  Change people
+                </Link>
+              ) : null}
+            </div>
+            {peoplePaid !== null ? (
+              <div className="mt-2">
+                <Meter used={Math.min(peopleUsed ?? 0, peoplePaid)} total={peoplePaid} label="People on the floor" text={`${peopleUsed ?? 0} of ${peoplePaid} active`} />
+              </div>
+            ) : null}
+            {peopleHint ? <p className="mt-2 text-sm text-fg-secondary">{peopleHint}</p> : null}
+            {peoplePaid !== null && peopleUsed === null ? (
+              <p className="mt-2 text-sm text-fg-secondary">No one is in Crew yet. Open Crew to add your people.</p>
+            ) : null}
+            {peoplePaid === null && state.phase === 'trial' ? (
+              <p className="mt-2 text-sm text-fg-secondary">No limit on people during your free trial.</p>
             ) : null}
           </div>
         ) : null}

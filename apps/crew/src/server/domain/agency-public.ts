@@ -2,7 +2,7 @@
  * The public agency link (docs/crew/SPEC.md 6.1 `/join/a/[token]`, 8.8 `POST /api/v1/agency/[token]`).
  * No login: the token is the key. Finding the workspace from a token is cross workspace by design,
  * so that one lookup runs `asSystem`; everything after it runs inside the link's workspace. A link
- * that is revoked, expired, full, turned off in Settings, or from a workspace outside the preview
+ * that is revoked, expired, full, turned off in Settings, or from a workspace without Crew in its plan
  * answers "This link is not active." and says nothing else. The page shows only the site name and
  * the agency name. Rate limited per link and per sender.
  */

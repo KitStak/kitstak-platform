@@ -20,7 +20,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: pause and
 
   beforeAll(async () => {
     box = await Sandbox.create(test!, '04 pause');
-    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' });
+    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(bought.delivered)).toEqual([]);
     subscriptionId = String(bought.subscription.id);
     box.note('subscriptionId', subscriptionId);
@@ -178,7 +178,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: a pause t
 
   beforeAll(async () => {
     box = await Sandbox.create(test!, '04b pause runs out');
-    const bought = await buyPlan(box, { products: ['crm'], seats: 1, warehouses: 1, interval: 'monthly' });
+    const bought = await buyPlan(box, { products: ['crm'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(bought.delivered)).toEqual([]);
     subscriptionId = String(bought.subscription.id);
     box.note('subscriptionId', subscriptionId);

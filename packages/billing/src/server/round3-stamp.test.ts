@@ -31,7 +31,7 @@ const { pool, db, available } = await openTestDb();
 vi.setConfig({ testTimeout: 90_000 });
 
 const CARD = { cardNumber: '4242 4242 4242 4242', expMonth: 12, expYear: 2031, cvc: '123', name: 'Maya Chen', postalCode: '60601' };
-const CRM: PlanSelection = { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' };
+const CRM: PlanSelection = { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' };
 const orgs: TestOrg[] = [];
 
 afterAll(async () => {

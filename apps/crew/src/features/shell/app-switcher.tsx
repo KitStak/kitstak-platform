@@ -3,13 +3,15 @@
 import { AppSwitcher } from '@kitstak/ui/app-switcher';
 import type { ShellContextValue } from './shell-context';
 
-export function CrewAppSwitcher({ appUrls, modules }: Pick<ShellContextValue, 'appUrls' | 'modules'>) {
+export function CrewAppSwitcher({ appUrls, modules, planBadges, addHrefs }: Pick<ShellContextValue, 'appUrls' | 'modules' | 'planBadges' | 'addHrefs'>) {
   return (
     <AppSwitcher
       current="crew"
-      urls={{ portal: appUrls.portal, crm: appUrls.crm, wms: appUrls.wms, projects: appUrls.projects, pulse: appUrls.pulse }}
+      urls={appUrls}
       entitled={modules}
       notInPlan={[]}
+      planBadges={planBadges}
+      addHref={addHrefs ? (app) => (app === 'portal' ? undefined : addHrefs[app]) ?? `${appUrls.portal}/billing/plan?add=${app}` : undefined}
     />
   );
 }

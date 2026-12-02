@@ -118,7 +118,7 @@
   transform: translateX(4px);
 }
 
-/* Crew and Ledger, coming soon: a slim row across the panel, under the four live products. */
+/* An app coming soon: a slim row across the panel, under the live products. */
 .planned {
   grid-column: 1 / -1;
   display: flex;
@@ -159,7 +159,7 @@
   color: var(--text-muted);
 }
 
-/* Four products fill the row, so the bundle is a band underneath them. */
+/* The products fill the row, so the bundle is a band underneath them. */
 .bundle {
   --stak-lower: #8f122c;
   grid-column: 1 / -1;

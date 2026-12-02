@@ -184,6 +184,8 @@ export function WelcomeWizard({ firstName, orgName, products, billing, trialEnds
           pulseJobs: 0,
           pulseEntries: 0,
           pulseLinks: 0,
+          crewEntitled: has('crew'),
+          ledgerEntitled: has('ledger'),
           billing,
         },
         planProfile,

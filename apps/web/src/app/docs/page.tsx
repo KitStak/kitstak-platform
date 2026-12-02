@@ -11,10 +11,10 @@ import { allDocPages, docApps } from '@/lib/docs/docs';
 import { absoluteUrl, breadcrumbLd } from '@/lib/seo';
 
 const DESCRIPTION =
-  'Step by step guides for every feature in KitStak WMS, CRM, Projects and Pulse: setup, daily work, automations, billing, integrations and admin.';
+  'Step by step guides for every feature in KitStak WMS, CRM, Projects, Pulse, Crew and Ledger: setup, daily work, automations, billing, integrations and admin.';
 
 export const metadata: Metadata = {
-  title: 'KitStak docs - guides for the WMS, CRM, Projects and Pulse',
+  title: 'KitStak docs - guides for the WMS, CRM, Projects, Pulse, Crew and Ledger',
   description: DESCRIPTION,
   alternates: { canonical: '/docs' },
   openGraph: { title: 'KitStak docs', description: DESCRIPTION, url: '/docs' },

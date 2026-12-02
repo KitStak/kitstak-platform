@@ -14,11 +14,12 @@ export const CALCULATOR_START: PlanSelection = {
   products: ['crm', 'wms'],
   seats: 5,
   warehouses: 1,
+  people: 1,
   interval: 'monthly',
 };
 
 /**
- * Reads a cart from a link to the calculator (`stack`, `seats`, `warehouses`, `billing`). Every value is
+ * Reads a cart from a link to the calculator (`stack`, `seats`, `warehouses`, `people`, `billing`). Every value is
  * cleaned against the catalog limits. A missing or bad value leaves that part of the cart as it is.
  * A product whose app is not open yet is ignored.
  */
@@ -36,6 +37,7 @@ export function selectionFromSearch(search: string, base: PlanSelection): PlanSe
     products: stack.length > 0 ? stack : base.products,
     seats: whole('seats', base.seats),
     warehouses: whole('warehouses', base.warehouses),
+    people: whole('people', base.people),
     interval,
   });
 }

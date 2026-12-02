@@ -1,25 +1,21 @@
 /**
- * Crew access before launch (docs/crew/SPEC.md section 3.4). Crew is a preview app: it is not in
- * PRODUCT_IDS, MODULES or the core.entitlements CHECK, so there is no entitlement row to read.
- * `orgCrewAccess` is the ONLY caller of `previewAccess` in this app; every gate (the (app) layout,
- * `assertPlanAllows`, route handlers, actions, device links) goes through it.
- *
- * At launch this one function becomes `getModuleAccess(db, orgId, 'crew')` with Pulse's allow all
- * rule, and nothing else in the app changes.
+ * Crew module entitlement gate (docs/crew/SPEC.md 3.4, launched 2026-12-02), a copy of Pulse's.
+ * `ENTITLEMENTS_DEV_ALLOW_ALL` set: that value wins; unset: allow all everywhere except
+ * production. Production fails closed: access comes from a free trial, a paid plan (docs/billing)
+ * or a manual grant:
+ *   pnpm --filter @kitstak/entitlements grant grant <org-slug> crew
+ * `orgCrewAccess` is the one access check in this app; every gate (the (app) layout,
+ * `assertPlanAllows`, route handlers, actions, device and agency links) goes through it.
+ * Also exposes sibling module flags for the app switcher.
  */
 import 'server-only';
-import { getEntitlements, isDevAllowAll, isEntitled, previewAccess, type EntitlementsDb, type ModuleAccess } from '@kitstak/entitlements';
+import { getEntitlements, getModuleAccess, isDevAllowAll, isEntitled, type EntitlementsDb, type Module, type ModuleAccess } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
 export interface AccessOrg {
   readonly id: string;
   readonly slug: string;
-}
-
-/** Preview access: `full` or `locked` (a preview has no view only state). */
-export async function orgCrewAccess(org: AccessOrg, env: NodeJS.ProcessEnv = process.env): Promise<ModuleAccess> {
-  return previewAccess('crew', org.id, env);
 }
 
 /** The allow all switch, the same rule every app reads (billing org options use it for seat limits). */
@@ -29,22 +25,37 @@ export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): bool
   return env.NODE_ENV !== 'production';
 }
 
-export interface SiblingFlags {
-  readonly crm: boolean;
-  readonly wms: boolean;
-  readonly projects: boolean;
-  readonly pulse: boolean;
-}
-
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
-/** Which billed sibling apps the org may open (app switcher locks). Fails soft to all locked. */
+/**
+ * The org's access level to Crew (docs/billing/SPEC.md P14): `full`, `read_only` (view only: trial
+ * over, payment late, paused, plan ended) or `locked` (not in the plan). Allow all answers `full`.
+ * A cached answer that is not `full` is read again, so a payment shows on the next request.
+ */
+export async function orgCrewAccess(org: AccessOrg, env: NodeJS.ProcessEnv = process.env): Promise<ModuleAccess> {
+  if (entitlementsAllowAll(env)) return 'full';
+  return asSystem('entitlement check (core.entitlements)', () => getModuleAccess(entitlementsDb(), org.id, 'crew'));
+}
+
+export type SiblingFlags = Readonly<Record<Module, boolean>>;
+
+const ALL_OPEN: SiblingFlags = { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
+const ALL_LOCKED: SiblingFlags = { crm: false, wms: false, projects: false, pulse: false, crew: false, ledger: false };
+
+/** Every module's entitlement for the org (app switcher locks). Fails soft to all locked. */
 export async function orgSiblingFlags(orgId: string): Promise<SiblingFlags> {
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true };
+  if (entitlementsAllowAll()) return ALL_OPEN;
   try {
     const snapshot = await asSystem('entitlement check (core.entitlements)', () => getEntitlements(entitlementsDb(), orgId));
-    return { crm: isEntitled(snapshot.crm), wms: isEntitled(snapshot.wms), projects: isEntitled(snapshot.projects), pulse: isEntitled(snapshot.pulse) };
+    return {
+      crm: isEntitled(snapshot.crm),
+      wms: isEntitled(snapshot.wms),
+      projects: isEntitled(snapshot.projects),
+      pulse: isEntitled(snapshot.pulse),
+      crew: isEntitled(snapshot.crew),
+      ledger: isEntitled(snapshot.ledger),
+    };
   } catch {
-    return { crm: false, wms: false, projects: false, pulse: false };
+    return ALL_LOCKED;
   }
 }

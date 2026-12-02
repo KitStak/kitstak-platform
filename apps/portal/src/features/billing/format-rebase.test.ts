@@ -3,7 +3,7 @@ import type { PlanSelection } from '@kitstak/billing/catalog';
 import { quote } from '@kitstak/billing/quote';
 import { describeChange, pickerPriceWords, planToShow, rebaseSelection, viewOnlyAsk, viewOnlyFix } from './format';
 
-const plan = (over: Partial<PlanSelection> = {}): PlanSelection => ({ products: ['crm'], seats: 7, warehouses: 1, interval: 'monthly', ...over });
+const plan = (over: Partial<PlanSelection> = {}): PlanSelection => ({ products: ['crm'], seats: 7, warehouses: 1, people: 1, interval: 'monthly', ...over });
 
 describe('rebaseSelection: a cart moved onto the plan as it is now', () => {
   test('a colleague added a seat while this person was switching to yearly: the seat is kept', () => {
@@ -93,6 +93,12 @@ describe('planToShow: billing home never shows a plan the team cannot buy (revie
   test('warehouses in use count too', () => {
     const shown = planToShow({ phase: 'trial', selection: plan({ products: ['wms'], seats: 1, warehouses: 1 }), usage: usage(1, 3) });
     expect(shown.warehouses).toBe(3);
+  });
+
+  test('people active in Crew count too, at $4 a person', () => {
+    const shown = planToShow({ phase: 'trial_ended', selection: plan({ products: ['crew'], people: 5 }), usage: { seatFloor: 1, warehousesUsed: null, peopleUsed: 12 } });
+    expect(shown.people).toBe(12);
+    expect(quote(shown).totalCents).toBe(4800);
   });
 
   test('a cart that already fits the team is returned as it is', () => {

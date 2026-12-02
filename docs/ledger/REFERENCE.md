@@ -137,7 +137,8 @@ later fills invoices from bill lines. Adding Pulse later shows job profit beside
 **Icon and loader (in the repo, 2026-11-27).** The brand pack's Ledger icon is a T: a red bar over a pink stem. Its loader opens the bar,
 then drops the stem in.
 
-- Shared icon: `AppIcon app="ledger"` in `packages/ui/src/app-icon/app-icon.tsx`. It is not in any app list, launcher or switcher yet.
+- Shared icon: `AppIcon app="ledger"` in `packages/ui/src/app-icon/app-icon.tsx`. Since the launch on 2026-12-02 it is in the app switcher, the
+  Portal launcher tile and the Portal command palette.
 - Files: `apps/web/public/brand/apps/kitstak-icon-ledger.svg` and `apps/web/public/brand/loaders/kitstak-loader-ledger.svg`.
 - The icon was resized on 2026-11-27 to the same artwork box as the live icons (y 50 to 150), so it lines up in menus and lockups.
 - Still to do when the app is real: copies in `apps/ledger/public/brand/`, `src/app/icon.*`, a `brand-loader.tsx`, the Portal launcher
@@ -152,29 +153,37 @@ the placeholders for real screenshots, and rewrite the docs against the real scr
 
 ## 11. Go-live on kitstak.com
 
-The website is ready to sell Ledger the moment two things are done. Everything else (product page,
-menus, footer, pricing card, calculator, wizard, sign-up links, search data, llms.txt) already
-follows one switch: `LEDGER_IS_LIVE` in `apps/web/src/components/site-links.ts`, set to `false`.
+**Ledger launched 2026-12-02.** Blocker 1 is done: Ledger is in `PRODUCT_IDS`, `CATALOG.products`, `MODULES`, `ENTITLEMENT_MODULES` and the
+`core.entitlements.module` CHECK, the app reads its entitlement like Pulse, the lock screen links to Portal billing, every sibling lists it in
+the app switcher with a plan badge, and the Portal shows its launcher tile. The deploy order (migrations, grants for the preview orgs, env, Stripe
+prices, redeploy) is in `docs/DEPLOYMENT.md`. Screenshots, `LEDGER_IS_LIVE` and the site docs are tracked with the website.
 
-**Blocker 1: billing in the portal.**
+Ledger is live on kitstak.com (launched 2026-12-02). The product page, menus, footer, pricing card,
+calculator, wizard, sign-up links, search data and llms.txt all follow one switch:
+`LEDGER_IS_LIVE` in `apps/web/src/components/site-links.ts`, now set to `true`.
 
-- Move Ledger from `PLANNED_PRODUCTS` into `PRODUCT_IDS` and `CATALOG.products` in
-  `packages/billing/src/catalog.ts`. The price is $49 each month for the whole team, up to 5 seats, with the same four columns.
-- Add the module key `ledger` to `packages/entitlements/src/modules.ts` and the
-  `core.entitlements.module` CHECK constraint in `@kitstak/db` (a migration).
-- Create the Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
-- Portal sign-up and the app picker read `PRODUCT_IDS`, so they pick Ledger up from the catalog. Check
-  the portal typecheck for any per-product table that needs a Ledger row.
-- The app itself must exist at `ledger.kitstak.app` (`NEXT_PUBLIC_LEDGER_URL`, local port 3700).
+**Billing in the portal (done, the one blocker).**
 
-**Blocker 2: screenshots.**
+- Ledger is in `PRODUCT_IDS` and `CATALOG.products` in `packages/billing/src/catalog.ts`. The price
+  is $49 each month for the whole team, up to 5 seats, with the same four columns.
+- The module key `ledger` is in `packages/entitlements/src/modules.ts` and the
+  `core.entitlements.module` CHECK constraint in `@kitstak/db`.
+- Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
+- The app lives at `ledger.kitstak.app` (`NEXT_PUBLIC_LEDGER_URL`, local port 3700).
 
-- Fill every slot in `apps/web/src/components/ledger/ledger-shots.ts`: `file`
-  (`/ledger/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
-- Capture real screens of the running app with demo data, light theme, 1440 wide at 2x, cropped and
-  compressed to WebP under 200 KB. Each placeholder turns into the picture on its own.
+**Screenshots (pending, not a blocker).**
 
-**Then flip it.** Set `LEDGER_IS_LIVE = true`. `apps/web/src/lib/go-live.test.ts` fails if either blocker
-is not done, and its "two blockers today" test must be updated to the new state. Rewrite the site
-docs in `apps/web/content/docs/ledger/` against the real screens and drop the planned note.
+The owner chose to ship without real screenshots while the app is polished. Every slot in
+`apps/web/src/components/ledger/ledger-shots.ts` still shows its placeholder frame. To add one:
 
+- Fill the slot: `file` (`/ledger/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
+- Capture a real screen of the running app with demo data, light theme, 1440 wide at 2x, cropped and
+  compressed to WebP under 200 KB. The placeholder turns into the picture on its own.
+
+`apps/web/src/lib/go-live.test.ts` fails if the switch is on while billing cannot sell Ledger, or if
+a slot names a file without its size and alt text, or a file that is missing or 200 KB or more. Its
+"launch state today" test counts the pending screenshots, so lower that count and update this section
+as real files land.
+
+The site docs in `apps/web/content/docs/ledger/` read as a shipped product, with the planned notes gone.
+Check them against the real screens when the screenshots are taken.

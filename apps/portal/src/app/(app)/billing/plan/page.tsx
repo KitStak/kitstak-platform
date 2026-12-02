@@ -81,12 +81,14 @@ export default async function PlanPage({
     products: [...products],
     seats: first(params.seats) ?? base.seats,
     warehouses: first(params.warehouses) ?? base.warehouses,
+    people: first(params.people) ?? base.people,
     interval: first(params.interval) ?? base.interval,
   });
   let focus: PlanPickerProps['focus'];
-  if (focusParam === 'seats' || focusParam === 'warehouses' || focusParam === 'interval') focus = focusParam;
+  if (focusParam === 'seats' || focusParam === 'warehouses' || focusParam === 'people' || focusParam === 'interval') focus = focusParam;
   else if (first(params.seats)) focus = 'seats';
   else if (first(params.warehouses)) focus = 'warehouses';
+  else if (first(params.people)) focus = 'people';
   else if (add && isProductId(add)) focus = add as ProductId;
 
   const cameFrom = from && isProductId(from) ? from : null;
@@ -134,7 +136,7 @@ export default async function PlanPage({
         // link only, never from the plan: when the plan changes under an open picker (a colleague
         // adds a seat in another tab), the picker must stay mounted, so its confirm panel can say
         // what happened and show the new amount instead of vanishing.
-        key={`${mode}:${add ?? ''}:${first(params.seats) ?? ''}:${first(params.warehouses) ?? ''}:${first(params.interval) ?? ''}:${first(params.apps) ?? ''}`}
+        key={`${mode}:${add ?? ''}:${first(params.seats) ?? ''}:${first(params.warehouses) ?? ''}:${first(params.people) ?? ''}:${first(params.interval) ?? ''}:${first(params.apps) ?? ''}`}
         mode={mode}
         initialSelection={prefilled}
         planState={state}

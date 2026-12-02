@@ -3,8 +3,15 @@ import { Suspense } from 'react';
 import { isAppLive } from '@/components/site-links';
 import { StakWizard } from '@/components/wizard/stak-wizard';
 
-/** Pulse is named as a choice only once its app is open, because the wizard will not take it before. */
-const CHOICES = isAppLive('pulse') ? 'the CRM, the WMS, Projects, Pulse' : 'the CRM, the WMS, Projects';
+/** An app is named as a choice only once it is open, because the wizard will not take it before. */
+const CHOICES = [
+  'the CRM',
+  'the WMS',
+  'Projects',
+  ...(isAppLive('pulse') ? ['Pulse'] : []),
+  ...(isAppLive('crew') ? ['Crew'] : []),
+  ...(isAppLive('ledger') ? ['Ledger'] : []),
+].join(', ');
 
 export const metadata: Metadata = {
   title: 'Set up your Stak - KitStak',

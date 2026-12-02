@@ -65,6 +65,8 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         wms: process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000',
         projects: env.NEXT_PUBLIC_PROJECTS_URL,
         pulse: env.NEXT_PUBLIC_PULSE_URL,
+        crew: env.NEXT_PUBLIC_CREW_URL,
+        ledger: env.NEXT_PUBLIC_LEDGER_URL,
       },
       entitled,
       // Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included).
@@ -75,6 +77,8 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         wms: crmBillingLink({ to: 'add', product: 'wms' }),
         projects: crmBillingLink({ to: 'add', product: 'projects' }),
         pulse: crmBillingLink({ to: 'add', product: 'pulse' }),
+        crew: crmBillingLink({ to: 'add', product: 'crew' }),
+        ledger: crmBillingLink({ to: 'add', product: 'ledger' }),
       },
     },
     plan: { access: plan.access === 'read_only' ? 'read_only' : 'full', notice: plan.notice },

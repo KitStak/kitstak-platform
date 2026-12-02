@@ -81,9 +81,11 @@ const APP_URLS = {
   wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
   projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
   pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
+  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
+  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
 } as const;
 
-type ProductId = 'crm' | 'wms' | 'projects' | 'pulse';
+type ProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 /** The organization's plan as the shell needs it (docs/billing/CONTRACTS.md section 18). */
 export interface ShellPlan {
@@ -242,7 +244,7 @@ export function AppShell({
   readonly permissions: readonly string[];
   readonly initialContext?: InitialShellContext | null;
   readonly activeApps?: readonly string[] | null;
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean };
+  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
   readonly passwordChange?: 'reset' | 'expired' | null;
   readonly idleMinutes?: number | null;
   /** The organization whose warehouse is open, and the others the user can switch to. */

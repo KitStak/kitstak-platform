@@ -60,6 +60,7 @@ const AS_SYSTEM_ALLOWED: Readonly<Record<string, string>> = {
   'server/session.ts': 'sign in: finds the workspaces of a person before any workspace is known',
   'server/agent/endpoint.ts': 'API tokens and their write log live in core',
   'server/entitlements.ts': 'module entitlements of the siblings live in core.entitlements (app switcher)',
+  'server/plan.ts': 'the plan view (banner, lock screen, badges) reads core billing tables for the active workspace',
   'app/api/health/route.ts': 'health check: no workspace data',
   'app/no-workspace/page.tsx': 'a person with no workspace: invitations in core',
   'server/domain/cron.ts': 'cron fan out and daily cleanup across workspaces',

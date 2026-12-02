@@ -4,8 +4,8 @@
  * Usage, from the repo root (DATABASE_URL must point at the core database):
  *   pnpm -F @kitstak/billing backfill check                lists every organization with no entitlement rows.
  *                                                          Exits 1 when there is at least one.
- *   pnpm -F @kitstak/billing backfill apply manual         manual grants for all four apps (today's behavior).
- *   pnpm -F @kitstak/billing backfill apply trial          a 14 day free trial of all four apps.
+ *   pnpm -F @kitstak/billing backfill apply manual         manual grants for every app (today's behavior).
+ *   pnpm -F @kitstak/billing backfill apply trial          a 14 day free trial of every app.
  *   pnpm -F @kitstak/billing backfill apply trial quiet    the same, without the welcome email.
  *
  * Against production: node deploy/with-prod-db.mjs pnpm -F @kitstak/billing backfill check

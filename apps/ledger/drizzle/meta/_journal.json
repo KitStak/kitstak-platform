@@ -36,6 +36,13 @@
       "when": 1796083200000,
       "tag": "0004_ledger_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796169600000,
+      "tag": "0005_ledger_launch",
+      "breakpoints": true
     }
   ]
 }

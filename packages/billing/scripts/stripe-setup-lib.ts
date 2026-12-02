@@ -3,8 +3,8 @@
  * command line so it can be tested with a fake client. This file never imports the Stripe SDK.
  *
  * What it knows:
- *  - `buildStripeSpec()` turns the one pricing catalog into what Stripe must hold: 4 products with
- *    fixed ids, 16 prices found by lookup key, and one Billing Portal configuration.
+ *  - `buildStripeSpec()` turns the one pricing catalog into what Stripe must hold: 6 products with
+ *    fixed ids, 24 prices found by lookup key, and one Billing Portal configuration.
  *  - `checkStripe()` reads the account and says `ok`, `missing` or `differs` for each of them.
  *  - `applyStripe()` creates what is missing and fixes labels. It never changes an amount in place:
  *    a price with a wrong amount is replaced by a new price (the lookup key moves to it and the old
@@ -38,7 +38,7 @@ export interface ProductSpec {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  /** null for a flat price (Pulse). */
+  /** null for a flat price (Pulse, Ledger). */
   readonly unit_label: string | null;
   readonly tax_code: string;
   readonly metadata: Readonly<Record<string, string>>;

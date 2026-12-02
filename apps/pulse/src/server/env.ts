@@ -29,6 +29,8 @@ const envSchema = z.object({
   NEXT_PUBLIC_CRM_URL: z.url().default('http://localhost:3100'),
   NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
   NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
+  NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
+  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
   AUTH_COOKIE_DOMAIN: z
     .string()
     .regex(
@@ -104,7 +106,7 @@ export function appUrl(): string {
 }
 
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
-export function appUrls(): { portal: string; crm: string; wms: string; projects: string; pulse: string } {
+export function appUrls(): { portal: string; crm: string; wms: string; projects: string; pulse: string; crew: string; ledger: string } {
   const current = getEnv();
   return {
     portal: current.NEXT_PUBLIC_PORTAL_URL.replace(/\/+$/, ''),
@@ -112,6 +114,8 @@ export function appUrls(): { portal: string; crm: string; wms: string; projects:
     wms: current.NEXT_PUBLIC_WMS_URL.replace(/\/+$/, ''),
     projects: current.NEXT_PUBLIC_PROJECTS_URL.replace(/\/+$/, ''),
     pulse: appUrl(),
+    crew: current.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
+    ledger: current.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, ''),
   };
 }
 
@@ -125,6 +129,8 @@ export function trustedOrigins(): string[] {
     current.NEXT_PUBLIC_CRM_URL,
     current.NEXT_PUBLIC_WMS_URL,
     current.NEXT_PUBLIC_PROJECTS_URL,
+    current.NEXT_PUBLIC_CREW_URL,
+    current.NEXT_PUBLIC_LEDGER_URL,
   ]) {
     origins.add(new URL(sibling).origin);
   }

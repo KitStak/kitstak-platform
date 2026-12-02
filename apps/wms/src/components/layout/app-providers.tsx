@@ -13,6 +13,8 @@ const SIBLING_APP_URLS = [
   process.env.NEXT_PUBLIC_CRM_URL ?? 'http://localhost:3100',
   process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
   process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
+  process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
+  process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
 ];
 
 /** Client providers mounted once in the root layout: TanStack Query, dashboard links (next/link) and the toast stack. */

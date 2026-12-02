@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Settings } from 'lucide-react';
+import type { Module } from '@kitstak/entitlements';
 import { Logo } from '@kitstak/ui/logo';
 import { env } from '@/server/env';
 import { requirePageSession } from '@/server/session';
@@ -27,9 +28,15 @@ export default async function AppLayout({ children }: { readonly children: React
 
   // The plan decides which apps the command palette opens (docs/billing/SPEC.md 9.5). No org: all locked.
   const moduleStates = activeOrg ? await getOrgModuleStates(activeOrg.id) : null;
-  const entitledFor = (module: 'crm' | 'wms' | 'projects' | 'pulse'): boolean =>
-    moduleStates?.modules.find((state) => state.module === module)?.entitled ?? false;
-  const entitled = { crm: entitledFor('crm'), wms: entitledFor('wms'), projects: entitledFor('projects'), pulse: entitledFor('pulse') };
+  const entitledFor = (module: Module): boolean => moduleStates?.modules.find((state) => state.module === module)?.entitled ?? false;
+  const entitled = {
+    crm: entitledFor('crm'),
+    wms: entitledFor('wms'),
+    projects: entitledFor('projects'),
+    pulse: entitledFor('pulse'),
+    crew: entitledFor('crew'),
+    ledger: entitledFor('ledger'),
+  };
   // A person who only manages billing has no seat in any app (review round 3). Their Portal has no
   // "Apps" tab and no link into an app: Billing is their home.
   const billingOnly = activeOrg?.role === 'billing';
@@ -66,6 +73,8 @@ export default async function AppLayout({ children }: { readonly children: React
             wmsUrl={env.NEXT_PUBLIC_WMS_URL}
             projectsUrl={env.NEXT_PUBLIC_PROJECTS_URL}
             pulseUrl={env.NEXT_PUBLIC_PULSE_URL}
+            crewUrl={env.NEXT_PUBLIC_CREW_URL}
+            ledgerUrl={env.NEXT_PUBLIC_LEDGER_URL}
             entitled={entitled}
             showTrigger={false}
           />

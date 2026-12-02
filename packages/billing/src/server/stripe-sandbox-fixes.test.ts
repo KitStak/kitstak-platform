@@ -22,7 +22,7 @@ vi.setConfig({ testTimeout: 90_000 });
 const DAY = 24 * 60 * 60 * 1000;
 const CARD = { cardNumber: '4242 4242 4242 4242', expMonth: 12, expYear: 2031, cvc: '123', name: 'Maya Chen', postalCode: '60601' };
 const FAILS_AT_RENEWAL = '4000 0000 0000 0341';
-const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({ products: ['crm'], seats, warehouses: 1, interval });
+const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({ products: ['crm'], seats, warehouses: 1, people: 1, interval });
 
 const orgs: TestOrg[] = [];
 

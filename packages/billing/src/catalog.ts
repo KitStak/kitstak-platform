@@ -4,14 +4,15 @@
  * gateway read prices from here and from nowhere else.
  */
 
-export const PRODUCT_IDS = ['crm', 'wms', 'projects', 'pulse'] as const;
+export const PRODUCT_IDS = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const;
 export type ProductId = (typeof PRODUCT_IDS)[number];
 /** Always in PRODUCT_IDS order, no repeats. */
 export type Stack = readonly ProductId[];
 export type BillingInterval = 'monthly' | 'yearly';
 export const BILLING_INTERVALS: readonly BillingInterval[] = ['monthly', 'yearly'];
-export type QuantitySource = 'seats' | 'warehouses' | 'flat';
-export type UnitNoun = 'user' | 'warehouse' | 'organization';
+/** 'people': Crew, priced per person on the floor (temps included, no sign in needed). */
+export type QuantitySource = 'seats' | 'warehouses' | 'people' | 'flat';
+export type UnitNoun = 'user' | 'warehouse' | 'person' | 'organization';
 
 export interface ProductPricing {
   readonly id: ProductId;
@@ -24,9 +25,9 @@ export interface ProductPricing {
   readonly unit: UnitNoun;
   readonly unitPlural: string;
   readonly quantityFrom: QuantitySource;
-  /** Largest quantity a person can pick: crm 500, projects 500, wms 50, pulse 1. */
+  /** Largest quantity a person can pick: crm 500, projects 500, wms 50, crew 1000, pulse and ledger 1. */
   readonly max: number;
-  /** Seats a flat price covers: pulse 5, others null. */
+  /** Seats a flat price covers: pulse 5, ledger 5, others null. */
   readonly includedSeats: number | null;
   /** Unit amounts in cents, per unit per period. These are what the gateway charges. */
   readonly cents: {
@@ -134,17 +135,39 @@ export const CATALOG: {
       includedSeats: 5,
       cents: { monthly: 2900, monthlyBundle: 2320, yearly: 29580, yearlyBundle: 23664 },
     },
+    crew: {
+      id: 'crew',
+      name: 'KitStak Crew',
+      shortName: 'Crew',
+      tagline: 'Schedule the floor, clock people in and plan the labor tomorrow needs.',
+      unit: 'person',
+      unitPlural: 'people',
+      quantityFrom: 'people',
+      max: 1000,
+      includedSeats: null,
+      cents: { monthly: 400, monthlyBundle: 320, yearly: 4080, yearlyBundle: 3264 },
+    },
+    ledger: {
+      id: 'ledger',
+      name: 'KitStak Ledger',
+      shortName: 'Ledger',
+      tagline: 'Send invoices, collect what you are owed, pay bills and close the month.',
+      unit: 'organization',
+      unitPlural: 'organizations',
+      quantityFrom: 'flat',
+      max: 1,
+      includedSeats: 5,
+      cents: { monthly: 4900, monthlyBundle: 3920, yearly: 49980, yearlyBundle: 39984 },
+    },
   },
 };
 
 /**
- * Apps that are announced with a price but cannot be bought yet: Crew (docs/crew/REFERENCE.md) and Ledger
- * (docs/ledger/REFERENCE.md). The owner set these prices on 2026-11-27 so kitstak.com can show them beside
- * "Coming soon". They are deliberately NOT in PRODUCT_IDS or CATALOG.products, so the quote, the price
- * calculator, sign-up, Stripe and entitlements never see them. When an app ships, move its entry into
- * PRODUCT_IDS and CATALOG.products (with its Stripe prices and module key) and delete it here.
+ * Apps that are announced with a price but cannot be bought yet. Empty since Crew and Ledger launched
+ * (2026-12-02). A new app starts here with its price so kitstak.com can show it beside "Coming soon";
+ * at launch its entry moves into PRODUCT_IDS and CATALOG.products (with its Stripe prices and module key).
  */
-export const PLANNED_PRODUCT_IDS = ['crew', 'ledger'] as const;
+export const PLANNED_PRODUCT_IDS = [] as const;
 export type PlannedProductId = (typeof PLANNED_PRODUCT_IDS)[number];
 
 export interface PlannedProductPricing {
@@ -152,11 +175,9 @@ export interface PlannedProductPricing {
   readonly name: string;
   readonly shortName: string;
   readonly tagline: string;
-  /** Crew is priced per person on the floor (temps included, no sign-in needed). Ledger is flat. */
-  readonly unit: 'person' | 'organization';
+  readonly unit: UnitNoun;
   readonly unitPlural: string;
-  readonly quantityFrom: 'people' | 'flat';
-  /** Seats a flat price covers: ledger 5, crew null. */
+  readonly quantityFrom: QuantitySource;
   readonly includedSeats: number | null;
   /** Same four columns and the same discounts as CATALOG.products, so the move into it is a copy. */
   readonly cents: {
@@ -167,30 +188,7 @@ export interface PlannedProductPricing {
   };
 }
 
-export const PLANNED_PRODUCTS: Readonly<Record<PlannedProductId, PlannedProductPricing>> = {
-  crew: {
-    id: 'crew',
-    name: 'KitStak Crew',
-    shortName: 'Crew',
-    tagline: 'Schedule the floor, clock people in and plan the labor tomorrow needs.',
-    unit: 'person',
-    unitPlural: 'people',
-    quantityFrom: 'people',
-    includedSeats: null,
-    cents: { monthly: 400, monthlyBundle: 320, yearly: 4080, yearlyBundle: 3264 },
-  },
-  ledger: {
-    id: 'ledger',
-    name: 'KitStak Ledger',
-    shortName: 'Ledger',
-    tagline: 'Send invoices, collect what you are owed, pay bills and close the month.',
-    unit: 'organization',
-    unitPlural: 'organizations',
-    quantityFrom: 'flat',
-    includedSeats: 5,
-    cents: { monthly: 4900, monthlyBundle: 3920, yearly: 49980, yearlyBundle: 39984 },
-  },
-};
+export const PLANNED_PRODUCTS: Readonly<Record<PlannedProductId, PlannedProductPricing>> = {};
 
 export function isPlannedProductId(value: string): value is PlannedProductId {
   return (PLANNED_PRODUCT_IDS as readonly string[]).includes(value);
@@ -199,13 +197,15 @@ export function isPlannedProductId(value: string): value is PlannedProductId {
 /** 'per person each month', 'each year for your whole team'. The planned twin of priceTermsLabel. */
 export function plannedPriceTermsLabel(product: PlannedProductId, interval: BillingInterval): string {
   const period = interval === 'yearly' ? 'year' : 'month';
-  const pricing = PLANNED_PRODUCTS[product];
+  const pricing: PlannedProductPricing = PLANNED_PRODUCTS[product];
   if (pricing.quantityFrom === 'flat') return `each ${period} for your whole team`;
   return `per ${pricing.unit} each ${period}`;
 }
 
 export const MAX_SEATS = 500;
 export const MAX_WAREHOUSES = 50;
+/** Crew: people on the floor, temps included. */
+export const MAX_PEOPLE = 1000;
 
 export interface PlanSelection {
   readonly products: Stack;
@@ -213,6 +213,8 @@ export interface PlanSelection {
   readonly seats: number;
   /** 1..50, used by wms. */
   readonly warehouses: number;
+  /** 1..1000, people on the floor; used by crew. */
+  readonly people: number;
   readonly interval: BillingInterval;
 }
 
@@ -220,6 +222,7 @@ export const DEFAULT_SELECTION: PlanSelection = Object.freeze({
   products: Object.freeze([]) as Stack,
   seats: 1,
   warehouses: 1,
+  people: 1,
   interval: 'monthly',
 });
 
@@ -284,15 +287,17 @@ export function normalizeSelection(input: unknown): PlanSelection {
     products,
     seats: clampWhole(input.seats, 1, MAX_SEATS, 1),
     warehouses: clampWhole(input.warehouses, 1, MAX_WAREHOUSES, 1),
+    people: clampWhole(input.people, 1, MAX_PEOPLE, 1),
     interval,
   };
 }
 
-/** Units charged for a product: seats, warehouses, or 1 for a flat price. */
+/** Units charged for a product: seats, warehouses, people, or 1 for a flat price. */
 export function quantityFor(product: ProductId, selection: PlanSelection): number {
   const source = CATALOG.products[product].quantityFrom;
   if (source === 'seats') return selection.seats;
   if (source === 'warehouses') return selection.warehouses;
+  if (source === 'people') return selection.people;
   return 1;
 }
 
@@ -303,7 +308,7 @@ export function unitCents(product: ProductId, interval: BillingInterval, bundle:
   return bundle ? cents.monthlyBundle : cents.monthly;
 }
 
-/** Seats the plan allows. Per user product in the stack: seats. Pulse without one: 5. WMS only: null. */
+/** Seats the plan allows. Per user product in the stack: seats. Pulse or Ledger without one: 5. WMS or Crew only: null. */
 export function seatLimitFor(selection: PlanSelection): number | null {
   const stack = toStack(selection.products);
   if (stack.some((id) => CATALOG.products[id].quantityFrom === 'seats')) return selection.seats;
@@ -334,7 +339,7 @@ export function parsePriceKey(
   return { product, interval: match[2] as BillingInterval, bundle: match[3] !== undefined };
 }
 
-/** All 16 price lookup keys, in PRODUCT_IDS order. */
+/** All 24 price lookup keys, in PRODUCT_IDS order. */
 export function allPriceKeys(): readonly PriceKey[] {
   const keys: PriceKey[] = [];
   for (const product of PRODUCT_IDS) {
@@ -421,7 +426,7 @@ export function productListLabel(stack: Stack): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** 'per user each month', 'per warehouse each year', 'each month for your whole team'. */
+/** 'per user each month', 'per warehouse each year', 'per person each month', 'each month for your whole team'. */
 export function priceTermsLabel(product: ProductId, interval: BillingInterval): string {
   const period = interval === 'yearly' ? 'year' : 'month';
   const pricing = CATALOG.products[product];

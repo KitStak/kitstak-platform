@@ -1,13 +1,11 @@
 ---
 title: Labor planning
-description: How Crew is planned to turn planned units and target pace into hours and people needed for each day, compare that with the schedule and show the gap.
+description: How Crew turns planned units and target pace into hours and people needed for each day, compare that with the schedule and show the gap.
 section: Planning
 order: 10
 ---
 
-> **Note:** Crew is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
-
-The labor plan answers one question: how many people does the planned work need, and do you have them? Crew is planned to work it out for each day and site, and show the gap beside the schedule.
+The labor plan answers one question: how many people does the planned work need, and do you have them? Crew works it out for each day and site, and shows the gap beside the schedule.
 
 ## How the plan does the math
 
@@ -54,7 +52,7 @@ Each source is optional. With none of them, you type the planned units yourself.
 
 ## The cost of closing the gap
 
-When the plan is short, Crew is planned to show what calling in temps would cost, using the real cost of an hour for their labor class. If you use Pulse, that rate comes from Pulse, so a rate never lives in two places. Without Pulse, Crew uses a plain wage per person for its own estimates.
+When the plan is short, Crew shows what calling in temps would cost, using the real cost of an hour for their labor class. If you use Pulse, that rate comes from Pulse, so a rate never lives in two places. Without Pulse, Crew uses a plain wage per person for its own estimates.
 
 ## Related
 
