@@ -29,7 +29,8 @@ function readLocation(): Promise<Location | null> {
     navigator.geolocation.getCurrentPosition(
       (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude, accuracyM: Math.round(position.coords.accuracy) }),
       () => resolve(null),
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
+      // A fresh reading every punch: a cached one from the parking lot would refuse a person who just walked in.
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 },
     );
   });
 }

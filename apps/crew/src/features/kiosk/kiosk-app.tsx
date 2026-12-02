@@ -197,6 +197,33 @@ function Pad({
   );
 }
 
+/**
+ * The first visit loads the page and its files before the service worker controls the tab, so they
+ * never pass through it. Hand the worker the page address and every same origin app file this page
+ * loaded, so a reload with no network still opens after a single online visit.
+ */
+function askWorkerToKeepPage(registration: ServiceWorkerRegistration): void {
+  const worker = registration.active ?? navigator.serviceWorker.controller;
+  if (!worker) return;
+  const origin = window.location.origin;
+  const loaded = performance
+    .getEntriesByType('resource')
+    .map((entry) => entry.name)
+    .concat(
+      Array.from(document.querySelectorAll<HTMLScriptElement>('script[src]'), (node) => node.src),
+      Array.from(document.querySelectorAll<HTMLLinkElement>('link[href]'), (node) => node.href),
+    )
+    .filter((href) => {
+      try {
+        const url = new URL(href);
+        return url.origin === origin && (url.pathname.startsWith('/_next/static/') || /\.(?:png|svg|ico|woff2?)$/.test(url.pathname));
+      } catch {
+        return false;
+      }
+    });
+  worker.postMessage({ type: 'precache', urls: [window.location.href, ...new Set(loaded)] });
+}
+
 export function KioskApp({ token, deviceKey }: { readonly token: string; readonly deviceKey: string }) {
   const [kstate, setKstate] = useState<KioskState | null>(null);
   const [inactive, setInactive] = useState(false);
@@ -335,8 +362,13 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
         if (ok) void flush();
       });
     });
-    if ('serviceWorker' in navigator)
-      navigator.serviceWorker.register('/kiosk/sw.js', { scope: '/kiosk/' }).catch(() => undefined);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register('/kiosk/sw.js', { scope: '/kiosk/' })
+        .then(() => navigator.serviceWorker.ready)
+        .then((registration) => askWorkerToKeepPage(registration))
+        .catch(() => undefined);
+    }
     const goOnline = () => {
       setOnline(true);
       void refresh().then(() => flush());
