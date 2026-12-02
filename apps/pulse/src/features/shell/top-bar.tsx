@@ -161,7 +161,7 @@ export function TopBar() {
         <AppSwitcher
           current="pulse"
           urls={appUrls}
-          entitled={{ crm: modules.crm, wms: modules.wms, projects: modules.projects, pulse: modules.pulse }}
+          entitled={{ crm: modules.crm, wms: modules.wms, projects: modules.projects, pulse: modules.pulse, crew: Boolean(appUrls.crew), ledger: Boolean(appUrls.ledger) }}
           notInPlan={notInPlan}
           planBadges={planBadges}
           addHref={addHrefs ? (app) => (app === 'portal' ? undefined : addHrefs[app]) ?? `${appUrls.portal}/billing/plan?add=${app}` : undefined}

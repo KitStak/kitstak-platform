@@ -11,6 +11,7 @@ import { getAuthContext } from '@/server/auth/context';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { getPlanView, warehouseLimitNotice, wmsPlanLink, type WarehouseLimitNotice } from '@/server/auth/plan';
 import { hasModule, previewAccess, type EntitlementsDb } from '@kitstak/entitlements';
+import { ledgerOpenFor, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { accessibleWmsOrgs } from '@/server/auth/session-store';
 import { getPasswordPolicy, isPasswordExpired } from '@/server/auth/password-policy';
 import { users } from '@/server/db/schema';
@@ -41,7 +42,7 @@ export interface ShellProps {
   /** Custom Branding: CSS re-pointing the primary tokens at the brand accent (null = default theme). */
   readonly brandCss?: string | null;
   /** KitStak module unlock state for the request's org (shared app switcher). */
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean };
+  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
   /** The organization whose warehouse is open, and every org warehouse the user can switch to. */
   readonly org?: { readonly id: string; readonly name: string };
   readonly orgs?: readonly { readonly id: string; readonly name: string }[];
@@ -68,13 +69,15 @@ export interface ShellPlan {
 async function loadEntitledApps(db: AppDb, orgId: string): Promise<NonNullable<ShellProps['entitledApps']>> {
   // KitStak Crew is a preview app: its switcher row shows only for an org the preview gate lets in (docs/crew/SPEC.md 8.7).
   const crew = previewAccess('crew', orgId) === 'full';
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew };
+  // KitStak Ledger the same way, and only when its tables are in this database (docs/ledger/SPEC.md 9.7). Never throws.
+  const ledger = (await ledgerOpenFor(db as unknown as BridgeExecutor, orgId, (id) => previewAccess('ledger', id))).open;
+  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew, ledger };
   try {
     const check = (module: 'crm' | 'projects' | 'pulse') => hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
     const [crm, projects, pulse] = await Promise.all([check('crm'), check('projects'), check('pulse')]);
-    return { crm, wms: true, projects, pulse, crew };
+    return { crm, wms: true, projects, pulse, crew, ledger };
   } catch {
-    return { crm: false, wms: true, projects: false, pulse: false, crew };
+    return { crm: false, wms: true, projects: false, pulse: false, crew, ledger };
   }
 }
 

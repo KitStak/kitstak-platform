@@ -31,6 +31,7 @@ import { ShellProvider, useShell, useShellAllows, type ShellUser } from './shell
 import { TransactionsTray } from './transactions-tray';
 import { OrgSwitcher, type OrgRef } from './org-switcher';
 import { UserMenu } from './user-menu';
+import { switcherUrls } from './switcher-urls';
 
 /**
  * Top-bar logo: the company logo uploaded in Settings › Company Settings (on a white chip so a
@@ -85,6 +86,8 @@ const APP_URLS = {
 
 /** KitStak Crew origin: passed to the switcher only when the shell says the preview gate lets this org in. */
 const CREW_URL = process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800';
+/** KitStak Ledger origin: passed only when the gate lets this org in and Ledger is set up (docs/ledger/SPEC.md 9.7). */
+const LEDGER_URL = process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700';
 
 type ProductId = 'crm' | 'wms' | 'projects' | 'pulse';
 
@@ -200,7 +203,7 @@ function TopBar({
           </div>
           <AppSwitcher
             current="wms"
-            urls={entitledApps?.crew ? { ...APP_URLS, crew: CREW_URL } : APP_URLS}
+            urls={switcherUrls(APP_URLS, entitledApps, { crew: CREW_URL, ledger: LEDGER_URL })}
             entitled={entitledApps}
             planBadges={plan?.badges}
             addHref={plan ? (app) => (app === 'portal' ? `${APP_URLS.portal}/billing/plan` : plan.addHrefs[app]) : undefined}
@@ -245,7 +248,7 @@ export function AppShell({
   readonly permissions: readonly string[];
   readonly initialContext?: InitialShellContext | null;
   readonly activeApps?: readonly string[] | null;
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean };
+  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
   readonly passwordChange?: 'reset' | 'expired' | null;
   readonly idleMinutes?: number | null;
   /** The organization whose warehouse is open, and the others the user can switch to. */

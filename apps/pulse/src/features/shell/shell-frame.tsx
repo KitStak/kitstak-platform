@@ -5,8 +5,10 @@ import { getBadges, getProgramsAvailability, pulseAccessFor, toDomainContext } f
 import { orgModuleFlags } from '@/server/entitlements';
 import { previewAccess } from '@kitstak/entitlements';
 import { appUrls, crewUrl } from '@/server/env';
+import { switcherUrls } from './switcher-urls';
 import { integrationAvailability } from '@/server/integrations';
 import { getPlanView, pulseBillingLink } from '@/server/plan';
+import { ledgerReady, ledgerUrl } from '@/server/domain/sync-ledger';
 import type { PulseContext } from '@/server/session';
 
 /**
@@ -16,17 +18,19 @@ import type { PulseContext } from '@/server/session';
  */
 export async function loadShell(context: PulseContext) {
   const ctx = toDomainContext(context);
-  const [plan, modules, integrations, access] = await Promise.all([
+  const [plan, modules, integrations, access, ledgerOpen] = await Promise.all([
     getPlanView({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }),
     orgModuleFlags(context.org.id),
     integrationAvailability(ctx),
     pulseAccessFor(ctx),
+    ledgerReady(ctx),
   ]);
   // Not in the plan: the lock screen. View only (trial over, payment late, paused, plan ended)
   // still opens the app, with the banner on top; the server refuses every change.
   const entitled = plan.access !== 'locked';
   // KitStak Crew shows in the switcher only for an org the preview gate lets in (docs/crew/SPEC.md 8.7).
-  const urls = previewAccess('crew', context.org.id) === 'full' ? { ...appUrls(), crew: crewUrl() } : appUrls();
+  // KitStak Ledger the same way, and only when its tables are in this database (docs/ledger/SPEC.md 9.7).
+  const urls = switcherUrls(appUrls(), { crew: previewAccess('crew', context.org.id) === 'full', ledger: Boolean(ledgerOpen) }, { crew: crewUrl(), ledger: ledgerUrl() });
   // Counts for the Jobs entry and the bell. Never blocks the shell: a failed read shows no badge.
   const counts = entitled && access.role !== 'none' ? await getBadges(ctx).catch(() => null) : null;
   // Programs in the top bar only when the tracker can be shown here. Never blocks the shell either.
