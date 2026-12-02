@@ -1,0 +1,59 @@
+{
+  "CDCResponse": [
+    {
+      "QueryResponse": [
+        {
+          "Invoice": [
+            {
+              "Id": "130",
+              "SyncToken": "1",
+              "MetaData": {
+                "CreateTime": "2026-12-01T08:01:00-08:00",
+                "LastUpdatedTime": "2026-12-01T09:10:00-08:00"
+              },
+              "DocNumber": "INV-1042",
+              "TxnDate": "2026-10-31",
+              "CustomerRef": {
+                "value": "58"
+              },
+              "TotalAmt": 15985.66,
+              "Line": []
+            },
+            {
+              "Id": "151",
+              "SyncToken": "0",
+              "MetaData": {
+                "CreateTime": "2026-12-01T09:20:00-08:00",
+                "LastUpdatedTime": "2026-12-01T09:20:00-08:00"
+              },
+              "DocNumber": "1001",
+              "TxnDate": "2026-11-20",
+              "CustomerRef": {
+                "value": "59",
+                "name": "Bluebird & Main"
+              },
+              "TotalAmt": 250,
+              "Line": []
+            }
+          ],
+          "startPosition": 1,
+          "maxResults": 2
+        },
+        {
+          "Bill": [
+            {
+              "Id": "145",
+              "status": "Deleted",
+              "MetaData": {
+                "LastUpdatedTime": "2026-12-01T09:30:00-08:00"
+              }
+            }
+          ],
+          "startPosition": 1,
+          "maxResults": 1
+        }
+      ]
+    }
+  ],
+  "time": "2026-12-01T09:31:00.000-08:00"
+}

@@ -10,7 +10,7 @@ import { type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, CornerDownLeft, FilePlus2, Keyboard, Landmark, LogOut, Moon, Receipt, ReceiptText, Search, Sun, Upload, Wallet, CalendarCheck2 } from 'lucide-react';
+import { ArrowUpRight, CornerDownLeft, FilePlus2, Keyboard, Landmark, LogOut, Moon, Receipt, ReceiptText, Search, Sun, Upload, Wallet, CalendarCheck2, Link2 } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
 import { Kbd, cn } from '@/components/ui';
@@ -76,6 +76,7 @@ const ACTIONS: readonly ActionRow[] = [
   { id: 'pay-people-back', label: 'Pay people back', href: routes.payExpenses(), needs: ['bill:pay'], icon: <Wallet aria-hidden className="size-4" />, keywords: ['reimbursement', 'owed to people', 'pay me back'] },
   { id: 'import-statement', label: 'Import a statement', href: routes.bank(), needs: ['bank:reconcile'], icon: <Landmark aria-hidden className="size-4" />, keywords: ['bank statement', 'ofx', 'csv'] },
   { id: 'close-month', label: 'Close a month', href: routes.close(), needs: ['period:close'], icon: <CalendarCheck2 aria-hidden className="size-4" />, keywords: ['month end', 'lock'] },
+  { id: 'accounting-tool', label: 'QuickBooks sync', href: routes.settings('accounting'), needs: ['sync:manage'], icon: <Link2 aria-hidden className="size-4" />, keywords: ['quickbooks', 'qbo', 'connect', 'accounting tool', 'send again', 'totals check'] },
   { id: 'import-file', label: 'Import a file', href: routes.newImport(), needs: ['import:run'], icon: <Upload aria-hidden className="size-4" />, keywords: ['csv', 'spreadsheet', 'quickbooks'] },
 ];
 

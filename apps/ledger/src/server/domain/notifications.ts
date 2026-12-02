@@ -35,6 +35,11 @@ function words(kind: string, params: Record<string, unknown>, seesMoney: boolean
   if (kind === 'expense.rejected') return `Your expense ${expense} was sent back${by}. See the note, fix it and send it again.`;
   if (kind === 'expense.voided') return `Your expense ${expense} was voided${by}.`;
   if (kind === 'expense.paid') return `Your expense ${expense}${own} was paid back on ${formatIsoDate(String(params.paidOn ?? ''))}.`;
+  const label = String(params.label ?? 'A record');
+  if (kind === 'sync.parked') return `${label} did not go to QuickBooks after several tries. See why and send it again.`;
+  if (kind === 'sync.conflict') return `${label} was changed in QuickBooks after Ledger sent it. Pick which version to keep.`;
+  if (kind === 'sync.made_in_remote') return `${label} was made in QuickBooks, not in Ledger. Bring it in or ignore it.`;
+  if (kind === 'sync.needs_reconnect') return 'QuickBooks asked to sign in again. Nothing is sent until someone connects it again.';
   return 'Something in Ledger needs you.';
 }
 

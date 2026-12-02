@@ -50,11 +50,11 @@ function sourceHref(type: JournalSourceType, id: string | null, label: string | 
 }
 
 /** `/journal` (SPEC 6): every entry, newest first, with its source and who posted it. */
-export async function JournalPage({ from, to }: { readonly from?: string; readonly to?: string }) {
+export async function JournalPage({ from, to, account }: { readonly from?: string; readonly to?: string; readonly account?: string }) {
   const page = await ledgerPage('/journal', 'journal');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Journal" role={page.access.role} />;
-  const rows = await listJournal(page.ctx, { from: from && isIsoDate(from) ? from : null, to: to && isIsoDate(to) ? to : null });
+  const rows = await listJournal(page.ctx, { from: from && isIsoDate(from) ? from : null, to: to && isIsoDate(to) ? to : null, accountId: account ?? null });
   return (
     <Page
       title="Journal"
@@ -76,6 +76,7 @@ export async function JournalPage({ from, to }: { readonly from?: string; readon
           To (YYYY-MM-DD)
           <input name="to" defaultValue={to ?? ''} inputMode="numeric" className="h-8 w-36 rounded-md border border-border-input bg-panel px-2 text-sm text-fg" />
         </label>
+        {account ? <input type="hidden" name="account" value={account} /> : null}
         <button type="submit" className="h-8 rounded-md border border-border-input bg-panel px-3 font-medium text-fg hover:bg-hover">
           Show
         </button>

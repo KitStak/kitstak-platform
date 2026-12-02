@@ -30,6 +30,7 @@ import { assertMonthOpen } from './invoice-core';
 import { orgToday } from './invoices';
 import { billApproved, vendorCreditApproved } from './posting-rules';
 import { asDomainError, postEntry, reverseEntry } from './posting';
+import { enqueueSync } from './sync-outbox';
 import { actorUserId, isUuid, type DomainContext } from './_shared';
 
 const label = (head: Pick<BillHead, 'number' | 'kind'>): string => head.number ?? (head.kind === 'bill' ? 'This bill' : 'This vendor credit');
@@ -206,10 +207,13 @@ export const applyVendorCredit = scoped(async function applyVendorCredit(ctx: Do
       if (amountCents > credit.balanceCents) throw invalid(`Only ${formatCents(credit.balanceCents)} of ${label(credit)} is left.`, { amount: 'Too much.' });
       if (amountCents > bill.balanceCents) throw invalid(`${label(bill)} has ${formatCents(bill.balanceCents)} left to pay.`, { amount: 'Too much.' });
       const appliedOn = [today, credit.billDate, bill.billDate].sort()[2]!;
-      await tx.execute(
+      const applied = await tx.execute<{ id: string }>(
         sql`insert into ledger.bill_payment_applications (org_id, vendor_credit_id, bill_id, amount_cents, applied_on, created_by)
-            values (${ctx.orgId}::uuid, ${creditId}::uuid, ${billId}::uuid, ${amountCents.toString()}::bigint, ${appliedOn}::date, ${actorUserId(ctx)}::uuid)`,
+            values (${ctx.orgId}::uuid, ${creditId}::uuid, ${billId}::uuid, ${amountCents.toString()}::bigint, ${appliedOn}::date, ${actorUserId(ctx)}::uuid)
+            returning id`,
       );
+      // No entry posts (both sides are bills to pay); QuickBooks needs a zero amount BillPayment linking them.
+      await enqueueSync(tx, ctx, 'vendor_credit_application', applied.rows[0]!.id, appliedOn);
       await refreshBill(tx, ctx, billId);
       await refreshBill(tx, ctx, creditId);
       await logActivity(tx, ctx, { verb: 'vendor_credit.applied', entityType: 'bill', entityId: creditId, after: { billId, billNumber: bill.number, amountCents: amountCents.toString(), appliedOn } });
@@ -225,8 +229,8 @@ export const removeVendorCreditApplication = scoped(async function removeVendorC
   await requireRight(ctx, 'bill:pay');
   if (!isUuid(applicationId)) throw notFound('That credit');
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ vendor_credit_id: string | null; bill_id: string; amount: string; removed: boolean }>(
-      sql`select vendor_credit_id, bill_id, amount_cents::text as amount, removed_at is not null as removed from ledger.bill_payment_applications where org_id = ${ctx.orgId}::uuid and id = ${applicationId}::uuid for update`,
+    const found = await tx.execute<{ vendor_credit_id: string | null; bill_id: string; amount: string; removed: boolean; applied_on: string }>(
+      sql`select vendor_credit_id, bill_id, amount_cents::text as amount, removed_at is not null as removed, applied_on::text from ledger.bill_payment_applications where org_id = ${ctx.orgId}::uuid and id = ${applicationId}::uuid for update`,
     );
     const row = found.rows[0];
     if (!row || !row.vendor_credit_id) throw notFound('That credit');
@@ -235,6 +239,7 @@ export const removeVendorCreditApplication = scoped(async function removeVendorC
     await tx.execute(sql`update ledger.bill_payment_applications set removed_at = now(), removed_by = ${actorUserId(ctx)}::uuid, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${applicationId}::uuid`);
     await refreshBill(tx, ctx, row.bill_id);
     await refreshBill(tx, ctx, row.vendor_credit_id);
+    await enqueueSync(tx, ctx, 'vendor_credit_application', applicationId, row.applied_on);
     await logActivity(tx, ctx, { verb: 'vendor_credit.removed', entityType: 'bill', entityId: row.vendor_credit_id, after: { billId: row.bill_id, amountCents: row.amount } });
   });
 });

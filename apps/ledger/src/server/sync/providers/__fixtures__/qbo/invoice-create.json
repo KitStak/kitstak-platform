@@ -1,0 +1,115 @@
+{
+  "Invoice": {
+    "AllowIPNPayment": false,
+    "AllowOnlinePayment": false,
+    "domain": "QBO",
+    "sparse": false,
+    "Id": "130",
+    "SyncToken": "0",
+    "MetaData": {
+      "CreateTime": "2026-12-01T08:01:00-08:00",
+      "LastUpdatedTime": "2026-12-01T08:01:00-08:00"
+    },
+    "DocNumber": "INV-1042",
+    "TxnDate": "2026-10-31",
+    "DueDate": "2026-11-30",
+    "CurrencyRef": {
+      "value": "USD",
+      "name": "United States Dollar"
+    },
+    "PrivateNote": "PO PO-77 | Sent by KitStak Ledger",
+    "GlobalTaxCalculation": "NotApplicable",
+    "Line": [
+      {
+        "Id": "1",
+        "LineNum": 1,
+        "Description": "Storage, pallet months",
+        "Amount": 7622,
+        "DetailType": "SalesItemLineDetail",
+        "SalesItemLineDetail": {
+          "ItemRef": {
+            "value": "21",
+            "name": "Ledger 4100 Storage"
+          },
+          "UnitPrice": 18.5,
+          "Qty": 412,
+          "TaxCodeRef": {
+            "value": "NON"
+          }
+        }
+      },
+      {
+        "Id": "2",
+        "LineNum": 2,
+        "Description": "Kit assembly",
+        "Amount": 8250,
+        "DetailType": "SalesItemLineDetail",
+        "SalesItemLineDetail": {
+          "ItemRef": {
+            "value": "22",
+            "name": "Ledger 4000 Kitting"
+          },
+          "UnitPrice": 2.75,
+          "Qty": 3000,
+          "TaxCodeRef": {
+            "value": "NON"
+          }
+        }
+      },
+      {
+        "Id": "3",
+        "LineNum": 3,
+        "Description": "Labels",
+        "Amount": 105,
+        "DetailType": "SalesItemLineDetail",
+        "SalesItemLineDetail": {
+          "ItemRef": {
+            "value": "23",
+            "name": "Ledger 4400 Supplies"
+          },
+          "UnitPrice": 0.035,
+          "Qty": 3000,
+          "TaxCodeRef": {
+            "value": "NON"
+          }
+        }
+      },
+      {
+        "Id": "4",
+        "LineNum": 4,
+        "Description": "Sales tax: Port County 8.25%",
+        "Amount": 8.66,
+        "DetailType": "SalesItemLineDetail",
+        "SalesItemLineDetail": {
+          "ItemRef": {
+            "value": "24",
+            "name": "Sales tax: Port County 8.25%"
+          },
+          "UnitPrice": 8.66,
+          "Qty": 1,
+          "TaxCodeRef": {
+            "value": "NON"
+          }
+        }
+      },
+      {
+        "Amount": 15985.66,
+        "DetailType": "SubTotalLineDetail",
+        "SubTotalLineDetail": {}
+      }
+    ],
+    "CustomerRef": {
+      "value": "58",
+      "name": "Harbor Roast Collective"
+    },
+    "SalesTermRef": {
+      "value": "3",
+      "name": "Net 30"
+    },
+    "TotalAmt": 15985.66,
+    "Balance": 15985.66,
+    "EmailStatus": "NotSet",
+    "PrintStatus": "NeedToPrint"
+  },
+  "time": "2026-12-01T08:01:00.112-08:00"
+}

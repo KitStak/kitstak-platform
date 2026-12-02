@@ -122,10 +122,18 @@ export const closeSteps = scoped(async function closeSteps(
              and (e.source_type = 'payroll' or exists (select 1 from ledger.journal_lines l join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
                                                         where l.org_id = e.org_id and l.entry_id = e.id and a.subtype = 'payroll'))`,
     ),
-    exec.execute<{ connected: boolean; waiting: number; failed: number }>(
-      sql`select exists (select 1 from ledger.sync_connections c where c.org_id = ${org}::uuid and c.status in ('connected', 'needs_reconnect', 'paused')) as connected,
+    exec.execute<{ connected: boolean; waiting: number; failed: number; conflicts: number; parity: 'none' | 'pass' | 'fail' | 'stale'; differences: number; before_start: boolean }>(
+      sql`with p as (select checked_at, matches, jsonb_array_length(differences) as differences from ledger.sync_parity
+                      where org_id = ${org}::uuid and period_month = ${start}::date order by checked_at desc limit 1)
+          select exists (select 1 from ledger.sync_connections c where c.org_id = ${org}::uuid and c.status in ('connected', 'needs_reconnect', 'paused')) as connected,
+                 exists (select 1 from ledger.sync_connections c where c.org_id = ${org}::uuid and c.start_date > ${end}::date) as before_start,
                  (select count(*)::int from ledger.sync_queue q where q.org_id = ${org}::uuid and q.parked_at is null and q.doc_date between ${start}::date and ${end}::date) as waiting,
-                 (select count(*)::int from ledger.sync_queue q where q.org_id = ${org}::uuid and q.parked_at is not null and q.doc_date between ${start}::date and ${end}::date) as failed`,
+                 (select count(*)::int from ledger.sync_queue q where q.org_id = ${org}::uuid and q.parked_at is not null and q.doc_date between ${start}::date and ${end}::date) as failed,
+                 (select count(*)::int from ledger.sync_objects o where o.org_id = ${org}::uuid and o.status = 'conflict' and o.doc_date between ${start}::date and ${end}::date) as conflicts,
+                 coalesce((select case when not p.matches then 'fail'
+                                       when exists (select 1 from ledger.sync_objects o where o.org_id = ${org}::uuid and o.last_pushed_at > p.checked_at and o.doc_date between ${start}::date and ${end}::date) then 'stale'
+                                       else 'pass' end from p), 'none') as parity,
+                 coalesce((select differences from p), 0) as differences`,
     ),
   ]);
   const ticks = input.ticks;
@@ -243,10 +251,27 @@ export const closeSteps = scoped(async function closeSteps(
 
   // sync_clear
   const s = sync.rows[0];
+  const syncFix = { fixHref: `${routes.settings('accounting')}?month=${month}#totals`, fixLabel: 'Open Accounting tool' };
   if (!s?.connected) out.push(step('sync_clear', 'blocks', 'na', 'No accounting tool is connected.'));
-  else if (s.waiting + s.failed > 0)
-    out.push(step('sync_clear', 'blocks', 'blocked', `${plural(s.waiting, 'record waits', 'records wait')} to go to QuickBooks, and ${s.failed} failed, for this month.`, { fixHref: routes.settings('accounting'), fixLabel: 'Open Accounting tool' }));
-  else out.push(step('sync_clear', 'blocks', 'done', 'Everything for the month is in QuickBooks.'));
+  else if (s.before_start) out.push(step('sync_clear', 'blocks', 'na', 'This month is before the QuickBooks start date, so it is already there.'));
+  else if (s.waiting + s.failed + s.conflicts > 0)
+    out.push(
+      step(
+        'sync_clear',
+        'blocks',
+        'blocked',
+        [s.waiting > 0 ? `${plural(s.waiting, 'record waits', 'records wait')} to go to QuickBooks` : null, s.failed > 0 ? `${plural(s.failed, 'record', 'records')} did not go through` : null, s.conflicts > 0 ? `${plural(s.conflicts, 'record was', 'records were')} changed in QuickBooks` : null]
+          .filter(Boolean)
+          .join(', ')
+          .concat(' for this month.')
+          .replace(/^./, (c) => c.toUpperCase()),
+        syncFix,
+      ),
+    );
+  else if (s.parity === 'none') out.push(step('sync_clear', 'blocks', 'blocked', 'Everything is sent. Check the totals with QuickBooks for this month before you close.', { ...syncFix, fixLabel: 'Check the totals' }));
+  else if (s.parity === 'stale') out.push(step('sync_clear', 'blocks', 'blocked', 'Something was sent after the last totals check. Check the totals with QuickBooks again.', { ...syncFix, fixLabel: 'Check the totals' }));
+  else if (s.parity === 'fail') out.push(step('sync_clear', 'blocks', 'blocked', `The totals differ from QuickBooks in ${plural(s.differences, 'account', 'accounts')}. Open the check to see which.`, { ...syncFix, fixLabel: 'See the differences' }));
+  else out.push(step('sync_clear', 'blocks', 'done', 'Everything for the month is in QuickBooks, and the totals match to the cent.'));
 
   return out;
 }, 1);

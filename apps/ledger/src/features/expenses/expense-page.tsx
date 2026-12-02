@@ -18,6 +18,7 @@ import { ApproveExpenseButton, DeleteExpenseButton, PayThisBackLink, RejectExpen
 import { ExpenseEditor, type ExpensePrefill } from './expense-editor';
 import { ExpenseReceipts } from './expense-receipts';
 import { ExpenseKindChip, ExpenseStatusBadge } from './expense-status';
+import { SyncChip } from '@/features/sync/sync-chip';
 
 /** `/expenses/new` (SPEC 6): camera first on a phone, then the amount, the category and the job. */
 export async function NewExpensePage({ prefill }: { readonly prefill?: ExpensePrefill } = {}) {
@@ -95,6 +96,7 @@ async function ExpenseView({ page, detail }: { readonly page: LedgerPage; readon
         <span className="flex flex-wrap items-center gap-2">
           {detail.merchant ?? 'No store named'}
           <ExpenseStatusBadge kind={detail.kind} status={detail.status} />
+          {page.can('ap:read') ? <SyncChip ctx={page.ctx} localType={detail.kind === 'card' ? 'expense' : 'reimbursement'} localId={detail.id} /> : null}
         </span>
       }
       actions={actions}

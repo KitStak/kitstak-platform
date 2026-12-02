@@ -19,6 +19,7 @@ import { RefundButton } from '@/features/payments/payment-actions';
 import { invoiceCollections } from '@/server/domain/payment-reads';
 import { InvoiceEditor } from './invoice-editor';
 import { InvoiceStatusBadge, SourceChip, dueWords } from './status';
+import { SyncChip } from '@/features/sync/sync-chip';
 
 const VERB_WORDS: Readonly<Record<string, string>> = {
   'invoice.created': 'Draft made',
@@ -197,6 +198,7 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
             <div className="flex flex-wrap items-center gap-2">
               <InvoiceStatusBadge status={doc.status} overdue={overdue} />
               <SourceChip source={doc.source} />
+              <SyncChip ctx={page.ctx} localType={doc.kind} localId={doc.id} />
               {detail.monthClosed ? (
                 <Badge icon={<Lock aria-hidden className="size-3" />}>Month closed</Badge>
               ) : null}

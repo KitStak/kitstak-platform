@@ -52,6 +52,7 @@ const NO_CONTEXT_ALLOWED: Readonly<Record<string, string>> = {
   'server/domain/cron.ts:runTick': 'cron fan out over every workspace with Ledger, asSystem',
   'server/domain/cron.ts:runCleanup': 'daily retention across workspaces, asSystem',
   'server/domain/public-links.ts:findPublicInvoice': 'the public invoice page has no workspace: looks the link up by its token hash, asSystem',
+  'server/domain/sync-remote.ts:recordWebhook': 'a QuickBooks webhook names a company, not a workspace: finds the workspaces connected to it, asSystem',
 };
 
 /** Files that may call `asSystem`, and why. */
@@ -64,6 +65,7 @@ const AS_SYSTEM_ALLOWED: Readonly<Record<string, string>> = {
   'app/no-workspace/page.tsx': 'a person with no workspace: invitations in core',
   'server/domain/cron.ts': 'cron fan out and daily cleanup across workspaces',
   'server/domain/public-links.ts': 'the public invoice page lookup by token hash',
+  'server/domain/sync-remote.ts': 'the QuickBooks webhook finds the workspaces connected to the company it names (realm id)',
   'server/db/seed/index.ts': 'the seed finds the org and its people by slug and email, across workspaces',
   'server/domain/pulse-jobs.ts': "sibling read of this workspace's own Pulse jobs to tag expense lines: the Pulse schema has no Ledger policy",
   'server/domain/wms-purchase-orders.ts': "sibling read of this workspace's own warehouse schema (purchase orders and receipts) for the bill match: WMS schemas have no Ledger policy",

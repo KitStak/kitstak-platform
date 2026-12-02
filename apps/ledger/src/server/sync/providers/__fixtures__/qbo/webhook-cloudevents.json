@@ -1,0 +1,13 @@
+[
+  {
+    "specversion": "1.0",
+    "id": "88cd52a4-f6b3-4d3f-9c3e-1d1d1b1b1b1b",
+    "source": "intuit.dsnBgbseACLLRZNxo2dfc4evmEJdxde58ZvNkNxH5mBIqHsKeD",
+    "type": "qbo.invoice.created.v1",
+    "datacontenttype": "application/json",
+    "time": "2026-12-01T17:20:00.000Z",
+    "intuitentityid": "151",
+    "intuitaccountid": "9130350000000001",
+    "data": {}
+  }
+]

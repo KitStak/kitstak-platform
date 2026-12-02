@@ -15,6 +15,7 @@ import { billsHome } from '@/server/domain/payables-reads';
 import { expensesHome } from '@/server/domain/expense-reads';
 import { bankHome } from '@/server/domain/bank-reads';
 import { closeHome } from '@/server/domain/close';
+import { syncAttention } from '@/server/domain/sync-reads';
 import { monthLabel } from '@/features/close/months';
 import { ledgerPage } from '@/server/page';
 import { formatCents } from '@/lib/money';
@@ -31,7 +32,7 @@ export default async function HomePage() {
   if (page.locked) return null;
   // Approvers land on Bills and submitters on Expenses (SPEC 6): no money home for them.
   if (page.blocked) redirect(landingPath(page.access.role));
-  const [headline, claimable, aging, needs, bills, expenses, bank, close] = await Promise.all([
+  const [headline, claimable, aging, needs, bills, expenses, bank, close, sync] = await Promise.all([
     moneyHeadline(page.ctx),
     canClaimLedger(page.ctx),
     agingReport(page.ctx),
@@ -40,8 +41,14 @@ export default async function HomePage() {
     expensesHome(page.ctx),
     bankHome(page.ctx),
     closeHome(page.ctx, page.can('period:close')),
+    page.can('sync:manage') ? syncAttention(page.ctx) : Promise.resolve(null),
   ]);
+  const accounting = routes.settings('accounting');
   const items = [
+    sync?.reconnect && { href: accounting, text: 'QuickBooks asked to sign in again. Nothing is sent until you connect it', tone: 'danger' },
+    sync && sync.parked > 0 && { href: `${accounting}#problems`, text: `${plural(sync.parked, 'record did', 'records did')} not go to QuickBooks`, tone: 'danger' },
+    sync && sync.conflicts > 0 && { href: `${accounting}#conflicts`, text: `${plural(sync.conflicts, 'record was', 'records were')} changed in QuickBooks. Pick which version to keep`, tone: 'warning' },
+    sync && sync.made > 0 && { href: `${accounting}#made`, text: `${plural(sync.made, 'record was', 'records were')} made in QuickBooks, not in Ledger`, tone: 'info' },
     bills && bills.waitingForMe > 0 && { href: '/bills?tab=waiting', text: `${plural(bills.waitingForMe, 'bill is', 'bills are')} waiting for your approval`, tone: 'warning' },
     bills && bills.sentBackToMe > 0 && { href: '/bills?tab=drafts', text: `${plural(bills.sentBackToMe, 'bill was', 'bills were')} sent back to you to fix`, tone: 'danger' },
     expenses && expenses.waitingForMe > 0 && { href: routes.expenses('waiting'), text: `${plural(expenses.waitingForMe, 'expense is', 'expenses are')} waiting for your approval`, tone: 'warning' },

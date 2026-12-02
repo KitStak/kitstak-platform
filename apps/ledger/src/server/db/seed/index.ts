@@ -24,6 +24,7 @@ import { saveCustomer } from '@/server/domain/customers';
 import { insertVendor, saveVendor } from '@/server/domain/vendors';
 import type { DomainContext } from '@/server/domain/_shared';
 import type { Transaction } from '@/server/db';
+import { seedSync } from './sync';
 
 loadDotenv({ path: path.resolve(__dirname, '../../../../.env.local'), quiet: true });
 loadDotenv({ path: path.resolve(__dirname, '../../../../.env'), quiet: true });
@@ -210,9 +211,14 @@ async function main(): Promise<void> {
 `);
       const off8 = Object.entries(closed.checks).filter(([, ok]) => !ok);
       if (off8.length > 0) throw new Error(`Seed checks failed: ${off8.map(([name]) => name).join(', ')}`);
+      const synced = await seedSync(owner);
+      process.stdout.write(`db:seed - ${slug} sync: ${JSON.stringify(synced)}
+`);
+      const off9 = Object.entries(synced.checks).filter(([, ok]) => !ok);
+      if (off9.length > 0) throw new Error(`Seed checks failed: ${off9.map(([name]) => name).join(', ')}`);
     }
   }
-  process.stdout.write(`db:seed - ${slug} steps 1, 2, 4, 5, 6, 7 and 8 (setup, customers and vendors, invoices, collections, bills, expenses, bank, close) done: ${JSON.stringify(await counts(org.id))}\n`);
+  process.stdout.write(`db:seed - ${slug} steps 1, 2, 4, 5, 6, 7, 8 and 9 (setup, customers and vendors, invoices, collections, bills, expenses, bank, close, QuickBooks not connected) done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 
 main()

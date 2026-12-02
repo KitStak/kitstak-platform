@@ -68,6 +68,8 @@ export const PURGE_ORDER = [
   'sync_objects',
   'sync_runs',
   'remote_changes',
+  'sync_remote_events',
+  'sync_parity',
   'sync_connections',
   'member_roles',
   'accounts',

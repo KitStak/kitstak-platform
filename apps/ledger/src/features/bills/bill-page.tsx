@@ -20,6 +20,7 @@ import { ApplyCreditForm, ApproveButton, DeleteDraftButton, RecheckButton, Recor
 import { BillEditor } from './bill-editor';
 import { BillFiles } from './bill-files';
 import { BillStatusBadge, billDueWords, quantityWords, unitPriceWords } from './bill-status';
+import { SyncChip } from '@/features/sync/sync-chip';
 
 /** `/bills/new` (SPEC 6): drop the photo, fill vendor, dates and lines, send for approval. `?vendor=<id>` starts with a vendor. */
 export async function NewBillPage({ vendor }: { readonly vendor?: string }) {
@@ -111,6 +112,7 @@ async function BillView({ page, detail }: { readonly page: LedgerPage; readonly 
             detail.vendor.name
           )}
           <BillStatusBadge kind={detail.kind} status={detail.status} waiting={waiting} sentBack={Boolean(detail.approval.sentBack)} daysPastDue={detail.daysPastDue} paidCents={detail.paidCents} />
+          {page.can('ap:read') ? <SyncChip ctx={page.ctx} localType={detail.kind} localId={detail.id} /> : null}
         </span>
       }
       actions={actions}

@@ -39,6 +39,7 @@ import { queueInvoiceEmail } from './invoice-email';
 import { issuePublicLink, renewPublicLinks } from './public-links';
 import { lockInvoices, refreshInvoice, settlePromises } from './receivable-core';
 import { orgToday } from './invoices';
+import { enqueueSync } from './sync-outbox';
 import type { DomainContext } from './_shared';
 
 export interface SendResult {
@@ -394,10 +395,13 @@ export const applyCreditInTx = scoped(async function applyCreditInTx(
       amount: 'Too much.',
     });
   const appliedOn = [today, note.issueDate, invoice.issueDate].sort()[2]!;
-  await tx.execute(
+  const applied = await tx.execute(
     sql`insert into ledger.payment_applications (org_id, credit_note_id, invoice_id, amount_cents, applied_on, created_by)
-        values (${ctx.orgId}::uuid, ${creditNoteId}::uuid, ${invoiceId}::uuid, ${amountCents.toString()}::bigint, ${appliedOn}::date, ${ctx.actorKind === 'user' ? ctx.userId : null}::uuid)`,
+        values (${ctx.orgId}::uuid, ${creditNoteId}::uuid, ${invoiceId}::uuid, ${amountCents.toString()}::bigint, ${appliedOn}::date, ${ctx.actorKind === 'user' ? ctx.userId : null}::uuid)
+        returning id`,
   );
+  // No entry posts (both sides are receivables); QuickBooks needs a zero amount Payment linking them.
+  await enqueueSync(tx, ctx, 'credit_application', (applied.rows[0] as { id: string }).id, appliedOn);
   await refreshInvoice(tx, ctx, invoiceId);
   await refreshInvoice(tx, ctx, creditNoteId);
   await logActivity(tx, ctx, {

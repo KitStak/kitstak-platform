@@ -25,7 +25,6 @@ const DOC_WORDS: Readonly<Record<string, string>> = { invoice: 'Invoices', credi
 
 const EMPTY: Readonly<Record<string, string>> = {
   general: 'Your company name, address and logo go on every invoice. Payment instructions are printed at the foot.',
-  accounting: 'Connect QuickBooks Online to send every posted entry there. Ledger keeps its own books either way.',
   sample: 'Load a small sample to try Ledger: 3 customers, 6 invoices, 4 bills and a statement. Clear it in one step.',
   audit: 'Every change in Ledger writes who did it and when. The log shows here.',
 };

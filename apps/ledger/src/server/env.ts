@@ -34,8 +34,16 @@ const envSchema = z.object({
   /** Comma list of org ids (uuids) let in to the preview apps in production (SPEC 3.1). Read by `previewAccess`. */
   KITSTAK_PREVIEW_ORGS: z.string().optional(),
   ENTITLEMENTS_DEV_ALLOW_ALL: z.string().optional(),
-  /** 32 byte key (base64 or hex) for provider tokens, AES-256-GCM. Needed once QuickBooks is connected (Phase 8). */
+  /** 32 byte key (base64 or hex) for provider tokens, AES-256-GCM. Needed to connect QuickBooks (SPEC 8.2). */
   LEDGER_INTEGRATION_KEY: z.string().optional(),
+  /** The QuickBooks Online app of whoever runs KitStak (developer.intuit.com). All four are needed to connect. */
+  QBO_CLIENT_ID: z.string().optional(),
+  QBO_CLIENT_SECRET: z.string().optional(),
+  /** Absolute URL of `/api/v1/oauth/qbo/callback` on this app, exactly as registered with Intuit. */
+  QBO_REDIRECT_URI: z.string().optional(),
+  QBO_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+  /** The webhook verifier token from the Intuit app; webhooks are refused without it. */
+  QBO_WEBHOOK_VERIFIER: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
   EMAIL_REPLY_TO: z.string().optional(),

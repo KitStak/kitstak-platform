@@ -1,0 +1,234 @@
+/**
+ * The QuickBooks Online provider against recorded answers (`__fixtures__/qbo`, SPEC 14 "Sync
+ * tests"): the sign in, lists, a create with its request id, an update with Id and SyncToken, void and
+ * delete, the stale SyncToken, a closed period and a lost sign in in plain words, 429 with
+ * Retry-After, a timeout, change data capture, the trial balance as movement for a month, and both
+ * webhook shapes.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseWebhook } from '@/server/domain/sync-remote';
+import { SyncError } from '../errors';
+import type { Connection, SyncDoc } from '../types';
+import { QboProvider, QBO_MAX_AT_ONCE, QBO_MAX_PER_MINUTE, takeQboSlot } from './qbo';
+import { ownedHash, qboWrites, type QboRefs } from './qbo-map';
+
+const FIX = path.join(__dirname, '__fixtures__', 'qbo');
+const fixture = (name: string): unknown => JSON.parse(readFileSync(path.join(FIX, name), 'utf8'));
+
+interface Call {
+  readonly method: string;
+  readonly url: URL;
+  readonly body: unknown;
+  readonly headers: Headers;
+}
+
+/** Replays fixtures: each route answers with a fixture and a status. */
+function replay(routes: readonly { readonly match: (call: Call) => boolean; readonly status?: number; readonly file?: string; readonly throws?: boolean; readonly headers?: Record<string, string> }[]) {
+  const calls: Call[] = [];
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const raw = init?.body ? String(init.body) : null;
+    const call: Call = { method: init?.method ?? 'GET', url, body: raw && raw.startsWith('{') ? JSON.parse(raw) : raw, headers: new Headers(init?.headers) };
+    calls.push(call);
+    const route = routes.find((r) => r.match(call));
+    if (!route) throw new Error(`no fixture for ${call.method} ${url.pathname}${url.search}`);
+    if (route.throws) throw new DOMException('The operation timed out.', 'TimeoutError');
+    return new Response(route.file ? readFileSync(path.join(FIX, route.file), 'utf8') : '{}', { status: route.status ?? 200, headers: { 'content-type': 'application/json', ...route.headers } });
+  };
+  const provider = new QboProvider({ clientId: 'abc', clientSecret: 'shh', redirectUri: 'https://ledger.example/api/v1/oauth/qbo/callback', environment: 'sandbox', fetch: fetchImpl, sleep: async () => undefined, limits: false });
+  return { provider, calls };
+}
+
+const conn: Connection = { realmId: '9130350000000001', tokens: { accessToken: 'tok', refreshToken: 'ref', accessExpiresAt: '2099-01-01T00:00:00Z', refreshExpiresAt: '2099-01-01T00:00:00Z' } };
+const is = (method: string, pathPart: string, extra?: (url: URL) => boolean) => (call: Call) => call.method === method && call.url.pathname.includes(pathPart) && (!extra || extra(call.url));
+
+const ids: QboRefs = {
+  account: (id) => id,
+  customer: () => '58',
+  vendor: () => '60',
+  term: () => '3',
+  saleItem: (line) => ({ 'L-4100': '21', 'L-4000': '22', 'L-4400': '23' })[line.accountId] ?? '1',
+  taxItem: () => '24',
+  badDebtItem: () => '25',
+  link: (ref) => ({ id: `R-${ref.localId}`, type: 'Invoice' }),
+  undepositedAccount: '4',
+  defaultBankAccount: '35',
+  taxMode: 'item_liability',
+  clearingItem: null,
+  clearingAccount: null,
+};
+
+const B = (n: number) => BigInt(n);
+const inv1042: SyncDoc = {
+  kind: 'sale',
+  localType: 'invoice',
+  localId: 'inv-1042',
+  date: '2026-10-31',
+  label: 'INV-1042',
+  number: 'INV-1042',
+  memo: null,
+  voided: false,
+  customerId: 'harbor',
+  dueDate: '2026-11-30',
+  termsId: 'net30',
+  poNumber: 'PO-77',
+  lines: [
+    { itemId: null, accountId: 'L-4100', description: 'Storage, pallet months', quantity: '412', unitPrice: '18.5000', amountCents: B(762200), serviceDate: null },
+    { itemId: null, accountId: 'L-4000', description: 'Kit assembly', quantity: '3000', unitPrice: '2.7500', amountCents: B(825000), serviceDate: null },
+    { itemId: null, accountId: 'L-4400', description: 'Labels', quantity: '3000', unitPrice: '0.0350', amountCents: B(10500), serviceDate: null },
+  ],
+  taxLines: [{ taxRateId: 'rate', rateName: 'Port County 8.25%', accountId: 'L-2200', amountCents: B(866) }],
+  totalCents: B(1598566),
+};
+
+describe('OAuth (8.2)', () => {
+  it('builds the Intuit sign in address with the accounting scope, redirect and state', () => {
+    const url = new URL(replay([]).provider.authorizeUrl('state-123'));
+    expect(url.origin + url.pathname).toBe('https://appcenter.intuit.com/connect/oauth2');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ client_id: 'abc', response_type: 'code', scope: 'com.intuit.quickbooks.accounting', redirect_uri: 'https://ledger.example/api/v1/oauth/qbo/callback', state: 'state-123' });
+  });
+
+  it('trades the code with basic auth and reads both expiry times', async () => {
+    const { provider, calls } = replay([{ match: is('POST', '/tokens/bearer'), file: 'token.json' }]);
+    const before = Date.now();
+    const tokens = await provider.exchangeCode('code-1');
+    expect(tokens.refreshToken).toBe('AB11780000fixturerefresh');
+    expect(Date.parse(tokens.accessExpiresAt) - before).toBeGreaterThanOrEqual(3_599_000);
+    expect(Date.parse(tokens.refreshExpiresAt) - before).toBeGreaterThanOrEqual(8_726_399_000);
+    expect(calls[0]!.headers.get('authorization')).toBe(`Basic ${Buffer.from('abc:shh').toString('base64')}`);
+    expect(String(calls[0]!.body)).toContain('grant_type=authorization_code');
+  });
+
+  it('turns a refused refresh into an auth error in plain words', async () => {
+    const { provider } = replay([{ match: is('POST', '/tokens/bearer'), status: 400, file: 'token-invalid-grant.json' }]);
+    await expect(provider.refresh(conn)).rejects.toMatchObject({ kind: 'auth', message: 'QuickBooks no longer accepts this sign in. Connect QuickBooks again.' });
+  });
+});
+
+describe('reading the company', () => {
+  it('reads the company name and every account, active or not', async () => {
+    const { provider, calls } = replay([
+      { match: is('GET', '/companyinfo/'), file: 'companyinfo.json' },
+      { match: is('GET', '/query'), file: 'query-accounts.json' },
+    ]);
+    expect(await provider.companyName(conn)).toBe('Sandbox Company_US_1');
+    const accounts = await provider.listAccounts(conn);
+    expect(accounts).toHaveLength(5);
+    expect(accounts.find((row) => row.id === '35')).toEqual({ id: '35', name: 'Checking', number: '1000', type: 'Bank', subtype: 'Checking', active: true });
+    expect(accounts.find((row) => row.id === '40')?.active).toBe(false);
+    const query = calls[1]!.url.searchParams.get('query');
+    expect(query).toBe('select * from Account where Active IN (true, false) startposition 1 maxresults 1000');
+    expect(calls[1]!.url.searchParams.get('minorversion')).toBe('75');
+    expect(calls[1]!.headers.get('authorization')).toBe('Bearer tok');
+  });
+});
+
+describe('sending (8.3, 8.5)', () => {
+  it('creates with a request id and reads back the id, SyncToken and the owned hash', async () => {
+    const { provider, calls } = replay([{ match: is('POST', '/invoice'), file: 'invoice-create.json' }]);
+    const ref = await provider.push(conn, { doc: inv1042, ids, existing: null, requestId: (part) => `rid-${part}` });
+    expect(ref).toMatchObject({ remoteType: 'Invoice', remoteId: '130', syncToken: '0', extra: {} });
+    expect(calls[0]!.url.searchParams.get('requestid')).toBe('rid-main');
+    expect(calls[0]!.body).not.toHaveProperty('Id');
+    // What QuickBooks answered holds the same owned fields as what Ledger sent.
+    const answered = (fixture('invoice-create.json') as { Invoice: Record<string, unknown> }).Invoice;
+    expect(ref.ownedHash).toBe(provider.ownedHashOf('Invoice', answered));
+    expect(ref.ownedHash).toBe(ownedHash('Invoice', qboWrites(inv1042, { ...ids, customer: () => '58', term: () => '3' }).main.body));
+  });
+
+  it('updates a record that has a remote id: Id and SyncToken, never a second create', async () => {
+    const { provider, calls } = replay([{ match: is('POST', '/invoice'), file: 'invoice-create.json' }]);
+    await provider.push(conn, { doc: inv1042, ids, existing: { remoteType: 'Invoice', remoteId: '130', syncToken: '0', extra: {}, ownedHash: 'x' }, requestId: () => 'rid-2' });
+    expect(calls[0]!.body).toMatchObject({ Id: '130', SyncToken: '0', sparse: false, DocNumber: 'INV-1042' });
+  });
+
+  it('reads a stale SyncToken, a closed period and a lost sign in', async () => {
+    const stale = replay([{ match: is('POST', '/invoice'), status: 400, file: 'fault-stale.json' }]);
+    await expect(stale.provider.push(conn, { doc: inv1042, ids, existing: { remoteType: 'Invoice', remoteId: '130', syncToken: '0', extra: {}, ownedHash: 'x' }, requestId: () => 'r' })).rejects.toMatchObject({ kind: 'stale', remoteCode: '5010' });
+    const closed = replay([{ match: is('POST', '/invoice'), status: 400, file: 'fault-closed-period.json' }]);
+    await expect(closed.provider.push(conn, { doc: inv1042, ids, existing: null, requestId: () => 'r' })).rejects.toMatchObject({ kind: 'refused', message: 'QuickBooks says the October 2026 books are closed there. Ask your accountant to open it, or change the date in Ledger to an open month.' });
+    const auth = replay([{ match: is('POST', '/invoice'), status: 401, file: 'fault-auth.json' }]);
+    await expect(auth.provider.push(conn, { doc: inv1042, ids, existing: null, requestId: () => 'r' })).rejects.toMatchObject({ kind: 'auth' });
+  });
+
+  it('backs off on 429 with Retry-After and calls a timeout a network error to retry', async () => {
+    const slow = replay([{ match: is('POST', '/invoice'), status: 429, headers: { 'retry-after': '42' } }]);
+    await expect(slow.provider.push(conn, { doc: inv1042, ids, existing: null, requestId: () => 'r' })).rejects.toMatchObject({ kind: 'rate_limited', retryAfterSeconds: 42 });
+    const timeout = replay([{ match: is('POST', '/invoice'), throws: true }]);
+    const error = await timeout.provider.push(conn, { doc: inv1042, ids, existing: null, requestId: () => 'r' }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(SyncError);
+    expect((error as SyncError).kind).toBe('network');
+  });
+
+  it('voids what QuickBooks can void and deletes the rest', async () => {
+    const { provider, calls } = replay([
+      { match: is('POST', '/invoice', (url) => url.searchParams.get('operation') === 'void'), file: 'invoice-void.json' },
+      { match: is('POST', '/bill', (url) => url.searchParams.get('operation') === 'delete'), file: 'bill-delete.json' },
+    ]);
+    const voided = await provider.voidDoc(conn, 'invoice', { remoteType: 'Invoice', remoteId: '130', syncToken: '1', extra: {}, ownedHash: 'x' }, (part) => `v-${part}`);
+    expect(voided.syncToken).toBe('2');
+    await provider.voidDoc(conn, 'bill', { remoteType: 'Bill', remoteId: '145', syncToken: '0', extra: {}, ownedHash: 'x' }, (part) => `d-${part}`);
+    expect(calls.map((call) => `${call.url.pathname.split('/').pop()}?${call.url.searchParams.get('operation')}`)).toEqual(['invoice?void', 'bill?delete']);
+    expect(calls[0]!.body).toEqual({ Id: '130', SyncToken: '1' });
+  });
+});
+
+describe('changes made in QuickBooks (8.5)', () => {
+  it('reads change data capture: updates, records made there and deletions', async () => {
+    const { provider, calls } = replay([{ match: is('GET', '/cdc'), file: 'cdc.json' }]);
+    const changes = await provider.fetchChanges(conn, '2026-12-01T08:00:00Z', ['Invoice', 'Bill']);
+    expect(changes.map((change) => [change.remoteType, change.remoteId, change.operation])).toEqual([
+      ['Invoice', '130', 'Update'],
+      ['Invoice', '151', 'Create'],
+      ['Bill', '145', 'Delete'],
+    ]);
+    expect(changes[2]!.entity).toBeNull();
+    expect(calls[0]!.url.searchParams.get('entities')).toBe('Invoice,Bill');
+    expect(calls[0]!.url.searchParams.get('changedSince')).toBe('2026-12-01T08:00:00Z');
+  });
+
+  it('reads both webhook shapes', () => {
+    expect(parseWebhook(fixture('webhook-legacy.json'))).toEqual([
+      { realmId: '9130350000000001', name: 'Invoice', id: '130', operation: 'Update', lastUpdated: '2026-12-01T17:10:00.000Z' },
+      { realmId: '9130350000000001', name: 'Bill', id: '145', operation: 'Delete', lastUpdated: '2026-12-01T17:30:00.000Z' },
+      { realmId: '9130350000000001', name: 'Customer', id: '58', operation: 'Merge', lastUpdated: '2026-12-01T17:31:00.000Z' },
+    ]);
+    expect(parseWebhook(fixture('webhook-cloudevents.json'))).toEqual([{ realmId: '9130350000000001', name: 'Invoice', id: '151', operation: 'Create', lastUpdated: '2026-12-01T17:20:00.000Z' }]);
+    expect(parseWebhook({ nonsense: true })).toEqual([]);
+  });
+});
+
+describe('the trial balance for a month (8.6)', () => {
+  it('is the balance at the month end less the balance the day before the month, per account', async () => {
+    const { provider } = replay([
+      { match: is('GET', '/query'), file: 'query-accounts.json' },
+      { match: is('GET', '/reports/TrialBalance', (url) => url.searchParams.get('end_date') === '2026-11-30'), file: 'trial-balance-2026-11-30.json' },
+      { match: is('GET', '/reports/TrialBalance', (url) => url.searchParams.get('end_date') === '2026-10-31'), file: 'trial-balance-2026-10-31.json' },
+    ]);
+    const tb = await provider.trialBalance(conn, '2026-11-01', '2026-11-30', { fiscalYearStartMonth: 1 });
+    const net = Object.fromEntries(tb.accounts.map((row) => [row.name, row.netCents]));
+    expect(net).toEqual({ Checking: B(0), 'Accounts Receivable (A/R)': B(1598566), Services: B(-1597700), 'Sales Tax Payable': B(-866) });
+  });
+});
+
+describe('rate limits (Intuit per company limits)', () => {
+  it('holds at most 10 calls at once per company and 500 a minute', async () => {
+    expect(QBO_MAX_AT_ONCE).toBe(10);
+    expect(QBO_MAX_PER_MINUTE).toBe(500);
+    const releases = [];
+    for (let i = 0; i < QBO_MAX_AT_ONCE; i += 1) releases.push(await takeQboSlot('realm-window', async () => undefined));
+    let eleventh = false;
+    const waiting = takeQboSlot('realm-window', async () => new Promise((resolve) => setTimeout(resolve, 5))).then((release) => {
+      eleventh = true;
+      return release;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(eleventh).toBe(false);
+    releases[0]!();
+    (await waiting)();
+    expect(eleventh).toBe(true);
+    for (const release of releases.slice(1)) release();
+  });
+});

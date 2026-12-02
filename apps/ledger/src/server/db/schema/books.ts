@@ -230,6 +230,11 @@ export const syncConnections = ledgerSchema.table(
     connectedBy: uuid('connected_by'),
     lastOkAt: tstz('last_ok_at'),
     lastError: text('last_error'),
+    cdcCheckedAt: tstz('cdc_checked_at'),
+    mappedAt: tstz('mapped_at'),
+    pendingRealmId: text('pending_realm_id'),
+    pendingCompanyName: text('pending_company_name'),
+    pendingTokensEnc: text('pending_tokens_enc'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -249,6 +254,13 @@ export const syncObjects = ledgerSchema.table('sync_objects', {
   status: text('status').$type<'synced' | 'pending' | 'failed' | 'conflict' | 'skipped'>().notNull().default('pending'),
   lastPushedAt: tstz('last_pushed_at'),
   lastError: text('last_error'),
+  remoteHash: text('remote_hash'),
+  remoteExtra: jsonb('remote_extra').$type<Record<string, unknown>>().notNull().default({}),
+  label: text('label'),
+  docDate: date('doc_date'),
+  stoppedAt: tstz('stopped_at'),
+  stoppedBy: uuid('stopped_by'),
+  stopNote: text('stop_note'),
 });
 
 export const syncQueue = ledgerSchema.table('sync_queue', {
@@ -263,6 +275,7 @@ export const syncQueue = ledgerSchema.table('sync_queue', {
   claimedUntil: tstz('claimed_until'),
   parkedAt: tstz('parked_at'),
   lastError: text('last_error'),
+  opNote: text('op_note'),
 });
 
 export const syncRuns = ledgerSchema.table('sync_runs', {
@@ -285,4 +298,41 @@ export const remoteChanges = ledgerSchema.table('remote_changes', {
   kind: text('kind').$type<'made_in_remote' | 'changed_in_remote' | 'deleted_in_remote'>().notNull(),
   status: text('status').$type<'open' | 'brought_in' | 'ignored' | 'resolved'>().notNull().default('open'),
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+  localType: text('local_type'),
+  localId: uuid('local_id'),
+  remoteSyncToken: text('remote_sync_token'),
+  label: text('label'),
+  docDate: date('doc_date'),
+  amountCents: cents('amount_cents'),
+  decidedBy: uuid('decided_by'),
+  decidedAt: tstz('decided_at'),
+  broughtInType: text('brought_in_type'),
+  broughtInId: uuid('brought_in_id'),
+});
+
+/** QuickBooks webhook notifications, read by the tick a minute after they land (0010). */
+export const syncRemoteEvents = ledgerSchema.table('sync_remote_events', {
+  ...base(),
+  provider: text('provider').notNull(),
+  remoteType: text('remote_type').notNull(),
+  remoteId: text('remote_id').notNull(),
+  operation: text('operation').notNull(),
+  changedAt: tstz('changed_at'),
+  receivedAt: tstz('received_at').notNull().defaultNow(),
+  processedAt: tstz('processed_at'),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+});
+
+/** Each totals check against QuickBooks for a month (8.6, 0010). */
+export const syncParity = ledgerSchema.table('sync_parity', {
+  ...base(),
+  provider: text('provider').notNull(),
+  periodMonth: date('period_month').notNull(),
+  checkedAt: tstz('checked_at').notNull().defaultNow(),
+  checkedBy: uuid('checked_by'),
+  matches: boolean('matches').notNull(),
+  accounts: integer('accounts').notNull().default(0),
+  differences: jsonb('differences').$type<unknown[]>().notNull().default([]),
+  error: text('error'),
 });

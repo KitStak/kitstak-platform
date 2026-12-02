@@ -38,11 +38,12 @@ const SOURCE_LABEL = sql`case when e.source_type in ('invoice', 'credit_note') t
   when e.source_type in ('expense', 'reimbursement') then (select x.number from ledger.expenses x where x.org_id = e.org_id and x.id = e.source_id)
   when e.source_type = 'reimbursement_payment' then (select r.number from ledger.reimbursement_payments r where r.org_id = e.org_id and r.id = e.source_id) end`;
 
-export const listJournal = scoped(async function listJournal(ctx: DomainContext, filter: { readonly from?: string | null; readonly to?: string | null; readonly source?: string | null; readonly limit?: number } = {}): Promise<readonly JournalListRow[]> {
+export const listJournal = scoped(async function listJournal(ctx: DomainContext, filter: { readonly from?: string | null; readonly to?: string | null; readonly source?: string | null; readonly accountId?: string | null; readonly limit?: number } = {}): Promise<readonly JournalListRow[]> {
   await requireRight(ctx, 'money:read');
   const from = filter.from && isIsoDate(filter.from) ? sql`and e.entry_date >= ${filter.from}::date` : sql``;
   const to = filter.to && isIsoDate(filter.to) ? sql`and e.entry_date <= ${filter.to}::date` : sql``;
   const source = filter.source ? sql`and e.source_type = ${filter.source}` : sql``;
+  const account = filter.accountId && /^[0-9a-f-]{36}$/i.test(filter.accountId) ? sql`and exists (select 1 from ledger.journal_lines a where a.org_id = e.org_id and a.entry_id = e.id and a.account_id = ${filter.accountId}::uuid)` : sql``;
   const result = await db.execute<{ id: string; number: string; entry_date: string; source_type: JournalSourceType; source_id: string | null; source_label: string | null; memo: string | null; total: string; reverses: string | null; posted_by: string | null; posted_at: string }>(
     sql`select e.id, e.number, e.entry_date::text, e.source_type, e.source_id, ${SOURCE_LABEL} as source_label, e.memo,
                (select coalesce(sum(l.debit_cents), 0) from ledger.journal_lines l where l.org_id = e.org_id and l.entry_id = e.id)::text as total,
@@ -50,7 +51,7 @@ export const listJournal = scoped(async function listJournal(ctx: DomainContext,
           from ledger.journal_entries e
           left join ledger.journal_entries r on r.org_id = e.org_id and r.id = e.reverses_entry_id
           left join core."user" u on u.id = e.posted_by
-         where e.org_id = ${ctx.orgId}::uuid ${from} ${to} ${source}
+         where e.org_id = ${ctx.orgId}::uuid ${from} ${to} ${source} ${account}
          order by e.entry_date desc, e.posted_at desc limit ${Math.min(Math.max(filter.limit ?? 200, 1), 1000)}`,
   );
   return result.rows.map((row) => ({

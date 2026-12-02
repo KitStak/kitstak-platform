@@ -30,6 +30,7 @@ import { nextNumber } from './numbering';
 import { applicationRemoved, creditApplied, creditNoteRefunded, paymentReceived, refundPaid } from './posting-rules';
 import { asDomainError, postEntry, reverseEntry } from './posting';
 import { checkAccount, checkDate, lockInvoices, lockPayment, refreshInvoice, refreshPayment, settlePromises, systemAccountId } from './receivable-core';
+import { enqueueSync } from './sync-outbox';
 import { actorUserId, isUuid, textOrNull, type DomainContext } from './_shared';
 
 export interface ApplicationInput {
@@ -203,6 +204,7 @@ export const removeApplication = scoped(async function removeApplication(ctx: Do
         if (own.rows[0]) await reverseEntry(tx, ctx, own.rows[0].id, { activityId, date: app.applied_on, isSample: payment.isSample });
         else await postEntry(tx, ctx, applicationRemoved({ id: app.id, customerId: payment.customerId, invoiceId: invoice.id, date: app.applied_on, amountCents: amount }), { activityId, isSample: payment.isSample });
       } else {
+        await enqueueSync(tx, ctx, 'credit_application', app.id, app.applied_on);
         activityId = await logActivity(tx, ctx, { verb: 'credit_note.unapplied', entityType: 'credit_note', entityId: app.credit_note_id, after: { invoiceId: invoice.id, invoiceNumber: invoice.number, amountCents: app.amount } });
         await lockInvoice(tx, ctx, app.credit_note_id!);
       }

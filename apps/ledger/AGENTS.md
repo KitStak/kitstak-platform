@@ -21,9 +21,9 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   gate with `ledgerPage(path, nav)`, routes with `apiRoute(handler, { rights })`, actions in the domain with `requireRight`.
 - **Words**: no em or en dashes, no double dashes, and never "billing" or "subscription" on screen (`copy-rules.test.ts`). Debit and credit only on the
   Journal, the chart of accounts and reports.
-- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices, collections, bills, expenses, bank, close).
+- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices, collections, bills, expenses, bank, close, and checks QuickBooks is not connected).
 
-Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments), Phase 5 (expenses), Phase 6 (bank import and matching) and Phase 7 (close) done. Phase 1: customers on `core.customers` with
+Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments), Phase 5 (expenses), Phase 6 (bank import and matching), Phase 7 (close) and Phase 8 (QuickBooks Online sync) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added
 unasked; archiving a temp agency needs the Crew yes), items, tax rates, terms, the chart of accounts and source mappings with their
 Settings pages, and CSV in and out for the five setup streams (`src/server/csv`, `src/server/domain/setup-csv.ts`, `setup-import.ts`).
@@ -83,6 +83,24 @@ invoice, bill, expense, payment and entry pages, Home Needs you (your close task
 every month before last closed in order (the month before last books the 3,500.00 Apex accrual), last month left open and blocked by the
 bank lines. Pulse's same transaction lock and its blocking checks arrive with the Pulse bridge (Phase 9); without it the Pulse step is a
 warning that reads whether Pulse closed the month.
+Phase 8: QuickBooks Online sync (SPEC 8). Provider neutral `SyncDoc`s built from Ledger rows in `server/sync/docs.ts`; the provider
+interface and `needsOf` in `server/sync/provider.ts`; QuickBooks only in `server/sync/providers/` (`qbo.ts` HTTP with request ids, Id and
+SyncToken updates, void or delete, CDC, TrialBalance as monthly movement, 500 a minute and 10 at once per company; `qbo-map.ts` the objects
+per document type, tax as its own non taxable line on a tax item or through a clearing account plus a journal entry, a refund as a journal
+entry, what each object does per account, the owned fields hash). Pure rules in `server/sync/rules.ts` (request id sha256 cut to 50, retries
+1, 5, 15, 60 minutes then 6 hours, the 8th parks, webhook HMAC, the totals check), `crypto.ts` (AES-256-GCM under `LEDGER_INTEGRATION_KEY`),
+`matching.ts` (number, name, role; name, email; "Name (vendor)"), `errors.ts` (QuickBooks faults in plain words). The outbox: `postEntry`
+queues in its own transaction (`domain/sync-outbox.ts`; never `opening`; a manual or payroll entry by its entry id; a payment again when a
+credit is applied later; credit note and vendor credit applications by hand). Worker `domain/sync-worker.ts` (lease with SKIP LOCKED,
+setup records made on the way, unchanged not sent, stale token refetch, conflicts, parking, `needs_reconnect`; on the tick and in `after()` of
+every action). Connect, pause, disconnect and start fresh in `sync-connection.ts` (signed OAuth state plus an http only nonce cookie);
+the wizard in `sync-mapping.ts`; Send again in `sync-resend.ts`; webhook, change feed, conflicts, bring in and ignore in `sync-remote.ts`;
+the totals check in `sync-parity.ts` (the `sync_clear` close step needs nothing waiting, failed or in conflict for the month and a passing
+check after the last send); page reads, the document chip and Home's Needs you in `sync-reads.ts`. Routes: `/api/v1/oauth/qbo/start`,
+`/api/v1/oauth/qbo/callback`, `/api/v1/webhooks/qbo` (signature checked). Screens: `/settings/accounting`, `/settings/accounting/map`,
+the chip on invoice, bill and expense pages, the Journal filtered by account. Tests run against recorded answers
+(`server/sync/providers/__fixtures__/qbo`) and a QuickBooks test company in memory (`src/test/qbo-sandbox.ts`) through the real provider;
+`qbo.live.test.ts` runs against a real sandbox only with `QBO_*` secrets. Seed step 9 (`seed/sync.ts`): not connected, outbox empty.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
 Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then
