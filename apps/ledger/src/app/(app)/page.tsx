@@ -13,8 +13,10 @@ import { agingReport } from '@/server/domain/aging-reads';
 import { moneyHeadline, needsYou } from '@/server/domain/home';
 import { billsHome } from '@/server/domain/payables-reads';
 import { expensesHome } from '@/server/domain/expense-reads';
+import { bankHome } from '@/server/domain/bank-reads';
 import { ledgerPage } from '@/server/page';
 import { formatCents } from '@/lib/money';
+import { formatIsoDate } from '@/lib/dates';
 import { landingPath } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 
@@ -27,13 +29,14 @@ export default async function HomePage() {
   if (page.locked) return null;
   // Approvers land on Bills and submitters on Expenses (SPEC 6): no money home for them.
   if (page.blocked) redirect(landingPath(page.access.role));
-  const [headline, claimable, aging, needs, bills, expenses] = await Promise.all([
+  const [headline, claimable, aging, needs, bills, expenses, bank] = await Promise.all([
     moneyHeadline(page.ctx),
     canClaimLedger(page.ctx),
     agingReport(page.ctx),
     needsYou(page.ctx),
     page.can('ap:read') ? billsHome(page.ctx) : Promise.resolve(null),
     expensesHome(page.ctx),
+    bankHome(page.ctx),
   ]);
   const items = [
     bills && bills.waitingForMe > 0 && { href: '/bills?tab=waiting', text: `${plural(bills.waitingForMe, 'bill is', 'bills are')} waiting for your approval`, tone: 'warning' },
@@ -48,6 +51,7 @@ export default async function HomePage() {
     needs.drafts > 0 && { href: routes.invoices('drafts'), text: `${plural(needs.drafts, 'invoice draft is', 'invoice drafts are')} waiting to be sent`, tone: 'info' },
     needs.disputesOpen > 0 && { href: collectionsSection(ATTENTION_ANCHORS.disputes), text: `${plural(needs.disputesOpen, 'dispute is', 'disputes are')} open`, tone: 'info' },
     needs.promisesDue > 0 && { href: routes.collections(), text: `${plural(needs.promisesDue, 'promise to pay comes', 'promises to pay come')} due in the next 2 days`, tone: 'info' },
+    bank.unmatched > 0 && { href: routes.bank(), text: `${plural(bank.unmatched, 'bank line waits', 'bank lines wait')} for a match`, tone: 'warning' },
     needs.paymentsToDeposit > 0 && { href: '/payments?tab=deposits', text: `${plural(needs.paymentsToDeposit, 'payment is', 'payments are')} waiting to be deposited`, tone: 'info' },
     bills && bills.dueSoonCount > 0 && page.can('bill:pay') && { href: routes.payBills(), text: `${plural(bills.dueSoonCount, 'bill comes', 'bills come')} due in the next 7 days, ${formatCents(bills.dueSoonCents)}`, tone: 'info' },
     expenses && expenses.toPayBackCount !== null && expenses.toPayBackCount > 0 && page.can('bill:pay') && { href: routes.payExpenses(), text: `${formatCents(expenses.toPayBackCents ?? '0')} is owed to people for ${plural(expenses.toPayBackCount, 'expense', 'expenses')}. Pay them back`, tone: 'info' },
@@ -86,6 +90,31 @@ export default async function HomePage() {
             </div>
           ) : null}
         </Panel>
+        {bank.accounts.length > 0 ? (
+          <Panel
+            title="Cash in the bank"
+            action={
+              <Link href={routes.bank()} className="text-sm font-medium text-fg-link hover:underline">
+                Open Bank
+              </Link>
+            }
+          >
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-cash">
+              {bank.accounts.map((account) => (
+                <li key={account.id}>
+                  <Link href={routes.bankAccount(account.id)} className="block rounded-lg border border-border-subtle px-3 py-2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+                    <span className="block text-sm text-fg-secondary">{account.name}</span>
+                    <span className="block text-lg font-semibold tabular-nums text-fg">{formatCents(account.ledgerBalanceCents)}</span>
+                    <span className="block text-xs text-fg-muted">
+                      {account.lastMatchedOn ? `Matched to the bank through ${formatIsoDate(account.lastMatchedOn)}` : 'Not matched to a statement yet'}
+                      {account.unmatched > 0 ? `, ${account.unmatched} to match` : ''}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
         {items.length > 0 ? (
           <Panel title="Needs you">
             <ul className="divide-y divide-border-subtle" data-testid="needs-you">

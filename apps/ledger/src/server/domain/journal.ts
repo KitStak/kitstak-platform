@@ -6,7 +6,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { isIsoDate } from '@/lib/dates';
@@ -162,17 +162,20 @@ export const postManualEntry = scoped(async function postManualEntry(ctx: Domain
   const lines = input.lines.filter((line) => line.debitCents !== BigInt(0) || line.creditCents !== BigInt(0));
   for (const line of lines) if (!isUuid(line.accountId)) throw invalid('Pick an account on every line.');
   try {
-    return await db.transaction(async (tx) => {
-      await assertMonthOpen(tx, ctx, input.date);
-      const activityId = await logActivity(tx, ctx, { verb: 'journal.posted', entityType: 'journal_entry', after: { date: input.date, memo, lines: lines.length } });
-      const draft = manualEntry({ date: input.date, memo, lines: lines.map((line) => ({ account: { id: line.accountId }, debitCents: line.debitCents, creditCents: line.creditCents, memo: textOrNull(line.memo) })) });
-      const posted = await postEntry(tx, ctx, draft, { activityId });
-      return posted.number;
-    });
+    return await db.transaction(async (tx) => (await postManualEntryInTx(tx, ctx, { date: input.date, memo, lines })).number);
   } catch (error) {
     throw asDomainError(error);
   }
 });
+
+/** A manual entry inside the caller's transaction (bank matching makes one from a bank line). The caller checks the right and the lines. */
+export const postManualEntryInTx = scoped(async function postManualEntryInTx(tx: Transaction, ctx: DomainContext, input: { readonly date: string; readonly memo: string; readonly lines: readonly ManualLineInput[] }): Promise<{ readonly id: string; readonly number: string }> {
+  await assertMonthOpen(tx, ctx, input.date);
+  const activityId = await logActivity(tx, ctx, { verb: 'journal.posted', entityType: 'journal_entry', after: { date: input.date, memo: input.memo, lines: input.lines.length } });
+  const draft = manualEntry({ date: input.date, memo: input.memo, lines: input.lines.map((line) => ({ account: { id: line.accountId }, debitCents: line.debitCents, creditCents: line.creditCents, memo: textOrNull(line.memo) })) });
+  const posted = await postEntry(tx, ctx, draft, { activityId });
+  return { id: posted.entryId, number: posted.number };
+}, 1);
 
 /** Reverses a manual entry on a date the person picks. Document entries are reversed through their document. */
 export const reverseManualEntry = scoped(async function reverseManualEntry(ctx: DomainContext, entryId: string, date: string): Promise<string> {

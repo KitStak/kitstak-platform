@@ -18,6 +18,7 @@ import { seedInvoices } from './invoices';
 import { seedCollections } from './collections';
 import { seedBills } from './bills';
 import { seedExpenses } from './expenses';
+import { seedBank } from './bank';
 import { saveCustomer } from '@/server/domain/customers';
 import { insertVendor, saveVendor } from '@/server/domain/vendors';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -143,7 +144,7 @@ async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: strin
 }
 
 async function counts(orgId: string): Promise<Record<string, number>> {
-  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications', 'payments', 'deposits', 'write_offs', 'disputes', 'promises', 'reminder_sends', 'bills', 'bill_lines', 'bill_payments', 'bill_payment_applications', 'expenses', 'expense_lines', 'reimbursement_payments', 'attachments'];
+  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications', 'payments', 'deposits', 'write_offs', 'disputes', 'promises', 'reminder_sends', 'bills', 'bill_lines', 'bill_payments', 'bill_payment_applications', 'expenses', 'expense_lines', 'reimbursement_payments', 'attachments', 'bank_accounts', 'bank_imports', 'bank_lines', 'bank_matches', 'bank_rules', 'transfers', 'reconciliations'];
   const out: Record<string, number> = {};
   await withOrg(orgId, async () => {
     for (const table of tables) {
@@ -198,9 +199,14 @@ async function main(): Promise<void> {
         const bad = Object.entries(spent.checks).filter(([, ok]) => !ok);
         if (bad.length > 0) throw new Error(`Seed checks failed: ${bad.map(([name]) => name).join(', ')}`);
       }
+      const banked = await seedBank(bookkeeper);
+      process.stdout.write(`db:seed - ${slug} bank: ${JSON.stringify(banked)}
+`);
+      const off7 = Object.entries(banked.checks).filter(([, ok]) => !ok);
+      if (off7.length > 0) throw new Error(`Seed checks failed: ${off7.map(([name]) => name).join(', ')}`);
     }
   }
-  process.stdout.write(`db:seed - ${slug} steps 1, 2, 4, 5 and 6 (setup, customers and vendors, invoices, collections, bills, expenses) done: ${JSON.stringify(await counts(org.id))}\n`);
+  process.stdout.write(`db:seed - ${slug} steps 1, 2, 4, 5, 6 and 7 (setup, customers and vendors, invoices, collections, bills, expenses, bank) done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 
 main()

@@ -59,7 +59,7 @@ export interface PayRunInput {
   readonly items: readonly BillApplicationInput[];
 }
 
-interface Separation {
+export interface Separation {
   readonly separate: boolean;
   readonly approvers: number;
 }
@@ -126,6 +126,19 @@ async function separation(ctx: DomainContext): Promise<Separation> {
   const settings = await billSettings(db, ctx);
   return { separate: settings.separateApproval, approvers: await approverCount(ctx) };
 }
+
+/**
+ * One bill payment inside the caller's transaction (bank matching records one from a bank line).
+ * The caller checks `bill:pay`; the approve vs pay rule is read here, before the transaction work.
+ */
+export const recordBillPaymentInTx = scoped(async function recordBillPaymentInTx(tx: Transaction, ctx: DomainContext, input: BillPaymentInput, rule: Separation): Promise<{ readonly id: string; readonly number: string; readonly totalCents: Cents }> {
+  return recordInTx(tx, ctx, input, rule, false);
+}, 1);
+
+/** The approve vs pay rule of this workspace, for `recordBillPaymentInTx`. */
+export const billPaymentRule = scoped(async function billPaymentRule(ctx: DomainContext): Promise<Separation> {
+  return separation(ctx);
+});
 
 /** Records one payment to one vendor, applied to their bills. */
 export const recordBillPayment = scoped(async function recordBillPayment(ctx: DomainContext, input: BillPaymentInput, options: { readonly isSample?: boolean } = {}): Promise<{ readonly id: string; readonly number: string }> {

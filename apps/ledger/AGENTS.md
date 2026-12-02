@@ -21,9 +21,9 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   gate with `ledgerPage(path, nav)`, routes with `apiRoute(handler, { rights })`, actions in the domain with `requireRight`.
 - **Words**: no em or en dashes, no double dashes, and never "billing" or "subscription" on screen (`copy-rules.test.ts`). Debit and credit only on the
   Journal, the chart of accounts and reports.
-- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices).
+- **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices, collections, bills, expenses, bank).
 
-Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments) and Phase 5 (expenses) done. Phase 1: customers on `core.customers` with
+Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments), Phase 5 (expenses) and Phase 6 (bank import and matching) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added
 unasked; archiving a temp agency needs the Crew yes), items, tax rates, terms, the chart of accounts and source mappings with their
 Settings pages, and CSV in and out for the five setup streams (`src/server/csv`, `src/server/domain/setup-csv.ts`, `setup-import.ts`).
@@ -57,6 +57,18 @@ their own; receipts follow the expense in `attachments.ts`); rules pure in `lib/
 `domain/pulse-jobs.ts`. Screens: Expenses list (Mine, Waiting for approval, To pay back, All by right), New expense camera first, expense
 page, Pay people back (`/expenses/pay`), the receipt limit in Settings Approvals, Home Needs you items, the Expenses badge, notifications,
 `GET /api/v1/expenses` and `/api/v1/expenses/[ref]`. Seed step 6 (`seed/expenses.ts`, Owed to people $51.75 after RP-1001).
+Phase 6: statements in as CSV, OFX or QFX (`lib/bank-statement.ts`, `lib/ofx.ts`; dedupe key the bank id, else a hash of the account, date,
+amount, description and how many identical lines came before it in the file) through `POST /api/v1/bank/statements` (`mode=check`, then
+`import`) in `domain/bank-import.ts`; suggestions pure in `lib/calc/match.ts` (every 4.9 window, sets of up to 6 from the 20 nearest, check
+number wins, one record to one line), records per account in `domain/bank-core.ts`; confirm, create from a line (customer payment, vendor
+payment, transfer, other money as a journal entry), not ours and undo in `domain/bank-match.ts`, every write by a signed in person (KL008: a
+match row needs `confirmed_by`; KL009: a line reads matched exactly when it has live matches); a set of waiting payments becomes a deposit in
+the same step (`makeDepositInTx`, the gap as its fee); transfers and their void in `transfers.ts`; rules and account details in
+`bank-settings.ts`; reconcile (`lib/calc/reconcile.ts`, `domain/reconciliations.ts`: matched and not ours lines after the starting balance
+date, finish only at $0.00, finished lines locked, an admin reopens the latest while its month is open). Screens: `/bank`, `/bank/[id]`
+(views, filter, bulk confirm of close matches, Pick another, Create from this line, rules), `/bank/[id]/reconcile`, the unmatched bank lines
+report and CSVs, Home cash and Needs you, the Bank badge. Seed step 7 (`seed/bank.ts`): last month's statements made from what Ledger
+recorded, written to `test-results/seed-statements/`, brought in twice, every suggestion confirmed by finance@ but the 3 planned lines.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
 Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then

@@ -9,6 +9,7 @@ import { ledgerPage } from '@/server/page';
 import { TrialBalancePage } from '@/features/reports/trial-balance';
 import { ArAgingReport, CustomerStatementReport } from '@/features/reports/collections-reports';
 import { ApAgingReport } from '@/features/reports/ap-aging-report';
+import { UnmatchedBankReport } from '@/features/reports/bank-reports';
 
 export const metadata: Metadata = { title: 'Report' };
 
@@ -23,6 +24,7 @@ export default async function RoutePage({ params, searchParams }: { readonly par
   if (slug === 'trial-balance') return <TrialBalancePage page={page} asOf={one(query.asOf)} />;
   if (slug === 'ar-aging') return <ArAgingReport page={page} asOf={one(query.asOf)} view={one(query.view)} />;
   if (slug === 'ap-aging') return <ApAgingReport page={page} asOf={one(query.asOf)} view={one(query.view)} />;
+  if (slug === 'unmatched-bank') return <UnmatchedBankReport page={page} asOf={one(query.asOf)} />;
   if (slug === 'customer-statement') return <CustomerStatementReport page={page} customer={one(query.customer)} asOf={one(query.asOf)} />;
   return (
     <Page

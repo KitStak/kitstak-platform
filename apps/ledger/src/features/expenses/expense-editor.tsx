@@ -40,15 +40,23 @@ function fromDetail(detail: ExpenseDetail): EditorLine[] {
   return detail.lines.map((line) => ({ key: nextKey(), accountId: line.accountId, amount: centsToInput(line.amountCents), customerId: line.customerId, pulseJobId: line.pulseJobId, memo: line.memo ?? '' }));
 }
 
-export function ExpenseEditor({ data, existing }: { readonly data: ExpenseFormData; readonly existing: ExpenseDetail | null }) {
+/** Filled in from a card line on Bank ("Make it an expense instead"). */
+export interface ExpensePrefill {
+  readonly amount?: string;
+  readonly spentOn?: string;
+  readonly merchant?: string;
+  readonly paidFromAccountId?: string;
+}
+
+export function ExpenseEditor({ data, existing, prefill }: { readonly data: ExpenseFormData; readonly existing: ExpenseDetail | null; readonly prefill?: ExpensePrefill }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [files, setFiles] = useState<readonly AttachmentRow[]>(existing?.files ?? []);
-  const [amount, setAmount] = useState(existing ? centsToInput(existing.amountCents) : '');
+  const [amount, setAmount] = useState(existing ? centsToInput(existing.amountCents) : (prefill?.amount ?? ''));
   const [kind, setKind] = useState<ExpenseKind>(existing?.kind ?? (data.cards.some((card) => card.kind === 'card') ? 'card' : 'reimbursement'));
-  const [cardId, setCardId] = useState<string | null>(existing?.paidFrom?.id ?? data.cards.find((card) => card.kind === 'card')?.id ?? data.cards[0]?.id ?? null);
-  const [merchant, setMerchant] = useState(existing?.merchant ?? '');
-  const [spentOn, setSpentOn] = useState(existing?.spentOn ?? data.today);
+  const [cardId, setCardId] = useState<string | null>(existing?.paidFrom?.id ?? data.cards.find((card) => card.id === prefill?.paidFromAccountId)?.id ?? data.cards.find((card) => card.kind === 'card')?.id ?? data.cards[0]?.id ?? null);
+  const [merchant, setMerchant] = useState(existing?.merchant ?? prefill?.merchant ?? '');
+  const [spentOn, setSpentOn] = useState(existing?.spentOn ?? prefill?.spentOn ?? data.today);
   const [memo, setMemo] = useState(existing?.memo ?? '');
   const [lines, setLines] = useState<EditorLine[]>(() => (existing && existing.lines.length > 0 ? fromDetail(existing) : [blank()]));
   const [split, setSplit] = useState(lines.length > 1);

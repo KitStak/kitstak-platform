@@ -23,6 +23,8 @@ export const routes = {
   expense: (ref: string) => `/expenses/${encodeURIComponent(ref)}`,
   payExpenses: () => '/expenses/pay',
   bank: () => '/bank',
+  bankAccount: (id: string, view?: string) => (view ? `/bank/${encodeURIComponent(id)}?view=${encodeURIComponent(view)}` : `/bank/${encodeURIComponent(id)}`),
+  reconcile: (id: string) => `/bank/${encodeURIComponent(id)}/reconcile`,
   journal: () => '/journal',
   newJournal: () => '/journal/new',
   reports: () => '/reports',

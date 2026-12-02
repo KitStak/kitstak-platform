@@ -82,11 +82,18 @@ async function insertApplication(tx: Transaction, ctx: DomainContext, paymentId:
 /** Records a payment and applies it as split. Returns its id and number. */
 export const recordPayment = scoped(async function recordPayment(ctx: DomainContext, input: PaymentInput, options: { readonly isSample?: boolean } = {}): Promise<{ readonly id: string; readonly number: string }> {
   await requireRight(ctx, 'payment:record');
+  try {
+    return await db.transaction((tx) => recordPaymentInTx(tx, ctx, input, options));
+  } catch (error) {
+    throw asDomainError(error);
+  }
+});
+
+/** The payment inside the caller's transaction (bank matching records one from a bank line). The caller checks the right. */
+export const recordPaymentInTx = scoped(async function recordPaymentInTx(tx: Transaction, ctx: DomainContext, input: PaymentInput, options: { readonly isSample?: boolean } = {}): Promise<{ readonly id: string; readonly number: string }> {
   if (input.amountCents <= ZERO || !inCentsBounds(input.amountCents)) throw invalid('Type the amount received, above zero.', { amount: 'Above zero.' });
   if (!PAYMENT_METHODS.includes(input.method)) throw invalid('Pick how they paid.', { method: 'Pick how they paid.' });
   const receivedOn = checkDate(input.receivedOn, 'receivedOn');
-  try {
-    return await db.transaction(async (tx) => {
       const customer = await customerFacts(tx, ctx, input.customerId);
       await assertMonthOpen(tx, ctx, receivedOn);
       const depositTo = input.depositToAccountId
@@ -131,11 +138,7 @@ export const recordPayment = scoped(async function recordPayment(ctx: DomainCont
       }
       await settlePromises(tx, ctx, input.customerId);
       return { id, number };
-    });
-  } catch (error) {
-    throw asDomainError(error);
-  }
-});
+}, 1);
 
 /** Applies a payment's unapplied credit to open invoices, dated `date` (4.4 "Unapplied credit applied later"). */
 export const applyPaymentCredit = scoped(async function applyPaymentCredit(ctx: DomainContext, paymentId: string, applications: readonly ApplicationInput[], date?: string | null): Promise<void> {

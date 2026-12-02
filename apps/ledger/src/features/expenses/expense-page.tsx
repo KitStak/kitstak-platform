@@ -14,12 +14,12 @@ import { formatIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 import { ApproveExpenseButton, DeleteExpenseButton, PayThisBackLink, RejectExpenseButton, SubmitExpenseButton, VoidExpenseButton, WithdrawExpenseButton } from './expense-actions';
-import { ExpenseEditor } from './expense-editor';
+import { ExpenseEditor, type ExpensePrefill } from './expense-editor';
 import { ExpenseReceipts } from './expense-receipts';
 import { ExpenseKindChip, ExpenseStatusBadge } from './expense-status';
 
 /** `/expenses/new` (SPEC 6): camera first on a phone, then the amount, the category and the job. */
-export async function NewExpensePage() {
+export async function NewExpensePage({ prefill }: { readonly prefill?: ExpensePrefill } = {}) {
   const page = await ledgerPage('/expenses/new', 'expenses');
   if (page.locked) return null;
   if (page.blocked || !page.can('expense:submit')) return <PageBlocked title="New expense" role={page.access.role} />;
@@ -33,7 +33,7 @@ export async function NewExpensePage() {
   }
   return (
     <Page title="New expense" subtitle="Receipt first, then the amount and what it was for." actions={<ButtonLink href={routes.expenses()} variant="secondary">All expenses</ButtonLink>} width="full">
-      <ExpenseEditor data={data} existing={null} />
+      <ExpenseEditor data={data} existing={null} prefill={prefill} />
     </Page>
   );
 }

@@ -75,6 +75,10 @@ export function asDomainError(error: unknown): unknown {
   if (found?.code === 'KL005') return new DomainError('CONFLICT', 'Ledger uses this account, so it can be renamed or renumbered but not archived or given another type.');
   if (found?.code === 'KL006') return new DomainError('CONFLICT', 'This rate is used on invoices, so its rate cannot change. Add a new rate and archive this one.');
   if (found?.code === 'KL004') return new DomainError('VALIDATION', 'That customer or vendor is not in this workspace.');
+  if (found?.code === 'KL007') return new DomainError('VALIDATION', 'What you picked does not add up to the bank line, so nothing was matched.');
+  if (found?.code === 'KL008') return new DomainError('FORBIDDEN', 'A person confirms every bank match. Sign in and confirm it yourself.');
+  if (found?.code === 'KL009') return new DomainError('CONFLICT', 'That bank line changed while you were looking at it. Refresh and try again.');
+  if (found?.code === '23505' && found.constraint === 'bank_matches_entity_live_key') return new DomainError('CONFLICT', 'That record is already matched to another bank line. Refresh and pick again.');
   if (found?.code === '23505' && found.constraint === 'journal_entries_one_manual_reversal_key') return new DomainError('CONFLICT', 'This entry is already reversed.');
   if (found?.code === '23505') return new DomainError('CONFLICT', 'That name or code is already used. Pick another one.');
   if (found?.code === '23503') return new DomainError('VALIDATION', 'Something this points at is not in this workspace anymore. Pick it again.');

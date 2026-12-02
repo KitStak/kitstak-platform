@@ -2,7 +2,7 @@
  * Deposits (docs/ledger/SPEC.md 4.4, 5.3): payments waiting in "Payments not deposited yet" go to
  * the bank together, as one deposit, the way they show on the bank statement. Dr Bank the net;
  * Dr Bank and card fees for any fee; Cr Payments not deposited yet, the sum of the payments.
- * Bank matching (Phase 6) later matches the deposit to its bank line.
+ * Bank matching matches the deposit to its bank line, or makes it from a set of payments there.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -45,11 +45,21 @@ export interface DepositInput {
 /** Makes one deposit of several undeposited payments. Returns its id. */
 export const makeDeposit = scoped(async function makeDeposit(ctx: DomainContext, input: DepositInput, options: { readonly isSample?: boolean } = {}): Promise<string> {
   await requireRight(ctx, 'payment:record');
+  try {
+    return await db.transaction((tx) => makeDepositInTx(tx, ctx, input, options));
+  } catch (error) {
+    throw asDomainError(error);
+  }
+});
+
+/**
+ * The deposit inside the caller's transaction (bank matching makes one when a person confirms a set
+ * of payments against a bank line, `bankLineId`). The caller checks the right.
+ */
+export const makeDepositInTx = scoped(async function makeDepositInTx(tx: Transaction, ctx: DomainContext, input: DepositInput, options: { readonly isSample?: boolean; readonly bankLineId?: string | null } = {}): Promise<string> {
   const ids = [...new Set(input.paymentIds)].filter(isUuid);
   if (ids.length === 0) throw invalid('Pick the payments that went to the bank together.', { paymentIds: 'Pick at least one payment.' });
   if (input.feeCents < ZERO) throw invalid('A fee is zero or more.', { fee: 'Zero or more.' });
-  try {
-    return await db.transaction(async (tx) => {
       const account = await checkAccount(tx, ctx, input.bankAccountId, { subtypes: ['bank'] }, 'bankAccountId', 'the bank account');
       const feeAccount = input.feeCents > ZERO ? await checkAccount(tx, ctx, input.feeAccountId ?? '', { types: ['expense'] }, 'feeAccountId', 'an expense account for the fee') : null;
       const rows = await tx.execute<{ id: string; number: string | null; amount: string; received_on: string; deposit_id: string | null; undeposited: boolean; kind: string }>(
@@ -70,9 +80,9 @@ export const makeDeposit = scoped(async function makeDeposit(ctx: DomainContext,
       if (input.feeCents >= total) throw invalid('The fee is more than the deposit.', { fee: 'Too much.' });
       const bankAccountId = await bankAccountFor(tx, ctx, account);
       const inserted = await tx.execute<{ id: string }>(
-        sql`insert into ledger.deposits (org_id, bank_account_id, deposited_on, total_cents, fee_cents, fee_account_id, memo, is_sample, created_by)
+        sql`insert into ledger.deposits (org_id, bank_account_id, deposited_on, total_cents, fee_cents, fee_account_id, memo, bank_line_id, is_sample, created_by)
             values (${ctx.orgId}::uuid, ${bankAccountId}::uuid, ${depositedOn}::date, ${total.toString()}::bigint, ${input.feeCents.toString()}::bigint, ${feeAccount}::uuid,
-                    ${textOrNull(input.memo)?.slice(0, 500) ?? null}, ${options.isSample ?? false}, ${actorUserId(ctx)}::uuid)
+                    ${textOrNull(input.memo)?.slice(0, 500) ?? null}, ${options.bankLineId ?? null}::uuid, ${options.isSample ?? false}, ${actorUserId(ctx)}::uuid)
             returning id`,
       );
       const id = inserted.rows[0]!.id;
@@ -91,8 +101,4 @@ export const makeDeposit = scoped(async function makeDeposit(ctx: DomainContext,
       );
       await tx.execute(sql`update ledger.deposits set last_entry_id = ${posted.entryId}::uuid, posting_seq = ${posted.postingSeq} where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
       return id;
-    });
-  } catch (error) {
-    throw asDomainError(error);
-  }
-});
+}, 1);
