@@ -59,7 +59,7 @@ export const NORMAL_SIDE: Readonly<Record<AccountType, 'debit' | 'credit'>> = {
 export const TERMS_KINDS = ['due_on_receipt', 'net_days', 'day_of_next_month'] as const;
 export type TermsKind = (typeof TERMS_KINDS)[number];
 
-export const DOC_TYPES = ['invoice', 'credit_note', 'journal', 'bill', 'payment', 'expense'] as const;
+export const DOC_TYPES = ['invoice', 'credit_note', 'journal', 'bill', 'payment', 'expense', 'vendor_credit', 'bill_payment'] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
 export type InvoiceKind = 'invoice' | 'credit_note';

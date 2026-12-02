@@ -69,6 +69,8 @@ const ACTIONS: readonly ActionRow[] = [
   { id: 'new-invoice', label: 'New invoice', href: routes.newInvoice(), needs: ['invoice:write'], icon: <FilePlus2 aria-hidden className="size-4" />, keywords: ['invoice', 'bill a customer'] },
   { id: 'record-payment', label: 'Record payment', href: routes.newPayment(), needs: ['payment:record'], icon: <Wallet aria-hidden className="size-4" />, keywords: ['payment received', 'check'] },
   { id: 'new-bill', label: 'New bill', href: routes.newBill(), needs: ['bill:enter'], icon: <ReceiptText aria-hidden className="size-4" />, keywords: ['vendor bill', 'enter a bill'] },
+  { id: 'pay-bills', label: 'Pay bills', href: routes.payBills(), needs: ['bill:pay'], icon: <Wallet aria-hidden className="size-4" />, keywords: ['pay run', 'bills to pay', 'checks'] },
+  { id: 'approve-bills', label: 'Bills waiting for approval', href: '/bills?tab=waiting', needs: ['bill:approve'], icon: <ReceiptText aria-hidden className="size-4" />, keywords: ['approve', 'approval queue'] },
   { id: 'new-expense', label: 'New expense', href: routes.newExpense(), needs: ['expense:submit'], icon: <Receipt aria-hidden className="size-4" />, keywords: ['receipt', 'card', 'pay me back'] },
   { id: 'import-statement', label: 'Import a statement', href: routes.bank(), needs: ['bank:reconcile'], icon: <Landmark aria-hidden className="size-4" />, keywords: ['bank statement', 'ofx', 'csv'] },
   { id: 'close-month', label: 'Close a month', href: routes.close(), needs: ['period:close'], icon: <CalendarCheck2 aria-hidden className="size-4" />, keywords: ['month end', 'lock'] },

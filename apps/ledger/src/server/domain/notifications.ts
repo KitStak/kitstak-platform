@@ -23,6 +23,11 @@ function words(kind: string, params: Record<string, unknown>, seesMoney: boolean
   const amount = seesMoney && typeof params.amountCents === 'string' ? ` for ${formatCents(params.amountCents)}` : '';
   if (kind === 'promise.missed') return `${String(params.customer ?? 'A customer')} missed their promise to pay${amount} by ${formatIsoDate(String(params.promisedDate ?? ''))}. Reminders started again.`;
   if (kind === 'writeoff.waiting') return `A write off${amount} on ${String(params.number ?? 'an invoice')} is waiting for your approval.`;
+  const bill = `${String(params.number ?? 'A bill')} from ${String(params.vendor ?? 'a vendor')}`;
+  const by = typeof params.by === 'string' && params.by ? ` by ${params.by}` : '';
+  if (kind === 'bill.approval_requested') return `${bill} is waiting for your approval. Sent${by}.`;
+  if (kind === 'bill.sent_back') return `${bill} was sent back${by}. See the note, fix it and send it again.`;
+  if (kind === 'bill.approved') return `${bill} was approved${by}.`;
   return 'Something in Ledger needs you.';
 }
 

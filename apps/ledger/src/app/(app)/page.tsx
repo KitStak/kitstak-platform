@@ -11,6 +11,7 @@ import { ATTENTION_ANCHORS, collectionsSection } from '@/features/collections/an
 import { canClaimLedger } from '@/server/domain/access';
 import { agingReport } from '@/server/domain/aging-reads';
 import { moneyHeadline, needsYou } from '@/server/domain/home';
+import { billsHome } from '@/server/domain/payables-reads';
 import { ledgerPage } from '@/server/page';
 import { formatCents } from '@/lib/money';
 import { landingPath } from '@/lib/permissions';
@@ -25,8 +26,12 @@ export default async function HomePage() {
   if (page.locked) return null;
   // Approvers land on Bills and submitters on Expenses (SPEC 6): no money home for them.
   if (page.blocked) redirect(landingPath(page.access.role));
-  const [headline, claimable, aging, needs] = await Promise.all([moneyHeadline(page.ctx), canClaimLedger(page.ctx), agingReport(page.ctx), needsYou(page.ctx)]);
+  const [headline, claimable, aging, needs, bills] = await Promise.all([moneyHeadline(page.ctx), canClaimLedger(page.ctx), agingReport(page.ctx), needsYou(page.ctx), page.can('ap:read') ? billsHome(page.ctx) : Promise.resolve(null)]);
   const items = [
+    bills && bills.waitingForMe > 0 && { href: '/bills?tab=waiting', text: `${plural(bills.waitingForMe, 'bill is', 'bills are')} waiting for your approval`, tone: 'warning' },
+    bills && bills.sentBackToMe > 0 && { href: '/bills?tab=drafts', text: `${plural(bills.sentBackToMe, 'bill was', 'bills were')} sent back to you to fix`, tone: 'danger' },
+    bills && bills.pastDueCount > 0 && { href: routes.payBills(), text: `${formatCents(bills.pastDueCents)} in bills is past due`, tone: 'danger' },
+    bills && bills.receiptFlags > 0 && { href: '/bills?tab=waiting', text: `${plural(bills.receiptFlags, 'bill waiting for approval asks', 'bills waiting for approval ask')} for more than the warehouse received`, tone: 'warning' },
     needs.promisesMissed > 0 && { href: collectionsSection(ATTENTION_ANCHORS.promises), text: `${plural(needs.promisesMissed, 'promise to pay was', 'promises to pay were')} missed`, tone: 'danger' },
     needs.writeOffsWaiting > 0 && page.can('writeoff:approve') && { href: collectionsSection(ATTENTION_ANCHORS.writeOffs), text: `${plural(needs.writeOffsWaiting, 'write off is', 'write offs are')} waiting for your approval`, tone: 'warning' },
     BigInt(aging.pastDueCents) > BigInt(0) && { href: routes.collections(), text: `${formatCents(aging.pastDueCents)} is past due. Follow up in Collections`, tone: 'warning' },
@@ -34,6 +39,7 @@ export default async function HomePage() {
     needs.disputesOpen > 0 && { href: collectionsSection(ATTENTION_ANCHORS.disputes), text: `${plural(needs.disputesOpen, 'dispute is', 'disputes are')} open`, tone: 'info' },
     needs.promisesDue > 0 && { href: routes.collections(), text: `${plural(needs.promisesDue, 'promise to pay comes', 'promises to pay come')} due in the next 2 days`, tone: 'info' },
     needs.paymentsToDeposit > 0 && { href: '/payments?tab=deposits', text: `${plural(needs.paymentsToDeposit, 'payment is', 'payments are')} waiting to be deposited`, tone: 'info' },
+    bills && bills.dueSoonCount > 0 && page.can('bill:pay') && { href: routes.payBills(), text: `${plural(bills.dueSoonCount, 'bill comes', 'bills come')} due in the next 7 days, ${formatCents(bills.dueSoonCents)}`, tone: 'info' },
     needs.creditsToApply > 0 && { href: '/payments?tab=unapplied', text: `${plural(needs.creditsToApply, 'customer credit is', 'customer credits are')} waiting to be applied`, tone: 'info' },
   ].filter((item): item is { href: string; text: string; tone: string } => Boolean(item));
   return (
@@ -55,7 +61,13 @@ export default async function HomePage() {
                 <strong className="text-warning-text tabular-nums">{formatCents(aging.pastDueCents)}</strong> of it is past due.{' '}
               </>
             ) : null}
-            You owe <strong className="tabular-nums">{formatCents(headline.youOweCents)}</strong> in bills.
+            You owe <strong className="tabular-nums">{formatCents(headline.youOweCents)}</strong> in bills
+            {bills && BigInt(bills.dueSoonCents) > BigInt(0) ? (
+              <>
+                , <strong className="tabular-nums">{formatCents(bills.dueSoonCents)}</strong> due in the next 7 days
+              </>
+            ) : null}
+            .
           </p>
           {aging.customers.length > 0 ? (
             <div className="mt-4">

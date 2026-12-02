@@ -23,7 +23,7 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   Journal, the chart of accounts and reports.
 - **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices).
 
-Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting) and Phase 3 (collections) done. Phase 1: customers on `core.customers` with
+Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections) and Phase 4 (bills and payments) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added
 unasked; archiving a temp agency needs the Crew yes), items, tax rates, terms, the chart of accounts and source mappings with their
 Settings pages, and CSV in and out for the five setup streams (`src/server/csv`, `src/server/domain/setup-csv.ts`, `setup-import.ts`).
@@ -39,6 +39,16 @@ unapplied payments equal Customer credits, property tested in `collections.db.te
 Collections, Payments, AR aging and Customer statement screens, Settings Reminders, Home "Needs you" and notifications. Each Needs you item
 lands on a Collections list it is acted on from (`domain/collections-attention.ts`, `features/collections/attention-panels.tsx`: write offs
 waiting with Approve and Turn down, missed promises with the follow up buttons, open disputes).
+Phase 4: bills and vendor credits entered as numbered drafts with the photo or PDF (`domain/bills.ts`, files in `domain/attachments.ts`
+behind `POST /api/v1/attachments` and `GET /api/v1/attachments/[id]`, bytes in the database); duplicates (vendor reference key, look alike
+asks with `fields.duplicate`); approval, send back, void, schedule and vendor credits in `bill-approval.ts`; the approve vs pay rule and auto
+approve are pure in `lib/calc/bills.ts` (two approvers: enterer never approves, approver never pays; one approver: off); payments, the pay
+run (one payment per vendor) and void payment in `bill-payments.ts`; stored amounts refreshed from applications in `bill-core.ts`; AP aging
+(`lib/calc/ap-aging.ts`, `domain/payables-reads.ts`, equals Bills to pay on every date, property tested in `bills.db.test.ts`); the WMS
+receipt match (`lib/calc/bill-checks.ts`, `domain/wms-purchase-orders.ts`, the org's own warehouse schema, fail soft); the agency check is
+pure (`agencyCheck`, the 412 vs 396 example) and reads "Connect Crew" until Crew shares approved hours (Phase 9). Screens: Bills list, new
+and edit, bill page, Pay bills, vendor page money, AP aging report and CSV, Settings Approvals, the bookkeeper "Approves bills" switch,
+Home bill facts and Needs you items, the Bills badge (waiting for you), notifications. Seed step 5 (`seed/bills.ts`).
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
 Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then

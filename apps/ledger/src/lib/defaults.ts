@@ -97,6 +97,8 @@ export const DEFAULT_NUMBERING: Readonly<Record<DocType, { readonly prefix: stri
   bill: { prefix: 'BILL-', next: 1001 },
   payment: { prefix: 'PMT-', next: 1001 },
   expense: { prefix: 'EXP-', next: 1001 },
+  vendor_credit: { prefix: 'VC-', next: 1001 },
+  bill_payment: { prefix: 'BP-', next: 1001 },
 };
 
 export interface DefaultReminder {

@@ -10,6 +10,8 @@ import { MathPage } from '@/features/settings/math';
 import { listNumbering, listPeople } from '@/server/domain/setup-reads';
 import { reminderSetup } from '@/server/domain/reminders';
 import { RemindersEditor } from '@/features/settings/reminders-editor';
+import { ApprovalsEditor } from '@/features/settings/approvals-editor';
+import { approvalSettings } from '@/server/domain/bill-settings';
 import { AccountsSection, AppsSection, ItemsSection, TaxSection, TermsSection } from '@/features/setup/sections';
 import { ShowTabs } from '@/features/setup/parts';
 import { ledgerPage, type LedgerPage } from '@/server/page';
@@ -17,11 +19,10 @@ import { ledgerPage, type LedgerPage } from '@/server/page';
 export const metadata: Metadata = { title: 'Settings' };
 
 const LISTS = new Set(['accounts', 'terms', 'items', 'tax']);
-const DOC_WORDS: Readonly<Record<string, string>> = { invoice: 'Invoices', credit_note: 'Credit notes', journal: 'Entries', bill: 'Bills', payment: 'Payments', expense: 'Expenses' };
+const DOC_WORDS: Readonly<Record<string, string>> = { invoice: 'Invoices', credit_note: 'Credit notes', journal: 'Entries', bill: 'Bills', payment: 'Payments', expense: 'Expenses', vendor_credit: 'Vendor credits', bill_payment: 'Bill payments' };
 
 const EMPTY: Readonly<Record<string, string>> = {
   general: 'Your company name, address and logo go on every invoice. Payment instructions are printed at the foot.',
-  approvals: 'By default the person who enters a bill cannot approve it when two or more people can approve bills. Write offs above $500.00 need an owner or admin.',
   close: 'Add your own month end tasks, with an owner and a due day of the next month. Each shows on the close checklist.',
   accounting: 'Connect QuickBooks Online to send every posted entry there. Ledger keeps its own books either way.',
   sample: 'Load a small sample to try Ledger: 3 customers, 6 invoices, 4 bills and a statement. Clear it in one step.',
@@ -62,6 +63,7 @@ async function SectionBody({ slug, page, archived }: { readonly slug: string; re
       />
     );
   }
+  if (slug === 'approvals') return <ApprovalsEditor settings={await approvalSettings(page.ctx)} canManage={page.can('settings:manage')} />;
   if (slug === 'math') return <MathPage />;
   return <EmptyState title="Nothing set here yet" description={EMPTY[slug] ?? ''} illustration="workspace" />;
 }
