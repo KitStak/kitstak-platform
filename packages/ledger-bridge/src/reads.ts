@@ -25,6 +25,7 @@ import type {
   LedgerSetupSignals,
   LedgerUnavailable,
   OpenInvoices,
+  PastDueCustomers,
 } from './types';
 
 const unavailable = (reason: LedgerUnavailable['reason']): LedgerUnavailable => ({ available: false, reason });
@@ -328,5 +329,38 @@ export async function getSetupSignals(db: BridgeExecutor, orgId: string): Promis
     return { customers: toCount(row.customers), sentInvoices: toCount(row.invoices), bills: toCount(row.bills), bankImports: toCount(row.bank), booksConnected: toCount(row.books) > 0 };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Customers whose oldest open invoice is at least `minDays` past due, oldest first (SPEC 9.6, the
+ * CRM trigger on CRM's own cron). A system read: no person, so days and counts only, never an
+ * amount. At most 1000 customers. Never throws.
+ */
+export async function getPastDueCustomers(db: BridgeExecutor, orgId: string, input: { readonly minDays: number }): Promise<PastDueCustomers | LedgerUnavailable> {
+  if (!isUuid(orgId)) return unavailable('error');
+  const minDays = Math.min(Math.max(Math.trunc(Number.isFinite(input.minDays) ? input.minDays : 1), 1), 3650);
+  try {
+    const availability = await ledgerAvailability(db);
+    if (!availability.available) return unavailable(availability.reason);
+    const rows = await query<{ customer_id: string; days: number; past_due: number }>(
+      db,
+      sql`with today as (select ${todaySql(orgId)} as d)
+          select i.customer_id::text as customer_id, max((select d from today) - i.due_date)::int as days, count(*)::int as past_due
+            from ledger.invoices i
+           where i.org_id = ${orgId}::uuid and i.kind = 'invoice' and i.status in ('sent', 'partially_paid')
+             and i.deleted_at is null and i.balance_cents > 0 and i.due_date is not null
+             and i.due_date < (select d from today)
+           group by i.customer_id
+          having max((select d from today) - i.due_date) >= ${minDays}
+           order by days desc, customer_id
+           limit 1000`,
+    );
+    return {
+      available: true,
+      customers: rows.map((row) => ({ coreCustomerId: row.customer_id, daysPastDue: toCount(row.days), pastDueCount: toCount(row.past_due) })),
+    };
+  } catch {
+    return unavailable('error');
   }
 }

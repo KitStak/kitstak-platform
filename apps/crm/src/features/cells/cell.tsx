@@ -12,6 +12,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { Popover, PopoverAnchor, PopoverContent, cn, toast } from '@/components/ui';
+import { isLedgerBalanceColumn } from '@/lib/ledger-balance';
 import type { CellBehavior, CellRenderContext } from './cell-context';
 import { cellToText, rememberCopiedCell, textToCell } from './lib/clipboard';
 import { focusEdgeCell, focusSiblingCell } from './lib/navigation';
@@ -76,7 +77,8 @@ export const Cell = forwardRef<HTMLDivElement, CellProps>(function Cell(props, f
   const sheet = useMediaQuery(SHEET_QUERY);
   const renderer = RENDERERS[column.type];
   const behavior = renderer.behavior;
-  const readOnly = readOnlyProp || behavior.mode === 'readonly' || board?.canEdit === false;
+  // The Ledger "Balance" column is shown, never typed into (docs/ledger/SPEC.md 9.6).
+  const readOnly = readOnlyProp || behavior.mode === 'readonly' || board?.canEdit === false || isLedgerBalanceColumn(column);
   const rootRef = useRef<HTMLDivElement>(null);
   /** The undo entry recorded by the most recent successful commit from this cell. */
   const lastUndo = useRef<UndoEntry | null>(null);

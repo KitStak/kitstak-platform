@@ -165,6 +165,22 @@ export interface LedgerAttention {
   readonly total: number;
 }
 
+/**
+ * One customer with an invoice past due (CRM trigger "An account is past due by N days", SPEC 9.6).
+ * A system read for a scheduled scan: days and counts only, never an amount.
+ */
+export interface PastDueCustomer {
+  readonly coreCustomerId: string;
+  /** Days past due of the oldest open invoice. */
+  readonly daysPastDue: number;
+  readonly pastDueCount: number;
+}
+
+export interface PastDueCustomers {
+  readonly available: true;
+  readonly customers: readonly PastDueCustomer[];
+}
+
 /** Counts behind the Portal guide steps (SPEC 10). */
 export interface LedgerSetupSignals {
   readonly customers: number;

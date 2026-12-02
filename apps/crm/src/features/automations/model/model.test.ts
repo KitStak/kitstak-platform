@@ -88,7 +88,7 @@ const context: BuilderContext = {
 
 describe('clause catalog', () => {
   it('covers every trigger, condition and action the engine supports', () => {
-    const roles = { trigger: 6, condition: 6, action: 9 };
+    const roles = { trigger: 7, condition: 6, action: 9 };
     for (const [role, count] of Object.entries(roles)) {
       expect(CLAUSES.filter((clause) => clause.role === role)).toHaveLength(count);
     }

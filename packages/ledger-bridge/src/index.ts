@@ -30,7 +30,7 @@ export {
 export { rightsFor, roleHas, usesSeat, LEDGER_SEATS } from './rights';
 export { ledgerUrls, type LedgerUrls, type InvoiceSource } from './urls';
 export { rowsOf, type BridgeExecutor } from './executor';
-export { getCustomerBalance, getCustomerBalances, listOpenInvoices, getInvoiceForSource, getMoneyTiles, getAttentionCount, getSetupSignals } from './reads';
+export { getCustomerBalance, getCustomerBalances, listOpenInvoices, getInvoiceForSource, getMoneyTiles, getAttentionCount, getSetupSignals, getPastDueCustomers } from './reads';
 export { feedForPulse, ledgerHasSentInvoices, COMPANY_COST_CATEGORIES } from './pulse-feed';
 export { emitLedgerEvent, type LedgerEventInput } from './events';
 export * from './types';

@@ -39,6 +39,8 @@ export function triggerMatches(trigger: AutomationTriggerRecipe, event: ItemEven
       return event.type === 'date_arrived' && event.columnKey === trigger.config.columnKey;
     case 'item_moved_to_group':
       return event.type === 'item_moved' && event.toGroupId === trigger.config.groupId;
+    case 'account_past_due':
+      return event.type === 'account_past_due' && event.days === trigger.config.days;
   }
 }
 

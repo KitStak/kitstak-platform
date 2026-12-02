@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { boards, columns, groups, itemLinks, items, updates } from '@/server/db/schema';
 import { NotFoundError } from '@/server/http/errors';
 import { filterVisibleBoardIds, requireBoard, requireItem, type ItemRow } from './access';
+import { isLedgerBalanceColumn } from '@/lib/ledger-balance';
 import { computeItemValues, hasComputedColumns, type ComputeColumn, type ComputeItem } from './computed';
 import { concurrently, type ServiceContext } from './context';
 import type { ColumnDto, ItemDetailDto, ItemDto, LinkedItemDto } from './contracts/dto';
@@ -147,9 +148,20 @@ export async function hydrateItems(
       hasComputedColumns(boardColumns) ? loadMirrorSources(ctx, rows, boardColumns) : Promise.resolve(null),
   ]);
   const computeAll = hasComputedColumns(boardColumns);
+  // KitStak Ledger "Balance" column: read for this person at read time, never stored (SPEC 9.6).
+  const ledger = boardColumns.some(isLedgerBalanceColumn)
+    ? await (await import('./ledger-bridge')).ledgerBalanceValues(
+        ctx,
+        rows.map((row) => row.id),
+        boardColumns,
+      )
+    : null;
   return rows.map((row) =>
     toItemDto(row, {
-      computed: computeAll ? computeItemValues(asComputeItem(row), boardColumns, mirror ?? {}) : {},
+      computed: {
+        ...(computeAll ? computeItemValues(asComputeItem(row), boardColumns, mirror ?? {}) : {}),
+        ...(ledger?.get(row.id) ?? {}),
+      },
       subitemCount: counts.subitems.get(row.id) ?? 0,
       updateCount: counts.updates.get(row.id) ?? 0,
     }),

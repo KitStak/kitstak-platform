@@ -5,7 +5,9 @@ import { passwordChangeRedirect } from '@/server/auth/password-change';
 import type { OrgContextValue } from '@/features/shell/org-context';
 import { previewAccess } from '@kitstak/entitlements';
 import { orgModuleFlags } from '@/server/entitlements';
+import { db } from '@/server/db';
 import { env } from '@/server/env';
+import { ledgerBase, ledgerOpen } from '@/server/services/ledger-bridge';
 import { crmBillingLink, getPlanView, portalUrl } from '@/server/plan';
 import { ShellClient } from './shell-client';
 
@@ -46,6 +48,8 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
   ]);
   // KitStak Crew shows in the switcher only for an org the preview gate lets in (docs/crew/SPEC.md 8.7).
   const crew = previewAccess('crew', membership.organization.id) === 'full';
+  // KitStak Ledger the same way, and only when the ledger schema is here (docs/ledger/SPEC.md 9.6).
+  const ledger = (await ledgerOpen({ db, orgId: membership.organization.id })).open;
   const context: OrgContextValue = {
     org: {
       id: membership.organization.id,
@@ -69,8 +73,9 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         projects: env.NEXT_PUBLIC_PROJECTS_URL,
         pulse: env.NEXT_PUBLIC_PULSE_URL,
         ...(crew ? { crew: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '') } : {}),
+        ...(ledger ? { ledger: ledgerBase() } : {}),
       },
-      entitled: { ...entitled, crew },
+      entitled: { ...entitled, crew, ledger },
       // Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included).
       // A row that is not in the plan opens the plan picker with that app turned on.
       planBadges: plan.badges,

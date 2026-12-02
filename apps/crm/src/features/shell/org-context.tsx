@@ -20,8 +20,8 @@ export interface ShellOrg {
 
 /** Sibling KitStak apps: origins and per-module unlock state (app switcher, cross-app panels). */
 export interface ShellApps {
-  readonly urls: { readonly portal: string; readonly crm: string; readonly wms: string; readonly projects: string; readonly pulse?: string; readonly crew?: string };
-  readonly entitled: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean };
+  readonly urls: { readonly portal: string; readonly crm: string; readonly wms: string; readonly projects: string; readonly pulse?: string; readonly crew?: string; readonly ledger?: string };
+  readonly entitled: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
   /** Apps this org cannot use on any plan. Kept for dev harnesses; the shell passes plan badges. */
   readonly notInPlan?: readonly ('crm' | 'wms' | 'projects' | 'pulse')[];
   /** Plan state per app for the app switcher (`AppPlanView.badges`). */
