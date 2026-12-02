@@ -86,3 +86,26 @@ email, and seeded people have `@crew-seed.example` addresses.
 **Agent endpoint** (2026-12-01). Platform API tokens with `crew:read` or `crew:write`. `db` joins a unit of work (`src/server/db/unit-of-work.ts`),
 so a token write is one transaction and a dry run is rolled back. Activity of a person, a shift, a template and an area keeps more fields than before. `discardImport`
 takes a file that was never brought in off the import page. New phases add their actions on purpose: `src/server/agent/actions.test.ts` freezes the list.
+
+**Phase 3: kiosk and clock** (2026-12-01, migration `0004_crew_clock`). Pure engine in `src/lib/time/`: `presets.ts` (Federal, California,
+rule sets as data), `round.ts` (wall clock rounding, `divRoundInt`, `hoursText`), `segments.ts` (the allowed sequence, double taps, the 120
+minute shift match for the work date, `buildSegments`, `currentRun`), `breaks.ts` (meal missed and short), `overtime.ts` (`splitWeek`),
+`card.ts` (`buildWeekCard` and the exception lists). Every worked example of 4.3 to 4.5 is a unit test with the spec numbers.
+Domain: `punches.ts` (`recordPunch` is the one place a punch is written: advisory lock per person, `client_ref` first, sequence, double tap,
+work date, site week, then `rebuildTimeCards` in the same transaction), `time-cards.ts` (rules in force on the week's first day at the home
+site, the rebuild of `time_segments` and `time_days`, `rebuildSiteFrom` after a rule change), `kiosk-keys.ts`, `kiosk-devices.ts`,
+`kiosk-public.ts`, `phone-clock.ts`, `labor-rules.ts`, `time-card-view.ts`, `today-board.ts`, `home.ts`. Screens: `/`, `/today`, `/clock`,
+`/kiosk/t/[token]`, `/time/[personId]` (read only), the Time tab of a person, "My time card" on `/me`, `/settings/kiosks` (with the phone
+clock and fence), `/settings/rules`. API: `POST /api/v1/kiosk/state|identify|punch|photo` (header `Authorization: Kiosk <token>`, same
+origin, JSON, rate limited per device, no pay or private field). Static: `/kiosk/sw.js` (scope `/kiosk/`, keeps the page and its files),
+`GET /kiosk/manifest.webmanifest?t=` (home screen app). Seed: one "Front door" clock per site with a link derived from the org id (printed,
+local dev only), the MLT1 fence, and punches for every published shift from the start of last week to now through `recordPunch`.
+Choices made here (owner can change): each tablet has its own RSA OAEP key pair; the private key is sealed with AES-256-GCM under a key
+derived from `CREW_KIOSK_PRIVATE_KEY`, else `BETTER_AUTH_SECRET`, and "New link" makes a new pair (`key_version` + 1). A number always
+needs the PIN, even on a badge clock (a forgotten badge is no reason to skip it). A clock in more than 16 hours old with no clock out is a
+forgotten clock out (`currentRun`): that day keeps "No clock out" and the person can clock in the next day. A shift still going is never
+shown as "No clock out" on Home or a time card. Paid breaks count as worked minutes; rule changes apply to whole weeks (the effective date
+snaps to the site week start). Time cards count from rounded clock in and out only; the real time is always kept and shown beside it.
+Rules to keep: never write `crew.punches` outside `recordPunch` (Phase 4 edits supersede through `punch_edits`); inside a transaction run
+statements one after another (one connection); a purge or test cleanup sets `crew.allow_purge` locally (the 0004 triggers let it through).
+Phase 4 adds `week_approvals`, the lock trigger on `(site_id, week_start)`, Fix on the time card and the payroll exports.

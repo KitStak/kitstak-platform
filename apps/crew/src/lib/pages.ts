@@ -42,7 +42,7 @@ export const PHASE_NAMES: Readonly<Record<BuildPhase, string>> = {
 };
 
 /** The last build phase that is live: pages of this phase or earlier render their real screens. */
-export const BUILT_PHASE: BuildPhase = 2;
+export const BUILT_PHASE: BuildPhase = 3;
 
 /** "Arrives in phase 3: Time clock". */
 export function arrivesIn(phase: BuildPhase): string {
@@ -116,9 +116,9 @@ export const CREW_PAGES: readonly CrewPage[] = [
     points: ['Daily hours per person: regular, overtime and double time', 'Needs a fix chips, like a missing clock out', 'Approve the week, with a list of what blocks it', 'Approved weeks lock, and only payroll can reopen them'],
   },
   {
-    id: 'time-person', path: '/time/[personId]', title: 'Time card', nav: 'time', icon: 'time', phase: 4, needs: 'crew:read',
+    id: 'time-person', path: '/time/[personId]', title: 'Time card', nav: 'time', icon: 'time', phase: 3, needs: 'crew:read',
     why: 'One person, one week, day by day: every punch, the real and rounded times, and how the hours were split.',
-    points: ['Punches with areas, jobs and breaks', 'How we got this: which rules made overtime', 'Add, change or void a punch, always with a reason', 'The original stays, struck through, beside the fix'],
+    points: ['Punches with areas, jobs and breaks', 'How we got this: which rules made overtime', 'Needs a fix: missing punches are never guessed', 'Real and rounded times side by side'],
   },
   {
     id: 'time-fixes', path: '/time/fixes', title: 'Needs a fix', nav: 'time', icon: 'fix', phase: 4, needs: 'punch:edit',

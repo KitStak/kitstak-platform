@@ -209,7 +209,6 @@ export function MeView({ work }: { readonly work: MyWorkDto }) {
 
       <Panel title="Coming to My work">
         <ul className="flex flex-col gap-1 text-sm text-fg-secondary">
-          <li>My time card this week and last. {arrivesIn(3)}.</li>
           <li>Time off, and telling your supervisor you will miss a shift. {arrivesIn(5)}.</li>
           <li>My certifications and when they end. {arrivesIn(6)}.</li>
         </ul>

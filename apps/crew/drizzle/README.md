@@ -40,3 +40,11 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   already published), `shift_requests.peer_answer` with the rule that an approved swap has one, and
   `schedule_weeks.published_snapshot` dropped. The copy cascades from shifts, weeks and people. The
   clock migration of Phase 3 is therefore 0004, and each later phase moves up one more.
+- **0004_crew_clock** (Phase 3). SPEC 5.4 without approvals and exports: `kiosk_devices` (with `public_key`,
+  `private_key_enc` and `version` beyond 5.4), `punches` (with `is_sample`), `punch_edits`, `time_segments`, `time_days`
+  (CHECK regular + ot + dt = worked). Append only triggers: `punches_guard` (KC003) lets through only superseded and photo set
+  once and a person column going to null; `punch_edits_guard` (KC004) refuses every change but the 0001 rule. Both let a delete
+  through under `SET LOCAL crew.allow_purge = 'on'` and in the org cascade. Composite FKs: punches and edits keep people, sites
+  and areas (no action); the rebuilt tables cascade. `client_ref` is unique per device (kiosk) and per person (phone). Delete
+  order for tests and seeds: under `allow_purge`, clear `superseded_by_edit_id`, then punch edits, punches, kiosk devices, then
+  people. The approvals migration of Phase 4 is 0005.

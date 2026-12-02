@@ -14,6 +14,8 @@ import { BlockedPage } from './blocked';
 import { KIND_LABELS, STATUS_LABELS, STATUS_TONE } from './labels';
 import { PersonActivity } from './person-activity';
 import { PersonClock } from './person-clock';
+import { TimeCard } from '@/features/clock/time-card';
+import { readTimeCard } from '@/server/domain/time-card-view';
 import { PersonForm } from './person-form';
 import { PersonOverviewRead } from './person-overview-read';
 import { PersonPay } from './person-pay';
@@ -21,7 +23,7 @@ import { PersonPay } from './person-pay';
 export const PERSON_TABS = [
   { id: 'overview', label: 'Overview', phase: 1 },
   { id: 'schedule', label: 'Schedule', phase: 2 },
-  { id: 'time', label: 'Time', phase: 4 },
+  { id: 'time', label: 'Time', phase: 3 },
   { id: 'attendance', label: 'Attendance', phase: 5 },
   { id: 'time-off', label: 'Time off', phase: 5 },
   { id: 'skills', label: 'Skills', phase: 6 },
@@ -31,7 +33,7 @@ export const PERSON_TABS = [
 export type PersonTab = (typeof PERSON_TABS)[number]['id'];
 
 /** `/people/[id]` (docs/crew/SPEC.md 6.1): tabs Overview, Pay and Activity now; the others arrive with their phases. */
-export async function PersonPage({ personId, tab }: { readonly personId: string; readonly tab: string | undefined }) {
+export async function PersonPage({ personId, tab, week }: { readonly personId: string; readonly tab: string | undefined; readonly week?: string | null }) {
   const path = routes.person(personId);
   const { ctx, can, locked, access } = await pageFor(path);
   if (locked) return null;
@@ -56,7 +58,8 @@ export async function PersonPage({ personId, tab }: { readonly personId: string;
   const current: PersonTab = (tabs.find((entry) => entry.id === tab)?.id ?? 'overview') as PersonTab;
   const manage = can('person:manage');
   const options = manage ? await personFormOptions(ctx) : null;
-  const later = tabs.find((entry) => entry.id === current && entry.phase > 1);
+  const later = tabs.find((entry) => entry.id === current && entry.phase > 1 && entry.id !== 'time');
+  const card = current === 'time' && access.role !== 'viewer' ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null) : null;
   const icon = PAGE_ICONS.person;
   const Icon = icon;
   return (
@@ -88,12 +91,20 @@ export async function PersonPage({ personId, tab }: { readonly personId: string;
           ))}
         </nav>
       }
-      width={current === 'activity' ? 'default' : 'narrow'}
+      width={current === 'activity' || current === 'time' ? 'default' : 'narrow'}
     >
       {later ? (
         <Panel>
           <Teach icon={UserRound} size="sm" title={`${later.label} is on its way`} why={`This tab shows ${person.displayName}'s ${later.label.toLowerCase()} once it lands.`} footnote={arrivesIn(later.phase)} testId={`person-tab-later-${later.id}`} />
         </Panel>
+      ) : current === 'time' ? (
+        card ? (
+          <TimeCard card={card} weekHref={(next) => `${path}?tab=time&week=${next}`} />
+        ) : (
+          <Panel>
+            <Teach icon={UserRound} size="sm" title="Time cards are not part of your role" why="Owners, admins, payroll, the supervisor of this site and the lead of this crew see time cards." testId="person-time-blocked" />
+          </Panel>
+        )
       ) : current === 'pay' ? (
         <PersonPay person={person} canManage={can('pay:manage')} />
       ) : current === 'activity' ? (

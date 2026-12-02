@@ -60,7 +60,10 @@ const envSchema = z.object({
   CREW_OWNER_DATABASE_URL: postgresUrl('CREW_OWNER_DATABASE_URL').optional(),
   /** Optional token that unlocks the detailed `GET /api/health` answer (header `x-health-token`). */
   HEALTH_TOKEN: z.string().min(24, 'HEALTH_TOKEN must be at least 24 characters').optional(),
-  /** RSA private key for queued kiosk PINs (SPEC 6.2). Used from Phase 3. */
+  /**
+   * Optional secret that seals each tablet's RSA private key (queued kiosk PINs, SPEC 6.2). Without it the
+   * seal key comes from BETTER_AUTH_SECRET. Changing it makes every tablet need a new link.
+   */
   CREW_KIOSK_PRIVATE_KEY: z.string().optional(),
   /** Optional: card copies and punch photos in Vercel Blob. Without it the bytes go into crew.attachments.data. */
   BLOB_READ_WRITE_TOKEN: z.string().optional(),

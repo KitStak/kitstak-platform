@@ -8,3 +8,4 @@ export * from './setup';
 export * from './people';
 export * from './control';
 export * from './schedule';
+export * from './clock';

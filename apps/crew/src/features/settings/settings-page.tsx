@@ -18,10 +18,13 @@ import { RolesPanel } from './roles-panel';
 import { NoticesPanel, SamplePanel } from './schedule-panel';
 import { SitesPanel } from './sites-panel';
 
+const READY = [
+  { title: 'Labor rules', href: routes.settingsRules(), detail: 'Overtime, rounding, grace times and meal break checks, per site.' },
+  { title: 'Time clocks', href: routes.settingsKiosks(), detail: 'Tablet links at the door, how people sign in, photos and language.' },
+  { title: 'Phone clock and fence', href: `${routes.settingsKiosks()}#phone`, detail: 'Let people clock in from their phone, and how far from the site.' },
+];
+
 const LATER = [
-  { title: 'Labor rules', href: routes.settingsRules(), phase: 3 as const },
-  { title: 'Time clocks', href: routes.settingsKiosks(), phase: 3 as const },
-  { title: 'Phone clock and fence', href: null, phase: 3 as const },
   { title: 'Time off types', href: null, phase: 5 as const },
   { title: 'Connected apps', href: routes.settingsApps(), phase: 8 as const },
 ];
@@ -51,6 +54,18 @@ export async function SettingsPage() {
         ) : null}
         <NoticesPanel scheduleEmail={settings.scheduleEmail} />
         {sample ? <SamplePanel loaded={sample.loaded} loadedAt={sample.loadedAt} people={sample.people} /> : null}
+        <Panel title="Time clock and labor rules">
+          <ul className="grid gap-2 sm:grid-cols-3">
+            {READY.map((entry) => (
+              <li key={entry.title}>
+                <Link href={entry.href} className="block h-full rounded-lg border border-border-subtle bg-panel p-3 transition-colors hover:border-border-strong hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus">
+                  <span className="text-sm font-semibold text-fg-link">{entry.title}</span>
+                  <span className="mt-1 block text-xs text-fg-secondary">{entry.detail}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
         <Panel title="More settings">
           <ul className="grid gap-2 sm:grid-cols-3">
             {LATER.map((entry) => (

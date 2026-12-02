@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { PhasePage } from '@/features/phase/phase-page';
+import { PhoneClockPage } from '@/features/clock/phone-clock-page';
 
 export const metadata: Metadata = { title: 'Phone clock' };
 
 export default function Page() {
-  return <PhasePage id="clock" path="/clock" />;
+  return <PhoneClockPage />;
 }
