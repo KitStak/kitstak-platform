@@ -27,4 +27,9 @@ describe('notices are rendered from kind and params (SPEC 3.3)', () => {
     expect(parts.rows).toEqual([{ label: 'Tue Dec 1', value: '6:00 AM to 2:30 PM, Kitting line 1' }]);
     expect(scheduleEmailParts('schedule_changed', { ...params, shifts: [] }).rows).toEqual([]);
   });
+
+  it('tells supervisors about a card ending soon and an expired card', () => {
+    expect(renderNotice('cert_ending', { name: 'Maria Lopez', typeName: 'Forklift', expiresOn: '2026-12-10', siteName: 'MLT1' })).toEqual({ title: "Maria Lopez's Forklift card ends soon", body: 'It is good through Dec 10, 2026 at MLT1. Add the new card on their Skills tab once they renew it.' });
+    expect(renderNotice('cert_expired', { name: 'Maria Lopez', typeName: 'Forklift', expiresOn: '2026-12-10' }).title).toBe("Maria Lopez's Forklift card has expired");
+  });
 });

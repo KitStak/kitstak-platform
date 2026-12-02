@@ -23,6 +23,8 @@ import { PersonAttendance } from './person-attendance';
 import { PersonTimeOff } from './person-time-off';
 import { readPersonAttendance } from '@/server/domain/attendance';
 import { readPersonTimeOff } from '@/server/domain/time-off-reads';
+import { readPersonSkills } from '@/server/domain/skills-reads';
+import { PersonSkills } from './person-skills';
 
 export const PERSON_TABS = [
   { id: 'overview', label: 'Overview', phase: 1 },
@@ -36,7 +38,7 @@ export const PERSON_TABS = [
 ] as const satisfies readonly { id: string; label: string; phase: BuildPhase }[];
 export type PersonTab = (typeof PERSON_TABS)[number]['id'];
 
-/** `/people/[id]` (docs/crew/SPEC.md 6.1): Overview, Schedule, Time, Attendance, Time off, Pay and Activity; Skills arrives with Phase 6. */
+/** `/people/[id]` (docs/crew/SPEC.md 6.1): Overview, Schedule, Time, Attendance, Time off, Skills, Pay and Activity. */
 export async function PersonPage({ personId, tab, week }: { readonly personId: string; readonly tab: string | undefined; readonly week?: string | null }) {
   const path = routes.person(personId);
   const { ctx, can, locked, access } = await pageFor(path);
@@ -62,10 +64,11 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
   const current: PersonTab = (tabs.find((entry) => entry.id === tab)?.id ?? 'overview') as PersonTab;
   const manage = can('person:manage');
   const options = manage ? await personFormOptions(ctx) : null;
-  const later = tabs.find((entry) => entry.id === current && entry.phase > 1 && entry.id !== 'time' && entry.id !== 'attendance' && entry.id !== 'time-off');
+  const later = tabs.find((entry) => entry.id === current && entry.phase > 1 && entry.id !== 'time' && entry.id !== 'attendance' && entry.id !== 'time-off' && entry.id !== 'skills');
   const card = current === 'time' && access.role !== 'viewer' ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null) : null;
   const attendance = current === 'attendance' && can('attendance:read') ? await readPersonAttendance(ctx, person.id) : null;
   const timeOff = current === 'time-off' ? await readPersonTimeOff(ctx, person.id).catch(() => null) : null;
+  const skills = current === 'skills' ? await readPersonSkills(ctx, person.id) : null;
   const icon = PAGE_ICONS.person;
   const Icon = icon;
   return (
@@ -83,13 +86,13 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
         </span>
       }
       tabs={
-        <nav aria-label="Person sections" className="flex items-end gap-6 border-b border-border-subtle px-6" data-testid="person-tabs">
+        <nav aria-label="Person sections" className="flex items-end gap-6 overflow-x-auto whitespace-nowrap border-b border-border-subtle px-6" data-testid="person-tabs">
           {tabs.map((entry) => (
             <Link
               key={entry.id}
               href={entry.id === 'overview' ? path : `${path}?tab=${entry.id}`}
               aria-current={entry.id === current ? 'page' : undefined}
-              className={`relative -mb-px inline-flex h-9 items-center border-b-2 px-0.5 text-sm font-medium ${entry.id === current ? 'border-primary text-fg' : 'border-transparent text-fg-secondary hover:text-fg'}`}
+              className={`relative -mb-px inline-flex h-9 shrink-0 items-center border-b-2 px-0.5 text-sm font-medium ${entry.id === current ? 'border-primary text-fg' : 'border-transparent text-fg-secondary hover:text-fg'}`}
               data-testid={`person-tab-${entry.id}`}
             >
               {entry.label}
@@ -127,6 +130,8 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
             <Teach icon={UserRound} size="sm" title="Time off details are not part of your role" why="Supervisors of this site, payroll and the person see time off. The schedule shows everyone else that they are out." testId="person-time-off-blocked" />
           </Panel>
         )
+      ) : current === 'skills' && skills ? (
+        <PersonSkills data={skills} />
       ) : current === 'pay' ? (
         <PersonPay person={person} canManage={can('pay:manage')} />
       ) : current === 'activity' ? (

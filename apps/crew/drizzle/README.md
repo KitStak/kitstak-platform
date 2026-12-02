@@ -65,3 +65,14 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `time_off_ledger` (minutes plus or minus; a `used` row needs its request). Composite FKs to people, sites and types; everything here
   cascades from the person, so purging a person takes their rows. No new site column: the rollover mark is `sites.last_rollover_date`
   from 0000. RLS and crew_app grants on all four. Safe to run again. The skills migration of Phase 6 is 0007.
+- **0007_crew_skills** (Phase 6). SPEC 5.6: `certification_types` (code `^[A-Z][A-Z0-9_]{0,15}$`, unique live per org,
+  `valid_months`, `warn_days` default 30, `card_required`, `position`), `person_certifications` (SRC columns, `earned_on`,
+  `expires_on` = the last valid day or null for never, a card never ends before it was earned, `card_attachment_id` into
+  `crew.attachments` with owner type `certification`, `warned_soon_at` and `warned_expired_at` so the cron tells each card once;
+  unique live `(org, person, type, earned_on)` with a blank earned date counted as one value), `skills` (kind kit, line, program,
+  other; unique live `(org, kind, lower(name))`; `area_id` composite FK that goes to null when the area is purged; `core_item_id`
+  and `pm_program_id` have no FK), `person_skills` (one row per person and skill, level 0 to 3, changed in place), and
+  `requirements` (on an area, a shift template or a shift; exactly one of a certification type or a skill, a skill needs
+  `min_level`; unique `(org, target_type, target_id, type or skill)`; `target_id` has no FK, reads join the live target).
+  Certifications and skills cascade from the person; requirements and person skills cascade from their type or skill. RLS and
+  crew_app grants on all five. Safe to run again. The labor plan migration of Phase 7 is 0008.

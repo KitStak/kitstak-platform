@@ -7,19 +7,16 @@ import { personFormOptions } from '@/server/domain/people';
 import { pageFor } from '@/server/page';
 import { arrivesIn } from '@/lib/pages';
 import { todayInZone } from '@/server/domain/_shared';
-import { HoursExport, PeopleExport } from './export-view';
+import { HoursExport, PeopleExport, SkillsExport } from './export-view';
 
 const READY_ELSEWHERE = [
   { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import, set and adjust them on Time off, Balances.' },
   { name: 'Attendance', href: '/attendance', detail: 'Download the CSV on Attendance, with your filters.' },
 ];
 
-const LATER = [
-  { name: 'Certifications and skills', phase: 6 as const },
-  { name: 'Plan inputs', phase: 7 as const },
-];
+const LATER = [{ name: 'Plan inputs', phase: 7 as const }];
 
-/** `/export` (docs/crew/SPEC.md 6.1): every stream in its template columns. People, hours and punches work now. */
+/** `/export` (docs/crew/SPEC.md 6.1): every stream in its template columns. People, hours, punches, certifications and skills work now. */
 export async function ExportPage() {
   const { ctx, can, locked, access } = await pageFor('/export');
   if (locked) return null;
@@ -30,6 +27,7 @@ export async function ExportPage() {
       <div className="flex flex-col gap-4">
         <PeopleExport sites={options.sites} canSeePay={access.canSeePay} canSeePrivate={access.canSeePrivate} />
         <HoursExport sites={options.sites} canSeePay={access.canSeePay} today={todayInZone('UTC')} />
+        <SkillsExport sites={options.sites} />
         <Panel title="More files">
           <ul className="grid gap-2 sm:grid-cols-3">
             {READY_ELSEWHERE.map((stream) => (

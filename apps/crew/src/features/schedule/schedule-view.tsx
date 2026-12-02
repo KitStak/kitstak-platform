@@ -19,6 +19,9 @@ import { hoursLabel } from '@/lib/schedule';
 import { shortDay } from '@/lib/notices';
 import { useRun } from '@/features/people/bits';
 import { AddCrewDialog, AddShiftDialog, PublishDialog, ReasonDialog, type ReasonAsk } from './schedule-dialogs';
+import type { TargetNeedsDto } from '@/server/domain/skills-reads';
+import { NeedsChips } from '@/features/skills/needs-chips';
+import { ShieldCheck } from 'lucide-react';
 
 export interface PersonOption {
   readonly value: string;
@@ -50,7 +53,36 @@ function WarningMark({ chip }: { readonly chip: AssignmentDto }) {
 }
 
 /** One shift in the top section: name, time, how full, open slots to click or drop on. */
-function ShiftCard({ shift, editable, pickable, onAssign, busy }: { readonly shift: ShiftDto; readonly editable: boolean; readonly pickable: readonly PersonOption[]; readonly onAssign: (shiftId: string, personId: string) => void; readonly busy: boolean }) {
+/** What a shift needs, from its area, its template and itself (each card once, each skill at the highest level). */
+function shiftNeeds(shift: ShiftDto, needs: TargetNeedsDto | undefined): string[] {
+  if (!needs) return [];
+  const all = [...(needs.needs[shift.id] ?? []), ...(shift.areaId ? (needs.needs[shift.areaId] ?? []) : []), ...(shift.templateId ? (needs.needs[shift.templateId] ?? []) : [])];
+  return [...new Set(all.map((need) => need.needs))];
+}
+
+function ShiftNeeds({ shift, needs, canEdit }: { readonly shift: ShiftDto; readonly needs: TargetNeedsDto | undefined; readonly canEdit: boolean }) {
+  const [open, setOpen] = useState(false);
+  const labels = shiftNeeds(shift, needs);
+  if (!needs || (labels.length === 0 && !canEdit)) return null;
+  const inner = labels.length > 0 ? `Needs ${labels.join(', ')}` : 'Needs a card or skill?';
+  if (!canEdit) return <p className="mt-1 flex items-center gap-1 truncate text-fg-secondary" title={inner} data-testid="shift-needs"><ShieldCheck aria-hidden className="size-3 shrink-0 text-icon" />{inner}</p>;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn('mt-1 flex w-full items-center gap-1 truncate rounded px-0.5 text-left hover:bg-hover focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus', labels.length > 0 ? 'text-fg-secondary' : 'text-fg-muted opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100')} title={inner} data-testid="shift-needs">
+          <ShieldCheck aria-hidden className="size-3 shrink-0 text-icon" />
+          <span className="truncate">{inner}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 p-3">
+        <p className="mb-2 text-xs text-fg-secondary">From the area and template: {[...(shift.areaId ? (needs.needs[shift.areaId] ?? []) : []), ...(shift.templateId ? (needs.needs[shift.templateId] ?? []) : [])].map((need) => need.needs).join(', ') || 'nothing'}. Change those on Skills, What jobs need. Just this shift:</p>
+        <NeedsChips target={{ type: 'shift', id: shift.id, name: `the ${shift.templateName ?? ''} shift on ${formatDate(shift.workDate)}` }} needs={needs.needs[shift.id] ?? []} lists={needs} canEdit />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function ShiftCard({ shift, editable, pickable, onAssign, busy, needs, canEditNeeds }: { readonly shift: ShiftDto; readonly editable: boolean; readonly pickable: readonly PersonOption[]; readonly onAssign: (shiftId: string, personId: string) => void; readonly busy: boolean; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean }) {
   const { run, pending } = useRun();
   const [over, setOver] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -70,7 +102,7 @@ function ShiftCard({ shift, editable, pickable, onAssign, busy }: { readonly shi
       onDragOver={editable ? (event) => { event.preventDefault(); setOver(true); } : undefined}
       onDragLeave={() => setOver(false)}
       onDrop={drop}
-      className={cn('rounded-md border border-border-subtle bg-panel p-1.5 text-xs shadow-xs', over && 'border-primary ring-2 ring-primary/30', shift.status !== 'active' && 'opacity-60')}
+      className={cn('group rounded-md border border-border-subtle bg-panel p-1.5 text-xs shadow-xs', over && 'border-primary ring-2 ring-primary/30', shift.status !== 'active' && 'opacity-60')}
     >
       <div className="flex items-start justify-between gap-1">
         <div className="min-w-0">
@@ -83,6 +115,7 @@ function ShiftCard({ shift, editable, pickable, onAssign, busy }: { readonly shi
         {shift.assignments.length} of {shift.headcount}
         {shift.areaName ? ` · ${shift.areaName}` : ''}
       </p>
+      <ShiftNeeds shift={shift} needs={needs} canEdit={Boolean(canEditNeeds) && shift.status === 'active'} />
       {shift.openSlots > 0 ? (
         <div className="mt-1 flex flex-wrap gap-1">
           {editable ? (
@@ -179,7 +212,7 @@ function WeekNav({ week }: { readonly week: ScheduleWeekDto }) {
   );
 }
 
-export function ScheduleView({ week, pickable }: { readonly week: ScheduleWeekDto; readonly pickable: readonly PersonOption[] }) {
+export function ScheduleView({ week, pickable, needs, canEditNeeds = false }: { readonly week: ScheduleWeekDto; readonly pickable: readonly PersonOption[]; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean }) {
   const { run, pending } = useRun();
   const [crewOpen, setCrewOpen] = useState(false);
   const [shiftOpen, setShiftOpen] = useState(false);
@@ -314,7 +347,7 @@ export function ScheduleView({ week, pickable }: { readonly week: ScheduleWeekDt
                       <td key={date} className="px-1.5 py-1.5">
                         <div className="flex flex-col gap-1">
                           {group.shifts.filter((shift) => shift.workDate === date).map((shift) => (
-                            <ShiftCard key={shift.id} shift={shift} editable={editable} pickable={pickable} busy={busy} onAssign={(shiftId, personId) => void assign(shiftId, personId)} />
+                            <ShiftCard key={shift.id} shift={shift} editable={editable} pickable={pickable} busy={busy} needs={needs} canEditNeeds={canEditNeeds} onAssign={(shiftId, personId) => void assign(shiftId, personId)} />
                           ))}
                         </div>
                       </td>

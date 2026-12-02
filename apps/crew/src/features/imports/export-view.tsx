@@ -80,3 +80,28 @@ export function HoursExport({ sites, canSeePay, today }: { readonly sites: reado
     </Panel>
   );
 }
+
+/** Certifications and skills in their import template columns (SPEC 7), so they round trip through Excel. */
+export function SkillsExport({ sites }: { readonly sites: readonly SelectOption[] }) {
+  const [site, setSite] = useState(ALL);
+  const query = site !== ALL ? `?site=${encodeURIComponent(site)}` : '';
+  const link = 'inline-flex h-8 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted';
+  return (
+    <Panel title="Certifications and skills">
+      <p className="mb-3 text-sm text-fg-secondary">Every card and every skill level, in the same columns as their import templates. Change them in Excel and import them back on Import.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Site" className="w-56">
+          {({ inputId }) => <Select id={inputId} value={site} onValueChange={setSite} options={[{ value: ALL, label: 'Every site' }, ...sites]} />}
+        </Field>
+        <a href={`/api/v1/export/certifications.csv${query}`} className={link} data-testid="export-certifications">
+          <Download aria-hidden className="size-4" />
+          certifications.csv
+        </a>
+        <a href={`/api/v1/export/skills.csv${query}`} className={link} data-testid="export-skills">
+          <Download aria-hidden className="size-4" />
+          skills.csv
+        </a>
+      </div>
+    </Panel>
+  );
+}

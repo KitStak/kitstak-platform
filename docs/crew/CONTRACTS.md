@@ -183,3 +183,36 @@ else is late past the grace. Phase 5 approves the time off, then runs the rollov
 the run if the engine does not find exactly the story. `--reset-clock` also clears attendance events and the rollover mark.
 Not built in Phase 5: an attendance points policy (later, 0.2 item 4); accrual (none in the first release); Projects workload time off
 and other cross app reads (Phase 8).
+
+### Phase 6: skills (2026-12-02)
+
+Migration `0007_crew_skills.sql` (next is **0008**, the labor plan). Pure: `src/lib/certs.ts` (`certStatus` Good, Ending soon, Expired in
+site time; `expiresFrom` the last valid day; `clearanceCheck` the "not cleared" warnings, with the spec sentence "Forklift card ends Dec
+10, before this shift on Dec 12."; `mergeNeeds`; `certNoticeDue`), `src/lib/csv/skill-files.ts` (Certifications and Skills streams:
+columns, aliases, readers, level words). Domain: `skills.ts` (writes: certification types `certtype:manage`; skills list, person cards,
+card copies, skill levels, requirements, snooze `skills:manage`; `readCard` for the file route), `skills-core.ts` (`clearanceFor`
+batched, `needsOf`, `holdingsOf`, `requirementRows`), `skills-reads.ts` (`readSkillsPage`, `readPersonSkills`, `readMyCerts`,
+`countCertsEnding`, `readTargetNeeds`, `exportCertificationsCsv`, `exportSkillsCsv`), `skill-imports.ts` (plan, commit and undo of the two
+streams; the import center in `imports.ts` dispatches on `batch.stream`), `cert-notices.ts` (`sendCertNotices`, run by `runTick` per
+workspace). `schedule-core.ts` `clearanceWarnings` is now real and `warningsForWeek` checks a whole week in one `clearanceFor` call.
+Routes: `/skills` (tabs Who can do what, Ending soon, Certification types, Skills list, What jobs need), the person Skills tab, `/me` "My
+cards and skills", Home "Cards ending in 30 days", template rows and schedule shift cards show and edit what they need, `/import`
+Certifications and Skills panels, `/export` certifications.csv and skills.csv. API: `POST /api/v1/skills/cards` (multipart, a photo or
+PDF up to 5 MB, the bytes sniffed), `GET /api/v1/files/[id]` (access checked on every read), `GET /api/v1/export/certifications.csv`,
+`GET /api/v1/export/skills.csv`. New route helpers `apiUploadRoute` and `apiFileRoute` in `server/http/api.ts` (same session and gate).
+Notices: `cert_ending`, `cert_expired` (to the deciders of the person's home site, `decidersFor`).
+Choices made here (owner can change): **the card that lasts longest counts** (a renewal is a new card; the old one stays on record and is
+never told about again). **A card first seen already expired gets only the expired notice.** **Changing a card's end date clears its told
+marks.** **Card copies open for the people who manage skills at the person's site and for the person, not leads or viewers** (a card can
+show a birth date or address); everyone with Crew sees the status. **Requirements merge**: area, template and shift needs add up, a card
+once, a skill at the highest level asked. **A blank `expires_on` in a file or the form is worked out from the type's months.** **The skills
+import adds unknown skill names** (option "Add new skills", on by default) and never takes a skill off a person. Undo of either stream is
+refused as a whole when a card or level was changed by hand since. Archiving a certification type or a skill removes its requirements;
+people's cards and levels stay in their activity. Snooze ("Tell me again in a week") is per reader (`crew.dismissals` kind `cert_ending`).
+Seed (`kitstak`, `seed/phase6.ts`): Forklift (36 months, copy needed), Reach truck (36), Hazmat (24); 32 cards, of which 2 end within 30
+days (Forklift in 9 days, Reach truck in 21) and 1 Forklift card ended 12 days ago (S-3001, seasonal at MLT1); 3 kits and 2 lines with
+levels; Receiving at both sites needs Forklift, Kitting line 2 needs its skill at Can do it, MLT1 Shipping needs Hazmat; next week at MLT1 a
+Receiving shift (Tuesday) with S-3002 (cleared) and S-3001 (put on with a typed reason, so the grid shows the warning). Checks fail the run
+unless exactly 2 cards are ending, 1 expired, every one was told, and the clearance check warns S-3001 only.
+Not built in Phase 6: `getClearances` in `@kitstak/crew-bridge` (Phase 8 bridge reads); the Load sample data set has no cards yet;
+the `northwind-robotics` and `crew-only` skills stories wait for those orgs' seeds.

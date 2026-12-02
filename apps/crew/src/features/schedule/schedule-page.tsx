@@ -9,6 +9,7 @@ import { getScheduleWeek } from '@/server/domain/schedule';
 import { pageFor } from '@/server/page';
 import { routes } from '@/lib/routes';
 import { ScheduleView, type PersonOption } from './schedule-view';
+import { readTargetNeeds } from '@/server/domain/skills-reads';
 
 export interface ScheduleSearch {
   readonly site?: string;
@@ -36,6 +37,8 @@ export async function SchedulePage({ search }: { readonly search: ScheduleSearch
   const pickable: PersonOption[] = week.canEdit
     ? (await listPersonRecords(ctx, access, { siteId: week.site.id, status: 'current' })).map((person) => ({ value: person.id, label: `${person.preferredName?.trim() || person.firstName} ${person.lastName}`, number: person.number, areaName: person.usualAreaName }))
     : [];
+  // What each shift needs (its own, its area's and its template's), so the cards show it before anyone is put on.
+  const needs = await readTargetNeeds(ctx, [...new Set(week.shifts.flatMap((shift) => [shift.id, ...(shift.areaId ? [shift.areaId] : []), ...(shift.templateId ? [shift.templateId] : [])]))]);
   return (
     <Page
       title="Schedule"
@@ -55,7 +58,7 @@ export async function SchedulePage({ search }: { readonly search: ScheduleSearch
         ) : null
       }
     >
-      <ScheduleView week={week} pickable={pickable} />
+      <ScheduleView week={week} pickable={pickable} needs={needs} canEditNeeds={week.canEdit && can('skills:manage')} />
     </Page>
   );
 }

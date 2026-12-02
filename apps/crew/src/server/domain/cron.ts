@@ -3,7 +3,8 @@
  * rollover (docs/crew/SPEC.md 4.7): for each site whose clock is past 03:00 and whose yesterday was not
  * worked yet, every day after `sites.last_rollover_date` up to yesterday. The site list is read across
  * workspaces (`asSystem`, cron fan out by design); each site's work runs inside its own workspace.
- * One site failing never stops the others.
+ * One site failing never stops the others. Then, per workspace, the card notices (SPEC 4.10): once when a
+ * card enters Ending soon and once when it expires, to the supervisors of the person's home site.
  */
 import 'server-only';
 import { and, isNull } from 'drizzle-orm';
@@ -11,6 +12,7 @@ import { db } from '@/server/db';
 import { asSystem, withOrg } from '@/server/db/scope';
 import { sites } from '@/server/db/schema';
 import { rolloverDue, rolloverSite } from './attendance-engine';
+import { sendCertNotices } from './cert-notices';
 
 export interface TickResult {
   readonly sitesChecked: number;
@@ -18,6 +20,7 @@ export interface TickResult {
   readonly eventsAdded: number;
   readonly eventsRemoved: number;
   readonly failed: number;
+  readonly certNotices: number;
 }
 
 export async function runTick(now: Date = new Date()): Promise<TickResult> {
@@ -40,5 +43,15 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
       console.error('[crew] attendance rollover failed', { siteId: site.id, error: error instanceof Error ? error.message : String(error) });
     }
   }
-  return { sitesChecked: siteRows.length, sitesRolled: rolled, eventsAdded: added, eventsRemoved: removed, failed };
+  let certNotices = 0;
+  for (const orgId of [...new Set(siteRows.map((site) => site.orgId))]) {
+    try {
+      const result = await withOrg(orgId, () => db.transaction((tx) => sendCertNotices(tx, orgId, now)));
+      certNotices += result.notices;
+    } catch (error) {
+      failed += 1;
+      console.error('[crew] card notices failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { sitesChecked: siteRows.length, sitesRolled: rolled, eventsAdded: added, eventsRemoved: removed, failed, certNotices };
 }

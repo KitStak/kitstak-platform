@@ -7,7 +7,7 @@
  */
 import { formatDate } from './dates';
 
-export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined', 'swap_asked', 'swap_agreed', 'swap_refused', 'swap_approved', 'swap_declined', 'week_reopened', 'week_approved', 'time_off_asked', 'time_off_approved', 'time_off_declined', 'time_off_cancelled', 'called_out'] as const;
+export const NOTICE_KINDS = ['schedule_published', 'schedule_changed', 'request_approved', 'request_declined', 'swap_asked', 'swap_agreed', 'swap_refused', 'swap_approved', 'swap_declined', 'week_reopened', 'week_approved', 'time_off_asked', 'time_off_approved', 'time_off_declined', 'time_off_cancelled', 'called_out', 'cert_ending', 'cert_expired'] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export interface NoticeShift {
@@ -121,6 +121,15 @@ export function renderNotice(kind: string, params: Readonly<Record<string, unkno
       title: `${asString(params.name, 'Someone')} will miss a shift`,
       body: `${shortDay(asString(params.date, '2000-01-01'))}, ${asString(params.time)} at ${asString(params.siteName, 'your site')}.${note ? ` They said: ${note}` : ''} The slot may need someone else.`,
     };
+  }
+  if (kind === 'cert_ending' || kind === 'cert_expired') {
+    const who = asString(params.name, 'Someone');
+    const type = asString(params.typeName, 'A');
+    const day = formatDate(asString(params.expiresOn, '2000-01-01'));
+    const where = asString(params.siteName) ? ` at ${asString(params.siteName)}` : '';
+    return kind === 'cert_ending'
+      ? { title: `${who}'s ${type} card ends soon`, body: `It is good through ${day}${where}. Add the new card on their Skills tab once they renew it.` }
+      : { title: `${who}'s ${type} card has expired`, body: `It ended ${day}${where}. Shifts that need this card will warn until a new one is added.` };
   }
   return { title: 'An update from Crew', body: 'Open My work to see it.' };
 }

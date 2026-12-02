@@ -13,17 +13,14 @@ import { arrivesIn } from '@/lib/pages';
 import { routes } from '@/lib/routes';
 import { ImportBatchView } from './import-batch';
 import { ImportUpload } from './import-center';
-import { BATCH_STATUS } from './words';
+import { StreamUpload } from './stream-upload';
+import { BATCH_STATUS, STREAM_LABELS } from './words';
 
 const READY_ELSEWHERE = [
   { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import a balance file on Time off, Balances. Every row is checked first.' },
 ];
 
-const LATER = [
-  { name: 'Certifications', phase: 6 as const },
-  { name: 'Skills', phase: 6 as const },
-  { name: 'Plan inputs', phase: 7 as const },
-];
+const LATER = [{ name: 'Plan inputs', phase: 7 as const }];
 
 /** `/import` (docs/crew/SPEC.md section 7): the People stream now, the other streams with their phases. */
 export async function ImportsPage() {
@@ -35,11 +32,15 @@ export async function ImportsPage() {
     <Page
       title="Import"
       icon={<FileSpreadsheet aria-hidden className="size-6 text-icon" />}
-      subtitle="Bring people in from a spreadsheet. Every row is checked first, with a plain message on the exact cell."
+      subtitle="Bring people, certifications and skills in from a spreadsheet. Every row is checked first, with a plain message on the exact cell."
       actions={can('export:run') ? <ButtonLink href={routes.exportCenter()} variant="secondary">Export</ButtonLink> : null}
     >
       <div className="flex flex-col gap-4">
         <ImportUpload canSeePay={can('pay:manage')} canSeePrivate={access.canSeePrivate} />
+        <div className="grid gap-4 xl:grid-cols-2">
+          <StreamUpload stream="certifications" />
+          <StreamUpload stream="skills" />
+        </div>
         <Panel title="More files">
           <ul className="grid gap-2 sm:grid-cols-4">
             {READY_ELSEWHERE.map((stream) => (
@@ -66,6 +67,7 @@ export async function ImportsPage() {
               <TableHead>
                 <TableRow>
                   <TableHeaderCell>File</TableHeaderCell>
+                  <TableHeaderCell>Kind</TableHeaderCell>
                   <TableHeaderCell>State</TableHeaderCell>
                   <TableHeaderCell numeric>Rows</TableHeaderCell>
                   <TableHeaderCell numeric>New</TableHeaderCell>
@@ -82,6 +84,7 @@ export async function ImportsPage() {
                         {batch.fileName ?? 'File'}
                       </Link>
                     </TableCell>
+                    <TableCell className="text-fg-secondary">{STREAM_LABELS[batch.stream] ?? batch.stream}</TableCell>
                     <TableCell>
                       <Badge tone={BATCH_STATUS[batch.status]?.tone ?? 'neutral'}>{BATCH_STATUS[batch.status]?.label ?? batch.status}</Badge>
                     </TableCell>

@@ -1,6 +1,6 @@
 import 'server-only';
 import Link from 'next/link';
-import { AlarmClock, ArrowRight, CalendarDays, CalendarOff, ListChecks, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Lock, LockOpen, Smartphone, Tablet, TriangleAlert, Wrench } from 'lucide-react';
+import { AlarmClock, ArrowRight, BadgeCheck, CalendarDays, CalendarOff, ListChecks, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Lock, LockOpen, Smartphone, Tablet, TriangleAlert, Wrench } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/crew/button-link';
 import { Badge, ProgressBar } from '@/components/ui';
@@ -283,6 +283,40 @@ export async function HomePage() {
               </Panel>
             ) : null}
           </div>
+        ) : null}
+
+        {home.certsEnding && home.certsEnding.count > 0 ? (
+          <Panel
+            title={
+              <span className="flex items-center gap-2">
+                <BadgeCheck aria-hidden className="size-4 text-icon" />
+                Cards ending in 30 days
+                <Badge tone={home.certsEnding.expired > 0 ? 'danger' : 'warning'}>{home.certsEnding.count}</Badge>
+              </span>
+            }
+            action={
+              <Link href={`${routes.skills()}?tab=ending`} className="text-sm font-medium text-fg-link hover:underline">
+                Open Ending soon
+              </Link>
+            }
+          >
+            <ul className="divide-y divide-border-subtle" data-testid="home-certs">
+              {home.certsEnding.first.map((card) => (
+                <li key={`${card.personId}-${card.typeName}`}>
+                  <Link href={`${routes.person(card.personId)}?tab=skills`} className="flex items-center gap-3 px-1 py-2.5 hover:bg-muted">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-fg">{card.name}</span>
+                      <span className="block truncate text-xs text-fg-secondary">
+                        {card.typeName} card {card.status === 'expired' ? 'ended' : 'ends'} {formatDate(card.expiresOn)}
+                      </span>
+                    </span>
+                    <Badge tone={card.status === 'expired' ? 'danger' : 'warning'}>{card.status === 'expired' ? 'Expired' : 'Ending soon'}</Badge>
+                    <ArrowRight aria-hidden className="size-4 shrink-0 text-icon" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-3">

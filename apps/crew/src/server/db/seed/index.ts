@@ -8,7 +8,9 @@
  * punches from the start of last week up to now. Phase 4 makes four punch edits with reasons, approves KS2 last
  * week and sends it to payroll once, and leaves MLT1 last week waiting on purpose (a forgotten clock out to fix).
  * Phase 5 sets time off balances, makes 3 approved and 2 waiting time off requests, and runs the attendance day
- * rollover, which finds the story's lates, early out and no call no show from the punches.
+ * rollover, which finds the story's lates, early out and no call no show from the punches. Phase 6 adds the
+ * certification types, cards (2 ending within 30 days, 1 expired), skills and levels, what areas need, and a
+ * Receiving shift next week with the expired card holder on it, then runs the card notices once.
  * Idempotent: run it as often as you like. `--reset-clock` first takes away the clock story (punches, fixes, time
  * cards, approvals, payroll files) so Phases 3 and 4 make it again with today's dates. Later phases
  * add punches and the `northwind-robotics` and `crew-only` stories.
@@ -20,6 +22,7 @@ import { seedPhase2 } from './phase2';
 import { seedPhase3 } from './phase3';
 import { seedPhase4 } from './phase4';
 import { seedPhase5 } from './phase5';
+import { seedPhase6 } from './phase6';
 import { resetClock } from './reset-clock';
 
 function argument(name: string): string | undefined {
@@ -29,7 +32,7 @@ function argument(name: string): string | undefined {
 
 async function main(): Promise<void> {
   const slug = argument('org') ?? 'kitstak';
-  if (slug !== 'kitstak') throw new Error(`Phases 0 to 5 have a seed for org kitstak only (asked for ${slug}).`);
+  if (slug !== 'kitstak') throw new Error(`Phases 0 to 6 have a seed for org kitstak only (asked for ${slug}).`);
   const ctx = await seedContext(slug);
   const started = Date.now();
   const summary = await seedPhase0(ctx);
@@ -51,6 +54,10 @@ async function main(): Promise<void> {
   const attendance = await seedPhase5(ctx);
   process.stdout.write(`db:seed: phase 5 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(attendance)}\n`);
   if (!attendance.checks[0]?.startsWith('ok')) throw new Error(`Phase 5 checks failed: ${attendance.checks.join('; ')}`);
+  const skills = await seedPhase6(ctx);
+  process.stdout.write(`db:seed: phase 6 for ${slug} in ${Date.now() - started} ms ${JSON.stringify(skills)}
+`);
+  if (!skills.checks[0]?.startsWith('ok')) throw new Error(`Phase 6 checks failed: ${skills.checks.join('; ')}`);
   if (process.env.NODE_ENV !== 'production') process.stdout.write(`db:seed: every seeded person has kiosk PIN ${SEED_PIN} (local dev only)\n`);
 }
 
