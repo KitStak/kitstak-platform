@@ -38,3 +38,8 @@ unapplied payments equal Customer credits, property tested in `collections.db.te
 `domain/reminders.ts`, unique per invoice and offset in the database); statements (`domain/statements.ts`, `pdf/statement.ts`); the
 Collections, Payments, AR aging and Customer statement screens, Settings Reminders, Home "Needs you" and notifications.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
+
+Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then
+`E2E_BASE_URL=http://localhost:3700 npx playwright test`. Each flow reseeds the kitstak org's Ledger rows first, so they run one at a time and only
+against a local database. A second dev server beside another one: `NEXT_DIST_DIR=.next-e2e` plus `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` and
+`TRUSTED_ORIGINS` for its port.

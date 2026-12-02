@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { recordPayment, applyPaymentCredit, removeApplication, refundCredit } from '@/server/domain/payments';
 import { makeDeposit } from '@/server/domain/deposits';
 import { addCollectionNote, cancelPromise, decideWriteOff, makePromise, openDispute, resolveDispute, reverseWriteOff, setInvoiceReminders, writeOffInvoice } from '@/server/domain/collections';
-import { deliverReminder, saveReminderSetup, sendReminderNow } from '@/server/domain/reminders';
+import { deliverReminder, previewInvoiceReminder, saveReminderSetup, sendReminderNow, type InvoiceReminderPreview } from '@/server/domain/reminders';
 import { emailStatement } from '@/server/domain/statements';
 import { openInvoicesFor, type OpenInvoiceOption } from '@/server/domain/payment-reads';
 import { markNotificationsRead } from '@/server/domain/notifications';
@@ -158,6 +158,11 @@ export async function sendReminderNowAction(input: { customerId: string }): Prom
     deliverLater(ctx, done.emailId);
     return { invoices: done.invoices };
   });
+}
+
+/** Read only: what the next reminder for one invoice would say today. Nothing changes, so nothing is revalidated. */
+export async function previewReminderAction(input: { invoiceId: string }): Promise<ActionResult<InvoiceReminderPreview>> {
+  return runAction(z.object({ invoiceId: z.uuid() }), input, async (data, ctx) => previewInvoiceReminder(ctx, data.invoiceId), { revalidate: false });
 }
 
 export async function emailStatementAction(input: { customerId: string; asOf?: string | null }): Promise<ActionResult<{ status: 'sent' | 'queued' | 'failed'; to: readonly string[] }>> {

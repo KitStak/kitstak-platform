@@ -154,28 +154,28 @@ async function counts(orgId: string): Promise<Record<string, number>> {
   return out;
 }
 
-/** Step 4 acts as the workspace's seeded Ledger owner, so each entry has a person behind it. */
-async function ownerContext(org: { id: string; slug: string }): Promise<DomainContext | null> {
-  const email = (SEED_ROLES[org.slug] ?? []).find((person) => person.role === 'owner')?.email;
+/** Step 4 acts as the workspace's seeded Ledger owner (or another seeded role), so each entry has a person behind it. */
+async function roleContext(org: { id: string; slug: string }, role: 'owner' | 'bookkeeper'): Promise<DomainContext | null> {
+  const email = (SEED_ROLES[org.slug] ?? []).find((person) => person.role === role)?.email;
   if (!email) return null;
   const found = await asSystem('seed: find the org by slug and its people by email', () =>
     db.execute<{ id: string; name: string }>(sql`select u.id, u.name from core."user" u join core.member m on m.user_id = u.id where m.organization_id = ${org.id}::uuid and lower(u.email) = ${email}`),
   );
   const person = found.rows[0];
-  return person ? { orgId: org.id, orgSlug: org.slug, userId: person.id, userName: person.name, orgRole: 'owner', actorKind: 'user' } : null;
+  return person ? { orgId: org.id, orgSlug: org.slug, userId: person.id, userName: person.name, orgRole: role === 'owner' ? 'owner' : 'member', actorKind: 'user' } : null;
 }
 
 async function main(): Promise<void> {
   const slug = process.argv[2]?.trim() || 'kitstak';
   const org = await findOrg(slug);
   await seedSetup(org.id, org.slug);
-  const owner = await ownerContext(org);
+  const owner = await roleContext(org, 'owner');
   if (owner && org.slug in SEED_CUSTOMER_PROFILES) {
     const made = await seedInvoices(owner);
     process.stdout.write(`db:seed - ${slug} invoices: ${JSON.stringify(made)}\n`);
     const broken = Object.entries(made.checks).filter(([, ok]) => !ok);
     if (broken.length > 0) throw new Error(`Seed checks failed: ${broken.map(([name]) => name).join(', ')}`);
-    const collected = await seedCollections(owner);
+    const collected = await seedCollections(owner, await roleContext(org, 'bookkeeper'));
     process.stdout.write(`db:seed - ${slug} collections: ${JSON.stringify(collected)}
 `);
     const off = Object.entries(collected.checks).filter(([, ok]) => !ok);

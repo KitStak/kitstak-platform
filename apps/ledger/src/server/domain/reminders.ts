@@ -307,6 +307,52 @@ export const deliverReminders = scoped(async function deliverReminders(ctx: Doma
   return failures;
 });
 
+/** What the reminder for one invoice says if it went out today: the asked amount leaves out what is in dispute. */
+export interface InvoiceReminderPreview {
+  readonly to: readonly string[];
+  readonly subject: string;
+  readonly text: string;
+  readonly askCents: string;
+  readonly disputedCents: string;
+  readonly balanceCents: string;
+}
+
+/** The invoice page's "Preview the reminder": the current rule's wording filled with today's facts. Nothing is sent or stored. */
+export const previewInvoiceReminder = scoped(async function previewInvoiceReminder(ctx: DomainContext, invoiceId: string): Promise<InvoiceReminderPreview> {
+  await requireRight(ctx, 'money:read');
+  if (!isUuid(invoiceId)) throw notFound('That invoice');
+  const found = await db.execute<{ number: string | null; due: string; balance: string; disputed: string; status: string; kind: string; shop: string | null; org: string; currency: string; remit: string | null; customer: string; contact: string | null; timezone: string; emails: string[] | null }>(
+    sql`select i.number, coalesce(i.due_date, i.issue_date)::text as due, i.balance_cents::text as balance, i.status, i.kind,
+               coalesce((select sum(d.amount_cents) from ledger.disputes d where d.org_id = i.org_id and d.invoice_id = i.id and d.status = 'open'), 0)::text as disputed,
+               s.company_name as shop, o.name as org, s.currency, s.remit_text as remit, c.name as customer, p.billing_contact_name as contact, s.timezone, p.billing_emails as emails
+          from ledger.invoices i
+          join ledger.settings s on s.org_id = i.org_id
+          join core.organization o on o.id = i.org_id
+          join core.customers c on c.id = i.customer_id
+          left join ledger.customer_profiles p on p.org_id = i.org_id and p.customer_id = i.customer_id
+         where i.org_id = ${ctx.orgId}::uuid and i.id = ${invoiceId}::uuid and i.deleted_at is null`,
+  );
+  const row = found.rows[0];
+  if (!row || row.kind !== 'invoice') throw notFound('That invoice');
+  if (row.status !== 'sent' && row.status !== 'partially_paid') throw conflict('Only an open invoice gets reminders.');
+  const today = todayInZone(row.timezone);
+  const days = daysBetween(row.due, today);
+  const rules = await readRules(db, ctx.orgId);
+  const rule = currentOffset(rules, days)?.rule ?? rules.find((item) => item.active) ?? null;
+  const ask = BigInt(row.balance) - BigInt(row.disputed);
+  const askCents = (ask > BigInt(0) ? ask : BigInt(0)).toString();
+  const rendered = renderReminderEmail({
+    shopName: row.shop || row.org,
+    customerName: row.contact || row.customer,
+    subject: rule?.subject ?? 'A reminder about your invoices',
+    body: rule?.body ?? DEFAULT_BODY,
+    currency: row.currency,
+    remitText: row.remit,
+    invoices: [{ number: row.number ?? 'Invoice', dueCents: askCents, dueDate: row.due, daysPastDue: days, link: 'the view link' }],
+  });
+  return { to: row.emails ?? [], subject: rendered.subject, text: rendered.text, askCents, disputedCents: row.disputed, balanceCents: row.balance };
+});
+
 /* ------------------------------------------------------------------ rules */
 
 export interface ReminderRuleInput {

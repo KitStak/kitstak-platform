@@ -1,0 +1,77 @@
+/** Test data for the flows: a fresh Ledger seed for the kitstak org, and small reads to find ids and check the books. */
+import { execSync } from 'node:child_process';
+import { Client } from 'pg';
+import { databaseUrl, LEDGER_DIR, ORG_SLUG } from './env';
+
+/** Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, a few seconds). */
+export function reseedLedger(): void {
+  const url = databaseUrl();
+  // A fixed command (the slug is a constant), so a shell string is safe and works with pnpm.cmd on Windows.
+  execSync(`pnpm db:seed ${ORG_SLUG}`, {
+    cwd: LEDGER_DIR,
+    env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
+    stdio: 'pipe',
+    timeout: 180_000,
+  });
+}
+
+export async function query<T extends object>(text: string, values: readonly unknown[] = []): Promise<T[]> {
+  const client = new Client({ connectionString: databaseUrl() });
+  await client.connect();
+  try {
+    const result = await client.query(text, [...values]);
+    return result.rows as T[];
+  } finally {
+    await client.end();
+  }
+}
+
+export async function one<T extends object>(text: string, values: readonly unknown[] = []): Promise<T> {
+  const rows = await query<T>(text, values);
+  if (rows.length !== 1) throw new Error(`Expected one row, got ${rows.length}: ${text}`);
+  return rows[0]!;
+}
+
+const ORG = `(select id from core.organization where slug = '${ORG_SLUG}')`;
+
+export async function customerId(code: string): Promise<string> {
+  return (
+    await one<{ id: string }>(
+      `select id from core.customers where org_id = ${ORG} and code = $1 and deleted_at is null`,
+      [code],
+    )
+  ).id;
+}
+
+export interface InvoiceFacts {
+  readonly id: string;
+  readonly number: string | null;
+  readonly status: string;
+  readonly balance: string;
+}
+
+export async function invoiceByNumber(number: string): Promise<InvoiceFacts> {
+  return one<InvoiceFacts>(
+    `select id, number, status, balance_cents::text as balance from ledger.invoices where org_id = ${ORG} and number = $1`,
+    [number],
+  );
+}
+
+export async function draftOf(code: string): Promise<InvoiceFacts> {
+  return one<InvoiceFacts>(
+    `select i.id, i.number, i.status, i.balance_cents::text as balance from ledger.invoices i join core.customers c on c.id = i.customer_id
+      where i.org_id = ${ORG} and c.code = $1 and i.kind = 'invoice' and i.status = 'draft' and i.deleted_at is null`,
+    [code],
+  );
+}
+
+/** What the customer holds as credit: unapplied payments plus open credit notes, in cents. */
+export async function customerCreditCents(code: string): Promise<bigint> {
+  const row = await one<{ cents: string }>(
+    `select (coalesce((select sum(p.unapplied_cents) from ledger.payments p where p.org_id = c.org_id and p.customer_id = c.id and p.kind = 'received'), 0)
+           + coalesce((select sum(i.balance_cents) from ledger.invoices i where i.org_id = c.org_id and i.customer_id = c.id and i.kind = 'credit_note' and i.status = 'open'), 0))::text as cents
+       from core.customers c where c.org_id = ${ORG} and c.code = $1`,
+    [code],
+  );
+  return BigInt(row.cents);
+}

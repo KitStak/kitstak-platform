@@ -221,7 +221,7 @@ export function DepositForm({ waiting, banks, feeAccounts, today }: { readonly w
             <Checkbox checked={picked.has(row.id)} onCheckedChange={(value) => toggle(row.id, value === true)} aria-label={`Include ${row.number ?? 'payment'}`} />
             <div className="min-w-0 flex-1">
               <span className="block text-sm font-medium text-fg">
-                {row.customerName} <span className="text-fg-muted tabular-nums">{row.number}</span>
+                {row.customerName} <span className="whitespace-nowrap text-fg-muted tabular-nums">{row.number}</span>
               </span>
               <span className="block text-xs text-fg-muted">
                 {formatIsoDate(row.receivedOn)} · {PAYMENT_METHOD_LABELS[row.method]}

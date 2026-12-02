@@ -25,7 +25,7 @@ import { readInvoiceDocument } from '@/server/domain/invoice-document';
 import { applyPaymentCredit, recordPayment, refundCredit, removeApplication } from '@/server/domain/payments';
 import { makeDeposit } from '@/server/domain/deposits';
 import { checkPromises, decideWriteOff, makePromise, openDispute, resolveDispute, reverseWriteOff, writeOffInvoice } from '@/server/domain/collections';
-import { runReminders, sendReminderNow, deliverReminder } from '@/server/domain/reminders';
+import { runReminders, sendReminderNow, deliverReminder, previewInvoiceReminder } from '@/server/domain/reminders';
 import { agingAsOf, agingReport } from '@/server/domain/aging-reads';
 import { customerStatement, emailStatement } from '@/server/domain/statements';
 import { getPaymentDetail, invoiceCollections, listPayments } from '@/server/domain/payment-reads';
@@ -287,6 +287,11 @@ describe.skipIf(!ready)('collections on the database', () => {
     const aging = await agingAsOf(w.owner, today, cust);
     expect(aging.inDisputeCents).toBe(B(11366));
     expect(aging.openCents).toBe(B(1598566));
+    // The reminder preview asks only for the undisputed rest, in its numbers and its text.
+    const preview = await previewInvoiceReminder(w.owner, id);
+    expect(preview).toMatchObject({ askCents: '1587200', disputedCents: '11366', balanceCents: '1598566' });
+    expect(preview.text).toContain('$15,872.00');
+    expect(preview.text).not.toContain('$15,985.66');
     expect(await failure(openDispute(w.owner, { invoiceLineId: labels.id, amountCents: null, reason: 'again' }))).toMatchObject({ code: 'CONFLICT' });
     // The lines of a disputed invoice cannot change.
     const head = await doc(id);
@@ -297,6 +302,7 @@ describe.skipIf(!ready)('collections on the database', () => {
     expect(note).toMatchObject({ status: 'applied', totalCents: '11366', taxCents: '866' });
     expect(await doc(id)).toMatchObject({ status: 'partially_paid', creditedCents: '11366', balanceCents: '1587200' });
     expect((await doc(id)).lines[2]!.inDispute).toBe(false);
+    expect(await previewInvoiceReminder(w.owner, id)).toMatchObject({ askCents: '1587200', disputedCents: '0' });
     // A dropped dispute returns the amount to due.
     const second = await openDispute(w.owner, { invoiceLineId: (await doc(id)).lines[0]!.id, amountCents: B(10000), reason: 'Count is off' });
     await resolveDispute(w.owner, second, { kind: 'drop' });

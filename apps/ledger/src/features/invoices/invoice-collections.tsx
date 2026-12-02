@@ -7,11 +7,12 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CalendarCheck, Eraser, Flag } from 'lucide-react';
+import { CalendarCheck, Eraser, Eye, Flag } from 'lucide-react';
 import { Badge, Button, ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, GridSelect, Input, IsoDatePicker, Switch, Textarea, toast } from '@/components/ui';
 import { Panel } from '@/components/layout/page';
-import { cancelPromiseAction, decideWriteOffAction, openDisputeAction, resolveDisputeAction, reverseWriteOffAction, setInvoiceRemindersAction, writeOffAction } from '@/server/actions/collections';
+import { cancelPromiseAction, decideWriteOffAction, openDisputeAction, previewReminderAction, resolveDisputeAction, reverseWriteOffAction, setInvoiceRemindersAction, writeOffAction } from '@/server/actions/collections';
 import type { InvoiceCollections } from '@/server/domain/payment-reads';
+import type { InvoiceReminderPreview } from '@/server/domain/reminders';
 import { PromiseDialog } from '@/features/collections/follow-up-actions';
 import { RemoveApplicationButton } from '@/features/payments/payment-actions';
 import { formatIsoDate } from '@/lib/dates';
@@ -212,6 +213,71 @@ function RowAction({ label, confirm, description, run, destructive = false, test
   );
 }
 
+/** "Preview the reminder": the email this invoice's next reminder would be, with today's numbers. Amounts in dispute are left out. */
+function ReminderPreviewButton({ invoiceId, number }: { readonly invoiceId: string; readonly number: string }) {
+  const [open, setOpen] = useState(false);
+  const [loading, startLoading] = useTransition();
+  const [preview, setPreview] = useState<InvoiceReminderPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const show = () => {
+    setOpen(true);
+    setError(null);
+    startLoading(async () => {
+      const result = await previewReminderAction({ invoiceId });
+      if (!result.ok) return setError(result.error.message);
+      setPreview(result.data);
+    });
+  };
+  const disputed = preview ? BigInt(preview.disputedCents) : BigInt(0);
+  return (
+    <>
+      <Button size="xs" variant="ghost" leadingIcon={<Eye aria-hidden />} onClick={show} data-testid="reminder-preview-open">
+        Preview the reminder
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent size="md" data-testid="invoice-reminder-preview">
+          <DialogHeader title={`The reminder for ${number}`} description="What the customer gets if a reminder goes out today. Nothing is sent from here." />
+          <DialogBody>
+            {error ? (
+              <p className="text-sm font-medium text-danger-text" role="alert">
+                {error}
+              </p>
+            ) : !preview || loading ? (
+              <p className="text-sm text-fg-secondary">Getting today&apos;s numbers.</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-fg-secondary">To</dt>
+                  <dd className="min-w-0 break-words">{preview.to.length > 0 ? preview.to.join(', ') : 'No invoice email on this customer yet'}</dd>
+                  <dt className="text-fg-secondary">Subject</dt>
+                  <dd className="min-w-0 font-medium break-words">{preview.subject}</dd>
+                  <dt className="text-fg-secondary">Asks for</dt>
+                  <dd className="font-semibold tabular-nums" data-testid="reminder-ask">
+                    {formatCents(preview.askCents)}
+                  </dd>
+                </dl>
+                {disputed > BigInt(0) ? (
+                  <p className="rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning-text" data-testid="reminder-dispute-note">
+                    {formatCents(disputed)} is in dispute, so the reminder leaves it out and asks only for the rest of the {formatCents(preview.balanceCents)} left.
+                  </p>
+                ) : null}
+                <pre className="max-h-72 overflow-auto rounded-lg border border-border-subtle bg-sunken p-3 font-sans text-sm whitespace-pre-wrap text-fg-secondary" data-testid="reminder-text">
+                  {preview.text}
+                </pre>
+              </div>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export interface InvoiceCollectionsProps {
   readonly invoiceId: string;
   readonly customerId: string;
@@ -240,7 +306,7 @@ export function InvoiceCollectionsPanels(props: InvoiceCollectionsProps) {
     <>
       {props.open ? (
         <Panel title="Getting paid" action={props.canManage ? <Button size="xs" variant="ghost" leadingIcon={<CalendarCheck aria-hidden />} onClick={() => setPromise(true)} data-testid="invoice-promise">Promise to pay</Button> : null}>
-          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
+          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm" data-testid="getting-paid">
             <dt className="text-fg-secondary">Left to pay</dt>
             <dd className="text-right tabular-nums">{formatCents(props.balanceCents)}</dd>
             {disputed > BigInt(0) ? (
@@ -269,11 +335,16 @@ export function InvoiceCollectionsPanels(props: InvoiceCollectionsProps) {
               data-testid="invoice-reminders"
             />
           </div>
-          {props.canRecord ? (
-            <Link href={`/payments/new?customer=${props.customerId}&invoice=${props.invoiceId}`} className="mt-3 inline-flex text-sm text-fg-link underline" data-testid="record-payment-link">
-              Record a payment for {props.number}
-            </Link>
-          ) : null}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {props.canRecord ? (
+              <Link href={`/payments/new?customer=${props.customerId}&invoice=${props.invoiceId}`} className="inline-flex text-sm text-fg-link underline" data-testid="record-payment-link">
+                Record a payment for {props.number}
+              </Link>
+            ) : (
+              <span />
+            )}
+            <ReminderPreviewButton invoiceId={props.invoiceId} number={props.number} />
+          </div>
         </Panel>
       ) : null}
 

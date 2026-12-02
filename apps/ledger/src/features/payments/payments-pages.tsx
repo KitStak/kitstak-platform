@@ -302,13 +302,13 @@ export async function PaymentPage({ refValue }: { readonly refValue: string }) {
                   <TableBody>
                     {detail.applications.map((app) => (
                       <TableRow key={app.id} className={app.removedAt ? 'opacity-60' : undefined}>
-                        <TableCell>
+                        <TableCell className="whitespace-nowrap">
                           <Link href={routes.invoice(app.invoiceNumber ?? app.invoiceId)} className="font-medium tabular-nums hover:underline">
                             {app.invoiceNumber}
                           </Link>
                           {app.removedAt ? <span className="ml-2 text-xs text-fg-muted">Removed</span> : null}
                         </TableCell>
-                        <TableCell className="tabular-nums">{formatIsoDate(app.appliedOn)}</TableCell>
+                        <TableCell className="whitespace-nowrap tabular-nums">{formatIsoDate(app.appliedOn)}</TableCell>
                         <TableCell numeric>{formatCents(app.amountCents)}</TableCell>
                         <TableCell className="text-right">
                           {canRecord && !app.removedAt && !app.monthClosed && !detail.monthClosed ? <RemoveApplicationButton id={app.id} label={`${formatCents(app.amountCents)} on ${app.invoiceNumber}`} /> : null}
