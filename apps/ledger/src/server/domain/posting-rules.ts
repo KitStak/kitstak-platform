@@ -185,6 +185,29 @@ export function creditApplied(input: { readonly id: string; readonly customerId:
   ]);
 }
 
+/**
+ * An application removed (a mistake, 4.6.5): the money goes back to Customer credits. Dr AR (the
+ * invoice); Cr customer credits, dated the day of the application it undoes, so the application
+ * counts on no date at all.
+ */
+export function applicationRemoved(input: { readonly id: string; readonly customerId: string; readonly invoiceId: string; readonly date: string; readonly amountCents: bigint }): EntryDraft {
+  if (input.amountCents <= ZERO) throw new PostingError('An application is above zero.');
+  const tags = { customerId: input.customerId };
+  return draft({ sourceType: 'application', sourceId: input.id, entryDate: input.date, memo: 'Application removed' }, [
+    debit(key('ar'), input.amountCents, { ...tags, invoiceId: input.invoiceId }),
+    credit(key('customer_credit'), input.amountCents, tags),
+  ]);
+}
+
+/** Refund of an open credit note (it sits in AR as a credit): Dr AR (the credit note); Cr bank. */
+export function creditNoteRefunded(input: { readonly id: string; readonly customerId: string; readonly creditNoteId: string; readonly date: string; readonly amountCents: bigint; readonly bank: AccountRef }): EntryDraft {
+  if (input.amountCents <= ZERO) throw new PostingError('A refund is above zero.');
+  return draft({ sourceType: 'refund', sourceId: input.id, entryDate: input.date }, [
+    debit(key('ar'), input.amountCents, { customerId: input.customerId, invoiceId: input.creditNoteId }),
+    credit(input.bank, input.amountCents, { customerId: input.customerId }),
+  ]);
+}
+
 /** Refund of a customer credit: Dr customer credits; Cr bank. */
 export function refundPaid(input: { readonly id: string; readonly customerId: string; readonly date: string; readonly amountCents: bigint; readonly bank: AccountRef }): EntryDraft {
   return draft({ sourceType: 'refund', sourceId: input.id, entryDate: input.date }, [

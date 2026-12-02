@@ -25,7 +25,7 @@ function drawn(bytes: Uint8Array): string {
 
 const line = (description: string, quantity: string, unitPrice: string, amountCents: string, rate: number | null = null, taxCents = '0') => ({
   id: description, position: 0, itemId: null, itemCode: null, description, quantity, unitPrice, amountCents, accountId: 'a', accountLabel: '4000 Kitting',
-  taxRateId: rate === null ? null : 'r', taxRateName: rate === null ? null : 'Texas: Austin 8.25%', rateMillionths: rate, taxCents, serviceDate: null, showQuantity: true,
+  taxRateId: rate === null ? null : 'r', taxRateName: rate === null ? null : 'Texas: Austin 8.25%', rateMillionths: rate, taxCents, serviceDate: null, showQuantity: true, inDispute: false,
 });
 
 const doc = (patch: Partial<InvoiceDocument> = {}): InvoiceDocument => ({
@@ -87,5 +87,13 @@ describe('public rate limit', () => {
     for (let i = 0; i < 3; i += 1) expect(allowRequest('t', 3, 1000, 5000)).toBe(true);
     expect(allowRequest('t', 3, 1000, 5500)).toBe(false);
     expect(allowRequest('t', 3, 1000, 6000)).toBe(true);
+  });
+});
+
+describe('a line in dispute (4.6.4)', () => {
+  it('is marked "In dispute" on the PDF', async () => {
+    const lines = doc().lines.map((row, index) => (index === 2 ? { ...row, inDispute: true } : row));
+    expect(drawn(await renderInvoicePdf(doc({ lines })))).toContain('In dispute');
+    expect(drawn(await renderInvoicePdf(doc()))).not.toContain('In dispute');
   });
 });

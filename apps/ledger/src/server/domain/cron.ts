@@ -7,7 +7,9 @@
  *                             after 7 days (failed after 30).
  *           Recurring invoice drafts due today in each org's time zone (4.5.9), and invoice
  *           emails still queued for Resend (a retry; the outbox in local dev is never sent).
- * The sync outbox, reminders and promise checks join the tick with their phases.
+ *           Promises to pay that came due (kept or missed, 4.6.3), then payment reminders at 09:00
+ *           org time on working days (4.6.2), delivered after their transaction.
+ * The sync outbox joins the tick with its phase.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -17,6 +19,8 @@ import { orgLedgerAccess } from '@/server/entitlements';
 import { todayInZone } from '@/lib/dates';
 import { deliverQueuedInvoiceEmails } from './invoice-email';
 import { makeDueRecurringDrafts } from './recurring';
+import { checkPromises } from './collections';
+import { deliverReminders, runReminders } from './reminders';
 import type { DomainContext } from './_shared';
 
 const count = (result: { rowCount?: number | null }): number => result.rowCount ?? 0;
@@ -27,6 +31,9 @@ export interface TickResult {
   readonly recurringDrafts: number;
   readonly recurringClosedMonth: number;
   readonly emailsTried: number;
+  readonly promisesKept: number;
+  readonly promisesMissed: number;
+  readonly reminders: number;
   readonly failures: number;
 }
 
@@ -42,7 +49,7 @@ export async function runTick(): Promise<TickResult> {
     );
     const openOrgs = orgs.rows.filter((org) => orgLedgerAccess(org) === 'full');
     const open = openOrgs.map((org) => org.id);
-    if (open.length === 0) return { orgs: 0, rolesRemoved: 0, recurringDrafts: 0, recurringClosedMonth: 0, emailsTried: 0, failures: 0 };
+    if (open.length === 0) return { orgs: 0, rolesRemoved: 0, recurringDrafts: 0, recurringClosedMonth: 0, emailsTried: 0, promisesKept: 0, promisesMissed: 0, reminders: 0, failures: 0 };
     const removed = await db.execute(
       sql`delete from ledger.member_roles r
            where r.org_id in (${sql.join(open.map((id) => sql`${id}::uuid`), sql`, `)})
@@ -52,6 +59,9 @@ export async function runTick(): Promise<TickResult> {
     let recurringClosedMonth = 0;
     let emailsTried = 0;
     let failures = 0;
+    let promisesKept = 0;
+    let promisesMissed = 0;
+    let reminders = 0;
     for (const org of openOrgs) {
       const ctx = automationContext(org);
       try {
@@ -62,13 +72,19 @@ export async function runTick(): Promise<TickResult> {
         const mail = await deliverQueuedInvoiceEmails(ctx);
         emailsTried += mail.tried;
         failures += mail.failures;
+        const promises = await checkPromises(ctx, todayInZone(org.timezone));
+        promisesKept += promises.kept;
+        promisesMissed += promises.missed;
+        const reminded = await runReminders(ctx);
+        reminders += reminded.emails;
+        failures += await deliverReminders(ctx, reminded.queued.map((item) => item.emailId));
       } catch (error) {
         // One workspace's problem never stops the others; it is logged with its org id.
         failures += 1;
         console.error('[ledger] cron tick step failed', { orgId: org.id, error: error instanceof Error ? error.message : String(error) });
       }
     }
-    return { orgs: open.length, rolesRemoved: count(removed), recurringDrafts, recurringClosedMonth, emailsTried, failures };
+    return { orgs: open.length, rolesRemoved: count(removed), recurringDrafts, recurringClosedMonth, emailsTried, promisesKept, promisesMissed, reminders, failures };
   });
 }
 

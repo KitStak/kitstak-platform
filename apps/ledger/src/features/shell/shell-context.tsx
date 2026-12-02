@@ -40,6 +40,16 @@ export interface ShellContextValue {
   /** Which billed apps the org is licensed for (app switcher locks). */
   readonly modules: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse: boolean };
   readonly badges?: ShellBadges;
+  /** The reader's latest notifications, worded for them on the server. */
+  readonly notifications?: { readonly rows: readonly ShellNotification[]; readonly unread: number };
+}
+
+export interface ShellNotification {
+  readonly id: string;
+  readonly text: string;
+  readonly url: string | null;
+  readonly unread: boolean;
+  readonly at: string;
 }
 
 interface ShellContextApi extends ShellContextValue {

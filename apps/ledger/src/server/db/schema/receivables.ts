@@ -110,6 +110,9 @@ export const payments = ledgerSchema.table('payments', {
   depositId: uuid('deposit_id'),
   externalRef: text('external_ref'),
   memo: text('memo'),
+  /** A refund pays back one unapplied payment or one open credit note (0005). */
+  refundOfPaymentId: uuid('refund_of_payment_id'),
+  refundOfCreditNoteId: uuid('refund_of_credit_note_id'),
   ...posting(),
   ...version(),
   ...src(),

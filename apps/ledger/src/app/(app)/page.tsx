@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ArrowRight } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { EmptyState } from '@/components/ui';
 import { ClaimButton } from '@/features/welcome/claim-button';
+import { AgingBar } from '@/features/collections/aging-bar';
 import { canClaimLedger } from '@/server/domain/access';
-import { moneyHeadline } from '@/server/domain/home';
+import { agingReport } from '@/server/domain/aging-reads';
+import { moneyHeadline, needsYou } from '@/server/domain/home';
 import { ledgerPage } from '@/server/page';
 import { formatCents } from '@/lib/money';
 import { landingPath } from '@/lib/permissions';
@@ -13,12 +17,24 @@ import { routes } from '@/lib/routes';
 
 export const metadata: Metadata = { title: 'Home' };
 
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
 export default async function HomePage() {
   const page = await ledgerPage('/', 'home');
   if (page.locked) return null;
   // Approvers land on Bills and submitters on Expenses (SPEC 6): no money home for them.
   if (page.blocked) redirect(landingPath(page.access.role));
-  const [headline, claimable] = await Promise.all([moneyHeadline(page.ctx), canClaimLedger(page.ctx)]);
+  const [headline, claimable, aging, needs] = await Promise.all([moneyHeadline(page.ctx), canClaimLedger(page.ctx), agingReport(page.ctx), needsYou(page.ctx)]);
+  const items = [
+    needs.promisesMissed > 0 && { href: routes.collections(), text: `${plural(needs.promisesMissed, 'promise to pay was', 'promises to pay were')} missed`, tone: 'danger' },
+    needs.writeOffsWaiting > 0 && page.can('writeoff:approve') && { href: routes.collections(), text: `${plural(needs.writeOffsWaiting, 'write off is', 'write offs are')} waiting for your approval`, tone: 'warning' },
+    BigInt(aging.pastDueCents) > BigInt(0) && { href: routes.collections(), text: `${formatCents(aging.pastDueCents)} is past due. Follow up in Collections`, tone: 'warning' },
+    needs.drafts > 0 && { href: routes.invoices('drafts'), text: `${plural(needs.drafts, 'invoice draft is', 'invoice drafts are')} waiting to be sent`, tone: 'info' },
+    needs.disputesOpen > 0 && { href: routes.collections(), text: `${plural(needs.disputesOpen, 'dispute is', 'disputes are')} open`, tone: 'info' },
+    needs.promisesDue > 0 && { href: routes.collections(), text: `${plural(needs.promisesDue, 'promise to pay comes', 'promises to pay come')} due in the next 2 days`, tone: 'info' },
+    needs.paymentsToDeposit > 0 && { href: '/payments?tab=deposits', text: `${plural(needs.paymentsToDeposit, 'payment is', 'payments are')} waiting to be deposited`, tone: 'info' },
+    needs.creditsToApply > 0 && { href: '/payments?tab=unapplied', text: `${plural(needs.creditsToApply, 'customer credit is', 'customer credits are')} waiting to be applied`, tone: 'info' },
+  ].filter((item): item is { href: string; text: string; tone: string } => Boolean(item));
   return (
     <Page title="Home" subtitle="What customers owe you, what you owe, and what needs you.">
       <div className="flex flex-col gap-5">
@@ -32,24 +48,53 @@ export default async function HomePage() {
         ) : null}
         <Panel>
           <p className="text-lg text-fg" data-testid="money-headline">
-            Customers owe you <strong className="tabular-nums">{formatCents(headline.owedToYouCents)}</strong>. You owe <strong className="tabular-nums">{formatCents(headline.youOweCents)}</strong> in bills.
+            Customers owe you <strong className="tabular-nums">{formatCents(headline.owedToYouCents)}</strong>.{' '}
+            {BigInt(aging.pastDueCents) > BigInt(0) ? (
+              <>
+                <strong className="text-warning-text tabular-nums">{formatCents(aging.pastDueCents)}</strong> of it is past due.{' '}
+              </>
+            ) : null}
+            You owe <strong className="tabular-nums">{formatCents(headline.youOweCents)}</strong> in bills.
           </p>
-        </Panel>
-        <EmptyState
-          title="Nothing needs you yet"
-          description="Invoices to send, bills waiting for your approval, missed promises and bank lines to match show here as you start."
-          illustration="notifications"
-          actions={
-            <div className="flex flex-wrap justify-center gap-2">
-              <ButtonLink href={routes.welcome()}>Getting started</ButtonLink>
-              {page.can('invoice:write') ? (
-                <ButtonLink href={routes.newInvoice()} variant="secondary">
-                  New invoice
-                </ButtonLink>
-              ) : null}
+          {aging.customers.length > 0 ? (
+            <div className="mt-4">
+              <AgingBar buckets={aging.totals} />
             </div>
-          }
-        />
+          ) : null}
+        </Panel>
+        {items.length > 0 ? (
+          <Panel title="Needs you">
+            <ul className="divide-y divide-border-subtle" data-testid="needs-you">
+              {items.map((item) => (
+                <li key={item.text}>
+                  <Link href={item.href} className="flex items-center justify-between gap-3 py-2.5 text-sm text-fg hover:text-fg-link focus-visible:outline-2 focus-visible:outline-focus">
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden className={`size-2 rounded-full ${item.tone === 'danger' ? 'bg-danger' : item.tone === 'warning' ? 'bg-warning' : 'bg-info'}`} />
+                      {item.text}
+                    </span>
+                    <ArrowRight aria-hidden className="size-4 text-fg-muted" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : (
+          <EmptyState
+            title="Nothing needs you yet"
+            description="Invoices to send, missed promises, disputes and payments to deposit show here as you start."
+            illustration="notifications"
+            actions={
+              <div className="flex flex-wrap justify-center gap-2">
+                <ButtonLink href={routes.welcome()}>Getting started</ButtonLink>
+                {page.can('invoice:write') ? (
+                  <ButtonLink href={routes.newInvoice()} variant="secondary">
+                    New invoice
+                  </ButtonLink>
+                ) : null}
+              </div>
+            }
+          />
+        )}
       </div>
     </Page>
   );

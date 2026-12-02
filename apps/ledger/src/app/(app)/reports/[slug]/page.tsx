@@ -7,6 +7,7 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { REPORTS } from '@/features/routes/catalog';
 import { ledgerPage } from '@/server/page';
 import { TrialBalancePage } from '@/features/reports/trial-balance';
+import { ArAgingReport, CustomerStatementReport } from '@/features/reports/collections-reports';
 
 export const metadata: Metadata = { title: 'Report' };
 
@@ -17,7 +18,10 @@ export default async function RoutePage({ params, searchParams }: { readonly par
   const page = await ledgerPage(`/reports/${slug}`, 'reports');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title={report.title} role={page.access.role} />;
-  if (slug === 'trial-balance') return <TrialBalancePage page={page} asOf={typeof query.asOf === 'string' ? query.asOf : undefined} />;
+  const one = (value: string | string[] | undefined) => (typeof value === 'string' ? value : undefined);
+  if (slug === 'trial-balance') return <TrialBalancePage page={page} asOf={one(query.asOf)} />;
+  if (slug === 'ar-aging') return <ArAgingReport page={page} asOf={one(query.asOf)} view={one(query.view)} />;
+  if (slug === 'customer-statement') return <CustomerStatementReport page={page} customer={one(query.customer)} asOf={one(query.asOf)} />;
   return (
     <Page
       title={report.title}

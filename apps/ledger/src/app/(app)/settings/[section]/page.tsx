@@ -7,7 +7,9 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { SETTINGS_SECTIONS } from '@/features/routes/catalog';
 import { PeopleList } from '@/features/settings/people-list';
 import { MathPage } from '@/features/settings/math';
-import { listNumbering, listPeople, listReminderRules } from '@/server/domain/setup-reads';
+import { listNumbering, listPeople } from '@/server/domain/setup-reads';
+import { reminderSetup } from '@/server/domain/reminders';
+import { RemindersEditor } from '@/features/settings/reminders-editor';
 import { AccountsSection, AppsSection, ItemsSection, TaxSection, TermsSection } from '@/features/setup/sections';
 import { ShowTabs } from '@/features/setup/parts';
 import { ledgerPage, type LedgerPage } from '@/server/page';
@@ -50,19 +52,14 @@ async function SectionBody({ slug, page, archived }: { readonly slug: string; re
     );
   }
   if (slug === 'reminders') {
-    const rows = await listReminderRules(page.ctx);
+    const setup = await reminderSetup(page.ctx);
     return (
-      <ul className="divide-y divide-border-subtle" data-testid="reminder-rules">
-        {rows.map((row) => (
-          <li key={row.id} className="flex flex-col py-2 text-sm">
-            <span className="text-fg">
-              {row.offsetDays < 0 ? `${-row.offsetDays} days before the due date` : `${row.offsetDays} days after the due date`}
-              {row.repeatEveryDays ? `, then every ${row.repeatEveryDays} days` : ''}
-            </span>
-            <span className="text-fg-muted">{row.subject}</span>
-          </li>
-        ))}
-      </ul>
+      <RemindersEditor
+        canManage={page.can('settings:manage')}
+        enabled={setup.enabled}
+        graceDays={setup.graceDays}
+        initial={setup.rules.map((rule) => ({ offsetDays: String(rule.offsetDays), repeat: rule.repeatEveryDays !== null, repeatEveryDays: rule.repeatEveryDays ? String(rule.repeatEveryDays) : '', maxCount: rule.maxCount ? String(rule.maxCount) : '', subject: rule.subject, body: rule.body, active: rule.active }))}
+      />
     );
   }
   if (slug === 'math') return <MathPage />;

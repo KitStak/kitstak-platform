@@ -32,6 +32,8 @@ export interface DocumentLine {
   readonly serviceDate: string | null;
   /** True when quantity times price is the amount, so quantity and price may be printed. */
   readonly showQuantity: boolean;
+  /** An open dispute on this line (4.6.4): the PDF and the view page mark it "In dispute". */
+  readonly inDispute: boolean;
 }
 
 export interface InvoiceDocument {
@@ -130,6 +132,7 @@ type HeadRow = {
 
 type LineRow = {
   id: string;
+  in_dispute: boolean;
   position: number;
   item_id: string | null;
   item_code: string | null;
@@ -173,7 +176,8 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(ctx
   if (!row) throw notFound('That invoice');
   const lineResult = await executor.execute<LineRow>(
     sql`select l.id, l.position, l.item_id, it.code as item_code, l.description, l.quantity::text, l.unit_price::text, l.amount_cents::text, l.account_id,
-               (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text, l.service_date::text
+               (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text, l.service_date::text,
+               exists (select 1 from ledger.disputes d where d.org_id = l.org_id and d.invoice_line_id = l.id and d.status = 'open') as in_dispute
           from ledger.invoice_lines l
           join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
           left join ledger.items it on it.org_id = l.org_id and it.id = l.item_id
@@ -198,6 +202,7 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(ctx
     taxCents: line.tax_cents,
     serviceDate: line.service_date,
     showQuantity: quantityTimesPriceMatches(line.quantity, line.unit_price, BigInt(line.amount_cents)),
+    inDispute: line.in_dispute,
   }));
   const rates = taxByRate(lines.map((line) => ({ amountCents: BigInt(line.amountCents), taxCents: BigInt(line.taxCents), taxRateId: line.taxRateId, taxRateName: line.taxRateName, rateMillionths: line.rateMillionths })));
   return {

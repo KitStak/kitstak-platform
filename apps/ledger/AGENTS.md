@@ -23,7 +23,7 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   Journal, the chart of accounts and reports.
 - **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices).
 
-Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors) and Phase 2 (invoices and posting) done. Phase 1: customers on `core.customers` with
+Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting) and Phase 3 (collections) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added
 unasked; archiving a temp agency needs the Crew yes), items, tax rates, terms, the chart of accounts and source mappings with their
 Settings pages, and CSV in and out for the five setup streams (`src/server/csv`, `src/server/domain/setup-csv.ts`, `setup-import.ts`).
@@ -31,4 +31,10 @@ Phase 2: drafts in `domain/invoices.ts`, everything that posts in `invoice-posti
 DTO (`invoice-document.ts`) behind the PDF (`src/server/pdf`), the email (`src/server/mail`) and `/i/[token]`; `ledger.emails` is written in the send
 transaction and delivered after it (the outbox locally, so no mail leaves the machine; a view link token is never stored); recurring drafts run on
 the tick; the Journal, manual entries and the trial balance.
+Phase 3: payments with the apply grid, credits applied later, applications removed, refunds and deposits in `domain/payments.ts` and
+`deposits.ts`; write offs (limit and approval), disputes and promises in `collections.ts`; stored balances refreshed from their rows in
+`receivable-core.ts`; aging as of any date (`lib/calc/aging.ts`, `domain/aging-reads.ts`; buckets less credit notes equal AR on every date,
+unapplied payments equal Customer credits, property tested in `collections.db.test.ts`); reminders on the tick (`lib/calc/reminders.ts`,
+`domain/reminders.ts`, unique per invoice and offset in the database); statements (`domain/statements.ts`, `pdf/statement.ts`); the
+Collections, Payments, AR aging and Customer statement screens, Settings Reminders, Home "Needs you" and notifications.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).

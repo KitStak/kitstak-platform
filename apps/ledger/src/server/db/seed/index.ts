@@ -15,6 +15,7 @@ import { writeDefaults } from '@/server/domain/setup';
 import { purgeLedgerRows } from '@/server/domain/purge';
 import { SEED_CUSTOMER_PROFILES, SEED_ITEMS, SEED_MAPPINGS, SEED_ROLES, SEED_TAX_RATE, SEED_VENDORS } from './setup-data';
 import { seedInvoices } from './invoices';
+import { seedCollections } from './collections';
 import { saveCustomer } from '@/server/domain/customers';
 import { insertVendor, saveVendor } from '@/server/domain/vendors';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -140,7 +141,7 @@ async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: strin
 }
 
 async function counts(orgId: string): Promise<Record<string, number>> {
-  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications'];
+  const tables = ['accounts', 'terms', 'number_sequences', 'reminder_rules', 'items', 'tax_rates', 'source_mappings', 'member_roles', 'customer_profiles', 'vendor_profiles', 'invoices', 'recurring_invoices', 'journal_entries', 'payment_applications', 'payments', 'deposits', 'write_offs', 'disputes', 'promises', 'reminder_sends'];
   const out: Record<string, number> = {};
   await withOrg(orgId, async () => {
     for (const table of tables) {
@@ -174,8 +175,13 @@ async function main(): Promise<void> {
     process.stdout.write(`db:seed - ${slug} invoices: ${JSON.stringify(made)}\n`);
     const broken = Object.entries(made.checks).filter(([, ok]) => !ok);
     if (broken.length > 0) throw new Error(`Seed checks failed: ${broken.map(([name]) => name).join(', ')}`);
+    const collected = await seedCollections(owner);
+    process.stdout.write(`db:seed - ${slug} collections: ${JSON.stringify(collected)}
+`);
+    const off = Object.entries(collected.checks).filter(([, ok]) => !ok);
+    if (off.length > 0) throw new Error(`Seed checks failed: ${off.map(([name]) => name).join(', ')}`);
   }
-  process.stdout.write(`db:seed - ${slug} steps 1, 2 and 4 (setup, customers and vendors, invoices) done: ${JSON.stringify(await counts(org.id))}\n`);
+  process.stdout.write(`db:seed - ${slug} steps 1, 2 and 4 (setup, customers and vendors, invoices, collections) done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 
 main()

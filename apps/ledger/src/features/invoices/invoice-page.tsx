@@ -14,6 +14,9 @@ import { formatIsoDate } from '@/lib/dates';
 import { formatCents, toCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 import { ApplyCreditForm, CreditLineButton, InvoiceActions } from './invoice-actions';
+import { DisputeLineButton, InvoiceCollectionsPanels, WriteOffButton } from './invoice-collections';
+import { RefundButton } from '@/features/payments/payment-actions';
+import { invoiceCollections } from '@/server/domain/payment-reads';
 import { InvoiceEditor } from './invoice-editor';
 import { InvoiceStatusBadge, SourceChip, dueWords } from './status';
 
@@ -34,6 +37,19 @@ const VERB_WORDS: Readonly<Record<string, string>> = {
   'credit_note.link_made': 'View link copied',
   'invoice.credited': 'Credit note applied',
   'credit_note.applied': 'Applied to an invoice',
+  'credit_note.unapplied': 'Removed from an invoice',
+  'invoice.paid': 'Payment applied',
+  'invoice.unpaid': 'Payment removed',
+  'writeoff.posted': 'Written off',
+  'writeoff.requested': 'Write off sent for approval',
+  'writeoff.declined': 'Write off turned down',
+  'writeoff.reversed': 'Write off undone',
+  'dispute.opened': 'Dispute opened',
+  'dispute.resolved': 'Dispute resolved',
+  'promise.made': 'Promise to pay',
+  'reminder.sent': 'Payment reminder sent',
+  'invoice.reminders_on': 'Reminders switched on',
+  'invoice.reminders_off': 'Reminders switched off',
 };
 
 function when(at: string, timeZone: string): string {
@@ -46,6 +62,12 @@ function timelineDetail(verb: string, before: unknown, after: unknown): string |
   const b = (before ?? {}) as Record<string, unknown>;
   if (verb.endsWith('.edited') && typeof b.totalCents === 'string' && typeof a.totalCents === 'string') return `Total ${formatCents(b.totalCents)} to ${formatCents(a.totalCents)}`;
   if (verb.endsWith('.voided') && typeof a.reason === 'string') return a.reason;
+  if (verb === 'reminder.sent') return `${a.manual ? 'Sent by hand' : typeof a.daysPastDue === 'number' && a.daysPastDue < 0 ? 'Heads up before the due date' : typeof a.daysPastDue === 'number' ? `${a.daysPastDue} days past due` : ''}${Array.isArray(a.to) ? `, to ${a.to.join(', ')}` : ''}`;
+  if (verb === 'dispute.opened' && typeof a.reason === 'string') return `${typeof a.line === 'string' ? `${a.line}: ` : ''}${a.reason}`;
+  if (verb === 'dispute.resolved') return a.outcome === 'credited' ? `Credited${typeof a.creditNoteNumber === 'string' ? ` with ${a.creditNoteNumber}` : ''}` : 'Dropped, due again';
+  if (verb === 'promise.made' && typeof a.promisedDate === 'string') return `By ${formatIsoDate(a.promisedDate)}`;
+  if (verb.startsWith('writeoff.') && typeof a.amountCents === 'string') return `${formatCents(a.amountCents)}${typeof a.reason === 'string' ? `: ${a.reason}` : ''}`;
+  if ((verb === 'invoice.paid' || verb === 'invoice.unpaid') && typeof a.amountCents === 'string') return `${formatCents(a.amountCents)}${typeof a.paymentNumber === 'string' ? ` from ${a.paymentNumber}` : ''}`;
   if (Array.isArray(a.to) && a.to.length > 0) return `To ${a.to.join(', ')}`;
   if (typeof a.amountCents === 'string') return `${formatCents(a.amountCents)}${typeof a.invoiceNumber === 'string' ? ` to ${a.invoiceNumber}` : typeof a.creditNoteNumber === 'string' ? ` from ${a.creditNoteNumber}` : ''}`;
   return null;
@@ -129,6 +151,13 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
   }
 
   const overdue = detail.daysPastDue !== null && detail.daysPastDue > 0;
+  const collections = await invoiceCollections(page.ctx, doc.id);
+  const isOpen = doc.kind === 'invoice' && (doc.status === 'sent' || doc.status === 'partially_paid');
+  const canRecord = page.can('payment:record');
+  const canManage = page.can('collections:manage');
+  const canApprove = page.can('writeoff:approve');
+  const disputable = canManage && isOpen;
+  const creditable = canWrite && doc.kind === 'invoice' && doc.status !== 'void';
   const paid = toCents(doc.appliedCents) + toCents(doc.creditedCents) + toCents(doc.writtenOffCents);
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
@@ -136,6 +165,17 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
       {canWrite && editable ? (
         <ButtonLink href={`${routes.invoice(doc.number ?? doc.id)}?edit=1`} variant="secondary" testId="edit-sent">
           Edit
+        </ButtonLink>
+      ) : null}
+      {isOpen && canManage ? (
+        <WriteOffButton invoiceId={doc.id} number={doc.number ?? 'this invoice'} balanceCents={doc.balanceCents} limitCents={collections.writeOffLimitCents} canApprove={canApprove} accounts={collections.expenseAccounts} today={detail.today} notBefore={doc.issueDate} />
+      ) : null}
+      {doc.kind === 'credit_note' && doc.status === 'open' && canRecord ? (
+        <RefundButton from={{ kind: 'credit_note', id: doc.id }} leftCents={doc.balanceCents} banks={collections.banks} today={detail.today} notBefore={doc.issueDate} label={doc.number ?? 'this credit note'} />
+      ) : null}
+      {isOpen && canRecord ? (
+        <ButtonLink href={`/payments/new?customer=${doc.customer.id}&invoice=${doc.id}`} testId="record-payment">
+          Record payment
         </ButtonLink>
       ) : null}
       <InvoiceActions
@@ -184,7 +224,7 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
                   <TableHeaderCell numeric>Price</TableHeaderCell>
                   <TableHeaderCell>Tax</TableHeaderCell>
                   <TableHeaderCell numeric>Amount</TableHeaderCell>
-                  {canWrite && doc.kind === 'invoice' && doc.status !== 'void' ? <TableHeaderCell aria-label="Credit" /> : null}
+                  {creditable || disputable ? <TableHeaderCell aria-label="Line actions" /> : null}
                 </tr>
               </TableHead>
               <TableBody>
@@ -193,14 +233,24 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
                     <TableCell>
                       <span className="block">{line.description}</span>
                       <span className="block text-xs text-fg-muted">{line.accountLabel}</span>
+                      {line.inDispute ? (
+                        <span className="mt-1 block">
+                          <Badge tone="warning">In dispute</Badge>
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell numeric>{line.showQuantity ? quantityText(line.quantity) : ''}</TableCell>
                     <TableCell numeric>{line.showQuantity ? priceText(line.unitPrice) : ''}</TableCell>
                     <TableCell>{line.rateMillionths !== null ? `${ratePercent(line.rateMillionths)}, ${formatCents(line.taxCents)}` : <span className="text-fg-muted">None</span>}</TableCell>
                     <TableCell numeric>{formatCents(line.amountCents, doc.currency)}</TableCell>
-                    {canWrite && doc.kind === 'invoice' && doc.status !== 'void' ? (
+                    {creditable || disputable ? (
                       <TableCell>
-                        <CreditLineButton invoiceId={doc.id} lineId={line.id} />
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {creditable ? <CreditLineButton invoiceId={doc.id} lineId={line.id} /> : null}
+                          {disputable && !line.inDispute && toCents(line.amountCents) + toCents(line.taxCents) > BigInt(0) ? (
+                            <DisputeLineButton lineId={line.id} description={line.description} lineTotalCents={(toCents(line.amountCents) + toCents(line.taxCents)).toString()} />
+                          ) : null}
+                        </div>
                       </TableCell>
                     ) : null}
                   </TableRow>
@@ -276,6 +326,23 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
         </div>
 
         <div className="flex flex-col gap-4">
+          {doc.kind === 'invoice' && doc.status !== 'void' ? (
+            <InvoiceCollectionsPanels
+              invoiceId={doc.id}
+              customerId={doc.customer.id}
+              customerName={doc.customer.name}
+              number={doc.number ?? 'this invoice'}
+              open={isOpen}
+              balanceCents={doc.balanceCents}
+              daysPastDue={detail.daysPastDue ?? 0}
+              data={collections}
+              today={detail.today}
+              canRecord={canRecord}
+              canManage={canManage}
+              canApprove={canApprove}
+              billingEmails={doc.customer.billingEmails}
+            />
+          ) : null}
           <Panel title="Emails">
             {detail.emails.length === 0 ? (
               <p className="text-sm text-fg-secondary">No email yet. {doc.customer.billingEmails.length === 0 ? 'The customer has no invoice email.' : ''}</p>

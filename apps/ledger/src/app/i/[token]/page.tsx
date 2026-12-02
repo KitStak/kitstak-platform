@@ -92,6 +92,7 @@ export default async function PublicInvoicePage({ params }: { readonly params: P
                     <td className="py-2 pr-3">
                       {line.description}
                       {line.rateMillionths !== null ? <span className="block text-xs text-fg-muted">Tax {ratePercent(line.rateMillionths)}</span> : null}
+                      {line.inDispute ? <span className="mt-1 block text-xs font-semibold text-danger-text">In dispute</span> : null}
                     </td>
                     <td className="py-2 pl-3 text-right tabular-nums">{line.quantity ? quantityText(line.quantity) : ''}</td>
                     <td className="py-2 pl-3 text-right tabular-nums">{line.unitPrice ? priceText(line.unitPrice) : ''}</td>

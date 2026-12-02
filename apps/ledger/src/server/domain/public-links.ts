@@ -112,7 +112,7 @@ export interface PublicDocument {
     readonly shopName: string;
     readonly remitText: string | null;
     readonly customerName: string;
-    readonly lines: readonly { readonly description: string; readonly quantity: string | null; readonly unitPrice: string | null; readonly amountCents: string; readonly taxCents: string; readonly rateMillionths: number | null }[];
+    readonly lines: readonly { readonly description: string; readonly quantity: string | null; readonly unitPrice: string | null; readonly amountCents: string; readonly taxCents: string; readonly rateMillionths: number | null; readonly inDispute: boolean }[];
     readonly taxByRate: InvoiceDocument['taxByRate'];
   };
 }
@@ -158,6 +158,7 @@ export async function openPublicInvoice(token: string, what: 'page' | 'pdf'): Pr
         amountCents: line.amountCents,
         taxCents: line.taxCents,
         rateMillionths: line.rateMillionths,
+        inDispute: line.inDispute,
       })),
       taxByRate: doc.taxByRate,
     },

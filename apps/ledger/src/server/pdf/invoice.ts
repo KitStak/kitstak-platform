@@ -186,11 +186,12 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
   tableHeader(c);
   for (const line of doc.lines) {
     const descLines = wrap(line.description, c.regular, 9, COL.descWidth);
-    const extra = line.serviceDate ? 1 : 0;
+    const extra = (line.serviceDate ? 1 : 0) + (line.inDispute ? 1 : 0);
     ensureRoom(c, doc, (descLines.length + extra) * 11 + 8);
     const top = c.y;
     descLines.forEach((part, index) => text(c, part, COL.desc + 4, top - index * 11));
     if (line.serviceDate) text(c, `Service date ${formatIsoDate(line.serviceDate)}`, COL.desc + 4, top - descLines.length * 11, { size: 7.5, color: MUTED });
+    if (line.inDispute) text(c, 'In dispute', COL.desc + 4, top - (descLines.length + (line.serviceDate ? 1 : 0)) * 11, { size: 7.5, bold: true, color: STAMP });
     if (line.showQuantity) {
       text(c, quantityText(line.quantity), COL.qty, top, { align: 'right' });
       text(c, priceText(line.unitPrice), COL.price, top, { align: 'right' });
