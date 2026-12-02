@@ -102,6 +102,25 @@ export async function balancesFor(executor: Executor, orgId: string, personIds: 
   return out;
 }
 
+/** One ledger total per person, type and entry date, oldest first: lets a caller read a balance as it stood on any date. */
+export interface LedgerDayTotal {
+  readonly personId: string;
+  readonly typeId: string;
+  readonly entryDate: string;
+  readonly minutes: number;
+}
+
+export async function ledgerDayTotals(executor: Executor, orgId: string, personIds: readonly string[]): Promise<LedgerDayTotal[]> {
+  if (personIds.length === 0) return [];
+  const rows = await executor
+    .select({ personId: timeOffLedger.personId, typeId: timeOffLedger.typeId, entryDate: timeOffLedger.entryDate, minutes: sql<number>`sum(${timeOffLedger.minutes})::int` })
+    .from(timeOffLedger)
+    .where(and(eq(timeOffLedger.orgId, orgId), inArray(timeOffLedger.personId, [...personIds])))
+    .groupBy(timeOffLedger.personId, timeOffLedger.typeId, timeOffLedger.entryDate)
+    .orderBy(asc(timeOffLedger.entryDate));
+  return rows.map((row) => ({ personId: row.personId, typeId: row.typeId, entryDate: String(row.entryDate), minutes: Number(row.minutes) }));
+}
+
 export async function balanceOne(executor: Executor, orgId: string, personId: string, typeId: string): Promise<number> {
   const [row] = await executor.select({ minutes: sql<number>`coalesce(sum(${timeOffLedger.minutes}), 0)::int` }).from(timeOffLedger).where(and(eq(timeOffLedger.orgId, orgId), eq(timeOffLedger.personId, personId), eq(timeOffLedger.typeId, typeId)));
   return Number(row?.minutes ?? 0);

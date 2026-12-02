@@ -17,7 +17,7 @@ import { parseDate } from '@/lib/csv';
 import { balanceText, hoursToMinutes, setDelta } from '@/lib/time-off';
 import { logActivity } from './activity';
 import { requireCrew } from './access';
-import { balanceOne, balancesFor, ensureTimeOffTypes, type TimeOffTypeRecord } from './time-off-core';
+import { balanceOne, ensureTimeOffTypes, ledgerDayTotals, type TimeOffTypeRecord } from './time-off-core';
 import { assertVersion, cleanText, inTx, isUuid, todayInZone, type DomainContext } from './_shared';
 
 const MAX_IMPORT_ROWS = 2000;
@@ -70,8 +70,16 @@ export interface ImportRowPlan {
   readonly mode: 'set' | 'add';
   /** The row's own as of date (`YYYY-MM-DD`), or null when the file has no as of column. */
   readonly asOf: string | null;
-  readonly current: number | null;
-  readonly next: number | null;
+  /** The date the row is written on: its as of date, else the batch date, else today. Null on a row with a problem. */
+  readonly onDate: string | null;
+  /** The balance on `onDate` before this row: ledger entries dated on or before it, plus earlier rows of the file. */
+  readonly asOfBefore: number | null;
+  /** The balance on `onDate` after this row (what the file says, for a `set` row). */
+  readonly asOfAfter: number | null;
+  /** The balance now before the import: every ledger entry, time off used after the as of date included. */
+  readonly nowBefore: number | null;
+  /** The balance now once this row and the file's rows before it are saved. Hours used after the as of date stay used. */
+  readonly nowAfter: number | null;
   readonly delta: number;
   readonly error: string | null;
   readonly personId: string | null;
@@ -96,19 +104,43 @@ function readAsOf(raw: string | null | undefined, latest: string): { readonly da
   return { date: parsed.value, error: null };
 }
 
-async function planImport(executor: Executor, orgId: string, rows: readonly ImportRowInput[]): Promise<ImportCheck> {
+interface DatedMinutes {
+  readonly date: string;
+  readonly minutes: number;
+}
+
+/** The sum of the entries dated on or before `date`. */
+const sumOnOrBefore = (entries: readonly DatedMinutes[], date: string): number => entries.reduce((sum, entry) => (entry.date <= date ? sum + entry.minutes : sum), 0);
+const sumAll = (entries: readonly DatedMinutes[]): number => entries.reduce((sum, entry) => sum + entry.minutes, 0);
+
+interface CheckedRow {
+  readonly plan: ImportRowPlan;
+  readonly ready: { readonly key: string; readonly date: string; readonly minutes: number } | null;
+}
+
+/**
+ * A `set` row means "the balance was N hours on the as of date". Its delta is N minus the balance on that
+ * date (ledger entries dated on or before it), so hours used after the as of date stay used. Good rows are
+ * worked through in date order (then file order), each one building on the file's rows before it.
+ */
+async function planImport(executor: Executor, orgId: string, rows: readonly ImportRowInput[], defaultDate: string): Promise<ImportCheck> {
   if (rows.length === 0) throw invalid('The file has no rows.');
   if (rows.length > MAX_IMPORT_ROWS) throw invalid(`A balance file can have ${MAX_IMPORT_ROWS} rows at most.`);
   const types = await ensureTimeOffTypes(executor, orgId);
   const numbers = [...new Set(rows.map((row) => row.number.trim()).filter(Boolean))];
   const found = numbers.length > 0 ? await executor.select({ id: people.id, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName }).from(people).where(and(eq(people.orgId, orgId), isNull(people.deletedAt), inArray(sql`lower(${people.number})`, numbers.map((n) => n.toLowerCase())))) : [];
   const byNumber = new Map(found.map((row) => [row.number.toLowerCase(), row]));
-  const balances = await balancesFor(executor, orgId, found.map((row) => row.id));
-  const running = new Map<string, number>();
+  const ledger = new Map<string, DatedMinutes[]>();
+  for (const entry of await ledgerDayTotals(executor, orgId, found.map((row) => row.id))) {
+    const key = `${entry.personId}|${entry.typeId}`;
+    ledger.set(key, [...(ledger.get(key) ?? []), { date: entry.entryDate, minutes: entry.minutes }]);
+  }
   const typeOf = (text: string): TimeOffTypeRecord | undefined => types.find((type) => type.code.toLowerCase() === text.trim().toLowerCase() || type.name.toLowerCase() === text.trim().toLowerCase());
   // A day of slack so a file made in a time zone ahead of UTC is not refused for "today".
   const latest = addDays(todayInZone('UTC'), 1);
-  const plans: ImportRowPlan[] = rows.map((row, index) => {
+  const empty = { onDate: null, asOfBefore: null, asOfAfter: null, nowBefore: null, nowAfter: null, delta: 0 } as const;
+
+  const checked: CheckedRow[] = rows.map((row, index) => {
     const line = index + 2;
     const asOf = readAsOf(row.asOf, latest);
     const number = row.number.trim();
@@ -117,39 +149,60 @@ async function planImport(executor: Executor, orgId: string, rows: readonly Impo
     const mode: 'set' | 'add' = (row.mode ?? '').trim().toLowerCase() === 'add' ? 'add' : 'set';
     const minutes = hoursToMinutes(row.hours);
     const base = { line, number, name: person ? `${person.preferredName?.trim() || person.firstName} ${person.lastName}` : null, typeName: type?.name ?? null, mode, asOf: asOf.date, personId: person?.id ?? null, typeId: type?.id ?? null, note: cleanText(row.note)?.slice(0, 500) ?? null };
-    const fail = (error: string): ImportRowPlan => ({ ...base, current: null, next: null, delta: 0, error });
+    const fail = (error: string): CheckedRow => ({ plan: { ...base, ...empty, error }, ready: null });
     if (!number) return fail('No employee number.');
     if (!person) return fail(`No person has the number ${number}.`);
     if (!type) return fail(`"${row.type}" is not a kind of time off. Use ${types.map((entry) => entry.code).join(', ')}.`);
     if (!type.usesBalance) return fail(`${type.name} does not use a balance.`);
     if (minutes === null) return fail(`"${row.hours}" is not a number of hours.`);
     if (asOf.error) return fail(asOf.error);
-    const key = `${person.id}|${type.id}`;
-    const current = running.get(key) ?? balances.get(person.id)?.get(type.id) ?? 0;
-    const next = mode === 'set' ? minutes : current + minutes;
-    running.set(key, next);
-    return { ...base, current, next, delta: next - current, error: null };
+    const date = asOf.date ?? defaultDate;
+    return { plan: { ...base, ...empty, onDate: date, error: null }, ready: { key: `${person.id}|${type.id}`, date, minutes } };
   });
+
+  // Rows of the file already worked out, per person and kind: dated entries on top of the ledger.
+  const planned = new Map<string, DatedMinutes[]>();
+  const order = checked
+    .map((entry, index) => ({ ready: entry.ready, index }))
+    .filter((entry): entry is { ready: NonNullable<CheckedRow['ready']>; index: number } => entry.ready !== null)
+    .sort((a, b) => a.ready.date.localeCompare(b.ready.date) || a.index - b.index);
+  const plans: ImportRowPlan[] = checked.map((entry) => entry.plan);
+  for (const { ready, index } of order) {
+    const plan = plans[index]!;
+    const saved = ledger.get(ready.key) ?? [];
+    const earlier = planned.get(ready.key) ?? [];
+    const asOfBefore = sumOnOrBefore(saved, ready.date) + sumOnOrBefore(earlier, ready.date);
+    const nowBefore = sumAll(saved);
+    const delta = plan.mode === 'set' ? ready.minutes - asOfBefore : ready.minutes;
+    planned.set(ready.key, [...earlier, { date: ready.date, minutes: delta }]);
+    plans[index] = { ...plan, asOfBefore, asOfAfter: asOfBefore + delta, nowBefore, nowAfter: nowBefore + sumAll(earlier) + delta, delta };
+  }
   return { rows: plans, ok: plans.filter((row) => !row.error && row.delta !== 0).length, unchanged: plans.filter((row) => !row.error && row.delta === 0).length, errors: plans.filter((row) => row.error).length };
 }
 
+/** The date for rows of a file with no as of column: the batch date when it is real, else today. */
+function batchDate(asOf: string | null | undefined): string {
+  if (!asOf || !isRealDate(asOf)) return todayInZone('UTC');
+  if (asOf > addDays(todayInZone('UTC'), 1)) throw invalid(`The as of date ${asOf} is after today. Use the date the balances are true on.`);
+  return asOf;
+}
+
 /** Checks a balance file. Writes nothing. */
-export const checkBalanceImport = scoped(async function checkBalanceImport(ctx: DomainContext, rows: readonly ImportRowInput[]): Promise<ImportCheck> {
+export const checkBalanceImport = scoped(async function checkBalanceImport(ctx: DomainContext, rows: readonly ImportRowInput[], options: { readonly asOf?: string | null } = {}): Promise<ImportCheck> {
   await requireCrew(ctx, 'timeoff:balance');
-  return planImport(db, ctx.orgId, rows);
+  return planImport(db, ctx.orgId, rows, batchDate(options.asOf));
 });
 
 /** Saves the rows that check out (rows with a problem are skipped) as one batch. */
 export const commitBalanceImport = scoped(async function commitBalanceImport(ctx: DomainContext, input: { readonly rows: readonly ImportRowInput[]; readonly fileName?: string | null; readonly asOf?: string | null }): Promise<{ readonly importRef: string; readonly saved: number; readonly skipped: number }> {
   await requireCrew(ctx, 'timeoff:balance');
-  const asOf = isRealDate(input.asOf) ? input.asOf : todayInZone('UTC');
   return inTx(async (tx) => {
-    const check = await planImport(tx, ctx.orgId, input.rows);
-    const good = check.rows.filter((row) => !row.error && row.delta !== 0 && row.personId && row.typeId);
+    const check = await planImport(tx, ctx.orgId, input.rows, batchDate(input.asOf));
+    const good = check.rows.filter((row) => !row.error && row.delta !== 0 && row.personId && row.typeId && row.onDate);
     if (good.length === 0) throw invalid(check.errors > 0 ? 'No row can be saved. Fix the rows with a problem and try again.' : 'Every balance in the file is already what it says. Nothing to save.');
     const importRef = randomUUID();
     const fileNote = cleanText(input.fileName)?.slice(0, 120) ?? 'balance file';
-    await tx.insert(timeOffLedger).values(good.map((row) => ({ orgId: ctx.orgId, personId: row.personId!, typeId: row.typeId!, entryDate: row.asOf ?? asOf, minutes: row.delta, reason: 'import', note: row.note ?? `From ${fileNote}`, importRef, createdBy: ctx.userId })));
+    await tx.insert(timeOffLedger).values(good.map((row) => ({ orgId: ctx.orgId, personId: row.personId!, typeId: row.typeId!, entryDate: row.onDate!, minutes: row.delta, reason: 'import', note: row.note ?? `From ${fileNote}`, importRef, createdBy: ctx.userId })));
     await logActivity(tx, ctx, { verb: 'timeoff.balances_imported', entityType: 'time_off_import', entityId: importRef, after: { file: fileNote, saved: good.length, skipped: check.errors, unchanged: check.unchanged } });
     return { importRef, saved: good.length, skipped: check.errors };
   });

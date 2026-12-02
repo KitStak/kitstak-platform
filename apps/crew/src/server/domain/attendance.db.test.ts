@@ -215,7 +215,7 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     expect(check.rows[2]!.error).toMatch(/No person has the number 9999/);
     expect(check.rows[3]!.error).toMatch(/does not use a balance/);
     await expect(checkBalanceImport(supervisor, [{ number: '5009', type: 'PTO', hours: '40' }])).rejects.toThrow();
-    const saved = await commitBalanceImport(payroll, { rows: check.rows.map((row) => ({ number: row.number, type: row.typeName ?? 'x', hours: row.next !== null ? String(row.next / 60) : '1' })), fileName: 'balances.csv' });
+    const saved = await commitBalanceImport(payroll, { rows: check.rows.map((row) => ({ number: row.number, type: row.typeName ?? 'x', hours: row.asOfAfter !== null ? String(row.asOfAfter / 60) : '1' })), fileName: 'balances.csv' });
     expect(saved.saved).toBe(2);
 
     // Wes asks for Monday and Tuesday of a week not scheduled yet: two 8 hour days.
@@ -378,10 +378,38 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
       "select t.code, l.minutes, to_char(l.entry_date, 'YYYY-MM-DD') as entry_date from crew.time_off_ledger l join crew.time_off_types t on t.id = l.type_id where l.org_id = $1 and l.import_ref = $2 order by t.code",
       [org.orgId, saved.importRef],
     );
+    // Fay used 8 sick hours on MON of W, after 2026-02-15. Her balance on 2026-02-15 was 0, so setting 16 h then
+    // writes 16 h, and the 8 h used later stay used: 8 h now.
+    expect(check.rows[1]).toMatchObject({ onDate: '2026-02-15', asOfBefore: 0, asOfAfter: 960, nowBefore: -480, nowAfter: 480, delta: 960 });
     expect(ledger).toEqual([
       { code: 'PTO', minutes: 2400, entry_date: '2026-01-01' },
-      // Fay used 8 sick hours earlier (balance -8 h): setting 16 h writes the difference, 24 h.
-      { code: 'SICK', minutes: 1440, entry_date: '2026-02-15' },
+      { code: 'SICK', minutes: 960, entry_date: '2026-02-15' },
     ]);
+    const sick = await typeId('SICK');
+    expect((await readPersonTimeOff(payroll, ids.f!)).balances.find((balance) => balance.typeId === sick)!.minutes).toBe(480);
+  });
+
+  it('a balance imported as of a date before an approved request and the request add up (40.00 h less 8.00 h is 32.00 h)', async () => {
+    const pto = await typeId('PTO');
+    const sick = await typeId('SICK');
+    // Di takes an approved 8 hour day of PTO on the Tuesday of the week before W (nothing scheduled: 8 hours).
+    const used = addDays(W, -5);
+    await requestTimeOff(supervisor, { personId: ids.d!, typeId: pto, startDate: used, endDate: used, approveNow: true });
+    const balanceOf = async (type: string) => (await readPersonTimeOff(payroll, ids.d!)).balances.find((balance) => balance.typeId === type)!.minutes;
+    expect(await balanceOf(pto)).toBe(-480);
+    // Payroll's file says Di had 40 h of PTO two weeks before that day; the SICK rows are listed newest first.
+    const asOf = addDays(W, -14);
+    const { rows } = readBalanceFile(['employee_number,time_off_code,balance_hours,as_of', `5004,PTO,40,${asOf}`, `5004,SICK,10,${addDays(asOf, 3)}`, `5004,SICK,4,${asOf}`].join('\n'));
+    const check = await checkBalanceImport(payroll, rows);
+    expect(check.rows[0]).toMatchObject({ asOfBefore: 0, asOfAfter: 2400, nowBefore: -480, nowAfter: 1920, delta: 2400 });
+    // Rows build on each other in date order: 4 h on the earlier date, then 6 h more to reach 10 h three days later.
+    expect(check.rows[2]).toMatchObject({ asOfBefore: 0, asOfAfter: 240, delta: 240 });
+    expect(check.rows[1]).toMatchObject({ asOfBefore: 240, asOfAfter: 600, nowAfter: 600, delta: 360 });
+    await commitBalanceImport(payroll, { rows, fileName: 'di.csv' });
+    expect(await balanceOf(pto)).toBe(1920);
+    expect(await balanceOf(sick)).toBe(600);
+    // Checked again, the same file changes nothing.
+    const again = await checkBalanceImport(payroll, rows);
+    expect(again).toMatchObject({ ok: 0, unchanged: 3, errors: 0 });
   });
 });

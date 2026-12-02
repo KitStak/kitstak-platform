@@ -78,8 +78,8 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
                 <TableHeaderCell>Person</TableHeaderCell>
                 <TableHeaderCell>Kind</TableHeaderCell>
                 <TableHeaderCell>As of</TableHeaderCell>
-                <TableHeaderCell numeric>Now</TableHeaderCell>
-                <TableHeaderCell numeric>After</TableHeaderCell>
+                <TableHeaderCell numeric>Balance on that date</TableHeaderCell>
+                <TableHeaderCell numeric>Balance now</TableHeaderCell>
                 <TableHeaderCell>Problem</TableHeaderCell>
               </TableRow>
             </TableHead>
@@ -89,14 +89,19 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
                   <TableCell className="tabular-nums">{row.line}</TableCell>
                   <TableCell>{row.name ?? row.number}</TableCell>
                   <TableCell>{row.typeName ?? ''}</TableCell>
-                  <TableCell className="tabular-nums">{row.asOf ? formatDate(row.asOf) : ''}</TableCell>
-                  <TableCell numeric>{row.current === null ? '' : balanceText(row.current)}</TableCell>
-                  <TableCell numeric className={row.delta !== 0 ? 'font-medium text-fg' : 'text-fg-muted'}>{row.next === null ? '' : balanceText(row.next)}</TableCell>
+                  <TableCell className="tabular-nums">{row.onDate ? formatDate(row.onDate) : ''}</TableCell>
+                  <TableCell numeric data-testid="balance-on-date">
+                    <BeforeAfter before={row.asOfBefore} after={row.asOfAfter} changed={row.delta !== 0} />
+                  </TableCell>
+                  <TableCell numeric data-testid="balance-now">
+                    <BeforeAfter before={row.nowBefore} after={row.nowAfter} changed={row.delta !== 0} />
+                  </TableCell>
                   <TableCell className="text-danger-text">{row.error ?? ''}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          <p className="text-xs text-fg-secondary">A balance is what was left on its as of date. Time off used after that date still counts, so the balance now can be lower than the file says.</p>
           <div className="flex flex-wrap gap-2">
             <Button loading={pending === 'commit'} disabled={check.ok === 0} onClick={() => void commit()} data-testid="balance-commit">
               {check.errors > 0 ? `Save ${check.ok} and skip ${check.errors}` : `Save ${check.ok} ${check.ok === 1 ? 'balance' : 'balances'}`}
@@ -123,5 +128,18 @@ export function BalanceImport({ imports }: { readonly imports: readonly BalanceI
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/** "40.00 h to 32.00 h" when a row changes a balance, just the balance when it does not. */
+function BeforeAfter({ before, after, changed }: { readonly before: number | null; readonly after: number | null; readonly changed: boolean }) {
+  if (before === null || after === null) return null;
+  if (!changed) return <span className="text-fg-muted">{balanceText(after)}</span>;
+  return (
+    <span className="whitespace-nowrap">
+      <span className="text-fg-secondary">{balanceText(before)}</span>
+      <span className="text-fg-muted"> to </span>
+      <span className="font-medium text-fg">{balanceText(after)}</span>
+    </span>
   );
 }

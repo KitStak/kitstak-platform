@@ -33,7 +33,7 @@ export const cancelTimeOffOperation = operation(z.object({ requestId: id, reason
 
 export const setBalanceOperation = operation(z.object({ personId: id, typeId: id, mode: z.enum(['set', 'adjust']), hours: z.number().min(-16000).max(16000), note }), (data, ctx) => setBalance(ctx, data));
 const importRow = z.object({ number: z.string().max(40), type: z.string().max(60), hours: z.string().max(20), mode: z.string().max(10).nullable().optional(), asOf: z.string().max(40).nullable().optional(), note });
-export const checkBalanceImportOperation = operation(z.object({ rows: z.array(importRow).min(1).max(2000) }), (data, ctx) => checkBalanceImport(ctx, data.rows));
+export const checkBalanceImportOperation = operation(z.object({ rows: z.array(importRow).min(1).max(2000), asOf: isoDate.nullable().optional() }), (data, ctx) => checkBalanceImport(ctx, data.rows, { asOf: data.asOf }));
 export const commitBalanceImportOperation = operation(z.object({ rows: z.array(importRow).min(1).max(2000), fileName: z.string().max(200).nullable().optional(), asOf: isoDate.nullable().optional() }), (data, ctx) => commitBalanceImport(ctx, data));
 export const undoBalanceImportOperation = operation(z.object({ importRef: id }), (data, ctx) => undoBalanceImport(ctx, data.importRef));
 
