@@ -1,220 +1,76 @@
 .panel {
   position: absolute;
-  left: 0;
-  right: 0;
   top: 100%;
-  background: var(--surface-app);
+  left: 0;
+  z-index: 2;
+  display: none;
+  width: 600px;
+  padding: 10px;
+  background: #ffffff;
   color: var(--text-primary);
-  border-bottom: 1px solid var(--border-default);
-  box-shadow: var(--elevation-lg);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-8px);
-  transition:
-    opacity var(--duration-slow) var(--ease-out),
-    transform var(--duration-slower) var(--ease-site),
-    visibility 0s linear var(--duration-slower);
+  border: 1px solid #e5e5e0;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgb(10 22 40 / 0.08);
 }
 .panel[data-open] {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0s;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(var(--menu-cols, 4), minmax(0, 1fr));
-  gap: 0;
-  padding-top: 32px;
-  padding-bottom: 28px;
-  row-gap: 24px;
-}
-/* Each product shares the two rows of the panel (head, then links), so the link lists start on one
-   line even when a head runs a line longer, as it does with a status badge. */
-.product {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-  align-items: start;
-  padding-right: 24px;
-}
-.product + .product {
-  padding-left: 24px;
-  border-left: 1px solid var(--border-subtle);
-}
-.productHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  margin: -12px;
-  border-radius: var(--radius-lg);
-  transition: background-color var(--duration-normal) var(--ease-out);
-}
-.productHead > img {
-  margin-top: -6px;
-}
-.productHead:hover,
-.productHead[aria-current='page'] {
-  background: var(--surface-hover);
-}
-.productName {
   display: block;
-  font-size: var(--type-lg);
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.02em;
 }
-.arrow {
-  display: inline-block;
-  opacity: 0;
-  transform: translateX(-6px);
-  transition:
-    opacity var(--duration-slow) var(--ease-out),
-    transform var(--duration-slower) var(--ease-site);
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
 }
-.productHead:hover .arrow {
-  opacity: 1;
-  transform: none;
+.item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--text-primary);
+}
+.item:hover,
+.item:focus-visible,
+.item[aria-current='page'] {
+  background: #f7f7f5;
+}
+.name {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
 }
 .status {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  font-size: var(--type-xs);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0;
-  color: var(--text-secondary);
-  vertical-align: middle;
-  white-space: nowrap;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b6472;
 }
 .blurb {
   display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #5b6472;
+}
+.foot {
+  display: flex;
+  gap: 16px;
   margin-top: 4px;
-  font-size: var(--type-base);
-  color: var(--text-muted);
-  max-width: 34ch;
+  padding: 10px 10px 4px;
+  border-top: 1px solid #e5e5e0;
 }
-.links {
-  list-style: none;
-  margin: 24px 0 0;
-  padding: 0 0 0 56px;
-  display: grid;
-  gap: 2px;
-}
-.links a {
-  display: block;
-  padding: 6px 0;
-  font-size: var(--type-base);
-  color: var(--text-secondary);
-  transition:
-    color var(--duration-normal) var(--ease-out),
-    transform var(--duration-slow) var(--ease-site);
-}
-.links a:hover {
-  color: var(--text-primary);
-  transform: translateX(4px);
-}
-
-/* An app coming soon: a slim row across the panel, under the live products. */
-.planned {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 28px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-subtle);
-}
-.plannedLabel {
-  font-size: var(--type-xs);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.plannedItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  margin: -8px -12px;
-  border-radius: var(--radius-lg);
-  transition: background-color var(--duration-normal) var(--ease-out);
-}
-.plannedItem:hover,
-.plannedItem[aria-current='page'] {
-  background: var(--surface-hover);
-}
-.plannedName {
-  display: block;
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.01em;
-}
-.plannedBlurb {
-  display: block;
-  font-size: var(--type-sm);
-  color: var(--text-muted);
-}
-
-/* The products fill the row, so the bundle is a band underneath them. */
-.bundle {
-  --stak-lower: #8f122c;
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  padding: 20px 24px;
-  border-radius: var(--radius-xl);
-  background: var(--surface-brand);
-  color: var(--brand-cream);
-}
-.bundleTitle {
-  font-size: var(--type-xl);
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-.bundleBody {
-  flex: 1 1 280px;
-  font-size: var(--type-base);
-  color: rgb(244 241 233 / 0.72);
-}
-.bundleCta {
-  height: 40px;
-  padding: 0 16px;
-  font-size: var(--type-base);
-}
-.all {
-  display: block;
-  font-size: var(--type-sm);
-  color: rgb(244 241 233 / 0.72);
+.foot a {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: #0a1628;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.all:hover {
-  color: var(--brand-cream);
-}
-
-/* Smaller desktops: tighter columns. Under 901px the drawer takes over from this menu. */
-@media (max-width: 1100px) {
-  .product {
-    padding-right: 16px;
-  }
-  .product + .product {
-    padding-left: 16px;
-  }
-  .productHead {
-    flex-direction: column;
-    gap: 8px;
-  }
-  .productHead > img {
-    margin: -6px 0 0 -6px;
-  }
-  .links {
-    padding-left: 0;
-  }
+.foot a:hover {
+  color: var(--brand-red);
 }

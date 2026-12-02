@@ -94,6 +94,7 @@
   transform: rotate(180deg);
 }
 .menuWrap {
+  position: relative;
   display: flex;
   align-items: center;
   height: var(--header-h);
