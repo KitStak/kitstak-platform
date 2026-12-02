@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sfo1"],
   "ignoreCommand": "bash ../../deploy/vercel-ignore.sh"
 }
