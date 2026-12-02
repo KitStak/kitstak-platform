@@ -1,12 +1,16 @@
 import Link from 'next/link';
 import { HERO_TRIAL_NOTE } from '@/lib/pricing';
 import { DEMO_LABEL, ROUTES, START_LABEL, startFreeHref } from '../site-links';
+import { HeroWave } from './hero-wave';
 import styles from './hero.module.css';
 
 /** Home hero. The sample is a still of KitStak Pulse jobs, labeled as sample data. */
 export function Hero() {
   return (
     <section id="top" className={styles.hero} aria-labelledby="hero-heading">
+      <div className={styles.wave} aria-hidden="true">
+        <HeroWave />
+      </div>
       <div className="container">
         <div className={styles.copy}>
           <h1 id="hero-heading" className={styles.title}>
