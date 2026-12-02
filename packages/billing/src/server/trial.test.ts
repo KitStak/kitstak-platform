@@ -15,7 +15,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const NOW = new Date('2026-11-23T15:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
-const CART = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' } as const;
+const CART = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' } as const;
 
 describe.skipIf(!available)('free trial (database)', () => {
   const orgs: TestOrg[] = [];

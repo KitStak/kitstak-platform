@@ -30,7 +30,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
 
   beforeAll(async () => {
     box = await Sandbox.create(test!, '03 plan changes');
-    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' });
+    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(bought.delivered)).toEqual([]);
     subscriptionId = String(bought.subscription.id);
     box.note('subscriptionId', subscriptionId);
@@ -50,7 +50,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
 
   it('adding seats charges the days left now, to the cent of the preview', async () => {
     const before = await latestInvoice();
-    const { preview, state, delivered } = await changePlan(box, { products: ['crm'], seats: 5, warehouses: 1, interval: 'monthly' });
+    const { preview, state, delivered } = await changePlan(box, { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(delivered)).toEqual([]);
     box.note('eventsAfterSeatIncrease', delivered.map((event) => `${event.type}:${event.outcome.result}`));
 
@@ -87,7 +87,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
 
   it('removing seats makes no charge and becomes credit on the balance at once', async () => {
     const before = await latestInvoice();
-    const { preview, delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, interval: 'monthly' });
+    const { preview, delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(delivered)).toEqual([]);
 
     // Two seats back for the full days left (rounded down, never more than was paid).
@@ -124,7 +124,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
   });
 
   it('adding a second app turns the bundle discount on for every app', async () => {
-    const { preview, delivered } = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 2, interval: 'monthly' });
+    const { preview, delivered } = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 2, people: 1, interval: 'monthly' });
     expect(failures(delivered)).toEqual([]);
 
     const subscription = await stripeSubscription(subscriptionId);
@@ -156,7 +156,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
   });
 
   it('adding and removing a warehouse prorates the same way', async () => {
-    const up = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 3, interval: 'monthly' });
+    const up = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 3, people: 1, interval: 'monthly' });
     expect(failures(up.delivered)).toEqual([]);
     expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly_bundle:3']);
     const invoice = await latestInvoice();
@@ -165,7 +165,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     expect(await box.subscriptionRow()).toMatchObject({ warehouses: 3 });
     box.note('warehouseIncreaseInvoiceId', invoice.id);
 
-    const down = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 1, interval: 'monthly' });
+    const down = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(down.delivered)).toEqual([]);
     expect(down.preview.dueTodayCents).toBe(0);
     expect(Math.abs(down.preview.creditCents - Math.round((2 * WMS.monthlyBundle * down.preview.daysLeft!) / periodDays))).toBeLessThanOrEqual(1);
@@ -176,7 +176,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
   });
 
   it('removing the second app turns the bundle discount off and makes that app view only', async () => {
-    const { delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, interval: 'monthly' });
+    const { delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(delivered)).toEqual([]);
     const subscription = await stripeSubscription(subscriptionId);
     expect(itemKeys(subscription)).toEqual(['kitstak_crm_monthly:3']);
@@ -193,7 +193,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     const before = await box.subscriptionRow();
     const credit = Number(before!.credit_cents);
     expect(credit).toBeGreaterThan(0);
-    const { preview, delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, interval: 'yearly' });
+    const { preview, delivered } = await changePlan(box, { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'yearly' });
     expect(failures(delivered)).toEqual([]);
     box.note('eventsAfterYearly', delivered.map((event) => `${event.type}:${event.outcome.result}`));
 

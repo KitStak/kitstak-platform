@@ -40,9 +40,9 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: webhook r
   it('every real event delivered a second time is a duplicate and changes nothing', async () => {
     const box = await Sandbox.create(test!, '07a replay twice');
     boxes.push(box);
-    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' });
+    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(bought.delivered)).toEqual([]);
-    const changed = await changePlan(box, { products: ['crm'], seats: 4, warehouses: 1, interval: 'monthly' });
+    const changed = await changePlan(box, { products: ['crm'], seats: 4, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(changed.delivered)).toEqual([]);
     expect((await scheduleCancel(box.rt, { orgId: box.org.orgId, reason: null, detail: null, actor: box.actor })).ok).toBe(true);
     expect(failures(await box.sync())).toEqual([]);
@@ -83,7 +83,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: webhook r
     const box = await Sandbox.create(test!, '07b out of order');
     boxes.push(box);
     await box.createCustomerOnClock();
-    const checkout = await openCheckout(box, { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' });
+    const checkout = await openCheckout(box, { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
     // Everything below happens at Stripe only. Our tables hear of it through the events, in the wrong order.
     const made = await box.subscribeLikeCheckout({ sessionId: checkout.sessionId, trialEnd: null, card: 'pm_card_visa' });
     await stripeApi('POST', `/v1/checkout/sessions/${checkout.sessionId}/expire`);
@@ -145,7 +145,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: webhook r
   it.skipIf(CANCEL_NEEDS_APPROVAL)('a second paid subscription for the same organization is canceled and its payment sent back', async () => {
     const box = await Sandbox.create(test!, '07c second payment refunded');
     boxes.push(box);
-    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' });
+    const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(bought.delivered)).toEqual([]);
     const first = String(bought.subscription.id);
     const price = String(bought.subscription.items.data[0].price.id);

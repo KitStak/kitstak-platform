@@ -122,8 +122,8 @@ function fakeStripe() {
   return { gateway, calls };
 }
 
-const CRM5: PlanSelection = { products: ['crm'], seats: 5, warehouses: 1, interval: 'monthly' };
-const CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 2, interval: 'monthly' };
+const CRM5: PlanSelection = { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
+const CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 2, people: 1, interval: 'monthly' };
 const URLS = { successUrl: 'https://kitstak.app/billing/checkout/success?session_id={CHECKOUT_SESSION_ID}', cancelUrl: 'https://kitstak.app/billing/checkout/canceled' };
 
 describe('Stripe adapter: Checkout', () => {
@@ -161,7 +161,9 @@ describe('Stripe adapter: Checkout', () => {
     const { gateway, calls } = fakeStripe();
     await gateway.createCheckoutSession({ orgId: ORG, customerId: 'cus_1', selection: CRM5, trialEnd: null, ...URLS });
     await gateway.createCheckoutSession({ orgId: ORG, customerId: 'cus_1', selection: CRM_WMS, trialEnd: null, ...URLS });
-    expect(calls.pricesList).toHaveBeenCalledTimes(2);
+    // 24 lookup keys (6 apps x 4 prices), 10 per call: 3 calls once, then the cache answers.
+    expect(allPriceKeys()).toHaveLength(24);
+    expect(calls.pricesList).toHaveBeenCalledTimes(3);
     const asked = calls.pricesList.mock.calls.flatMap((call) => call[0].lookup_keys);
     expect([...asked].sort()).toEqual([...allPriceKeys()].sort());
     for (const call of calls.pricesList.mock.calls) {

@@ -41,7 +41,14 @@ export {
   type BillingAddress,
   type BillingProfile,
 } from './profile';
-export { checkSeatAvailable, checkWarehouseAvailable, countBillableSeats, countWarehouses } from './usage';
+export {
+  checkPeopleAvailable,
+  checkSeatAvailable,
+  checkWarehouseAvailable,
+  countBillableSeats,
+  countPeopleOnFloor,
+  countWarehouses,
+} from './usage';
 export { listAuditLog, recordAudit, recordAuditOnce, type AuditAction, type AuditEntry, type AuditRow } from './audit';
 export { billingRecipients, enqueueEmail, enqueueForBillingRecipients, moveQueuedEmails } from './outbox';
 export { enforceRateLimit, enforceSpacedLimit, waitText } from './rate-limit';

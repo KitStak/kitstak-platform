@@ -34,12 +34,14 @@ describe.skipIf(!available)('entitlement backfill', () => {
     expect(found[0]).toMatchObject({ id: org.orgId, name: org.name, members: 3 });
   });
 
-  it('apply manual grants all four apps, and a second run changes nothing', async () => {
+  it('apply manual grants every app (six since the Crew and Ledger launch), and a second run changes nothing', async () => {
     const org = await newOrg();
     const lines = await backfillManual(db, { onlyOrgIds: [org.orgId] });
     expect(lines.map((line) => line.outcome)).toEqual(['granted']);
     expect(await rowsOf(org.orgId)).toEqual([
+      { module: 'crew', status: 'active', source: 'manual' },
       { module: 'crm', status: 'active', source: 'manual' },
+      { module: 'ledger', status: 'active', source: 'manual' },
       { module: 'projects', status: 'active', source: 'manual' },
       { module: 'pulse', status: 'active', source: 'manual' },
       { module: 'wms', status: 'active', source: 'manual' },
@@ -53,14 +55,16 @@ describe.skipIf(!available)('entitlement backfill', () => {
     expect(state.phase).toBe('none');
   });
 
-  it('apply trial starts a 14 day trial of all four apps in the owner\'s name', async () => {
+  it('apply trial starts a 14 day trial of every app in the owner\'s name', async () => {
     const org = await newOrg(['member']);
     const rt = testRuntime(db, { now: () => new Date('2031-04-01T09:00:00.000Z') });
     const lines = await backfillTrial(rt, { onlyOrgIds: [org.orgId] });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ outcome: 'trial_started', note: '14 day trial in the name of Maya Chen, ends 2031-04-15.' });
     expect(await rowsOf(org.orgId)).toEqual([
+      { module: 'crew', status: 'trialing', source: 'trial' },
       { module: 'crm', status: 'trialing', source: 'trial' },
+      { module: 'ledger', status: 'trialing', source: 'trial' },
       { module: 'projects', status: 'trialing', source: 'trial' },
       { module: 'pulse', status: 'trialing', source: 'trial' },
       { module: 'wms', status: 'trialing', source: 'trial' },

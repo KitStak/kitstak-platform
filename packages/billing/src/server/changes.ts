@@ -95,7 +95,8 @@ function sameSelection(a: PlanSelection, b: PlanSelection): boolean {
     a.interval === b.interval &&
     a.products.join(',') === b.products.join(',') &&
     (!perUser(a) || a.seats === b.seats) &&
-    (!a.products.includes('wms') || a.warehouses === b.warehouses)
+    (!a.products.includes('wms') || a.warehouses === b.warehouses) &&
+    (!a.products.includes('crew') || a.people === b.people)
   );
 }
 
@@ -242,6 +243,11 @@ export function describePlanChange(actor: string, before: PlanSelection, after: 
     const diff = after.warehouses - before.warehouses;
     parts.push(diff > 0 ? `added ${plural(diff, 'warehouse', 'warehouses')}` : `removed ${plural(-diff, 'warehouse', 'warehouses')}`);
     tail += ` The plan is now ${plural(after.warehouses, 'warehouse', 'warehouses')}.`;
+  }
+  if (before.products.includes('crew') && after.products.includes('crew') && after.people !== before.people) {
+    const diff = after.people - before.people;
+    parts.push(diff > 0 ? `added ${plural(diff, 'person', 'people')}` : `removed ${plural(-diff, 'person', 'people')}`);
+    tail += ` The plan is now ${plural(after.people, 'person', 'people')}.`;
   }
   if (after.interval !== before.interval) {
     parts.push(after.interval === 'yearly' ? 'switched to paying yearly' : 'switched to paying monthly');

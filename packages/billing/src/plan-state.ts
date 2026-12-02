@@ -70,6 +70,13 @@ export interface PlanUsage {
   /** null when the org has no warehouse schema yet. */
   readonly warehousesUsed: number | null;
   readonly warehousesPaid: number | null;
+  /**
+   * Crew: people on the floor today, temps included. null when Crew is not in this database.
+   * Optional so fallback literals written before the Crew launch still type; derivePlanState always sets it.
+   */
+  readonly peopleUsed?: number | null;
+  /** People the live plan pays for, null when Crew is not in the paid plan. Always set by derivePlanState. */
+  readonly peoplePaid?: number | null;
 }
 
 export interface PaymentMethodSummary {
@@ -162,6 +169,8 @@ export interface PlanSubscriptionInput {
   readonly interval: BillingInterval;
   readonly seats: number;
   readonly warehouses: number;
+  /** Crew people the plan pays for. Missing on rows from before 0015 (reads as 1). */
+  readonly people?: number;
   readonly items: readonly { readonly product: ProductId; readonly quantity: number; readonly unitCents: number }[];
   readonly recurringCents: number;
   readonly currentPeriodEnd: Date | null;
@@ -208,6 +217,8 @@ export interface PlanStateInput {
     readonly seatsUsed: number;
     readonly pendingInvites: number;
     readonly warehousesUsed: number | null;
+    /** Crew people on the floor today. Missing or null when Crew is not in this database. */
+    readonly peopleUsed?: number | null;
   };
 }
 
@@ -224,6 +235,7 @@ function selectionFromSubscription(subscription: PlanSubscriptionInput): PlanSel
     products: subscription.items.map((item) => item.product),
     seats: subscription.seats,
     warehouses: subscription.warehouses,
+    people: subscription.people ?? 1,
     interval: subscription.interval,
   });
 }
@@ -297,6 +309,8 @@ export function derivePlanState(input: PlanStateInput): PlanState {
     seatFloor: input.usage.seatsUsed + input.usage.pendingInvites,
     warehousesUsed: input.usage.warehousesUsed,
     warehousesPaid: live && planProducts.has('wms') ? live.warehouses : null,
+    peopleUsed: input.usage.peopleUsed ?? null,
+    peoplePaid: live && planProducts.has('crew') ? (live.people ?? 1) : null,
   };
 
   let trial: PlanState['trial'] = null;

@@ -76,7 +76,7 @@ function input(overrides: Partial<PlanStateInput> = {}): PlanStateInput {
   };
 }
 
-const CART = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
+const CART = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
 const trialAccount = (endsInDays: number) => ({ cart: CART, trialStartedAt: at(endsInDays - 14), trialEndsAt: at(endsInDays) });
 const trialRows = (endsInDays: number) =>
   rows({
@@ -152,7 +152,7 @@ describe('derivePlanState: details', () => {
     expect(state.hasSubscription).toBe(false);
     expect(state.trialEligible).toBe(false);
     expect(state.nextCharge).toBeNull();
-    expect(state.usage).toEqual({ seatsUsed: 4, seatsPaid: null, seatLimit: null, pendingInvites: 1, seatFloor: 5, warehousesUsed: 1, warehousesPaid: null });
+    expect(state.usage).toEqual({ seatsUsed: 4, seatsPaid: null, seatLimit: null, pendingInvites: 1, seatFloor: 5, warehousesUsed: 1, warehousesPaid: null, peopleUsed: null, peoplePaid: null });
     expect(state.selection).toEqual(CART);
     expect(state.quote.totalCents).toBe(39520);
     expect(state.modules.crm).toEqual({ product: 'crm', access: 'full', inPlan: true, source: 'trial', quantity: 5 });
@@ -179,8 +179,38 @@ describe('derivePlanState: details', () => {
     expect(state.usage.seatLimit).toBe(5);
     expect(state.usage.seatsPaid).toBe(5);
     expect(state.usage.warehousesPaid).toBe(1);
+    // Crew is not in this plan, so no people are paid for.
+    expect(state.usage.peoplePaid).toBeNull();
     expect(state.paymentMethod?.last4).toBe('4242');
     expect(state.modules.wms).toEqual({ product: 'wms', access: 'full', inPlan: true, source: 'paid', quantity: 1 });
+  });
+
+  it('a paid plan with Crew pays for its people; the count on the floor comes from usage', () => {
+    const crew = subscription({
+      people: 40,
+      items: [
+        { product: 'crew', quantity: 40, unitCents: 320 },
+        { product: 'ledger', quantity: 1, unitCents: 3920 },
+      ],
+      recurringCents: 16720,
+    });
+    const state = derivePlanState(input({ subscription: crew, entitlements: rows({}), usage: { seatsUsed: 4, pendingInvites: 0, warehousesUsed: null, peopleUsed: 37 } }));
+    expect(state.selection).toEqual({ products: ['crew', 'ledger'], seats: 5, warehouses: 1, people: 40, interval: 'monthly' });
+    expect(state.usage.peopleUsed).toBe(37);
+    expect(state.usage.peoplePaid).toBe(40);
+    expect(state.usage.warehousesPaid).toBeNull();
+    // Ledger is flat and covers 5 seats; Crew sets no seat limit.
+    expect(state.usage.seatLimit).toBe(5);
+    expect(state.modules.crew.quantity).toBe(40);
+    expect(state.modules.ledger.quantity).toBe(1);
+  });
+
+  it('a row from before the people column reads as 1 person', () => {
+    const { people: _people, ...old } = subscription({ items: [{ product: 'crew', quantity: 3, unitCents: 400 }], recurringCents: 1200 });
+    const state = derivePlanState(input({ subscription: old }));
+    expect(state.selection.people).toBe(1);
+    expect(state.usage.peoplePaid).toBe(1);
+    expect(state.usage.peopleUsed).toBeNull();
   });
 
   it('card saved in the trial: phase active with the trial still set and the first charge at its end', () => {

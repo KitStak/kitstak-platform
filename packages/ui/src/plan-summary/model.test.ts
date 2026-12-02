@@ -21,7 +21,10 @@ const BASE: PlanSummaryState = {
   usage: { seatsUsed: 4, seatsPaid: 5, seatLimit: 5, warehousesUsed: 1, warehousesPaid: 2 },
 };
 
-function input(over: Partial<PlanSummaryInput> & { state?: Partial<PlanSummaryState> } = {}): PlanSummaryInput {
+/** The Crew fields, used by the dash and length check below so the Crew sentences are covered. */
+const WITH_PEOPLE = { ...BASE.usage, peopleUsed: 12, peoplePaid: 15 };
+
+function input(over: Omit<Partial<PlanSummaryInput>, 'state'> & { state?: Partial<PlanSummaryState> } = {}): PlanSummaryInput {
   const { state, ...rest } = over;
   return {
     app: 'crm',
@@ -165,6 +168,52 @@ describe('planSummaryFor', () => {
     expect(view.action?.label).toBe('Open billing');
   });
 
+  it('reports Crew people on the floor and what the plan covers', () => {
+    const crewUsage = (peopleUsed: number | null, peoplePaid: number | null) => ({
+      seatsUsed: 2,
+      seatsPaid: null,
+      seatLimit: null,
+      warehousesUsed: null,
+      warehousesPaid: null,
+      peopleUsed,
+      peoplePaid,
+    });
+    const paid = planSummaryFor(input({ app: 'crew', state: { selection: { products: ['crew'] }, usage: crewUsage(37, 40) } }));
+    expect(paid.facts).toEqual(['37 people on the floor.', 'Your plan covers 40 people.']);
+    expect(paid.action?.label).toBe('Open billing');
+    expect(paid.extra).toBeNull();
+    const one = planSummaryFor(input({ app: 'crew', state: { usage: crewUsage(1, 1) } }));
+    expect(one.facts).toEqual(['1 person on the floor.', 'Your plan covers 1 person.']);
+    const trial = planSummaryFor(
+      input({
+        app: 'crew',
+        badge: 'trial',
+        state: { phase: 'trial', trial: { endsAt: new Date('2026-12-07T12:00:00Z'), daysLeft: 9 }, usage: crewUsage(120, null) },
+      }),
+    );
+    expect(trial.facts).toEqual(['120 people on the floor.', 'No limit on people during your free trial.']);
+    // Crew tables not there yet (or an older PlanState without the field): nothing to report.
+    expect(planSummaryFor(input({ app: 'crew', state: { usage: crewUsage(null, null) } })).facts).toEqual([]);
+    expect(planSummaryFor(input({ app: 'crew' })).facts).toEqual([]);
+    expect(planSummaryFor(input({ app: 'crew', badge: 'not_in_plan', state: { usage: crewUsage(5, 5) } })).facts).toEqual([]);
+  });
+
+  it('explains the Ledger flat price like Pulse, and says "plan" where billing means invoices', () => {
+    const alone = planSummaryFor(
+      input({
+        app: 'ledger',
+        ledgerIncludedSeats: 5,
+        state: { selection: { products: ['ledger'] }, usage: { seatsUsed: 3, seatsPaid: 5, seatLimit: 5, warehousesUsed: null, warehousesPaid: null } },
+      }),
+    );
+    expect(alone.facts).toEqual(['3 of 5 seats in use.', 'Ledger is one flat price for up to 5 seats. For a bigger team, talk to us.']);
+    expect(alone.extra).toEqual({ label: 'Talk to us', href: 'https://kitstak.com/contact' });
+    expect(alone.action?.label).toBe('Manage plan');
+    const bundled = planSummaryFor(input({ app: 'ledger', state: { selection: { products: ['crm', 'ledger'] } } }));
+    expect(bundled.facts).toEqual(['4 of 5 seats in use.', 'Your seat count comes from your other apps. Ledger covers every seat for one flat price.']);
+    expect(planSummaryFor(input({ app: 'ledger', canView: false })).line).toBe('Maya Chen manages the plan for your team. Ask them about the plan.');
+  });
+
   it('reports nothing about seats for an app that is not in the plan', () => {
     expect(planSummaryFor(input({ badge: 'not_in_plan' })).facts).toEqual([]);
   });
@@ -172,7 +221,7 @@ describe('planSummaryFor', () => {
   it('keeps every sentence short and free of dashes, in every phase and app', () => {
     const phases = ['none', 'trial', 'trial_ended', 'active', 'past_due', 'unpaid', 'cancel_scheduled', 'pause_scheduled', 'paused', 'ended'] as const;
     const at = new Date('2026-12-23T12:00:00Z');
-    for (const app of ['crm', 'wms', 'projects', 'pulse'] as const) {
+    for (const app of ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const) {
       for (const phase of phases) {
         for (const canView of [true, false]) {
           const view = planSummaryFor(
@@ -181,6 +230,7 @@ describe('planSummaryFor', () => {
               canView,
               state: {
                 phase,
+                usage: WITH_PEOPLE,
                 trial: phase === 'trial' || phase === 'trial_ended' ? { endsAt: at, daysLeft: phase === 'trial' ? 3 : 0 } : null,
                 pastDue: phase === 'past_due' || phase === 'unpaid' ? { amountDueCents: 39520, accessChangesAt: at } : null,
                 cancelAt: phase === 'cancel_scheduled' ? at : null,

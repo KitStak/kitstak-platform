@@ -1,6 +1,6 @@
 /**
  * The "Plan and payment" row for an app's settings page (docs/billing/SPEC.md section 9.5): the
- * plan badge, the next charge line, seats or warehouses in use, and one link to billing in the
+ * plan badge, the next charge line, seats, warehouses or people in use, and one link to billing in the
  * Portal. The words come from `planSummaryFor` (./model), so every app says the same thing.
  *
  * No hooks and no browser APIs, so it works as a server component. Styling uses tokens.css custom

@@ -6,9 +6,9 @@
  * that switch is removed, an organization with no rows in core.entitlements would be locked out of
  * everything. The backfill gives each of those organizations rows first:
  *
- *  - `manual`: a manual grant for all four apps. Never billed, never changed by billing. This keeps
+ *  - `manual`: a manual grant for every app. Never billed, never changed by billing. This keeps
  *    today's behavior exactly.
- *  - `trial`: a 14 day free trial of all four apps, started in the name of the organization's owner.
+ *  - `trial`: a 14 day free trial of every app, started in the name of the organization's owner.
  *
  * Only organizations with no entitlement row at all are touched, so running it again changes nothing.
  */
@@ -48,7 +48,7 @@ export interface BackfillLine {
   readonly note: string;
 }
 
-/** A manual grant for all four apps, for every organization that has no rows. */
+/** A manual grant for every app, for every organization that has no rows. */
 export async function backfillManual(db: BillingDb, options?: { onlyOrgIds?: readonly string[] }): Promise<readonly BackfillLine[]> {
   const orgs = await findOrgsWithoutEntitlements(db, options);
   const lines: BackfillLine[] = [];
@@ -74,7 +74,7 @@ async function ownersOf(db: BillingReadDb, orgId: string): Promise<{ userId: str
 }
 
 /**
- * A free trial of all four apps for every organization that has no rows, started in the name of an
+ * A free trial of every app for every organization that has no rows, started in the name of an
  * owner. An organization is skipped, with the reason, when it has no owner or when every owner has
  * already used their one free trial on another organization. `quiet` holds back the welcome email.
  */
@@ -94,6 +94,7 @@ export async function backfillTrial(
       products: [...PRODUCT_IDS],
       seats: Math.max(1, org.members),
       warehouses: 1,
+      people: 1,
       interval: 'monthly',
     };
     let started = false;

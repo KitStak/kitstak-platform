@@ -17,7 +17,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: cancel at
 
   beforeAll(async () => {
     box = await Sandbox.create(test!, '05 cancel at period end');
-    const bought = await buyPlan(box, { products: ['crm', 'pulse'], seats: 2, warehouses: 1, interval: 'monthly' });
+    const bought = await buyPlan(box, { products: ['crm', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(bought.delivered)).toEqual([]);
     subscriptionId = String(bought.subscription.id);
     box.note('subscriptionId', subscriptionId);

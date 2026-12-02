@@ -21,6 +21,8 @@ export type BillingErrorCode =
   | 'rate_limited'
   | 'seat_limit'
   | 'warehouse_limit'
+  /** Crew launch: the plan pays for fewer people on the floor than would be active. */
+  | 'people_limit'
   | 'yearly_no_pause'
   | 'gateway_error'
   | 'not_found'
@@ -64,6 +66,7 @@ export const BILLING_ERROR_COPY: Readonly<Record<BillingErrorCode, string>> = {
   rate_limited: 'Too many tries. Wait a few minutes and try again.',
   seat_limit: 'All your seats are in use. Add a seat first.',
   warehouse_limit: 'Your plan covers the warehouses you have now. Add one to your plan first.',
+  people_limit: 'Your plan covers the people you have now. Add a person to your plan first.',
   yearly_no_pause: 'Yearly plans cannot be paused. You are paid up until your renewal date.',
   gateway_error: 'Something went wrong on our side. Nothing was charged. Please try again.',
   not_found: 'We could not find that.',

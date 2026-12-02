@@ -170,6 +170,8 @@ interface SubscriptionDoc {
   interval: BillingInterval;
   seats: number;
   warehouses: number;
+  /** Crew people. Missing on docs written before the Crew launch. */
+  people?: number;
   items: ItemDoc[];
   currentPeriodStart: string;
   currentPeriodEnd: string;
@@ -1093,6 +1095,7 @@ export function createTestGateway(input: {
         sub.items = math.newItems;
         sub.seats = normalized.seats;
         sub.warehouses = normalized.warehouses;
+        sub.people = normalized.people;
         if (math.intervalChanged) {
           sub.interval = normalized.interval;
           if (sub.status !== 'trialing') {
@@ -1518,6 +1521,7 @@ export async function completeTestCheckout(
         interval: session.selection.interval,
         seats: session.selection.seats,
         warehouses: session.selection.warehouses,
+        people: session.selection.people,
         items: itemsFor(session.selection),
         currentPeriodStart: iso(now),
         currentPeriodEnd: iso(trialing && trialEnd ? trialEnd : addInterval(now, session.selection.interval)),

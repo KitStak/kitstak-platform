@@ -69,7 +69,7 @@ describe('copy rules: sentences of 20 words or fewer', () => {
       strings.push(CATALOG.products[id].name, CATALOG.products[id].tagline, priceTermsLabel(id, 'monthly'), priceTermsLabel(id, 'yearly'));
     }
     strings.push(productListLabel(PRODUCT_IDS));
-    const everything: PlanSelection = { products: [...PRODUCT_IDS], seats: 12, warehouses: 2, interval: 'yearly' };
+    const everything: PlanSelection = { products: [...PRODUCT_IDS], seats: 12, warehouses: 2, people: 1, interval: 'yearly' };
     const q = quote(everything);
     strings.push(...q.lines.map((line) => line.math), ...quoteSummaryLines(q).map((line) => line.label));
     if (q.pulseSeatNote) strings.push(q.pulseSeatNote);

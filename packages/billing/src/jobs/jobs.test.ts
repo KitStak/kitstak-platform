@@ -27,8 +27,8 @@ const HOUR = 60 * 60 * 1000;
 const CARD = { expMonth: 12, expYear: 2035, cvc: '123', name: 'Maya Chen', postalCode: '60601' };
 const WORKS = '4242 4242 4242 4242';
 const FAILS_LATER = '4000 0000 0000 0341';
-const CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
-const PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, interval: 'monthly' };
+const CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
+const PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' };
 
 const orgs: TestOrg[] = [];
 const extraUsers: string[] = [];
