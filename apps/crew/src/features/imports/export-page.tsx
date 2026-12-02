@@ -5,18 +5,16 @@ import { Page, Panel } from '@/components/layout/page';
 import { BlockedPage } from '@/features/people/blocked';
 import { personFormOptions } from '@/server/domain/people';
 import { pageFor } from '@/server/page';
-import { arrivesIn } from '@/lib/pages';
 import { todayInZone } from '@/server/domain/_shared';
 import { HoursExport, PeopleExport, SkillsExport } from './export-view';
 
 const READY_ELSEWHERE = [
   { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import, set and adjust them on Time off, Balances.' },
   { name: 'Attendance', href: '/attendance', detail: 'Download the CSV on Attendance, with your filters.' },
+  { name: 'Labor plan', href: '/plan', detail: 'Plan inputs download with certifications and skills above. The plan itself is on Plan.' },
 ];
 
-const LATER = [{ name: 'Plan inputs', phase: 7 as const }];
-
-/** `/export` (docs/crew/SPEC.md 6.1): every stream in its template columns. People, hours, punches, certifications and skills work now. */
+/** `/export` (docs/crew/SPEC.md 6.1): every stream in its template columns. People, hours, punches, certifications, skills and plan inputs. */
 export async function ExportPage() {
   const { ctx, can, locked, access } = await pageFor('/export');
   if (locked) return null;
@@ -36,12 +34,6 @@ export async function ExportPage() {
                   {stream.name}
                 </Link>
                 <p className="text-xs text-fg-muted">{stream.detail}</p>
-              </li>
-            ))}
-            {LATER.map((stream) => (
-              <li key={stream.name} className="rounded-lg border border-border-subtle bg-sunken p-3">
-                <p className="text-sm font-medium text-fg">{stream.name}</p>
-                <p className="text-xs text-fg-muted">{arrivesIn(stream.phase)}</p>
               </li>
             ))}
           </ul>

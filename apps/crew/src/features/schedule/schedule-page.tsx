@@ -10,10 +10,14 @@ import { pageFor } from '@/server/page';
 import { routes } from '@/lib/routes';
 import { ScheduleView, type PersonOption } from './schedule-view';
 import { readTargetNeeds } from '@/server/domain/skills-reads';
+import { readPlanGaps } from '@/server/domain/plan';
 
 export interface ScheduleSearch {
   readonly site?: string;
   readonly week?: string;
+  /** "Fill the gap" from the plan: the day and how many open slots to add. */
+  readonly fill?: string;
+  readonly slots?: string;
 }
 
 /** `/schedule` (docs/crew/SPEC.md 6.1): the week grid for one site. */
@@ -39,6 +43,10 @@ export async function SchedulePage({ search }: { readonly search: ScheduleSearch
     : [];
   // What each shift needs (its own, its area's and its template's), so the cards show it before anyone is put on.
   const needs = await readTargetNeeds(ctx, [...new Set(week.shifts.flatMap((shift) => [shift.id, ...(shift.areaId ? [shift.areaId] : []), ...(shift.templateId ? [shift.templateId] : [])]))]);
+  // The labor plan beside the grid: people needed and the gap per day (plan readers only).
+  const gaps = can('plan:read') ? await readPlanGaps(ctx, week.site.id, week.dates) : null;
+  const slots = Number(search.slots);
+  const fill = week.canEdit && search.fill && week.dates.includes(search.fill) ? { date: search.fill, slots: Number.isInteger(slots) && slots > 0 && slots <= 200 ? slots : 1 } : null;
   return (
     <Page
       title="Schedule"
@@ -58,7 +66,7 @@ export async function SchedulePage({ search }: { readonly search: ScheduleSearch
         ) : null
       }
     >
-      <ScheduleView week={week} pickable={pickable} needs={needs} canEditNeeds={week.canEdit && can('skills:manage')} />
+      <ScheduleView week={week} pickable={pickable} needs={needs} canEditNeeds={week.canEdit && can('skills:manage')} gaps={gaps} fill={fill} />
     </Page>
   );
 }

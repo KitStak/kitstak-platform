@@ -1,6 +1,6 @@
 import 'server-only';
 import Link from 'next/link';
-import { AlarmClock, ArrowRight, BadgeCheck, CalendarDays, CalendarOff, ListChecks, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Lock, LockOpen, Smartphone, Tablet, TriangleAlert, Wrench } from 'lucide-react';
+import { AlarmClock, ArrowRight, BadgeCheck, CalendarDays, CalendarOff, ListChecks, CheckCircle2, Circle, Clock3, Coffee, HardHat, House, Lock, LockOpen, Smartphone, Tablet, TrendingUp, TriangleAlert, Wrench } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/crew/button-link';
 import { Badge, ProgressBar } from '@/components/ui';
@@ -10,6 +10,7 @@ import { pageFor } from '@/server/page';
 import { formatDate } from '@/lib/dates';
 import { hoursText } from '@/lib/time/round';
 import { routes } from '@/lib/routes';
+import { shortDay } from '@/lib/notices';
 
 function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -283,6 +284,42 @@ export async function HomePage() {
               </Panel>
             ) : null}
           </div>
+        ) : null}
+
+        {home.planGaps && home.planGaps.length > 0 ? (
+          <Panel
+            title={
+              <span className="flex items-center gap-2">
+                <TrendingUp aria-hidden className="size-4 text-icon" />
+                Labor plan, next 3 days
+                {home.planGaps.some((day) => day.gap > 0) ? <Badge tone="danger">{home.planGaps.filter((day) => day.gap > 0).length} short</Badge> : null}
+              </span>
+            }
+            action={
+              <Link href={routes.plan()} className="text-sm font-medium text-fg-link hover:underline">
+                Open the plan
+              </Link>
+            }
+          >
+            <ul className="divide-y divide-border-subtle" data-testid="home-plan">
+              {home.planGaps.map((day) => (
+                <li key={`${day.siteId}-${day.date}`}>
+                  <Link href={`${routes.plan(day.siteId)}&day=${day.date}`} className="flex items-center gap-3 px-1 py-2.5 hover:bg-muted">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-fg">
+                        {shortDay(day.date)}: {Math.abs(day.gap)} {Math.abs(day.gap) === 1 ? 'person' : 'people'} {day.gap > 0 ? 'short' : 'extra'}
+                      </span>
+                      <span className="block truncate text-xs text-fg-secondary">
+                        {day.siteName} · {day.peopleNeeded} needed, {day.scheduled} scheduled
+                      </span>
+                    </span>
+                    <Badge tone={day.gap > 0 ? 'danger' : 'info'}>{day.gap > 0 ? 'Short' : 'Extra'}</Badge>
+                    <ArrowRight aria-hidden className="size-4 shrink-0 text-icon" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         ) : null}
 
         {home.certsEnding && home.certsEnding.count > 0 ? (

@@ -216,3 +216,44 @@ Receiving shift (Tuesday) with S-3002 (cleared) and S-3001 (put on with a typed 
 unless exactly 2 cards are ending, 1 expired, every one was told, and the clearance check warns S-3001 only.
 Not built in Phase 6: `getClearances` in `@kitstak/crew-bridge` (Phase 8 bridge reads); the Load sample data set has no cards yet;
 the `northwind-robotics` and `crew-only` skills stories wait for those orgs' seeds.
+
+### Phase 7: labor plan (2026-12-02)
+
+Migration `0008_crew_plan.sql` (next is **0009**). Pure: `src/lib/plan.ts` (`calcPlanDay`, the 4.9 formula on exact `bigint`
+fractions with one rounding at hours needed, `ceilDiv`, `shiftHours100`, `pickPace` (row, then Pulse, then the site pace in
+force on the day, then the all sites pace), `gapWords`, `explainDay`, `readDecimal`, `signalsByMonth`), `src/lib/csv/plan-inputs.ts`
+(the Plan inputs stream of SPEC 7). Domain: `plan-core.ts` (`planDays` is the one place a day is worked: inputs, paces, plan
+days, the default shift, people scheduled, the temp rate; `scheduledByDate`, `defaultShift`, `tempRate`, `takePlanSnapshot`,
+`fillPlanActuals`; schema imports only, so the rollover uses it), `plan.ts` (reads `readPlanPage`, `readPlanGaps`,
+`readHomePlan`, `readPacesPage`, `readTempRate`; writes `savePlanInput`, `removePlanInput`, `savePlanDay`, `savePace`,
+`removePace`, `setIndirectPercent` (settings:manage), `setTempRate` (pay:manage), `saveSignal`, `removeSignal`, `fillGap`
+(schedule:draft); `exportPlanInputsCsv`), `plan-imports.ts` (plan, commit and undo of the Plan inputs stream; the import
+center dispatches on `batch.stream`). `rolloverSite` now takes today's plan snapshot and fills the worked hours of the days it
+rolled (`planAtDayStart`). Routes: `/plan` (14 day cards with the gap in words, the day's work with pace and where it came
+from, How we got this, time not on a job per day, Fill the gap, plan against actual for 7 days, new work coming, how the
+plan counts), `/plan/paces`, the Labor plan row under the schedule grid (people needed, short or extra, Fill the gap) and on
+the phone day list, `?fill=<date>&slots=<n>` on `/schedule` opens the Fill the gap dialog, Home "Labor plan, next 3 days",
+`/import` Plan inputs panel, `/export` plan_inputs.csv, palette "Who is short this week". API: `GET /api/v1/export/plan_inputs.csv`.
+Choices made here (owner can change): **a week that was never published plans against its draft** (the day says "in the draft");
+once published, the count is the copy that was sent and unsent changes show as "plus N in the draft". **Approved time off
+counts as full day when it has no minutes per day** (a part day keeps the person). **Setup hours of a row with no pace still
+count** (the setup is real work whatever the pace); only the direct hours are left out. **A day with no work and no typed
+hours says "No work planned"** instead of people extra. **Fill the gap adds open slots to the day's shift of the default
+template** (else makes that shift), so the grid shows "8 of 11, 3 open"; the gap closes only when people go on. **The temp
+rate is the typed wage of one labor class** (`settings.plan_temp_class_id`, default the first temp agency class with a wage),
+labeled "wage only, not the real cost" until Pulse rates arrive. **A pace for all sites needs a role with every site.**
+**Time not on a job percent is an admin setting**; a supervisor types hours per day instead. Snapshots are taken only for days
+with work.
+Seed (`kitstak`, `seed/phase7.ts`): paces (kits 16 at KS2 and 18 at MLT1, receiving 60 and pick and pack 45 at all sites, no pace
+for other work), Temp packer at $19.50, work on weekdays of the next 14 days at both sites and the last 7 at MLT1 with morning
+snapshots and worked hours, two pieces of new work coming (one with people per day, one not), and the story day: **Tuesday next
+week at KS2** (MLT1 has about 32 people a day, so the 8 person story lives at KS2): 1,200 kits of Kit A100 at the site pace of
+16, 4 setup, 6 hours not on a job typed, an inventory count with no pace (listed, left out), and the KS2 draft reshaped to 8
+people on First (the Second shift that day is removed) while next week is the draft the seed made. Checks fail the run unless
+the day reads 85.00 hours, 11 needed, 8 scheduled, 3 short, 46800 cents, 1 row without a pace.
+Not built in Phase 7: Pulse target paces, Pulse rates for the temp cost and "Use my last 90 days" (Phase 8 bridge reads);
+plan inputs from Projects builds and WMS work orders, CRM won deals as signals (Phase 8 syncs; `source_ref`, `locked_fields`
+and `crm_deal_item_id` are ready for them).
+Playwright `e2e/plan.spec.ts` (flow 11, desk and phone, light and dark): as payroll the KS2 story Tuesday reads 3 people short
+with $468.00 of temps, Fill the gap opens the schedule with the dialog set to 3 open slots on First (closed without saving);
+as the MLT1 supervisor the page has no temp cost and no dollar amount.

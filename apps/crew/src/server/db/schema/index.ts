@@ -11,3 +11,4 @@ export * from './schedule';
 export * from './clock';
 export * from './attendance';
 export * from './skills';
+export * from './plan';

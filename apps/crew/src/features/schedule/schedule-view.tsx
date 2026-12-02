@@ -4,7 +4,7 @@
  * area below, days across. Builders drag a person onto a shift, or click an open slot and pick
  * someone; warnings show on the chips in words. Below 768 px the grid becomes a day list.
  */
-import { useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AlertTriangle, CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Copy, Eraser, Plus, Send, UserPlus, Users, X } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
@@ -18,7 +18,10 @@ import { addDays, formatDate } from '@/lib/dates';
 import { hoursLabel } from '@/lib/schedule';
 import { shortDay } from '@/lib/notices';
 import { useRun } from '@/features/people/bits';
-import { AddCrewDialog, AddShiftDialog, PublishDialog, ReasonDialog, type ReasonAsk } from './schedule-dialogs';
+import { AddCrewDialog, AddShiftDialog, FillGapDialog, PublishDialog, ReasonDialog, type ReasonAsk } from './schedule-dialogs';
+import type { PlanGapDto } from '@/server/domain/plan';
+import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import type { TargetNeedsDto } from '@/server/domain/skills-reads';
 import { NeedsChips } from '@/features/skills/needs-chips';
 import { ShieldCheck } from 'lucide-react';
@@ -212,8 +215,15 @@ function WeekNav({ week }: { readonly week: ScheduleWeekDto }) {
   );
 }
 
-export function ScheduleView({ week, pickable, needs, canEditNeeds = false }: { readonly week: ScheduleWeekDto; readonly pickable: readonly PersonOption[]; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean }) {
+export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps = null, fill = null }: { readonly week: ScheduleWeekDto; readonly pickable: readonly PersonOption[]; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean; readonly gaps?: readonly PlanGapDto[] | null; readonly fill?: { readonly date: string; readonly slots: number } | null }) {
   const { run, pending } = useRun();
+  const [filling, setFilling] = useState<{ date: string; slots: number } | null>(fill);
+  const router = useRouter();
+  const pathname = usePathname();
+  // Opened from the plan with ?fill=: the dialog is open now, so the address loses it (a reload does not ask again).
+  useEffect(() => {
+    if (fill) router.replace(`${pathname}?${new URLSearchParams({ site: week.site.id, week: week.weekStart }).toString()}`, { scroll: false });
+  }, [fill, pathname, router, week.site.id, week.weekStart]);
   const [crewOpen, setCrewOpen] = useState(false);
   const [shiftOpen, setShiftOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
@@ -373,10 +383,25 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false }: { 
                   ))}
                   <td className="px-2 py-2 text-right tabular-nums text-fg">{hoursLabel(week.days.reduce((sum, day) => sum + day.minutes, 0))}</td>
                 </tr>
+                {gaps ? (
+                  <tr className="border-t border-border-subtle text-xs text-fg-secondary" data-testid="plan-row">
+                    <th scope="row" className="px-3 py-2 text-left font-medium">
+                      <Link href={routes.plan(week.site.id)} className="text-fg-link hover:underline">
+                        Labor plan
+                      </Link>
+                    </th>
+                    {week.dates.map((date) => (
+                      <td key={date} className="px-2 py-2 align-top tabular-nums" data-testid="plan-gap" data-date={date}>
+                        <PlanGapCell gap={gaps.find((entry) => entry.date === date)} canFill={editable && date >= week.today} onFill={(slots) => setFilling({ date, slots })} />
+                      </td>
+                    ))}
+                    <td />
+                  </tr>
+                ) : null}
               </tfoot>
             </table>
           </div>
-          <DayList week={week} />
+          <DayList week={week} gaps={gaps} canFill={editable} onFill={(date, slots) => setFilling({ date, slots })} />
         </>
       )}
 
@@ -386,6 +411,18 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false }: { 
           <AddShiftDialog key={`shift-${week.site.id}-${week.weekStart}`} open={shiftOpen} onOpenChange={setShiftOpen} week={week} />
           <PublishDialog key={`publish-${week.site.id}-${week.weekStart}-${week.state.version}`} open={publishOpen} onOpenChange={setPublishOpen} week={week} />
           <ReasonDialog ask={reason} onClose={() => setReason(null)} onSubmit={async (text) => { const ask = reason; setReason(null); if (ask) await assign(ask.shiftId, ask.personId, text); }} />
+          {filling ? (
+            <FillGapDialog
+              key={`${filling.date}-${filling.slots}`}
+              open
+              onOpenChange={(open) => (open ? null : setFilling(null))}
+              week={week}
+              date={filling.date}
+              slots={filling.slots}
+              needed={gaps?.find((entry) => entry.date === filling.date)?.peopleNeeded ?? null}
+              scheduled={gaps?.find((entry) => entry.date === filling.date)?.scheduled ?? null}
+            />
+          ) : null}
           <ConfirmDialog open={clearing} onOpenChange={setClearing} destructive title="Clear this draft week?" description="Every shift and every person on them comes off this week. Nobody has seen it yet." confirmLabel="Clear the draft" loading={pending === 'clear'} onConfirm={async () => { if (await run('clear', () => clearDraftAction({ siteId: week.site.id, weekStart: week.weekStart }), { success: 'Draft cleared' })) setClearing(false); }} />
         </>
       ) : null}
@@ -445,8 +482,28 @@ function AreaRows({ area, rows, dates, chipsByPerson, editable, out }: { readonl
   );
 }
 
+/** The plan's people needed and gap for one day, under the grid (people short in red words, never color only). */
+function PlanGapCell({ gap, canFill, onFill }: { readonly gap: PlanGapDto | undefined; readonly canFill: boolean; readonly onFill: (slots: number) => void }) {
+  if (!gap || !gap.hasWork) return <span className="text-fg-muted">No work planned</span>;
+  if (gap.peopleNeeded === null) return <span className="text-fg-muted">No default shift</span>;
+  const short = (gap.gap ?? 0) > 0;
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span className="text-fg">{gap.peopleNeeded} needed</span>
+      <span className={cn('font-medium', short ? 'text-danger-text' : (gap.gap ?? 0) < 0 ? 'text-info-text' : 'text-success-text')} data-testid="plan-gap-words">
+        {short ? `${gap.gap} short` : (gap.gap ?? 0) < 0 ? `${-(gap.gap ?? 0)} extra` : 'On plan'}
+      </span>
+      {short && canFill ? (
+        <button type="button" className="self-start rounded px-1 text-left font-medium text-fg-link hover:underline focus-visible:outline-2 focus-visible:outline-focus" onClick={() => onFill(gap.gap ?? 1)} data-testid="plan-fill">
+          Fill the gap
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
 /** Below 768 px: the week as a list of days. */
-function DayList({ week }: { readonly week: ScheduleWeekDto }) {
+function DayList({ week, gaps = null, canFill = false, onFill }: { readonly week: ScheduleWeekDto; readonly gaps?: readonly PlanGapDto[] | null; readonly canFill?: boolean; readonly onFill?: (date: string, slots: number) => void }) {
   return (
     <div className="flex flex-col gap-3 md:hidden" data-testid="schedule-day-list">
       {week.dates.map((date) => {
@@ -460,6 +517,21 @@ function DayList({ week }: { readonly week: ScheduleWeekDto }) {
                 Out: {outToday.map((person) => `${person.name} (${week.out[person.id]![date]})`).join(', ')}
               </p>
             ) : null}
+            {gaps ? (() => {
+              const gap = gaps.find((entry) => entry.date === date);
+              if (!gap?.hasWork || gap.peopleNeeded === null) return null;
+              const short = (gap.gap ?? 0) > 0;
+              return (
+                <p className="mb-2 flex flex-wrap items-center gap-2 text-xs text-fg-secondary" data-testid="day-plan">
+                  Plan: {gap.peopleNeeded} needed, <span className={cn('font-medium', short ? 'text-danger-text' : 'text-fg')}>{short ? `${gap.gap} short` : (gap.gap ?? 0) < 0 ? `${-(gap.gap ?? 0)} extra` : 'on plan'}</span>
+                  {short && canFill && date >= week.today && onFill ? (
+                    <button type="button" className="font-medium text-fg-link hover:underline" onClick={() => onFill(date, gap.gap ?? 1)}>
+                      Fill the gap
+                    </button>
+                  ) : null}
+                </p>
+              );
+            })() : null}
             {today.length === 0 ? (
               <p className="text-sm text-fg-muted">No shifts.</p>
             ) : (

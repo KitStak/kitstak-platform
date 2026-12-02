@@ -35,14 +35,19 @@ import { siteInScope, sightOf, writePerson, type PersonInput } from './people';
 import { upsertVendorKind } from './vendors';
 import { commitSkillStream, planSkillStream, undoSkillStream, type StreamPlan } from './skill-imports';
 import { STREAM_COLUMNS, type SkillStream } from '@/lib/csv/skill-files';
+import { PLAN_INPUT_COLUMNS } from '@/lib/csv/plan-inputs';
+import { commitPlanInputs, planPlanInputs, undoPlanInputs } from './plan-imports';
 
 export const IMPORT_STREAMS = ['people', 'certifications', 'skills', 'time_off_balances', 'plan_inputs'] as const;
 export type ImportStream = (typeof IMPORT_STREAMS)[number];
-/** Streams that work in this phase. Plan inputs arrive with the labor plan (Phase 7); time off balances import on Time off. */
-export const LIVE_STREAMS: readonly ImportStream[] = ['people', 'certifications', 'skills'];
+/** Streams of the import center. Time off balances import on Time off, Balances. */
+export const LIVE_STREAMS: readonly ImportStream[] = ['people', 'certifications', 'skills', 'plan_inputs'];
 
 export const STREAM_NAMES: Readonly<Record<ImportStream, string>> = { people: 'People', certifications: 'Certifications', skills: 'Skills', time_off_balances: 'Time off balances', plan_inputs: 'Plan inputs' };
 const isSkillStream = (stream: string): stream is SkillStream => stream === 'certifications' || stream === 'skills';
+/** Streams planned row by row outside the People engine: certifications, skills and plan inputs. */
+type RowStream = SkillStream | 'plan_inputs';
+const isRowStream = (stream: string): stream is RowStream => isSkillStream(stream) || stream === 'plan_inputs';
 
 export const MAX_IMPORT_ROWS = 5000;
 export const MAX_CHUNK_ROWS = 1000;
@@ -95,7 +100,7 @@ export const createImportBatch = scoped(async function createImportBatch(ctx: Do
   await requireImport(ctx);
   if (!LIVE_STREAMS.includes(input.stream)) throw invalid('That file type arrives in a later phase.');
   if (input.headers.length !== input.columns.length) throw invalid('The column mapping does not match the file.');
-  const streamColumns: readonly { readonly key: string; readonly label: string; readonly required?: boolean }[] = input.stream === 'people' ? PEOPLE_COLUMNS : STREAM_COLUMNS[input.stream as SkillStream];
+  const streamColumns: readonly { readonly key: string; readonly label: string; readonly required?: boolean }[] = input.stream === 'people' ? PEOPLE_COLUMNS : input.stream === 'plan_inputs' ? PLAN_INPUT_COLUMNS : STREAM_COLUMNS[input.stream as SkillStream];
   const keys = new Set<string>(streamColumns.map((column) => column.key));
   const used = new Set<string>();
   for (const column of input.columns) {
@@ -409,8 +414,9 @@ async function planBatch(executor: Executor, ctx: DomainContext, access: CrewAcc
 }
 
 /** Plans a certifications or skills batch through skill-imports.ts. */
-async function planStreamBatch(executor: Executor, ctx: DomainContext, access: CrewAccess, batchId: string, stream: SkillStream, options: ImportOptions) {
+async function planStreamBatch(executor: Executor, ctx: DomainContext, access: CrewAccess, batchId: string, stream: RowStream, options: ImportOptions) {
   const rows = await executor.select().from(importRows).where(and(eq(importRows.orgId, ctx.orgId), eq(importRows.batchId, batchId))).orderBy(asc(importRows.rowNumber));
+  if (stream === 'plan_inputs') return { rows, plans: await planPlanInputs(executor, ctx, access, rows.map((row) => (row.raw ?? {}) as Record<string, string>)) };
   const plans = await planSkillStream(executor, ctx, access, stream, rows.map((row) => (row.raw ?? {}) as Record<string, string>), { makeSkills: options.makeSkills });
   return { rows, plans };
 }
@@ -435,7 +441,7 @@ export const checkImport = scoped(async function checkImport(ctx: DomainContext,
     if (batch.status !== 'uploading' && batch.status !== 'checked') throw conflict('This import was already brought in.');
     if (batch.totalRows === 0) throw invalid('The file has no rows to bring in.');
     const merged = readOptions({ ...(batch.options as object), ...options });
-    const { rows, plans } = isSkillStream(batch.stream) ? await planStreamBatch(tx, ctx, access, batchId, batch.stream, merged) : await planBatch(tx, ctx, access, batchId, merged);
+    const { rows, plans } = isRowStream(batch.stream) ? await planStreamBatch(tx, ctx, access, batchId, batch.stream, merged) : await planBatch(tx, ctx, access, batchId, merged);
     await storePlans(tx, ctx, rows, plans);
     const summary = summarize(plans);
     await tx
@@ -498,7 +504,7 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
     const batch = await loadBatch(tx, ctx, access, batchId);
     if (batch.status !== 'checked') throw conflict(batch.status === 'committed' ? 'This import was already brought in.' : 'Check the file before you bring it in.');
     const options = readOptions(batch.options);
-    if (isSkillStream(batch.stream)) return commitStreamBatch(tx, ctx, access, batch, options);
+    if (isRowStream(batch.stream)) return commitStreamBatch(tx, ctx, access, batch, options);
     const { rows, plans, lookups } = await planBatch(tx, ctx, access, batchId, options);
     await storePlans(tx, ctx, rows, plans);
     const summary = summarize(plans);
@@ -570,12 +576,12 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
 
 /** Commit of a certifications or skills batch: the same all or nothing rule, the same counts and undo window. */
 async function commitStreamBatch(tx: Transaction, ctx: DomainContext, access: CrewAccess, batch: typeof importBatches.$inferSelect, options: ImportOptions): Promise<CommitResult> {
-  const stream = batch.stream as SkillStream;
+  const stream = batch.stream as RowStream;
   const { rows, plans } = await planStreamBatch(tx, ctx, access, batch.id, stream, options);
   await storePlans(tx, ctx, rows, plans);
   const summary = summarize(plans);
   if (summary.error > 0 && options.mode === 'all') throw invalid(`${summary.error} ${summary.error === 1 ? 'row has' : 'rows have'} an error. Fix the file, or choose to skip bad rows.`);
-  const written = await commitSkillStream(tx, ctx, access, stream, batch.id, rows, plans);
+  const written = stream === 'plan_inputs' ? await commitPlanInputs(tx, ctx, batch.id, rows, plans) : await commitSkillStream(tx, ctx, access, stream, batch.id, rows, plans);
   const undoUntil = new Date(Date.now() + UNDO_DAYS * 86_400_000);
   await tx
     .update(importBatches)
@@ -652,8 +658,8 @@ export const undoImport = scoped(async function undoImport(ctx: DomainContext, b
     if (batch.status !== 'committed' || !batch.committedAt) throw conflict('Only an import that was brought in can be undone.');
     if (!batch.undoUntil || batch.undoUntil < new Date()) throw conflict(`Undo lasts ${UNDO_DAYS} days. This import is older than that.`);
     const rows = await tx.select().from(importRows).where(and(eq(importRows.orgId, ctx.orgId), eq(importRows.batchId, batchId), inArray(importRows.action, ['create', 'update']))).orderBy(desc(importRows.rowNumber));
-    if (isSkillStream(batch.stream)) {
-      const result = await undoSkillStream(tx, ctx, access, batch.stream, batch.committedAt, rows.filter((row) => row.entityId));
+    if (isRowStream(batch.stream)) {
+      const result = batch.stream === 'plan_inputs' ? await undoPlanInputs(tx, ctx, access, rows.filter((row) => row.entityId)) : await undoSkillStream(tx, ctx, access, batch.stream, batch.committedAt, rows.filter((row) => row.entityId));
       await tx.update(importBatches).set({ status: 'undone', undoneAt: new Date(), updatedAt: new Date() }).where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
       await logActivity(tx, ctx, { verb: 'import.undone', entityType: 'import_batch', entityId: batchId, after: result });
       return result;

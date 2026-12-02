@@ -62,6 +62,8 @@ const UNIQUE_MESSAGES: Readonly<Record<string, string>> = {
   shift_requests_pending_key: 'You already asked about this shift. Your supervisor will decide soon.',
   people_badge_key: 'Another person already has that badge.',
   vendors_org_name_unique: 'Another vendor already has that name.',
+  plan_paces_live_key: 'There is already a pace for this work, site and start date. Change that one instead.',
+  plan_signals_deal_key: 'That won deal is already on the list.',
 };
 
 /** Turns database refusals (unique keys, bad references, checks) into plain DomainErrors. */

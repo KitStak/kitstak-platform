@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { CornerDownLeft, Download, Keyboard, LayoutGrid, Lock, LogOut, Moon, Rocket, Search, Sun, TabletSmartphone, UserPlus, UserCheck, Wrench } from 'lucide-react';
+import { CornerDownLeft, Download, Keyboard, LayoutGrid, Lock, LogOut, Moon, Rocket, Search, Sun, TabletSmartphone, TrendingUp, UserPlus, UserCheck, Wrench } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
 import { Kbd, cn, toast } from '@/components/ui';
@@ -130,6 +130,11 @@ export function CommandPalette() {
             {canCrew(crewRole, 'punch:edit') ? (
               <Item value="Fix time cards" keywords={['needs a fix', 'missing clock out', 'punch']} icon={<Wrench aria-hidden />} onSelect={() => go(routes.timeFixes())}>
                 Fix time cards
+              </Item>
+            ) : null}
+            {canCrew(crewRole, 'plan:read') ? (
+              <Item value="Who is short this week" keywords={['labor plan', 'people short', 'fill the gap', 'temps', 'pace']} icon={<TrendingUp aria-hidden />} onSelect={() => go(routes.plan())}>
+                Who is short this week
               </Item>
             ) : null}
             {canCrew(crewRole, 'export:payroll') ? (

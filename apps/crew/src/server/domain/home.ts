@@ -3,7 +3,7 @@
  * worked hours against scheduled hours, and the time cards that need a fix, worst first, plus the
  * setup checklist until it is done. Leads see their crew only (the today board already scopes).
  * Weeks waiting for approval came with Phase 4, time off and attendance with Phase 5, cards ending within 30 days
- * with Phase 6; the plan gap joins with Phase 7.
+ * with Phase 6; the labor plan gap for the next 3 days with Phase 7.
  */
 import 'server-only';
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
@@ -22,6 +22,7 @@ import { readWeeksToApprove } from './approvals';
 import { readAttendance } from './attendance';
 import { countTimeOffWaiting } from './time-off-reads';
 import { countCertsEnding } from './skills-reads';
+import { readHomePlan, type HomePlanDay } from './plan';
 import { canCrew } from '@/lib/permissions';
 
 export interface HomeSite {
@@ -47,6 +48,8 @@ export interface HomeDto {
   readonly attendanceWeek: { readonly late: number; readonly earlyOut: number; readonly noShow: number; readonly calledOut: number } | null;
   /** Cards ending in the next 30 days or already ended (readers who manage skills), or null. */
   readonly certsEnding: Awaited<ReturnType<typeof countCertsEnding>>;
+  /** Days of the next 3 that are people short or extra ("Tuesday: 3 people short"), or null for readers without the plan. */
+  readonly planGaps: readonly HomePlanDay[] | null;
 }
 
 export const readHome = scoped(async function readHome(ctx: DomainContext): Promise<HomeDto> {
@@ -54,6 +57,7 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
   const [boards, needsFix, signals, weeksToApprove, timeOffWaiting] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId }).catch(() => null), readWeeksToApprove(ctx), countTimeOffWaiting(ctx)]);
   const attendanceWeek = canCrew(access.role, 'attendance:read') ? await readAttendance(ctx, {}).then((dto) => ({ late: dto.totals.late, earlyOut: dto.totals.early_out, noShow: dto.totals.no_call_no_show, calledOut: dto.totals.called_out })).catch(() => null) : null;
   const certsEnding = await countCertsEnding(ctx).catch(() => null);
+  const planGaps = await readHomePlan(ctx).catch(() => null);
   const siteRows = boards.length > 0 ? await db.select({ id: sites.id, weekStart: sites.weekStart }).from(sites).where(and(eq(sites.orgId, ctx.orgId), inArray(sites.id, boards.map((board) => board.siteId)))) : [];
   const out: HomeSite[] = [];
   for (const board of boards) {
@@ -80,5 +84,5 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     });
   }
   const steps = setupChecklist(signals);
-  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', weeksToApprove, timeOffWaiting, attendanceWeek, certsEnding };
+  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', weeksToApprove, timeOffWaiting, attendanceWeek, certsEnding, planGaps };
 });

@@ -42,7 +42,7 @@ export const PHASE_NAMES: Readonly<Record<BuildPhase, string>> = {
 };
 
 /** The last build phase that is live: pages of this phase or earlier render their real screens. */
-export const BUILT_PHASE: BuildPhase = 6;
+export const BUILT_PHASE: BuildPhase = 7;
 
 /** "Arrives in phase 3: Time clock". */
 export function arrivesIn(phase: BuildPhase): string {

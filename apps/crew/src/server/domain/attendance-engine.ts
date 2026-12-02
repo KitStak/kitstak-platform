@@ -20,11 +20,12 @@
 import 'server-only';
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
-import { attendanceEvents, people, publishedAssignments, publishedShifts, punches, sites, timeOffRequests } from '@/server/db/schema';
+import { attendanceEvents, people, publishedAssignments, publishedShifts, punches, sites, timeDays, timeOffRequests } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import { detectAttendance, type AutoAttendanceKind } from '@/lib/time/attendance';
 import { todayInZone } from './_shared';
 import { rulesInForce } from './time-cards';
+import { fillPlanActuals, takePlanSnapshot } from './plan-core';
 
 /** How far back the first rollover of a site reaches. */
 export const FIRST_ROLLOVER_DAYS = 7;
@@ -129,7 +130,25 @@ export async function rolloverSite(tx: Executor, orgId: string, siteId: string, 
     total.removed += result.removed;
   }
   if (!site.last || site.last < yesterday) await tx.update(sites).set({ lastRolloverDate: yesterday }).where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
+  await planAtDayStart(tx, orgId, siteId, from, yesterday);
   return { ...total, through: yesterday };
+}
+
+/**
+ * The labor plan at the site's day start (SPEC 5.7): the snapshot of today's plan, taken once, and the worked
+ * hours of the days just rolled over, from their time cards, so the plan page can show plan against actual.
+ */
+async function planAtDayStart(tx: Executor, orgId: string, siteId: string, from: string, through: string): Promise<void> {
+  const [site] = await tx.select().from(sites).where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
+  if (!site) return;
+  await takePlanSnapshot(tx, orgId, { id: site.id, code: site.code, name: site.name, timezone: site.timezone, weekStart: site.weekStart, defaultTemplateId: site.defaultTemplateId }, addDays(through, 1));
+  if (from > through) return;
+  const worked = await tx.select({ workDate: timeDays.workDate, minutes: timeDays.workedMinutes }).from(timeDays).where(and(eq(timeDays.orgId, orgId), eq(timeDays.siteId, siteId), gte(timeDays.workDate, from), lte(timeDays.workDate, through)));
+  const byDate = new Map<string, number>();
+  for (const row of worked) byDate.set(row.workDate, (byDate.get(row.workDate) ?? 0) + row.minutes);
+  const dates: string[] = [];
+  for (let date = from; date <= through; date = addDays(date, 1)) dates.push(date);
+  await fillPlanActuals(tx, orgId, siteId, dates, byDate);
 }
 
 /** True when the site clock is past the rollover hour and yesterday was not worked yet. */

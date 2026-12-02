@@ -76,3 +76,13 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `min_level`; unique `(org, target_type, target_id, type or skill)`; `target_id` has no FK, reads join the live target).
   Certifications and skills cascade from the person; requirements and person skills cascade from their type or skill. RLS and
   crew_app grants on all five. Safe to run again. The labor plan migration of Phase 7 is 0008.
+- **0008_crew_plan** (Phase 7). SPEC 5.7: `plan_paces` (site or all sites with a null site, activity kit_build,
+  receiving, pick_pack or other, `unit_label`, `units_per_labor_hour > 0`, `effective_from`; one live pace per site,
+  activity and date), `plan_inputs` (SRC columns, `unit_label`, `units >= 0`, a null pace means look it up,
+  `setup_hours`, `pulse_job_id`, `pm_build_id` and `wms_ref` with no FK, `locked_fields`, unique source ref),
+  `plan_days` (PK org, site, date; typed `indirect_hours`, null means use `settings.indirect_bp`), `plan_snapshots`
+  (one per site and day, taken by the day rollover; `actual_worked_hours` filled when the rollover works that day),
+  `plan_signals` (new work coming, typed or from a won CRM deal, unique live per deal). Two columns on 0000 tables:
+  `labor_classes.wage_cents` (typed hourly wage for the temp cost when Pulse is absent, pay rights only) and
+  `settings.plan_temp_class_id` (composite FK, goes to null). Every plan table cascades from the org and its site.
+  RLS and crew_app grants on all five. Safe to run again. The next Crew migration is **0009**.

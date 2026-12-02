@@ -35,6 +35,8 @@ export interface StreamPlan {
   readonly changes: string[];
   readonly cert?: { readonly typeId: string; readonly earnedOn: string | null; readonly expiresOn: string | null; readonly note: string | null | undefined } | null;
   readonly skill?: { readonly skillId: string | null; readonly kind: SkillKind; readonly name: string; readonly level: number } | null;
+  /** Plan inputs stream (plan-imports.ts). */
+  readonly planInput?: import('./plan-imports').PlanInputPlan | null;
 }
 
 const lc = (text: string | null | undefined): string => (text ?? '').trim().toLowerCase();

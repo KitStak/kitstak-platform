@@ -13,13 +13,17 @@ import { checkImportAction, createImportBatchAction } from '@/server/actions/imp
 import { CSV_LIMITS, parseCsv, type ParsedCsv } from '@/lib/csv/parse';
 import { mapHeaders } from '@/lib/csv/headers';
 import { toCsv } from '@/lib/csv/write';
-import { STREAM_COLUMNS, type SkillStream } from '@/lib/csv/skill-files';
+import { STREAM_COLUMNS, type SkillStream, type StreamColumn } from '@/lib/csv/skill-files';
+import { PLAN_INPUT_COLUMNS } from '@/lib/csv/plan-inputs';
+
+type UploadStream = SkillStream | 'plan_inputs';
+const COLUMNS: Readonly<Record<UploadStream, readonly StreamColumn[]>> = { ...STREAM_COLUMNS, plan_inputs: PLAN_INPUT_COLUMNS };
 import { routes } from '@/lib/routes';
 import { NONE } from '@/features/people/bits';
 
 const CHUNK = 500;
 
-const WORDS: Readonly<Record<SkillStream, { readonly title: string; readonly intro: string; readonly file: string }>> = {
+const WORDS: Readonly<Record<UploadStream, { readonly title: string; readonly intro: string; readonly file: string }>> = {
   certifications: {
     title: 'Certifications',
     intro: 'One row per card. Rows match by employee number, certification code and earned date, so the same file can come in again with nothing doubled. Leave the end date empty and Crew works it out from the months the certification is good for.',
@@ -29,6 +33,11 @@ const WORDS: Readonly<Record<SkillStream, { readonly title: string; readonly int
     title: 'Skills',
     intro: 'One row per person and skill, with a level from 0 (In training) to 3 (Can train others). Rows match by employee number, skill kind and skill name. A file changes levels; it never takes a skill off a person.',
     file: 'skills',
+  },
+  plan_inputs: {
+    title: 'Plan inputs',
+    intro: 'One row per piece of work and day: kits to build, cartons to receive, lines to pick. Rows match by entry id, else by day, site and work name, so a changed file updates the plan instead of doubling it. Leave the pace empty to use the target pace on file.',
+    file: 'plan_inputs',
   },
 };
 
@@ -50,9 +59,9 @@ async function sha256Hex(text: string): Promise<string | null> {
   }
 }
 
-export function StreamUpload({ stream }: { readonly stream: SkillStream }) {
+export function StreamUpload({ stream }: { readonly stream: UploadStream }) {
   const router = useRouter();
-  const columns = STREAM_COLUMNS[stream];
+  const columns = COLUMNS[stream];
   const words = WORDS[stream];
   const [file, setFile] = useState<{ name: string; size: number; text: string; parsed: ParsedCsv } | null>(null);
   const [mapping, setMapping] = useState<(string | null)[]>([]);

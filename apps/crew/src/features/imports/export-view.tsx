@@ -87,8 +87,8 @@ export function SkillsExport({ sites }: { readonly sites: readonly SelectOption[
   const query = site !== ALL ? `?site=${encodeURIComponent(site)}` : '';
   const link = 'inline-flex h-8 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted';
   return (
-    <Panel title="Certifications and skills">
-      <p className="mb-3 text-sm text-fg-secondary">Every card and every skill level, in the same columns as their import templates. Change them in Excel and import them back on Import.</p>
+    <Panel title="Certifications, skills and plan inputs">
+      <p className="mb-3 text-sm text-fg-secondary">Every card, every skill level and every piece of planned work, in the same columns as their import templates. Change them in Excel and import them back on Import.</p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Site" className="w-56">
           {({ inputId }) => <Select id={inputId} value={site} onValueChange={setSite} options={[{ value: ALL, label: 'Every site' }, ...sites]} />}
@@ -100,6 +100,10 @@ export function SkillsExport({ sites }: { readonly sites: readonly SelectOption[
         <a href={`/api/v1/export/skills.csv${query}`} className={link} data-testid="export-skills">
           <Download aria-hidden className="size-4" />
           skills.csv
+        </a>
+        <a href={`/api/v1/export/plan_inputs.csv${query}`} className={link} data-testid="export-plan-inputs">
+          <Download aria-hidden className="size-4" />
+          plan_inputs.csv
         </a>
       </div>
     </Panel>

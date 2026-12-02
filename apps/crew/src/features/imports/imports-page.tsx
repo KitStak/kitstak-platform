@@ -9,7 +9,6 @@ import { getImportBatch, listImportBatches } from '@/server/domain/imports';
 import { isDomainError } from '@/server/errors';
 import { pageFor } from '@/server/page';
 import { formatWhen } from '@/lib/dates';
-import { arrivesIn } from '@/lib/pages';
 import { routes } from '@/lib/routes';
 import { ImportBatchView } from './import-batch';
 import { ImportUpload } from './import-center';
@@ -20,7 +19,6 @@ const READY_ELSEWHERE = [
   { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import a balance file on Time off, Balances. Every row is checked first.' },
 ];
 
-const LATER = [{ name: 'Plan inputs', phase: 7 as const }];
 
 /** `/import` (docs/crew/SPEC.md section 7): the People stream now, the other streams with their phases. */
 export async function ImportsPage() {
@@ -32,7 +30,7 @@ export async function ImportsPage() {
     <Page
       title="Import"
       icon={<FileSpreadsheet aria-hidden className="size-6 text-icon" />}
-      subtitle="Bring people, certifications and skills in from a spreadsheet. Every row is checked first, with a plain message on the exact cell."
+      subtitle="Bring people, certifications, skills and plan inputs in from a spreadsheet. Every row is checked first, with a plain message on the exact cell."
       actions={can('export:run') ? <ButtonLink href={routes.exportCenter()} variant="secondary">Export</ButtonLink> : null}
     >
       <div className="flex flex-col gap-4">
@@ -40,6 +38,7 @@ export async function ImportsPage() {
         <div className="grid gap-4 xl:grid-cols-2">
           <StreamUpload stream="certifications" />
           <StreamUpload stream="skills" />
+          <StreamUpload stream="plan_inputs" />
         </div>
         <Panel title="More files">
           <ul className="grid gap-2 sm:grid-cols-4">
@@ -49,12 +48,6 @@ export async function ImportsPage() {
                   {stream.name}
                 </Link>
                 <p className="text-xs text-fg-muted">{stream.detail}</p>
-              </li>
-            ))}
-            {LATER.map((stream) => (
-              <li key={stream.name} className="rounded-lg border border-border-subtle bg-sunken p-3">
-                <p className="text-sm font-medium text-fg">{stream.name}</p>
-                <p className="text-xs text-fg-muted">{arrivesIn(stream.phase)}</p>
               </li>
             ))}
           </ul>
