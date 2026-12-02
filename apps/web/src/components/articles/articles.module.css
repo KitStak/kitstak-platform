@@ -18,10 +18,10 @@
 .heroTitle {
   margin-top: 0;
   max-width: 22ch;
-  font-size: 56px;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
   letter-spacing: -1px;
-  line-height: 1.15;
-  font-weight: 700;
+  font-weight: 600;
   text-wrap: balance;
 }
 .heroLead {
@@ -78,7 +78,7 @@
   font-size: clamp(20px, 1.8vw, 24px);
   line-height: 1.25;
   letter-spacing: -0.02em;
-  font-weight: 700;
+  font-weight: 600;
   text-wrap: balance;
 }
 .cardBody {
@@ -111,7 +111,7 @@
 }
 .sideTitle {
   font-size: var(--type-md);
-  font-weight: 700;
+  font-weight: 600;
 }
 .side p {
   color: var(--text-secondary);
@@ -131,14 +131,14 @@
   font-size: clamp(24px, 2.4vw, 32px);
   line-height: 1.2;
   letter-spacing: -0.02em;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   text-wrap: balance;
 }
 .prose h3 {
   margin-top: 1.8em;
   font-size: clamp(19px, 1.6vw, 22px);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 .prose strong {
@@ -167,7 +167,7 @@
   background: var(--surface-sunken);
 }
 .calloutTitle {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 .callout p + p {
@@ -219,7 +219,7 @@
 }
 .moreTitle {
   font-size: clamp(22px, 2.2vw, 28px);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   margin-bottom: 24px;
 }

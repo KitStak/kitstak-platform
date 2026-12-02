@@ -7,7 +7,7 @@ import styles from './hero.module.css';
 export function Hero() {
   return (
     <section id="top" className={styles.hero} aria-labelledby="hero-heading">
-      <div className={`container ${styles.inner}`}>
+      <div className="container">
         <div className={styles.copy}>
           <h1 id="hero-heading" className={styles.title}>
             Your everyday business suite
@@ -33,7 +33,7 @@ export function Hero() {
             src="/pulse/shots/jobs-desktop-light-1200.webp"
             alt="Sample job list in KitStak Pulse, with profit by job"
             width={1200}
-            height={750}
+            height={693}
           />
           <figcaption>Sample data. Jobs in KitStak Pulse.</figcaption>
         </figure>

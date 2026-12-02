@@ -1,47 +1,61 @@
 .footer {
-  border-top: 1px solid var(--border-subtle);
+  background: var(--navy);
+  color: var(--navy-text);
   padding: 72px 0 32px;
-  background: var(--surface-app);
 }
 .inner {
   display: grid;
-  grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr);
-  gap: 40px 32px;
-}
-.cols {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px;
+  gap: 40px;
 }
 .tag {
   margin-top: 16px;
-  color: var(--text-muted);
-  font-size: var(--type-base);
+  max-width: 36em;
+  color: var(--navy-muted);
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(140px, 1fr);
+  gap: 32px;
+}
+.cols {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
 }
 .colTitle {
-  font-size: var(--type-sm);
-  font-weight: var(--weight-semibold);
+  font-size: var(--type-small);
+  font-weight: 600;
   letter-spacing: 0;
-  line-height: 1.4;
-  color: var(--text-muted);
+  line-height: var(--type-small-line);
+  color: var(--navy-text);
   margin-bottom: 14px;
 }
-.col ul {
+.col ul,
+.contact {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.col ul {
   display: grid;
   gap: 4px;
 }
-.col a {
+.contact p {
+  margin: 0 0 8px;
+}
+.col a,
+.contact a,
+.legal a {
   display: inline-block;
   padding: 4px 0;
-  font-size: var(--type-base);
-  color: var(--text-secondary);
-  transition: color var(--duration-normal) var(--ease-out);
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
+  color: var(--navy-muted);
 }
-.col a:hover {
-  color: var(--text-primary);
+.footer a:hover {
+  color: var(--navy-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -50,21 +64,25 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-top: 64px;
+  margin-top: 48px;
   padding-top: 24px;
-  border-top: 1px solid var(--border-subtle);
-  font-size: var(--type-sm);
-  color: var(--text-muted);
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
+  color: var(--navy-muted);
 }
 .legal {
   display: flex;
   gap: 16px;
 }
-.legal a:hover {
-  color: var(--brand-red);
+@media (max-width: 1000px) {
+  .columns,
+  .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-@media (max-width: 800px) {
-  .inner,
+@media (max-width: 640px) {
+  .columns,
   .cols {
     grid-template-columns: 1fr;
   }

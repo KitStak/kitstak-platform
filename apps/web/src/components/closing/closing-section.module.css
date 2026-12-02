@@ -1,8 +1,7 @@
 .band {
-  background: #f7f7f5;
-  color: var(--text-primary);
+  background: var(--navy);
+  color: var(--navy-text);
   padding: 96px 0;
-  border-top: 1px solid #e5e5e0;
 }
 .inner {
   display: grid;
@@ -13,11 +12,11 @@
   margin-bottom: 24px;
 }
 .title {
-  font-size: 36px;
+  font-size: var(--type-h2);
   font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.2;
-  max-width: 22ch;
+  line-height: var(--type-h2-line);
+  color: var(--navy-text);
 }
 .actions {
   margin-top: 28px;
@@ -25,17 +24,28 @@
   flex-wrap: wrap;
   gap: 12px;
 }
+.band :global(.btn-ghost) {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.72);
+  color: var(--navy-text);
+}
+.band :global(.btn-ghost:hover) {
+  background: rgb(255 255 255 / 0.08);
+  border-color: #ffffff;
+  color: var(--navy-text);
+}
 .note {
   margin-top: 16px;
-  font-size: 14px;
-  color: var(--text-secondary);
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
+  color: var(--navy-muted);
   max-width: 52ch;
 }
 @media (max-width: 640px) {
   .band {
     padding: 64px 0;
   }
-  .title {
-    font-size: 28px;
+  .actions :global(.btn) {
+    width: 100%;
   }
 }

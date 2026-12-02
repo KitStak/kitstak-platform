@@ -64,17 +64,17 @@
 }
 .title {
   margin-top: 16px;
-  font-size: 56px;
+  font-size: var(--type-h1);
   letter-spacing: -1px;
-  line-height: 1.15;
-  font-weight: 700;
+  line-height: var(--type-h1-line);
+  font-weight: 600;
   max-width: 18ch;
   text-wrap: balance;
 }
 .lead {
   margin-top: 20px;
-  font-size: 18px;
-  line-height: 28px;
+  font-size: var(--type-lead);
+  line-height: var(--type-lead-line);
   max-width: 52ch;
   color: var(--text-secondary);
 }
@@ -143,9 +143,6 @@
 @media (max-width: 640px) {
   .hero {
     padding: 96px 0 32px;
-  }
-  .title {
-    font-size: 36px;
   }
   .actions :global(.btn) {
     width: 100%;

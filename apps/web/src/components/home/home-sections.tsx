@@ -1,9 +1,25 @@
 import Link from 'next/link';
 import { listPrice, monthlyTerms } from '@/lib/pricing';
+import { AppIcon } from '../app-icon';
 import { TEAM1 } from '../customers/team1-content';
 import { PRODUCT_IDS, PRODUCT_ROUTE, ROUTES, PRICING_LINK_LABEL } from '../site-links';
 import type { ProductId } from '../site-links';
 import styles from './home-sections.module.css';
+
+const CLAIMS: readonly { readonly title: string; readonly body: string }[] = [
+  {
+    title: 'Customers and sales',
+    body: 'Accounts, deals and follow-ups stay with the work they start.',
+  },
+  {
+    title: 'Inventory and orders',
+    body: 'Receiving, stock, picks and shipments stay with the same customer.',
+  },
+  {
+    title: 'Invoices and the books',
+    body: 'Job profit, invoices and month-end close use the orders already in the system.',
+  },
+];
 
 const PRODUCTS: readonly {
   readonly id: ProductId;
@@ -51,47 +67,86 @@ const NAMES: Readonly<Record<ProductId, string>> = {
   ledger: 'KitStak Ledger',
 };
 
-/** The home page under the hero: the problem, four products, the customer, and prices. */
+/** One real customer. Add another entry here when there is another story to tell. */
+const STORIES = [
+  {
+    id: 'team-1',
+    title: 'How Team 1 runs on KitStak',
+    quote: TEAM1.shortQuote,
+    cite: `${TEAM1.person.name}, ${TEAM1.person.title}`,
+    disclosure: TEAM1.disclosure,
+    href: ROUTES.team1,
+    link: 'Team 1: fulfillment and supplier services',
+  },
+] as const;
+
+/** The home page under the hero: three claims, six products, the customer, and prices. */
 export function HomeSections() {
   return (
     <>
       <section className="section" aria-labelledby="problem-heading">
-        <div className={`container ${styles.problem}`}>
+        <div className="container">
           <h2 id="problem-heading">Customers, inventory and the books in one system</h2>
-          <p>
-            A growing business often keeps customers in one tool, inventory in another, and profit in a spreadsheet.
-          </p>
-          <p>KitStak keeps the customer, the work and the bill together, so the same work is not typed in twice.</p>
+          <div className={styles.claims}>
+            <div className={styles.claimList}>
+              {CLAIMS.map((claim) => (
+                <div key={claim.title} className={styles.claim}>
+                  <h3>{claim.title}</h3>
+                  <p>{claim.body}</p>
+                </div>
+              ))}
+            </div>
+            <figure className={styles.frame}>
+              <img
+                src="/pulse/shots/home-desktop-light-1200.webp"
+                alt="Sample KitStak Pulse home for this month, with profit and jobs that need attention"
+                width={1200}
+                height={925}
+              />
+              <figcaption>Sample data. Home in KitStak Pulse.</figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
-      <section className={`section ${styles.sunken}`} aria-label="Products">
+      <section className={`section ${styles.sunken}`} aria-labelledby="products-heading">
         <div className="container">
+          <h2 id="products-heading">What each product does</h2>
           <ul className={styles.cards}>
             {PRODUCTS.map((product) => (
-              <li key={product.id} className={styles.card}>
-                <h2>{product.title}</h2>
-                <p>{product.body}</p>
-                <Link href={PRODUCT_ROUTE[product.id]}>{NAMES[product.id]}</Link>
+              <li key={product.id}>
+                <Link href={PRODUCT_ROUTE[product.id]} className={styles.card}>
+                  <AppIcon app={product.id} size={44} />
+                  <h3>{product.title}</h3>
+                  <p>{product.body}</p>
+                  <span>{NAMES[product.id]}</span>
+                </Link>
               </li>
             ))}
           </ul>
         </div>
       </section>
 
-      <section className="section" aria-labelledby="team1-heading">
-        <div className={`container ${styles.story}`}>
-          <h2 id="team1-heading">How Team 1 runs on KitStak</h2>
-          <blockquote>
-            <p>“{TEAM1.shortQuote}”</p>
-          </blockquote>
-          <p className={styles.cite}>
-            {TEAM1.person.name}, {TEAM1.person.title}
-          </p>
-          <p>{TEAM1.disclosure}</p>
-          <p>
-            <Link href={ROUTES.team1}>Team 1: fulfillment and supplier services</Link>
-          </p>
+      <section className="section" aria-labelledby="customers-heading">
+        <div className="container">
+          <h2 id="customers-heading">Customer stories</h2>
+          <ul className={styles.stories}>
+            {STORIES.map((story) => (
+              <li key={story.id}>
+                <article className={styles.story}>
+                  <h3>{story.title}</h3>
+                  <blockquote>
+                    <p>“{story.quote}”</p>
+                  </blockquote>
+                  <p className={styles.cite}>{story.cite}</p>
+                  <p>{story.disclosure}</p>
+                  <p>
+                    <Link href={story.href}>{story.link}</Link>
+                  </p>
+                </article>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

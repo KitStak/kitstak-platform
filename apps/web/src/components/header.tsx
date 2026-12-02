@@ -7,7 +7,7 @@ import { Logo } from './logo';
 import { MobileMenu } from './nav/mobile-menu';
 import { PRIMARY_NAV, PRODUCT_PATHS, RESOURCES_NAV, isCurrentPath } from './nav/nav-data';
 import { ProductsMenu } from './nav/products-menu';
-import { LINKS, ROUTES, START_LABEL, startFreeHref } from './site-links';
+import { DEMO_LABEL, LINKS, ROUTES, START_LABEL, startFreeHref } from './site-links';
 import styles from './header.module.css';
 
 const HEADER_HEIGHT = 72;
@@ -171,7 +171,9 @@ export function Header({ solid = false }: { readonly solid?: boolean } = {}) {
           <a href={LINKS.portal} className={styles.signIn}>
             Sign in
           </a>
-          {/* The short road: four fields on portal sign-up. The wizard is "Help me choose" in the hero and the footer. */}
+          <Link href={ROUTES.demo} className={`btn btn-ghost ${styles.cta} ${styles.demo}`}>
+            {DEMO_LABEL}
+          </Link>
           <a href={startFreeHref()} className={`btn btn-primary ${styles.cta}`} data-testid="header-start">
             {START_LABEL}
           </a>

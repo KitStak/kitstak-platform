@@ -14,10 +14,10 @@
   color: var(--on-brand-muted);
 }
 .heroTitle {
-  font-size: 56px;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
   letter-spacing: -1px;
-  line-height: 1.15;
-  font-weight: 700;
+  font-weight: 600;
   text-wrap: balance;
 }
 .heroLead {

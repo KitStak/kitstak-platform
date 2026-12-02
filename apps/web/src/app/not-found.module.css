@@ -7,8 +7,9 @@
   display: none;
 }
 .title {
-  font-size: var(--type-hero);
-  font-weight: 700;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
+  font-weight: 600;
   letter-spacing: -1px;
 }
 .lead {

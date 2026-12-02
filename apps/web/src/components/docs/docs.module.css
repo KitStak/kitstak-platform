@@ -13,10 +13,10 @@
 .heroTitle {
   margin-top: 0;
   max-width: 20ch;
-  font-size: 56px;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
   letter-spacing: -1px;
-  line-height: 1.15;
-  font-weight: 700;
+  font-weight: 600;
   text-wrap: balance;
 }
 .heroLead {
@@ -52,7 +52,7 @@
 }
 .appCardTitle {
   font-size: clamp(22px, 2vw, 26px);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .appCardTitle a {
@@ -102,7 +102,7 @@
 }
 .overviewSection h2 {
   font-size: clamp(22px, 2.2vw, 28px);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .overviewList {
@@ -130,7 +130,7 @@
 }
 .overviewItemTitle {
   display: block;
-  font-weight: 700;
+  font-weight: 600;
 }
 .overviewItemDesc {
   display: block;
@@ -216,7 +216,7 @@
   cursor: pointer;
   padding: 6px 10px;
   font-size: var(--type-sm);
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
@@ -271,7 +271,7 @@
   font-size: clamp(32px, 3.6vw, 46px);
   line-height: 1.08;
   letter-spacing: -0.035em;
-  font-weight: 800;
+  font-weight: 600;
   text-wrap: balance;
 }
 .lead {
@@ -303,7 +303,7 @@
   font-size: var(--type-sm);
 }
 .tocTitle {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 8px;
 }
@@ -348,12 +348,12 @@
   font-size: clamp(22px, 2vw, 28px);
   line-height: 1.2;
   letter-spacing: -0.02em;
-  font-weight: 800;
+  font-weight: 600;
 }
 .prose h3 {
   margin-top: 1.8em;
   font-size: clamp(18px, 1.4vw, 20px);
-  font-weight: 700;
+  font-weight: 600;
 }
 .anchor {
   color: inherit;
@@ -393,7 +393,7 @@
   color: var(--text-muted);
 }
 .prose ol > li::marker {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -493,7 +493,7 @@
 .pagerTitle {
   display: block;
   margin-top: 4px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .help {
   margin-top: 24px;
@@ -575,7 +575,7 @@
 .resultTitle {
   display: block;
   margin-top: 2px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .resultDesc {
   display: block;
@@ -618,7 +618,7 @@
     display: block;
     cursor: pointer;
     padding: 12px 16px;
-    font-weight: 700;
+    font-weight: 600;
   }
   .sidebarInner {
     padding: 0 12px 14px;

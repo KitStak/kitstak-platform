@@ -117,7 +117,7 @@
 }
 .actions :global(.btn) {
   justify-content: center;
-  height: 52px;
+  height: 44px;
 }
 @media (min-width: 901px) {
   .panel {

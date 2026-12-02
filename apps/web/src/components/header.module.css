@@ -170,9 +170,15 @@
   transform: translateY(-4px) rotate(-45deg);
 }
 
+@media (max-width: 1080px) {
+  .demo {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   .nav,
-  .signIn {
+  .signIn,
+  .demo {
     display: none;
   }
   .burger {

@@ -12,10 +12,10 @@
   align-items: center;
 }
 .heroTitle {
-  font-size: 56px;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
   letter-spacing: -1px;
-  line-height: 1.15;
-  font-weight: 700;
+  font-weight: 600;
 }
 .heroLead {
   margin-top: 32px;

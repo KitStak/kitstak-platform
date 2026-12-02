@@ -16,10 +16,10 @@
 .title {
   margin-top: 0;
   max-width: 22ch;
-  font-size: 56px;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
   letter-spacing: -1px;
-  line-height: 1.15;
-  font-weight: 700;
+  font-weight: 600;
   text-wrap: balance;
 }
 .lead {
@@ -92,7 +92,7 @@
   font-size: clamp(26px, 3.4vw, 46px);
   line-height: 1.2;
   letter-spacing: -0.025em;
-  font-weight: 700;
+  font-weight: 600;
   text-wrap: balance;
 }
 .quote::before {
@@ -118,13 +118,13 @@
   border-radius: 50%;
   background: var(--surface-brand);
   color: var(--brand-cream);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   flex: none;
 }
 .citeName {
   display: block;
-  font-weight: 700;
+  font-weight: 600;
 }
 .citeTitle {
   display: block;
@@ -150,7 +150,7 @@
   font-size: var(--type-h2);
   line-height: 1;
   letter-spacing: -0.035em;
-  font-weight: 800;
+  font-weight: 600;
   max-width: 13ch;
   text-wrap: balance;
 }
@@ -214,7 +214,7 @@
 }
 .stepTitle {
   font-size: var(--type-lg);
-  font-weight: 700;
+  font-weight: 600;
 }
 .stepBody {
   margin-top: 6px;
@@ -243,7 +243,7 @@
   display: block;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: clamp(18px, 1.6vw, 22px);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 .codeLabel {
@@ -303,7 +303,7 @@
   font-size: clamp(26px, 3.2vw, 44px);
   line-height: 1.2;
   letter-spacing: -0.025em;
-  font-weight: 700;
+  font-weight: 600;
   text-wrap: balance;
 }
 .bandCite {
@@ -358,7 +358,7 @@
   font-size: clamp(26px, 3vw, 40px);
   line-height: 1.1;
   letter-spacing: -0.03em;
-  font-weight: 800;
+  font-weight: 600;
   text-wrap: balance;
 }
 .storyCardBody {

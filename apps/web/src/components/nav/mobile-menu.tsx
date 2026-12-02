@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { LINKS, ROUTES, START_LABEL, startFreeHref } from '../site-links';
+import { DEMO_LABEL, LINKS, ROUTES, START_LABEL, startFreeHref } from '../site-links';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
 import { PLANNED_NAV, PRIMARY_NAV, PRODUCT_NAV, RESOURCES_NAV, isCurrentPath } from './nav-data';
@@ -124,6 +124,9 @@ export function MobileMenu({ id, isOpen, pathname, onClose }: MobileMenuProps) {
           <a href={startFreeHref()} className="btn btn-primary">
             {START_LABEL}
           </a>
+          <Link href={ROUTES.demo} className="btn btn-ghost" onClick={onClose}>
+            {DEMO_LABEL}
+          </Link>
           <a href={LINKS.portal} className="btn btn-ghost">
             Sign in
           </a>

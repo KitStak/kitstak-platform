@@ -1,72 +1,141 @@
-.problem {
+.claims {
   display: grid;
-  gap: 12px;
-  max-width: 68ch;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 48px;
+  align-items: center;
+  margin-top: 40px;
 }
-.problem p,
-.story p,
-.card p {
+.claimList {
+  display: grid;
+}
+.claim {
+  padding: 20px 0;
+  border-top: 1px solid #e5e5e0;
+}
+.claim:last-child {
+  border-bottom: 1px solid #e5e5e0;
+}
+.claim p {
+  margin-top: 8px;
   color: var(--text-secondary);
-  font-size: 16px;
-  line-height: 26px;
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
+}
+.frame {
+  margin: 0;
+  background: #ffffff;
+  border: 1px solid #e5e5e0;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgb(10 22 40 / 0.08);
+  overflow: hidden;
+}
+.frame img {
+  width: 100%;
+  height: auto;
+}
+.frame figcaption {
+  padding: 12px 16px;
+  border-top: 1px solid #e5e5e0;
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
+  color: var(--text-secondary);
 }
 .sunken {
   background: #f7f7f5;
 }
 .cards {
   list-style: none;
-  margin: 0;
+  margin: 32px 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+  align-items: stretch;
+}
+.cards > li {
+  display: flex;
+  min-width: 0;
 }
 .card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
   background: #ffffff;
   border: 1px solid #e5e5e0;
   border-radius: 8px;
-  padding: 24px;
-  display: grid;
-  align-content: start;
-  gap: 12px;
+  color: var(--text-primary);
 }
-.card h2 {
-  font-size: 36px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+.card:hover {
+  border-color: #d0d0ca;
 }
-.card a,
-.story a,
-.prices + p a {
+.card h3 {
+  font-size: var(--type-h3);
+  line-height: var(--type-h3-line);
+}
+.card p {
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
+}
+.card span {
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.story {
+.stories {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+.story {
+  height: 100%;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #e5e5e0;
+  border-radius: 8px;
+  display: grid;
+  align-content: start;
   gap: 12px;
-  max-width: 68ch;
+}
+.story p,
+.story blockquote p {
+  color: var(--text-secondary);
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
 }
 .story blockquote {
-  margin: 8px 0 0;
+  margin: 0;
 }
 .story blockquote p {
   color: var(--text-primary);
-  font-size: 18px;
-  line-height: 28px;
+  font-size: var(--type-lead);
+  line-height: var(--type-lead-line);
 }
 .cite {
   font-weight: 600;
   color: var(--text-primary);
 }
+.story a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .prices {
   list-style: none;
-  margin: 24px 0;
+  margin: 32px 0 24px;
   padding: 0;
   display: grid;
-  gap: 8px;
-  max-width: 560px;
+  max-width: 640px;
 }
 .prices li {
   display: flex;
@@ -74,18 +143,25 @@
   gap: 16px;
   padding: 12px 0;
   border-bottom: 1px solid #e5e5e0;
-  font-size: 16px;
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
+}
+.prices + p a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 @media (max-width: 900px) {
+  .claims,
   .cards {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+  }
+  .claims {
+    gap: 32px;
   }
 }
 @media (max-width: 640px) {
   .cards {
     grid-template-columns: 1fr;
-  }
-  .card h2 {
-    font-size: 28px;
   }
 }
