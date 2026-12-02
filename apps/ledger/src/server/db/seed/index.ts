@@ -13,7 +13,7 @@ import { accounts, items, memberRoles, sourceMappings, taxRates } from '@/server
 import { asSystem, withOrg } from '@/server/db/scope';
 import { writeDefaults } from '@/server/domain/setup';
 import { purgeLedgerRows } from '@/server/domain/purge';
-import { SEED_CUSTOMER_PROFILES, SEED_ITEMS, SEED_MAPPINGS, SEED_ROLES, SEED_TAX_RATE, SEED_VENDORS } from './setup-data';
+import { SEED_CUSTOMER_PROFILES, SEED_ITEMS, SEED_MAPPINGS, SEED_ROLES, SEED_TAX_RATE, seedVendorsFor } from './setup-data';
 import { seedInvoices } from './invoices';
 import { seedCollections } from './collections';
 import { seedBills } from './bills';
@@ -25,6 +25,8 @@ import { insertVendor, saveVendor } from '@/server/domain/vendors';
 import type { DomainContext } from '@/server/domain/_shared';
 import type { Transaction } from '@/server/db';
 import { seedSync } from './sync';
+import { ensureLedgerOnlyOrg, LEDGER_ONLY_SLUG } from './ledger-only-org';
+import { seedLedgerOnly } from './ledger-only';
 
 loadDotenv({ path: path.resolve(__dirname, '../../../../.env.local'), quiet: true });
 loadDotenv({ path: path.resolve(__dirname, '../../../../.env'), quiet: true });
@@ -126,7 +128,7 @@ async function seedParties(tx: Transaction, ctx: DomainContext, taxRateId: strin
   }
   if (!(ctx.orgSlug in SEED_CUSTOMER_PROFILES)) return;
   const vendorIds = await ids(sql`select lower(name) as key, id from core.vendors where org_id = ${ctx.orgId}::uuid and archived_at is null and deleted_at is null`);
-  for (const vendor of SEED_VENDORS) {
+  for (const vendor of seedVendorsFor(ctx.orgSlug)) {
     const input = {
       name: vendor.name,
       kinds: vendor.kinds,
@@ -172,10 +174,20 @@ async function roleContext(org: { id: string; slug: string }, role: 'owner' | 'b
 
 async function main(): Promise<void> {
   const slug = process.argv[2]?.trim() || 'kitstak';
+  if (slug === LEDGER_ONLY_SLUG) process.stdout.write(`db:seed - ${slug} core rows: ${JSON.stringify((await ensureLedgerOnlyOrg()).made)}
+`);
   const org = await findOrg(slug);
   await seedSetup(org.id, org.slug);
   const owner = await roleContext(org, 'owner');
-  if (owner && org.slug in SEED_CUSTOMER_PROFILES) {
+  if (owner && org.slug === LEDGER_ONLY_SLUG) {
+    const bookkeeper = await roleContext(org, 'bookkeeper');
+    if (!bookkeeper) throw new Error('The ledger-only org has no bookkeeper. Check SEED_ROLES.');
+    const made = await seedLedgerOnly(owner, bookkeeper);
+    process.stdout.write(`db:seed - ${slug} books: ${JSON.stringify(made)}
+`);
+    const broken = Object.entries(made.checks).filter(([, ok]) => !ok);
+    if (broken.length > 0) throw new Error(`Seed checks failed: ${broken.map(([name]) => name).join(', ')}`);
+  } else if (owner && org.slug in SEED_CUSTOMER_PROFILES) {
     const made = await seedInvoices(owner);
     process.stdout.write(`db:seed - ${slug} invoices: ${JSON.stringify(made)}\n`);
     const broken = Object.entries(made.checks).filter(([, ok]) => !ok);
@@ -218,7 +230,11 @@ async function main(): Promise<void> {
       if (off9.length > 0) throw new Error(`Seed checks failed: ${off9.map(([name]) => name).join(', ')}`);
     }
   }
-  process.stdout.write(`db:seed - ${slug} steps 1, 2, 4, 5, 6, 7, 8 and 9 (setup, customers and vendors, invoices, collections, bills, expenses, bank, close, QuickBooks not connected) done: ${JSON.stringify(await counts(org.id))}\n`);
+  const steps =
+    slug === LEDGER_ONLY_SLUG
+      ? 'steps 1, 2 and 4 to 7 (setup, customers and vendors, invoices, bills, expenses, bank)'
+      : 'steps 1, 2, 4, 5, 6, 7, 8 and 9 (setup, customers and vendors, invoices, collections, bills, expenses, bank, close, QuickBooks not connected)';
+  process.stdout.write(`db:seed - ${slug} ${steps} done: ${JSON.stringify(await counts(org.id))}\n`);
 }
 
 main()

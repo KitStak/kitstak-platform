@@ -22,6 +22,11 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
 - **Words**: no em or en dashes, no double dashes, and never "billing" or "subscription" on screen (`copy-rules.test.ts`). Debit and credit only on the
   Journal, the chart of accounts and reports.
 - **Migrations**: `drizzle/README.md`. **Seed**: `pnpm -F kitstak-ledger db:seed <org-slug>` (wipes the org's Ledger rows, then setup, customers and vendors, invoices, collections, bills, expenses, bank, close, and checks QuickBooks is not connected).
+  `db:seed ledger-only` makes the `ledger-only` org first (its owner owner@ledger-only.example and bookkeeper books@ledger-only.example, password
+  `SEED_PASSWORD` or the WMS seed's dev default, 4 typed customers) and then 12 typed invoices (one open in each aging bucket), 1 recurring
+  template, 10 bills from 3 vendors, 6 card expenses and a CSV checking statement (`seed/ledger-only-org.ts`, `seed/ledger-only.ts`).
+  Fail soft without any sibling app: `npx tsx scripts/ledger-only-db.ts` builds `kitstak_ledger_only` (core, `@kitstak/db` and Ledger only), then
+  `DATABASE_URL=.../kitstak_ledger_only npx vitest run src/server/domain/ledger-only.db.test.ts` (skipped on a database with a sibling schema).
 
 Phase status: Phase 0 (scaffold), Phase 1 (customers and vendors), Phase 2 (invoices and posting), Phase 3 (collections), Phase 4 (bills and payments), Phase 5 (expenses), Phase 6 (bank import and matching), Phase 7 (close) and Phase 8 (QuickBooks Online sync) done. Phase 1: customers on `core.customers` with
 `ledger.customer_profiles`, vendors on `core.vendors` with `ledger.vendor_profiles` (`ledger_kinds`: never drop a kind another app added

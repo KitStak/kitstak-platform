@@ -3,7 +3,7 @@
 /**
  * "From program" on New invoice (docs/ledger/SPEC.md 9.5). Each KitStak Projects program shows how
  * it bills (weekly or monthly, to which customer) and a button per period that drafts one invoice:
- * a line per variant and a line per fee, never a row twice. "Billing settings" sets the cadence and
+ * a line per variant and a line per fee, never a row twice. "Invoicing settings" sets the cadence and
  * turns on the scheduled draft.
  */
 import { useState, useTransition } from 'react';
@@ -80,7 +80,7 @@ export function ProgramPicker({ programs, customers }: { readonly programs: read
               </p>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setEditing(program)}>
-              Billing settings
+              Invoicing settings
             </Button>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -115,7 +115,7 @@ function BillingSettingsDialog({ program, customers, onClose }: { readonly progr
     start(async () => {
       const result = await saveProgramBillingAction({ programId: program.id, cadence, weekday, customerId: customerId || null, active });
       if (!result.ok) return void toast.error(result.error.message);
-      toast.success('Billing settings saved');
+      toast.success('Invoicing settings saved');
       onClose();
       router.refresh();
     });
@@ -181,7 +181,7 @@ export function ProgramPeriodPreview({ preview }: { readonly preview: ProgramPre
       )}
       {preview.alreadyInvoiced > 0 && !empty ? <p className="mt-2 text-xs text-fg-muted">{preview.alreadyInvoiced} rows of this period are on an invoice already and are left out.</p> : null}
       {preview.waitingForClose ? <p className="mt-2 text-xs text-fg-muted">The monthly minimum top up waits until the program month is closed in Projects.</p> : null}
-      {!preview.hasCustomer ? <p className="mt-2 text-sm text-fg-secondary">Pick the customer this program bills in its billing settings first.</p> : null}
+      {!preview.hasCustomer ? <p className="mt-2 text-sm text-fg-secondary">Pick the customer this program bills in its invoicing settings first.</p> : null}
       <div className="mt-3">
         <Button disabled={pending || empty || !preview.hasCustomer} onClick={() => draft(preview.programId, preview.period)} data-testid="program-draft">
           {busy ? 'Drafting' : 'Draft invoice'}
