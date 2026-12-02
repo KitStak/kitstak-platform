@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
 import { AppIcon, type AppIconId } from '@kitstak/ui/app-icon';
-import { Logo } from '@kitstak/ui/logo';
+import { LogoMark } from '@kitstak/ui/logo';
 import { filterApps, type SearchableApp } from '@/lib/app-search';
 import { cn } from '@/components/ui';
 
@@ -89,15 +89,20 @@ function shortName(name: string): string {
 }
 
 /**
- * The home page, laid out like a search engine's front page: the KitStak lettering, one search
- * box, quick action pills, then a single row of app icons with their names. Typing filters the
- * row; Enter opens the first app that matches.
+ * The home page: the KitStak mark, a greeting with the person's first name, one search box, quick
+ * action pills, then a single row of app icons with their names. Typing filters the row; Enter
+ * opens the first app that matches.
  */
 export function AppLauncher({
+  greeting,
+  firstName,
   apps,
   actions,
   shortcut,
 }: {
+  /** "Good morning". The page picks it on the server so it does not change after load. */
+  readonly greeting: string;
+  readonly firstName: string | null;
   readonly apps: readonly LauncherApp[];
   readonly actions: readonly LauncherAction[];
   readonly shortcut: LauncherShortcut | null;
@@ -117,7 +122,17 @@ export function AppLauncher({
   return (
     <div className="flex flex-col items-center pt-[6vh] sm:pt-[10vh]">
       <h1 className="sr-only">Your apps</h1>
-      <Logo size={88} className="max-w-[85vw]" />
+      <LogoMark size={56} />
+      <p data-testid="launcher-greeting" className="mt-8 text-center text-4xl leading-tight font-semibold tracking-[-0.02em] text-balance text-fg sm:text-5xl">
+        {firstName ? (
+          <>
+            <span className="block text-fg-secondary">{greeting},</span>
+            <span className="block">{firstName}</span>
+          </>
+        ) : (
+          greeting
+        )}
+      </p>
 
       <form role="search" onSubmit={openFirst} className="relative mt-10 w-full max-w-[640px]">
         <label htmlFor={searchId} className="sr-only">
