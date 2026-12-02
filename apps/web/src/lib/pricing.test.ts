@@ -35,6 +35,7 @@ const cart = (patch: Partial<PlanSelection>): PlanSelection => ({
   products: [],
   seats: 1,
   warehouses: 1,
+  people: 1,
   interval: 'monthly',
   ...patch,
 });
@@ -80,7 +81,7 @@ describe('reference carts (CONTRACTS 4.3), through the site', () => {
     ],
     [
       'all four, 10 seats, 2 warehouses, yearly',
-      cart({ products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, interval: 'yearly' }),
+      cart({ products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'yearly' }),
       927792,
       '$9,277.92',
     ],
@@ -213,8 +214,14 @@ function sourceFiles(dir: string): readonly string[] {
   });
 }
 
-/** Files where a bare number equal to a price in cents is a size or a limit, not money. */
+/**
+ * Files where a bare number equal to a price in cents is a size, a limit or sample data, not a price.
+ * Crew's 400 cents matches a font weight and pieces of sample amounts ("$12,400", "$1,320").
+ */
 const LAYOUT_NUMBERS: ReadonlySet<string> = new Set([
+  'app/layout.tsx',
+  'components/crm/board-model.ts',
+  'components/pulse/pulse-visual-data.ts',
   'components/logo.tsx',
   'components/pulse/pulse-shots.ts',
   'components/contact/contact-form.tsx',

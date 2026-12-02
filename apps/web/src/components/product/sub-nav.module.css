@@ -56,9 +56,7 @@
   list-style: none;
   overflow-x: auto;
   scrollbar-width: none;
-  /* Soft edges so a link scrolled half out of view fades instead of being cut. */
-  padding: 0 12px;
-  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  padding: 0;
 }
 .sections ul::-webkit-scrollbar {
   display: none;
@@ -136,6 +134,14 @@
   .inner {
     gap: 12px;
   }
+  .switch {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .switch a {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 /*
  * Phones: five product pills leave no room for the section links on one row. The switch gets its
@@ -158,10 +164,11 @@
     margin: 6px 0;
   }
   .switch a {
-    flex: 1;
+    flex: none;
     display: grid;
     place-items: center;
-    padding: 0 6px;
+    padding: 0 10px;
+    white-space: nowrap;
   }
   .sections ul {
     margin: 0 -12px;

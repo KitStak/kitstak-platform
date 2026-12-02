@@ -1,23 +1,35 @@
 import 'server-only';
 import { AppShell } from './app-shell';
-import type { ShellContextValue } from './shell-context';
+import type { ShellContextValue, ShellProductId, ShellSwitcherProps } from './shell-context';
 import { canClaimLedger, ensureLedgerSetup, ledgerAccessFor, toDomainContext } from '@/server/domain';
 import { orgLedgerAccess, orgModuleFlags } from '@/server/entitlements';
 import { appUrls } from '@/server/env';
+import { getPlanView, planAddLinks, planLockFallback } from '@/server/plan';
 import type { LedgerContext } from '@/server/session';
 
 /**
- * Everything the signed in shell needs: the preview gate (SPEC 3.1), the person's Ledger role
- * and rights, the claim step, sibling app flags and URLs. Shared by the (app) layout and the root
- * not found page, so a 404 keeps the shell. Makes the org's defaults on the first read (SPEC 4).
+ * Everything the signed in shell needs: the plan gate (SPEC 3.1), the person's Ledger role and
+ * rights, the claim step, sibling app flags, plan badges and URLs. Shared by the (app) layout and
+ * the root not found page, so a 404 keeps the shell. Makes the org's defaults on the first read
+ * (SPEC 4). View only opens the app with the banner on top; the server refuses every change.
  */
 export async function loadShell(context: LedgerContext) {
   const ctx = toDomainContext(context);
-  const gate = orgLedgerAccess(context.org);
   const urls = appUrls();
-  const modules = await orgModuleFlags(context.org.id);
+  const [gate, flags, plan] = await Promise.all([
+    orgLedgerAccess(context.org),
+    orgModuleFlags(context.org.id),
+    getPlanView({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }),
+  ]);
+  const switcher: ShellSwitcherProps = {
+    urls,
+    modules: { ...flags, ledger: gate !== 'locked' },
+    planBadges: plan.badges,
+    addHrefs: planAddLinks(context.org.id) as Record<ShellProductId, string>,
+  };
   if (gate === 'locked') {
-    return { ctx, gate, urls, access: null, claimable: false, shellContext: null, modules };
+    const lock = plan.lock ?? planLockFallback(context.org.id);
+    return { ctx, gate, urls, access: null, claimable: false, shellContext: null, switcher, lock };
   }
   await ensureLedgerSetup(context.org.id);
   const [access, claimable] = await Promise.all([ledgerAccessFor(ctx), canClaimLedger(ctx)]);
@@ -29,9 +41,12 @@ export async function loadShell(context: LedgerContext) {
     ledgerRole: access.role,
     rights: access.rights,
     appUrls: urls,
-    modules,
+    modules: switcher.modules,
+    planBadges: switcher.planBadges,
+    addHrefs: switcher.addHrefs,
+    plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
   };
-  return { ctx, gate, urls, access, claimable, shellContext, modules };
+  return { ctx, gate, urls, access, claimable, shellContext, switcher, lock: null };
 }
 
 /** The signed in shell around arbitrary content (falls back to the bare content when locked). */

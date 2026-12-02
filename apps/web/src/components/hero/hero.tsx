@@ -10,11 +10,11 @@ export function Hero() {
       <div className={`container ${styles.inner}`}>
         <div className={styles.copy}>
           <h1 id="hero-heading" className={styles.title}>
-            Warehouse and job-profit software for 3PL, kitting and contract packaging
+            Your everyday business suite
           </h1>
           <p className={styles.lead}>
-            KitStak connects your clients, orders, inventory and billing in one system, so you can see what every job
-            and every client earns. No re-keying between a CRM, a WMS and spreadsheets.
+            Customers and sales, projects, inventory, job profit, people and finances in one system, for growing
+            businesses.
           </p>
           <div className={styles.actions}>
             <a href={startFreeHref()} className="btn btn-primary" data-testid="hero-start">

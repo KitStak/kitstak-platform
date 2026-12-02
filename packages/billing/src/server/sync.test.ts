@@ -79,7 +79,7 @@ function invoice(overrides: Partial<GatewayInvoice> = {}): GatewayInvoice {
   };
 }
 
-const CART: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
+const CART: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
 
 describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
   const orgs: TestOrg[] = [];
@@ -231,6 +231,31 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
     const state = await getPlanState(rt, org.orgId);
     expect(state.modules.crm).toMatchObject({ access: 'read_only', inPlan: false });
     expect(state.modules.wms).toMatchObject({ access: 'full', inPlan: true });
+  });
+
+  it('Crew: the people column comes from the Crew item; Ledger is flat with 5 seats', async () => {
+    const crew: PlanSelection = { products: ['crew', 'ledger'], seats: 1, warehouses: 1, people: 40, interval: 'monthly' };
+    await apply(snapshot(crew));
+    const sub = (await pool.query(`select * from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0];
+    // 40 x $3.20 + $39.20, both at the bundle price.
+    expect(sub).toMatchObject({ status: 'active', people: 40, recurring_cents: 16720 });
+    const rows = await entitlementRows();
+    expect(rows.map((row) => [row.module, row.status, row.seats, row.stripe_price_id])).toEqual([
+      ['crew', 'active', null, 'price_test_kitstak_crew_monthly_bundle'],
+      ['ledger', 'active', 5, 'price_test_kitstak_ledger_monthly_bundle'],
+    ]);
+    const state = await getPlanState(rt, org.orgId);
+    expect(state.selection.people).toBe(40);
+    expect(state.usage.peoplePaid).toBe(40);
+    expect(state.modules.crew).toMatchObject({ access: 'full', inPlan: true, quantity: 40 });
+
+    // Fewer people on the plan: the column follows the item.
+    await apply(snapshot({ ...crew, people: 12 }));
+    expect((await pool.query(`select people from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0].people).toBe(12);
+    // Crew leaves the plan: the last known count stays on the row, and nobody pays for people.
+    await apply(snapshot({ ...crew, products: ['ledger'] }));
+    expect((await pool.query(`select people from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0].people).toBe(12);
+    expect((await getPlanState(rt, org.orgId)).usage.peoplePaid).toBeNull();
   });
 
   it('a manual grant is never touched, whatever the gateway says', async () => {

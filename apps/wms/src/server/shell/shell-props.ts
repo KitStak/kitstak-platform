@@ -41,7 +41,7 @@ export interface ShellProps {
   /** Custom Branding: CSS re-pointing the primary tokens at the brand accent (null = default theme). */
   readonly brandCss?: string | null;
   /** KitStak module unlock state for the request's org (shared app switcher). */
-  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean };
+  readonly entitledApps?: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean; readonly crew?: boolean; readonly ledger?: boolean };
   /** The organization whose warehouse is open, and every org warehouse the user can switch to. */
   readonly org?: { readonly id: string; readonly name: string };
   readonly orgs?: readonly { readonly id: string; readonly name: string }[];
@@ -49,7 +49,7 @@ export interface ShellProps {
   readonly plan?: ShellPlan;
 }
 
-type ProductId = 'crm' | 'wms' | 'projects' | 'pulse';
+type ProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 export interface ShellPlan {
   /** `read_only` = view only: everything opens and reads, every change is refused by the server. */
@@ -66,13 +66,13 @@ export interface ShellPlan {
 
 /** Sibling modules the org holds (allow-all outside production, like the WMS gate). */
 async function loadEntitledApps(db: AppDb, orgId: string): Promise<NonNullable<ShellProps['entitledApps']>> {
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true };
+  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
   try {
-    const check = (module: 'crm' | 'projects' | 'pulse') => hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
-    const [crm, projects, pulse] = await Promise.all([check('crm'), check('projects'), check('pulse')]);
-    return { crm, wms: true, projects, pulse };
+    const check = (module: 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger') => hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
+    const [crm, projects, pulse, crew, ledger] = await Promise.all([check('crm'), check('projects'), check('pulse'), check('crew'), check('ledger')]);
+    return { crm, wms: true, projects, pulse, crew, ledger };
   } catch {
-    return { crm: false, wms: true, projects: false, pulse: false };
+    return { crm: false, wms: true, projects: false, pulse: false, crew: false, ledger: false };
   }
 }
 
@@ -144,6 +144,8 @@ export async function loadShellProps(): Promise<ShellProps | null> {
         wms: wmsPlanLink({ to: 'add', product: 'wms' }),
         projects: wmsPlanLink({ to: 'add', product: 'projects' }),
         pulse: wmsPlanLink({ to: 'add', product: 'pulse' }),
+        crew: wmsPlanLink({ to: 'add', product: 'crew' }),
+        ledger: wmsPlanLink({ to: 'add', product: 'ledger' }),
       },
       warehouseLimit: planView.access === 'read_only' ? null : await warehouseLimitNotice(platformDb, auth.user.orgId),
     },

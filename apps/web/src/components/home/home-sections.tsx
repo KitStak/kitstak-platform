@@ -12,23 +12,33 @@ const PRODUCTS: readonly {
 }[] = [
   {
     id: 'wms',
-    title: 'Inventory and locations',
-    body: 'KitStak WMS runs receiving, locations, picks, packing, shipping, returns and client billing for a shared floor.',
+    title: 'Inventory and orders',
+    body: 'KitStak WMS runs receiving, locations, picks, packing, shipping and returns.',
   },
   {
     id: 'crm',
-    title: 'Customer and deal tracking',
-    body: 'KitStak CRM keeps accounts, deals and follow-ups for the clients you warehouse and kit for.',
+    title: 'Customers and sales',
+    body: 'KitStak CRM keeps accounts, deals and follow-ups.',
   },
   {
     id: 'projects',
-    title: 'Tasks for client work',
-    body: 'KitStak Projects holds tasks and timelines for the work between a client request and a finished order.',
+    title: 'Projects',
+    body: 'KitStak Projects holds tasks and timelines for client work.',
   },
   {
     id: 'pulse',
     title: 'Profit by job and client',
     body: 'KitStak Pulse shows what a job and a client earned after labor, materials and other costs.',
+  },
+  {
+    id: 'crew',
+    title: 'Schedules and time clock',
+    body: 'Schedules, time clock and labor planning for the floor.',
+  },
+  {
+    id: 'ledger',
+    title: 'Invoices and month-end close',
+    body: 'Invoices, collections, bills and month-end close.',
   },
 ];
 
@@ -37,6 +47,8 @@ const NAMES: Readonly<Record<ProductId, string>> = {
   wms: 'KitStak WMS',
   projects: 'KitStak Projects',
   pulse: 'KitStak Pulse',
+  crew: 'KitStak Crew',
+  ledger: 'KitStak Ledger',
 };
 
 /** The home page under the hero: the problem, four products, the customer, and prices. */
@@ -45,12 +57,11 @@ export function HomeSections() {
     <>
       <section className="section" aria-labelledby="problem-heading">
         <div className={`container ${styles.problem}`}>
-          <h2 id="problem-heading">Sales, warehouse and billing in one system</h2>
+          <h2 id="problem-heading">Customers, inventory and the books in one system</h2>
           <p>
-            A 3PL, kitting or contract-packaging shop often keeps clients in one tool, inventory in another, and job
-            profit in a spreadsheet.
+            A growing business often keeps customers in one tool, inventory in another, and profit in a spreadsheet.
           </p>
-          <p>KitStak keeps the client, the order and the bill together, so the same work is not typed in twice.</p>
+          <p>KitStak keeps the customer, the work and the bill together, so the same work is not typed in twice.</p>
         </div>
       </section>
 

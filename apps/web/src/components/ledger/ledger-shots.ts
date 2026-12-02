@@ -1,7 +1,8 @@
 /**
- * Screenshot slots on /ledger. Every `file` is null until the Ledger app exists and its screens are
- * captured. Put each picture in public/ledger/shots/<slot>.webp and fill in `file`, `width`, `height`
- * and `alt`. While any slot is empty, LEDGER_IS_LIVE cannot be turned on (src/lib/go-live.test.ts).
+ * Screenshot slots on /ledger. A `file` stays null until the real screen is captured; until then the
+ * slot shows its ShotPlaceholder frame. Put each picture in public/ledger/shots/<slot>.webp and fill in
+ * `file`, `width`, `height` and `alt`. Ledger went live without them; src/lib/go-live.test.ts checks
+ * every slot that has a file.
  */
 import type { AppShotSlot } from '../product/app-shot';
 

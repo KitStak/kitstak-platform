@@ -209,8 +209,10 @@ export async function applySubscriptionSnapshot(
   }));
   const seatItem = sub.items.find((item) => seatProducts().includes(item.product));
   const warehouseItem = sub.items.find((item) => item.product === 'wms');
+  const peopleItem = sub.items.find((item) => item.product === 'crew');
   const seats = seatItem?.quantity ?? samePrev?.seats ?? cart.seats;
   const warehouses = warehouseItem?.quantity ?? samePrev?.warehouses ?? cart.warehouses;
+  const people = peopleItem?.quantity ?? samePrev?.people ?? cart.people;
   const recurringCents = sub.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
 
   // Pause: not a status. It is the two dates being set. The start is kept from the first time the
@@ -268,6 +270,7 @@ export async function applySubscriptionSnapshot(
     interval: sub.interval,
     seats,
     warehouses,
+    people,
     items,
     recurringCents,
     currentPeriodStart: sub.currentPeriodStart,
@@ -376,7 +379,7 @@ export async function applySubscriptionSnapshot(
       actor,
       action: 'plan.started',
       summary: `The plan started: ${productListLabel(products)} for ${formatMoney(recurringCents)} per ${period}.`,
-      data: { subscriptionId: sub.id, products, seats, warehouses, interval: sub.interval, recurringCents },
+      data: { subscriptionId: sub.id, products, seats, warehouses, people, interval: sub.interval, recurringCents },
       ...eventId,
     });
     if (input.portalUrl) {

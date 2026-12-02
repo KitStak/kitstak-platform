@@ -129,7 +129,7 @@ function planDiff(before: PlanSelection, after: PlanSelection): PlanDiff {
   };
 }
 
-/** '$29 per user', '$279.20 per warehouse', '$23.20 per month' for a flat price. */
+/** '$29 per user', '$279.20 per warehouse', '$4 per person', '$23.20 per month' for a flat price. */
 function unitPriceWords(product: ProductId, interval: BillingInterval, cents: number): string {
   const pricing = CATALOG.products[product];
   const each = pricing.quantityFrom === 'flat' ? (interval === 'yearly' ? 'per year' : 'per month') : `per ${pricing.unit}`;
@@ -208,7 +208,7 @@ function splitByApp(
  * '$44.85 back for 2 seats. $22.43 for Pulse. Both are for the 29 full days left.'
  *
  * Only for the one case where every word is true: an app is added, none is removed, the apps that
- * stay keep their price, and seats or warehouses go down. The two amounts come from the prorated
+ * stay keep their price, and seats, warehouses or people go down. The two amounts come from the prorated
  * lines and must leave exactly the credit. null in every other case.
  */
 function givenBackWords(input: ChangeWordsInput, diff: PlanDiff): string | null {
@@ -216,15 +216,21 @@ function givenBackWords(input: ChangeWordsInput, diff: PlanDiff): string | null 
   if (!before || !after || input.daysLeft === null) return null;
   if (diff.added.length === 0 || diff.removed.length > 0) return null;
   if (diff.kept.some((app) => app.oldUnitCents !== app.newUnitCents)) return null;
-  const keeps = (source: 'seats' | 'warehouses') => diff.kept.some((app) => CATALOG.products[app.product].quantityFrom === source);
+  const keeps = (source: 'seats' | 'warehouses' | 'people') => diff.kept.some((app) => CATALOG.products[app.product].quantityFrom === source);
   const seats = keeps('seats') ? before.seats - after.seats : 0;
   const warehouses = keeps('warehouses') ? before.warehouses - after.warehouses : 0;
-  if (seats < 0 || warehouses < 0 || seats + warehouses === 0) return null;
+  const people = keeps('people') ? before.people - after.people : 0;
+  if (seats < 0 || warehouses < 0 || people < 0 || seats + warehouses + people === 0) return null;
   const split = splitByApp(input.lines, diff);
   if (!split) return null;
   const back = split.keptBack - split.keptPart;
   if (back <= 0 || split.addedPart <= 0 || back - split.addedPart !== input.creditCents) return null;
-  const what = [seats > 0 ? plural(seats, 'seat', 'seats') : null, warehouses > 0 ? plural(warehouses, 'warehouse', 'warehouses') : null].filter(Boolean).join(' and ');
+  const given = [
+    seats > 0 ? plural(seats, 'seat', 'seats') : null,
+    warehouses > 0 ? plural(warehouses, 'warehouse', 'warehouses') : null,
+    people > 0 ? plural(people, 'person', 'people') : null,
+  ].filter((part): part is string => part !== null);
+  const what = given.length <= 2 ? given.join(' and ') : `${given.slice(0, -1).join(', ')} and ${given[given.length - 1]}`;
   return `${formatMoney(back)} back for ${what}. ${formatMoney(split.addedPart)} for ${productListLabel(diff.added)}. Both are for the ${plural(input.daysLeft, 'full day', 'full days')} left.`;
 }
 
@@ -264,7 +270,7 @@ function plainWords(input: ChangeWordsInput, diff: PlanDiff | null): Pick<Change
       // "What you add" is only said when an app really was added and nothing else changed price
       // (review round 3). Otherwise the amount is the same days at the new prices.
       const onlyAdds = diff === null || (diff.added.length > 0 && diff.kept.every((app) => app.oldUnitCents === app.newUnitCents && app.sameQuantity));
-      // Seats or warehouses given back while an app is added, at prices that stay as they are: each
+      // Seats, warehouses or people given back while an app is added, at prices that stay as they are: each
       // amount is named for what it is (review round 5: "$44.85 back for 2 seats. $22.43 for Pulse.").
       const given = diff !== null ? givenBackWords(input, diff) : null;
       creditNote = given

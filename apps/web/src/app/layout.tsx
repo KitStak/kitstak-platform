@@ -35,13 +35,13 @@ export const metadata: Metadata = {
   alternates: {
     types: { 'application/rss+xml': [{ url: '/articles/feed.xml', title: 'KitStak articles' }] },
   },
-  title: 'KitStak - warehouse and job-profit software for 3PL and kitting',
+  title: 'KitStak - your everyday business suite',
   description: PULSE_IS_LIVE
-    ? 'Warehouse and job-profit software for 3PL, kitting and contract packaging. KitStak connects clients, orders, inventory and billing.'
-    : 'Warehouse and job-profit software for 3PL, kitting and contract packaging. KitStak connects clients, orders, inventory and billing. Pulse is coming soon.',
+    ? 'Customers and sales, projects, inventory, job profit, people and finances in one system, for growing businesses.'
+    : 'Customers and sales, projects, inventory, job profit, people and finances in one system, for growing businesses. Pulse is coming soon.',
   openGraph: {
     title: 'KitStak',
-    description: 'Warehouse and job-profit software for 3PL, kitting and contract packaging.',
+    description: 'Your everyday business suite.',
     url: 'https://kitstak.com',
     siteName: 'KitStak',
     type: 'website',

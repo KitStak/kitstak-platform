@@ -41,6 +41,8 @@ export async function loadShell(context: ProjectsContext) {
       wms: projectsBillingLink({ to: 'add', product: 'wms' }),
       projects: projectsBillingLink({ to: 'add', product: 'projects' }),
       pulse: projectsBillingLink({ to: 'add', product: 'pulse' }),
+      crew: projectsBillingLink({ to: 'add', product: 'crew' }),
+      ledger: projectsBillingLink({ to: 'add', product: 'ledger' }),
     },
     plan: { access: plan.access === 'read_only' ? ('read_only' as const) : ('full' as const), notice: plan.notice },
   };

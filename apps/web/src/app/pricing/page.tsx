@@ -11,7 +11,7 @@ import { Faq } from '@/components/product/cta';
 import { BUNDLE_OFF, TRIAL_LINE, priceInWords } from '@/lib/pricing';
 import { comingSoonSentence } from '@/components/site-links';
 
-const DESCRIPTION = `KitStak CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. Save ${BUNDLE_OFF} with two or more apps. ${TRIAL_LINE}${comingSoonSentence()}`;
+const DESCRIPTION = `KitStak CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. Save ${BUNDLE_OFF} with two or more apps. ${TRIAL_LINE}${comingSoonSentence()}`;
 
 export const metadata: Metadata = {
   title: 'KitStak pricing',
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/pricing' },
   openGraph: {
     title: 'KitStak pricing',
-    description: 'Prices for KitStak CRM, the WMS, Projects and Pulse.',
+    description: 'Prices for KitStak CRM, WMS, Projects, Pulse, Crew and Ledger.',
     url: 'https://kitstak.com/pricing',
     siteName: 'KitStak',
     type: 'website',

@@ -10,8 +10,8 @@ What exists, who owns it and what each phase added, so nobody builds a thing twi
 | `apps/crew/**` | Crew |
 | `packages/crew-bridge/**` | Crew (read by Pulse, Ledger, WMS, Projects, Portal) |
 | `core.vendors` (`packages/db/drizzle/0012_core_vendors.sql`, `src/schema/core/vendors.ts`) | `@kitstak/db`. Crew writes only through `upsertVendorKind` in `apps/crew/src/server/domain/vendors.ts`, adds the `temp_agency` kind, and never archives a vendor that has any other kind. Ledger writes the same table. |
-| Preview gate (`previewAccess` in `@kitstak/entitlements`) | `@kitstak/entitlements`. Crew calls it only from `apps/crew/src/server/entitlements.ts`; the layout, `pageFor`, API routes and actions all go through that file (a test enforces it). |
-| App switcher row (`@kitstak/ui/app-switcher`) | `@kitstak/ui`. Crew is a preview app: listed only when a host passes `urls.crew`, no plan badge or add to plan link. |
+| Plan gate (`getModuleAccess(db, orgId, 'crew')` in `@kitstak/entitlements`, since the launch on 2026-12-02) | `@kitstak/entitlements`. Crew reads it only in `apps/crew/src/server/entitlements.ts` (`orgCrewAccess`); the layout, `pageFor`, API routes, actions, the agent endpoint and agency links all go through that file or `src/server/plan-gate.ts` (a test enforces it). The people limit is `assertPeopleAvailable` in `src/server/plan.ts` over `checkPeopleAvailable` from `@kitstak/billing/server`. |
+| App switcher row (`@kitstak/ui/app-switcher`) | `@kitstak/ui`. Crew is a billed app: every sibling passes `urls.crew` (`NEXT_PUBLIC_CREW_URL`), its entitlement flag and the plan badge; a row that is not in the plan opens the plan picker. |
 | Agent endpoint (`src/server/agent`, `src/server/operations`, `/api/v1/agent`) | Crew; the endpoint itself is `@kitstak/db/agent-endpoint`. What a platform API token may read and change: `docs/integration/AGENT_WRITE_API.md` section 12. A server action and the endpoint run the same operation, so a change there is a change to both. A token reads people only through the field lists in `src/server/agent/people.ts`. |
 
 ## 2. Database

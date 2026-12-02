@@ -11,7 +11,7 @@ export function GET(): Response {
     [
       'KitStak WMS',
       '/wms',
-      'Warehouse management: receiving, locations, counts, pick, pack, ship, returns and 3PL client billing.',
+      'Inventory management: receiving, locations, counts, pick, pack, ship and returns.',
     ],
     ['KitStak CRM', '/crm', 'Accounts, pipelines, boards, automations and dashboards.'],
     ['KitStak Projects', '/projects', 'Plans, tasks and timelines linked to CRM deals and WMS orders.'],
@@ -27,7 +27,7 @@ export function GET(): Response {
       `Invoices, collections, vendor bills, expenses, bank reconciliation and month-end close.${isAppLive('ledger') ? '' : ' Not available yet.'}`,
     ],
     ['Pricing', '/pricing', 'Prices for each app, the bundle discount and how billing works.'],
-    ['Compare products', '/products', 'All four apps side by side.'],
+    ['Compare products', '/products', 'All six apps side by side.'],
     [
       'Customer story: Team 1',
       '/customers/team-1',
@@ -40,7 +40,7 @@ export function GET(): Response {
   const lines = [
     '# KitStak',
     '',
-    `> Warehouse and job-profit software for 3PL, kitting and contract packaging. KitStak connects clients, orders, inventory and billing.${comingSoonSentence()}`,
+    `> Your everyday business suite. Customers and sales, projects, inventory, job profit, people and finances in one system.${comingSoonSentence()}`,
     '',
     '## Products and company',
     '',

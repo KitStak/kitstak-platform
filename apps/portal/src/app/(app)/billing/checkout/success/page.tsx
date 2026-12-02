@@ -9,7 +9,7 @@ import { BillingMessage, TestModeBadge } from '@/features/billing/billing-chrome
 import { FinishingUp } from '@/features/billing/checkout/finishing-up';
 import { SuccessActions } from '@/features/billing/checkout/success-actions';
 import { env } from '@/server/env';
-import { cardLabel, perPeriod, plural, usesSeats } from '@/features/billing/format';
+import { cardLabel, perPeriod, plural, usesPeople, usesSeats } from '@/features/billing/format';
 
 export const metadata: Metadata = { title: 'You are all set' };
 
@@ -18,6 +18,8 @@ const APP_URL: Readonly<Record<ProductId, () => string>> = {
   wms: () => env.NEXT_PUBLIC_WMS_URL,
   projects: () => env.NEXT_PUBLIC_PROJECTS_URL,
   pulse: () => env.NEXT_PUBLIC_PULSE_URL,
+  crew: () => env.NEXT_PUBLIC_CREW_URL,
+  ledger: () => env.NEXT_PUBLIC_LEDGER_URL,
 };
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -69,6 +71,7 @@ export default async function CheckoutSuccessPage({
   const facts: string[] = [];
   if (usesSeats(state.selection)) facts.push(plural(state.selection.seats, 'seat', 'seats'));
   if (state.selection.products.includes('wms')) facts.push(plural(state.selection.warehouses, 'warehouse', 'warehouses'));
+  if (usesPeople(state.selection)) facts.push(`${plural(state.selection.people, 'person', 'people')} on the floor`);
   facts.push(state.selection.interval === 'yearly' ? 'Yearly' : 'Monthly');
 
   // The app a person came from to pick a plan, when this tab remembers one: "Back to Pulse".

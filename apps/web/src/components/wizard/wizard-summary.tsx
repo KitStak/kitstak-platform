@@ -12,7 +12,14 @@ interface WizardSummaryProps {
   readonly estimate: Quote | null;
 }
 
-const SHORT_NAME = { crm: 'CRM', wms: 'WMS', projects: 'Projects', pulse: 'Pulse' } as const;
+const SHORT_NAME = {
+  crm: 'CRM',
+  wms: 'WMS',
+  projects: 'Projects',
+  pulse: 'Pulse',
+  crew: 'Crew',
+  ledger: 'Ledger',
+} as const satisfies Record<StakAnswers['products'][number], string>;
 
 function stackName(products: StakAnswers['products']): string {
   if (products.length === 0) return 'Nothing yet';

@@ -307,7 +307,7 @@ describe('readProgressRows', () => {
 
 /* ===== Four app signup and the plan step (docs/billing/SPEC.md section 5.7) ===== */
 
-const ALL_PRODUCTS: readonly SetupProduct[] = ['crm', 'wms', 'projects', 'pulse'];
+const ALL_PRODUCTS: readonly SetupProduct[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
 
 /** Signals for a brand new team in a free trial with the given apps. */
 function trialSignals(products: readonly SetupProduct[], overrides: Partial<SetupSignals> = {}): SetupSignals {
@@ -330,6 +330,18 @@ function trialSignals(products: readonly SetupProduct[], overrides: Partial<Setu
     pulseJobs: 0,
     pulseEntries: 0,
     pulseLinks: 0,
+    crewEntitled: products.includes('crew'),
+    crewPeople: false,
+    crewSchedule: false,
+    crewKiosk: false,
+    crewApprove: false,
+    crewConnect: false,
+    ledgerEntitled: products.includes('ledger'),
+    ledgerCustomer: false,
+    ledgerFirstInvoice: false,
+    ledgerFirstBill: false,
+    ledgerBank: false,
+    ledgerBooks: false,
     billing: { state: 'trial', trialEndsLabel: 'Dec 7' },
     ...overrides,
   };
@@ -346,14 +358,43 @@ function profileFor(products: readonly SetupProduct[], overrides: Partial<SetupP
   };
 }
 
-/** Every mix of the four apps with at least one app: 15 carts. */
+/** Every mix of the six apps with at least one app: 63 carts. */
 function everyStack(): SetupProduct[][] {
   const stacks: SetupProduct[][] = [];
-  for (let mask = 1; mask < 16; mask += 1) {
+  for (let mask = 1; mask < 1 << ALL_PRODUCTS.length; mask += 1) {
     stacks.push(ALL_PRODUCTS.filter((_, index) => (mask >> index) & 1));
   }
   return stacks;
 }
+
+describe('Crew and Ledger steps', () => {
+  it('lists the five Crew steps after the Pulse steps, with the Pulse step only when Pulse is in the plan', () => {
+    const withPulse = buildSetupSteps(trialSignals(['pulse', 'crew']), null, {}).map((step) => step.key);
+    expect(withPulse.filter((key) => key.startsWith('crew_'))).toEqual(['crew_people', 'crew_schedule', 'crew_kiosk', 'crew_approve', 'crew_connect']);
+    expect(withPulse.indexOf('crew_people')).toBeGreaterThan(withPulse.indexOf('pulse_first_entry'));
+    const alone = buildSetupSteps(trialSignals(['crew']), null, {}).map((step) => step.key);
+    expect(alone).not.toContain('crew_connect');
+    expect(alone).toContain('crew_people');
+  });
+
+  it('locks Crew steps until the people are in, and ticks them off from real data', () => {
+    const before = buildSetupSteps(trialSignals(['crew']), null, {});
+    expect(before.find((step) => step.key === 'crew_schedule')?.lockedBy).toBe('Add your people');
+    expect(before.find((step) => step.key === 'crew_approve')?.lockedBy).toBe('Set up the time clock');
+    const after = buildSetupSteps(trialSignals(['crew'], { crewPeople: true, crewSchedule: true, crewKiosk: true, crewApprove: true }), null, {});
+    expect(after.filter((step) => step.scope === 'crew').every((step) => step.status === 'done')).toBe(true);
+  });
+
+  it('lists the five Ledger steps last among the apps, and a failed read stays to do', () => {
+    const keys = buildSetupSteps(trialSignals(ALL_PRODUCTS), null, {}).map((step) => step.key);
+    expect(keys.filter((key) => key.startsWith('ledger_'))).toEqual(['ledger_customer', 'ledger_first_invoice', 'ledger_first_bill', 'ledger_bank', 'ledger_books']);
+    expect(keys.indexOf('ledger_customer')).toBeGreaterThan(keys.indexOf('crew_connect'));
+    expect(keys[keys.length - 1]).toBe('billing_plan');
+    const failed = buildSetupSteps(trialSignals(['ledger'], { ledgerCustomer: null, ledgerFirstInvoice: null }), null, {});
+    expect(failed.filter((step) => step.scope === 'ledger').every((step) => step.status === 'todo')).toBe(true);
+    expect(failed.find((step) => step.key === 'ledger_first_invoice')?.lockedBy).toBe('Add a customer to invoice');
+  });
+});
 
 describe('products on the setup profile', () => {
   it('keeps known apps in catalog order and drops junk', () => {

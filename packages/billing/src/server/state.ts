@@ -33,7 +33,7 @@ import {
 import { billingAccessFor, findOwnerName } from './access';
 import { billingMode } from './mode';
 import type { BillingReadDb, BillingRuntime } from './db';
-import { countBillableSeats, countWarehouses } from './usage';
+import { countBillableSeats, countPeopleOnFloor, countWarehouses } from './usage';
 
 /**
  * Compile time lockstep guards: the pure modules declare `ProductId` and `ModuleAccess` again so they
@@ -52,6 +52,7 @@ export function subscriptionInput(row: BillingSubscription): PlanSubscriptionInp
     interval: row.interval,
     seats: row.seats,
     warehouses: row.warehouses,
+    people: row.people,
     items: row.items
       .filter((item) => isProductId(item.product))
       .map((item) => ({ product: item.product as ProductId, quantity: item.quantity, unitCents: item.unitCents })),
@@ -110,11 +111,12 @@ async function loadPlanRows(db: BillingReadDb, orgId: string): Promise<PlanRows>
     .where(eq(entitlements.orgId, orgId));
   const seats = await countBillableSeats(db, orgId);
   const warehousesUsed = await countWarehouses(db, orgId);
+  const peopleUsed = await countPeopleOnFloor(db, orgId);
   return {
     account: account ?? null,
     subscription: subscription ?? null,
     entitlementRows,
-    usage: { seatsUsed: seats.used, pendingInvites: seats.pendingInvites, warehousesUsed },
+    usage: { seatsUsed: seats.used, pendingInvites: seats.pendingInvites, warehousesUsed, peopleUsed },
   };
 }
 

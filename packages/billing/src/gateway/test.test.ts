@@ -39,8 +39,8 @@ const NO_MONEY = '4000 0000 0000 9995';
 const NEEDS_BANK = '4000 0027 6000 3184';
 const FAILS_LATER = '4000 0000 0000 0341';
 
-const CRM5: PlanSelection = { products: ['crm'], seats: 5, warehouses: 1, interval: 'monthly' };
-const CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
+const CRM5: PlanSelection = { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
+const CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
 
 const orgs: TestOrg[] = [];
 

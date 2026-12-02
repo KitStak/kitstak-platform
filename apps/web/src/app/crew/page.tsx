@@ -32,18 +32,12 @@ import { AppShot } from '@/components/product/app-shot';
 import type { AppShotSlot } from '@/components/product/app-shot';
 import { CREW_SHOTS } from '@/components/crew/crew-shots';
 import { SubNav } from '@/components/product/sub-nav';
-import { LINKS, ROUTES, availabilityLabel, isAppLive, startLink } from '@/components/site-links';
+import { DEMO_LABEL, ROUTES, startLink } from '@/components/site-links';
 import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 
-/**
- * Before launch the main action asks to be told when Crew opens ("Tell me when it's ready"). Once
- * CREW_IS_LIVE is on, it starts a trial with Crew switched on and the second button signs in.
- */
-const IS_LIVE = isAppLive('crew');
+/** The main action starts a trial with Crew switched on. The second button books a demo. */
 const PRIMARY = startLink('crew');
-const SECONDARY = IS_LIVE
-  ? { href: LINKS.crew, label: 'Sign in' }
-  : { href: `#${CHAPTERS.people.id}`, label: HERO.howLabel };
+const SECONDARY = { href: ROUTES.demo, label: DEMO_LABEL };
 
 export const metadata: Metadata = {
   title: META.title,
@@ -74,15 +68,14 @@ export default function CrewPage() {
         <ProductHero
           product={HERO.product}
           app="crew"
+          title={HERO.lines[0]}
           lines={HERO.lines}
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
           visual={shot(CREW_SHOTS.hero)}
-          badge={availabilityLabel('crew') ?? undefined}
           layout="stacked"
           facts={HERO_FACTS}
-          phoneFacts={2}
         />
         <SubNav current="crew" sections={SECTIONS} cta={PRIMARY} />
 
@@ -137,7 +130,7 @@ export default function CrewPage() {
 
         <PriceBand product="crew" included={PRICE_INCLUDED} />
         <Faq items={FAQ} title={FAQ_TITLE} />
-        <ClosingSection title={CLOSING.title} startHref={PRIMARY.href} startLabel={PRIMARY.label} note={CLOSING.note} />
+        <ClosingSection title={CLOSING.title} startHref={PRIMARY.href} startLabel={PRIMARY.label} />
       </main>
       <Footer />
     </>

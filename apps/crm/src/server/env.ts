@@ -55,6 +55,10 @@ const envSchema = z.object({
   NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
   /** KitStak Pulse origin (app switcher, Profit tab deep links). */
   NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
+  /** KitStak Crew origin (app switcher). */
+  NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
+  /** KitStak Ledger origin (app switcher). */
+  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
   TRUSTED_ORIGINS: commaList,
   /**
    * Cookie Domain for cross-subdomain SSO (`.kitstak.io` in prod). Leave unset in dev —

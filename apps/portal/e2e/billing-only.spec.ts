@@ -15,7 +15,7 @@ import {
 } from './support';
 
 /** Every app is in the plan, so an app that turns the bookkeeper away does it for their role, not for the plan. */
-const CART_ALL: PlanSelection = { products: ['crm', 'wms', 'projects', 'pulse'], seats: 2, warehouses: 1, interval: 'monthly' };
+const CART_ALL: PlanSelection = { products: ['crm', 'wms', 'projects', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' };
 
 /**
  * Review round 2. The person who pays the bills does not need a paid seat. An owner invites them by

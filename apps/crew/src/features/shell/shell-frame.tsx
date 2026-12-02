@@ -1,28 +1,41 @@
 import 'server-only';
+import type { PlanLock } from '@kitstak/billing/plan-state';
 import { AppShell } from './app-shell';
-import type { ShellContextValue } from './shell-context';
+import type { ShellContextValue, ShellProductId } from './shell-context';
 import { crewAccessFor, type CrewAccess } from '@/server/domain/access';
 import { unreadNoticeCount } from '@/server/domain/notices';
 import { toDomainContext } from '@/server/domain/_shared';
 import { orgCrewAccess, orgSiblingFlags } from '@/server/entitlements';
 import { appUrls } from '@/server/env';
+import { crewBillingLink, getPlanView } from '@/server/plan';
 import type { CrewContext } from '@/server/session';
 
 export interface LoadedShell {
-  /** False when the workspace is not in the preview: the layout shows the locked screen (SPEC 3.4). */
+  /** False when Crew is not in the org's plan: the layout shows the lock screen (SPEC 3.4). */
   readonly entitled: boolean;
+  /** The lock screen's words and links from `@kitstak/billing`: set exactly when `entitled` is false. */
+  readonly lock: PlanLock | null;
   readonly access: CrewAccess;
   readonly urls: ReturnType<typeof appUrls>;
   readonly shellContext: ShellContextValue;
 }
 
+const PRODUCTS: readonly ShellProductId[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
+
 /**
- * Everything the signed in shell needs: the preview gate, the person's Crew access and sibling
- * flags and URLs. Shared by the (app) layout and the root not-found page, so a 404 keeps the shell.
+ * Everything the signed in shell needs: the plan gate, the person's Crew access, sibling flags,
+ * plan badges and URLs. Shared by the (app) layout and the root not-found page, so a 404 keeps the
+ * shell.
  */
 export async function loadShell(context: CrewContext): Promise<LoadedShell> {
   const ctx = toDomainContext(context);
-  const [gate, modules] = await Promise.all([orgCrewAccess(context.org), orgSiblingFlags(context.org.id)]);
+  const [gate, modules, plan] = await Promise.all([
+    orgCrewAccess(context.org),
+    orgSiblingFlags(context.org.id),
+    getPlanView({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }),
+  ]);
+  // Not in the plan: the lock screen. View only (trial over, payment late, paused, plan ended)
+  // still opens the app, with the banner on top; the server refuses every change.
   const entitled = gate !== 'locked';
   // A locked workspace never reads crew tables.
   const access = entitled ? await crewAccessFor(ctx) : { role: 'none' as const, siteIds: null, canSeePay: false, canSeePrivate: false, source: 'org' as const, linkedPersonId: null };
@@ -37,10 +50,30 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
     canSeePay: access.canSeePay,
     linkedPersonId: access.linkedPersonId,
     appUrls: urls,
-    modules,
+    modules: { ...modules, crew: entitled },
+    planBadges: plan.badges,
+    addHrefs: Object.fromEntries(PRODUCTS.map((product) => [product, crewBillingLink({ to: 'add', product }, context.org.id)])) as Record<ShellProductId, string>,
+    plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
     unreadNotices,
   };
-  return { entitled, access, urls, shellContext };
+  const lock = entitled ? null : (plan.lock ?? fallbackLock(context.org.id, urls.portal));
+  return { entitled, lock, access, urls, shellContext };
+}
+
+/**
+ * The lock screen when the plan view has none to give (allow all off, but the plan read said
+ * full while the entitlement row says locked, for example a grant ended a moment ago).
+ */
+function fallbackLock(orgId: string, portal: string): PlanLock {
+  return {
+    kind: 'not_in_plan',
+    title: 'Crew is not in your plan yet',
+    body: 'Add Crew to your plan in the Portal to use it.',
+    priceLine: null,
+    primary: { label: 'Add Crew to your plan', href: crewBillingLink({ to: 'add', product: 'crew' }, orgId) },
+    secondary: { label: 'Back to Portal', href: portal },
+    testId: 'plan-lock',
+  };
 }
 
 /** The signed in shell around arbitrary content. */

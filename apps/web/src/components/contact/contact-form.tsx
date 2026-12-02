@@ -19,7 +19,7 @@ export function ContactForm() {
   const searchParams = useSearchParams();
   const [draft, setDraft] = useState<ContactDraft>(() => {
     const requested = searchParams.get('topic');
-    const topic = requested ? parseTopic(requested) : 'founder';
+    const topic = requested ? parseTopic(requested, searchParams.get('product')) : 'founder';
     return {
       topic,
       name: '',

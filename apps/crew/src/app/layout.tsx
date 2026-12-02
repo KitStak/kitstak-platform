@@ -13,7 +13,7 @@ const SIBLING_APP_URLS = [
   process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
   process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
   process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
-  ...(process.env.NEXT_PUBLIC_LEDGER_URL ? [process.env.NEXT_PUBLIC_LEDGER_URL] : []),
+  process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
 ];
 
 /* KitStak type: Inter for all UI text and headings (same face as every sibling app). */

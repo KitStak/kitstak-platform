@@ -9,7 +9,6 @@ import {
   PRICING_IS_PLACEHOLDER,
   PRODUCT_IDS,
   isPlannedProductId,
-  plannedPriceTermsLabel,
   allPriceKeys,
   daysLeft,
   formatDay,
@@ -23,6 +22,8 @@ import {
   percentLabel,
   priceKey,
   priceKeyCents,
+  priceTermsLabel,
+  MAX_PEOPLE,
   productListLabel,
   quantityFor,
   seatLimitFor,
@@ -33,12 +34,21 @@ import {
 } from './catalog';
 
 describe('catalog prices', () => {
-  it('holds the four agreed monthly list prices', () => {
+  it('holds the six agreed monthly list prices', () => {
     expect(CATALOG.products.crm.cents.monthly).toBe(2900);
     expect(CATALOG.products.projects.cents.monthly).toBe(1200);
     expect(CATALOG.products.wms.cents.monthly).toBe(34900);
     expect(CATALOG.products.pulse.cents.monthly).toBe(2900);
     expect(CATALOG.products.pulse.includedSeats).toBe(5);
+    // Crew and Ledger launched on 2026-12-02 at the prices the owner set on 2026-11-27.
+    expect(CATALOG.products.crew.cents.monthly).toBe(400);
+    expect(CATALOG.products.crew.quantityFrom).toBe('people');
+    expect(CATALOG.products.crew.unit).toBe('person');
+    expect(CATALOG.products.crew.max).toBe(1000);
+    expect(CATALOG.products.crew.includedSeats).toBeNull();
+    expect(CATALOG.products.ledger.cents.monthly).toBe(4900);
+    expect(CATALOG.products.ledger.quantityFrom).toBe('flat');
+    expect(CATALOG.products.ledger.includedSeats).toBe(5);
     expect(PRICING_IS_PLACEHOLDER).toBe(false);
   });
 
@@ -75,10 +85,18 @@ describe('catalog prices', () => {
       kitstak_pulse_monthly_bundle: 2320,
       kitstak_pulse_yearly: 29580,
       kitstak_pulse_yearly_bundle: 23664,
+      kitstak_crew_monthly: 400,
+      kitstak_crew_monthly_bundle: 320,
+      kitstak_crew_yearly: 4080,
+      kitstak_crew_yearly_bundle: 3264,
+      kitstak_ledger_monthly: 4900,
+      kitstak_ledger_monthly_bundle: 3920,
+      kitstak_ledger_yearly: 49980,
+      kitstak_ledger_yearly_bundle: 39984,
     };
     const keys = allPriceKeys();
-    expect(keys).toHaveLength(16);
-    expect(new Set(keys).size).toBe(16);
+    expect(keys).toHaveLength(24);
+    expect(new Set(keys).size).toBe(24);
     expect([...keys].sort()).toEqual(Object.keys(expected).sort());
     for (const key of keys) expect(priceKeyCents(key)).toBe(expected[key]);
   });
@@ -93,36 +111,20 @@ describe('catalog prices', () => {
 });
 
 describe('planned products', () => {
-  it('holds the owner set prices for Crew and Ledger', () => {
-    expect(PLANNED_PRODUCTS.crew.cents.monthly).toBe(400);
-    expect(PLANNED_PRODUCTS.ledger.cents.monthly).toBe(4900);
-    expect(PLANNED_PRODUCTS.ledger.includedSeats).toBe(5);
-    expect(PLANNED_PRODUCTS.crew.includedSeats).toBeNull();
-  });
-
-  it.each(PLANNED_PRODUCT_IDS)('%s: the four columns follow the same discounts as the live apps', (product) => {
-    const { monthly, monthlyBundle, yearly, yearlyBundle } = PLANNED_PRODUCTS[product].cents;
-    expect(yearly * 100).toBe(monthly * 12 * (100 - CATALOG.yearlyPercentOff));
-    expect(monthlyBundle * 100).toBe(monthly * (100 - CATALOG.bundlePercentOff));
-    expect(yearlyBundle * 100).toBe(yearly * (100 - CATALOG.bundlePercentOff));
-    expect(Number.isInteger(yearly / 12)).toBe(true);
-    expect(Number.isInteger(yearlyBundle / 12)).toBe(true);
-  });
-
-  it('stays out of everything that can charge a card', () => {
-    for (const id of PLANNED_PRODUCT_IDS) {
-      expect(isProductId(id)).toBe(false);
-      expect(isPlannedProductId(id)).toBe(true);
-      expect(parseStack(id)).toEqual([]);
-      expect(normalizeSelection({ products: [id] }).products).toEqual([]);
-      expect(allPriceKeys().some((key) => key.includes(id))).toBe(false);
+  it('is empty now that Crew and Ledger can be bought', () => {
+    expect(PLANNED_PRODUCT_IDS).toEqual([]);
+    expect(Object.keys(PLANNED_PRODUCTS)).toEqual([]);
+    for (const id of ['crew', 'ledger']) {
+      expect(isPlannedProductId(id)).toBe(false);
+      expect(isProductId(id)).toBe(true);
+      expect(parseStack(id)).toEqual([id]);
+      expect(allPriceKeys().filter((key) => key.startsWith(`kitstak_${id}_`))).toHaveLength(4);
     }
-    expect(isPlannedProductId('crm')).toBe(false);
   });
 
-  it('words the price terms like the live apps', () => {
-    expect(plannedPriceTermsLabel('crew', 'monthly')).toBe('per person each month');
-    expect(plannedPriceTermsLabel('ledger', 'yearly')).toBe('each year for your whole team');
+  it('words the price terms of the launched apps', () => {
+    expect(priceTermsLabel('crew', 'monthly')).toBe('per person each month');
+    expect(priceTermsLabel('ledger', 'yearly')).toBe('each year for your whole team');
   });
 });
 
@@ -158,37 +160,54 @@ describe('normalizeSelection', () => {
     for (const junk of [null, undefined, 7, 'x', [], () => 1]) {
       expect(normalizeSelection(junk)).toEqual(DEFAULT_SELECTION);
     }
-    expect(DEFAULT_SELECTION).toEqual({ products: [], seats: 1, warehouses: 1, interval: 'monthly' });
+    expect(DEFAULT_SELECTION).toEqual({ products: [], seats: 1, warehouses: 1, people: 1, interval: 'monthly' });
   });
 
   it('clamps numbers and drops unknown products', () => {
     expect(
-      normalizeSelection({ products: ['wms', 'crm', 'hack', 3], seats: 99999, warehouses: -4, interval: 'yearly', price: 1 }),
-    ).toEqual({ products: ['crm', 'wms'], seats: 500, warehouses: 1, interval: 'yearly' });
-    expect(normalizeSelection({ products: 'crm,pulse', seats: '12', warehouses: 2.6, interval: 'weekly' })).toEqual({
+      normalizeSelection({ products: ['wms', 'crm', 'hack', 3], seats: 99999, warehouses: -4, people: 1, interval: 'yearly', price: 1 }),
+    ).toEqual({ products: ['crm', 'wms'], seats: 500, warehouses: 1, people: 1, interval: 'yearly' });
+    expect(normalizeSelection({ products: 'crm,pulse', seats: '12', warehouses: 2.6, people: 1, interval: 'weekly' })).toEqual({
       products: ['crm', 'pulse'],
       seats: 12,
       warehouses: 3,
+      people: 1,
       interval: 'monthly',
     });
     expect(normalizeSelection({ products: ['crm'], seats: Number.NaN, warehouses: Infinity }).seats).toBe(1);
+    // Crew people: 1..1000, missing or junk reads as 1.
+    expect(normalizeSelection({ products: ['crew'], people: 5000 }).people).toBe(MAX_PEOPLE);
+    expect(normalizeSelection({ products: ['crew'], people: 0 }).people).toBe(1);
+    expect(normalizeSelection({ products: ['crew'], people: '37' }).people).toBe(37);
+    expect(normalizeSelection({ products: ['crew'], people: 12.4 }).people).toBe(12);
+    expect(normalizeSelection({ products: ['crew'] }).people).toBe(1);
+    expect(normalizeSelection({ products: ['crew'], people: Number.NaN }).people).toBe(1);
     expect(normalizeSelection({ products: ['crm'], interval: 'annual' }).interval).toBe('yearly');
   });
 
   it('is stable when applied twice', () => {
-    const once = normalizeSelection({ products: ['pulse', 'crm'], seats: 7, warehouses: 3, interval: 'yearly' });
+    const once = normalizeSelection({ products: ['pulse', 'crm'], seats: 7, warehouses: 3, people: 1, interval: 'yearly' });
     expect(normalizeSelection(once)).toEqual(once);
   });
 });
 
 describe('quantities, unit prices and seat limits', () => {
-  const selection = { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, interval: 'monthly' } as const;
+  const selection = { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'monthly' } as const;
 
   it('counts seats, warehouses and one flat unit', () => {
     expect(quantityFor('crm', selection)).toBe(10);
     expect(quantityFor('projects', selection)).toBe(10);
     expect(quantityFor('wms', selection)).toBe(2);
     expect(quantityFor('pulse', selection)).toBe(1);
+  });
+
+  it('counts Crew by people on the floor and Ledger as one flat unit', () => {
+    const crew = { products: ['crew', 'ledger'], seats: 3, warehouses: 4, people: 42, interval: 'monthly' } as const;
+    expect(quantityFor('crew', crew)).toBe(42);
+    expect(quantityFor('ledger', crew)).toBe(1);
+    expect(unitCents('crew', 'monthly', false)).toBe(400);
+    expect(unitCents('crew', 'monthly', true)).toBe(320);
+    expect(unitCents('ledger', 'yearly', true)).toBe(39984);
   });
 
   it('picks the unit price for the interval and the bundle', () => {
@@ -199,12 +218,15 @@ describe('quantities, unit prices and seat limits', () => {
   });
 
   it('seatLimitFor: per user app wins, Pulse alone is 5, WMS alone has no limit', () => {
-    expect(seatLimitFor({ products: ['crm'], seats: 7, warehouses: 1, interval: 'monthly' })).toBe(7);
-    expect(seatLimitFor({ products: ['projects', 'pulse'], seats: 12, warehouses: 1, interval: 'monthly' })).toBe(12);
-    expect(seatLimitFor({ products: ['pulse'], seats: 12, warehouses: 1, interval: 'monthly' })).toBe(5);
-    expect(seatLimitFor({ products: ['wms', 'pulse'], seats: 2, warehouses: 1, interval: 'monthly' })).toBe(5);
-    expect(seatLimitFor({ products: ['wms'], seats: 9, warehouses: 1, interval: 'monthly' })).toBeNull();
-    expect(seatLimitFor({ products: [], seats: 9, warehouses: 1, interval: 'monthly' })).toBeNull();
+    expect(seatLimitFor({ products: ['crm'], seats: 7, warehouses: 1, people: 1, interval: 'monthly' })).toBe(7);
+    expect(seatLimitFor({ products: ['projects', 'pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' })).toBe(12);
+    expect(seatLimitFor({ products: ['pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
+    expect(seatLimitFor({ products: ['wms', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
+    expect(seatLimitFor({ products: ['wms'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBeNull();
+    expect(seatLimitFor({ products: ['ledger'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
+    expect(seatLimitFor({ products: ['crew'], seats: 9, warehouses: 1, people: 300, interval: 'monthly' })).toBeNull();
+    expect(seatLimitFor({ products: ['crm', 'crew', 'ledger'], seats: 9, warehouses: 1, people: 300, interval: 'monthly' })).toBe(9);
+    expect(seatLimitFor({ products: [], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBeNull();
   });
 });
 

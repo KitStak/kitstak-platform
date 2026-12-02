@@ -26,8 +26,8 @@ const BANNED = /[\u2014\u2013]|--/;
 
 describe('Pulse in the shared site data', () => {
   test('is the fourth product, after Projects, matching the entitlements order', () => {
-    expect(PRODUCT_IDS).toEqual(['crm', 'wms', 'projects', 'pulse']);
-    expect(FULL_STACK.at(-1)).toBe('pulse');
+    expect(PRODUCT_IDS).toEqual(['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger']);
+    expect(FULL_STACK.indexOf('pulse')).toBe(3);
   });
 
   test('has a route, an app origin and a start label', () => {
@@ -52,8 +52,8 @@ describe('Pulse in the shared site data', () => {
 describe('Pulse in navigation', () => {
   const pulse = PRODUCT_NAV.find((product) => product.id === 'pulse');
 
-  test('is listed with the other products, last', () => {
-    expect(PRODUCT_NAV.map((product) => product.id)).toEqual(['wms', 'crm', 'projects', 'pulse']);
+  test('is listed with the other products, after Projects', () => {
+    expect(PRODUCT_NAV.map((product) => product.id)).toEqual(['wms', 'crm', 'projects', 'pulse', 'crew', 'ledger']);
     expect(pulse).toMatchObject({ href: '/pulse', name: 'KitStak Pulse', tag: 'Pulse' });
   });
 
@@ -92,9 +92,9 @@ describe('licensing plans', () => {
     const stacks = everyStack();
     const titles = stacks.map((stack) => planFor(stack).title);
 
-    expect(stacks).toHaveLength(15);
-    // "The whole stack" names both the three older apps together and all four.
-    expect(new Set(titles).size).toBe(14);
+    expect(stacks).toHaveLength(63);
+    // "The whole stack" names the three older apps together, those three with Pulse, and all six.
+    expect(new Set(titles).size).toBe(61);
     for (const stack of stacks) {
       const plan = planFor(stack);
       expect(plan.body.length).toBeGreaterThan(40);

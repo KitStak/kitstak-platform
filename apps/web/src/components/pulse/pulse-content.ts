@@ -128,19 +128,19 @@ export function usd(cents: number, withCents = true): string {
 /* Metadata and hero */
 
 export const META = {
-  title: 'KitStak Pulse - job profitability for kitting and 3PL',
+  title: 'KitStak Pulse - job profitability',
   description:
-    'Profit by job, job type, client and extra service for kitting, 3PL and contract packaging shops. Log units and hours each day. See which jobs are at risk or losing money, and why.',
+    'Profit by job, job type, client and extra service. Log units and hours each day. See which jobs are at risk or losing money, and why.',
   socialTitle: 'KitStak Pulse',
-  socialDescription: 'Job profitability for kitting, 3PL and contract packaging.',
+  socialDescription: 'Job profitability by job, client and service.',
   url: 'https://kitstak.com/pulse',
 } as const;
 
 export const HERO = {
   product: 'KitStak Pulse',
-  title: 'Job profitability for kitting, 3PL and contract packaging',
-  lines: ['Job profitability for kitting, 3PL and contract packaging'],
-  lead: 'For kitting, 3PL and contract packaging shops. Log units and hours each day. Pulse shows profit by job, job type, client and extra service, and which open jobs are losing money.',
+  title: 'Job profitability by job, client and service',
+  lines: ['Job profitability by job, client and service'],
+  lead: 'Log units and hours each day. Pulse shows profit by job, job type, client and extra service, and which open jobs are losing money.',
   startLabel: 'Start free trial',
   walkthroughLabel: 'Book a demo',
   /** Jumps to the worked job. It is the second button while the app is not open yet. */

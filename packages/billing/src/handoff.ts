@@ -5,6 +5,7 @@
  */
 import {
   type BillingInterval,
+  MAX_PEOPLE,
   MAX_SEATS,
   MAX_WAREHOUSES,
   normalizeSelection,
@@ -75,6 +76,7 @@ export function encodeHandoff(handoff: SignupHandoff): URLSearchParams {
     params.set('products', stackParam(selection.products));
     params.set('seats', String(selection.seats));
     params.set('warehouses', String(selection.warehouses));
+    params.set('people', String(selection.people));
     params.set('billing', selection.interval);
   }
   const { businessType, teamSize, startMode, guided } = handoff.profile;
@@ -101,6 +103,7 @@ export function parseHandoff(params: ParamSource): SignupHandoff {
           products: stack,
           seats: wholeInRange(read('seats'), MAX_SEATS) ?? 1,
           warehouses: wholeInRange(read('warehouses'), MAX_WAREHOUSES) ?? 1,
+          people: wholeInRange(read('people'), MAX_PEOPLE) ?? 1,
           interval,
         });
 

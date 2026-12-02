@@ -1,8 +1,8 @@
 /**
- * The preview gate on every page (docs/ledger/SPEC.md 3.1). Next renders a page in parallel with
- * its layout, so the locked screen of the layout does not stop the page under it. A locked
- * workspace must read nothing and send no page content: every (app) page, with its locked org,
- * renders to null and touches no database.
+ * The plan gate on every page (docs/ledger/SPEC.md 3.1). Next renders a page in parallel with its
+ * layout, so the lock screen of the layout does not stop the page under it. A workspace without
+ * Ledger in its plan must read nothing and send no page content: every (app) page, with its locked
+ * org, renders to null and touches no Ledger table. The entitlement read is stubbed to `locked`.
  */
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -22,6 +22,10 @@ vi.mock('@/server/db', async (original) => ({
       },
     },
   ),
+}));
+vi.mock('@kitstak/entitlements', async (original) => ({
+  ...(await original<typeof import('@kitstak/entitlements')>()),
+  getModuleAccess: async () => 'locked',
 }));
 vi.mock('@/server/auth', () => ({ auth: { api: { getSession: async () => null } } }));
 vi.mock('@/server/session', async () => {
@@ -50,10 +54,9 @@ async function drawn(node: ReactNode | Promise<ReactNode>): Promise<ReactNode> {
   return value;
 }
 
-describe('the preview gate on pages', () => {
+describe('the plan gate on pages', () => {
   beforeAll(() => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
-    vi.stubEnv('KITSTAK_PREVIEW_ORGS', 'someone-else');
   });
   afterAll(() => vi.unstubAllEnvs());
 

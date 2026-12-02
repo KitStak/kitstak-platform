@@ -19,8 +19,12 @@ import {
   cardExpiry,
   cardLabel,
   describeChange,
+  flatSeatApps,
+  onePersonSavingCents,
   oneSeatSavingCents,
   sameSelection,
+  showsSeats,
+  usesPeople,
 } from './format';
 import { invoiceOutcomeLine, invoiceStatus, invoiceTitle, isCreditInvoice } from './invoices/invoice-words';
 import { memberLine, nextChargeCopy, phaseCopy } from './phase-copy';
@@ -28,11 +32,11 @@ import { memberLine, nextChargeCopy, phaseCopy } from './phase-copy';
 const NOW = new Date('2026-11-23T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const days = (count: number) => new Date(NOW.getTime() + count * DAY);
-const CART: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
+const CART: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
 const VISA = { brand: 'visa', last4: '4242', expMonth: 8, expYear: 2028 };
 
 function noRows(): Record<ProductId, PlanEntitlementInput | null> {
-  return { crm: null, wms: null, projects: null, pulse: null };
+  return { crm: null, wms: null, projects: null, pulse: null, crew: null, ledger: null };
 }
 
 function subscription(over: Partial<PlanSubscriptionInput> = {}): PlanSubscriptionInput {
@@ -276,6 +280,31 @@ describe('format helpers', () => {
     });
     expect(addAppPriceNote(crmOnly, 'pulse')).toBe('Adds the bundle discount. You pay $5.80 less per month.');
     expect(addAppPriceNote(crmOnly, 'wms')).toBe('Adds $250.20 per month with the bundle discount.');
+    expect(addAppPriceNote(crmOnly, 'crew')).toBe('Adds $3.20 per person each month with the bundle discount.');
+    expect(addAppPriceNote(STATES.trial, 'crew')).toBe('Free during your trial. Then adds $3.20 per person each month.');
+  });
+
+  it('price and name Crew by the people on the floor', () => {
+    const crew: PlanSelection = { ...CART, products: ['crm', 'crew'], people: 12 };
+    expect(usesPeople(crew)).toBe(true);
+    expect(usesPeople(CART)).toBe(false);
+    expect(describeChange(crew, { ...crew, people: 15 })).toBe('Add 3 people');
+    expect(describeChange(crew, { ...crew, people: 11 })).toBe('Remove 1 person');
+    expect(sameSelection(crew, { ...crew, people: 13 })).toBe(false);
+    // People do not change a plan without Crew.
+    expect(sameSelection(CART, { ...CART, people: 40 })).toBe(true);
+    // In a bundle, one person on the floor is $3.20 a month.
+    expect(onePersonSavingCents(crew)).toBe(320);
+    expect(onePersonSavingCents({ ...crew, people: 1 })).toBe(0);
+  });
+
+  it('name the flat price apps and the seats they cover', () => {
+    expect(flatSeatApps({ ...CART, products: ['pulse'] })).toEqual({ products: ['pulse'], names: 'Pulse', seats: 5, covers: 'covers' });
+    expect(flatSeatApps({ ...CART, products: ['ledger'] })).toMatchObject({ names: 'Ledger', seats: 5, covers: 'covers' });
+    expect(flatSeatApps({ ...CART, products: ['pulse', 'ledger'] })).toMatchObject({ names: 'Pulse and Ledger', seats: 5, covers: 'cover' });
+    expect(flatSeatApps(CART).products).toHaveLength(0);
+    expect(showsSeats({ ...CART, products: ['ledger'] })).toBe(true);
+    expect(showsSeats({ ...CART, products: ['crew'] })).toBe(false);
   });
 
   it('add calendar months the way the gateway does', () => {
@@ -284,7 +313,7 @@ describe('format helpers', () => {
   });
 
   it('keep the catalog as the only source of products', () => {
-    expect(PRODUCT_IDS).toHaveLength(4);
+    expect(PRODUCT_IDS).toHaveLength(6);
     expect(DEFAULT_SELECTION.products).toHaveLength(0);
   });
 });

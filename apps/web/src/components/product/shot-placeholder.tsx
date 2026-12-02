@@ -31,10 +31,9 @@ const BAR_PATTERN = [
 ] as const;
 
 /**
- * A stand-in for a product screenshot of an app that is not built yet (Crew, Ledger). It is framed
- * like the real screenshots on the Pulse page (same border, radius and shadow) and says plainly that
- * it is a placeholder, so nobody takes it for the product. Swap it for a real screenshot when the
- * app ships.
+ * A stand-in for a product screenshot that has not been taken yet (Crew, Ledger). It is framed like
+ * the real screenshots on the Pulse page (same border, radius and shadow) and says plainly that it is
+ * a placeholder, so nobody takes it for the product. It goes away on its own once the slot has a file.
  */
 export function ShotPlaceholder({
   app,
@@ -71,7 +70,7 @@ export function ShotPlaceholder({
         </div>
       </div>
       <figcaption>
-        <strong>{screen}.</strong> {note} Placeholder: the real {product} screen goes here when the app ships.
+        <strong>{screen}.</strong> {note} Placeholder: the real {product} screen goes here soon.
       </figcaption>
     </figure>
   );

@@ -21,6 +21,7 @@ import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { areas, importBatches, importRows, laborClasses, people, personPay, personPrivate, personWages, publishedAssignments, shiftAssignments, shifts, sites } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
+import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew } from '@/lib/permissions';
 import { centsToDecimal } from '@/lib/money';
 import { toCsv } from '@/lib/csv/write';
@@ -484,6 +485,8 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
     await storePlans(tx, ctx, rows, plans);
     const summary = summarize(plans);
     if (summary.error > 0 && options.mode === 'all') throw invalid(`${summary.error} ${summary.error === 1 ? 'row has' : 'rows have'} an error. Fix the file, or choose to skip bad rows.`);
+    // New active people must fit the people the plan pays for (Crew is priced per person).
+    await assertPeopleAvailable(ctx.orgId, plans.filter((plan) => plan.action === 'create' && (plan.values.status ?? 'active') === 'active').length);
     const numberToId = new Map<string, string>([...lookups.byNumber.entries()].map(([number, row]) => [number, row.id]));
     const agencyByName = new Map(lookups.agencies);
     const createdIds: string[] = [];

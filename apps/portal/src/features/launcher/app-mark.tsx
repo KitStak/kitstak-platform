@@ -47,6 +47,16 @@ const MARKS: Readonly<Record<Module, readonly Mark[]>> = {
     { points: '40,71 82,71 100,53 118,71 160,71 160,101 118,101 100,83 82,101 40,101' },
     { points: '40,117 82,117 100,99 118,117 160,117 160,147 118,147 100,129 82,147 40,147', pink: true },
   ],
+  // The People mark: a pink head over red shoulders.
+  crew: [
+    { points: '73.21,50 126.79,50 100,96.43', pink: true },
+    { points: '46.43,150 100,103.57 153.57,150 122.66,150 100,130.36 77.34,150' },
+  ],
+  // A T: the red bar over a pink stem.
+  ledger: [
+    { x: 46, y: 50, w: 108, h: 26 },
+    { x: 87, y: 87, w: 26, h: 63, pink: true },
+  ],
 };
 
 export function AppMark({ module, locked, className }: { readonly module: Module; readonly locked?: boolean; readonly className?: string }) {

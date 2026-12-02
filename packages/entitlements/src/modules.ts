@@ -4,9 +4,9 @@
  */
 import type { EntitlementModule } from '@kitstak/db/schema';
 
-export type Module = 'crm' | 'wms' | 'projects' | 'pulse';
+export type Module = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
-export const MODULES: readonly Module[] = ['crm', 'wms', 'projects', 'pulse'] as const;
+export const MODULES: readonly Module[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const;
 
 /**
  * Compile-time lockstep guard: `Module` must stay identical to the schema's

@@ -35,7 +35,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const CARD = { cardNumber: '4242 4242 4242 4242', expMonth: 12, expYear: 2031, cvc: '123', name: 'Maya Chen', postalCode: '60601' };
-const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({ products: ['crm'], seats, warehouses: 1, interval });
+const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({ products: ['crm'], seats, warehouses: 1, people: 1, interval });
 
 const orgs: TestOrg[] = [];
 const extraUsers: string[] = [];
@@ -147,7 +147,7 @@ describe.skipIf(!available)('one plan per organization (two checkout sessions)',
     const started = () => auditsOf(s.org.orgId).then((rows) => rows.filter((row) => row.action === 'checkout.started'));
     expect(await started()).toHaveLength(1);
     // A different cart reads differently ("CRM and WMS"), so it is a new line.
-    await openCheckout(s, { products: ['crm', 'wms'], seats: 2, warehouses: 1, interval: 'monthly' });
+    await openCheckout(s, { products: ['crm', 'wms'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
     expect((await started()).map((row) => row.summary)).toEqual([
       `${s.org.owner.name} started checkout for CRM.`,
       `${s.org.owner.name} started checkout for CRM and WMS.`,
@@ -160,7 +160,7 @@ describe.skipIf(!available)('one plan per organization (two checkout sessions)',
   it('two sessions, both paid at the same moment: one live subscription and one charge', async () => {
     const s = await scene();
     const gateway = s.rt.gateway!;
-    const first = await openCheckout(s, { products: ['pulse'], seats: 1, warehouses: 1, interval: 'monthly' });
+    const first = await openCheckout(s, { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' });
     const customerId = (await gateway.getCheckoutSession(first.sessionId))!.customerId!;
     // A second session made behind the server's back (the worst case: nothing expired it).
     const second = await gateway.createCheckoutSession({
@@ -364,9 +364,9 @@ describe.skipIf(!available)('credit and the real next charge', () => {
 
   it('removing seats: the next charge is the plan price less the credit, to the cent of the next invoice', async () => {
     const s = await scene('2026-11-01T00:00:00.000Z');
-    await pay(s, { products: ['crm', 'wms'], seats: 8, warehouses: 1, interval: 'monthly' });
+    await pay(s, { products: ['crm', 'wms'], seats: 8, warehouses: 1, people: 1, interval: 'monthly' });
     s.advance(HOUR);
-    const smaller = await change(s, { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' });
+    const smaller = await change(s, { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
     const credit = smaller.preview.creditCents;
     expect(credit).toBe(Math.round((3 * 2320 * 29) / 30));
     expect(smaller.state.creditCents).toBe(credit);
@@ -404,7 +404,7 @@ describe.skipIf(!available)('credit and the real next charge', () => {
 });
 
 describe.skipIf(!available)('a promo code', () => {
-  const CART: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
+  const CART: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
 
   it('applied on the pay page: the summary shows the promo line and the real first charge', async () => {
     const s = await scene();

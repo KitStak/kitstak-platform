@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'KitStak',
     short_name: 'KitStak',
-    description: 'Warehouse and job-profit software for 3PL, kitting and contract packaging.',
+    description: 'Your everyday business suite.',
     start_url: '/',
     display: 'browser',
     background_color: '#0a1628',

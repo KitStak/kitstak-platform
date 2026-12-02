@@ -11,7 +11,7 @@ import { db } from '@/server/db';
 import { memberRoles } from '@/server/db/schema';
 import { scoped } from '@/server/db/scope';
 import { DomainError, forbidden } from '@/server/errors';
-import { assignableRoles, type LedgerRight, type LedgerRole } from '@/lib/permissions';
+import { assignableRoles, LEDGER_SEATS, usesSeat, type LedgerRight, type LedgerRole } from '@/lib/permissions';
 import { logActivity } from './activity';
 import type { DomainContext } from './_shared';
 
@@ -65,8 +65,17 @@ export const setMemberRole = scoped(async function setMemberRole(ctx: DomainCont
   const target = members.find((member) => member.userId === userId);
   if (!target) throw new DomainError('NOT_FOUND', 'That person is not in this workspace.');
   if (target.access.role === 'owner' && access.role !== 'owner') throw forbidden('Only the owner can change the owner.');
+  // Seats (SPEC 3.3, enforced since the launch on 2026-12-02): Ledger includes 5 people with a role
+  // other than none. Submitters do not count. Moving a person who already has a seat is always fine.
+  if (usesSeat(role) && !usesSeat(target.access.role)) {
+    const used = members.filter((member) => member.userId !== userId && usesSeat(member.access.role)).length;
+    if (used >= LEDGER_SEATS) throw new DomainError('CONFLICT', SEATS_FULL_MESSAGE);
+  }
   await upsertRole(ctx, userId, role, target.access.role);
 });
+
+/** The sentence when a sixth person would get a role that uses a seat (SPEC 3.3). */
+export const SEATS_FULL_MESSAGE = `Ledger includes ${LEDGER_SEATS} people. Remove someone first.`;
 
 /** For tests and the seed: the explicit row of one person, if any. */
 export const explicitRole = scoped(async function explicitRole(ctx: DomainContext, userId: string): Promise<LedgerRole | null> {

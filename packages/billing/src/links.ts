@@ -12,6 +12,7 @@ export type BillingLinkIntent =
   | { to: 'fix_payment' }
   | { to: 'seats'; seats?: number }
   | { to: 'warehouses'; warehouses?: number }
+  | { to: 'people'; people?: number }
   | { to: 'invoices' }
   | { to: 'cancel' }
   | { to: 'activity' };
@@ -43,6 +44,10 @@ function pathFor(intent: BillingLinkIntent): { path: string; query: [string, str
         path: '/billing/plan',
         query: warehouses === null ? [['focus', 'warehouses']] : [['warehouses', String(warehouses)]],
       };
+    }
+    case 'people': {
+      const people = wholeAtLeastOne(intent.people);
+      return { path: '/billing/plan', query: people === null ? [['focus', 'people']] : [['people', String(people)]] };
     }
     case 'invoices':
       return { path: '/billing/invoices', query: [] };

@@ -44,7 +44,7 @@ export function Footer() {
           <Link href={ROUTES.home} aria-label="KitStak home">
             <Logo height={22} />
           </Link>
-          <p className={styles.tag}>Warehouse, CRM and job-profit software for 3PL and kitting operations.</p>
+          <p className={styles.tag}>Customers, projects, inventory, job profit, people and finances in one system.</p>
         </div>
         <nav aria-label="Footer" className={styles.cols}>
           {COLUMNS.map((col) => (

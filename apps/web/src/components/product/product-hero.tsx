@@ -51,6 +51,7 @@ export function ProductHero({
   primary,
   secondary,
   visual,
+  facts,
   badge,
   layout = 'split',
 }: ProductHeroProps) {
@@ -82,6 +83,16 @@ export function ProductHero({
               </Link>
             </div>
           </div>
+          {facts && facts.length > 0 ? (
+            <dl className={styles.facts}>
+              {facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt className={styles.factValue}>{fact.value}</dt>
+                  <dd className={styles.factLabel}>{fact.label}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
         </div>
         <div className={styles.visual}>{visual}</div>
       </div>

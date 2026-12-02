@@ -9,10 +9,10 @@ import { allDocPages, docApps } from '@/lib/docs/docs';
 import { absoluteUrl, breadcrumbLd } from '@/lib/seo';
 
 const DESCRIPTION =
-  'Guides for KitStak WMS, KitStak CRM, KitStak Projects and KitStak Pulse: setup, daily work, billing and admin.';
+  'Guides for KitStak WMS, CRM, Projects, Pulse, Crew and Ledger: setup, daily work, billing and admin.';
 
 export const metadata: Metadata = {
-  title: 'KitStak docs - guides for the WMS, CRM, Projects and Pulse',
+  title: 'KitStak docs - guides for the WMS, CRM, Projects, Pulse, Crew and Ledger',
   description: DESCRIPTION,
   alternates: { canonical: '/docs' },
   openGraph: { title: 'KitStak docs', description: DESCRIPTION, url: '/docs' },

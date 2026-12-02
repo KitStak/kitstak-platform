@@ -1,13 +1,11 @@
 ---
 title: How Ledger connects to the other apps
-description: What Ledger is planned to read from WMS, Pulse, Projects, CRM and Crew, and what it sends back, so no bill line or customer is typed twice.
+description: What Ledger reads from WMS, Pulse, Projects, CRM and Crew, and what it sends back, so no bill line or customer is typed twice.
 section: Connected apps
 order: 10
 ---
 
-> **Note:** Ledger is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
-
-Ledger is planned to work on its own, and to fill in more of itself with each KitStak app you add. The apps share one account and one list of customers, so nothing moves by file between them.
+Ledger works on its own, and fills in more of itself with each KitStak app you add. The apps share one account and one list of customers, so nothing moves by file between them.
 
 ## What Ledger reads
 

@@ -1,5 +1,4 @@
-import { Clock3, ShieldQuestion } from 'lucide-react';
-import { LEDGER_PREVIEW_LOCKED as LOCKED_SENTENCE } from '@kitstak/ledger-bridge/types';
+import { ShieldQuestion } from 'lucide-react';
 import { LedgerMark } from './logo';
 
 const primaryLink =
@@ -18,29 +17,7 @@ function Frame({ testId, children }: { readonly testId: string; readonly childre
   );
 }
 
-/**
- * The preview gate's locked screen (SPEC 3.1). Before launch Ledger cannot be bought, so there is
- * no link to plans: only the preview sentence and a way back to the Portal.
- */
-export function PreviewLockedScreen({ orgName, portalUrl }: { readonly orgName: string; readonly portalUrl: string }) {
-  return (
-    <Frame testId="preview-locked-screen">
-      <h1 className="mt-5 text-xl font-semibold text-fg">Ledger is not open for {orgName} yet</h1>
-      <p className="mt-2 text-base text-fg-secondary">{LOCKED_SENTENCE}</p>
-      <p className="mt-3 inline-flex items-center gap-2 text-sm text-fg-muted">
-        <Clock3 aria-hidden className="size-4" />
-        Your other KitStak apps work as before.
-      </p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-        <a href={portalUrl} className={primaryLink}>
-          Back to Portal
-        </a>
-      </div>
-    </Frame>
-  );
-}
-
-/** Shown when the org is let in but this person has no Ledger role. Money is never inherited. */
+/** Shown when the org has Ledger but this person has no Ledger role. Money is never inherited. */
 export function NoAccessScreen({ orgName, portalUrl }: { readonly orgName: string; readonly portalUrl: string }) {
   return (
     <Frame testId="no-access-screen">

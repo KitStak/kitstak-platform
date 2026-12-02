@@ -63,7 +63,7 @@ test.describe('the plan banner button is the way out, in one press', () => {
     const pulseUp = await appIsUp(page, `${APP_URLS.pulse}/login`);
     test.skip(!wmsUp && !pulseUp, 'Neither the WMS nor Pulse is running.');
 
-    const { orgId } = await trialAccount(page, 'wayout', { products: ['wms', 'pulse'], seats: 1, warehouses: 1, interval: 'monthly' });
+    const { orgId } = await trialAccount(page, 'wayout', { products: ['wms', 'pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' });
     const apps: AppId[] = [];
 
     // First run of the WMS: one screen, one press. Without a warehouse there is no dashboard to stand on.

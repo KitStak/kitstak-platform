@@ -11,6 +11,7 @@
  *   12  the database refuses a line added to an entry of a closed month
  */
 import { randomUUID } from 'node:crypto';
+import { clearEntitlementsCache } from '@kitstak/entitlements';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { routeMissing } from '@/features/routes/route-missing';
 import { checkSetupImport } from '@/server/domain/setup-import';
@@ -181,12 +182,14 @@ describe.skipIf(!ready)('review findings on the database', () => {
     await voidInvoice(owner, invoice.id, 'Made twice');
     expect((await openPublicInvoice(invoice.token, 'page'))!.view).toMatchObject({ status: 'void', balanceCents: '0' });
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
-    vi.stubEnv('KITSTAK_PREVIEW_ORGS', '');
     try {
       expect(await findPublicInvoice(invoice.token)).toBeNull();
-      vi.stubEnv('KITSTAK_PREVIEW_ORGS', org.orgId);
+      await org.query(`insert into core.entitlements (org_id, module, status, source) values ($1, 'ledger', 'active', 'manual')`, [org.orgId]);
+      clearEntitlementsCache(org.orgId);
       expect(await findPublicInvoice(invoice.token)).not.toBeNull();
     } finally {
+      await org.query(`delete from core.entitlements where org_id = $1 and module = 'ledger'`, [org.orgId]);
+      clearEntitlementsCache(org.orgId);
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     }
   });

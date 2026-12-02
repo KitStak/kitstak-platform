@@ -11,8 +11,8 @@ export type SetupFocus = 'wms' | 'crm' | 'both';
 export type BusinessType = '3pl' | 'brand' | 'distributor' | 'other';
 export type TeamSize = 'solo' | 'small' | 'medium' | 'large';
 export type StartMode = 'fresh' | 'sample' | 'import';
-/** The four apps. The same ids as the billing catalog and `core.entitlements.module`. */
-export type SetupProduct = 'crm' | 'wms' | 'projects' | 'pulse';
+/** The apps. The same ids as the billing catalog and `core.entitlements.module`. */
+export type SetupProduct = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 export interface SetupProfile {
   /**
@@ -28,7 +28,7 @@ export interface SetupProfile {
 }
 
 export const SETUP_FOCUSES: readonly SetupFocus[] = ['wms', 'crm', 'both'];
-export const SETUP_PRODUCTS: readonly SetupProduct[] = ['crm', 'wms', 'projects', 'pulse'];
+export const SETUP_PRODUCTS: readonly SetupProduct[] = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
 
 /** Keeps known app ids, in catalog order, with no repeats. Junk is dropped. */
 export function toSetupProducts(value: unknown): readonly SetupProduct[] {
@@ -120,6 +120,30 @@ export interface SetupSignals {
   readonly pulseEntries?: number | null;
   /** Jobs linked to a CRM deal, a WMS work order or a project. */
   readonly pulseLinks?: number | null;
+  /** KitStak Crew module (omitted = not licensed: no Crew steps). */
+  readonly crewEntitled?: boolean;
+  /** Real people in Crew (sample data does not count). */
+  readonly crewPeople?: boolean | null;
+  /** A published week of shifts. */
+  readonly crewSchedule?: boolean | null;
+  /** A time clock device, or a punch from a phone. */
+  readonly crewKiosk?: boolean | null;
+  /** An approved week of hours. */
+  readonly crewApprove?: boolean | null;
+  /** Hours from Crew in Pulse. */
+  readonly crewConnect?: boolean | null;
+  /** KitStak Ledger module (omitted = not licensed: no Ledger steps). */
+  readonly ledgerEntitled?: boolean;
+  /** A customer with billing details in Ledger. */
+  readonly ledgerCustomer?: boolean | null;
+  /** A real invoice that was sent (not a draft, not sample data). */
+  readonly ledgerFirstInvoice?: boolean | null;
+  /** A real bill (not sample data). */
+  readonly ledgerFirstBill?: boolean | null;
+  /** A bank statement brought in. */
+  readonly ledgerBank?: boolean | null;
+  /** QuickBooks Online connected. */
+  readonly ledgerBooks?: boolean | null;
   /**
    * Set only for a team that started a free trial or has a plan. Left out (or null) for teams on
    * a manual grant and teams with no trial: they never see the "Pick your plan" step.
@@ -127,7 +151,7 @@ export interface SetupSignals {
   readonly billing?: SetupBillingSignal | null;
 }
 
-export type SetupScope = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse';
+export type SetupScope = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 export type SetupStepStatus = 'todo' | 'done' | 'skipped';
 
 export type SetupStepKey =
@@ -145,6 +169,16 @@ export type SetupStepKey =
   | 'pulse_first_job'
   | 'pulse_first_entry'
   | 'pulse_connect'
+  | 'crew_people'
+  | 'crew_schedule'
+  | 'crew_kiosk'
+  | 'crew_approve'
+  | 'crew_connect'
+  | 'ledger_customer'
+  | 'ledger_first_invoice'
+  | 'ledger_first_bill'
+  | 'ledger_bank'
+  | 'ledger_books'
   | 'billing_plan';
 
 export const SETUP_STEP_KEYS: readonly SetupStepKey[] = [
@@ -162,6 +196,16 @@ export const SETUP_STEP_KEYS: readonly SetupStepKey[] = [
   'pulse_first_job',
   'pulse_first_entry',
   'pulse_connect',
+  'crew_people',
+  'crew_schedule',
+  'crew_kiosk',
+  'crew_approve',
+  'crew_connect',
+  'ledger_customer',
+  'ledger_first_invoice',
+  'ledger_first_bill',
+  'ledger_bank',
+  'ledger_books',
   'billing_plan',
 ];
 
@@ -213,6 +257,11 @@ const wantsPulse = (signals: SetupSignals): boolean => signals.pulseEntitled ===
 /** Linking a job only makes sense when there is a CRM or WMS record to link it to. */
 const wantsPulseConnect = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
   wantsPulse(signals) && (wantsCrm(signals, profile) || wantsWms(signals, profile));
+const wantsCrew = (signals: SetupSignals): boolean => signals.crewEntitled === true;
+/** Sending hours to Pulse only makes sense when Pulse is in the plan too. */
+const wantsCrewConnect = (signals: SetupSignals): boolean => wantsCrew(signals) && wantsPulse(signals);
+const wantsLedger = (signals: SetupSignals): boolean => signals.ledgerEntitled === true;
+const yes = (value: boolean | null | undefined): boolean => value === true;
 /** Solo founders skip the invite step — unless a teammate or invite shows up anyway. */
 const wantsInvite = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
   profile?.teamSize !== 'solo' || signals.memberCount > 1 || signals.pendingInvites > 0;
@@ -380,6 +429,121 @@ const BLUEPRINTS: readonly StepBlueprint[] = [
     include: wantsPulseConnect,
   },
   {
+    key: 'crew_people',
+    scope: 'crew',
+    title: 'Add your people',
+    description: 'Add the people who work on your floor, temps included. Type them in or bring in a spreadsheet.',
+    cta: 'Add people',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => yes(signals.crewPeople),
+    include: (signals) => wantsCrew(signals),
+  },
+  {
+    key: 'crew_schedule',
+    scope: 'crew',
+    title: 'Publish your first week',
+    description: 'Put people on shifts for one week and publish it.',
+    cta: 'Open the schedule',
+    minutes: 5,
+    auto: true,
+    detect: (signals) => yes(signals.crewSchedule),
+    requires: 'crew_people',
+    include: (signals) => wantsCrew(signals),
+  },
+  {
+    key: 'crew_kiosk',
+    scope: 'crew',
+    title: 'Set up the time clock',
+    description: 'Turn a tablet into a time clock, or let people clock in on their phone.',
+    cta: 'Set up the clock',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => yes(signals.crewKiosk),
+    requires: 'crew_people',
+    include: (signals) => wantsCrew(signals),
+  },
+  {
+    key: 'crew_approve',
+    scope: 'crew',
+    title: 'Approve a week of hours',
+    description: 'Check the hours of one week and approve them for payroll.',
+    cta: 'Review hours',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => yes(signals.crewApprove),
+    requires: 'crew_kiosk',
+    include: (signals) => wantsCrew(signals),
+  },
+  {
+    key: 'crew_connect',
+    scope: 'crew',
+    title: 'Send hours to Pulse',
+    description: 'Approved hours flow into Pulse, so every job shows its real labor cost.',
+    cta: 'Connect Pulse',
+    minutes: 1,
+    auto: true,
+    detect: (signals) => yes(signals.crewConnect),
+    requires: 'crew_approve',
+    include: wantsCrewConnect,
+  },
+  {
+    key: 'ledger_customer',
+    scope: 'ledger',
+    title: 'Add a customer to invoice',
+    description: 'Give one customer a billing email and payment terms.',
+    cta: 'Add a customer',
+    minutes: 2,
+    auto: true,
+    detect: (signals) => yes(signals.ledgerCustomer),
+    include: (signals) => wantsLedger(signals),
+  },
+  {
+    key: 'ledger_first_invoice',
+    scope: 'ledger',
+    title: 'Send your first invoice',
+    description: 'Send one real invoice. Your customer gets it by email as a PDF.',
+    cta: 'New invoice',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => yes(signals.ledgerFirstInvoice),
+    requires: 'ledger_customer',
+    include: (signals) => wantsLedger(signals),
+  },
+  {
+    key: 'ledger_first_bill',
+    scope: 'ledger',
+    title: 'Enter a bill',
+    description: 'Type in one bill from a vendor.',
+    cta: 'Enter a bill',
+    minutes: 2,
+    auto: true,
+    detect: (signals) => yes(signals.ledgerFirstBill),
+    include: (signals) => wantsLedger(signals),
+  },
+  {
+    key: 'ledger_bank',
+    scope: 'ledger',
+    title: 'Bring in a bank statement',
+    description: 'Upload a statement from your bank, then match each line to a payment.',
+    cta: 'Open Bank',
+    minutes: 3,
+    auto: true,
+    detect: (signals) => yes(signals.ledgerBank),
+    include: (signals) => wantsLedger(signals),
+  },
+  {
+    key: 'ledger_books',
+    scope: 'ledger',
+    title: 'Connect QuickBooks Online',
+    description: 'Every invoice, bill and payment goes to your books by itself.',
+    cta: 'Connect',
+    minutes: 2,
+    auto: true,
+    detect: (signals) => yes(signals.ledgerBooks),
+    include: (signals) => wantsLedger(signals),
+  },
+  {
     // Always the last step. `ready` during a free trial, `done` once a card is on file or the
     // plan is paid. Never shown to teams on a manual grant or with no trial.
     key: 'billing_plan',
@@ -410,7 +574,9 @@ const LAST_STEPS: readonly SetupStepKey[] = ['billing_plan'];
 function scopeOrder(profile: SetupProfile | null): readonly SetupScope[] {
   const wmsFirst =
     profile !== null && (profile.businessType === '3pl' || profile.businessType === 'distributor');
-  return wmsFirst ? ['portal', 'wms', 'crm', 'projects', 'pulse'] : ['portal', 'crm', 'wms', 'projects', 'pulse'];
+  return wmsFirst
+    ? ['portal', 'wms', 'crm', 'projects', 'pulse', 'crew', 'ledger']
+    : ['portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
 }
 
 /** Explicit per-step override rows from core.onboarding_progress. */

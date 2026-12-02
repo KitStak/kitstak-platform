@@ -88,32 +88,30 @@
   color: var(--text-primary);
 }
 
-.factsWrap {
-  margin-top: clamp(56px, 7vw, 96px);
-}
 .facts {
-  margin: 0;
+  margin: 28px 0 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  border-top: 1px solid var(--on-brand-rule);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 20px;
 }
 .facts > div {
-  padding: 28px 24px 32px 0;
-  animation: rise 900ms var(--ease-site) both;
-  animation-delay: calc(520ms + var(--i) * 70ms);
-}
-.facts > div + div {
-  padding-left: 24px;
-  border-left: 1px solid var(--on-brand-rule);
+  min-width: 0;
 }
 .factValue {
-  font-size: clamp(44px, 5vw, 68px);
+  font-family: var(--font-ui);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: 1.2;
+  color: var(--text-primary);
 }
 .factLabel {
-  margin: 10px 0 0;
-  font-size: var(--type-base);
-  color: var(--on-brand-muted);
-  max-width: 18ch;
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-secondary);
 }
 
 @keyframes rise {
@@ -152,5 +150,8 @@
   .actions :global(.btn) {
     width: 100%;
     justify-content: center;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

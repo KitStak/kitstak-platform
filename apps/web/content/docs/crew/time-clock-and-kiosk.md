@@ -1,17 +1,15 @@
 ---
 title: The time clock and kiosk
-description: How Crew is planned to let people clock in at a shared kiosk by the door or on their phone, take breaks and switch jobs during a shift.
+description: How Crew lets people clock in at a shared kiosk by the door or on their phone, take breaks and switch jobs during a shift.
 section: Shifts and time
 order: 20
 ---
 
-> **Note:** Crew is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
-
-Crew is planned to have two ways to clock in: a shared kiosk by the door, and a phone clock for people who sign in. Every punch lands on the person's record and, once approved, becomes their paid hours.
+Crew has two ways to clock in: a shared kiosk by the door, and a phone clock for people who sign in. Every punch lands on the person's record and, once approved, becomes their paid hours.
 
 ## The kiosk
 
-The kiosk is a tablet on the wall by the door. It is planned to be built for the floor, not a desk:
+The kiosk is a tablet on the wall by the door. It is built for the floor, not a desk:
 
 - Big targets that work with gloves on.
 - A badge or a PIN to clock in, and an optional photo at each punch.
@@ -22,7 +20,7 @@ The kiosk signs in as the site, so the people using it do not need a KitStak acc
 
 ## The phone clock
 
-People who also sign in to KitStak are planned to clock in on their phone. A site fence can require them to be at the site when they punch.
+People who also sign in to KitStak can clock in on their phone. A site fence can require them to be at the site when they punch.
 
 ## What a punch can be
 
@@ -37,11 +35,11 @@ Switches are optional. When people clock onto a job, Pulse can use that time for
 
 ## Stopping buddy punching
 
-A badge plus a PIN, a photo at the punch, and the site fence for phones all make it harder for one person to clock in for another. Each one has a privacy cost, so each is planned to be a setting your organization turns on or off.
+A badge plus a PIN, a photo at the punch, and the site fence for phones all make it harder for one person to clock in for another. Each one has a privacy cost, so each is a setting your organization turns on or off.
 
 ## Labor rules
 
-Overtime, breaks and rounding rules differ by state. Crew is planned to keep these rules as settings for each site, so a site in a state with daily overtime counts it that way. Crew is planned to never round time in the shop's favor by default.
+Overtime, breaks and rounding rules differ by state. Crew keeps these rules as settings for each site, so a site in a state with daily overtime counts it that way. Crew never rounds time in the shop's favor by default.
 
 ## Related
 

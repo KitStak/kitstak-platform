@@ -16,7 +16,7 @@ interface ProductsMenuProps {
 export function ProductsMenu({ id, isOpen, pathname, onNavigate }: ProductsMenuProps) {
   return (
     <div id={id} className={styles.panel} data-open={isOpen || undefined} inert={!isOpen}>
-      {/* One column per live app: four today, up to six when Crew and Ledger go live. */}
+      {/* One column per live app: six now that Crew and Ledger are live. */}
       <div className={`container ${styles.grid}`} style={{ '--menu-cols': PRODUCT_NAV.length } as React.CSSProperties}>
         {PRODUCT_NAV.map((product) => (
           <section key={product.id} className={styles.product} aria-label={product.name}>
@@ -73,7 +73,7 @@ export function ProductsMenu({ id, isOpen, pathname, onNavigate }: ProductsMenuP
           <StakMark lit="both" size={36} />
           <p className={styles.bundleTitle}>Using more than one product</p>
           <p className={styles.bundleBody}>
-            The CRM, the WMS, Projects and Pulse share one sign-in. Two or more cost less.
+            The CRM, the WMS, Projects, Pulse, Crew and Ledger share one sign-in. Two or more cost less.
             {isAppLive('pulse') ? null : ' Pulse is coming soon.'}
           </p>
           <Link href={ROUTES.pricing} className={styles.all} onClick={onNavigate}>

@@ -60,7 +60,7 @@ function PriceCard({ product, interval }: PriceCardProps) {
       {/* A product whose app is not open yet gets a walkthrough, not a start button. */}
       {isOpen ? (
         <a
-          href={trialUrl({ products: [product], seats: 1, warehouses: 1, interval }, 'pricing')}
+          href={trialUrl({ products: [product], seats: 1, warehouses: 1, people: 1, interval }, 'pricing')}
           className={`btn btn-primary btn-block ${styles.cardStart}`}
           aria-label={`Start free with ${price.name}`}
         >
@@ -115,7 +115,7 @@ function PlannedPriceCard({ product, interval }: { readonly product: PlannedProd
 }
 
 /**
- * The top of the pricing page: the heading with the monthly and yearly switch, the four app cards
+ * The top of the pricing page: the heading with the monthly and yearly switch, the app cards
  * and the calculator. They share one cart, so the switch in the heading, the cards and the
  * calculator always agree.
  */

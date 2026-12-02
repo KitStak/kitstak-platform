@@ -24,7 +24,7 @@ const PATHS = [
   },
   {
     title: 'Pricing',
-    body: 'See the price for the CRM, the WMS, Projects, Pulse or a mix.',
+    body: 'See the price for any of the six apps, or a mix.',
     href: ROUTES.pricing,
     label: PRICING_LINK_LABEL,
   },

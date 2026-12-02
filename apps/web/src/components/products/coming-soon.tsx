@@ -2,12 +2,12 @@ import Link from 'next/link';
 import { PLANNED_PRICE_NOTE, priceInWords } from '@/lib/pricing';
 import { AppIcon } from '../app-icon';
 import { COMING_SOON, ROUTES, isAppLive, startLink } from '../site-links';
-import type { PlannedProductId } from '../site-links';
+import type { AnnouncedAppId } from '../site-links';
 // The same card as the live line-up, so the two rows read as one set.
 import styles from './products-sections.module.css';
 
 interface PlannedCard {
-  readonly id: PlannedProductId;
+  readonly id: AnnouncedAppId;
   readonly name: string;
   readonly title: string;
   readonly body: string;
@@ -15,12 +15,15 @@ interface PlannedCard {
   readonly href: string;
 }
 
-/** Every point is a part of the app in docs/crew/REFERENCE.md or docs/ledger/REFERENCE.md section 3. */
+/**
+ * Every point is a part of the app in docs/crew/REFERENCE.md or docs/ledger/REFERENCE.md section 3.
+ * Both apps are live, so no card shows today. The cards stay so a switch turned off brings them back.
+ */
 const CARDS: readonly PlannedCard[] = [
   {
     id: 'crew',
     name: 'KitStak Crew',
-    title: 'For the people.',
+    title: 'Schedules, time clock and labor planning',
     body: 'Schedule the floor, clock people in at the door, and see how many people tomorrow needs.',
     points: [
       'Everyone on the floor, temps included',
@@ -35,7 +38,7 @@ const CARDS: readonly PlannedCard[] = [
   {
     id: 'ledger',
     name: 'KitStak Ledger',
-    title: 'For the money.',
+    title: 'Invoices, bills and month-end close',
     body: 'Turn WMS bill lines into invoices, collect what you are owed, pay your bills and close the month once.',
     points: [
       'Invoices from WMS bill lines and Pulse',
@@ -55,7 +58,10 @@ interface ComingSoonProps {
   readonly lead?: string;
 }
 
-/** Crew and Ledger, with their planned prices and a way to be told when they open. */
+/**
+ * Crew or Ledger while its go-live switch is off, with its price and a way to be told when it opens.
+ * Renders nothing when every app is live, which is the case today.
+ */
 export function ComingSoon({
   title = 'Next on the stack.',
   lead = 'Two more apps are on the way: Crew for the people on your floor, and Ledger for the money. Both will share the same sign-in, customers and bill as the rest. The prices are planned: you cannot buy either yet.',

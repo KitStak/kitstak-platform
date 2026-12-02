@@ -4,11 +4,13 @@
  */
 import {
   CATALOG,
+  MAX_PEOPLE,
   MAX_SEATS,
   MAX_WAREHOUSES,
   formatMoney,
   isBundle,
   priceTermsLabel,
+  productListLabel,
   toStack,
   unitCents,
   type BillingInterval,
@@ -105,41 +107,77 @@ export function oneWarehouseSavingCents(selection: PlanSelection): number {
   return quote(selection).totalCents - quote({ ...selection, warehouses: selection.warehouses - 1 }).totalCents;
 }
 
+/** What one person fewer on the floor would save per period, from two quotes. */
+export function onePersonSavingCents(selection: PlanSelection): number {
+  if (selection.people <= 1) return 0;
+  return quote(selection).totalCents - quote({ ...selection, people: selection.people - 1 }).totalCents;
+}
+
 /**
  * The plan billing home shows in its Plan and Cost cards (review round 5).
  *
  * A paid plan is shown as it is billed. With no paid plan (a free trial, a trial that ended, a plan
  * that ended) the saved cart can be smaller than the team: people joined after the cart was saved.
  * Nobody can buy that plan, so home shows what the picker and the review step open with: at least
- * one seat for each person and open invite, and at least one warehouse for each one in use. The
+ * one seat for each person and open invite, at least one warehouse for each one in use, and at
+ * least one person on the floor for each person active in Crew. The
  * price is then a `quote()` of that plan, the same call the picker makes.
  */
 export function planToShow(state: {
   readonly phase: string;
   readonly selection: PlanSelection;
-  readonly usage: { readonly seatFloor: number; readonly warehousesUsed: number | null };
+  readonly usage: { readonly seatFloor: number; readonly warehousesUsed: number | null; readonly peopleUsed?: number | null };
 }): PlanSelection {
   const cartOnly = state.phase === 'none' || state.phase === 'trial' || state.phase === 'trial_ended' || state.phase === 'ended';
   if (!cartOnly) return state.selection;
   const seats = Math.min(Math.max(state.selection.seats, state.usage.seatFloor, 1), MAX_SEATS);
   const warehouses = Math.min(Math.max(state.selection.warehouses, state.usage.warehousesUsed ?? 0, 1), MAX_WAREHOUSES);
-  if (seats === state.selection.seats && warehouses === state.selection.warehouses) return state.selection;
-  return { ...state.selection, seats, warehouses };
+  const people = Math.min(Math.max(state.selection.people, state.usage.peopleUsed ?? 0, 1), MAX_PEOPLE);
+  if (seats === state.selection.seats && warehouses === state.selection.warehouses && people === state.selection.people) {
+    return state.selection;
+  }
+  return { ...state.selection, seats, warehouses, people };
 }
 
 export function usesSeats(selection: PlanSelection): boolean {
   return selection.products.some((id) => CATALOG.products[id].quantityFrom === 'seats');
 }
 
-/** Seats matter for the price or the limit: a per user app, or Pulse with its 5 seats. */
+/** Seats matter for the price or the limit: a per user app, or Pulse or Ledger with their 5 seats. */
 export function showsSeats(selection: PlanSelection): boolean {
   return selection.products.some(
     (id) => CATALOG.products[id].quantityFrom === 'seats' || CATALOG.products[id].includedSeats !== null,
   );
 }
 
+/**
+ * The flat price apps in the plan that cover a set number of seats (Pulse and Ledger, 5 each), in
+ * PRODUCT_IDS order, with their names for a sentence: 'Pulse', 'Pulse and Ledger'. `seats` is the
+ * smallest number they cover; `covers` is the verb that fits the names.
+ */
+export function flatSeatApps(selection: PlanSelection): {
+  readonly products: readonly ProductId[];
+  readonly names: string;
+  readonly seats: number;
+  readonly covers: 'covers' | 'cover';
+} {
+  const products = toStack(selection.products).filter((id) => CATALOG.products[id].includedSeats !== null);
+  const seats = products.reduce((low, id) => Math.min(low, CATALOG.products[id].includedSeats ?? low), Number.POSITIVE_INFINITY);
+  return {
+    products,
+    names: productListLabel(products),
+    seats: Number.isFinite(seats) ? seats : 0,
+    covers: products.length > 1 ? 'cover' : 'covers',
+  };
+}
+
 export function usesWarehouses(selection: PlanSelection): boolean {
   return selection.products.includes('wms');
+}
+
+/** Crew is in the plan: it is priced per person on the floor. */
+export function usesPeople(selection: PlanSelection): boolean {
+  return selection.products.includes('crew');
 }
 
 /** 'Add 1 seat', 'Remove WMS', 'Switch to yearly'. The heading of the confirm panel. */
@@ -156,6 +194,10 @@ export function describeChange(before: PlanSelection, after: PlanSelection): str
   if (usesWarehouses(before) && usesWarehouses(after) && after.warehouses !== before.warehouses) {
     const diff = after.warehouses - before.warehouses;
     parts.push(diff > 0 ? `add ${plural(diff, 'warehouse', 'warehouses')}` : `remove ${plural(-diff, 'warehouse', 'warehouses')}`);
+  }
+  if (usesPeople(before) && usesPeople(after) && after.people !== before.people) {
+    const diff = after.people - before.people;
+    parts.push(diff > 0 ? `add ${plural(diff, 'person', 'people')}` : `remove ${plural(-diff, 'person', 'people')}`);
   }
   if (after.interval !== before.interval) parts.push(`switch to ${after.interval}`);
   if (parts.length === 0) return 'No change';
@@ -181,6 +223,7 @@ export function rebaseSelection(base: PlanSelection, fresh: PlanSelection, cart:
     products,
     seats: cart.seats === base.seats ? fresh.seats : cart.seats,
     warehouses: cart.warehouses === base.warehouses ? fresh.warehouses : cart.warehouses,
+    people: cart.people === base.people ? fresh.people : cart.people,
     interval: cart.interval === base.interval ? fresh.interval : cart.interval,
   };
 }
@@ -190,7 +233,8 @@ export function sameSelection(a: PlanSelection, b: PlanSelection): boolean {
     a.interval === b.interval &&
     a.products.join(',') === b.products.join(',') &&
     (!usesSeats(a) || a.seats === b.seats) &&
-    (!usesWarehouses(a) || a.warehouses === b.warehouses)
+    (!usesWarehouses(a) || a.warehouses === b.warehouses) &&
+    (!usesPeople(a) || a.people === b.people)
   );
 }
 
@@ -216,10 +260,16 @@ export function addMonthsUtc(date: Date, months: number): Date {
 export function addAppPriceNote(state: PlanState, product: ProductId): string {
   const period = perPeriod(state.selection.interval);
   if (state.phase === 'none' && state.trialEligible) return `Free for ${CATALOG.trialDays} days. No card needed.`;
-  const delta = addAppDeltaCents(state.selection, product);
-  if (delta < 0) return `Adds the bundle discount. You pay ${formatMoney(-delta)} less ${period}.`;
   const lead = state.phase === 'trial' ? 'Free during your trial. Then adds' : 'Adds';
   const bundle = addingStartsBundle(state.selection, product) ? ' with the bundle discount' : '';
+  // Crew is priced per person on the floor, and the plan does not know how many yet: name the unit price.
+  if (CATALOG.products[product].quantityFrom === 'people') {
+    const withIt = toStack([...state.selection.products, product]);
+    const unit = unitCents(product, state.selection.interval, isBundle(withIt));
+    return `${lead} ${formatMoney(unit)} ${priceTermsLabel(product, state.selection.interval)}${bundle}.`;
+  }
+  const delta = addAppDeltaCents(state.selection, product);
+  if (delta < 0) return `Adds the bundle discount. You pay ${formatMoney(-delta)} less ${period}.`;
   return `${lead} ${formatMoney(delta)} ${period}${bundle}.`;
 }
 

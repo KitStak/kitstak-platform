@@ -1,23 +1,23 @@
 'use client';
 /**
- * The frame around the preview lock screen (SPEC 3.1): the same quiet frame as every KitStak app
- * (`PlanLockFrame` in `@kitstak/ui`): the logo, the organization name and the app switcher. No
- * navigation and no "New invoice" button, because nothing can be opened in a locked app.
+ * The frame around the lock screen when Ledger is not in the plan (docs/billing/SPEC.md 9.3): the
+ * same quiet frame as every KitStak app (`PlanLockFrame` in `@kitstak/ui`): the logo, the
+ * organization name and the app switcher. No navigation and no "New invoice" button, because
+ * nothing can be opened in a locked app. The words and both links come from `planLockFor` in
+ * `@kitstak/billing`, so the main button opens the Portal plan picker with Ledger turned on.
  */
 import Link from 'next/link';
-import { PlanLockFrame } from '@kitstak/ui/plan-lock';
+import { PlanLockFrame, PlanLockScreen, type PlanLockView } from '@kitstak/ui/plan-lock';
 import { LedgerAppSwitcher } from './ledger-switcher';
 import { Logo } from './logo';
-import type { ShellAppUrls } from './shell-context';
+import type { ShellSwitcherProps } from './shell-context';
 
-export interface LockedFrameProps {
+export interface LockedFrameProps extends ShellSwitcherProps {
   readonly orgName: string;
-  readonly urls: ShellAppUrls;
-  readonly modules: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse: boolean };
-  readonly children: React.ReactNode;
+  readonly lock: PlanLockView;
 }
 
-export function LockedFrame({ orgName, urls, modules, children }: LockedFrameProps) {
+export function LockedFrame({ orgName, lock, ...switcher }: LockedFrameProps) {
   return (
     <PlanLockFrame
       logo={
@@ -26,9 +26,9 @@ export function LockedFrame({ orgName, urls, modules, children }: LockedFramePro
         </Link>
       }
       orgName={orgName}
-      switcher={<LedgerAppSwitcher urls={urls} modules={modules} />}
+      switcher={<LedgerAppSwitcher {...switcher} />}
     >
-      {children}
+      <PlanLockScreen app="ledger" lock={lock} />
     </PlanLockFrame>
   );
 }

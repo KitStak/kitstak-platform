@@ -16,7 +16,7 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: first pay
   let subscription: Json;
   let invoiceId = '';
   let intentId = '';
-  const selection = { products: ['crm'], seats: 3, warehouses: 1, interval: 'monthly' } as const;
+  const selection = { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' } as const;
 
   beforeAll(async () => {
     box = await Sandbox.create(test!, '02 first payment declined and 3ds');

@@ -31,18 +31,12 @@ import { AppShot } from '@/components/product/app-shot';
 import type { AppShotSlot } from '@/components/product/app-shot';
 import { LEDGER_SHOTS } from '@/components/ledger/ledger-shots';
 import { SubNav } from '@/components/product/sub-nav';
-import { LINKS, ROUTES, availabilityLabel, isAppLive, startLink } from '@/components/site-links';
+import { DEMO_LABEL, ROUTES, startLink } from '@/components/site-links';
 import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 
-/**
- * Before launch the main action asks to be told when Ledger opens ("Tell me when it's ready"). Once
- * LEDGER_IS_LIVE is on, it starts a trial with Ledger switched on and the second button signs in.
- */
-const IS_LIVE = isAppLive('ledger');
+/** The main action starts a trial with Ledger switched on. The second button books a demo. */
 const PRIMARY = startLink('ledger');
-const SECONDARY = IS_LIVE
-  ? { href: LINKS.ledger, label: 'Sign in' }
-  : { href: `#${CHAPTERS.invoices.id}`, label: HERO.howLabel };
+const SECONDARY = { href: ROUTES.demo, label: DEMO_LABEL };
 
 export const metadata: Metadata = {
   title: META.title,
@@ -73,15 +67,14 @@ export default function LedgerPage() {
         <ProductHero
           product={HERO.product}
           app="ledger"
+          title={HERO.lines[0]}
           lines={HERO.lines}
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
           visual={shot(LEDGER_SHOTS.hero)}
-          badge={availabilityLabel('ledger') ?? undefined}
           layout="stacked"
           facts={HERO_FACTS}
-          phoneFacts={2}
         />
         <SubNav current="ledger" sections={SECTIONS} cta={PRIMARY} />
 
@@ -141,7 +134,7 @@ export default function LedgerPage() {
 
         <PriceBand product="ledger" included={PRICE_INCLUDED} />
         <Faq items={FAQ} title={FAQ_TITLE} />
-        <ClosingSection title={CLOSING.title} startHref={PRIMARY.href} startLabel={PRIMARY.label} note={CLOSING.note} />
+        <ClosingSection title={CLOSING.title} startHref={PRIMARY.href} startLabel={PRIMARY.label} />
       </main>
       <Footer />
     </>

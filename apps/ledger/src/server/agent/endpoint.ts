@@ -13,7 +13,7 @@ import { asSystem, DB_GUARD_ROLE, withOrg } from '@/server/db/scope';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { asDomainError } from '@/server/domain/posting';
-import { assertLedgerOpen } from '@/server/entitlements';
+import { assertPlanAllows } from '@/server/plan-gate';
 import { isDomainError } from '@/server/errors';
 import { tokenContext } from '@/server/session';
 import { AGENT_ACTIONS } from './actions';
@@ -26,8 +26,8 @@ const endpoint = createAgentEndpoint<DomainContext>({
     const context = await tokenContext(userId, orgId);
     return context && { ctx: toDomainContext(context), org: context.org, user: context.user, role: context.orgRole };
   },
-  // Ledger is in preview: the gate asks about the org, and only the orgs on the preview list pass.
-  assertPlan: async (orgId) => assertLedgerOpen({ id: orgId }),
+  // The plan gate asks about the org of the token: Ledger must be in its plan.
+  assertPlan: (orgId, kind) => assertPlanAllows({ id: orgId }, kind),
   read: (caller, work) => withOrg(caller.org.id, work),
   write: (caller, work, { beforeCommit, ...options }) =>
     withOrg(caller.org.id, () =>

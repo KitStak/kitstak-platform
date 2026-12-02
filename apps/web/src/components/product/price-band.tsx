@@ -87,7 +87,7 @@ export function PriceBand({ product, included }: PriceBandProps) {
           {isPlanned ? <p className={styles.seats}>{PLANNED_PRICE_NOTE}</p> : null}
           {isOpen && isProductId(product) ? (
             <a
-              href={trialUrl({ products: [product], seats: 1, warehouses: 1, interval: 'monthly' }, 'product')}
+              href={trialUrl({ products: [product], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, 'product')}
               className="btn btn-primary btn-block"
             >
               {START_LABEL}

@@ -7,7 +7,14 @@ import { createCheckout } from './checkout';
 import { billingRecipients } from './outbox';
 import { enforceRateLimit } from './rate-limit';
 import { isFreeRole, usesSeat } from './roles';
-import { checkSeatAvailable, checkWarehouseAvailable, countBillableSeats, countWarehouses } from './usage';
+import {
+  checkPeopleAvailable,
+  checkSeatAvailable,
+  checkWarehouseAvailable,
+  countBillableSeats,
+  countPeopleOnFloor,
+  countWarehouses,
+} from './usage';
 
 const { pool, db, available } = await openTestDb();
 vi.setConfig({ testTimeout: 30_000 });
@@ -74,7 +81,7 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     const small = await createCheckout(rt, {
       orgId: org.orgId,
       orgName: org.name,
-      selection: { products: ['crm'], seats: 3, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' },
       actor: { userId: org.owner.id, label: org.owner.name },
       actorEmail: org.owner.email,
     });
@@ -92,7 +99,7 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     const checkout = await createCheckout(rt, {
       orgId: org.orgId,
       orgName: org.name,
-      selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
       actor: { userId: org.owner.id, label: org.owner.name },
       actorEmail: org.owner.email,
     });
@@ -134,6 +141,91 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
       used: 0,
     });
   });
+
+  it('Crew people: counts who is on the floor and holds the paid people count', async () => {
+    const crewThere = (await pool.query(`select to_regclass('crew.people') is not null as ok`)).rows[0]?.ok === true;
+    const crewOrg = await createTestOrg(pool);
+    orgs.push(crewOrg);
+    if (!crewThere) {
+      // No Crew tables in this database: nothing to count, and no limit.
+      await expect(countPeopleOnFloor(db, crewOrg.orgId)).resolves.toBeNull();
+      await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 50 })).resolves.toEqual({ ok: true });
+      return;
+    }
+    const site = (
+      await pool.query(
+        `insert into crew.sites (org_id, code, name, timezone, week_start) values ($1, 'MAIN', 'Main', 'America/Chicago', 1) returning id`,
+        [crewOrg.orgId],
+      )
+    ).rows[0].id;
+    const person = (number: string, extra: Record<string, unknown> = {}) => {
+      const columns = ['org_id', 'number', 'first_name', 'last_name', 'home_site_id', ...Object.keys(extra)];
+      const values = [crewOrg.orgId, number, 'Test', `Person ${number}`, site, ...Object.values(extra)];
+      const slots = columns.map((_, index) => `$${index + 1}`).join(', ');
+      return pool.query(`insert into crew.people (${columns.join(', ')}) values (${slots})`, values);
+    };
+    // Counted on 2026-12-02: active, a temp, and someone whose dates cover the day.
+    await person('1');
+    await person('2', { kind: 'temp' });
+    await person('3', { start_date: '2026-11-01', end_date: '2026-12-31' });
+    // Not counted: ended, on leave, removed, a sample, not started yet, ended the day before.
+    await person('4', { status: 'ended', end_date: '2026-11-30' });
+    await person('5', { status: 'on_leave' });
+    await person('6', { deleted_at: new Date('2026-11-15T00:00:00.000Z') });
+    await person('7', { is_sample: true });
+    await person('8', { start_date: '2026-12-10' });
+    await person('9', { end_date: '2026-12-01' });
+    await expect(countPeopleOnFloor(db, crewOrg.orgId, { onDate: '2026-12-02' })).resolves.toBe(3);
+
+    // No paid plan: no limit.
+    await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 100 })).resolves.toEqual({ ok: true });
+
+    // Today (the real clock): people 1 and 2 always count; 3, 8 and 9 depend on the date.
+    const today = (await countPeopleOnFloor(db, crewOrg.orgId)) ?? 0;
+    expect(today).toBeGreaterThanOrEqual(2);
+    const actor = { userId: crewOrg.owner.id, label: crewOrg.owner.name };
+    // Checkout cannot pay for fewer people than are on the floor today.
+    const small = await createCheckout(rt, {
+      orgId: crewOrg.orgId,
+      orgName: crewOrg.name,
+      selection: { products: ['crew'], seats: 1, warehouses: 1, people: today - 1, interval: 'monthly' },
+      actor,
+      actorEmail: crewOrg.owner.email,
+    });
+    expect(small).toEqual({ ok: false, error: { code: 'below_usage', message: `You have ${today} people in Crew. Pick ${today} or more.` } });
+
+    const paidFor = today + 2;
+    const checkout = await createCheckout(rt, {
+      orgId: crewOrg.orgId,
+      orgName: crewOrg.name,
+      selection: { products: ['crew'], seats: 1, warehouses: 1, people: paidFor, interval: 'monthly' },
+      actor,
+      actorEmail: crewOrg.owner.email,
+    });
+    expect(checkout.ok).toBe(true);
+    if (!checkout.ok) return;
+    const paid = await completeTestCheckout(rt, {
+      sessionId: checkout.data.sessionId,
+      cardNumber: '4242 4242 4242 4242',
+      expMonth: 12,
+      expYear: 2031,
+      cvc: '123',
+      name: 'Maya Chen',
+      postalCode: '60601',
+    });
+    expect(paid.ok).toBe(true);
+    expect((await pool.query(`select people from core.billing_subscriptions where org_id = $1`, [crewOrg.orgId])).rows[0].people).toBe(paidFor);
+    // Room for exactly two more, then the limit.
+    await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 2 })).resolves.toEqual({ ok: true });
+    await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 3 })).resolves.toEqual({
+      ok: false,
+      code: 'people_limit',
+      message: `Your plan covers ${paidFor} people. Add one more for $4.00 more per month.`,
+      paid: paidFor,
+      used: today,
+    });
+  });
+
 
   it('billing access: owners and managers manage, admins see, members do not', async () => {
     const [owner, admin, member] = org.people;

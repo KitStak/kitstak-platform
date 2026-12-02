@@ -43,9 +43,9 @@ export function organizationLd(): Thing {
     url: SITE_URL,
     logo: absoluteUrl('/brand/kitstak-icon-512.png'),
     email: CONTACT.email,
-    slogan: 'Warehouse and job-profit software for 3PL and kitting operations.',
+    slogan: 'Your everyday business suite.',
     description:
-      'KitStak connects clients, orders, inventory and billing for 3PL, kitting and contract-packaging operations.',
+      'Customers and sales, projects, inventory, job profit, people and finances in one system, for growing businesses.',
     contactPoint: [
       { '@type': 'ContactPoint', contactType: 'sales', email: CONTACT.email, url: absoluteUrl('/contact') },
       {
@@ -91,7 +91,7 @@ const APP_FACTS: Readonly<Record<SiteProductId, AppFacts>> = {
     path: '/wms',
     category: 'BusinessApplication',
     description:
-      'Warehouse management from the dock to the door: receiving, locations, counts, pick, pack, ship, returns and 3PL client billing.',
+      'Inventory management for stock, orders and fulfillment: receiving, locations, counts, pick, pack, ship and returns.',
   },
   projects: {
     name: 'KitStak Projects',
@@ -110,21 +110,21 @@ const APP_FACTS: Readonly<Record<SiteProductId, AppFacts>> = {
     path: '/crew',
     category: 'BusinessApplication',
     description:
-      'People, shifts, a time clock, attendance, skills and labor planning for kitting, 3PL and contract packaging floors.',
+      'Schedules, time clock and labor planning for the floor.',
   },
   ledger: {
     name: 'KitStak Ledger',
     path: '/ledger',
     category: 'BusinessApplication',
     description:
-      'Invoices, collections, vendor bills, expenses, bank reconciliation and month-end close for kitting, 3PL and contract packaging shops.',
+      'Invoices, collections, bills and month-end close.',
   },
 };
 
 /**
  * One app as a SoftwareApplication. An app customers can start on carries its monthly list price as
- * the offer. Crew and Ledger before launch carry no offer and say "Coming soon", because nobody can
- * buy them yet and the data says only what the page says.
+ * the offer. An app that is not open yet (Crew or Ledger with its switch off) carries no offer and
+ * says "Coming soon", because nobody can buy it yet and the data says only what the page says.
  */
 export function softwareApplicationLd(product: SiteProductId): Thing {
   const facts = APP_FACTS[product];
@@ -146,7 +146,9 @@ export function softwareApplicationLd(product: SiteProductId): Thing {
       ? 'Per user'
       : pricing.quantityFrom === 'warehouses'
         ? 'Per warehouse'
-        : 'Per organization';
+        : pricing.quantityFrom === 'people'
+          ? 'Per person'
+          : 'Per organization';
   return {
     ...base,
     description: facts.description,

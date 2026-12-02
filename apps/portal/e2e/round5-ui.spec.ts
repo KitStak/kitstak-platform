@@ -239,7 +239,7 @@ test.describe('review round 5: one screen and one word for each thing', () => {
     // A dev server reloads the page when a file changes. That would wipe what this test typed.
     await holdDevReloads(page.context());
     const person = newPerson('r5picker');
-    await signUp(page, person, { link: handoffLink({ products: ['crm', 'pulse'], seats: 6, warehouses: 1, interval: 'monthly' }, { name: person.name, email: person.email, company: person.company }), prefilled: true });
+    await signUp(page, person, { link: handoffLink({ products: ['crm', 'pulse'], seats: 6, warehouses: 1, people: 1, interval: 'monthly' }, { name: person.name, email: person.email, company: person.company }), prefilled: true });
     await expect(page.getByTestId('plan-picker')).toBeVisible({ timeout: 90_000 });
 
     // CRM and Pulse with 6 people: Pulse covers every seat, so nothing says "up to 5 seats".
@@ -455,7 +455,7 @@ test.describe('review round 5: the signup page', () => {
   test('one line says what you get, the small pictures are buttons, and each theme has its own pictures', async ({ page, browser }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(handoffLink({ products: ['wms'], seats: 1, warehouses: 1, interval: 'monthly' }));
+    await page.goto(handoffLink({ products: ['wms'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }));
     const hero = page.getByTestId('hero-signup');
     await expect(hero).toBeVisible({ timeout: 90_000 });
     // The line and the picture follow the app in the cart.
@@ -503,7 +503,7 @@ test.describe('review round 5: the signup page', () => {
     // field and the button are still on the first screen.
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const phonePage = await phone.newPage();
-    await phonePage.goto(handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, interval: 'monthly' }));
+    await phonePage.goto(handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }));
     await expect(phonePage.getByTestId('signup-form')).toBeVisible({ timeout: 90_000 });
     await expect(phonePage.getByTestId('signup-teaser')).toContainText('See the profit on every job.');
     await expect(phonePage.getByTestId('signup-teaser').locator('img:visible')).toHaveCount(1);
@@ -514,7 +514,7 @@ test.describe('review round 5: the signup page', () => {
     await expect(phonePage.getByTestId('signup-teaser')).toBeVisible({ timeout: 90_000 });
     await expect(phonePage.getByTestId('signup-submit')).toBeInViewport({ ratio: 1 });
     // With a cart on that small phone the row steps aside: the button stays on the first screen.
-    await phonePage.goto(handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, interval: 'monthly' }));
+    await phonePage.goto(handoffLink({ products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }));
     await expect(phonePage.getByTestId('signup-form')).toBeVisible({ timeout: 90_000 });
     await expect(phonePage.getByTestId('signup-teaser')).toBeHidden();
     await expect(phonePage.getByTestId('signup-submit')).toBeInViewport({ ratio: 1 });

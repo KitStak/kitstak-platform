@@ -69,7 +69,7 @@ export async function PhasePage({ id, path, subtitle }: { readonly id: string; r
               ) : null}
             </>
           }
-          footnote={`${arrivesIn(page.phase)}. Crew is in preview, so pages turn on one phase at a time.`}
+          footnote={`${arrivesIn(page.phase)}. Pages turn on one phase at a time.`}
         />
       </Panel>
     </Page>

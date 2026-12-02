@@ -19,7 +19,7 @@ const boxes: Sandbox[] = [];
 async function lateOrg(label: string, renewalCard: string): Promise<{ box: Sandbox; subscriptionId: string; invoice: Json }> {
   const box = await Sandbox.create(test!, label);
   boxes.push(box);
-  const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' });
+  const bought = await buyPlan(box, { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' });
   expect(failures(bought.delivered)).toEqual([]);
   const subscriptionId = String(bought.subscription.id);
   box.note('subscriptionId', subscriptionId);

@@ -44,6 +44,8 @@ const APP_URLS = {
   wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
   projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
   pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
+  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
+  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
 } as const;
 
 function HelpMenu() {

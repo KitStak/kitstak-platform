@@ -246,10 +246,11 @@
 .tableWrap {
   margin-top: clamp(48px, 6vw, 80px);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .table {
   width: 100%;
-  min-width: 680px;
+  min-width: 980px;
   border-collapse: collapse;
 }
 .table th,
@@ -259,9 +260,20 @@
   text-align: center;
 }
 .table thead th {
-  width: 13%;
   font-size: var(--type-base);
   font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+.table th:first-child,
+.table tbody th {
+  width: 132px;
+  min-width: 132px;
+  max-width: 148px;
+  white-space: normal;
+  position: sticky;
+  left: 0;
+  background: var(--surface-sunken);
+  z-index: 1;
 }
 .table thead th svg {
   margin: 12px auto 22px;
@@ -281,8 +293,8 @@
   border-right: 1px solid var(--border-default);
 }
 .table thead .bothCol {
-  border-top: 3px solid var(--brand-red);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-top: 3px solid #e5e5e0;
+  border-radius: 8px 8px 0 0;
 }
 .yes {
   margin: 0 auto;

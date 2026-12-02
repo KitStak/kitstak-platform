@@ -433,7 +433,7 @@ export const ARTICLES: readonly Article[] = [
       },
       {
         type: 'p',
-        text: 'KitStak runs the [CRM](/crm), the [WMS](/wms), [Projects](/projects) and [Pulse](/pulse) on one database and one sign-in. Use one, two or all four. Two or more take the bundle discount, shown on [pricing](/pricing).',
+        text: 'KitStak runs the [CRM](/crm), the [WMS](/wms), [Projects](/projects), [Pulse](/pulse), [Crew](/crew) and [Ledger](/ledger) on one database and one sign-in. Use one, two or all six. Two or more take the bundle discount, shown on [pricing](/pricing).',
       },
     ],
     cta: {

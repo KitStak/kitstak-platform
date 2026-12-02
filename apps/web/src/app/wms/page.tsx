@@ -34,13 +34,12 @@ import {
 const START = startFreeHref('wms', 'product');
 
 export const metadata: Metadata = {
-  title: 'KitStak WMS - warehouse management for 3PL and kitting',
-  description:
-    'KitStak WMS runs receiving, inventory, picking, packing, shipping, returns and client billing for 3PL and kitting operations.',
+  title: 'KitStak WMS - inventory management for stock, orders and fulfillment',
+  description: 'KitStak WMS runs receiving, inventory, picking, packing, shipping and returns.',
   alternates: { canonical: '/wms' },
   openGraph: {
     title: 'KitStak WMS',
-    description: 'Warehouse management for 3PL and kitting operations.',
+    description: 'Inventory management for stock, orders and fulfillment.',
     url: 'https://kitstak.com/wms',
     siteName: 'KitStak',
     type: 'website',
@@ -56,7 +55,7 @@ export default function WmsPage() {
         <ProductHero
           product="KitStak WMS"
           app="wms"
-          title="Warehouse management for 3PL and kitting operations"
+          title="Inventory management for stock, orders and fulfillment"
           lead="KitStak WMS runs receiving, inventory, picking, packing, shipping and returns."
           primary={{ href: START, label: START_LABEL }}
           secondary={{ href: ROUTES.demo, label: DEMO_LABEL }}

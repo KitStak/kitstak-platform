@@ -20,7 +20,7 @@ describe.skipIf(!available)('processWebhook (database)', () => {
     const checkout = await createCheckout(rt, {
       orgId: org.orgId,
       orgName: org.name,
-      selection: { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' },
       actor: { userId: org.owner.id, label: org.owner.name },
       actorEmail: org.owner.email,
     });
