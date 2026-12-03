@@ -20,11 +20,23 @@ import { isUuid, type DomainContext } from './_shared';
 type Dated = { d: string; c: string };
 const dated = (rows: readonly Dated[] | null): DatedAmount[] => (rows ?? []).map((row) => ({ date: row.d, cents: BigInt(row.c) }));
 
-/** The raw rows for aging, read without a right check (the callers check). */
+/**
+ * The raw rows for aging, read without a right check (the callers check). Only documents with
+ * something left as of the date come back (a settled one ages to nothing), so a year of paid
+ * invoices costs one grouped sum, not a row each (SPEC 14: aging under 500 ms on the load fixture).
+ */
 export const agingInputs = scoped(async function agingInputs(ctx: DomainContext, asOf: string, customerId: string | null = null): Promise<{ invoices: AgingInvoice[]; credits: AgingCredit[] }> {
   const customer = customerId ? sql`and x.customer_id = ${customerId}::uuid` : sql``;
   const invoiceRows = await db.execute<{ id: string; number: string | null; customer_id: string; issue_date: string; due_date: string | null; total: string; reductions: Dated[] | null; disputes: { o: string; r: string | null; c: string }[] | null }>(
-    sql`select x.id, x.number, x.customer_id, x.issue_date::text, x.due_date::text, x.total_cents::text as total,
+    sql`with reduced as (
+          select r.id, sum(r.c) as c from (
+            select a.invoice_id as id, a.amount_cents as c from ledger.payment_applications a
+             where a.org_id = ${ctx.orgId}::uuid and a.invoice_id is not null and a.removed_at is null and a.applied_on <= ${asOf}::date
+            union all
+            select w.invoice_id, w.amount_cents from ledger.write_offs w
+             where w.org_id = ${ctx.orgId}::uuid and w.status = 'posted' and w.write_off_date <= ${asOf}::date) r
+          group by r.id)
+        select x.id, x.number, x.customer_id, x.issue_date::text, x.due_date::text, x.total_cents::text as total,
                (select json_agg(json_build_object('d', r.d, 'c', r.c)) from (
                   select a.applied_on::text as d, a.amount_cents::text as c from ledger.payment_applications a
                    where a.org_id = x.org_id and a.invoice_id = x.id and a.removed_at is null and a.applied_on <= ${asOf}::date
@@ -34,10 +46,20 @@ export const agingInputs = scoped(async function agingInputs(ctx: DomainContext,
                (select json_agg(json_build_object('o', d.opened_on::text, 'r', d.resolved_on::text, 'c', d.amount_cents::text)) from ledger.disputes d
                  where d.org_id = x.org_id and d.invoice_id = x.id and d.opened_on <= ${asOf}::date) as disputes
           from ledger.invoices x
-         where x.org_id = ${ctx.orgId}::uuid and x.kind = 'invoice' and x.deleted_at is null and x.status not in ('draft', 'void') and x.issue_date <= ${asOf}::date ${customer}`,
+          left join reduced on reduced.id = x.id
+         where x.org_id = ${ctx.orgId}::uuid and x.kind = 'invoice' and x.deleted_at is null and x.status not in ('draft', 'void') and x.issue_date <= ${asOf}::date ${customer}
+           and x.total_cents <> coalesce(reduced.c, 0)`,
   );
   const creditRows = await db.execute<{ id: string; kind: 'credit_note' | 'payment'; number: string | null; customer_id: string; d: string; amount: string; reductions: Dated[] | null }>(
-    sql`select x.id, 'credit_note' as kind, x.number, x.customer_id, x.issue_date::text as d, x.total_cents::text as amount,
+    sql`with used as (
+          select r.id, sum(r.c) as c from (
+            select coalesce(a.credit_note_id, a.payment_id) as id, a.amount_cents as c from ledger.payment_applications a
+             where a.org_id = ${ctx.orgId}::uuid and (a.credit_note_id is not null or a.payment_id is not null) and a.removed_at is null and a.applied_on <= ${asOf}::date
+            union all
+            select coalesce(p.refund_of_credit_note_id, p.refund_of_payment_id), p.amount_cents from ledger.payments p
+             where p.org_id = ${ctx.orgId}::uuid and p.kind = 'refund' and (p.refund_of_credit_note_id is not null or p.refund_of_payment_id is not null) and p.received_on <= ${asOf}::date) r
+          group by r.id)
+        select x.id, 'credit_note' as kind, x.number, x.customer_id, x.issue_date::text as d, x.total_cents::text as amount,
                (select json_agg(json_build_object('d', r.d, 'c', r.c)) from (
                   select a.applied_on::text as d, a.amount_cents::text as c from ledger.payment_applications a
                    where a.org_id = x.org_id and a.credit_note_id = x.id and a.removed_at is null and a.applied_on <= ${asOf}::date
@@ -45,7 +67,9 @@ export const agingInputs = scoped(async function agingInputs(ctx: DomainContext,
                   select p.received_on::text, p.amount_cents::text from ledger.payments p
                    where p.org_id = x.org_id and p.kind = 'refund' and p.refund_of_credit_note_id = x.id and p.received_on <= ${asOf}::date) r) as reductions
           from ledger.invoices x
+          left join used on used.id = x.id
          where x.org_id = ${ctx.orgId}::uuid and x.kind = 'credit_note' and x.deleted_at is null and x.status not in ('draft', 'void') and x.issue_date <= ${asOf}::date ${customer}
+           and x.total_cents <> coalesce(used.c, 0)
         union all
         select x.id, 'payment', x.number, x.customer_id, x.received_on::text, x.amount_cents::text,
                (select json_agg(json_build_object('d', r.d, 'c', r.c)) from (
@@ -55,7 +79,9 @@ export const agingInputs = scoped(async function agingInputs(ctx: DomainContext,
                   select p.received_on::text, p.amount_cents::text from ledger.payments p
                    where p.org_id = x.org_id and p.kind = 'refund' and p.refund_of_payment_id = x.id and p.received_on <= ${asOf}::date) r)
           from ledger.payments x
-         where x.org_id = ${ctx.orgId}::uuid and x.kind = 'received' and x.received_on <= ${asOf}::date ${customer}`,
+          left join used on used.id = x.id
+         where x.org_id = ${ctx.orgId}::uuid and x.kind = 'received' and x.received_on <= ${asOf}::date ${customer}
+           and x.amount_cents <> coalesce(used.c, 0)`,
   );
   return {
     invoices: invoiceRows.rows.map((row) => ({

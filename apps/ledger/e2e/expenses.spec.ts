@@ -109,9 +109,23 @@ test('flow 12: a submitter sees only their own expenses, and no amount anywhere 
     for (const own of ['Home Depot', 'Uline', 'City parking', 'Speedway', 'Walmart']) expect(text).toContain(own);
     await expectNoPageScroll(page);
     await shot(page, info, 'submitter-own-list');
-    // The navigation shows Expenses only.
-    const nav = page.getByRole('navigation', { name: /main/i });
-    if (await nav.count()) for (const other of ['Invoices', 'Bills', 'Collections', 'Bank']) await expect(nav.getByRole('link', { name: other, exact: true })).toHaveCount(0);
+    // The navigation shows Expenses only. Found by test id, not by name: a link's name carries its
+    // badge words, so a name check could pass with the link still there.
+    const hidden = ['home', 'invoices', 'bills', 'collections', 'bank', 'close', 'customers', 'payments', 'journal', 'reports'];
+    if (await page.getByTestId('top-nav').isVisible()) {
+      await expect(page.getByTestId('nav-expenses')).toBeVisible();
+      for (const id of hidden) await expect(page.getByTestId(`nav-${id}`)).toHaveCount(0);
+      if (await page.getByTestId('nav-more').isVisible()) {
+        await page.getByTestId('nav-more').click();
+        for (const id of hidden) await expect(page.getByTestId(`nav-${id}`)).toHaveCount(0);
+        await page.keyboard.press('Escape');
+      }
+    } else {
+      await page.getByTestId('mobile-nav-trigger').click();
+      await expect(page.getByTestId('mobile-nav-expenses')).toBeVisible();
+      for (const id of hidden) await expect(page.getByTestId(`mobile-nav-${id}`)).toHaveCount(0);
+      await page.keyboard.press('Escape');
+    }
     // Every other screen shows no amount.
     for (const path of ['/', '/invoices', '/bills', '/collections', '/customers', '/payments', '/journal', '/reports']) {
       await page.goto(path);

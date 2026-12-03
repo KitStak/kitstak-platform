@@ -152,7 +152,7 @@ the placeholders for real screenshots, and rewrite the docs against the real scr
 
 ## 11. Go-live on kitstak.com
 
-The website is ready to sell Ledger the moment two things are done. Everything else (product page,
+The website is ready to sell Ledger the moment two things are done (the screenshots are; billing is left). Everything else (product page,
 menus, footer, pricing card, calculator, wizard, sign-up links, search data, llms.txt) already
 follows one switch: `LEDGER_IS_LIVE` in `apps/web/src/components/site-links.ts`, set to `false`.
 
@@ -167,12 +167,13 @@ follows one switch: `LEDGER_IS_LIVE` in `apps/web/src/components/site-links.ts`,
   the portal typecheck for any per-product table that needs a Ledger row.
 - The app itself must exist at `ledger.kitstak.app` (`NEXT_PUBLIC_LEDGER_URL`, local port 3700).
 
-**Blocker 2: screenshots.**
+**Blocker 2: screenshots. Done (2026-12-02, Phase 10).**
 
-- Fill every slot in `apps/web/src/components/ledger/ledger-shots.ts`: `file`
+- Every slot in `apps/web/src/components/ledger/ledger-shots.ts` has its `file`
   (`/ledger/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
-- Capture real screens of the running app with demo data, light theme, 1440 wide at 2x, cropped and
-  compressed to WebP under 200 KB. Each placeholder turns into the picture on its own.
+- Real screens of the running app with the kitstak seed, light theme, 1440 wide at 2x (the expense slot
+  390 wide at 2x), resized to 1600 wide (780 for the expense) and compressed to WebP, each under 90 KB.
+  Retake them the same way when a screen changes.
 
 **Then flip it.** Set `LEDGER_IS_LIVE = true`. `apps/web/src/lib/go-live.test.ts` fails if either blocker
 is not done, and its "two blockers today" test must be updated to the new state. Rewrite the site

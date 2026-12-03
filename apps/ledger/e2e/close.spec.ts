@@ -23,6 +23,16 @@ async function tickAll(page: Page, boxes: () => Locator) {
   }
 }
 
+/** "$161,982.78" as whole cents. */
+function cents(text: string): number {
+  return Math.round(Number(text.replace(/[^0-9.]/g, '') || '0') * 100);
+}
+
+/** Whole cents as the screen shows them: "$3,500.00". */
+function dollars(value: number): string {
+  return `$${(value / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 test.beforeEach(() => {
   resetShots();
   reseedLedger();
@@ -101,16 +111,32 @@ test('flow 10: last month is blocked by unmatched lines; a closed month is locke
     await expectNoPageScroll(page);
     await page.goto(`/close/${closed}`);
 
+    // 7a. Seed step 10 leaves a WMS draft dated on the month's last day, so the drafts step blocks.
+    // Clear it the way the step says: open each draft from the step and delete it (a draft has no number).
+    const drafts = page.locator('[data-testid="close-step"][data-step="invoices_sent"]');
+    for (let left = 0; left < 10 && (await drafts.getAttribute('data-status')) === 'blocked'; left += 1) {
+      await drafts.getByRole('link', { name: /draft for/ }).first().click();
+      await page.getByRole('button', { name: 'Delete draft' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete draft' }).click();
+      await expect(page).not.toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);
+      await page.goto(`/close/${closed}`);
+    }
+    await expect(drafts).toHaveAttribute('data-status', 'done');
+
     // 7. Close it again: tick the warnings and the tasks, review the accrual (the Apex example), close.
     await tickAll(page, () => page.locator('[data-testid^="tick-"]'));
     await tickAll(page, () => page.getByTestId('close-task'));
+    // The review starts from Pulse's earned and billed per customer (seed step 10 leaves Pulse work
+    // not billed yet), so the Apex row adds its $3,500.00 to what is already there.
+    const fromPulse = cents(await page.getByTestId('accrual-total').innerText());
     await page.getByTestId('accrual-add').click();
     const row = page.getByTestId('accrual-row').last();
     await row.getByTestId('accrual-earned').fill('12,500.00');
     await row.getByTestId('accrual-billed').fill('9,000.00');
-    await expect(page.getByTestId('accrual-total')).toHaveText('$3,500.00');
+    const toBook = fromPulse + 350_000;
+    await expect(page.getByTestId('accrual-total')).toHaveText(dollars(toBook));
     await page.getByTestId('accrual-save').click();
-    await expect(page.getByTestId('accrual-reviewed')).toContainText('$3,500.00 to book');
+    await expect(page.getByTestId('accrual-reviewed')).toContainText(`${dollars(toBook)} to book`);
     await expect(page.getByTestId('close-month')).toBeEnabled();
     await shot(page, info, 'ready-to-close');
     await page.getByTestId('close-month').click();
@@ -118,7 +144,7 @@ test('flow 10: last month is blocked by unmatched lines; a closed month is locke
     await expect(page.getByTestId('closed-banner')).toBeVisible({ timeout: 60_000 });
     await shot(page, info, 'closed-again');
     const state = await one<{ status: string; accruals: number }>(
-      `select p.status, (select count(*)::int from ledger.accruals a where a.org_id = p.org_id and a.period_month = p.period_month and a.replaced_at is null and a.total_cents = 350000) as accruals
+      `select p.status, (select count(*)::int from ledger.accruals a where a.org_id = p.org_id and a.period_month = p.period_month and a.replaced_at is null and a.total_cents = ${toBook}) as accruals
          from ledger.periods p where p.org_id = ${ORG} and p.period_month = '${closed}-01'`,
     );
     expect(state).toEqual({ status: 'closed', accruals: 1 });

@@ -67,6 +67,7 @@ const AS_SYSTEM_ALLOWED: Readonly<Record<string, string>> = {
   'server/domain/public-links.ts': 'the public invoice page lookup by token hash',
   'server/domain/sync-remote.ts': 'the QuickBooks webhook finds the workspaces connected to the company it names (realm id)',
   'server/db/seed/index.ts': 'the seed finds the org and its people by slug and email, across workspaces',
+  'server/db/seed/load-fixture.ts': 'the dev performance fixture makes, finds and removes its own throwaway workspace and owner in core (no workspace exists yet)',
   'server/db/seed/ledger-only-org.ts': 'the dev seed makes the ledger-only org, its two people and its customers in core (no workspace exists yet)',
   'server/domain/pulse-jobs.ts': "sibling read of this workspace's own Pulse jobs to tag expense lines: the Pulse schema has no Ledger policy",
   'server/domain/crew-hours.ts': "sibling read of this workspace's own Crew approved hours (agency hours check on a temp agency bill): the crew schema has no Ledger policy",

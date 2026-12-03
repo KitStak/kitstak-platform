@@ -108,11 +108,12 @@ describe('before launch', () => {
 });
 
 describe('the two blockers today', () => {
-  test('both switches are off, both apps wait on billing, and no screenshot is taken yet', () => {
+  test('both switches are off, both apps wait on billing, Crew has no screenshot yet and Ledger has all of them', () => {
     // When one of these changes, update docs/<app>/REFERENCE.md section 11 to match.
     expect(ANNOUNCED_APP_IDS.map(liveSwitch)).toEqual([false, false]);
     expect(ANNOUNCED_APP_IDS.map((app) => isProductId(app))).toEqual([false, false]);
     expect(missingShots('crew')).toHaveLength(Object.keys(CREW_SHOTS).length);
-    expect(missingShots('ledger')).toHaveLength(Object.keys(LEDGER_SHOTS).length);
+    expect(Object.keys(LEDGER_SHOTS).length).toBeGreaterThan(0);
+    expect(missingShots('ledger')).toEqual([]);
   });
 });

@@ -325,7 +325,9 @@ describe.skipIf(!ready)('Settings, General (6)', () => {
     expect((await failure(saveGeneralSettings(w.owner, input, start.version)))?.code).toBe('CONFLICT');
     expect((await failure(saveGeneralSettings(w.owner, { ...input, timezone: 'Mars/Olympus' }, saved.version)))?.code).toBe('VALIDATION');
     expect((await failure(saveGeneralSettings(w.owner, { ...input, workingDays: [] }, saved.version)))?.code).toBe('VALIDATION');
-    const page = await auditLog(w.owner, { area: 'settings', from: today, to: today });
+    // The log reads days in the workspace's own zone, which this save just set; a UTC today misses it between 6 pm and midnight in Chicago.
+    const day = todayInZone(saved.timezone);
+    const page = await auditLog(w.owner, { area: 'settings', from: day, to: day });
     expect(page.rows.some((row) => row.verb === 'settings.changed')).toBe(true);
   });
 

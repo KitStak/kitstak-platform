@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { AUTH_STATE, BASE_URL, WMS_URL } from './e2e/support/env';
+import { AUTH_STATE, BASE_URL, CRM_URL, GATE_ENV, GATE_URL, PORTAL_URL, WMS_URL } from './e2e/support/env';
 
 /**
  * Browser checks against the Ledger and WMS dev servers with the seed loaded. Playwright starts
@@ -11,8 +11,16 @@ import { AUTH_STATE, BASE_URL, WMS_URL } from './e2e/support/env';
  * one at a time against the local database (e2e/support/env.ts refuses a remote one).
  *   E2E_BASE_URL=http://localhost:3711 npx playwright test
  *
+ * Flows 13 and 14 need the preview gate enforced (SPEC 3.1: ENTITLEMENTS_DEV_ALLOW_ALL=0 and
+ * KITSTAK_PREVIEW_ORGS holding kitstak and ledger-only), so a second Ledger runs on E2E_GATE_URL
+ * with its own build folder, and the Portal and CRM run with the same gate. The other flows keep
+ * the dev rule on E2E_BASE_URL.
+ *
  * SPEC 13: each phase's flows pass at 1440 and 390 wide, in light and in dark (4 projects).
  */
+const port = (url: string) => Number(new URL(url).port || 80);
+const gatedLedger = { ...GATE_ENV, NEXT_DIST_DIR: '.next-gate', BETTER_AUTH_URL: GATE_URL, NEXT_PUBLIC_APP_URL: GATE_URL, NEXT_PUBLIC_LEDGER_URL: GATE_URL };
+const ledgerOrigins = { NEXT_PUBLIC_LEDGER_URL: GATE_URL };
 const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } };
 const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 
@@ -29,6 +37,9 @@ export default defineConfig({
   webServer: [
     { command: 'pnpm dev', cwd: __dirname, port: Number(new URL(BASE_URL).port || 80), reuseExistingServer: true, timeout: 300_000, stdout: 'ignore', stderr: 'pipe' },
     { command: 'pnpm dev', cwd: path.resolve(__dirname, '..', 'wms'), port: Number(new URL(WMS_URL).port || 80), reuseExistingServer: true, timeout: 300_000, stdout: 'ignore', stderr: 'pipe' },
+    { command: `pnpm exec next dev -p ${port(GATE_URL)}`, cwd: __dirname, port: port(GATE_URL), env: gatedLedger, reuseExistingServer: true, timeout: 300_000, stdout: 'ignore', stderr: 'pipe' },
+    { command: `pnpm exec next dev -p ${port(PORTAL_URL)}`, cwd: path.resolve(__dirname, '..', 'portal'), port: port(PORTAL_URL), env: { ...GATE_ENV, ...ledgerOrigins }, reuseExistingServer: true, timeout: 300_000, stdout: 'ignore', stderr: 'pipe' },
+    { command: `pnpm exec next dev -p ${port(CRM_URL)}`, cwd: path.resolve(__dirname, '..', 'crm'), port: port(CRM_URL), env: { ...GATE_ENV, ...ledgerOrigins }, reuseExistingServer: true, timeout: 300_000, stdout: 'ignore', stderr: 'pipe' },
   ],
   use: {
     baseURL: BASE_URL,

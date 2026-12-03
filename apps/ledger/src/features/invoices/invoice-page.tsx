@@ -271,7 +271,9 @@ export async function InvoicePage({ refValue, edit }: { readonly refValue: strin
                 </div>
               ))}
               <dt className="font-semibold text-fg">Total</dt>
-              <dd className="text-right font-semibold tabular-nums">{formatCents(doc.totalCents, doc.currency)}</dd>
+              <dd className="text-right font-semibold tabular-nums" data-testid="total">
+                {formatCents(doc.totalCents, doc.currency)}
+              </dd>
               {doc.kind === 'invoice' && doc.status !== 'void' ? (
                 <>
                   <dt className="text-fg-secondary">Paid or credited</dt>

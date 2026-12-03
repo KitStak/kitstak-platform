@@ -29,13 +29,14 @@ export async function expectNoPageScroll(page: Page): Promise<void> {
 /**
  * A browser context signed in as one seeded person, with the project's viewport and colors. Each
  * person signs in once per run (the session is saved beside the owner's), so the sign in rate limit
- * is never hit across the four projects.
+ * is never hit across the four projects. `typed` is the password when the person comes from another
+ * app's seed (northwind-robotics comes from the CRM seed).
  */
-export async function signedIn(browser: Browser, info: TestInfo, email: string): Promise<BrowserContext> {
+export async function signedIn(browser: Browser, info: TestInfo, email: string, typed?: string): Promise<BrowserContext> {
   const file = path.join(path.dirname(AUTH_STATE), `${email.replace(/[^a-z0-9]+/gi, '-')}.json`);
   const fresh = existsSync(file) && Date.now() - statSync(file).mtimeMs < 30 * 60_000;
   if (!fresh) {
-    const { password } = credentials();
+    const password = typed ?? credentials().password;
     const api = await request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { origin: BASE_URL } });
     const response = await api.post('/api/auth/sign-in/email', { data: { email, password, rememberMe: true }, timeout: 120_000 });
     expect(response.ok(), `sign in as ${email} (HTTP ${response.status()})`).toBe(true);

@@ -128,7 +128,22 @@ remit text, time zone, working days, PDF footer, logo through `/api/v1/attachmen
 load and clear in `domain/sample.ts`. Seed step 3 (`seed/opening.ts`); `pnpm db:seed <slug> --fresh` stops after setup (flow 11 uses it on
 `ledger-only`). Flow 11 `e2e/migration.spec.ts`, flow 15 `e2e/axe.spec.ts` (WCAG 2.1 A and AA, no serious or critical issue on 13 screens).
 On Windows, start `pnpm dev` first and let Playwright reuse it: a server Playwright starts cold can reload pages while it compiles.
-Not done in Phase 10: the 20,000 invoice performance fixture (SPEC 12) and the screenshots for `ledger-shots.ts`.
+Flow 2 `e2e/invoices.spec.ts` (a hand made invoice with a taxed line, preview, send, PDF totals, the view link with no login).
+Flows 13 and 14 `e2e/gate.spec.ts` run with the gate enforced: `playwright.config.ts` starts a second Ledger on 3701 (`.next-gate`) and the
+Portal (3300) and CRM (3100) with `ENTITLEMENTS_DEV_ALLOW_ALL=0` and `KITSTAK_PREVIEW_ORGS` = kitstak and ledger-only (`GATE_ENV` in
+`e2e/support/env.ts`). Flow 13 signs northwind people in with the CRM seed's password. Flow 12 finds nav links by test id (`nav-<id>`,
+`mobile-nav-<id>`), never by name. Flow 10 deletes the seed step 10 WMS draft dated in the reopened month from the drafts step before
+closing, and reads the accrual Pulse prefills before adding the Apex row. Full run 2026-12-02: 68 tests in 4 projects pass (a Windows
+worker crash, 0xC0000409, can take one test down; rerun that file).
+Performance (SPEC 14): `pnpm db:load-fixture` builds a throwaway org `ledger-load-fixture` with 20,000 invoices, 60,000 payments and
+10,000 bills over 3 years, all posted through `posting.ts` (about 15 minutes once; `--fresh` rebuilds, `--drop` removes it). Then
+`LEDGER_PERF=1 npx vitest run src/server/domain/perf.db.test.ts` (median of 5 after a warm up; `LEDGER_PERF_REPORT=<file>` writes JSON).
+Measured 2026-12-02 on the dev laptop against local Postgres: Home 196 ms (target 400), Invoices open 33 ms and all 47 ms (400), aging as
+of today 178 ms, 90 days ago 213 ms, 1 year ago 168 ms, 2 years ago 109 ms (500), invoice send 40 ms (800), a 5,000 line statement imported
+and suggested 1,090 ms (10 s), a month closed 165 ms (10 s). Aging reads only documents with something left as of the date
+(`agingInputs`); before that change it took 1,747 ms on this fixture.
+The `/ledger` site screenshots (`apps/web/src/components/ledger/ledger-shots.ts`, `apps/web/public/ledger/shots/`) are real screens of
+the seeded kitstak org.
 
 Site promises (`apps/web/src/components/ledger/ledger-content.ts`, `apps/web/content/docs/ledger/*`) and the screen that keeps each:
 - [x] Invoices from WMS bill lines: Send to Ledger on the WMS bill page, drafts on `/invoices` (flow 3).

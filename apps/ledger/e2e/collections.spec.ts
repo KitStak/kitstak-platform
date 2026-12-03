@@ -87,7 +87,9 @@ test('flow 1: Home shows what is owed, what is past due, and what needs you', as
 
   // Home no longer asks, and the invoice shows it written off.
   await page.goto('/');
-  await expect(page.getByTestId('needs-you')).not.toContainText('waiting for your approval');
+  // Only the write off item goes: the seed's expense still waits for this owner's approval.
+  await expect(page.getByTestId('needs-you')).toContainText('Follow up in Collections');
+  await expect(page.getByTestId('needs-you')).not.toContainText(/write offs? (is|are) waiting/);
   await page.goto('/invoices/INV-1030');
   await expect(page.getByTestId('invoice-write-offs')).toContainText('Written off');
   await shot(page, info, 'invoice-written-off');

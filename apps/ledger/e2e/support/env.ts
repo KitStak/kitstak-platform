@@ -4,6 +4,9 @@
  *
  *   E2E_BASE_URL   the running Ledger (default http://localhost:3700)
  *   E2E_WMS_URL    the running WMS, for the Send to Ledger flow (default http://localhost:3000)
+ *   E2E_GATE_URL   a second Ledger with the preview gate enforced, for flows 13 and 14 (default http://localhost:3701)
+ *   E2E_PORTAL_URL the Portal, gate enforced (default http://localhost:3300)
+ *   E2E_CRM_URL    the CRM, gate enforced (default http://localhost:3100)
  *   E2E_EMAIL      default admin@kitstak.io (the seeded Ledger owner)
  *   E2E_PASSWORD   default: the shared seed password in apps/wms/src/server/db/seed/access.ts
  *   DATABASE_URL   default: apps/ledger/.env.local, then the repo root .env.local
@@ -20,7 +23,21 @@ loadDotenv({ path: path.join(ROOT, '.env.local'), quiet: true });
 
 export const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3700';
 export const WMS_URL = process.env.E2E_WMS_URL ?? 'http://localhost:3000';
+export const GATE_URL = process.env.E2E_GATE_URL ?? 'http://localhost:3701';
+export const PORTAL_URL = process.env.E2E_PORTAL_URL ?? 'http://localhost:3300';
+export const CRM_URL = process.env.E2E_CRM_URL ?? 'http://localhost:3100';
 export const ORG_SLUG = 'kitstak';
+
+/**
+ * The preview gate as SPEC 3.1 runs it in e2e: enforcement on, and only `kitstak` and `ledger-only`
+ * let in, so `northwind-robotics` proves the locked screen and the hidden sibling UI.
+ */
+export const KITSTAK_ORG_ID = 'a8155c1c-9d04-4b78-9906-3b0bf51c9d20';
+export const LEDGER_ONLY_ORG_ID = '5f0e2c4b-7d1a-4c8e-b3f6-1a9d2e7c4b10';
+export const GATE_ENV: Readonly<Record<string, string>> = {
+  ENTITLEMENTS_DEV_ALLOW_ALL: '0',
+  KITSTAK_PREVIEW_ORGS: `${KITSTAK_ORG_ID},${LEDGER_ONLY_ORG_ID}`,
+};
 export const AUTH_STATE = path.join(LEDGER_DIR, 'test-results', '.auth', 'admin.json');
 
 export function credentials(): { readonly email: string; readonly password: string } {
@@ -33,6 +50,15 @@ export function credentials(): { readonly email: string; readonly password: stri
     : null;
   if (!found?.[1]) throw new Error('Set E2E_PASSWORD: the WMS seed password was not found.');
   return { email, password: found[1] };
+}
+
+/** The password of the northwind-robotics people (the CRM seed's demo password, apps/crm/src/server/db/seed/index.ts). */
+export function northwindPassword(): string {
+  if (process.env.E2E_NORTHWIND_PASSWORD) return process.env.E2E_NORTHWIND_PASSWORD;
+  const seed = path.join(ROOT, 'apps', 'crm', 'src', 'server', 'db', 'seed', 'index.ts');
+  const found = existsSync(seed) ? /DEMO_PASSWORD\s*=\s*'([^']+)'/.exec(readFileSync(seed, 'utf8')) : null;
+  if (!found?.[1]) throw new Error('Set E2E_NORTHWIND_PASSWORD: the CRM seed password was not found.');
+  return found[1];
 }
 
 /** The local database the dev server uses. Refuses anything that is not on this machine. */
