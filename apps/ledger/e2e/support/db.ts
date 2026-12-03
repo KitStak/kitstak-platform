@@ -9,9 +9,12 @@ const SEED_TRIES = 2;
 
 /** The seed's own words when it fails: the end of what it wrote to stderr, then stdout. */
 function seedOutput(error: unknown): string {
-  const failed = error as { stderr?: Buffer | string; stdout?: Buffer | string; message?: string };
+  const failed = error as { status?: number | null; stderr?: Buffer | string; stdout?: Buffer | string; message?: string };
   const tail = (value: Buffer | string | undefined) => (value ? value.toString().trim().split(/\r?\n/).slice(-40).join('\n') : '');
-  return [tail(failed.stderr), tail(failed.stdout)].filter(Boolean).join('\n---\n') || (failed.message ?? String(error));
+  // A Windows crash code (0xC0000409 is a native abort with nothing written to stderr) reads better in hex.
+  const status = typeof failed.status === 'number' ? `exit status ${failed.status} (0x${(failed.status >>> 0).toString(16).toUpperCase()})` : '';
+  const streams = [tail(failed.stderr) && `stderr:\n${tail(failed.stderr)}`, tail(failed.stdout) && `stdout:\n${tail(failed.stdout)}`].filter(Boolean).join('\n---\n');
+  return [status, streams].filter(Boolean).join('\n') || (failed.message ?? String(error));
 }
 
 /**
