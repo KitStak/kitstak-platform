@@ -31,7 +31,7 @@ import { formatClock } from '@/lib/time/zone';
 import { requireCrew, requireSelf, type CrewAccess } from './access';
 import { cleanText, inTx, isUuid, type DomainContext } from './_shared';
 import { logActivity } from './activity';
-import { addNotices } from './notices';
+import { addNotices, noticeSubject } from './notices';
 import { siteInScope } from './people';
 import { applyToCopy, tellSwapAsked, unsentShiftIds } from './published';
 import { personName } from './schedule-dto';
@@ -163,7 +163,7 @@ export const answerSwap = scoped(async function answerSwap(ctx: DomainContext, i
     const [row] = await requestQuery(tx).where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.id, locked.id)));
     if (row?.from?.userId) {
       const shift = row.sent ?? row.shift;
-      await addNotices(tx, ctx.orgId, [{ userId: row.from.userId, kind: input.agree ? 'swap_agreed' : 'swap_refused', params: { name: personName(person), date: shift.workDate, time: timeOf(shift, row.timezone) }, url: '/me' }]);
+      await addNotices(tx, ctx.orgId, [{ userId: row.from.userId, kind: input.agree ? 'swap_agreed' : 'swap_refused', params: { name: personName(person), date: shift.workDate, time: timeOf(shift, row.timezone) }, url: '/me', subject: noticeSubject('shift_request', locked.id) }]);
     }
     await logActivity(tx, ctx, { verb: input.agree ? 'request.swap_agreed' : 'request.swap_refused', entityType: 'shift_request', entityId: locked.id });
     return { status };
@@ -363,13 +363,13 @@ export const decideShiftRequest = scoped(async function decideShiftRequest(ctx: 
     const told = row.sent ?? row.shift;
     const [requesterRow] = requester ? await tx.select({ userId: people.userId }).from(people).where(and(eq(people.orgId, ctx.orgId), eq(people.id, requester))) : [];
     if (requesterRow?.userId) {
-      await addNotices(tx, ctx.orgId, [{ userId: requesterRow.userId, kind: input.approve ? 'request_approved' : 'request_declined', params: { kind: locked.kind, date: told.workDate, time: timeOf(told, row.timezone), note }, url: '/me' }]);
+      await addNotices(tx, ctx.orgId, [{ userId: requesterRow.userId, kind: input.approve ? 'request_approved' : 'request_declined', params: { kind: locked.kind, date: told.workDate, time: timeOf(told, row.timezone), note }, url: '/me', subject: noticeSubject('shift_request', locked.id) }]);
     }
     const theirs = row.sentTo ?? row.toShift;
     if (locked.kind === 'swap' && row.to?.userId && theirs) {
       // After an approval the coworker works the asker's shift; after a decline they keep their own.
       const keeps = input.approve ? told : theirs;
-      await addNotices(tx, ctx.orgId, [{ userId: row.to.userId, kind: input.approve ? 'swap_approved' : 'swap_declined', params: { date: keeps.workDate, time: timeOf(keeps, row.timezone) }, url: '/me' }]);
+      await addNotices(tx, ctx.orgId, [{ userId: row.to.userId, kind: input.approve ? 'swap_approved' : 'swap_declined', params: { date: keeps.workDate, time: timeOf(keeps, row.timezone) }, url: '/me', subject: noticeSubject('shift_request', locked.id) }]);
     }
     await logActivity(tx, ctx, { verb: `request.${status}`, entityType: 'shift_request', entityId: locked.id, after: { kind: locked.kind, note } });
     return { status };

@@ -29,12 +29,74 @@ export interface NoticeInput {
   readonly params: Record<string, unknown>;
   /** A path inside Crew. */
   readonly url: string;
+  /**
+   * What the notice is about (`noticeSubject`), such as one time off request or one week. A newer notice
+   * about the same thing takes the place of the older one for that reader, so a list never shows the
+   * same request or week twice.
+   */
+  readonly subject?: string;
 }
+
+/** The key of what a notice is about: `time_off:<id>`, `shift_request:<id>`, `week:<site>:<date>` and so on. */
+export const noticeSubject = (type: 'time_off' | 'shift_request' | 'week' | 'schedule' | 'called_out' | 'cert', ...parts: readonly string[]): string => [type, ...parts].join(':');
+
+/** Notices that wait on someone: once their request is decided or gone, they leave every list. */
+const WAITING_KINDS = ['time_off_asked', 'swap_asked'] as const;
 
 export async function addNotices(tx: Executor, orgId: string, notices: readonly NoticeInput[]): Promise<number> {
   if (notices.length === 0) return 0;
-  await tx.insert(notifications).values(notices.map((notice) => ({ orgId, userId: notice.userId, kind: notice.kind, params: notice.params, url: notice.url })));
+  const now = new Date();
+  for (const notice of notices) {
+    if (!notice.subject) continue;
+    // The older notice about the same thing is put away (kept for the record, never shown again).
+    await tx
+      .update(notifications)
+      .set({ archivedAt: now, updatedAt: now })
+      .where(and(eq(notifications.orgId, orgId), eq(notifications.userId, notice.userId), isNull(notifications.archivedAt), sql`${notifications.params}->>'subject' = ${notice.subject}`));
+  }
+  await tx.insert(notifications).values(notices.map((notice) => ({ orgId, userId: notice.userId, kind: notice.kind, params: notice.subject ? { ...notice.params, subject: notice.subject } : notice.params, url: notice.url })));
   return notices.length;
+}
+
+/**
+ * Puts away this reader's notices that no longer point at anything, before a list is read:
+ *   - a waiting notice (time off asked, swap asked) whose request was decided, cancelled or removed;
+ *   - an older copy of a notice with the very same words (rows from before subjects existed).
+ * Returns how many were put away.
+ */
+export async function tidyNotices(executor: Executor, orgId: string, userId: string): Promise<number> {
+  const decided = await rows<{ id: string }>(
+    executor,
+    sql`update crew.notifications n set archived_at = now(), updated_at = now()
+         where n.org_id = ${orgId} and n.user_id = ${userId} and n.archived_at is null
+           and n.kind in (${sql.join(WAITING_KINDS.map((kind) => sql`${kind}`), sql`, `)})
+           and not exists (
+             select 1 from crew.time_off_requests r
+               join crew.people p on p.org_id = r.org_id and p.id = r.person_id and p.deleted_at is null
+              where n.kind = 'time_off_asked' and r.org_id = n.org_id and r.status = 'pending'
+                and (case when n.params ? 'subject' then 'time_off:' || r.id::text = n.params->>'subject'
+                          else r.start_date::text = n.params->>'startDate' and r.end_date::text = n.params->>'endDate'
+                               and trim(coalesce(p.preferred_name, p.first_name) || ' ' || p.last_name) = n.params->>'name' end)
+             union all
+             select 1 from crew.shift_requests q
+              where n.kind = 'swap_asked' and q.org_id = n.org_id and q.status = 'pending'
+                and (case when n.params ? 'subject' then 'shift_request:' || q.id::text = n.params->>'subject' else true end)
+           )
+       returning n.id`,
+  );
+  const repeats = await rows<{ id: string }>(
+    executor,
+    sql`update crew.notifications n set archived_at = now(), updated_at = now()
+         where n.org_id = ${orgId} and n.user_id = ${userId} and n.archived_at is null
+           and exists (
+             select 1 from crew.notifications m
+              where m.org_id = n.org_id and m.user_id = n.user_id and m.archived_at is null and m.kind = n.kind
+                and m.params = n.params and coalesce(m.url, '') = coalesce(n.url, '')
+                and (m.created_at, m.id) > (n.created_at, n.id)
+           )
+       returning n.id`,
+  );
+  return decided.length + repeats.length;
 }
 
 export interface EmailInput {
@@ -140,6 +202,7 @@ export interface NoticeDto {
 
 /** The signed in user's own notices, newest first, rendered for them. */
 export const listMyNotices = scoped(async function listMyNotices(ctx: DomainContext, options: { readonly limit?: number } = {}): Promise<{ readonly items: NoticeDto[]; readonly unread: number }> {
+  await tidyNotices(db, ctx.orgId, ctx.userId);
   const found = await db
     .select()
     .from(notifications)
@@ -154,6 +217,7 @@ export const listMyNotices = scoped(async function listMyNotices(ctx: DomainCont
 });
 
 export const unreadNoticeCount = scoped(async function unreadNoticeCount(ctx: DomainContext): Promise<number> {
+  await tidyNotices(db, ctx.orgId, ctx.userId);
   const [count] = await rows<{ n: number }>(db, sql`select count(*)::int as n from crew.notifications where org_id = ${ctx.orgId} and user_id = ${ctx.userId} and read_at is null and archived_at is null`);
   return count?.n ?? 0;
 });

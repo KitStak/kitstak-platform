@@ -13,6 +13,7 @@ import { inTx, rows, type DomainContext } from '@/server/domain/_shared';
 import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
 import { invalid, notFound } from '@/server/errors';
+import { linkLabel } from '@/lib/labels';
 import { readPulseSetup, readWmsSetup } from './readers';
 import { ledgerState, siblingStates, SIBLING_APPS, type SiblingApp, type SiblingState } from './sibling';
 
@@ -106,8 +107,8 @@ export const readConnectedApps = scoped(async function readConnectedApps(ctx: Do
     }),
     ledger,
     sites: siteRows,
-    pulseSites: pulse.available ? pulse.sites.map((site) => ({ value: site.id, label: `${site.name} (${site.code})` })) : null,
-    wmsWarehouses: wms.available ? wms.warehouses.map((house) => ({ value: house.id, label: `${house.name} (${house.code})` })) : null,
+    pulseSites: pulse.available ? pulse.sites.map((site) => ({ value: site.id, label: linkLabel(site.name, site.code) })) : null,
+    wmsWarehouses: wms.available ? wms.warehouses.map((house) => ({ value: house.id, label: linkLabel(house.name, house.code) })) : null,
     wmsUsers: wms.available ? wms.users.map((user) => ({ value: user.id, label: user.email })) : null,
     people: personRows.map((row) => ({
       personId: row.personId,

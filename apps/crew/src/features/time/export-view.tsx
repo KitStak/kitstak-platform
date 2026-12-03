@@ -13,11 +13,14 @@ import { Panel } from '@/components/layout/page';
 import { Badge, Button, Checkbox, toast } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { createExportAction, previewExportAction } from '@/server/actions/time';
+import type { PayrollCodesDto } from '@/server/domain/payroll-codes';
 import type { ExportCenterDto, ExportPreview, ExportableWeek } from '@/server/domain/payroll-export';
 import { useRun } from '@/features/people/bits';
 import { addDays, formatDate, formatWhen } from '@/lib/dates';
 import { PAYROLL_LAYOUT_DESCRIPTIONS, PAYROLL_LAYOUT_LABELS, PAYROLL_LAYOUTS, type PayrollLayout } from '@/lib/time/hours';
+import { isProviderLayout } from '@/lib/time/provider-files';
 import { routes } from '@/lib/routes';
+import { EarningCodes } from './earning-codes';
 
 const key = (week: Pick<ExportableWeek, 'siteId' | 'weekStart'>) => `${week.siteId}|${week.weekStart}`;
 /** A moment as a calendar day on the reader's clock. */
@@ -74,7 +77,8 @@ function WeekLine({ week, checked, onToggle }: { readonly week: ExportableWeek; 
   );
 }
 
-export function ExportView({ center }: { readonly center: ExportCenterDto }) {
+export function ExportView({ center, codes: startCodes }: { readonly center: ExportCenterDto; readonly codes: PayrollCodesDto }) {
+  const [codes, setCodes] = useState(startCodes);
   const { run, pending } = useRun();
   const fresh = useMemo(() => new Set(center.weeks.filter((week) => week.status === 'approved' && (!week.lastExportedAt || week.changedSinceExport)).map(key)), [center.weeks]);
   const [picked, setPicked] = useState<ReadonlySet<string>>(fresh);
@@ -112,7 +116,7 @@ export function ExportView({ center }: { readonly center: ExportCenterDto }) {
         icon={FileSpreadsheet}
         title="No approved weeks yet"
         why="Payroll files come from approved weeks only, so payroll pays exactly what a supervisor checked. Approve a week on Time, then send it from here."
-        points={['Pick approved weeks and sites', 'By week or by day layouts', 'Preview the rows before you download', 'A warning when a week changed after its export']}
+        points={['Pick approved weeks and sites', 'By week, by day, or a file for ADP, Paychex, Gusto or QuickBooks', 'Preview the rows before you download', 'A warning when a week changed after its export']}
         actions={<ButtonLink href={routes.time()}>Open timesheets</ButtonLink>}
       />
     );
@@ -142,7 +146,9 @@ export function ExportView({ center }: { readonly center: ExportCenterDto }) {
             <fieldset className="flex flex-col gap-2">
               <legend className="sr-only">Layout</legend>
               {PAYROLL_LAYOUTS.map((value) => (
-                <label key={value} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border-subtle p-3 hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-primary-subtle">
+                <div key={value} className="contents">
+                {value === 'adp_wfn' ? <p className="mt-2 text-xs font-semibold text-fg-secondary">Ready for your payroll service</p> : null}
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border-subtle p-3 hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-primary-subtle">
                   <input
                     type="radio"
                     name="layout"
@@ -159,9 +165,21 @@ export function ExportView({ center }: { readonly center: ExportCenterDto }) {
                     <span className="block text-xs text-fg-secondary">{PAYROLL_LAYOUT_DESCRIPTIONS[value]}</span>
                   </span>
                 </label>
+                </div>
               ))}
             </fieldset>
-            <p className="mt-3 text-xs text-fg-secondary">Hours only. Payroll keeps the pay rates, so no wage is ever in the file. Pick the layout your payroll tool reads, then upload the file there.</p>
+            {isProviderLayout(layout) ? (
+              <EarningCodes
+                key={layout}
+                layout={layout}
+                codes={codes}
+                onSaved={(next) => {
+                  setCodes(next);
+                  setPreview(null);
+                }}
+              />
+            ) : null}
+            <p className="mt-3 text-xs text-fg-secondary">Hours only. Payroll keeps the pay rates, so no wage is ever in the file. Pick the layout your payroll tool reads, then upload the file there. Run one test import the first time you use a payroll service file.</p>
           </Panel>
           <Panel title="3. Check and download">
             <p className="text-sm text-fg-secondary">{picks.length === 0 ? 'Pick at least one approved week.' : `${picks.length} ${picks.length === 1 ? 'week' : 'weeks'} picked.`}</p>

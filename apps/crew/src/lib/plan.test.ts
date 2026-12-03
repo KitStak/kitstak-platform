@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcPlanDay, ceilDiv, explainDay, gapState, gapWords, hours100Text, pickPace, readDecimal, shiftHours100, signalsByMonth, unitsText, type PaceRow } from './plan';
+import { calcPlanDay, ceilDiv, explainDay, gapState, gapWords, hours100Text, pickPace, readDecimal, shiftHours100, shortDaysLabel, signalsByMonth, unitsText, type PaceRow } from './plan';
 
 const day = (over: Partial<Parameters<typeof calcPlanDay>[0]> = {}) => ({ inputs: [], indirectHours: null, indirectBp: 0, shiftMinutes: 480, peopleScheduled: 0, tempRateCents: null, ...over });
 
@@ -146,5 +146,12 @@ describe('signalsByMonth (SPEC 8.5)', () => {
     expect(months[0]).toMatchObject({ month: '2027-01', count: 3, people: 14, untyped: 0 });
     expect(months[0]!.sentence).toBe('3 new programs start in January and need about 14 more people per day.');
     expect(months[1]!.sentence).toBe('1 new program starts in February and needs people per day typed in.');
+  });
+});
+
+describe('shortDaysLabel', () => {
+  it('counts days, not people', () => {
+    expect(shortDaysLabel(1)).toBe('1 day short');
+    expect(shortDaysLabel(2)).toBe('2 days short');
   });
 });

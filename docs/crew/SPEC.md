@@ -903,6 +903,14 @@ approved week's hours equal the bridge's `listApprovedHours`).
 Seeded people get PIN `2468` in local dev only, printed by the seed with the kiosk links. The in app "Load sample data" uses a smaller set
 (1 site, 10 people, 2 weeks) flagged `is_sample`, removed exactly by "Clear sample data".
 
+Small orgs (polish round 2): `--org=northwind-robotics`, `--org=crew-only` and `--org=all`. Both small orgs get a `crew`
+grant; `crew-only` is made by the seed (logins owner@crew-only.example and floor@crew-only.example, crew entitlement only).
+Running the seed again is safe (the California preset is saved once). `pnpm db:demo-day` tops up today's punches so the
+demo looks alive (2 lates, 1 called out, punches at MLT1 and KS2); in dev, `src/instrumentation.ts` runs it every 30 minutes.
+Payroll provider files (`/time/export`, migration 0010): ADP Workforce Now, Paychex Flex, Gusto and QuickBooks Online Payroll
+layouts next to the generic ones, with per org earning codes in `crew.settings.payroll_codes`. The columns follow each provider's
+published import layout; run a test import with each provider before the first real payroll.
+
 ## 11. Brand pack
 
 - **Icon**: the brand pack's **People** mark (a pink head over red shoulders), named `crew` in code: `AppIcon app="crew"` in

@@ -53,6 +53,13 @@ function count(n: number, one: string, many: string): string {
 
 const asString = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
 
+/** Someone's typed words as one sentence: trimmed, with one period at the end ("fix." never becomes "fix.."). */
+export function asSentence(text: string): string {
+  const clean = text.trim().replace(/[.\s]+$/, '');
+  if (!clean) return '';
+  return /[!?]$/.test(clean) ? clean : `${clean}.`;
+}
+
 function scheduleParams(params: Readonly<Record<string, unknown>>): ScheduleNoticeParams {
   const shifts = Array.isArray(params.shifts) ? (params.shifts as NoticeShift[]) : [];
   return { siteName: asString(params.siteName, 'your site'), weekStart: asString(params.weekStart), shifts, publishCount: Number(params.publishCount ?? 1) };
@@ -73,8 +80,8 @@ export function renderNotice(kind: string, params: Readonly<Record<string, unkno
     const when = `${shortDay(asString(params.date, '2000-01-01'))}, ${asString(params.time)}`;
     const note = asString(params.note).trim();
     return kind === 'request_approved'
-      ? { title: `Your ask to ${what} a shift was approved`, body: `${when}.${note ? ` Note: ${note}` : ''}` }
-      : { title: `Your ask to ${what} a shift was declined`, body: `${when}.${note ? ` Note: ${note}` : ''}` };
+      ? { title: `Your ask to ${what} a shift was approved`, body: `${when}.${note ? ` Note: ${asSentence(note)}` : ''}` }
+      : { title: `Your ask to ${what} a shift was declined`, body: `${when}.${note ? ` Note: ${asSentence(note)}` : ''}` };
   }
   if (kind === 'swap_asked') {
     const at = (date: unknown, time: unknown) => `${shortDay(asString(date, '2000-01-01'))}, ${asString(time)}`;
@@ -93,7 +100,7 @@ export function renderNotice(kind: string, params: Readonly<Record<string, unkno
     const exported = asString(params.exportedOn);
     return {
       title: `${asString(params.siteName, 'A site')}: the week of ${formatDate(asString(params.weekStart))} was reopened`,
-      body: `${asString(params.name, 'Payroll')} reopened it: ${asString(params.reason, 'no reason given')}.${exported ? ` It was sent to payroll on ${formatDate(exported)}, so it needs a new export once it is approved again.` : ' Approve it again when the fixes are done.'}`,
+      body: `${asString(params.name, 'Payroll')} reopened it: ${asSentence(asString(params.reason).trim() || 'no reason given')}${exported ? ` It was sent to payroll on ${formatDate(exported)}, so it needs a new export once it is approved again.` : ' Approve it again when the fixes are done.'}`,
     };
   }
   if (kind === 'week_approved') {
@@ -111,15 +118,15 @@ export function renderNotice(kind: string, params: Readonly<Record<string, unkno
     const hoursWords = hours ? ` ${hours} hours.` : '';
     const note = asString(params.note).trim();
     if (kind === 'time_off_asked') return { title: `${asString(params.name, 'Someone')} asks for time off`, body: `${type}, ${when}.${hoursWords} Approve or decline it on Time off.` };
-    if (kind === 'time_off_approved') return { title: 'Your time off was approved', body: `${type}, ${when}.${hoursWords}${note ? ` Note: ${note}` : ''}` };
-    if (kind === 'time_off_declined') return { title: 'Your time off was declined', body: `${type}, ${when}.${note ? ` Why: ${note}` : ''}` };
-    return { title: 'Your time off was cancelled', body: `${type}, ${when}. ${asString(params.name, 'Your supervisor')} cancelled it.${note ? ` Why: ${note}` : ''}` };
+    if (kind === 'time_off_approved') return { title: 'Your time off was approved', body: `${type}, ${when}.${hoursWords}${note ? ` Note: ${asSentence(note)}` : ''}` };
+    if (kind === 'time_off_declined') return { title: 'Your time off was declined', body: `${type}, ${when}.${note ? ` Why: ${asSentence(note)}` : ''}` };
+    return { title: 'Your time off was cancelled', body: `${type}, ${when}. ${asString(params.name, 'Your supervisor')} cancelled it.${note ? ` Why: ${asSentence(note)}` : ''}` };
   }
   if (kind === 'called_out') {
     const note = asString(params.note).trim();
     return {
       title: `${asString(params.name, 'Someone')} will miss a shift`,
-      body: `${shortDay(asString(params.date, '2000-01-01'))}, ${asString(params.time)} at ${asString(params.siteName, 'your site')}.${note ? ` They said: ${note}` : ''} The slot may need someone else.`,
+      body: `${shortDay(asString(params.date, '2000-01-01'))}, ${asString(params.time)} at ${asString(params.siteName, 'your site')}.${note ? ` They said: ${asSentence(note)}` : ''} The slot may need someone else.`,
     };
   }
   if (kind === 'cert_ending' || kind === 'cert_expired') {

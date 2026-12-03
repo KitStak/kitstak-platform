@@ -324,3 +324,8 @@ export function signalsByMonth(signals: readonly SignalRow[]): SignalMonth[] {
       return { month, count: entry.count, people, untyped: entry.untyped, sentence: `${what}${need}` };
     });
 }
+
+/** The Home plan panel badge: it counts days, so it says days ("2 days short", never "2 short"). */
+export function shortDaysLabel(days: number): string {
+  return `${days} ${days === 1 ? 'day' : 'days'} short`;
+}

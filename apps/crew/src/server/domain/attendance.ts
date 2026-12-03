@@ -23,7 +23,7 @@ import { logActivity } from './activity';
 import { requireCrew, requireSelf, type CrewAccess } from './access';
 import { recomputeAttendanceDay } from './attendance-engine';
 import { decidersFor } from './deciders';
-import { addNotices } from './notices';
+import { addNotices, noticeSubject } from './notices';
 import { personName } from './schedule-dto';
 import { nameOr, userNames } from './week-hours';
 import { assertVersion, cleanText, inTx, isUuid, todayInZone, type DomainContext } from './_shared';
@@ -350,7 +350,7 @@ export const reportMissedShift = scoped(async function reportMissedShift(ctx: Do
   await addNotices(
     db,
     ctx.orgId,
-    to.map((userId) => ({ userId, kind: 'called_out' as const, params: { name: person ? personName(person) : ctx.userName, date: shift.workDate, time: `${formatClock(shift.startAt, shift.timezone)} to ${formatClock(shift.endAt, shift.timezone)}`, siteName: shift.siteName, note }, url: `/today?site=${shift.siteId}` })),
+    to.map((userId) => ({ userId, kind: 'called_out' as const, params: { name: person ? personName(person) : ctx.userName, date: shift.workDate, time: `${formatClock(shift.startAt, shift.timezone)} to ${formatClock(shift.endAt, shift.timezone)}`, siteName: shift.siteName, note }, url: `/today?site=${shift.siteId}`, subject: noticeSubject('called_out', access.linkedPersonId, shift.workDate) })),
   );
   return made;
 });

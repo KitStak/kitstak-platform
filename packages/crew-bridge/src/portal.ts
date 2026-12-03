@@ -35,7 +35,7 @@ export async function getPortalSummary(
                 left join crew.week_approvals a on a.org_id = d.org_id and a.site_id = d.site_id and a.week_start = d.week_start
                where d.org_id = ${orgId}
                  and d.week_start + 7 <= (${now.toISOString()}::timestamptz at time zone s.timezone)::date
-                 and d.week_start >= (${now.toISOString()}::timestamptz at time zone s.timezone)::date - ${WAITING_WEEKS_BACK * 7 + 6}
+                 and d.week_start >= (${now.toISOString()}::timestamptz at time zone s.timezone)::date - ${WAITING_WEEKS_BACK * 7 + 6}::int
                  and (a.org_id is null or a.status <> 'approved')
             ) waiting`,
       );

@@ -12,7 +12,7 @@ import { certificationTypes, people, personCertifications, sites } from '@/serve
 import { certNoticeDue } from '@/lib/certs';
 import { routes } from '@/lib/routes';
 import { decidersFor } from './deciders';
-import { addNotices, type NoticeInput } from './notices';
+import { addNotices, noticeSubject, type NoticeInput } from './notices';
 import { personName } from './schedule-dto';
 import { todayInZone } from './_shared';
 
@@ -68,7 +68,7 @@ export async function sendCertNotices(tx: Executor, orgId: string, now: Date = n
     if (best === null || (best !== undefined && best > row.expiresOn!)) continue;
     if (!deciders.has(row.siteId)) deciders.set(row.siteId, await decidersFor(tx, orgId, row.siteId, null));
     const params = { name: personName(row), typeName: row.typeName, expiresOn: row.expiresOn, siteName: row.siteName, personId: row.personId };
-    for (const userId of deciders.get(row.siteId) ?? []) notices.push({ userId, kind: due === 'expired' ? 'cert_expired' : 'cert_ending', params, url: `${routes.person(row.personId)}?tab=skills` });
+    for (const userId of deciders.get(row.siteId) ?? []) notices.push({ userId, kind: due === 'expired' ? 'cert_expired' : 'cert_ending', params, url: `${routes.person(row.personId)}?tab=skills`, subject: noticeSubject('cert', row.personId, row.typeId) });
     if (due === 'expired') expired += 1;
     else soon += 1;
   }

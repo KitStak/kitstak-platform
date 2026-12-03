@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderNotice, scheduleEmailParts, shortDay } from './notices';
+import { asSentence, renderNotice, scheduleEmailParts, shortDay } from './notices';
 
 const params = { siteName: 'MLT1', weekStart: '2026-11-29', publishCount: 1, shifts: [{ date: '2026-12-01', time: '6:00 AM to 2:30 PM', area: 'Kitting line 1', name: 'First' }] };
 
@@ -14,7 +14,7 @@ describe('notices are rendered from kind and params (SPEC 3.3)', () => {
   });
 
   it('says what was decided, with the note', () => {
-    expect(renderNotice('request_approved', { kind: 'pickup', date: '2026-12-01', time: '6:00 AM to 2:30 PM', note: 'Thanks' })).toEqual({ title: 'Your ask to pick up a shift was approved', body: 'Tue Dec 1, 6:00 AM to 2:30 PM. Note: Thanks' });
+    expect(renderNotice('request_approved', { kind: 'pickup', date: '2026-12-01', time: '6:00 AM to 2:30 PM', note: 'Thanks' })).toEqual({ title: 'Your ask to pick up a shift was approved', body: 'Tue Dec 1, 6:00 AM to 2:30 PM. Note: Thanks.' });
     expect(renderNotice('request_declined', { kind: 'swap', date: '2026-12-01', time: 'x', note: null }).title).toBe('Your ask to swap a shift was declined');
   });
 
@@ -31,5 +31,21 @@ describe('notices are rendered from kind and params (SPEC 3.3)', () => {
   it('tells supervisors about a card ending soon and an expired card', () => {
     expect(renderNotice('cert_ending', { name: 'Maria Lopez', typeName: 'Forklift', expiresOn: '2026-12-10', siteName: 'MLT1' })).toEqual({ title: "Maria Lopez's Forklift card ends soon", body: 'It is good through Dec 10, 2026 at MLT1. Add the new card on their Skills tab once they renew it.' });
     expect(renderNotice('cert_expired', { name: 'Maria Lopez', typeName: 'Forklift', expiresOn: '2026-12-10' }).title).toBe("Maria Lopez's Forklift card has expired");
+  });
+});
+
+describe('asSentence', () => {
+  it('ends typed words with exactly one period', () => {
+    expect(asSentence('a missed meal break to fix.')).toBe('a missed meal break to fix.');
+    expect(asSentence('a missed meal break to fix')).toBe('a missed meal break to fix.');
+    expect(asSentence('  wrong punch...  ')).toBe('wrong punch.');
+    expect(asSentence('really?')).toBe('really?');
+    expect(asSentence('   ')).toBe('');
+  });
+
+  it('never doubles the period in a reopen notice', () => {
+    const body = renderNotice('week_reopened', { siteName: 'MLT1', weekStart: '2026-11-22', name: 'Pat', reason: 'a missed meal break to fix.' }).body;
+    expect(body).toContain('reopened it: a missed meal break to fix. Approve it again');
+    expect(body).not.toContain('..');
   });
 });

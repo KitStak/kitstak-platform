@@ -58,7 +58,7 @@ const SKILLS: readonly { readonly kind: SkillKind; readonly name: string; readon
 const SAMPLE_CARD = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
 
 /** The earned date that makes a card of `months` end `endsIn` days from today. */
-function earnedFor(today: string, months: number, endsIn: number): string {
+export function earnedFor(today: string, months: number, endsIn: number): string {
   const end = addDays(today, endsIn);
   const [y, m, d] = addDays(end, 1).split('-').map(Number) as [number, number, number];
   const total = m - 1 - months;

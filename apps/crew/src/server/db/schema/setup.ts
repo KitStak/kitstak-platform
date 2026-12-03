@@ -20,6 +20,8 @@ export const settings = crewSchema.table('settings', {
   /** The labor class the plan prices temps at (0008). */
   planTempClassId: uuid('plan_temp_class_id'),
   onboarding: jsonb('onboarding').$type<Record<string, unknown>>().notNull().default({}),
+  /** Earning codes and provider ids for the payroll provider files (0010); `{}` = the defaults. */
+  payrollCodes: jsonb('payroll_codes').$type<Record<string, unknown>>().notNull().default({}),
   sampleLoadedAt: tstz('sample_loaded_at'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

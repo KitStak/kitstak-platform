@@ -2,6 +2,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { approveWeek, reopenWeek } from '@/server/domain/approvals';
+import { savePayrollCodes } from '@/server/domain/payroll-codes';
 import { createPayrollExport, previewPayrollExport } from '@/server/domain/payroll-export';
 import { editPunch } from '@/server/domain/punch-edits';
 import { EDIT_KINDS, EDIT_REASON_CODES } from '@/lib/time/edits';
@@ -45,3 +46,17 @@ export const reopenWeekOperation = operation(z.object({ siteId: id, weekStart: i
 const exportInput = z.object({ weeks: z.array(z.object({ siteId: id, weekStart: isoDate })).min(1).max(60), layout: z.enum(PAYROLL_LAYOUTS) });
 export const previewExportOperation = operation(exportInput, (data, ctx) => previewPayrollExport(ctx, data));
 export const createExportOperation = operation(exportInput, (data, ctx) => createPayrollExport(ctx, data));
+
+const code = z.string().max(80).nullable().optional();
+export const savePayrollCodesOperation = operation(
+  z.object({
+    regular: code,
+    overtime: code,
+    doubleTime: code,
+    timeOff: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{0,11}$/), z.string().max(80).nullable()).optional(),
+    adpCompanyCode: code,
+    adpBatchId: code,
+    paychexClientId: code,
+  }),
+  (data, ctx) => savePayrollCodes(ctx, data),
+);

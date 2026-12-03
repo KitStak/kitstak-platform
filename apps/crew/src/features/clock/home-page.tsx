@@ -11,6 +11,7 @@ import { formatDate } from '@/lib/dates';
 import { hoursText } from '@/lib/time/round';
 import { routes } from '@/lib/routes';
 import { shortDay } from '@/lib/notices';
+import { shortDaysLabel } from '@/lib/plan';
 
 function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -294,7 +295,7 @@ export async function HomePage() {
               <span className="flex items-center gap-2">
                 <TrendingUp aria-hidden className="size-4 text-icon" />
                 Labor plan, next 3 days
-                {home.planGaps.some((day) => day.gap > 0) ? <Badge tone="danger">{home.planGaps.filter((day) => day.gap > 0).length} short</Badge> : null}
+                {home.planGaps.some((day) => day.gap > 0) ? <Badge tone="danger">{shortDaysLabel(home.planGaps.filter((day) => day.gap > 0).length)}</Badge> : null}
               </span>
             }
             action={

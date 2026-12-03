@@ -48,22 +48,22 @@ export default defineConfig({
     // Flows 7, 8, 10 and 11 (approve the week, payroll export, time off, labor plan) and Phase 6 skills: 1440 and 390 wide, light and dark.
     {
       name: 'desk-light',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'light' },
     },
     {
       name: 'desk-dark',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'dark' },
     },
     {
       name: 'phone-light',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'light' },
     },
     {
       name: 'phone-dark',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'dark' },
     },
     {

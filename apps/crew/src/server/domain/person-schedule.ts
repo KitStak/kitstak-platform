@@ -1,7 +1,7 @@
 /**
  * The person Schedule tab (docs/crew/SPEC.md 6.1 `/people/[id]`): the next 4 weeks of this person's
  * shifts, week by week, with whether each week is a draft or sent, and the days they are out on
- * approved time off. Anyone with `schedule:read` (viewer and up) inside their site scope. The time
+ * approved time off (marked on that day's shift, which then does not count toward the week's paid hours). Anyone with `schedule:read` (viewer and up) inside their site scope. The time
  * off type stays private: the schedule only says "Out", the same as the week grid.
  */
 import 'server-only';
@@ -28,6 +28,8 @@ export interface PersonShiftDto {
   readonly siteName: string;
   readonly areaName: string | null;
   readonly templateName: string | null;
+  /** The person is out on approved time off that day, but still on this shift (a supervisor takes them off it). */
+  readonly out: boolean;
 }
 
 export interface PersonScheduleWeekDto {
@@ -36,8 +38,11 @@ export interface PersonScheduleWeekDto {
   readonly status: 'published' | 'draft' | 'none';
   readonly changedSincePublish: boolean;
   readonly shifts: readonly PersonShiftDto[];
+  /** Paid minutes of the shifts this person will work: a shift on a day they are out does not count. */
   readonly paidMinutes: number;
-  /** Days in this week the person is out on approved time off. */
+  /** Shifts this week on a day the person is out (still on the schedule). */
+  readonly outShifts: number;
+  /** Days in this week the person is out on approved time off, with or without a shift. */
   readonly outDays: readonly string[];
 }
 
@@ -114,6 +119,7 @@ export const readPersonSchedule = scoped(async function readPersonSchedule(ctx: 
         siteName: row.siteName,
         areaName: row.areaName,
         templateName: row.templateName,
+        out: outDays.has(row.shift.workDate),
       }));
     const home = weekRows.find((row) => row.siteId === person.homeSiteId && row.weekStart === weekStart);
     const anyPublished = weekRows.some((row) => row.weekStart === weekStart && row.status === 'published');
@@ -123,7 +129,8 @@ export const readPersonSchedule = scoped(async function readPersonSchedule(ctx: 
       status,
       changedSincePublish: weekRows.some((row) => row.weekStart === weekStart && row.changed),
       shifts: mine,
-      paidMinutes: mine.reduce((sum, shift) => sum + shift.paidMinutes, 0),
+      paidMinutes: mine.reduce((sum, shift) => sum + (shift.out ? 0 : shift.paidMinutes), 0),
+      outShifts: mine.filter((shift) => shift.out).length,
       outDays: [...outDays].filter((day) => day >= weekStart && day < weekEnd).sort(),
     });
   }

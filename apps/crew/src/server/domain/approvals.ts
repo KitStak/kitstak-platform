@@ -26,7 +26,7 @@ import { logActivity } from './activity';
 import { crewAccessFor, requireCrew, type CrewAccess } from './access';
 import { inTx, isUuid, todayInZone, type DomainContext } from './_shared';
 import { clockStatuses } from './kiosk-public';
-import { addNotices } from './notices';
+import { addNotices, noticeSubject } from './notices';
 import { personName } from './schedule-dto';
 import { ensureTimeOffTypes, paidTypeCodes } from './time-off-core';
 import { approvalRow, hoursHash, nameOr, siteWeekDays, userNames, type SiteWeekDay, type WeekApprovalRecord } from './week-hours';
@@ -376,7 +376,7 @@ export const approveWeek = scoped(async function approveWeek(ctx: DomainContext,
     if (ctx.actorKind === 'user') {
       const payroll = await tx.execute(sql`SELECT user_id FROM crew.member_roles WHERE org_id = ${ctx.orgId} AND role = 'payroll' AND user_id <> ${ctx.userId}`);
       const ids = (payroll.rows as { user_id: string }[]).map((entry) => entry.user_id);
-      await addNotices(tx, ctx.orgId, ids.map((userId) => ({ userId, kind: 'week_approved' as const, params: { siteName: site.name, weekStart: input.weekStart, name: ctx.userName, hours: hours100Text(hours100), people: peopleCount }, url: '/time/export' })));
+      await addNotices(tx, ctx.orgId, ids.map((userId) => ({ userId, kind: 'week_approved' as const, params: { siteName: site.name, weekStart: input.weekStart, name: ctx.userName, hours: hours100Text(hours100), people: peopleCount }, url: '/time/export', subject: noticeSubject('week', site.id, input.weekStart) })));
     }
     return { approvalId: row!.id, people: peopleCount, hours100, approveCount: row!.approveCount };
   });
@@ -405,7 +405,7 @@ export const reopenWeek = scoped(async function reopenWeek(ctx: DomainContext, i
     const exportedOn = exported ? todayInZone(site.timezone, new Date(exported.exportedAt)) : null;
     await logActivity(tx, ctx, { verb: 'week.reopened', entityType: 'week_approval', entityId: existing.id, before: { status: 'approved', approvedBy: existing.approvedBy, approvedAt: existing.approvedAt.toISOString() }, after: { status: 'reopened', reason, exportedOn } });
     if (existing.approvedBy && existing.approvedBy !== ctx.userId) {
-      await addNotices(tx, ctx.orgId, [{ userId: existing.approvedBy, kind: 'week_reopened', params: { siteName: site.name, weekStart: input.weekStart, name: ctx.userName, reason, exportedOn }, url: `/time?site=${site.id}&week=${input.weekStart}` }]);
+      await addNotices(tx, ctx.orgId, [{ userId: existing.approvedBy, kind: 'week_reopened', params: { siteName: site.name, weekStart: input.weekStart, name: ctx.userName, reason, exportedOn }, url: `/time?site=${site.id}&week=${input.weekStart}`, subject: noticeSubject('week', site.id, input.weekStart) }]);
     }
     return {
       exportedOn,

@@ -18,6 +18,7 @@ import { weekStartOf, zonedToUtc } from '@/lib/time/zone';
 import { todayInZone, type DomainContext } from './_shared';
 import { approveWeek, readTimesheet, readWeeksToApprove, reopenWeek } from './approvals';
 import { saveLaborRules } from './labor-rules';
+import { readPayrollCodes, savePayrollCodes } from './payroll-codes';
 import { createPayrollExport, downloadPayrollExport, exportHoursCsv, exportPunchesCsv, previewPayrollExport, readExportCenter } from './payroll-export';
 import { createPerson } from './people';
 import { editPunch } from './punch-edits';
@@ -202,6 +203,20 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
       expect(preview.totals.regular).toBe(hours100Text(view.totals.regular100));
       expect(preview.totals.overtime).toBe(hours100Text(view.totals.overtime100));
     }
+    // Payroll provider files: ADP waits for the company code, then every provider adds up to the same week.
+    await expect(previewPayrollExport(payroll, { weeks: [{ siteId: site, weekStart: W }], layout: 'adp_wfn' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ADP company code') });
+    await expect(savePayrollCodes(supervisor, { adpCompanyCode: '3AB' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const codes = await savePayrollCodes(payroll, { adpCompanyCode: ' 3AB ', paychexClientId: '12345678', overtime: 'OT1' });
+    expect(codes.effective.adp_wfn).toMatchObject({ adpCompanyCode: '3AB', overtime: 'OT1', regular: 'REG' });
+    expect((await readPayrollCodes(payroll)).saved.overtime).toBe('OT1');
+    for (const layout of ['adp_wfn', 'paychex_flex', 'gusto', 'qbo_payroll'] as const) {
+      const preview = await previewPayrollExport(payroll, { weeks: [{ siteId: site, weekStart: W }], layout });
+      expect(preview.totals.total).toBe(hours100Text(view.totals.total100));
+      expect(preview.totals.overtime).toBe(hours100Text(view.totals.overtime100));
+    }
+    const adp = await previewPayrollExport(payroll, { weeks: [{ siteId: site, weekStart: W }], layout: 'adp_wfn' });
+    expect(adp.columns[0]).toBe('Co Code');
+    expect(adp.rows.every((row) => row[0] === '3AB')).toBe(true);
     const made = await createPayrollExport(payroll, { weeks: [{ siteId: site, weekStart: W }], layout: 'generic_week' });
     const file = await downloadPayrollExport(payroll, made.exportId);
     const lines = file.csv.replace(/^﻿/, '').trim().split('\r\n');

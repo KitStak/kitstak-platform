@@ -103,17 +103,27 @@ export function isoLocal(instant: Date | null | undefined, timeZone: string): st
   return `${wall.date}T${pad(wall.hour)}:${pad(wall.minute)}:${pad(wall.second)}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
-export const PAYROLL_LAYOUTS = ['generic_week', 'generic_day'] as const;
+/** The two generic layouts first, then the payroll provider files (`provider-files.ts`). */
+export const PAYROLL_LAYOUTS = ['generic_week', 'generic_day', 'adp_wfn', 'paychex_flex', 'gusto', 'qbo_payroll'] as const;
 export type PayrollLayout = (typeof PAYROLL_LAYOUTS)[number];
+export type GenericLayout = 'generic_week' | 'generic_day';
 
 export const PAYROLL_LAYOUT_LABELS: Readonly<Record<PayrollLayout, string>> = {
   generic_week: 'By week',
   generic_day: 'By day',
+  adp_wfn: 'ADP Workforce Now',
+  paychex_flex: 'Paychex Flex',
+  gusto: 'Gusto',
+  qbo_payroll: 'QuickBooks Online Payroll',
 };
 
 export const PAYROLL_LAYOUT_DESCRIPTIONS: Readonly<Record<PayrollLayout, string>> = {
   generic_week: 'One row per person and week. Most payroll services take this one.',
   generic_day: 'One row per person and day, with the first clock in and last clock out.',
+  adp_wfn: 'The ADP paydata import: regular and overtime hours, plus a row for each other kind of hours. Needs your company code.',
+  paychex_flex: 'The Paychex Flex hours import: one row per person, week and pay component. Needs your client ID.',
+  gusto: 'The Gusto hours import: one row per person and week, one column per kind of hours.',
+  qbo_payroll: 'The QuickBooks Online Payroll timesheet import: one row per person, day and pay item.',
 };
 
 /** A person as the files show them. `payType` is null when the reader may not see pay (the column is dropped). */
@@ -143,7 +153,7 @@ export interface HoursApproval {
 }
 
 export interface HoursFileInput {
-  readonly layout: PayrollLayout;
+  readonly layout: GenericLayout;
   readonly days: readonly HoursDay[];
   readonly people: ReadonlyMap<string, HoursPerson>;
   readonly sites: ReadonlyMap<string, HoursSite>;
@@ -171,7 +181,7 @@ export interface HoursFile {
 }
 
 /** The columns of a layout, in file order (SPEC 7.1). */
-export function hoursColumns(layout: PayrollLayout, options: { readonly paidTypes?: readonly string[]; readonly withPayType: boolean }): string[] {
+export function hoursColumns(layout: GenericLayout, options: { readonly paidTypes?: readonly string[]; readonly withPayType: boolean }): string[] {
   const head = ['employee_number', 'payroll_id', 'first_name', 'last_name', 'kind', 'agency', 'site_code', 'labor_class', ...(options.withPayType ? ['pay_type'] : []), 'week_start', 'week_end'];
   const day = layout === 'generic_day' ? ['work_date', 'first_in', 'last_out'] : [];
   const buckets = ['regular_hours', 'overtime_hours', 'double_time_hours', ...(layout === 'generic_day' ? ['unpaid_break_hours'] : [])];

@@ -1,6 +1,7 @@
 /**
  * Payroll exports (docs/crew/SPEC.md 6.1 `/time/export`, 7 and 7.1). Approved weeks only. Two generic
- * layouts: by week (one row per person, site and week) and by day. No wage or pay columns: payroll
+ * layouts: by week (one row per person, site and week) and by day, and four payroll provider files
+ * (ADP, Paychex, Gusto, QuickBooks Online Payroll) with the workspace's earning codes (`provider-files.ts`). No wage or pay columns: payroll
  * holds the pay **(choice)**. Every export writes a `crew.payroll_exports` row with the hours hash of
  * each site and week in it, and keeps the file (a `crew.attachments` row), so a past file downloads
  * again byte for byte and the page can say "You exported this week on Nov 3" or "This week changed
@@ -16,12 +17,13 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { vendors } from '@kitstak/db/schema';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { areas, attachments, laborClasses, payrollExports, people, personPay, punches, sites, weekApprovals, type ExportedWeek } from '@/server/db/schema';
+import { areas, attachments, laborClasses, payrollExports, people, personPay, punches, settings, sites, weekApprovals, type ExportedWeek } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { exportFileName, toCsv } from '@/lib/csv/write';
 import { addDays, formatDate, isRealDate } from '@/lib/dates';
 import { paidTypeCodes } from './time-off-core';
 import { buildHoursFile, dayHours, hours100Text, isoLocal, PAYROLL_LAYOUT_LABELS, type HoursApproval, type HoursFile, type HoursPerson, type HoursSite, type PayrollLayout } from '@/lib/time/hours';
+import { buildProviderFile, codesFor, isProviderLayout, missingForProvider, readSavedCodes } from '@/lib/time/provider-files';
 import { roundPunch } from '@/lib/time/round';
 import { weekStartOf } from '@/lib/time/zone';
 import { logActivity } from './activity';
@@ -100,11 +102,30 @@ async function buildFile(executor: Executor, orgId: string, picks: readonly Week
   const peopleMap = await peopleFor(executor, orgId, [...new Set(days.map((day) => day.personId))], withPayType);
   const siteMap = new Map<string, HoursSite>(siteRows.map((row) => [row.id, { id: row.id, code: row.code, timezone: row.timezone }]));
   const paidTypes = await paidTypeCodes(executor, orgId);
-  const file = buildHoursFile({ layout, days, people: peopleMap, sites: siteMap, approvals, paidTypes, withPayType });
+  let file: HoursFile;
+  if (isProviderLayout(layout)) {
+    const [saved] = await executor.select({ codes: settings.payrollCodes }).from(settings).where(eq(settings.orgId, orgId));
+    const codes = codesFor(layout, readSavedCodes(saved?.codes), paidTypes);
+    const missing = missingForProvider(layout, codes);
+    if (missing) throw invalid(missing);
+    file = buildProviderFile({ layout, days, people: peopleMap, sites: siteMap, paidTypes, codes });
+  } else {
+    file = buildHoursFile({ layout, days, people: peopleMap, sites: siteMap, approvals, paidTypes, withPayType });
+  }
   const starts = unique.map((pick) => pick.weekStart).sort();
   const hash = createHash('sha256').update(weeks.map((week) => `${weekKey(week)}|${week.hoursHash}`).sort().join('\n')).digest('hex');
   return { file, weeks, siteIds, weekStart: starts[0]!, weekEnd: addDays(starts.at(-1)!, 6), hash };
 }
+
+/** The file name part of each layout (`hours-by-week-<org>-<from>-<to>.csv`). */
+const EXPORT_STREAMS: Readonly<Record<PayrollLayout, string>> = {
+  generic_week: 'hours-by-week',
+  generic_day: 'hours-by-day',
+  adp_wfn: 'adp-paydata',
+  paychex_flex: 'paychex-hours',
+  gusto: 'gusto-hours',
+  qbo_payroll: 'quickbooks-timesheets',
+};
 
 export interface ExportPreview {
   readonly columns: readonly string[];
@@ -163,7 +184,7 @@ export const createPayrollExport = scoped(async function createPayrollExport(ctx
     const built = await buildFile(tx, ctx.orgId, input.weeks, input.layout, true);
     const { file } = built;
     const csv = toCsv(file.columns, file.rows.map((row) => file.columns.map((column) => row.cells[column] ?? '')));
-    const stream = input.layout === 'generic_day' ? 'hours-by-day' : 'hours-by-week';
+    const stream = EXPORT_STREAMS[input.layout];
     const fileName = exportFileName(stream, ctx.orgSlug, built.weekStart, built.weekEnd);
     const data = Buffer.from(csv, 'utf8');
     if (data.length > 5_242_880) throw invalid('That file would be over 5 MB. Pick fewer weeks.');

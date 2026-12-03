@@ -13,7 +13,7 @@ import type { SnapshotShift } from '@/lib/schedule';
 import { formatClock } from '@/lib/time/zone';
 import { rows } from './_shared';
 import { recomputeAttendanceDay, recomputePersonDays } from './attendance-engine';
-import { addNotices } from './notices';
+import { addNotices, noticeSubject } from './notices';
 import type { RawAssignment, RawShift } from './schedule-dto';
 import type { SiteRecord } from './schedule-core';
 
@@ -197,7 +197,7 @@ export async function tellSwapAsked(tx: Executor, orgId: string, requestId: stri
   if (!ask?.user_id) return;
   const time = (start: string | Date, end: string | Date) => `${formatClock(new Date(start), ask.tz)} to ${formatClock(new Date(end), ask.tz)}`;
   await addNotices(tx, orgId, [
-    { userId: ask.user_id, kind: 'swap_asked', params: { name: ask.from_name, date: ask.date, time: time(ask.start_at, ask.end_at), yourDate: ask.to_date, yourTime: time(ask.to_start, ask.to_end) }, url: '/me' },
+    { userId: ask.user_id, kind: 'swap_asked', params: { name: ask.from_name, date: ask.date, time: time(ask.start_at, ask.end_at), yourDate: ask.to_date, yourTime: time(ask.to_start, ask.to_end) }, url: '/me', subject: noticeSubject('shift_request', requestId) },
   ]);
 }
 

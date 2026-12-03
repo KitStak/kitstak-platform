@@ -35,6 +35,7 @@ describe.skipIf(!ready)('Crew person schedule and people search', { timeout: 60_
   let thisWeek: string;
   let nextWeek: string;
   let outDay: string;
+  let shiftOutDay: string;
 
   beforeAll(async () => {
     org = await createTestOrg('crew-person-schedule');
@@ -64,6 +65,9 @@ describe.skipIf(!ready)('Crew person schedule and people search', { timeout: 60_
     const typeId = types.find((type) => type.code === 'PTO')?.id ?? (await saveTimeOffType(owner, { code: 'PTO', name: 'Paid time off', paid: true, usesBalance: false })).id;
     outDay = addDays(nextWeek, 4);
     await requestTimeOff(owner, { personId, typeId, startDate: outDay, endDate: outDay, reason: 'Family visit', approveNow: true, clearShifts: false });
+    // Out on a day with a shift too: that shift stays on the schedule but no longer counts.
+    shiftOutDay = next[1]!.workDate;
+    await requestTimeOff(owner, { personId, typeId, startDate: shiftOutDay, endDate: shiftOutDay, reason: 'Family visit', approveNow: true, clearShifts: false });
   }, 180_000);
 
   afterAll(async () => {
@@ -77,9 +81,12 @@ describe.skipIf(!ready)('Crew person schedule and people search', { timeout: 60_
     const sent = data.weeks.find((week) => week.weekStart === nextWeek)!;
     expect(sent.status).toBe('published');
     expect(sent.shifts).toHaveLength(2);
-    expect(sent.paidMinutes).toBe(2 * 480);
+    expect(sent.paidMinutes).toBe(480);
+    expect(sent.outShifts).toBe(1);
+    expect(sent.shifts.find((shift) => shift.workDate === shiftOutDay)?.out).toBe(true);
+    expect(sent.shifts.filter((shift) => !shift.out)).toHaveLength(1);
     expect(sent.shifts[0]!.time).toMatch(/7:00/);
-    expect(sent.outDays).toEqual([outDay]);
+    expect(sent.outDays).toEqual([shiftOutDay, outDay].sort());
     const draft = data.weeks.find((week) => week.weekStart === addDays(nextWeek, 7))!;
     expect(draft.status).toBe('draft');
     expect(draft.shifts).toHaveLength(1);

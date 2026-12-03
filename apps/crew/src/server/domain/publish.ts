@@ -19,7 +19,7 @@ import type { NoticeShift } from '@/lib/notices';
 import { requireCrew } from './access';
 import { assertVersion, inTx, type DomainContext } from './_shared';
 import { logActivity } from './activity';
-import { addNotices, queueEmails, type EmailInput, type NoticeInput } from './notices';
+import { addNotices, noticeSubject, queueEmails, type EmailInput, type NoticeInput } from './notices';
 import { publishedByPerson, sendWeek, weekHasUnsent } from './published';
 import { findWeek, loadSite, requireSiteScope, type SiteRecord, type WeekRecord } from './schedule-core';
 import { loadSettings } from './settings';
@@ -151,7 +151,7 @@ export const publishWeek = scoped(async function publishWeek(ctx: DomainContext,
       if (person.isSample) continue;
       const kind = previous[person.id] ? 'schedule_changed' : 'schedule_published';
       const params = { siteName: site.name, weekStart, shifts: data.notice.get(person.id) ?? [], publishCount };
-      if (person.userId) notices.push({ userId: person.userId, kind, params, url: '/me' });
+      if (person.userId) notices.push({ userId: person.userId, kind, params, url: '/me', subject: noticeSubject('schedule', site.id, weekStart) });
       if (input.email !== false && settings.scheduleEmail && person.status !== 'ended' && person.notifyEmail && person.email) emails.push({ personId: person.id, kind, params, idempotencyKey: `schedule:${week.id}:${publishCount}:${person.id}` });
     }
     const noticeCount = await addNotices(tx, ctx.orgId, notices);

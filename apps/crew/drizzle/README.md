@@ -88,4 +88,10 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `plan_signals` (new work coming, typed or from a won CRM deal, unique live per deal). Two columns on 0000 tables:
   `labor_classes.wage_cents` (typed hourly wage for the temp cost when Pulse is absent, pay rights only) and
   `settings.plan_temp_class_id` (composite FK, goes to null). Every plan table cascades from the org and its site.
-  RLS and crew_app grants on all five. Safe to run again. The next Crew migration is **0009**.
+  RLS and crew_app grants on all five. Safe to run again. The plan migration is 0009.
+- **0010_crew_payroll_codes** (polish round 2). `settings.payroll_codes jsonb` (an object, default `{}`): the earning code
+  of each hours bucket (regular, overtime, double time, each paid time off type code) and the provider ids (ADP company
+  code and batch id, Paychex client id) for the payroll provider files; an empty object means the defaults in
+  `src/lib/time/provider-files.ts`. The `payroll_exports.format` check now allows `adp_wfn`, `paychex_flex`, `gusto` and
+  `qbo_payroll` next to the two generic layouts. No new table, so no new RLS or grants. Safe to run again. The next Crew
+  migration is **0011**.

@@ -22,7 +22,7 @@ import { canCrew } from '@/lib/permissions';
 import { logActivity } from './activity';
 import { crewAccessFor, type CrewAccess } from './access';
 import { decidersFor } from './deciders';
-import { addNotices } from './notices';
+import { addNotices, noticeSubject } from './notices';
 import { markChanged } from './schedule-core';
 import { afterTimeOffChange, approvedWeeksIn, balanceOne, ensureTimeOffTypes, personBasis, planDaysFor, shiftsToClear, type PersonBasis, type TimeOffRequestRecord, type TimeOffTypeRecord } from './time-off-core';
 import { assertVersion, cleanText, inTx, isUuid, todayInZone, type DomainContext } from './_shared';
@@ -171,7 +171,7 @@ async function approveInTx(tx: Executor, ctx: DomainContext, row: TimeOffRequest
   await afterTimeOffChange(tx, ctx.orgId, person, row.startDate, row.endDate);
   await logActivity(tx, ctx, { verb: 'timeoff.approved', entityType: 'person', entityId: person.id, after: { requestId: row.id, type: type.code, startDate: row.startDate, endDate: row.endDate, minutes: total, days: days.length, clearedShifts: cleared } });
   if (person.userId && person.userId !== ctx.userId) {
-    await addNotices(tx, ctx.orgId, [{ userId: person.userId, kind: 'time_off_approved', params: noticeParams({ ...row, totalMinutes: total }, type, { note: options.note }), url: '/me' }]);
+    await addNotices(tx, ctx.orgId, [{ userId: person.userId, kind: 'time_off_approved', params: noticeParams({ ...row, totalMinutes: total }, type, { note: options.note }), url: '/me', subject: noticeSubject('time_off', row.id) }]);
   }
   return { clearedShifts: cleared, days: days.length, totalMinutes: total };
 }
@@ -198,7 +198,7 @@ export const requestTimeOff = scoped(async function requestTimeOff(ctx: DomainCo
       return { id: made!.id, status: 'approved' as const, clearedShifts: result.clearedShifts };
     }
     const to = await decidersFor(tx, ctx.orgId, person.homeSiteId, ctx.userId);
-    await addNotices(tx, ctx.orgId, to.map((userId) => ({ userId, kind: 'time_off_asked' as const, params: noticeParams(made!, type, { name: person.name }), url: '/time-off' })));
+    await addNotices(tx, ctx.orgId, to.map((userId) => ({ userId, kind: 'time_off_asked' as const, params: noticeParams(made!, type, { name: person.name }), url: '/time-off', subject: noticeSubject('time_off', made!.id) })));
     return { id: made!.id, status: 'pending' as const, clearedShifts: 0 };
   });
 });
@@ -237,7 +237,7 @@ export const decideTimeOff = scoped(async function decideTimeOff(ctx: DomainCont
       .returning({ id: timeOffRequests.id });
     if (!saved) throw conflict('Someone else decided this request. Here is the new one.');
     await logActivity(tx, ctx, { verb: 'timeoff.declined', entityType: 'person', entityId: person.id, after: { requestId: row.id, type: type.code, startDate: row.startDate, endDate: row.endDate, reason: note } });
-    if (person.userId && person.userId !== ctx.userId) await addNotices(tx, ctx.orgId, [{ userId: person.userId, kind: 'time_off_declined', params: noticeParams(row, type, { note }), url: '/me' }]);
+    if (person.userId && person.userId !== ctx.userId) await addNotices(tx, ctx.orgId, [{ userId: person.userId, kind: 'time_off_declined', params: noticeParams(row, type, { note }), url: '/me', subject: noticeSubject('time_off', row.id) }]);
     return { status: 'declined' as const, clearedShifts: 0 };
   });
 });
@@ -287,7 +287,7 @@ export const cancelTimeOff = scoped(async function cancelTimeOff(ctx: DomainCont
       await afterTimeOffChange(tx, ctx.orgId, person, row.startDate, row.endDate);
     }
     await logActivity(tx, ctx, { verb: 'timeoff.cancelled', entityType: 'person', entityId: person.id, before: { requestId: row.id, status: row.status, startDate: row.startDate, endDate: row.endDate }, after: { reason } });
-    if (!own && person.userId && person.userId !== ctx.userId && type) await addNotices(tx, ctx.orgId, [{ userId: person.userId, kind: 'time_off_cancelled', params: noticeParams(row, type, { name: ctx.userName, note: reason }), url: '/me' }]);
+    if (!own && person.userId && person.userId !== ctx.userId && type) await addNotices(tx, ctx.orgId, [{ userId: person.userId, kind: 'time_off_cancelled', params: noticeParams(row, type, { name: ctx.userName, note: reason }), url: '/me', subject: noticeSubject('time_off', row.id) }]);
   });
   return { status: 'cancelled' };
 });
