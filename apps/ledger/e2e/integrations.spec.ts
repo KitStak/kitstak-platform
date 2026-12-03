@@ -13,7 +13,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { emitLedgerEvent, feedForPulse, getInvoiceForSource, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { getReadyToBill } from '@kitstak/pulse-bridge';
-import { one, query, reseedLedger } from './support/db';
+import { ensurePulseWork, one, query, reseedLedger } from './support/db';
 import { databaseUrl, ORG_SLUG, WMS_URL } from './support/env';
 import { expectNoPageScroll, resetShots, shot } from './support/flow';
 
@@ -37,6 +37,8 @@ test.beforeEach(() => {
 });
 
 const ORG = `(select id from core.organization where slug = '${ORG_SLUG}')`;
+/** A $425.00 fee on a Summit Trail job when Pulse shows nothing of theirs ready to bill. */
+const SUMMIT_WORK_CENTS = 42_500;
 
 async function org(): Promise<{ id: string; ownerId: string }> {
   return one<{ id: string; ownerId: string }>(
@@ -175,6 +177,8 @@ test('flow 3: Send to Ledger on the WMS bill page makes a draft with the exact a
 test('flow 4: Ready to bill from Pulse; the job is billed by exactly the invoice, with no WMS double count', async ({ page }, info) => {
   const { id: orgId } = await org();
   const summit = await one<{ id: string }>(`select id::text from core.customers where org_id = ${ORG} and code = 'SMT'`);
+  // Its own unbilled Pulse work for Summit Trail: the seed may have billed every Summit Trail job already.
+  ensurePulseWork('SMT', SUMMIT_WORK_CENTS);
   const ready = (await getReadyToBill(bridge, orgId, { coreCustomerId: summit.id })) ?? [];
   const jobs = ready.filter((row) => row.billsThroughProgram === null);
   expect(jobs.length, 'Summit Trail has Pulse work ready to bill').toBeGreaterThan(0);

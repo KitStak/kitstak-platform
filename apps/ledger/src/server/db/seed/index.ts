@@ -29,6 +29,7 @@ import { seedSync } from './sync';
 import { seedIntegrations } from './integrations';
 import { ensureLedgerOnlyOrg, LEDGER_ONLY_SLUG } from './ledger-only-org';
 import { seedLedgerOnly } from './ledger-only';
+import { pulseBilledSource, syncPulseWithLedger, type PulseSyncOutcome } from './pulse-sync';
 
 loadDotenv({ path: path.resolve(__dirname, '../../../../.env.local'), quiet: true });
 loadDotenv({ path: path.resolve(__dirname, '../../../../.env'), quiet: true });
@@ -174,12 +175,24 @@ async function roleContext(org: { id: string; slug: string }, role: 'owner' | 'b
   return person ? { orgId: org.id, orgSlug: org.slug, userId: person.id, userName: person.name, orgRole: role === 'owner' ? 'owner' : 'member', actorKind: 'user' } : null;
 }
 
+/** Prints what Pulse's Ledger sync did; a sync that ran and failed stops the seed (not installed or not on the plan is fine). */
+async function reportPulseSync(slug: string, when: string, outcome: PulseSyncOutcome): Promise<void> {
+  process.stdout.write(`db:seed - ${slug} Pulse ${when}: ${outcome.status}, ${outcome.message}${outcome.billedSource ? ` Billed comes from ${outcome.billedSource}.` : ''}
+`);
+  if (outcome.status === 'failed') throw new Error(`Pulse could not be kept in step with Ledger ${when}: ${outcome.message}`);
+}
+
 async function main(): Promise<void> {
   const slug = process.argv.slice(2).find((arg) => !arg.startsWith('--'))?.trim() || 'kitstak';
   if (slug === LEDGER_ONLY_SLUG) process.stdout.write(`db:seed - ${slug} core rows: ${JSON.stringify((await ensureLedgerOnlyOrg()).made)}
 `);
   const org = await findOrg(slug);
+  const billedBefore = await pulseBilledSource(org.id);
   await seedSetup(org.id, org.slug);
+  // Pulse still holds billed and cost rows for the books just wiped: its own Ledger sync takes them out of open months.
+  const wiped = await syncPulseWithLedger(org);
+  await reportPulseSync(slug, 'after the wipe', wiped);
+  if (wiped.billedSource !== billedBefore) throw new Error(`Pulse billed source moved from ${billedBefore} to ${wiped.billedSource} during the wipe.`);
   // `--fresh`: steps 1 and 2 only, the books of a shop that has just started Ledger (e2e flow 11 moves it from QuickBooks).
   if (process.argv.includes('--fresh')) {
     process.stdout.write(`db:seed - ${slug} steps 1 and 2 only (fresh books): ${JSON.stringify(await counts(org.id))}
@@ -248,6 +261,8 @@ async function main(): Promise<void> {
       if (off9.length > 0) throw new Error(`Seed checks failed: ${off9.map(([name]) => name).join(', ')}`);
     }
   }
+  // And brings the fresh invoices, bills and expenses in, so Pulse billed matches Ledger per job.
+  await reportPulseSync(slug, 'after the seed', await syncPulseWithLedger(org));
   const steps =
     slug === LEDGER_ONLY_SLUG
       ? 'steps 1, 2 and 4 to 7 (setup, customers and vendors, invoices, bills, expenses, bank)'

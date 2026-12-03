@@ -28,8 +28,13 @@
  *
  * Each run uses its own tag on account, customer and vendor names, on account numbers (QuickBooks
  * refuses a number another account holds, and earlier runs stay in the shared sandbox) and on document
- * numbers, and a random month between 2010 and 2019 (QBO_LIVE_MONTH overrides it), so the sandbox's
- * sample data and earlier runs neither clash nor enter the totals check. Nothing is deleted there.
+ * numbers, and a month between 2000 and 2019 that QuickBooks shows no transactions in (QBO_LIVE_MONTH
+ * overrides it), so the sandbox's sample data and earlier runs neither clash nor enter the totals
+ * check. A/R, A/P and Undeposited Funds are QuickBooks' own accounts and every run shares them, so an
+ * earlier run's documents in the same month would move them; before using a month the run asks the
+ * TransactionList report for it and picks another one until one is empty. Nothing is deleted there,
+ * but QuickBooks limits how many accounts are active, so the run makes its tagged accounts inactive
+ * when it ends (and retires any an earlier stopped run left active before it starts).
  */
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -78,13 +83,27 @@ const TAG = randomBytes(3).toString('hex');
  * thousand shares them, and then the save stops with the clash message instead of passing.
  */
 const NUMBER_TAG = String(parseInt(TAG, 16) % 1000).padStart(3, '0');
-const pickMonth = (): string => {
-  if (env.QBO_LIVE_MONTH && /^\d{4}-\d{2}$/.test(env.QBO_LIVE_MONTH)) return env.QBO_LIVE_MONTH;
-  const year = 2010 + Math.floor(Math.random() * 10);
+const FIRST_YEAR = 2000;
+const YEARS = 20;
+const MONTH_TRIES = 40;
+const ACCOUNT_PAGE = 1000;
+/** An account name a live run tagged: a space and a six character run tag at the end ("Sales 1d3ec3"). */
+const RUN_TAGGED = /\s[0-9a-f]{6}$/;
+const randomMonth = (): string => {
+  const year = FIRST_YEAR + Math.floor(Math.random() * YEARS);
   return `${year}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
 };
-const MONTH = pickMonth();
-const on = (day: number) => `${MONTH}-${String(day).padStart(2, '0')}`;
+const monthEnd = (month: string): string => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10);
+};
+type ReportRows = { readonly Row?: readonly { readonly ColData?: readonly unknown[]; readonly Rows?: ReportRows }[] };
+/** Data rows in a QuickBooks report answer, at any depth (section headers and summaries are not counted). */
+const dataRows = (rows: ReportRows | undefined): number =>
+  (rows?.Row ?? []).reduce((sum, row) => sum + (row.ColData && row.ColData.length > 0 ? 1 : 0) + dataRows(row.Rows), 0);
+/** Set in beforeAll: the forced QBO_LIVE_MONTH, else a month the sandbox has no transactions in. */
+let MONTH = '';
+const on =(day: number) => `${MONTH}-${String(day).padStart(2, '0')}`;
 const LONG = 600_000;
 
 /** The real provider, with the OAuth code step answered by the refreshed sandbox tokens, and a switch to time out after a write lands. */
@@ -110,7 +129,66 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
     return response;
   };
   const provider = new LiveProvider({ clientId: env.QBO_CLIENT_ID ?? '', clientSecret: env.QBO_CLIENT_SECRET ?? '', redirectUri: env.QBO_REDIRECT_URI ?? 'http://localhost:3700/api/v1/oauth/qbo/callback', environment: 'sandbox', fetch: timedFetch });
-  const report: Record<string, unknown> = { month: MONTH, tag: TAG };
+  const report: Record<string, unknown> = { tag: TAG };
+  /** How many transactions QuickBooks shows dated in `month` (the TransactionList report, every type). */
+  const transactionsIn = async (month: string, accessToken: string): Promise<number> => {
+    const url = new URL(`${QBO_URLS.sandbox}/v3/company/${realm}/reports/TransactionList`);
+    url.searchParams.set('minorversion', QBO_MINOR_VERSION);
+    url.searchParams.set('start_date', `${month}-01`);
+    url.searchParams.set('end_date', monthEnd(month));
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' } });
+    const json = (await response.json()) as { Rows?: ReportRows };
+    if (!response.ok) throw new Error(`QuickBooks TransactionList for ${month}: ${JSON.stringify(json).slice(0, 500)}`);
+    return dataRows(json.Rows);
+  };
+  /** A month no earlier run (and no sample data) touched, so A/R, A/P and Undeposited Funds move only by this run. */
+  const pickQuietMonth = async (accessToken: string): Promise<{ month: string; tried: string[] }> => {
+    if (env.QBO_LIVE_MONTH && /^\d{4}-(0[1-9]|1[0-2])$/.test(env.QBO_LIVE_MONTH)) return { month: env.QBO_LIVE_MONTH, tried: [] };
+    const tried: string[] = [];
+    while (tried.length < MONTH_TRIES) {
+      const month = randomMonth();
+      if (tried.includes(month)) continue;
+      tried.push(month);
+      if ((await transactionsIn(month, accessToken)) === 0) return { month, tried };
+    }
+    throw new Error(`Every month tried in the sandbox already has transactions: ${tried.join(', ')}. Set QBO_LIVE_MONTH to an empty one.`);
+  };
+  /** A call to the sandbox with a plain access token (before the connection exists, and after the workspace is gone). */
+  const sandboxCall = async (accessToken: string, method: 'GET' | 'POST', path: string, body?: unknown, query: Record<string, string> = {}): Promise<Record<string, unknown>> => {
+    const url = new URL(`${QBO_URLS.sandbox}/v3/company/${realm}/${path}`);
+    url.searchParams.set('minorversion', QBO_MINOR_VERSION);
+    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+    const response = await fetch(url, { method, headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const json = (await response.json()) as Record<string, unknown>;
+    if (!response.ok) throw new Error(`QuickBooks ${method} ${path}: ${JSON.stringify(json).slice(0, 300)}`);
+    return json;
+  };
+  /**
+   * Makes the active accounts whose name passes `mine` inactive. QuickBooks never deletes an account,
+   * and its usage limit counts active ones, so each run retires the tagged accounts it made when it
+   * ends (and any an earlier, stopped run left active) or the shared sandbox fills up. An account
+   * QuickBooks will not retire is counted, not thrown: it does not change this run's result.
+   */
+  const retireAccounts = async (accessToken: string, mine: (name: string) => boolean): Promise<{ retired: number; kept: number }> => {
+    const active: { Id: string; SyncToken: string; Name: string }[] = [];
+    for (let start = 1; ; start += ACCOUNT_PAGE) {
+      const page = await sandboxCall(accessToken, 'GET', 'query', undefined, { query: `select Id, SyncToken, Name from Account where Active = true startposition ${start} maxresults ${ACCOUNT_PAGE}` });
+      const rows = ((page.QueryResponse as { Account?: { Id: string; SyncToken: string; Name: string }[] } | undefined)?.Account ?? []);
+      active.push(...rows);
+      if (rows.length < ACCOUNT_PAGE) break;
+    }
+    let retired = 0;
+    let kept = 0;
+    for (const account of active.filter((row) => mine(row.Name))) {
+      try {
+        await sandboxCall(accessToken, 'POST', 'account', { Id: account.Id, SyncToken: account.SyncToken, Name: account.Name, Active: false, sparse: true });
+        retired += 1;
+      } catch {
+        kept += 1;
+      }
+    }
+    return { retired, kept };
+  };
   let org: TestOrg;
   let owner: DomainContext;
   let bk: DomainContext;
@@ -174,6 +252,12 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
   beforeAll(async () => {
     vi.stubEnv('RESEND_API_KEY', '');
     provider.tokens = await provider.refresh({ realmId: realm, tokens: { accessToken: '', refreshToken: env.QBO_SANDBOX_REFRESH_TOKEN!, accessExpiresAt: '', refreshExpiresAt: '' } });
+    const picked = await pickQuietMonth(provider.tokens.accessToken);
+    MONTH = picked.month;
+    report.month = MONTH;
+    report.monthsTried = picked.tried;
+    // Earlier runs that stopped before their afterAll can leave tagged accounts active; retire them so the account limit holds.
+    report.leftoverAccounts = await retireAccounts(provider.tokens.accessToken, (name) => RUN_TAGGED.test(name) && !name.endsWith(` ${TAG}`));
     setProviderOverride(provider);
     org = await createTestOrg('qbo-live');
     owner = await org.member('owner', 'Live Owner');
@@ -213,6 +297,14 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
   }, LONG);
 
   afterAll(async () => {
+    if (provider.tokens) {
+      try {
+        report.retiredAccounts = await retireAccounts(provider.tokens.accessToken, (name) => name.endsWith(` ${TAG}`));
+      } catch (error) {
+        // The next run retires them as leftovers.
+        report.retiredAccounts = { error: error instanceof Error ? error.message : String(error) };
+      }
+    }
     setProviderOverride(null);
     vi.unstubAllEnvs();
     await org?.destroy();

@@ -105,7 +105,9 @@ check after the last send); page reads, the document chip and Home's Needs you i
 `/api/v1/oauth/qbo/callback`, `/api/v1/webhooks/qbo` (signature checked). Screens: `/settings/accounting`, `/settings/accounting/map`,
 the chip on invoice, bill and expense pages, the Journal filtered by account. Tests run against recorded answers
 (`server/sync/providers/__fixtures__/qbo`) and a QuickBooks test company in memory (`src/test/qbo-sandbox.ts`) through the real provider;
-`qbo.live.test.ts` runs against a real sandbox only with `QBO_*` secrets. Seed step 9 (`seed/sync.ts`): not connected, outbox empty.
+`qbo.live.test.ts` runs against a real sandbox only with `QBO_*` secrets; it repeats: it uses a month the sandbox's TransactionList
+shows empty (A/R, A/P and Undeposited Funds are shared by every run) and makes its tagged accounts inactive at the end (QuickBooks
+caps active accounts; it will not retire about 3 per run that hold a balance). Seed step 9 (`seed/sync.ts`): not connected, outbox empty.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
 Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then
@@ -116,6 +118,12 @@ Integration flow 3 (`e2e/integrations.spec.ts`) clicks Send to Ledger on the rea
 Ledger and WMS dev servers (`pnpm dev`, ports 3700 and 3000, or reuses ones already up; `E2E_WMS_URL` for another port) and the
 localhost session cookie signs the Ledger owner in to both. Flow 4 drives Pulse through `@kitstak/pulse-bridge` on the same database.
 Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill, sends 4 invoices from Pulse Ready to bill and 2 program invoices.
+The seed keeps Pulse in step (`seed/pulse-sync.ts`): right after the wipe and again at the end it runs Pulse's own Ledger sync
+(`pnpm -F kitstak-pulse ledger:sync <slug>`, `runLedgerSync`), which takes Pulse's billed and cost rows for the wiped books out of open
+months through Pulse's delete path (job stats redone) and brings the fresh ones in. Ledger never writes Pulse rows; `billed_source` is
+left as it was (the seed stops if the wipe moved it). Without Pulse in the database it says so and goes on. Flow 4 first makes sure
+Summit Trail has Pulse work ready to bill (`ensurePulseWork`, `pnpm -F kitstak-pulse ledger:work kitstak SMT 42500`: one earned fee
+row through Pulse's `saveRevenue`, only when none of its jobs is ahead of what was billed).
 CRM accounts become customers through Add from CRM on the customer list (`domain/crm-accounts.ts`, SPEC 9.6, fail soft without the CRM).
 
 Phase 10: polish and proof (SPEC 13). Reports list and filters (`features/reports/more-reports.tsx`, `report-filters.tsx`, pure math in

@@ -1,9 +1,10 @@
 /** Test data for the flows: a fresh Ledger seed for the kitstak org, and small reads to find ids and check the books. */
 import { execSync } from 'node:child_process';
+import path from 'node:path';
 import { Client } from 'pg';
 import { databaseUrl, LEDGER_DIR, LEDGER_ENTITLED_ORGS, NOT_ENTITLED_ORG, ORG_SLUG, ROOT } from './env';
 
-/** Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, a few seconds). */
+/** Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, a few seconds); the seed runs Pulse's Ledger sync after the wipe and again at the end. */
 export function reseedLedger(): void {
   const url = databaseUrl();
   // A fixed command (the slug is a constant), so a shell string is safe and works with pnpm.cmd on Windows.
@@ -13,6 +14,26 @@ export function reseedLedger(): void {
     stdio: 'pipe',
     timeout: 180_000,
   });
+}
+
+/**
+ * Flow 4's own Pulse work: makes sure the client linked to customer `code` has work ready to bill
+ * (`pnpm -F kitstak-pulse ledger:work`, Pulse's own `saveRevenue`, so its job stats stay right),
+ * adding one earned fee row of `cents` dated today when none of its jobs is ahead of what was billed.
+ * The seed bills one job per customer from Ready to bill, so this runs after `reseedLedger`.
+ */
+export function ensurePulseWork(code: string, cents: number): { readonly added: boolean; readonly jobId: string } {
+  if (!/^[A-Z0-9]{1,12}$/.test(code) || !Number.isSafeInteger(cents) || cents <= 0) throw new Error('ensurePulseWork: a customer code and whole cents.');
+  const url = databaseUrl();
+  // Checked above, so a shell string is safe and works with pnpm.cmd on Windows.
+  const out = execSync(`pnpm -s ledger:work ${ORG_SLUG} ${code} ${cents}`, {
+    cwd: path.join(ROOT, 'apps', 'pulse'),
+    env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
+    stdio: 'pipe',
+    timeout: 180_000,
+  }).toString();
+  const lines = out.trim().split(/\r?\n/);
+  return JSON.parse(lines[lines.length - 1]!.trim()) as { added: boolean; jobId: string };
 }
 
 /**
