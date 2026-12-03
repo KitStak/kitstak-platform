@@ -71,6 +71,15 @@ describe.skipIf(!ready)('programs: cancelled builds and their output', () => {
     }
   });
 
+  it('says what to do when a day total is set without the version of the output already there', async () => {
+    const message = 'This build already has output on 2026-11-25. Read the output sheet again and set the total from it.';
+    await expect(programs.logOutput(owner, 'CANC', { date: DAY, entries: [{ buildId, mode: 'set', qty: '50' }] })).rejects.toThrow(message);
+    const [row] = await org.query<{ version: number }>(`select version from pm.build_output where build_id = $1 and work_date = $2 and deleted_at is null`, [buildId, DAY]);
+    await expect(programs.logOutput(owner, 'CANC', { date: DAY, entries: [{ buildId, mode: 'set', qty: '50', expectedVersion: Number(row!.version) + 5 }] })).rejects.toThrow('Someone else changed this. Reload to see their change.');
+    await programs.logOutput(owner, 'CANC', { date: DAY, entries: [{ buildId, mode: 'set', qty: '60', expectedVersion: Number(row!.version) }] });
+    expect((await programs.getOutputSheet(owner, 'CANC', DAY)).totals.builtUnits).toBe('60.000');
+  });
+
   it('drops the output from the counts when the status is set to Cancelled by hand, and refuses that in a closed month', async () => {
     const tasksDomain = await import('../tasks');
     const statusId = async (cat: string) => (await org.query<{ id: string }>(`select id::text from pm.statuses where project_id = $1 and category = $2 order by position limit 1`, [programId, cat]))[0]!.id;
