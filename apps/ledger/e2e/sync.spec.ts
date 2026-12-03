@@ -9,7 +9,7 @@
  *      QuickBooks with Bring into Ledger and Ignore, the totals check per month, the invoice chip,
  *      Home's Needs you, and the close step linking here. Light and dark, 1440 and 390 wide.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { one, query, reseedLedger } from './support/db';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
 

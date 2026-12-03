@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { AUTH_STATE, BASE_URL, CRM_URL, GATE_ENV, GATE_URL, PORTAL_URL, WMS_URL } from './e2e/support/env';
+import { AUTH_STATE, BASE_URL, CRM_URL, GATE_ENV, GATE_URL, PORTAL_URL, RESULTS_DIR, WMS_URL } from './e2e/support/env';
 
 /**
  * Browser checks against the Ledger and WMS dev servers with the seed loaded. Playwright starts
@@ -28,7 +28,9 @@ const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
-  outputDir: './test-results',
+  // Outside the repo: trace and screenshot writes under apps/ledger made Turbopack refresh the page
+  // being tested without end (src/server/db/seed/output-dir.ts).
+  outputDir: path.join(RESULTS_DIR, 'test-results'),
   globalSetup: './e2e/global-setup.ts',
   timeout: 300_000,
   expect: { timeout: 30_000 },

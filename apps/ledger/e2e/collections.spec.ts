@@ -6,7 +6,7 @@
  *   flow 6: a dispute on a line, reminders ask only for the rest, resolved with a credit note.
  * Each flow starts from a fresh Ledger seed of the kitstak org and saves a screenshot per step.
  */
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from './support/test';
 import { LEDGER_STATUS_LABELS } from '@kitstak/ledger-bridge/types';
 import { customerCreditCents, customerId, draftOf, invoiceByNumber, reseedLedger } from './support/db';
 

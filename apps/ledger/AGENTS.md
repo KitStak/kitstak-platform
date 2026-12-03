@@ -73,7 +73,7 @@ the same step (`makeDepositInTx`, the gap as its fee); transfers and their void 
 date, finish only at $0.00, finished lines locked, an admin reopens the latest while its month is open). Screens: `/bank`, `/bank/[id]`
 (views, filter, bulk confirm of close matches, Pick another, Create from this line, rules), `/bank/[id]/reconcile`, the unmatched bank lines
 report and CSVs, Home cash and Needs you, the Bank badge. Seed step 7 (`seed/bank.ts`): last month's statements made from what Ledger
-recorded, written to `test-results/seed-statements/`, brought in twice, every suggestion confirmed by finance@ but the 3 planned lines.
+recorded, written to `seed-statements/` in the e2e results folder (system temp, outside the repo, `seed/output-dir.ts`), brought in twice, every suggestion confirmed by finance@ but the 3 planned lines.
 Phase 7: the month end close. A closed month locks its documents in the database (0009, KL003 on the OLD and NEW date of every
 posted invoice, payment, application, write off, deposit, bill, bill payment and application, expense, payment to people, transfer, and every
 line of a posted invoice, bill or expense; derived fields stay writable, drafts are free) and months close in order with only the latest
@@ -136,6 +136,10 @@ remit text, time zone, working days, PDF footer, logo through `/api/v1/attachmen
 load and clear in `domain/sample.ts`. Seed step 3 (`seed/opening.ts`); `pnpm db:seed <slug> --fresh` stops after setup (flow 11 uses it on
 `ledger-only`). Flow 11 `e2e/migration.spec.ts`, flow 15 `e2e/axe.spec.ts` (WCAG 2.1 A and AA, no serious or critical issue on 13 screens).
 On Windows, start `pnpm dev` first and let Playwright reuse it: a server Playwright starts cold can reload pages while it compiles.
+Every spec imports `test` from `e2e/support/test.ts`, not `@playwright/test`: it holds back the dev socket's `reloadPage` and
+`serverComponentChanges` messages, because a fresh Turbopack server could send "HMR hash mismatch" reloads without end (flow 4 looped
+1,059 times). Contexts made by hand use `newFlowContext`. Traces, shots, the session and the seed statements go to `E2E_RESULTS_DIR`
+(default a folder in the system temp dir, `seed/output-dir.ts`), never under the repo, where Turbopack watches every file.
 Flow 2 `e2e/invoices.spec.ts` (a hand made invoice with a taxed line, preview, send, PDF totals, the view link with no login).
 Flows 13 and 14 `e2e/gate.spec.ts` run with the plan check enforced: `playwright.config.ts` starts a second Ledger on 3701 (`.next-gate`) and the
 Portal (3300) and CRM (3100) with `ENTITLEMENTS_DEV_ALLOW_ALL=0` (`GATE_ENV` in `e2e/support/env.ts`); global setup grants `ledger` to kitstak

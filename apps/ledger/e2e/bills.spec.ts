@@ -9,7 +9,7 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { expect, request, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, newFlowContext, request, test, type Browser, type BrowserContext, type Page, type TestInfo } from './support/test';
 import { one, reseedLedger } from './support/db';
 import { AUTH_STATE, BASE_URL, credentials } from './support/env';
 
@@ -46,7 +46,7 @@ async function signedIn(browser: Browser, info: TestInfo, email: string): Promis
     await api.dispose();
   }
   const use = info.project.use;
-  return browser.newContext({ storageState: file, baseURL: BASE_URL, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
+  return newFlowContext(browser, { storageState: file, baseURL: BASE_URL, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
 }
 
 /** A small real PNG (a gray square), the "photo of the bill". */
@@ -145,6 +145,10 @@ test('flow 7: a bookkeeper enters a bill with a photo, the approver approves it,
     await books.getByTestId('pay-run-submit').click();
     await books.getByTestId('pay-run-confirm').getByRole('textbox').fill('20417');
     await books.getByTestId('pay-run-confirm-submit').click();
+    // The confirm dialog hides the list while it is open, so wait for the run to finish first
+    // (the dialog closes only when the payments are saved), then for the paid bill to leave the list.
+    await expect(books.getByTestId('pay-run-confirm')).toHaveCount(0);
+    await expect(books.getByText('1 payment recorded, $432.10')).toBeVisible();
     await expect(books.getByRole('checkbox', { name: `Pay ${number}` })).toHaveCount(0);
     await shot(books, info, 'pay-run-done');
     const paid = await one<{ status: string; reference: string; method: string }>(

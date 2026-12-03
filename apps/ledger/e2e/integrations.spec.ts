@@ -8,7 +8,7 @@
  * cookie is shared, so the Ledger owner is signed in to WMS too. Flow 4's Pulse side goes through the
  * @kitstak bridge Pulse calls (one shared Postgres).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/test';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { emitLedgerEvent, feedForPulse, getInvoiceForSource, type BridgeExecutor } from '@kitstak/ledger-bridge';

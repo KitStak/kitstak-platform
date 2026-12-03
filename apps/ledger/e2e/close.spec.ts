@@ -7,7 +7,7 @@
  * Pulse's month lock joins this flow with the Pulse bridge (Phase 9).
  * The seed closes every month before last month and leaves last month open (seed/close.ts).
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/test';
 import { one, reseedLedger } from './support/db';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
 

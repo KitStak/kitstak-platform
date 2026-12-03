@@ -9,15 +9,15 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/test';
 import { one, reseedLedger } from './support/db';
-import { LEDGER_DIR } from './support/env';
+import { seedStatementsDir } from '../src/server/db/seed/output-dir';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
 
 function seedFile(prefix: string): { name: string; buffer: Buffer } {
-  const dir = path.join(LEDGER_DIR, 'test-results', 'seed-statements');
+  const dir = seedStatementsDir();
   const name = readdirSync(dir).find((file) => file.startsWith(prefix));
   if (!name) throw new Error(`No ${prefix} file in ${dir}. Run the Ledger seed first.`);
   return { name, buffer: readFileSync(path.join(dir, name)) };

@@ -14,7 +14,7 @@
  *
  * Every line but those 3 gets a suggestion and is confirmed; the 3 wait and block last month's
  * close. Each file is brought in twice: the second time adds nothing. The files are written to
- * `apps/ledger/test-results/seed-statements/` for the import flow. Dates are relative to today.
+ * the e2e results folder (`seed-statements/`, see `./output-dir.ts`, outside the repo) for the import flow. Dates are relative to today.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -28,6 +28,7 @@ import { makeDeposit } from '@/server/domain/deposits';
 import { importStatement } from '@/server/domain/bank-import';
 import { confirmMatch, type MatchChoice } from '@/server/domain/bank-match';
 import { bankAccountView, bankOverview, type MatchChoiceDto } from '@/server/domain/bank-reads';
+import { seedStatementsDir } from './output-dir';
 import { saveBankAccountDetails, saveBankRule } from '@/server/domain/bank-settings';
 import { saveReconciliation } from '@/server/domain/reconciliations';
 import { suggestAllocation } from '@/lib/calc/allocation';
@@ -174,7 +175,7 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
       endBalanceCents: cardEnd,
       lines: cardRows.map((line, index) => ({ postedOn: line.postedOn, amountCents: line.amountCents, name: line.description, fitid: `KS4417${start.replaceAll('-', '').slice(0, 6)}${String(index + 1).padStart(3, '0')}` })),
     });
-    const dir = path.resolve(__dirname, '../../../../test-results/seed-statements');
+    const dir = seedStatementsDir();
     mkdirSync(dir, { recursive: true });
     const period = start.slice(0, 7);
     const csvPath = path.join(dir, `kitstak-checking-${period}.csv`);

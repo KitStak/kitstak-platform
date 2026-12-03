@@ -5,7 +5,7 @@
  * and Sample data). WCAG 2.1 A and AA rules, light and dark, 1440 and 390 wide (the 4 projects).
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { one, reseedLedger } from './support/db';
 import { resetShots } from './support/flow';
 

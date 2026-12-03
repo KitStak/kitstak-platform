@@ -3,7 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { expect, request, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, newFlowContext, request, type Browser, type BrowserContext, type Page, type TestInfo } from './test';
 import { AUTH_STATE, BASE_URL, credentials } from './env';
 
 let step = 0;
@@ -45,7 +45,7 @@ export async function signedIn(browser: Browser, info: TestInfo, email: string, 
     await api.dispose();
   }
   const use = info.project.use;
-  return browser.newContext({ storageState: file, baseURL: BASE_URL, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
+  return newFlowContext(browser, { storageState: file, baseURL: BASE_URL, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
 }
 
 /** A small real PNG (a gray square), the "photo of the bill". */

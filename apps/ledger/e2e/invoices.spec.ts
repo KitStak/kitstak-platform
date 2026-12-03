@@ -6,7 +6,7 @@
  * zero to $20.63) plus 2 x $100.00 with no tax. Subtotal $450.00, tax $20.63, total $470.63.
  */
 import { inflateSync } from 'node:zlib';
-import { expect, test } from '@playwright/test';
+import { expect, newFlowContext, test } from './support/test';
 import { BASE_URL } from './support/env';
 import { one, reseedLedger } from './support/db';
 import { expectNoPageScroll, resetShots, shot } from './support/flow';
@@ -129,7 +129,7 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
   await expect.poll(async () => prompted ?? (await page.evaluate(() => navigator.clipboard.readText().catch(() => ''))), { timeout: 30_000 }).toMatch(/\/i\/[A-Za-z0-9_-]+$/);
   const link = prompted ?? (await page.evaluate(() => navigator.clipboard.readText()));
   const use = info.project.use;
-  const stranger = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
+  const stranger = await newFlowContext(browser, { storageState: { cookies: [], origins: [] }, viewport: use.viewport ?? undefined, colorScheme: use.colorScheme ?? undefined, isMobile: use.isMobile, hasTouch: use.hasTouch, userAgent: use.userAgent });
   try {
     const outside = await stranger.newPage();
     await outside.goto(new URL(new URL(link).pathname, BASE_URL).toString());

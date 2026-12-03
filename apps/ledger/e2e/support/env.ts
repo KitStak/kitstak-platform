@@ -10,10 +10,13 @@
  *   E2E_EMAIL      default admin@kitstak.io (the seeded Ledger owner)
  *   E2E_PASSWORD   default: the shared seed password in apps/wms/src/server/db/seed/access.ts
  *   DATABASE_URL   default: apps/ledger/.env.local, then the repo root .env.local
+ *   E2E_RESULTS_DIR traces, screenshots, the session and the seed statements (default: a folder in the
+ *                  system temp dir, never inside the repo, see src/server/db/seed/output-dir.ts)
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config as loadDotenv } from 'dotenv';
+import { e2eResultsDir } from '../../src/server/db/seed/output-dir';
 
 export const LEDGER_DIR = path.resolve(__dirname, '..', '..');
 export const ROOT = path.resolve(LEDGER_DIR, '..', '..');
@@ -42,7 +45,9 @@ export const NOT_ENTITLED_ORG = 'northwind-robotics';
 export const GATE_ENV: Readonly<Record<string, string>> = {
   ENTITLEMENTS_DEV_ALLOW_ALL: '0',
 };
-export const AUTH_STATE = path.join(LEDGER_DIR, 'test-results', '.auth', 'admin.json');
+/** Outside the Turbopack root, so writes here never refresh the dev server's pages (see output-dir.ts). */
+export const RESULTS_DIR = e2eResultsDir();
+export const AUTH_STATE = path.join(RESULTS_DIR, '.auth', 'admin.json');
 
 export function credentials(): { readonly email: string; readonly password: string } {
   const email = process.env.E2E_EMAIL ?? 'admin@kitstak.io';

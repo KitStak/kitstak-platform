@@ -12,7 +12,7 @@
  * (the kitstak owner sees the Ledger tile and an open palette item on the same Portal), so a check
  * cannot pass because a page failed to draw.
  */
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './support/test';
 import { CRM_URL, GATE_URL, LEDGER_ONLY_ORG_ID, northwindPassword, PORTAL_URL, WMS_URL } from './support/env';
 import { one, query } from './support/db';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
@@ -23,9 +23,13 @@ const SIBLINGS = ['crm', 'wms', 'projects', 'pulse', 'crew'] as const;
 async function openSwitcher(page: Page) {
   const trigger = page.getByTestId('app-switcher').first();
   if (!(await trigger.isVisible())) return null;
-  await trigger.click();
   const menu = page.getByTestId('app-switcher-menu');
-  await expect(menu).toBeVisible();
+  // A click that lands before the page has hydrated does nothing (a cold dev server can take a while),
+  // so click again until the menu opens. It must still open.
+  await expect(async () => {
+    if (!(await menu.isVisible())) await trigger.click();
+    await expect(menu).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   return menu;
 }
 

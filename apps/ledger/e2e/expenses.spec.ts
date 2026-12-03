@@ -6,7 +6,7 @@
  *   else (the DOM is scanned for the currency symbol).
  * Each flow starts from a fresh Ledger seed of the kitstak org and saves a screenshot per step.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { one, reseedLedger } from './support/db';
 import { expectNoPageScroll, photo, resetShots, shot, signedIn } from './support/flow';
 

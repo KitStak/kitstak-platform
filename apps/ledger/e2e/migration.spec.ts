@@ -6,7 +6,7 @@
  * then the opening is finished and closes for good.
  */
 import { execSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/test';
 import { one } from './support/db';
 import { databaseUrl, LEDGER_DIR } from './support/env';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
