@@ -255,7 +255,7 @@ export async function EstimatePage({ reference }: { readonly reference: string }
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <EstimateStatusBadge status={detail.shown} />
-          <ButtonLink href={`/api/v1/estimates/${doc.id}/pdf`} variant="secondary" testId="estimate-pdf">
+          <ButtonLink href={`/api/v1/estimates/${doc.id}/pdf`} variant="secondary" testId="estimate-pdf" file>
             PDF
           </ButtonLink>
           {canWrite && doc.number ? (

@@ -13,6 +13,7 @@ export function ButtonLink({
   icon,
   className,
   testId,
+  file = false,
 }: {
   readonly href: string;
   readonly children: ReactNode;
@@ -21,9 +22,23 @@ export function ButtonLink({
   readonly icon?: ReactNode;
   readonly className?: string;
   readonly testId?: string;
+  /**
+   * The href is a file from an API route (a PDF), not a page: a plain link. A Next Link would prefetch
+   * it, rendering the whole PDF on every page view (and keeping the request open while it renders).
+   */
+  readonly file?: boolean;
 }) {
+  const look = cn(buttonVariants({ variant, size }), 'no-underline', className);
+  if (file) {
+    return (
+      <a href={href} data-testid={testId} className={look}>
+        {icon}
+        {children}
+      </a>
+    );
+  }
   return (
-    <Link href={href} data-testid={testId} className={cn(buttonVariants({ variant, size }), 'no-underline', className)}>
+    <Link href={href} data-testid={testId} className={look}>
       {icon}
       {children}
     </Link>
