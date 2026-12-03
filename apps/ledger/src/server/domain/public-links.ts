@@ -26,7 +26,11 @@ export function hashToken(token: string): string {
 export const publicInvoicePath = (token: string): string => `/i/${token}`;
 
 /** Makes a new link for one invoice inside `tx` and returns the token (shown once, never stored). */
-export const issuePublicLink = scoped(async function issuePublicLink(tx: Transaction, ctx: DomainContext, invoiceId: string): Promise<string> {
+export const issuePublicLink = scoped(async function issuePublicLink(
+  tx: Transaction,
+  ctx: DomainContext,
+  invoiceId: string,
+): Promise<string> {
   const token = randomBytes(24).toString('base64url');
   await tx.execute(
     sql`insert into ledger.public_links (org_id, invoice_id, token_hash, token_prefix, expires_at)
@@ -36,7 +40,11 @@ export const issuePublicLink = scoped(async function issuePublicLink(tx: Transac
 }, 1);
 
 /** A resend renews it: every live link of the invoice runs 365 days from now. */
-export const renewPublicLinks = scoped(async function renewPublicLinks(tx: Transaction, ctx: DomainContext, invoiceId: string): Promise<void> {
+export const renewPublicLinks = scoped(async function renewPublicLinks(
+  tx: Transaction,
+  ctx: DomainContext,
+  invoiceId: string,
+): Promise<void> {
   await tx.execute(
     sql`update ledger.public_links set expires_at = now() + make_interval(days => ${LINK_DAYS}), updated_at = now()
          where org_id = ${ctx.orgId}::uuid and invoice_id = ${invoiceId}::uuid and revoked_at is null`,
@@ -55,7 +63,13 @@ export interface PublicLinkHit {
 export async function findPublicInvoice(token: string): Promise<PublicLinkHit | null> {
   if (!TOKEN_RE.test(token)) return null;
   const result = await asSystem('public invoice page lookup (token hash)', () =>
-    db.execute<{ org_id: string; slug: string; invoice_id: string; link_id: string; last_viewed_at: Date | null }>(
+    db.execute<{
+      org_id: string;
+      slug: string;
+      invoice_id: string;
+      link_id: string;
+      last_viewed_at: Date | null;
+    }>(
       sql`select l.org_id, o.slug, l.invoice_id, l.id as link_id, l.last_viewed_at
             from ledger.public_links l
             join ledger.invoices i on i.id = l.invoice_id and i.org_id = l.org_id
@@ -69,18 +83,37 @@ export async function findPublicInvoice(token: string): Promise<PublicLinkHit | 
   // A workspace without Ledger in its plan has no Ledger (3.1): its links stop, and work again when
   // it has. View only keeps them: a customer can still read and download an invoice already sent.
   if (row && (await orgLedgerAccess({ id: row.org_id })) === 'locked') return null;
-  return row ? { orgId: row.org_id, orgSlug: row.slug, invoiceId: row.invoice_id, linkId: row.link_id, lastViewedAt: row.last_viewed_at ? new Date(row.last_viewed_at) : null } : null;
+  return row
+    ? {
+        orgId: row.org_id,
+        orgSlug: row.slug,
+        invoiceId: row.invoice_id,
+        linkId: row.link_id,
+        lastViewedAt: row.last_viewed_at ? new Date(row.last_viewed_at) : null,
+      }
+    : null;
 }
 
 /** The context a public page acts in: the link's workspace, as the customer. */
 export function customerContext(hit: PublicLinkHit): DomainContext {
-  return { orgId: hit.orgId, orgSlug: hit.orgSlug, userId: 'customer', userName: 'Customer', orgRole: 'guest', actorKind: 'customer' };
+  return {
+    orgId: hit.orgId,
+    orgSlug: hit.orgSlug,
+    userId: 'customer',
+    userName: 'Customer',
+    orgRole: 'guest',
+    actorKind: 'customer',
+  };
 }
 
 const VIEW_EVERY_MS = 60 * 60 * 1000;
 
 /** Notes a view on the link and, at most once an hour per link, an `invoice.viewed` activity row. */
-export const recordPublicView = scoped(async function recordPublicView(ctx: DomainContext, hit: PublicLinkHit, what: 'page' | 'pdf'): Promise<void> {
+export const recordPublicView = scoped(async function recordPublicView(
+  ctx: DomainContext,
+  hit: PublicLinkHit,
+  what: 'page' | 'pdf',
+): Promise<void> {
   if (hit.lastViewedAt && Date.now() - hit.lastViewedAt.getTime() < VIEW_EVERY_MS) return;
   await db.transaction(async (tx) => {
     const updated = await tx.execute(
@@ -88,7 +121,12 @@ export const recordPublicView = scoped(async function recordPublicView(ctx: Doma
            where org_id = ${ctx.orgId}::uuid and id = ${hit.linkId}::uuid and (last_viewed_at is null or last_viewed_at < now() - interval '1 hour')`,
     );
     if ((updated.rowCount ?? 0) === 0) return;
-    await logActivity(tx, ctx, { verb: 'invoice.viewed', entityType: 'invoice', entityId: hit.invoiceId, meta: { via: what } });
+    await logActivity(tx, ctx, {
+      verb: 'invoice.viewed',
+      entityType: 'invoice',
+      entityId: hit.invoiceId,
+      meta: { via: what },
+    });
   });
 });
 
@@ -113,8 +151,17 @@ export interface PublicDocument {
     readonly shopName: string;
     readonly remitText: string | null;
     readonly customerName: string;
-    readonly lines: readonly { readonly description: string; readonly quantity: string | null; readonly unitPrice: string | null; readonly amountCents: string; readonly taxCents: string; readonly rateMillionths: number | null; readonly inDispute: boolean }[];
+    readonly lines: readonly {
+      readonly description: string;
+      readonly quantity: string | null;
+      readonly unitPrice: string | null;
+      readonly amountCents: string;
+      readonly taxCents: string;
+      readonly rateMillionths: number | null;
+      readonly inDispute: boolean;
+    }[];
     readonly taxByRate: InvoiceDocument['taxByRate'];
+    readonly discount: InvoiceDocument['discount'];
   };
 }
 
@@ -129,7 +176,10 @@ export async function openPublicInvoice(token: string, what: 'page' | 'pdf'): Pr
   const doc = await readInvoiceDocument(ctx, hit.invoiceId);
   await recordPublicView(ctx, hit, what).catch((error: unknown) => {
     // A view that cannot be noted still shows the invoice.
-    console.error('[ledger] public view not noted', { orgId: hit.orgId, error: error instanceof Error ? error.message : String(error) });
+    console.error('[ledger] public view not noted', {
+      orgId: hit.orgId,
+      error: error instanceof Error ? error.message : String(error),
+    });
   });
   const paid = BigInt(doc.appliedCents) + BigInt(doc.creditedCents) + BigInt(doc.writtenOffCents);
   return {
@@ -162,6 +212,7 @@ export async function openPublicInvoice(token: string, what: 'page' | 'pdf'): Pr
         inDispute: line.inDispute,
       })),
       taxByRate: doc.taxByRate,
+      discount: doc.discount,
     },
   };
 }

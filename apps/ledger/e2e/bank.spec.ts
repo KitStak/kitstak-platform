@@ -25,11 +25,21 @@ function seedFile(prefix: string): { name: string; buffer: Buffer } {
 
 async function importAgain(page: Page, accountName: string, file: { name: string; buffer: Buffer }) {
   await page.goto('/bank');
-  await page.getByTestId('bank-account-card').filter({ hasText: accountName }).getByRole('link', { name: accountName }).click();
+  await page
+    .getByTestId('bank-account-card')
+    .filter({ hasText: accountName })
+    .getByRole('link', { name: accountName })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: accountName })).toBeVisible();
   await page.getByTestId('bank-import').first().click();
   const answer = page.waitForResponse((response) => response.url().includes('/api/v1/bank/statements'));
-  await page.getByTestId('bank-import-file').setInputFiles({ name: file.name, mimeType: file.name.endsWith('.csv') ? 'text/csv' : 'application/x-ofx', buffer: file.buffer });
+  await page
+    .getByTestId('bank-import-file')
+    .setInputFiles({
+      name: file.name,
+      mimeType: file.name.endsWith('.csv') ? 'text/csv' : 'application/x-ofx',
+      buffer: file.buffer,
+    });
   expect(((await (await answer).json()) as { data?: { newCount: number } }).data?.newCount).toBe(0);
   const check = page.getByTestId('bank-import-check');
   await expect(check).toBeVisible();
@@ -52,11 +62,15 @@ test.beforeEach(() => {
   reseedLedger();
 });
 
-test('flow 9: statements in twice add nothing, all but 3 lines match, both accounts reconcile to 0', async ({ browser }, info) => {
+test('flow 9: statements in twice add nothing, all but 3 lines match, both accounts reconcile to 0', async ({
+  browser,
+}, info) => {
   const context = await signedIn(browser, info, 'finance@kitstak.io');
   const page = await context.newPage();
   try {
-    const before = await one<{ lines: number; unmatched: number }>(`select count(*)::int as lines, count(*) filter (where status = 'unmatched')::int as unmatched from ledger.bank_lines where org_id = ${ORG}`);
+    const before = await one<{ lines: number; unmatched: number }>(
+      `select count(*)::int as lines, count(*) filter (where status = 'unmatched')::int as unmatched from ledger.bank_lines where org_id = ${ORG}`,
+    );
     expect(before.unmatched).toBe(3);
 
     // 1. Bank shows both accounts, with lines to match.
@@ -72,11 +86,21 @@ test('flow 9: statements in twice add nothing, all but 3 lines match, both accou
     await page.keyboard.press('Escape');
     await importAgain(page, 'Company card', seedFile('kitstak-card-'));
     await page.keyboard.press('Escape');
-    expect((await one<{ lines: number }>(`select count(*)::int as lines from ledger.bank_lines where org_id = ${ORG}`)).lines).toBe(before.lines);
+    expect(
+      (
+        await one<{ lines: number }>(
+          `select count(*)::int as lines from ledger.bank_lines where org_id = ${ORG}`,
+        )
+      ).lines,
+    ).toBe(before.lines);
 
     // 3. Checking: 2 lines wait. The fee is filled in by the rule; the check was a refund nobody recorded.
     await page.goto('/bank');
-    await page.getByTestId('bank-account-card').filter({ hasText: 'Checking' }).getByTestId('bank-match-lines').click();
+    await page
+      .getByTestId('bank-account-card')
+      .filter({ hasText: 'Checking' })
+      .getByTestId('bank-match-lines')
+      .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Checking' })).toBeVisible();
     const lines = page.getByTestId('bank-line');
     await expect(lines).toHaveCount(2);
@@ -99,7 +123,11 @@ test('flow 9: statements in twice add nothing, all but 3 lines match, both accou
 
     // 4. The card: the Amazon charge with no receipt becomes other spending.
     await page.goto('/bank');
-    await page.getByTestId('bank-account-card').filter({ hasText: 'Company card' }).getByTestId('bank-match-lines').click();
+    await page
+      .getByTestId('bank-account-card')
+      .filter({ hasText: 'Company card' })
+      .getByTestId('bank-match-lines')
+      .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Company card' })).toBeVisible();
     const amazon = page.getByTestId('bank-line').filter({ hasText: 'AMZN' });
     await amazon.getByTestId('bank-create').click();
@@ -124,4 +152,37 @@ test('flow 9: statements in twice add nothing, all but 3 lines match, both accou
   } finally {
     await context.close();
   }
+});
+
+test('a bank account fits a 390 px phone: no field, tab or button runs past the right edge', async ({
+  browser,
+}, info) => {
+  const context = await signedIn(browser, info, 'admin@kitstak.io');
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/bank');
+  const href = await page.locator('main a[href^="/bank/"]').first().getAttribute('href');
+  expect(href).toBeTruthy();
+  for (const view of ['to_match', 'all']) {
+    await page.goto(`${href}?view=${view}`);
+    await expect(page.getByTestId('bank-line-filter')).toBeVisible();
+    await expectNoPageScroll(page);
+    // Every visible element in the page body ends inside the screen, unless it sits in its own scroller (the tab row).
+    const past = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const scrolls = (node: Element | null): boolean => {
+        for (let at = node?.parentElement ?? null; at && at !== document.body; at = at.parentElement)
+          if (/auto|scroll|hidden/.test(getComputedStyle(at).overflowX)) return true;
+        return false;
+      };
+      return [...document.querySelectorAll('main *')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width > 0 && box.right > width + 1 && !scrolls(el);
+        })
+        .map((el) => `${el.tagName.toLowerCase()} ${(el.textContent ?? '').trim().slice(0, 40)}`);
+    });
+    expect(past, `elements past the right edge on ${view}`).toEqual([]);
+  }
+  await context.close();
 });

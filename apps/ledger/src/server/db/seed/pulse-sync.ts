@@ -21,6 +21,9 @@ import { asSystem } from '@/server/db/scope';
 const PULSE_DIR = path.resolve(__dirname, '../../../../../pulse');
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const TIMEOUT_MS = 300_000;
+/** Under load (tests or a dev server beside it) one run can time out or lose its connection; it is safe to run again. */
+const ATTEMPTS = 3;
+const RETRY_WAIT_MS = 5_000;
 
 export interface PulseSyncOutcome {
   readonly ran: boolean;
@@ -30,12 +33,24 @@ export interface PulseSyncOutcome {
 }
 
 async function pulseState(orgId: string): Promise<{ installed: boolean; billedSource: string | null }> {
-  return asSystem('seed: read whether Pulse is in this database and where its billed comes from', async () => {
-    const installed = (await db.execute<{ ok: boolean }>(sql`select to_regclass('pulse.sync_state') is not null and to_regclass('pulse.settings') is not null as ok`)).rows[0]?.ok === true;
-    if (!installed) return { installed, billedSource: null };
-    const row = (await db.execute<{ billed_source: string }>(sql`select billed_source from pulse.settings where org_id = ${orgId}::uuid`)).rows[0];
-    return { installed, billedSource: row?.billed_source ?? null };
-  });
+  return asSystem(
+    'seed: read whether Pulse is in this database and where its billed comes from',
+    async () => {
+      const installed =
+        (
+          await db.execute<{ ok: boolean }>(
+            sql`select to_regclass('pulse.sync_state') is not null and to_regclass('pulse.settings') is not null as ok`,
+          )
+        ).rows[0]?.ok === true;
+      if (!installed) return { installed, billedSource: null };
+      const row = (
+        await db.execute<{ billed_source: string }>(
+          sql`select billed_source from pulse.settings where org_id = ${orgId}::uuid`,
+        )
+      ).rows[0];
+      return { installed, billedSource: row?.billed_source ?? null };
+    },
+  );
 }
 
 /** Where Pulse's billed comes from for the org (`wms` or `ledger`), or null without Pulse. */
@@ -44,21 +59,65 @@ export async function pulseBilledSource(orgId: string): Promise<string | null> {
 }
 
 /** Runs Pulse's Ledger sync for the org once. Never throws: a failure comes back as the outcome. */
-export async function syncPulseWithLedger(org: { readonly id: string; readonly slug: string }): Promise<PulseSyncOutcome> {
+export async function syncPulseWithLedger(org: {
+  readonly id: string;
+  readonly slug: string;
+}): Promise<PulseSyncOutcome> {
   const before = await pulseState(org.id);
   if (!before.installed || !existsSync(path.join(PULSE_DIR, 'package.json'))) {
-    return { ran: false, status: 'not_installed', message: 'Pulse is not in this database, so there is nothing to keep in step.', billedSource: null };
+    return {
+      ran: false,
+      status: 'not_installed',
+      message: 'Pulse is not in this database, so there is nothing to keep in step.',
+      billedSource: null,
+    };
   }
-  if (!SLUG.test(org.slug)) return { ran: false, status: 'skipped', message: `Org slug ${org.slug} is not a plain slug.`, billedSource: before.billedSource };
+  if (!SLUG.test(org.slug))
+    return {
+      ran: false,
+      status: 'skipped',
+      message: `Org slug ${org.slug} is not a plain slug.`,
+      billedSource: before.billedSource,
+    };
+  let last: PulseSyncOutcome = {
+    ran: false,
+    status: 'failed',
+    message: "Pulse's Ledger sync did not run.",
+    billedSource: before.billedSource,
+  };
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    last = runOnce(org.slug, before.billedSource);
+    if (last.status !== 'failed') break;
+    if (attempt < ATTEMPTS) {
+      console.warn(`[seed] Pulse sync try ${attempt} of ${ATTEMPTS} failed (${last.message}). Trying again.`);
+      await new Promise((resolve) => setTimeout(resolve, RETRY_WAIT_MS * attempt));
+    }
+  }
+  if (!last.ran) return last;
+  const after = await pulseState(org.id);
+  return { ...last, billedSource: after.billedSource };
+}
+
+/** One run of Pulse's sync. The sync is idempotent (it deletes and brings back its own rows), so a retry is safe. */
+function runOnce(slug: string, billedSource: string | null): PulseSyncOutcome {
   try {
     // The slug is checked above, so a shell string is safe and works with pnpm.cmd on Windows.
-    const out = execSync(`pnpm -s ledger:sync ${org.slug}`, { cwd: PULSE_DIR, env: process.env, stdio: ['ignore', 'pipe', 'pipe'], timeout: TIMEOUT_MS }).toString();
+    const out = execSync(`pnpm -s ledger:sync ${slug}`, {
+      cwd: PULSE_DIR,
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: TIMEOUT_MS,
+    }).toString();
     const line = out.trim().split(/\r?\n/).pop() ?? '';
     const result = JSON.parse(line) as { status: 'ok' | 'failed' | 'skipped'; message: string };
-    const after = await pulseState(org.id);
-    return { ran: true, status: result.status, message: result.message, billedSource: after.billedSource };
+    return { ran: true, status: result.status, message: result.message, billedSource };
   } catch (error) {
     const detail = error instanceof Error ? error.message.split('\n')[0] : String(error);
-    return { ran: false, status: 'failed', message: `Pulse's Ledger sync did not run: ${detail}`, billedSource: before.billedSource };
+    return {
+      ran: false,
+      status: 'failed',
+      message: `Pulse's Ledger sync did not run: ${detail}`,
+      billedSource,
+    };
   }
 }

@@ -41,11 +41,22 @@ export interface NeedsYou {
   readonly disputesOpen: number;
   readonly creditsToApply: number;
   readonly paymentsToDeposit: number;
+  /** Recurring invoices set to send on their own whose last send did not go. */
+  readonly autoSendFailed: number;
 }
 
 /** The "Needs you" counts of Money home (SPEC 6) that Phases 2 and 3 can answer. */
 export const needsYou = scoped(async function needsYou(ctx: DomainContext): Promise<NeedsYou> {
-  const result = await db.execute<{ drafts: number; waiting: number; missed: number; due: number; disputes: number; credits: number; deposit: number }>(
+  const result = await db.execute<{
+    drafts: number;
+    waiting: number;
+    missed: number;
+    due: number;
+    disputes: number;
+    credits: number;
+    deposit: number;
+    autosend: number;
+  }>(
     sql`select
           (select count(*)::int from ledger.invoices where org_id = ${ctx.orgId}::uuid and status = 'draft' and deleted_at is null) as drafts,
           (select count(*)::int from ledger.write_offs where org_id = ${ctx.orgId}::uuid and status = 'waiting_approval') as waiting,
@@ -54,8 +65,18 @@ export const needsYou = scoped(async function needsYou(ctx: DomainContext): Prom
           (select count(*)::int from ledger.disputes where org_id = ${ctx.orgId}::uuid and status = 'open') as disputes,
           (select count(*)::int from ledger.payments where org_id = ${ctx.orgId}::uuid and kind = 'received' and unapplied_cents > 0) as credits,
           (select count(*)::int from ledger.payments p join ledger.accounts a on a.org_id = p.org_id and a.id = p.deposit_to_account_id
-            where p.org_id = ${ctx.orgId}::uuid and p.kind = 'received' and p.deposit_id is null and a.system_key = 'undeposited') as deposit`,
+            where p.org_id = ${ctx.orgId}::uuid and p.kind = 'received' and p.voided_at is null and p.deposit_id is null and a.system_key = 'undeposited') as deposit,
+          (select count(*)::int from ledger.recurring_invoices where org_id = ${ctx.orgId}::uuid and active and send_mode = 'send' and last_send_error is not null) as autosend`,
   );
   const row = result.rows[0]!;
-  return { drafts: row.drafts, writeOffsWaiting: row.waiting, promisesMissed: row.missed, promisesDue: row.due, disputesOpen: row.disputes, creditsToApply: row.credits, paymentsToDeposit: row.deposit };
+  return {
+    drafts: row.drafts,
+    writeOffsWaiting: row.waiting,
+    promisesMissed: row.missed,
+    promisesDue: row.due,
+    disputesOpen: row.disputes,
+    creditsToApply: row.credits,
+    paymentsToDeposit: row.deposit,
+    autoSendFailed: row.autosend,
+  };
 });

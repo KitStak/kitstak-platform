@@ -36,9 +36,16 @@ export interface ConnectedApp {
   readonly lastWhat: string | null;
   /** When the app is read live each time instead of copied, the words for that. */
   readonly live: string | null;
+  /** What a connected app with nothing sent yet says: ready, and what will show here first. */
+  readonly idle: string | null;
 }
 
-const FLOWS: Readonly<Record<ConnectedAppKey, { readonly name: string; readonly flows: readonly string[]; readonly live: string | null }>> = {
+const FLOWS: Readonly<
+  Record<
+    ConnectedAppKey,
+    { readonly name: string; readonly flows: readonly string[]; readonly live: string | null }
+  >
+> = {
   wms: {
     name: 'KitStak WMS',
     flows: [
@@ -67,7 +74,10 @@ const FLOWS: Readonly<Record<ConnectedAppKey, { readonly name: string; readonly 
   },
   crm: {
     name: 'KitStak CRM',
-    flows: ['Add from CRM makes a customer from a CRM account, with its billing email and payment terms.', 'CRM shows each account its balance from Ledger.'],
+    flows: [
+      'Add from CRM makes a customer from a CRM account, with its billing email and payment terms.',
+      'CRM shows each account its balance from Ledger.',
+    ],
     live: null,
   },
   crew: {
@@ -82,6 +92,14 @@ const FLOWS: Readonly<Record<ConnectedAppKey, { readonly name: string; readonly 
   },
 };
 
+const IDLE_WORDS: Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, string>> = {
+  wms: 'Ready. No warehouse bill has been sent to Ledger yet.',
+  pulse: 'Ready. No Pulse job has been billed yet.',
+  projects: 'Ready. No task or program invoice has come from Projects yet.',
+  crm: 'Ready. No customer has been added from CRM yet. CRM already shows Ledger balances.',
+  crew: 'Ready. Crew has not approved hours for a temp agency yet.',
+};
+
 const LAST_WORDS: Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, string>> = {
   wms: 'Last warehouse bill or purchase order match',
   pulse: 'Last Pulse job billed or month end accrual',
@@ -94,15 +112,26 @@ async function safely<T>(where: string, read: () => Promise<T>, fallback: T): Pr
   try {
     return await read();
   } catch (error) {
-    console.error(`[ledger] connected apps read failed (${where})`, error instanceof Error ? error.message : error);
+    console.error(
+      `[ledger] connected apps read failed (${where})`,
+      error instanceof Error ? error.message : error,
+    );
     return fallback;
   }
 }
 
 /** The last day each app sent something across, from Ledger's own rows. */
-async function lastDays(ctx: DomainContext): Promise<Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, string | null>>> {
+async function lastDays(
+  ctx: DomainContext,
+): Promise<Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, string | null>>> {
   const org = sql`${ctx.orgId}::uuid`;
-  const result = await db.execute<{ wms: string | null; pulse: string | null; projects: string | null; crm: string | null; crew: string | null }>(
+  const result = await db.execute<{
+    wms: string | null;
+    pulse: string | null;
+    projects: string | null;
+    crm: string | null;
+    crew: string | null;
+  }>(
     sql`with tz as (select coalesce((select timezone from ledger.settings where org_id = ${org}), 'UTC') as zone)
         select
           (select (greatest(
@@ -124,11 +153,19 @@ async function lastDays(ctx: DomainContext): Promise<Readonly<Record<Exclude<Con
           (select (max(processed_at) at time zone (select zone from tz))::date::text from ledger.bridge_events where org_id = ${org} and kind = 'crew_hours_approved') as crew`,
   );
   const row = result.rows[0];
-  return { wms: row?.wms ?? null, pulse: row?.pulse ?? null, projects: row?.projects ?? null, crm: row?.crm ?? null, crew: row?.crew ?? null };
+  return {
+    wms: row?.wms ?? null,
+    pulse: row?.pulse ?? null,
+    projects: row?.projects ?? null,
+    crm: row?.crm ?? null,
+    crew: row?.crew ?? null,
+  };
 }
 
 /** Every sibling app, in the order of the spec, with its status, flows and last activity. Never throws. */
-export const connectedApps = scoped(async function connectedApps(ctx: DomainContext): Promise<readonly ConnectedApp[]> {
+export const connectedApps = scoped(async function connectedApps(
+  ctx: DomainContext,
+): Promise<readonly ConnectedApp[]> {
   const off = { wms: false, pulse: false, projects: false, crm: false, crew: false, ledger: false } as const;
   const [flags, wms, pulse, projects, crm, crew, last] = await Promise.all([
     safely('plan', () => orgModuleFlags(ctx.orgId), { ...off }),
@@ -139,8 +176,15 @@ export const connectedApps = scoped(async function connectedApps(ctx: DomainCont
     safely('crew', async () => (await crewAvailability(ctx)).available, false),
     safely('last', () => lastDays(ctx), { wms: null, pulse: null, projects: null, crm: null, crew: null }),
   ]);
-  const ready: Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, boolean>> = { wms, pulse, projects, crm, crew };
-  const status = (key: Exclude<ConnectedAppKey, 'portal'>): ConnectedAppStatus => (ready[key] ? 'on' : flags[key] ? 'not_set_up' : 'not_in_plan');
+  const ready: Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, boolean>> = {
+    wms,
+    pulse,
+    projects,
+    crm,
+    crew,
+  };
+  const status = (key: Exclude<ConnectedAppKey, 'portal'>): ConnectedAppStatus =>
+    ready[key] ? 'on' : flags[key] ? 'not_set_up' : 'not_in_plan';
   const keys: readonly Exclude<ConnectedAppKey, 'portal'>[] = ['wms', 'pulse', 'projects', 'crm', 'crew'];
   const apps: ConnectedApp[] = keys.map((key) => ({
     key,
@@ -150,7 +194,17 @@ export const connectedApps = scoped(async function connectedApps(ctx: DomainCont
     lastOn: last[key],
     lastWhat: last[key] ? LAST_WORDS[key] : null,
     live: FLOWS[key].live,
+    idle: IDLE_WORDS[key],
   }));
-  apps.push({ key: 'portal', name: FLOWS.portal.name, status: 'on', flows: FLOWS.portal.flows, lastOn: null, lastWhat: null, live: FLOWS.portal.live });
+  apps.push({
+    key: 'portal',
+    name: FLOWS.portal.name,
+    status: 'on',
+    flows: FLOWS.portal.flows,
+    lastOn: null,
+    lastWhat: null,
+    live: FLOWS.portal.live,
+    idle: null,
+  });
   return apps;
 });

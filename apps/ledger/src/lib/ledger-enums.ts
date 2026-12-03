@@ -59,7 +59,18 @@ export const NORMAL_SIDE: Readonly<Record<AccountType, 'debit' | 'credit'>> = {
 export const TERMS_KINDS = ['due_on_receipt', 'net_days', 'day_of_next_month'] as const;
 export type TermsKind = (typeof TERMS_KINDS)[number];
 
-export const DOC_TYPES = ['invoice', 'credit_note', 'journal', 'bill', 'payment', 'expense', 'vendor_credit', 'bill_payment', 'reimbursement_payment'] as const;
+export const DOC_TYPES = [
+  'invoice',
+  'credit_note',
+  'journal',
+  'bill',
+  'payment',
+  'expense',
+  'vendor_credit',
+  'bill_payment',
+  'reimbursement_payment',
+  'estimate',
+] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
 export type InvoiceKind = 'invoice' | 'credit_note';
@@ -92,13 +103,33 @@ export const JOURNAL_SOURCE_TYPES = [
 export type JournalSourceType = (typeof JOURNAL_SOURCE_TYPES)[number];
 
 /** Where an account's spending shows in Pulse (`accounts.pulse_cost_category`); null means never sent to Pulse. */
-export const PULSE_COST_CATEGORIES = ['freight', 'packaging', 'equipment', 'outside_service', 'rework', 'supplies', 'storage', 'rent', 'utilities', 'salaried_staff', 'insurance', 'other'] as const;
+export const PULSE_COST_CATEGORIES = [
+  'freight',
+  'packaging',
+  'equipment',
+  'outside_service',
+  'rework',
+  'supplies',
+  'storage',
+  'rent',
+  'utilities',
+  'salaried_staff',
+  'insurance',
+  'other',
+] as const;
 export type PulseCostCategoryValue = (typeof PULSE_COST_CATEGORIES)[number];
 
 /** How a customer paid (`ledger.payments.method`). */
 export const PAYMENT_METHODS = ['check', 'ach', 'wire', 'card', 'cash', 'other'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = { check: 'Check', ach: 'ACH', wire: 'Wire', card: 'Card', cash: 'Cash', other: 'Other' };
+export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
+  check: 'Check',
+  ach: 'ACH',
+  wire: 'Wire',
+  card: 'Card',
+  cash: 'Cash',
+  other: 'Other',
+};
 
 export type WriteOffStatus = 'waiting_approval' | 'posted' | 'reversed';
 export type DisputeStatus = 'open' | 'resolved_credited' | 'resolved_dropped';

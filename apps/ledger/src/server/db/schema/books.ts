@@ -1,5 +1,15 @@
 /** 5.7 Books, close and system: journal, month totals, periods, close, attachments, activity, imports, sync. */
-import { boolean, customType, date, integer, jsonb, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  customType,
+  date,
+  integer,
+  jsonb,
+  primaryKey,
+  smallint,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import type { JournalSourceType } from '@/lib/ledger-enums';
 import { base, cents, createdAt, id, ledgerSchema, orgId, tstz, updatedAt } from './_shared';
 
@@ -107,7 +117,9 @@ export const accruals = ledgerSchema.table('accruals', {
 
 export const attachments = ledgerSchema.table('attachments', {
   ...base(),
-  entityType: text('entity_type').$type<'bill' | 'expense' | 'invoice' | 'bank_import' | 'settings'>().notNull(),
+  entityType: text('entity_type')
+    .$type<'bill' | 'expense' | 'invoice' | 'estimate' | 'bank_import' | 'settings'>()
+    .notNull(),
   entityId: uuid('entity_id'),
   name: text('name').notNull(),
   contentType: text('content_type').notNull(),
@@ -117,13 +129,18 @@ export const attachments = ledgerSchema.table('attachments', {
   data: bytea('data'),
   isSample: boolean('is_sample').notNull().default(false),
   uploadedBy: uuid('uploaded_by'),
+  /** 0014: an invoice or estimate file that goes with its email. */
+  sendWithEmail: boolean('send_with_email').notNull().default(false),
 });
 
 export const activity = ledgerSchema.table('activity', {
   id: id(),
   orgId: orgId(),
   actorId: uuid('actor_id'),
-  actorKind: text('actor_kind').$type<'user' | 'system' | 'integration' | 'automation' | 'customer'>().notNull().default('user'),
+  actorKind: text('actor_kind')
+    .$type<'user' | 'system' | 'integration' | 'automation' | 'customer'>()
+    .notNull()
+    .default('user'),
   verb: text('verb').notNull(),
   entityType: text('entity_type').notNull(),
   entityId: uuid('entity_id'),
@@ -202,7 +219,15 @@ export const importPresets = ledgerSchema.table('import_presets', {
 
 export const bridgeEvents = ledgerSchema.table('bridge_events', {
   ...base(),
-  kind: text('kind').$type<'wms_bill_sent' | 'wms_bill_changed' | 'crew_hours_approved' | 'pulse_month_changed' | 'pm_program_changed'>().notNull(),
+  kind: text('kind')
+    .$type<
+      | 'wms_bill_sent'
+      | 'wms_bill_changed'
+      | 'crew_hours_approved'
+      | 'pulse_month_changed'
+      | 'pm_program_changed'
+    >()
+    .notNull(),
   targetId: text('target_id').notNull(),
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
   claimedAt: tstz('claimed_at'),
@@ -220,7 +245,10 @@ export const syncConnections = ledgerSchema.table(
     provider: text('provider').$type<'qbo' | 'xero'>().notNull(),
     realmId: text('realm_id'),
     companyName: text('company_name'),
-    status: text('status').$type<'connected' | 'needs_reconnect' | 'paused' | 'disconnected'>().notNull().default('disconnected'),
+    status: text('status')
+      .$type<'connected' | 'needs_reconnect' | 'paused' | 'disconnected'>()
+      .notNull()
+      .default('disconnected'),
     accessTokenEnc: text('access_token_enc'),
     refreshTokenEnc: text('refresh_token_enc'),
     accessExpiresAt: tstz('access_expires_at'),
@@ -252,7 +280,10 @@ export const syncObjects = ledgerSchema.table('sync_objects', {
   remoteSyncToken: text('remote_sync_token'),
   localVersion: integer('local_version'),
   pushedHash: text('pushed_hash'),
-  status: text('status').$type<'synced' | 'pending' | 'failed' | 'conflict' | 'skipped'>().notNull().default('pending'),
+  status: text('status')
+    .$type<'synced' | 'pending' | 'failed' | 'conflict' | 'skipped'>()
+    .notNull()
+    .default('pending'),
   lastPushedAt: tstz('last_pushed_at'),
   lastError: text('last_error'),
   remoteHash: text('remote_hash'),

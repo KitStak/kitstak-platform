@@ -30,7 +30,10 @@ export interface BankAccountHead {
 }
 
 /** Makes the `ledger.bank_accounts` row of every live bank and card account of the chart that has none. */
-export const ensureBankAccounts = scoped(async function ensureBankAccounts(executor: Executor, ctx: DomainContext): Promise<void> {
+export const ensureBankAccounts = scoped(async function ensureBankAccounts(
+  executor: Executor,
+  ctx: DomainContext,
+): Promise<void> {
   await executor.execute(
     sql`insert into ledger.bank_accounts (org_id, account_id, name, kind)
         select a.org_id, a.id, a.name, a.subtype from ledger.accounts a
@@ -44,7 +47,17 @@ const HEAD_SELECT = sql`select b.id, b.account_id, a.name, a.number, b.kind, b.l
                                (b.archived_at is not null or a.archived_at is not null) as archived
                           from ledger.bank_accounts b join ledger.accounts a on a.org_id = b.org_id and a.id = b.account_id`;
 
-type HeadRow = { id: string; account_id: string; name: string; number: string; kind: 'bank' | 'card'; last4: string | null; opening: string; opening_date: string | null; archived: boolean };
+type HeadRow = {
+  id: string;
+  account_id: string;
+  name: string;
+  number: string;
+  kind: 'bank' | 'card';
+  last4: string | null;
+  opening: string;
+  opening_date: string | null;
+  archived: boolean;
+};
 
 const toHead = (row: HeadRow): BankAccountHead => ({
   id: row.id,
@@ -59,20 +72,30 @@ const toHead = (row: HeadRow): BankAccountHead => ({
 });
 
 /** One bank or card account by its `ledger.bank_accounts` id. Not found when it is not this workspace's. */
-export const bankAccountHead = scoped(async function bankAccountHead(executor: Executor, ctx: DomainContext, id: string): Promise<BankAccountHead> {
+export const bankAccountHead = scoped(async function bankAccountHead(
+  executor: Executor,
+  ctx: DomainContext,
+  id: string,
+): Promise<BankAccountHead> {
   if (!isUuid(id)) throw notFound('That bank account');
-  const result = await executor.execute<HeadRow>(sql`${HEAD_SELECT} where b.org_id = ${ctx.orgId}::uuid and b.id = ${id}::uuid`);
+  const result = await executor.execute<HeadRow>(
+    sql`${HEAD_SELECT} where b.org_id = ${ctx.orgId}::uuid and b.id = ${id}::uuid`,
+  );
   const row = result.rows[0];
   if (!row) throw notFound('That bank account');
   return toHead(row);
 }, 1);
 
 /** Every live bank and card account of the workspace, banks first. */
-export const bankAccountHeads = scoped(async function bankAccountHeads(executor: Executor, ctx: DomainContext): Promise<BankAccountHead[]> {
-  const result = await executor.execute<HeadRow>(sql`${HEAD_SELECT} where b.org_id = ${ctx.orgId}::uuid and b.archived_at is null and a.archived_at is null order by b.kind, a.number`);
+export const bankAccountHeads = scoped(async function bankAccountHeads(
+  executor: Executor,
+  ctx: DomainContext,
+): Promise<BankAccountHead[]> {
+  const result = await executor.execute<HeadRow>(
+    sql`${HEAD_SELECT} where b.org_id = ${ctx.orgId}::uuid and b.archived_at is null and a.archived_at is null order by b.kind, a.number`,
+  );
   return result.rows.map(toHead);
 }, 1);
-
 
 export interface RecordRow extends MatchRecord {
   /** True when a live match already uses it (on this account, for a transfer). */
@@ -87,14 +110,31 @@ export const accountRecords = scoped(async function accountRecords(
   executor: Executor,
   ctx: DomainContext,
   account: Pick<BankAccountHead, 'id' | 'accountId'>,
-  filter: { readonly from?: string | null; readonly to?: string | null; readonly ids?: readonly string[]; readonly withMatched?: boolean } = {},
+  filter: {
+    readonly from?: string | null;
+    readonly to?: string | null;
+    readonly ids?: readonly string[];
+    readonly withMatched?: boolean;
+  } = {},
 ): Promise<RecordRow[]> {
   const org = sql`${ctx.orgId}::uuid`;
   const acct = sql`${account.accountId}::uuid`;
   const ids = filter.ids?.filter(isUuid) ?? null;
   const idWhere = (column: SQL) => (ids ? sql`${column} = any(${`{${ids.join(',')}}`}::uuid[])` : sql`true`);
-  const dateWhere = (column: SQL) => (ids ? sql`true` : sql`${filter.from ? sql`${column} >= ${filter.from}::date` : sql`true`} and ${filter.to ? sql`${column} <= ${filter.to}::date` : sql`true`}`);
-  const result = await executor.execute<{ type: MatchRecord['type']; id: string; date: string; amount: string; label: string; words: string[] | null; reference: string | null; matched: boolean }>(
+  const dateWhere = (column: SQL) =>
+    ids
+      ? sql`true`
+      : sql`${filter.from ? sql`${column} >= ${filter.from}::date` : sql`true`} and ${filter.to ? sql`${column} <= ${filter.to}::date` : sql`true`}`;
+  const result = await executor.execute<{
+    type: MatchRecord['type'];
+    id: string;
+    date: string;
+    amount: string;
+    label: string;
+    words: string[] | null;
+    reference: string | null;
+    matched: boolean;
+  }>(
     sql`select 'deposit' as type, d.id, d.deposited_on::text as date, (d.total_cents - d.fee_cents)::text as amount,
                'Deposit of ' || (select count(*) from ledger.payments p where p.org_id = d.org_id and p.deposit_id = d.id) || ' payment' ||
                  case when (select count(*) from ledger.payments p where p.org_id = d.org_id and p.deposit_id = d.id) = 1 then '' else 's' end as label,
@@ -103,7 +143,7 @@ export const accountRecords = scoped(async function accountRecords(
                null::text as reference,
                exists (select 1 from ledger.bank_matches m where m.org_id = d.org_id and m.entity_type = 'deposit' and m.entity_id = d.id and m.removed_at is null) as matched
           from ledger.deposits d
-         where d.org_id = ${org} and d.bank_account_id = ${account.id}::uuid and ${idWhere(sql`d.id`)} and ${dateWhere(sql`d.deposited_on`)}
+         where d.org_id = ${org} and d.bank_account_id = ${account.id}::uuid and d.voided_at is null and ${idWhere(sql`d.id`)} and ${dateWhere(sql`d.deposited_on`)}
         union all
         select case when p.kind = 'refund' then 'refund' else 'payment' end, p.id, p.received_on::text,
                (case when p.kind = 'refund' then -p.amount_cents else p.amount_cents end)::text,
@@ -113,7 +153,7 @@ export const accountRecords = scoped(async function accountRecords(
                p.reference,
                exists (select 1 from ledger.bank_matches m where m.org_id = p.org_id and m.entity_type in ('payment', 'refund') and m.entity_id = p.id and m.removed_at is null)
           from ledger.payments p join core.customers c on c.id = p.customer_id
-         where p.org_id = ${org} and p.deposit_to_account_id = ${acct} and ${idWhere(sql`p.id`)} and ${dateWhere(sql`p.received_on`)}
+         where p.org_id = ${org} and p.deposit_to_account_id = ${acct} and p.voided_at is null and ${idWhere(sql`p.id`)} and ${dateWhere(sql`p.received_on`)}
         union all
         select 'bill_payment', bp.id, bp.paid_on::text, (-bp.amount_cents)::text, coalesce(bp.number, 'Bill payment') || ' to ' || v.name,
                array[coalesce(bp.number, ''), v.name, coalesce(bp.reference, '')], bp.reference,
@@ -145,20 +185,45 @@ export const accountRecords = scoped(async function accountRecords(
   );
   return result.rows
     .filter((row) => filter.withMatched || !row.matched)
-    .map((row) => ({ type: row.type, id: row.id, date: row.date, amountCents: BigInt(row.amount), label: row.label, words: (row.words ?? []).filter((word) => word), reference: row.reference, matched: row.matched }));
+    .map((row) => ({
+      type: row.type,
+      id: row.id,
+      date: row.date,
+      amountCents: BigInt(row.amount),
+      label: row.label,
+      words: (row.words ?? []).filter((word) => word),
+      reference: row.reference,
+      matched: row.matched,
+    }));
 }, 1);
 
 /** Payments waiting in "Payments not deposited yet", dated from `from` to `to` (or exactly `ids`). */
-export const waitingPayments = scoped(async function waitingPayments(executor: Executor, ctx: DomainContext, filter: { readonly from?: string | null; readonly to?: string | null; readonly ids?: readonly string[] } = {}): Promise<WaitingPayment[]> {
+export const waitingPayments = scoped(async function waitingPayments(
+  executor: Executor,
+  ctx: DomainContext,
+  filter: {
+    readonly from?: string | null;
+    readonly to?: string | null;
+    readonly ids?: readonly string[];
+  } = {},
+): Promise<WaitingPayment[]> {
   const ids = filter.ids?.filter(isUuid) ?? null;
   const where = ids
     ? sql`p.id = any(${`{${ids.join(',')}}`}::uuid[])`
     : sql`${filter.from ? sql`p.received_on >= ${filter.from}::date` : sql`true`} and ${filter.to ? sql`p.received_on <= ${filter.to}::date` : sql`true`}`;
-  const result = await executor.execute<{ id: string; date: string; amount: string; number: string | null; customer: string; reference: string | null; invoices: string[] | null }>(
+  const result = await executor.execute<{
+    id: string;
+    date: string;
+    amount: string;
+    number: string | null;
+    customer: string;
+    reference: string | null;
+    invoices: string[] | null;
+  }>(
     sql`select p.id, p.received_on::text as date, p.amount_cents::text as amount, p.number, c.name as customer, p.reference,
                array(select i.number from ledger.payment_applications pa join ledger.invoices i on i.org_id = pa.org_id and i.id = pa.invoice_id where pa.org_id = p.org_id and pa.payment_id = p.id and i.number is not null) as invoices
           from ledger.payments p join core.customers c on c.id = p.customer_id join ledger.accounts a on a.org_id = p.org_id and a.id = p.deposit_to_account_id
-         where p.org_id = ${ctx.orgId}::uuid and p.kind = 'received' and p.deposit_id is null and a.system_key = 'undeposited' and ${where}
+         where p.org_id = ${ctx.orgId}::uuid and p.kind = 'received' and p.voided_at is null and p.deposit_id is null and a.system_key = 'undeposited' and ${where}
          order by p.received_on, p.number`,
   );
   return result.rows.map((row) => ({

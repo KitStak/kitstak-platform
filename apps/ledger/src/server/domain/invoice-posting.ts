@@ -35,7 +35,7 @@ import {
   type InvoiceHead,
   type InvoiceInput,
 } from './invoice-core';
-import { queueInvoiceEmail } from './invoice-email';
+import { queueInvoiceEmail, type EmailWords } from './invoice-email';
 import { issuePublicLink, renewPublicLinks } from './public-links';
 import { lockInvoices, refreshInvoice, settlePromises } from './receivable-core';
 import { orgToday } from './invoices';
@@ -106,7 +106,7 @@ export const sendInTx = scoped(async function sendInTx(
   tx: Transaction,
   ctx: DomainContext,
   id: string,
-  options: { readonly email: boolean; readonly version?: number | null },
+  options: { readonly email: boolean; readonly version?: number | null; readonly words?: EmailWords | null },
 ): Promise<SendResult> {
   const head = await lockInvoice(tx, ctx, id);
   if (head.status !== 'draft')
@@ -155,7 +155,7 @@ export const sendInTx = scoped(async function sendInTx(
   });
   const posted = await post(tx, ctx, { ...head, number }, activityId);
   const token = await issuePublicLink(tx, ctx, id);
-  const emailId = options.email ? await queueInvoiceEmail(tx, ctx, id, sendNo) : null;
+  const emailId = options.email ? await queueInvoiceEmail(tx, ctx, id, sendNo, options.words ?? null) : null;
   return { id, number, entryNumber: posted.number, emailId, token };
 }, 1);
 

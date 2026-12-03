@@ -60,9 +60,9 @@ export const refreshPayment = scoped(async function refreshPayment(
 ): Promise<void> {
   await tx.execute(
     sql`update ledger.payments p
-           set unapplied_cents = p.amount_cents
+           set unapplied_cents = case when p.voided_at is not null then 0 else p.amount_cents
                  - coalesce((select sum(a.amount_cents) from ledger.payment_applications a where a.org_id = p.org_id and a.payment_id = p.id and a.removed_at is null), 0)
-                 - coalesce((select sum(r.amount_cents) from ledger.payments r where r.org_id = p.org_id and r.kind = 'refund' and r.refund_of_payment_id = p.id), 0),
+                 - coalesce((select sum(r.amount_cents) from ledger.payments r where r.org_id = p.org_id and r.kind = 'refund' and r.refund_of_payment_id = p.id and r.voided_at is null), 0) end,
                version = version + 1, updated_at = now()
          where p.org_id = ${ctx.orgId}::uuid and p.id = ${paymentId}::uuid and p.kind = 'received'`,
   );
@@ -92,6 +92,7 @@ export interface PaymentHead {
   readonly depositId: string | null;
   readonly lastEntryId: string | null;
   readonly isSample: boolean;
+  readonly voided: boolean;
 }
 
 /** Locks one payment row FOR UPDATE and reads it. */
@@ -114,9 +115,10 @@ export const lockPayment = scoped(async function lockPayment(
     deposit_id: string | null;
     last_entry_id: string | null;
     is_sample: boolean;
+    voided: boolean;
   }>(
     sql`select p.id, p.kind, p.number, p.customer_id, c.name as customer_name, p.received_on::text, p.amount_cents::text as amount, p.unapplied_cents::text as unapplied,
-               p.deposit_to_account_id, p.deposit_id, p.last_entry_id, p.is_sample
+               p.deposit_to_account_id, p.deposit_id, p.last_entry_id, p.is_sample, p.voided_at is not null as voided
           from ledger.payments p join core.customers c on c.id = p.customer_id
          where p.org_id = ${ctx.orgId}::uuid and p.id = ${id}::uuid for update of p`,
   );
@@ -135,6 +137,7 @@ export const lockPayment = scoped(async function lockPayment(
     depositId: row.deposit_id,
     lastEntryId: row.last_entry_id,
     isSample: row.is_sample,
+    voided: row.voided,
   };
 }, 1);
 
