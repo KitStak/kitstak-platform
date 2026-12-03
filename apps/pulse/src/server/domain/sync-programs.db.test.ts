@@ -245,6 +245,43 @@ describe.skipIf(!ready)('programs feed Pulse jobs with the money Projects stored
     expect(await pulseByVariant(j1.id)).toEqual(await projectsByVariant(j1.id));
   }, 120_000);
 
+  it('changes the Pulse line when the output of a day changes in Projects', async () => {
+    const [row] = await q<{ id: string; build_id: string; work_date: string; unit_price: string }>(
+      `select id::text, build_id::text, work_date::text, unit_price::text from pm.build_output where program_id = $1 and work_date = '2026-11-23' and deleted_at is null order by id limit 1`,
+      [glove.programId],
+    );
+    const ref = `pmb:${row!.build_id}:${row!.work_date}`;
+    await q(`update pm.build_output set qty = 37, revenue_cents = round(37 * unit_price * 100)::bigint, version = version + 1 where id = $1`, [row!.id]);
+    await domain.runSync(owner, 'projects');
+    expect((await pulseRows()).find((line) => line.ref === ref)?.units).toBe('37.000');
+    expect(await pulseByVariant(j1.id)).toEqual(await projectsByVariant(j1.id));
+  }, 120_000);
+
+  it('takes a cancelled build off the job, and puts it back when the build is restored', async () => {
+    const [row] = await q<{ build_id: string; work_date: string }>(
+      `select o.build_id::text, o.work_date::text from pm.build_output o
+         where o.program_id = $1 and o.work_date = '2026-11-18' and o.deleted_at is null
+           and not exists (select 1 from pm.time_entries te where te.task_id = o.build_id and te.deleted_at is null)
+         order by o.build_id limit 1`,
+      [glove.programId],
+    );
+    const ref = `pmb:${row!.build_id}:${row!.work_date}`;
+    const before = (await pulseRows()).find((line) => line.ref === ref);
+    expect(before?.units).toBe('100.000');
+    await q(`update pm.tasks set status_id = $2 where id = $1`, [row!.build_id, glove.statusCancelled]);
+    try {
+      const [cancelled] = await domain.runSync(owner, 'projects');
+      expect(cancelled?.status, cancelled?.message).toBe('ok');
+      expect((await pulseRows()).some((line) => line.ref === ref)).toBe(false);
+    } finally {
+      await q(`update pm.tasks set status_id = $2 where id = $1`, [row!.build_id, glove.statusTodo]);
+    }
+    const [restored] = await domain.runSync(owner, 'projects');
+    expect(restored?.status, restored?.message).toBe('ok');
+    expect((await pulseRows()).find((line) => line.ref === ref)).toMatchObject({ units: '100.000', revenue: before!.revenue, job_id: j1.id });
+    expect(await pulseByVariant(j1.id)).toEqual(await projectsByVariant(j1.id));
+  }, 120_000);
+
   it('moves a reposted build to its own job once, restamps both jobs, and its time follows it', async () => {
     const [build] = await q<{ task_id: string }>(`select task_id::text from pm.builds where program_id = $1 and build_date = '2026-11-20' order by task_id limit 1`, [glove.programId]);
     await q(`insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation) values ($1, 'pm_build', $2, 'pulse_job', $3, 'bills_to')`, [org.orgId, build!.task_id, j2.id]);

@@ -6,6 +6,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { linkRecords, listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
 import { findConflicts, conflictMessage, VARIANT_KEY_RULE } from '@kitstak/programs-engine/variants';
 import { resolveUnitPrice, describeRateRule } from '@kitstak/programs-engine/price';
@@ -61,8 +62,8 @@ export async function variantDTOs(executor: Executor, ctx: DomainContext, access
     executor.select().from(programAttributes).where(and(eq(programAttributes.programId, access.program.id), isNull(programAttributes.deletedAt))),
     executor.execute(
       sql`select variant_id::text as variant_id, coalesce(sum(qty), 0)::text as units, coalesce(sum(revenue_cents), 0)::text as cents
-            from pm.build_output where program_id = ${access.program.id}::uuid and deleted_at is null
-             and work_date between ${firstDayOfMonth(month)}::date and ${lastDayOfMonth(month)}::date group by 1`,
+            from pm.build_output o where o.program_id = ${access.program.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT}
+             and o.work_date between ${firstDayOfMonth(month)}::date and ${lastDayOfMonth(month)}::date group by 1`,
     ),
   ]);
   const statBy = new Map((stats as unknown as { rows: { variant_id: string; units: string; cents: string }[] }).rows.map((row) => [row.variant_id, row]));

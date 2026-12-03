@@ -134,6 +134,30 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
     expect(await readBuildOutput(org.db, org.orgId, [row!.build_id], { from: '2026-11-24', to: '2026-11-24' })).toHaveLength(1);
   });
 
+  it('readers leave out the output of a cancelled build, and count it again once the build is restored', async () => {
+    const [row] = await org.query<{ build_id: string }>(
+      `select build_id from pm.build_output where program_id = $1 and work_date = '2026-11-18' and deleted_at is null order by build_id limit 1`,
+      [glove.programId],
+    );
+    const buildId = row!.build_id;
+    const before = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
+    const daysBefore = await loadTrailingDays(org.db, org.orgId, glove.programId, { from: '2026-11-18', before: '2026-11-19' });
+    await org.query('update pm.tasks set status_id = $2 where id = $1', [buildId, glove.statusCancelled]);
+    try {
+      const inputs = await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11');
+      expect(inputs.output).toHaveLength(before.output.length - 1);
+      expect(inputs.output.some((out) => out.buildId === buildId)).toBe(false);
+      expect((await readProgramMonth(org.db, org.orgId, glove.programId, '2026-11')).output.some((out) => out.buildId === buildId)).toBe(false);
+      expect(await readBuildOutput(org.db, org.orgId, [buildId], { from: '2026-11-01', to: '2026-11-30' })).toEqual([]);
+      const days = await loadTrailingDays(org.db, org.orgId, glove.programId, { from: '2026-11-18', before: '2026-11-19' });
+      expect(Number(days[0]?.units)).toBe(Number(daysBefore[0]?.units) - 100);
+    } finally {
+      await org.query('update pm.tasks set status_id = $2 where id = $1', [buildId, glove.statusTodo]);
+    }
+    expect(await readBuildOutput(org.db, org.orgId, [buildId], { from: '2026-11-01', to: '2026-11-30' })).toHaveLength(1);
+    expect((await loadProgramMonthInputs(org.db, org.orgId, glove.programId, '2026-11')).output).toHaveLength(before.output.length);
+  });
+
   it('finished builds: done with output, not cancelled, live task', async () => {
     const ids = await org.query<{ task_id: string }>(
       `select task_id from pm.builds where program_id = $1 and build_date = '2026-11-20' order by task_id limit 4`,
@@ -227,14 +251,14 @@ describe.skipIf(!ready)('loadProgramMonthInputs (GLOVE fixture)', () => {
       [org.orgId, glove.programId, `pmf:${glove.programId}:hours:2026-11-20`],
     );
     const days = await loadTrailingDays(org.db, org.orgId, glove.programId, { from: '2026-11-18', before: '2026-11-21' });
-    // The deleted build's output is left out; the cancelled build's output still counts; the monthly fee does not.
+    // The deleted and the cancelled builds' output is left out; the monthly fee is too.
     const [{ cents: day20 }] = await org.query<{ cents: string }>(
       `select sum(o.revenue_cents)::text as cents from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-        where o.program_id = $1 and o.deleted_at is null and o.work_date = '2026-11-20'`,
-      [glove.programId],
+        where o.program_id = $1 and o.deleted_at is null and o.work_date = '2026-11-20' and o.build_id <> $2`,
+      [glove.programId, cancelled],
     ) as [{ cents: string }];
     expect(days.map((day) => day.date)).toEqual(['2026-11-18', '2026-11-19', '2026-11-20']);
-    expect(days[2]).toEqual({ date: '2026-11-20', units: '700.000', cents: String(BigInt(day20) + BigInt(9000)) });
+    expect(days[2]).toEqual({ date: '2026-11-20', units: '600.000', cents: String(BigInt(day20) + BigInt(9000)) });
     expect(days[0]?.units).toBe('800.000');
   });
 

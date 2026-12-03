@@ -8,6 +8,7 @@
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { monthOf } from '@kitstak/programs-engine/calendar';
+import type { IsoMonth } from '@kitstak/programs-engine/types';
 import type { Executor } from '@/server/db';
 import { builds, programSettings, projects, tasks, timeEntries, type Task } from '@/server/db/schema';
 import { invalid, locked } from '@/server/errors';
@@ -24,6 +25,7 @@ interface BuildState {
   readonly containerId: string;
   readonly buildDate: string;
   readonly finishedOn: string | null;
+  readonly cancelled: boolean;
 }
 
 export async function buildState(executor: Executor, taskId: string): Promise<BuildState | null> {
@@ -31,7 +33,26 @@ export async function buildState(executor: Executor, taskId: string): Promise<Bu
     .select({ taskId: builds.taskId, programId: builds.programId, containerId: builds.containerId, buildDate: builds.buildDate, finishedOn: builds.finishedOn })
     .from(builds)
     .where(eq(builds.taskId, taskId));
-  return row ?? null;
+  if (!row) return null;
+  const status = await executor.execute(sql`select s.category from pm.tasks t join pm.statuses s on s.id = t.status_id where t.id = ${taskId}::uuid`);
+  return { ...row, cancelled: (status as unknown as { rows: { category: string }[] }).rows[0]?.category === 'cancelled' };
+}
+
+/**
+ * Cancelling or restoring builds takes their output out of, or back into, every count (output
+ * sheet, ledger inputs, Pulse), so each day that output sits on must be open (refused with LOCKED
+ * otherwise, like any write to a locked day). Returns the months of that output, for the ledger.
+ */
+export async function cancelOutputMonths(executor: Executor, locks: ProgramLocks, buildIds: readonly string[]): Promise<IsoMonth[]> {
+  if (buildIds.length === 0) return [];
+  const list = sql.join(buildIds.map((id) => sql`${id}::uuid`), sql`, `);
+  const result = await executor.execute(sql`select distinct work_date::text as work_date, posting from pm.build_output where build_id in (${list}) and deleted_at is null`);
+  const months = new Set<IsoMonth>();
+  for (const row of (result as unknown as { rows: { work_date: string; posting: string }[] }).rows) {
+    assertOpen(locks, row.work_date, { goesToJob: row.posting === 'program_job' || row.posting === 'build_job' });
+    months.add(monthOf(row.work_date));
+  }
+  return [...months];
 }
 
 async function programOf(executor: Executor, ctx: DomainContext, programId: string) {
@@ -92,6 +113,8 @@ export async function afterBuildTaskUpdate(tx: Executor, ctx: DomainContext, bef
   const program = await programOf(tx, ctx, before.programId);
   if (!program) return;
   const months = monthsOf([before.finishedOn, after?.finishedOn, todayInZone(program.timezone)]);
+  // Into or out of cancelled: the build's output leaves or rejoins the counts of its days.
+  if (before.cancelled !== (after?.cancelled ?? false)) months.push(...(await cancelOutputMonths(tx, await programLocks(ctx, program, tx), [before.taskId])));
   await refreshLedgerFor(tx, ctx, { programIds: [before.programId], months });
   await emitProgramChanged(tx, ctx, before.programId);
 }

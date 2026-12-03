@@ -3,6 +3,7 @@
  * workspace calendar merge. Projects, pm-bridge and Pulse read program money only through here.
  */
 export {
+  COUNTED_OUTPUT,
   loadBuildHoursByDay,
   loadPrepTimeByDay,
   loadProgramFacts,

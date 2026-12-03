@@ -163,7 +163,7 @@ export function BuildDangerItems({ task, kind, actions }: { readonly task: TaskS
     <>
       <Label>Danger</Label>
       {!cancelled ? (
-        <Item className="[&_.truncate]:whitespace-normal" icon={<Ban aria-hidden />} variant="danger" description="Keeps logged output, stops the batch fee" onSelect={() => void actions.cancel([task.id])}>
+        <Item className="[&_.truncate]:whitespace-normal" icon={<Ban aria-hidden />} variant="danger" description="Logged output stops counting until reopened, no batch fee" onSelect={() => void actions.cancel([task.id])}>
           Cancel build
         </Item>
       ) : null}
