@@ -30,20 +30,47 @@ const lineSchema = z.object({
   memo: text(500),
 });
 
-const expenseSchema = z.object({
+const expenseFields = z.object({
   kind: z.enum(['card', 'reimbursement']),
   spentOn: iso,
   merchant: text(120),
   paidFromAccountId: z.uuid().nullable().optional(),
-  amount: z.string().trim().min(1, 'Type the amount on the receipt.').max(24),
+  amount: z.string().trim().max(24),
   memo: text(2000),
-  lines: z.array(lineSchema).min(1, 'Pick a category.').max(50),
+  lines: z.array(lineSchema).max(50),
   attachmentIds: z.array(z.uuid()).max(20).optional(),
   submit: z.boolean().optional(),
   approverId: z.uuid().nullable().optional(),
+  /** Miles driven: the server works out the amount and the line. */
+  mileage: z
+    .object({ miles: z.string().trim().min(1, 'Type the miles.').max(12), tripFrom: text(200), tripTo: text(200) })
+    .nullable()
+    .optional(),
 });
 
+/** A receipt expense needs an amount and a category; a mileage one gets both from the server. */
+const receiptOrMiles = (data: { mileage?: unknown; amount: string; lines: readonly unknown[] }, check: z.core.$RefinementCtx) => {
+  if (data.mileage) return;
+  if (!data.amount) check.addIssue({ code: 'custom', path: ['amount'], message: 'Type the amount on the receipt.' });
+  if (data.lines.length === 0) check.addIssue({ code: 'custom', path: ['lines'], message: 'Pick a category.' });
+};
+
+const expenseSchema = expenseFields.superRefine(receiptOrMiles);
+
 function toInput(data: z.output<typeof expenseSchema>): ExpenseInput {
+  if (data.mileage) {
+    return {
+      kind: 'reimbursement',
+      spentOn: data.spentOn,
+      merchant: null,
+      paidFromAccountId: null,
+      amountCents: BigInt(0),
+      memo: data.memo,
+      attachmentIds: data.attachmentIds ?? [],
+      lines: data.lines.slice(0, 1).map((line) => ({ accountId: line.accountId, amountCents: BigInt(0), customerId: line.customerId ?? null, pulseJobId: null, memo: null })),
+      mileage: { miles: data.mileage.miles, tripFrom: data.mileage.tripFrom, tripTo: data.mileage.tripTo },
+    };
+  }
   return {
     kind: data.kind,
     spentOn: data.spentOn,
@@ -68,7 +95,7 @@ export async function createExpenseAction(input: z.input<typeof expenseSchema>):
   return runAction(expenseSchema, input, (data, ctx) => createExpense(ctx, toInput(data), options(data)));
 }
 
-const updateSchema = expenseSchema.extend({ id: z.uuid(), version: z.number().int().min(1) });
+const updateSchema = expenseFields.extend({ id: z.uuid(), version: z.number().int().min(1) }).superRefine(receiptOrMiles);
 
 export async function updateExpenseAction(input: z.input<typeof updateSchema>): Promise<ActionResult<SavedExpense>> {
   return runAction(updateSchema, input, (data, ctx) => updateExpense(ctx, data.id, toInput(data), data.version, options(data)));

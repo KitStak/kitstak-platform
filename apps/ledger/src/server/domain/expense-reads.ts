@@ -9,6 +9,7 @@
  * reach reads as not there. Journal entries show only with `ap:read`. Cents leave as decimal strings.
  */
 import 'server-only';
+import { mileageSettings } from './expenses';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -69,6 +70,7 @@ type ListDbRow = {
   number: string | null;
   kind: ExpenseKind;
   status: ExpenseStatus;
+  is_mileage: boolean;
   spent_on: string;
   merchant: string | null;
   amount: string;
@@ -105,7 +107,7 @@ export const listExpenses = scoped(async function listExpenses(
     tab === 'waiting' ? sql`(x.approver_id = ${me}::uuid) desc, x.submitted_at` : tab === 'to_pay_back' ? sql`u.name, x.spent_on` : sql`(x.status in ('draft', 'rejected')) desc, x.spent_on desc, x.number desc`;
   const [rows, counts] = await Promise.all([
     db.execute<ListDbRow>(
-      sql`select x.id, x.number, x.kind, x.status, x.spent_on::text, x.merchant, x.amount_cents::text as amount, x.submitted_by, u.name as person_name,
+      sql`select x.id, x.number, x.kind, x.status, x.spent_on::text, x.merchant, x.amount_cents::text as amount, x.submitted_by, u.name as person_name, x.miles is not null as is_mileage,
                  x.approver_id, ua.name as approver_name,
                  (select a.name from ledger.expense_lines l join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
                    where l.org_id = x.org_id and l.expense_id = x.id order by l.position limit 1) as first_account,
@@ -143,7 +145,7 @@ export const listExpenses = scoped(async function listExpenses(
       category: row.first_account ? (row.line_count > 1 ? `${row.first_account} and ${row.line_count - 1} more` : row.first_account) : 'No category yet',
       tag: row.customer_name,
       files: row.files,
-      needsReceipt: (row.status === 'draft' || row.status === 'rejected') && row.files === 0 && receiptNeeded(BigInt(row.amount), settings.receiptLimitCents),
+      needsReceipt: !row.is_mileage && (row.status === 'draft' || row.status === 'rejected') && row.files === 0 && receiptNeeded(BigInt(row.amount), settings.receiptLimitCents),
     })),
   };
 });
@@ -172,6 +174,8 @@ export interface ExpenseDetail {
   readonly memo: string | null;
   readonly amountCents: string;
   readonly version: number;
+  /** Miles driven for work, with the rate it was paid at and the trip. Null for a receipt expense. */
+  readonly mileage: { readonly miles: string; readonly rate: string; readonly tripFrom: string | null; readonly tripTo: string | null } | null;
   readonly paidFrom: { readonly id: string; readonly label: string } | null;
   readonly person: { readonly id: string | null; readonly name: string | null };
   readonly isMine: boolean;
@@ -225,6 +229,10 @@ type DetailRow = {
   memo: string | null;
   amount: string;
   version: number;
+  miles: string | null;
+  mile_rate: string | null;
+  trip_from: string | null;
+  trip_to: string | null;
   paid_from_account_id: string | null;
   paid_from_label: string | null;
   submitted_by: string | null;
@@ -254,6 +262,7 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
   const me = actorUserId(ctx);
   const result = await db.execute<DetailRow>(
     sql`select x.id, x.number, x.kind, x.status, x.spent_on::text, x.merchant, x.memo, x.amount_cents::text as amount, x.version,
+               x.miles::text as miles, x.mile_rate::text as mile_rate, x.trip_from, x.trip_to,
                x.paid_from_account_id, pa.number || ' ' || pa.name as paid_from_label, x.submitted_by, u.name as person_name,
                x.approver_id, ua.name as approver_name, x.submitted_at::text, x.approved_at::text, ub.name as approved_by_name,
                x.rejected_note, ur.name as rejected_by_name, x.rejected_at::text, x.reimbursement_payment_id,
@@ -310,6 +319,7 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
     memo: row.memo,
     amountCents: row.amount,
     version: row.version,
+    mileage: row.miles && row.mile_rate ? { miles: row.miles.replace(/\.0$/, ''), rate: row.mile_rate, tripFrom: row.trip_from, tripTo: row.trip_to } : null,
     paidFrom: row.paid_from_account_id ? { id: row.paid_from_account_id, label: row.paid_from_label ?? 'Company card' } : null,
     person: { id: row.submitted_by, name: row.person_name },
     isMine: row.submitted_by !== null && row.submitted_by === me,
@@ -325,7 +335,7 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(ctx: Doma
       memo: line.memo,
     })),
     files,
-    receipt: { needed: receiptNeeded(amount, settings.receiptLimitCents), limitCents: settings.receiptLimitCents.toString() },
+    receipt: { needed: !row.miles && receiptNeeded(amount, settings.receiptLimitCents), limitCents: settings.receiptLimitCents.toString() },
     approval: {
       approverId: row.approver_id,
       approverName: row.approver_name,
@@ -359,6 +369,9 @@ export interface ExpenseFormData {
   readonly defaultApproverId: string | null;
   readonly receiptLimitCents: string;
   readonly ruleWords: string;
+  /** The shop's rate per mile ("0.7000") and whether mileage has an account to go to. */
+  readonly mileageRate: string;
+  readonly mileageReady: boolean;
 }
 
 const GROUP_WORDS: Readonly<Record<string, string>> = { cost_of_service: 'Cost of service', expense: 'Expenses', fixed: 'Things you own', other_current: 'Things you own', other: 'Other' };
@@ -368,7 +381,7 @@ export const expenseFormData = scoped(async function expenseFormData(ctx: Domain
   const { access } = await expenseReach(ctx);
   if (!access.rights.includes('expense:submit')) throw forbidden("Your Ledger role doesn't add expenses.");
   const me = actorUserId(ctx);
-  const [today, categories, cards, customers, jobs, approvers, settings, count, last] = await Promise.all([
+  const [today, categories, cards, customers, jobs, approvers, settings, count, last, mileage] = await Promise.all([
     orgToday(ctx),
     db.execute<{ id: string; label: string; subtype: string }>(
       sql`select id, name as label, subtype from ledger.accounts
@@ -390,6 +403,7 @@ export const expenseFormData = scoped(async function expenseFormData(ctx: Domain
           sql`select approver_id from ledger.expenses where org_id = ${ctx.orgId}::uuid and submitted_by = ${me}::uuid and approver_id is not null and approver_id <> ${me}::uuid order by submitted_at desc nulls last limit 1`,
         )
       : Promise.resolve({ rows: [] as { approver_id: string }[] }),
+    mileageSettings(db, ctx),
   ]);
   const separate = expenseSeparationApplies({ separateApproval: settings.separateApproval, approverCount: count });
   const offered = separate ? approvers.filter((row) => row.userId !== me) : approvers;
@@ -406,6 +420,8 @@ export const expenseFormData = scoped(async function expenseFormData(ctx: Domain
     defaultApproverId,
     receiptLimitCents: settings.receiptLimitCents.toString(),
     ruleWords: expenseRuleWords({ separateApproval: settings.separateApproval, approverCount: count }),
+    mileageRate: mileage.rate,
+    mileageReady: mileage.accountId !== null,
   };
 });
 

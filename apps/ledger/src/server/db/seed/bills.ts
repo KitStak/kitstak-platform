@@ -5,9 +5,11 @@
  * (two people can approve bills: the owner and the approver).
  *
  *   weekly Brightway Staffing bills (temp agency, hours at $19.75; the same core vendor Crew's temps
- *     belong to); the last one, for last week, waits for approval. With Crew it bills 16.00 hours more
- *     than Crew approved for the Crew week that holds last Monday (412.00 against 396.00 in the spec
- *     story); without Crew it bills 412.00 and the check reads "Connect Crew";
+ *     belong to), sized like the crew Crew schedules (about four temps, 150 to 172 hours a week; a
+ *     week Crew approved bills exactly Crew's hours); the last one, for last week, waits for approval.
+ *     With Crew it bills 16.00 hours more than Crew approved for the Crew week that holds last Monday
+ *     (the 4.7.3 story, 412 against 396 at a bigger shop); without Crew it bills 176.00 and the check
+ *     reads "Connect Crew";
  *   monthly rent (Maple Industrial) and power (City Power and Light); freight each week (Bluewater);
  *   monthly packaging (Ridgeway), one bill matched to a WMS purchase order line and over by 40 units
  *     (the receipt match flags it) when the warehouse has the order;
@@ -70,14 +72,14 @@ function mondayOf(iso: string): string {
   return addDays(iso, -((day + 6) % 7));
 }
 
-/** The spec story without Crew: the agency billed 412.00 hours for last week. */
-const STORY_HOURS = '412.00';
+/** The story without Crew: the agency billed 176.00 hours for last week (16 more than a usual week). */
+const STORY_HOURS = '176.00';
 /** With Crew the agency bills this many hours more than Crew approved (SPEC 4.7.3: 412 against 396). */
 const STORY_GAP_HUNDREDTHS = 1600;
 
 /**
  * The hours on last week's agency bill: 16.00 more than Crew approved for the Crew week that holds
- * last Monday when Crew has approved hours for this agency, else 412.00.
+ * last Monday when Crew has approved hours for this agency, else 176.00.
  */
 async function agencyHoursForLastWeek(owner: DomainContext, vendorId: string, monday: string | undefined): Promise<string> {
   if (!monday) return STORY_HOURS;
@@ -88,6 +90,14 @@ async function agencyHoursForLastWeek(owner: DomainContext, vendorId: string, mo
   if (!Number.isFinite(hundredths) || hundredths <= 0) return STORY_HOURS;
   const billed = hundredths + STORY_GAP_HUNDREDTHS;
   return `${Math.floor(billed / 100)}.${String(billed % 100).padStart(2, '0')}`;
+}
+
+/** The hours Crew approved for this agency in the Crew week that holds `monday`, when Crew has any; else null. */
+async function crewApprovedHours(owner: DomainContext, vendorId: string, monday: string): Promise<string | null> {
+  const crew = await readAgencyHours(owner, { vendorId, weekStart: monday });
+  if (!crew.available) return null;
+  const value = Number(crew.hours);
+  return Number.isFinite(value) && value > 0 ? value.toFixed(2) : null;
 }
 
 export async function seedBills(owner: DomainContext, bookkeeper: DomainContext, approver: DomainContext): Promise<BillsSeedResult> {
@@ -151,11 +161,13 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
     const weeks: string[] = [];
     for (let monday = mondayOf(start); monday < thisMonday; monday = addDays(monday, 7)) weeks.push(monday);
 
-    // Weekly temp labor and freight. The last week's agency bill waits for approval (412.00 hours).
+    // Weekly temp labor and freight. The last week's agency bill waits for approval (16 hours over Crew).
     const lastWeekHours = await agencyHoursForLastWeek(owner, agency, weeks.at(-1));
     for (const [index, monday] of weeks.entries()) {
       const last = index === weeks.length - 1;
-      const hours = last ? lastWeekHours : `${between(372, 404)}.${random() < 0.5 ? '00' : '50'}`;
+      // Always draw, so the freight that follows stays the same whether or not Crew answers.
+      const drawn = `${between(150, 172)}.${random() < 0.5 ? '00' : '50'}`;
+      const hours = last ? lastWeekHours : ((await crewApprovedHours(owner, agency, monday)) ?? drawn);
       const billDate = addDays(monday, 7);
       await enter(agency, billDate, [{ description: `Temp labor, week of ${formatIsoDate(monday)}`, accountId: account('5100'), quantity: hours, unitPrice: '19.75', amountCents: null, unitLabel: 'hour' }], {
         vendorRef: `BS-${monday.replace(/-/g, '')}`,

@@ -4,16 +4,39 @@ import path from 'node:path';
 import { Client } from 'pg';
 import { databaseUrl, LEDGER_DIR, LEDGER_ENTITLED_ORGS, NOT_ENTITLED_ORG, ORG_SLUG, ROOT } from './env';
 
-/** Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, a few seconds); the seed runs Pulse's Ledger sync after the wipe and again at the end. */
+/** How many times a reseed runs before the flow fails: a busy dev server can hold a row lock long enough to fail one run. */
+const SEED_TRIES = 2;
+
+/** The seed's own words when it fails: the end of what it wrote to stderr, then stdout. */
+function seedOutput(error: unknown): string {
+  const failed = error as { stderr?: Buffer | string; stdout?: Buffer | string; message?: string };
+  const tail = (value: Buffer | string | undefined) => (value ? value.toString().trim().split(/\r?\n/).slice(-40).join('\n') : '');
+  return [tail(failed.stderr), tail(failed.stdout)].filter(Boolean).join('\n---\n') || (failed.message ?? String(error));
+}
+
+/**
+ * Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, a few seconds); the seed runs Pulse's Ledger sync after the
+ * wipe and again at the end. A failed run is tried once more; if that fails too, the error carries what the seed printed.
+ */
 export function reseedLedger(): void {
   const url = databaseUrl();
-  // A fixed command (the slug is a constant), so a shell string is safe and works with pnpm.cmd on Windows.
-  execSync(`pnpm db:seed ${ORG_SLUG}`, {
-    cwd: LEDGER_DIR,
-    env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
-    stdio: 'pipe',
-    timeout: 180_000,
-  });
+  let last = '';
+  for (let attempt = 1; attempt <= SEED_TRIES; attempt += 1) {
+    try {
+      // A fixed command (the slug is a constant), so a shell string is safe and works with pnpm.cmd on Windows.
+      execSync(`pnpm db:seed ${ORG_SLUG}`, {
+        cwd: LEDGER_DIR,
+        env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
+        stdio: 'pipe',
+        timeout: 240_000,
+      });
+      return;
+    } catch (error) {
+      last = seedOutput(error);
+      process.stderr.write(`reseedLedger: try ${attempt} of ${SEED_TRIES} failed:\n${last}\n`);
+    }
+  }
+  throw new Error(`The Ledger seed failed ${SEED_TRIES} times. Last output:\n${last}`);
 }
 
 /**

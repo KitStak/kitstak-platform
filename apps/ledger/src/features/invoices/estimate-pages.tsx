@@ -18,6 +18,7 @@ import {
 import { PageBlocked } from '@/features/access/page-blocked';
 import { Fact } from '@/features/setup/parts';
 import { invoiceEditorLists } from '@/server/domain/invoice-reads';
+import { listEstimateFiles } from '@/server/domain/attachments';
 import { orgToday } from '@/server/domain/invoices';
 import {
   ESTIMATE_TABS,
@@ -34,6 +35,7 @@ import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 import { EstimateEditor, type EstimateInitial } from './estimate-editor';
 import { EstimateActions } from './estimate-actions';
+import { InvoiceFiles } from './invoice-files';
 
 const TONES: Readonly<Record<EstimateShownStatus, BadgeTone>> = {
   draft: 'neutral',
@@ -203,6 +205,9 @@ export async function NewEstimatePage({ customer }: { readonly customer?: string
     memo: '',
     internalNote: '',
     lines: [],
+    discount: null,
+    files: [],
+    emailed: false,
   };
   return (
     <Page
@@ -238,7 +243,11 @@ export async function EstimatePage({ reference }: { readonly reference: string }
   const canWrite = page.can('invoice:write');
   const editable = canWrite && (doc.estimateStatus === 'draft' || doc.estimateStatus === 'sent');
   const title = doc.number ? `Estimate ${doc.number}` : 'Draft estimate';
-  const lists = editable ? await invoiceEditorLists(page.ctx) : null;
+  const [lists, files] = await Promise.all([
+    editable ? invoiceEditorLists(page.ctx) : Promise.resolve(null),
+    listEstimateFiles(page.ctx, doc.id),
+  ]);
+  const emailed = detail.emails.length > 0;
   return (
     <Page
       title={title}
@@ -299,6 +308,9 @@ export async function EstimatePage({ reference }: { readonly reference: string }
                 id: doc.id,
                 version: doc.version,
                 status: doc.estimateStatus === 'sent' ? 'sent' : 'draft',
+                emailed,
+                discount: doc.discount ? { kind: doc.discount.kind, value: doc.discount.value } : null,
+                files,
                 number: doc.number,
                 customerId: doc.customer.id,
                 issueDate: doc.issueDate,
@@ -342,7 +354,17 @@ export async function EstimatePage({ reference }: { readonly reference: string }
               </Table>
               <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 px-4 py-3 text-sm">
                 <dt className="text-fg-secondary">Subtotal</dt>
-                <dd className="text-right tabular-nums">{formatCents(doc.subtotalCents, doc.currency)}</dd>
+                <dd className="text-right tabular-nums">
+                  {formatCents(doc.discount?.itemsSubtotalCents ?? doc.subtotalCents, doc.currency)}
+                </dd>
+                {doc.discount ? (
+                  <>
+                    <dt className="text-fg-secondary">{doc.discount.label}</dt>
+                    <dd className="text-right tabular-nums" data-testid="estimate-discount">
+                      {formatCents(doc.discount.amountCents, doc.currency)}
+                    </dd>
+                  </>
+                ) : null}
                 <dt className="text-fg-secondary">Tax</dt>
                 <dd className="text-right tabular-nums">{formatCents(doc.taxCents, doc.currency)}</dd>
                 <dt className="font-semibold">Total</dt>
@@ -352,6 +374,11 @@ export async function EstimatePage({ reference }: { readonly reference: string }
               </dl>
             </Panel>
           )}
+          {!editable && files.length > 0 ? (
+            <Panel title="Files">
+              <InvoiceFiles invoiceId={doc.id} initial={files} canChange={false} documentKind="estimate" />
+            </Panel>
+          ) : null}
         </div>
         <div className="flex flex-col gap-4">
           <Panel title="Facts">
@@ -364,8 +391,14 @@ export async function EstimatePage({ reference }: { readonly reference: string }
           </Panel>
           <Panel title="Emails">
             {detail.emails.length === 0 ? (
-              <p className="text-sm text-fg-secondary">
-                {doc.number ? 'Not emailed yet. Use Send again to email it.' : 'Not sent yet.'}
+              <p className="text-sm text-fg-secondary" data-testid="estimate-not-emailed">
+                {!doc.number
+                  ? 'Not sent yet.'
+                  : doc.estimateStatus === 'sent'
+                    ? editable
+                      ? 'Marked as sent. Not emailed. Use Email it below to send it with the PDF and the accept link.'
+                      : 'Marked as sent. Not emailed.'
+                    : 'Marked as sent. Not emailed: it went to the customer another way.'}
               </p>
             ) : (
               <ul className="flex flex-col gap-3" data-testid="estimate-emails">

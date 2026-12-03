@@ -1,5 +1,5 @@
 /** 5.4 Money you owe and 5.5 expenses: bills, vendor credits, bill payments, expenses. */
-import { boolean, date, integer, jsonb, text, uuid } from 'drizzle-orm/pg-core';
+import { numeric, boolean, date, integer, jsonb, text, uuid } from 'drizzle-orm/pg-core';
 import type { BillStatus, ExpenseStatus } from '@/lib/ledger-enums';
 import { base, cents, deletedAt, hrs, ledgerSchema, posting, price, qty, src, tstz, version } from './_shared';
 
@@ -124,6 +124,11 @@ export const expenses = ledgerSchema.table('expenses', {
   voidReason: text('void_reason'),
   memo: text('memo'),
   reimbursementPaymentId: uuid('reimbursement_payment_id'),
+  /** Mileage (0015): miles driven, the rate per mile paid, and where the trip went. All or none. */
+  miles: numeric('miles', { precision: 10, scale: 1 }),
+  mileRate: numeric('mile_rate', { precision: 8, scale: 4 }),
+  tripFrom: text('trip_from'),
+  tripTo: text('trip_to'),
   ...posting(),
   ...deletedAt(),
   ...version(),

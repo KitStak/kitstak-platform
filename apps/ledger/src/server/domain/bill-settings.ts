@@ -13,6 +13,7 @@ import { scoped } from '@/server/db/scope';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { approvalRuleWords } from '@/lib/calc/bills';
 import { inCentsBounds, ZERO, type Cents } from '@/lib/money';
+import { parseMileRate } from '@/lib/calc/mileage';
 import { ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
 import { approverCount, approverOptions, billSettings } from './bill-core';
@@ -26,6 +27,8 @@ export interface ApprovalSettings {
   readonly agencyHoursTolerance: string;
   /** An expense of this much or more needs a receipt to be submitted (SPEC 4.8). */
   readonly receiptLimitCents: string;
+  /** What the shop pays a person per mile driven for work, like "0.7000". */
+  readonly mileageRate: string;
   readonly approverCount: number;
   readonly approvers: readonly { readonly userId: string; readonly name: string }[];
   readonly ruleWords: string;
@@ -37,7 +40,7 @@ export const approvalSettings = scoped(async function approvalSettings(ctx: Doma
   if (!access.rights.includes('ap:read') && !access.rights.includes('settings:manage')) throw forbidden("Your Ledger role doesn't include this.");
   const [settings, limit, count, approvers, vendors] = await Promise.all([
     billSettings(db, ctx),
-    db.execute<{ limit: string; receipt: string }>(sql`select write_off_limit_cents::text as limit, receipt_required_above_cents::text as receipt from ledger.settings where org_id = ${ctx.orgId}::uuid`),
+    db.execute<{ limit: string; receipt: string; mileage: string }>(sql`select write_off_limit_cents::text as limit, receipt_required_above_cents::text as receipt, mileage_rate::text as mileage from ledger.settings where org_id = ${ctx.orgId}::uuid`),
     approverCount(ctx),
     approverOptions(ctx),
     db.execute<{ id: string; name: string }>(
@@ -51,6 +54,7 @@ export const approvalSettings = scoped(async function approvalSettings(ctx: Doma
     priceToleranceBp: settings.priceToleranceBp,
     agencyHoursTolerance: settings.agencyHoursTolerance,
     receiptLimitCents: limit.rows[0]?.receipt ?? '2500',
+    mileageRate: limit.rows[0]?.mileage ?? '0.7000',
     approverCount: count,
     approvers,
     ruleWords: approvalRuleWords({ separateApproval: settings.separateApproval, approverCount: count }),
@@ -66,6 +70,8 @@ export interface ApprovalSettingsInput {
   readonly agencyHoursTolerance: string;
   /** Left out: unchanged. */
   readonly receiptLimitCents?: Cents;
+  /** Typed rate per mile, like "0.70". Left out: unchanged. */
+  readonly mileageRate?: string;
 }
 
 export const saveApprovalSettings = scoped(async function saveApprovalSettings(ctx: DomainContext, input: ApprovalSettingsInput): Promise<void> {
@@ -75,20 +81,23 @@ export const saveApprovalSettings = scoped(async function saveApprovalSettings(c
   if (!Number.isInteger(input.priceToleranceBp) || input.priceToleranceBp < 0 || input.priceToleranceBp > 5000) throw invalid('Pick a price tolerance from 0% to 50%.', { priceTolerance: '0 to 50.' });
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(input.agencyHoursTolerance)) throw invalid('Type the hours tolerance, like 0.50.', { agencyHoursTolerance: 'Like 0.50.' });
   if (input.receiptLimitCents !== undefined && (input.receiptLimitCents < ZERO || !inCentsBounds(input.receiptLimitCents))) throw invalid('Type the receipt amount, like 25.00. Zero means every expense needs a receipt.', { receiptLimit: 'Zero or more.' });
+  const mileageRate = input.mileageRate === undefined ? null : parseMileRate(input.mileageRate);
+  if (input.mileageRate !== undefined && mileageRate === null) throw invalid('Type the rate per mile, like 0.70. It can be up to $10.', { mileageRate: 'Like 0.70.' });
   await db.transaction(async (tx) => {
     const before = await billSettings(tx, ctx);
     await tx.execute(
       sql`update ledger.settings set separate_approval = ${input.separateApproval}, auto_approve_below_cents = ${input.autoApproveBelowCents === null ? null : input.autoApproveBelowCents.toString()}::bigint,
                  write_off_limit_cents = ${input.writeOffLimitCents.toString()}::bigint, price_tolerance_bp = ${input.priceToleranceBp},
                  agency_hours_tolerance = ${input.agencyHoursTolerance}::numeric,
-                 receipt_required_above_cents = coalesce(${input.receiptLimitCents === undefined ? null : input.receiptLimitCents.toString()}::bigint, receipt_required_above_cents), version = version + 1, updated_at = now()
+                 receipt_required_above_cents = coalesce(${input.receiptLimitCents === undefined ? null : input.receiptLimitCents.toString()}::bigint, receipt_required_above_cents),
+                 mileage_rate = coalesce(${mileageRate}::numeric, mileage_rate), version = version + 1, updated_at = now()
            where org_id = ${ctx.orgId}::uuid`,
     );
     await logActivity(tx, ctx, {
       verb: 'settings.approvals_changed',
       entityType: 'settings',
       before: { separateApproval: before.separateApproval, autoApproveBelowCents: before.autoApproveBelowCents?.toString() ?? null, priceToleranceBp: before.priceToleranceBp },
-      after: { separateApproval: input.separateApproval, autoApproveBelowCents: input.autoApproveBelowCents?.toString() ?? null, priceToleranceBp: input.priceToleranceBp, writeOffLimitCents: input.writeOffLimitCents.toString() },
+      after: { separateApproval: input.separateApproval, autoApproveBelowCents: input.autoApproveBelowCents?.toString() ?? null, priceToleranceBp: input.priceToleranceBp, writeOffLimitCents: input.writeOffLimitCents.toString(), ...(mileageRate ? { mileageRate } : {}) },
     });
   });
 });

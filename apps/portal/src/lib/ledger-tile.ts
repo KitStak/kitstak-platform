@@ -15,6 +15,8 @@ export interface LedgerTileCounts {
   readonly pastDueCount: number | null;
   readonly billsDueSoonCents: string | null;
   readonly billsDueSoonCount: number | null;
+  /** Bills already past their due date. Left out by older bridges: then only the next 7 days count. */
+  readonly billsPastDueCents?: string | null;
   readonly billsPastDueCount: number | null;
 }
 
@@ -34,6 +36,12 @@ export function wholeDollars(cents: string | null): string {
   return WHOLE.format(Number.isFinite(value) ? Math.round(value / 100) : 0);
 }
 
+/** Two amounts in cents as text, added; anything that is not a number counts as 0. */
+function addCents(a: string | null | undefined, b: string | null | undefined): string {
+  const whole = (value: string | null | undefined): bigint => (value && /^-?\d+$/.test(value) ? BigInt(value) : BigInt(0));
+  return (whole(a) + whole(b)).toString();
+}
+
 const count = (n: number | null, one: string, many: string): string => {
   const value = Math.max(0, Math.trunc(n ?? 0));
   return `${value} ${value === 1 ? one : many}`;
@@ -44,11 +52,18 @@ export function ledgerTileStat(counts: LedgerTileCounts | null): string | null {
   if (!counts) return null;
   const parts: string[] = [];
   if (counts.seesAr) parts.push(`${wholeDollars(counts.owedToYouCents)} owed to you`);
-  if (counts.seesAp) parts.push(`${count(counts.billsDueSoonCount, 'bill', 'bills')} due this week`);
+  if (counts.seesAp) {
+    const late = Math.max(0, Math.trunc(counts.billsPastDueCount ?? 0));
+    parts.push(
+      late > 0
+        ? `${count(late, 'bill', 'bills')} past due`
+        : `${count(counts.billsDueSoonCount, 'bill', 'bills')} due this week`,
+    );
+  }
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
-/** "Money owed to you" (needs the receivables right) and "Bills due" (needs the payables right). */
+/** "Money owed to you" (needs the receivables right) and "Bills to pay this week" (needs the payables right). */
 export function moneyHomeTiles(counts: LedgerTileCounts | null): readonly MoneyHomeTile[] {
   if (!counts) return [];
   const tiles: MoneyHomeTile[] = [];
@@ -62,11 +77,14 @@ export function moneyHomeTiles(counts: LedgerTileCounts | null): readonly MoneyH
     });
   }
   if (counts.seesAp) {
+    // What has to be paid by a week from today: the bills already late plus the ones coming due.
+    const late = Math.max(0, Math.trunc(counts.billsPastDueCount ?? 0));
+    const soon = `${count(counts.billsDueSoonCount, 'bill', 'bills')} due in the next 7 days`;
     tiles.push({
       key: 'bills',
-      label: 'Bills due',
-      value: wholeDollars(counts.billsDueSoonCents),
-      caption: `${count(counts.billsDueSoonCount, 'bill', 'bills')} due in the next 7 days${(counts.billsPastDueCount ?? 0) > 0 ? `, ${count(counts.billsPastDueCount, 'bill', 'bills')} past due` : ''}`,
+      label: 'Bills to pay this week',
+      value: wholeDollars(addCents(counts.billsDueSoonCents, late > 0 ? counts.billsPastDueCents : null)),
+      caption: late > 0 ? `${wholeDollars(counts.billsPastDueCents ?? null)} already past due on ${count(late, 'bill', 'bills')}, ${soon}` : soon,
       path: '/bills',
     });
   }

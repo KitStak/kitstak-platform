@@ -1,5 +1,5 @@
 import { apiUploadRoute } from '@/server/http/api';
-import { uploadBillFile, uploadExpenseFile, uploadInvoiceFile } from '@/server/domain/attachments';
+import { uploadBillFile, uploadEstimateFile, uploadExpenseFile, uploadInvoiceFile } from '@/server/domain/attachments';
 import { uploadLogo } from '@/server/domain/general-settings';
 import { DomainError } from '@/server/errors';
 
@@ -10,7 +10,8 @@ export const maxDuration = 30;
  * `for=expense` with an optional `expenseId` (a receipt; any role that adds expenses), or an optional
  * `billId` (the paper bill; `bill:enter`), or `for=logo` (the invoice logo, PNG or JPG up to 1 MB;
  * `settings:manage`), or `for=invoice` with `invoiceId` (a file that can go out with the invoice
- * email; `invoice:write`). The domain checks the right of each.
+ * email; `invoice:write`), or `for=estimate` with `estimateId` (the same, on an estimate). The domain
+ * checks the right of each.
  */
 export const POST = apiUploadRoute(
   async ({ ctx, form }) => {
@@ -32,6 +33,19 @@ export const POST = apiUploadRoute(
         throw new DomainError('VALIDATION', 'Save the invoice first, then add files to it.');
       return uploadInvoiceFile(ctx, {
         invoiceId,
+        name: file.name,
+        contentType: file.type,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+      });
+    }
+    if (purpose === 'estimate') {
+      const estimateId = form.get('estimateId');
+      if (!(file instanceof File))
+        throw new DomainError('VALIDATION', 'Pick a photo or PDF to add to the estimate.');
+      if (typeof estimateId !== 'string' || !estimateId)
+        throw new DomainError('VALIDATION', 'Save the estimate first, then add files to it.');
+      return uploadEstimateFile(ctx, {
+        estimateId,
         name: file.name,
         contentType: file.type,
         bytes: new Uint8Array(await file.arrayBuffer()),

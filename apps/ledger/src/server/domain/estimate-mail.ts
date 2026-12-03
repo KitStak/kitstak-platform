@@ -11,7 +11,7 @@ import { scoped } from '@/server/db/scope';
 import { renderInvoicePdf } from '@/server/pdf/invoice';
 import { renderEstimateEmail } from '@/server/mail/estimate-email';
 import type { EmailAttachmentMeta } from '@/server/db/schema/receivables';
-import { appOrigin } from './invoice-email';
+import { appOrigin, filesForEmail } from './invoice-email';
 import { estimateFileName, readEstimateDocument } from './estimate-document';
 import { issueEstimateLink, publicEstimatePath } from './estimate-links';
 import type { DomainContext } from './_shared';
@@ -40,8 +40,10 @@ export const deliverEstimateEmail = scoped(async function deliverEstimateEmail(
   if (provider === 'none' || (provider === 'resend' && !resendReady())) return null;
   const doc = await readEstimateDocument(ctx, email.entity_id);
   const bytes = await renderInvoicePdf(doc);
+  const extra = await filesForEmail(ctx, doc.id, 'estimate');
   const attachments: EmailAttachmentMeta[] = [
     { filename: estimateFileName(doc), contentType: 'application/pdf', sizeBytes: bytes.byteLength },
+    ...extra.map((file) => ({ filename: file.name, contentType: file.contentType, sizeBytes: file.content.byteLength })),
   ];
   if (provider === 'outbox') {
     await db.execute(
@@ -76,7 +78,10 @@ export const deliverEstimateEmail = scoped(async function deliverEstimateEmail(
       text: rendered.text,
       html: rendered.html,
       dedupeKey: `${email.dedupe_key}:${to.toLowerCase()}`,
-      attachments: [{ filename: attachments[0]!.filename, contentType: 'application/pdf', content: bytes }],
+      attachments: [
+        { filename: attachments[0]!.filename, contentType: 'application/pdf', content: bytes },
+        ...extra.map((file) => ({ filename: file.name, contentType: file.contentType, content: file.content })),
+      ],
     });
     if (sent.ok) providerId ??= sent.messageId;
     else if (!ALREADY_TAKEN.test(sent.error)) {

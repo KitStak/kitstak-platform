@@ -37,11 +37,16 @@ import {
   totalsWithDiscount,
   type EditorLine,
 } from './lines-grid';
+import { InvoiceFiles } from './invoice-files';
+import type { DiscountInput } from '@/lib/calc/discount';
+import type { InvoiceFileRow } from '@/server/domain/attachments';
 
 export interface EstimateInitial {
   readonly id: string | null;
   readonly version: number | null;
   readonly status: 'draft' | 'sent';
+  /** It went by email at least once (Send again), or was only marked as sent (Email it). */
+  readonly emailed: boolean;
   readonly number: string | null;
   readonly customerId: string | null;
   readonly issueDate: string;
@@ -50,6 +55,9 @@ export interface EstimateInitial {
   readonly memo: string;
   readonly internalNote: string;
   readonly lines: readonly Omit<EditorLine, 'key'>[];
+  readonly discount: DiscountInput | null;
+  /** Files on the estimate; they go with its email when ticked, and onto the invoice it becomes. */
+  readonly files: readonly InvoiceFileRow[];
 }
 
 type Errors = Readonly<Record<string, string>>;
@@ -74,6 +82,7 @@ export function EstimateEditor({
   const [lines, setLines] = useState<EditorLine[]>(() =>
     initial.lines.length > 0 ? initial.lines.map((line) => ({ ...line, key: newLineKey() })) : [blankLine()],
   );
+  const [discount, setDiscount] = useState<DiscountInput | null>(initial.discount);
   const [showAccounts, setShowAccounts] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -85,7 +94,10 @@ export function EstimateEditor({
   });
 
   const customer = lists.customers.find((row) => row.id === customerId) ?? null;
-  const total = useMemo(() => totalsWithDiscount(lines, lists, null).totals.totalCents, [lines, lists]);
+  const total = useMemo(
+    () => totalsWithDiscount(lines, lists, discount).totals.totalCents,
+    [lines, lists, discount],
+  );
   const sendTo = customer?.billingEmails.join(', ') ?? '';
   const sent = initial.status === 'sent';
 
@@ -112,6 +124,8 @@ export function EstimateEditor({
     memo: memo || null,
     internalNote: internalNote || null,
     lines: linesForSave(lines, lists),
+    discount:
+      discount && discount.value.trim() !== '' ? { kind: discount.kind, value: discount.value.trim() } : null,
   });
 
   const fail = (error: { message: string; fields?: Readonly<Record<string, string>> }) => {
@@ -268,8 +282,27 @@ export function EstimateEditor({
           errors={errors}
         />
         <div className="mt-4">
-          <EditorTotals lines={lines} lists={lists} />
+          <EditorTotals lines={lines} lists={lists} discount={discount} onDiscountChange={setDiscount} />
+          {errors.discount ? (
+            <p className="mt-2 text-right text-sm text-danger-text">{errors.discount}</p>
+          ) : null}
         </div>
+      </Panel>
+
+      <Panel title="Files">
+        {saved.id ? (
+          <InvoiceFiles
+            invoiceId={saved.id}
+            initial={initial.files}
+            canChange
+            documentKind="estimate"
+          />
+        ) : (
+          <p className="text-sm text-fg-secondary">
+            Save the draft first, then add a drawing, a photo or a PDF. Ticked files go with the email, and
+            all of them move to the invoice when you turn it into one.
+          </p>
+        )}
       </Panel>
 
       <Panel>
@@ -328,7 +361,8 @@ export function EstimateEditor({
           <Button
             variant="secondary"
             onClick={() => setConfirm('mark')}
-            disabled={pending || !customerId}
+            disabled={pending || !customerId || total <= BigInt(0)}
+            title={total <= BigInt(0) ? 'Add a price first' : undefined}
             data-testid="estimate-mark-sent"
           >
             Mark as sent
@@ -337,10 +371,10 @@ export function EstimateEditor({
         <Button
           leadingIcon={<Send aria-hidden />}
           onClick={() => setConfirm('send')}
-          disabled={pending || !customerId || sendTo === ''}
+          disabled={pending || !customerId || sendTo === '' || total <= BigInt(0)}
           data-testid="estimate-send"
         >
-          {sent ? 'Send again' : 'Send'}
+          {sent ? (initial.emailed ? 'Send again' : 'Email it') : 'Send'}
         </Button>
       </div>
 

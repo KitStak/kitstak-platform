@@ -159,6 +159,14 @@ and suggested 1,090 ms (10 s), a month closed 165 ms (10 s). Aging reads only do
 The `/ledger` site screenshots (`apps/web/src/components/ledger/ledger-shots.ts`, `apps/web/public/ledger/shots/`) are real screens of
 the seeded kitstak org.
 
+Polish round 3 (2026-12-03, migration `0015_ledger_estimates_mileage.sql`): `/invoices/estimates` and `/invoices/estimates/[ref]` are
+record routes in `route-missing.ts` (a full page load no longer 404s); estimates keep a discount (`estimate_lines.source_ref`, like invoices)
+and files (`attachments.entity_type = 'estimate'`, ticked ones go with the estimate email), both copied by Turn into invoice; a blank or
+$0.00 estimate cannot be sent or marked sent. Mileage: "Miles I drove" on a new expense, miles times `settings.mileage_rate` (Settings,
+Approvals) on the travel account (6700, or `settings.mileage_account_id`), the rate kept on the expense, no receipt needed
+(`lib/calc/mileage.ts`). Seed step 6b (`seed/volume.ts`) adds paid fulfillment invoices so every finished month lands at 10 to 25% profit
+after the close step's accrual. Flow 16 `e2e/estimates.spec.ts`; DB tests `round3.db.test.ts`.
+
 Site promises (`apps/web/src/components/ledger/ledger-content.ts`, `apps/web/content/docs/ledger/*`) and the screen that keeps each:
 - [x] Invoices from WMS bill lines: Send to Ledger on the WMS bill page, drafts on `/invoices` (flow 3).
 - [x] Invoices from Pulse Ready to bill and from a program price card (`pulse-bridge`, `program-invoices.ts`, flow 4).

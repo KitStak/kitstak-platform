@@ -189,6 +189,7 @@ const approvalSchema = z.object({
   pricePercent: z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, 'A percent, like 2.'),
   agencyHoursTolerance: z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, 'Hours, like 0.50.'),
   receiptLimit: z.string().trim().max(24).optional(),
+  mileageRate: z.string().trim().max(12).optional(),
 });
 
 export async function saveApprovalSettingsAction(input: z.input<typeof approvalSchema>): Promise<ActionResult<void>> {
@@ -200,6 +201,7 @@ export async function saveApprovalSettingsAction(input: z.input<typeof approvalS
       priceToleranceBp: Math.round(Number(data.pricePercent) * 100),
       agencyHoursTolerance: data.agencyHoursTolerance,
       receiptLimitCents: data.receiptLimit === undefined || data.receiptLimit === '' ? undefined : money(data.receiptLimit, ['receiptLimit'])!,
+      mileageRate: data.mileageRate === undefined || data.mileageRate === '' ? undefined : data.mileageRate,
     }),
   );
 }

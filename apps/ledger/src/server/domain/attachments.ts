@@ -189,7 +189,8 @@ export const readAttachment = scoped(async function readAttachment(
   if (!row || !row.data) throw notFound('That file');
   const mine = row.uploaded_by !== null && row.uploaded_by === actorUserId(ctx);
   const allowed =
-    row.entity_type === 'settings' || (row.entity_type === 'invoice' && row.entity_id !== null)
+    row.entity_type === 'settings' ||
+    ((row.entity_type === 'invoice' || row.entity_type === 'estimate') && row.entity_id !== null)
       ? (await ledgerAccessFor(ctx)).rights.includes('money:read')
       : row.entity_id === null
         ? mine
@@ -394,6 +395,50 @@ export interface InvoiceFileRow extends AttachmentRow {
   readonly sendWithEmail: boolean;
 }
 
+type DocumentKind = 'invoice' | 'estimate';
+
+/** Stores one file on an invoice or an estimate after the checks; `send_with_email` starts on. */
+async function storeDocumentFile(
+  ctx: DomainContext,
+  kind: DocumentKind,
+  input: { readonly documentId: string; readonly name: string; readonly contentType: string; readonly bytes: Uint8Array },
+): Promise<InvoiceFileRow> {
+  if (input.bytes.byteLength === 0) throw invalid('That file is empty.');
+  if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES)
+    throw invalid('Files can be up to 10 MB. Take a smaller photo, or save the PDF smaller.');
+  const type = sniffType(input.bytes, input.contentType);
+  if (!type)
+    throw invalid(
+      'Ledger keeps photos (JPG, PNG, WEBP, HEIC, GIF) and PDF files. This file is something else.',
+    );
+  const name = safeName(input.name);
+  return db.transaction(async (tx) => {
+    const result = await tx.execute<{ id: string; created_at: string }>(
+      sql`insert into ledger.attachments (org_id, entity_type, entity_id, name, content_type, size_bytes, storage, data, uploaded_by, send_with_email)
+          values (${ctx.orgId}::uuid, ${kind}, ${input.documentId}::uuid, ${name}, ${type}, ${input.bytes.byteLength}, 'db', ${Buffer.from(input.bytes)}, ${actorUserId(ctx)}::uuid, true)
+          returning id, created_at::text`,
+    );
+    const row = result.rows[0]!;
+    await logActivity(tx, ctx, {
+      verb: 'attachment.added',
+      entityType: kind,
+      entityId: input.documentId,
+      after: { attachmentId: row.id, name, sizeBytes: input.bytes.byteLength },
+    });
+    return {
+      id: row.id,
+      name,
+      contentType: type,
+      sizeBytes: input.bytes.byteLength,
+      uploadedBy: actorUserId(ctx),
+      uploadedByName: ctx.userName,
+      createdAt: row.created_at,
+      url: urlOf(row.id),
+      sendWithEmail: true,
+    };
+  });
+}
+
 /**
  * Stores one file on an invoice or credit note (a signed work order, a delivery photo). It goes out
  * with the next email when `sendWithEmail` is on, which it is by default.
@@ -409,51 +454,59 @@ export const uploadInvoiceFile = scoped(async function uploadInvoiceFile(
 ): Promise<InvoiceFileRow> {
   await requireRight(ctx, 'invoice:write');
   if (!isUuid(input.invoiceId)) throw notFound('That invoice');
-  if (input.bytes.byteLength === 0) throw invalid('That file is empty.');
-  if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES)
-    throw invalid('Files can be up to 10 MB. Take a smaller photo, or save the PDF smaller.');
-  const type = sniffType(input.bytes, input.contentType);
-  if (!type)
-    throw invalid(
-      'Ledger keeps photos (JPG, PNG, WEBP, HEIC, GIF) and PDF files. This file is something else.',
-    );
   const invoice = await db.execute<{ status: string }>(
     sql`select status from ledger.invoices where org_id = ${ctx.orgId}::uuid and id = ${input.invoiceId}::uuid`,
   );
   const status = invoice.rows[0]?.status;
   if (!status) throw notFound('That invoice');
   if (status === 'void') throw conflict('This invoice is voided, so nothing more can be added to it.');
-  const name = safeName(input.name);
-  return db.transaction(async (tx) => {
-    const result = await tx.execute<{ id: string; created_at: string }>(
-      sql`insert into ledger.attachments (org_id, entity_type, entity_id, name, content_type, size_bytes, storage, data, uploaded_by, send_with_email)
-          values (${ctx.orgId}::uuid, 'invoice', ${input.invoiceId}::uuid, ${name}, ${type}, ${input.bytes.byteLength}, 'db', ${Buffer.from(input.bytes)}, ${actorUserId(ctx)}::uuid, true)
-          returning id, created_at::text`,
-    );
-    const row = result.rows[0]!;
-    await logActivity(tx, ctx, {
-      verb: 'attachment.added',
-      entityType: 'invoice',
-      entityId: input.invoiceId,
-      after: { attachmentId: row.id, name, sizeBytes: input.bytes.byteLength },
-    });
-    return {
-      id: row.id,
-      name,
-      contentType: type,
-      sizeBytes: input.bytes.byteLength,
-      uploadedBy: actorUserId(ctx),
-      uploadedByName: ctx.userName,
-      createdAt: row.created_at,
-      url: urlOf(row.id),
-      sendWithEmail: true,
-    };
-  });
+  return storeDocumentFile(ctx, 'invoice', { ...input, documentId: input.invoiceId });
+});
+
+/**
+ * Stores one file on an estimate (a drawing, a photo of the site). It goes with the estimate email
+ * when ticked, and moves to the invoice the estimate becomes.
+ */
+export const uploadEstimateFile = scoped(async function uploadEstimateFile(
+  ctx: DomainContext,
+  input: {
+    readonly estimateId: string;
+    readonly name: string;
+    readonly contentType: string;
+    readonly bytes: Uint8Array;
+  },
+): Promise<InvoiceFileRow> {
+  await requireRight(ctx, 'invoice:write');
+  if (!isUuid(input.estimateId)) throw notFound('That estimate');
+  const estimate = await db.execute<{ status: string }>(
+    sql`select status from ledger.estimates where org_id = ${ctx.orgId}::uuid and id = ${input.estimateId}::uuid and deleted_at is null`,
+  );
+  const status = estimate.rows[0]?.status;
+  if (!status) throw notFound('That estimate');
+  if (status === 'invoiced')
+    throw conflict('This estimate is already an invoice, and its files moved there. Add the file to the invoice.');
+  return storeDocumentFile(ctx, 'estimate', { ...input, documentId: input.estimateId });
 });
 
 /** The files on one invoice, oldest first (the order they go out in). */
 export const listInvoiceFiles = scoped(async function listInvoiceFiles(
   ctx: DomainContext,
+  invoiceId: string,
+): Promise<readonly InvoiceFileRow[]> {
+  return listDocumentFiles(ctx, 'invoice', invoiceId);
+});
+
+/** The files on one estimate, oldest first. */
+export const listEstimateFiles = scoped(async function listEstimateFiles(
+  ctx: DomainContext,
+  estimateId: string,
+): Promise<readonly InvoiceFileRow[]> {
+  return listDocumentFiles(ctx, 'estimate', estimateId);
+});
+
+async function listDocumentFiles(
+  ctx: DomainContext,
+  kind: DocumentKind,
   invoiceId: string,
 ): Promise<readonly InvoiceFileRow[]> {
   if (!isUuid(invoiceId) || !(await ledgerAccessFor(ctx)).rights.includes('money:read')) return [];
@@ -469,7 +522,7 @@ export const listInvoiceFiles = scoped(async function listInvoiceFiles(
   }>(
     sql`select a.id, a.name, a.content_type, a.size_bytes, a.uploaded_by, u.name as who, a.created_at::text, a.send_with_email from ledger.attachments a
           left join core."user" u on u.id = a.uploaded_by
-         where a.org_id = ${ctx.orgId}::uuid and a.entity_type = 'invoice' and a.entity_id = ${invoiceId}::uuid order by a.created_at`,
+         where a.org_id = ${ctx.orgId}::uuid and a.entity_type = ${kind} and a.entity_id = ${invoiceId}::uuid order by a.created_at`,
   );
   return result.rows.map((row) => ({
     id: row.id,
@@ -482,9 +535,9 @@ export const listInvoiceFiles = scoped(async function listInvoiceFiles(
     url: urlOf(row.id),
     sendWithEmail: row.send_with_email,
   }));
-});
+}
 
-/** Ticks or clears "Send with the email" on one invoice file. */
+/** Ticks or clears "Send with the email" on one invoice or estimate file. */
 export const setInvoiceFileSend = scoped(async function setInvoiceFileSend(
   ctx: DomainContext,
   id: string,
@@ -493,21 +546,21 @@ export const setInvoiceFileSend = scoped(async function setInvoiceFileSend(
   await requireRight(ctx, 'invoice:write');
   if (!isUuid(id)) throw notFound('That file');
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ entity_id: string | null; name: string }>(
-      sql`update ledger.attachments set send_with_email = ${send} where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid and entity_type = 'invoice' returning entity_id, name`,
+    const found = await tx.execute<{ entity_id: string | null; entity_type: DocumentKind; name: string }>(
+      sql`update ledger.attachments set send_with_email = ${send} where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid and entity_type in ('invoice', 'estimate') returning entity_id, entity_type, name`,
     );
     const row = found.rows[0];
     if (!row) throw notFound('That file');
     await logActivity(tx, ctx, {
       verb: send ? 'attachment.send_on' : 'attachment.send_off',
-      entityType: 'invoice',
+      entityType: row.entity_type,
       entityId: row.entity_id,
       after: { attachmentId: id, name: row.name },
     });
   });
 });
 
-/** Removes a file from an invoice. Files already emailed stay in the customer's inbox; Ledger keeps the email record. */
+/** Removes a file from an invoice or an estimate. Files already emailed stay in the customer's inbox; Ledger keeps the email record. */
 export const removeInvoiceFile = scoped(async function removeInvoiceFile(
   ctx: DomainContext,
   id: string,
@@ -515,14 +568,14 @@ export const removeInvoiceFile = scoped(async function removeInvoiceFile(
   await requireRight(ctx, 'invoice:write');
   if (!isUuid(id)) throw notFound('That file');
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ entity_id: string | null; name: string }>(
-      sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid and entity_type = 'invoice' returning entity_id, name`,
+    const found = await tx.execute<{ entity_id: string | null; entity_type: DocumentKind; name: string }>(
+      sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid and entity_type in ('invoice', 'estimate') returning entity_id, entity_type, name`,
     );
     const row = found.rows[0];
     if (!row) throw notFound('That file');
     await logActivity(tx, ctx, {
       verb: 'attachment.removed',
-      entityType: 'invoice',
+      entityType: row.entity_type,
       entityId: row.entity_id,
       before: { attachmentId: id, name: row.name },
     });

@@ -19,6 +19,9 @@ export const settings = ledgerSchema.table('settings', {
   autoApproveBelowCents: cents('auto_approve_below_cents'),
   writeOffLimitCents: cents('write_off_limit_cents').notNull().default(BigInt(50000)),
   receiptRequiredAboveCents: cents('receipt_required_above_cents').notNull().default(BigInt(2500)),
+  /** Paid per mile driven for work (0015), and the cost account it goes to (null: the travel account). */
+  mileageRate: numeric('mileage_rate', { precision: 8, scale: 4 }).notNull().default('0.7000'),
+  mileageAccountId: uuid('mileage_account_id'),
   priceToleranceBp: integer('price_tolerance_bp').notNull().default(200),
   agencyHoursTolerance: numeric('agency_hours_tolerance', { precision: 6, scale: 2 }).notNull().default('0.50'),
   promiseGraceDays: smallint('promise_grace_days').notNull().default(2),

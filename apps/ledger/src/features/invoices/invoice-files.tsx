@@ -1,8 +1,9 @@
 'use client';
 /**
- * Files on an invoice (a signed work order, a delivery photo). Each one can go out with the invoice
- * email ("Send with the email"); the PDF of the invoice always goes. Uploads reuse the bill files
- * route (`POST /api/v1/attachments`, `for=invoice`), and every read is access checked there.
+ * Files on an invoice or an estimate (a signed work order, a delivery photo, a drawing). Each one can
+ * go out with the email ("Send with the email"); the PDF always goes. Uploads reuse the bill files
+ * route (`POST /api/v1/attachments`, `for=invoice` or `for=estimate`), and every read is access
+ * checked there. An estimate's files move to the invoice it becomes.
  */
 import { useRef, useState } from 'react';
 import { FileText, Paperclip, Trash2 } from 'lucide-react';
@@ -15,10 +16,13 @@ export function InvoiceFiles({
   invoiceId,
   initial,
   canChange,
+  documentKind = 'invoice',
 }: {
+  /** The invoice's id, or the estimate's when `documentKind` is `estimate`. */
   readonly invoiceId: string;
   readonly initial: readonly InvoiceFileRow[];
   readonly canChange: boolean;
+  readonly documentKind?: 'invoice' | 'estimate';
 }) {
   const [files, setFiles] = useState<readonly InvoiceFileRow[]>(initial);
   const [busy, setBusy] = useState(false);
@@ -36,8 +40,8 @@ export function InvoiceFiles({
         }
         const form = new FormData();
         form.append('file', file);
-        form.append('for', 'invoice');
-        form.append('invoiceId', invoiceId);
+        form.append('for', documentKind);
+        form.append(documentKind === 'estimate' ? 'estimateId' : 'invoiceId', invoiceId);
         const response = await fetch('/api/v1/attachments', {
           method: 'POST',
           body: form,

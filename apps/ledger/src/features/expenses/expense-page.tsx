@@ -11,6 +11,7 @@ import { Fact } from '@/features/setup/parts';
 import { expenseFormData, getExpenseDetail, offeredApprovers, type ExpenseDetail } from '@/server/domain/expense-reads';
 import { ledgerPage, type LedgerPage } from '@/server/page';
 import { receiptRuleWords } from '@/lib/calc/expenses';
+import { mileageWords } from '@/lib/calc/mileage';
 import { formatIsoDate } from '@/lib/dates';
 import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
@@ -104,7 +105,7 @@ async function ExpenseView({ page, detail }: { readonly page: LedgerPage; readon
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(280px,400px)_minmax(0,1fr)]" data-testid="expense-detail">
         <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
-          <Panel title="The receipt">
+          <Panel title={detail.mileage ? 'Photos' : 'The receipt'}>
             <ExpenseReceipts expenseId={detail.id} files={detail.files} canChange={false} />
             {detail.files.length === 0 && detail.receipt.needed && changeable ? (
               <p className="mt-2 text-xs text-warning-text">{receiptRuleWords(BigInt(detail.receipt.limitCents), formatCents)} Choose Change to add the photo.</p>
@@ -117,14 +118,20 @@ async function ExpenseView({ page, detail }: { readonly page: LedgerPage; readon
           <Panel>
             <dl className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
               <Fact label="Amount" value={formatCents(detail.amountCents)} />
-              <Fact label="Spent on" value={formatIsoDate(detail.spentOn)} />
-              <Fact label="Paid with" value={detail.kind === 'card' ? (detail.paidFrom?.label ?? 'Company card') : 'Their own money'} />
+              <Fact label={detail.mileage ? 'Drove on' : 'Spent on'} value={formatIsoDate(detail.spentOn)} />
+              <Fact label="Paid with" value={detail.mileage ? 'Their own car' : detail.kind === 'card' ? (detail.paidFrom?.label ?? 'Company card') : 'Their own money'} />
               <Fact label="Whose" value={detail.isMine ? 'Yours' : detail.person.name} />
               <Fact label="Approver" value={detail.approval.approverName} />
             </dl>
             <div className="mt-3">
               <ExpenseKindChip kind={detail.kind} />
             </div>
+            {detail.mileage ? (
+              <p className="mt-3 text-sm text-fg-secondary" data-testid="expense-mileage">
+                {mileageWords(detail.mileage.miles, detail.mileage.rate)}
+                {detail.mileage.tripFrom || detail.mileage.tripTo ? `, from ${detail.mileage.tripFrom ?? 'not given'} to ${detail.mileage.tripTo ?? 'not given'}` : ''}.
+              </p>
+            ) : null}
             {detail.memo ? <p className="mt-3 text-sm whitespace-pre-wrap text-fg-secondary">{detail.memo}</p> : null}
           </Panel>
 

@@ -4,7 +4,8 @@
  * then the amount, how it was paid, the category and, when it applies, the client or Pulse job, in
  * under 30 seconds. One clear main action: "Send for approval". "Save draft" keeps it to finish
  * later. "Split it" spreads one receipt over several categories or clients; the lines must add up to
- * the receipt and the screen says what is left.
+ * the receipt and the screen says what is left. "Miles I drove" pays a person back for driving for work:
+ * miles times the shop's rate, no receipt needed.
  */
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -15,6 +16,7 @@ import { createExpenseAction, updateExpenseAction } from '@/server/actions/expen
 import type { AttachmentRow } from '@/server/domain/attachments';
 import type { ExpenseDetail, ExpenseFormData } from '@/server/domain/expense-reads';
 import { receiptNeeded, receiptRuleWords, splitEvenly, splitLeft } from '@/lib/calc/expenses';
+import { mileageCents, mileageWords, parseMiles } from '@/lib/calc/mileage';
 import type { ExpenseKind } from '@/lib/ledger-enums';
 import { centsToInput, formatCents, parseMoney } from '@/lib/money';
 import { routes } from '@/lib/routes';
@@ -53,7 +55,10 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
   const [pending, startTransition] = useTransition();
   const [files, setFiles] = useState<readonly AttachmentRow[]>(existing?.files ?? []);
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amountCents) : (prefill?.amount ?? ''));
-  const [kind, setKind] = useState<ExpenseKind>(existing?.kind ?? (data.cards.some((card) => card.kind === 'card') ? 'card' : 'reimbursement'));
+  const [kind, setKind] = useState<ExpenseKind | 'miles'>(existing?.mileage ? 'miles' : (existing?.kind ?? (data.cards.some((card) => card.kind === 'card') ? 'card' : 'reimbursement')));
+  const [miles, setMiles] = useState(existing?.mileage?.miles ?? '');
+  const [tripFrom, setTripFrom] = useState(existing?.mileage?.tripFrom ?? '');
+  const [tripTo, setTripTo] = useState(existing?.mileage?.tripTo ?? '');
   const [cardId, setCardId] = useState<string | null>(existing?.paidFrom?.id ?? data.cards.find((card) => card.id === prefill?.paidFromAccountId)?.id ?? data.cards.find((card) => card.kind === 'card')?.id ?? data.cards[0]?.id ?? null);
   const [merchant, setMerchant] = useState(existing?.merchant ?? prefill?.merchant ?? '');
   const [spentOn, setSpentOn] = useState(existing?.spentOn ?? prefill?.spentOn ?? data.today);
@@ -63,11 +68,13 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
   const [approverId, setApproverId] = useState<string | null>(existing?.approval.approverId ?? data.defaultApproverId);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const total = cents(amount);
+  const isMiles = kind === 'miles';
+  const parsedMiles = parseMiles(miles);
+  const total = isMiles ? (parsedMiles ? mileageCents(parsedMiles, data.mileageRate) : null) : cents(amount);
   const lineCents = useMemo(() => lines.map((line) => cents(line.amount)), [lines]);
   const left = total === null ? null : splitLeft(total, lineCents);
   const limit = BigInt(data.receiptLimitCents);
-  const needsReceipt = total !== null && receiptNeeded(total, limit);
+  const needsReceipt = !isMiles && total !== null && receiptNeeded(total, limit);
   const ruleWords = receiptRuleWords(limit, formatCents);
 
   const set = (index: number, patch: Partial<EditorLine>) => setLines((current) => current.map((line, at) => (at === index ? { ...line, ...patch } : line)));
@@ -103,6 +110,12 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
 
   const check = (submit: boolean): boolean => {
     const next: Record<string, string> = {};
+    if (isMiles) {
+      if (!parsedMiles) next.miles = 'Type the miles you drove, like 42.5.';
+      if (submit && !approverId) next.approverId = 'Pick who approves it.';
+      setErrors(next);
+      return Object.keys(next).length === 0;
+    }
     if (total === null || total < BigInt(0)) next.amount = 'Type the amount on the receipt, like 86.40.';
     if (submit && total !== null && total === BigInt(0)) next.amount = 'Type an amount above zero.';
     if (kind === 'card' && !cardId) next.paidFromAccountId = 'Pick the card you paid with.';
@@ -123,18 +136,33 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
       return;
     }
     startTransition(async () => {
-      const payload = {
-        kind,
-        spentOn,
-        merchant,
-        paidFromAccountId: kind === 'card' ? cardId : null,
-        amount,
-        memo,
-        lines: payloadLines(),
-        attachmentIds: files.map((file) => file.id),
-        submit,
-        approverId,
-      };
+      const payload = isMiles
+        ? {
+            kind: 'reimbursement' as const,
+            spentOn,
+            merchant: null,
+            paidFromAccountId: null,
+            amount: '',
+            memo,
+            lines: [{ accountId: '', amount: '0', customerId: lines[0]?.customerId ?? null, pulseJobId: null, memo: null }],
+            attachmentIds: files.map((file) => file.id),
+            submit,
+            approverId,
+            mileage: { miles, tripFrom, tripTo },
+          }
+        : {
+            kind,
+            spentOn,
+            merchant,
+            paidFromAccountId: kind === 'card' ? cardId : null,
+            amount,
+            memo,
+            lines: payloadLines(),
+            attachmentIds: files.map((file) => file.id),
+            submit,
+            approverId,
+            mileage: null,
+          };
       const result = existing ? await updateExpenseAction({ ...payload, id: existing.id, version: existing.version }) : await createExpenseAction(payload);
       if (!result.ok) {
         setErrors(result.error.fields ?? {});
@@ -152,9 +180,9 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
   const jobOptions = [{ value: NONE, label: 'No job' }, ...data.jobs.map((row) => ({ value: row.id, label: `${row.number} ${row.name}`, description: row.clientName ?? undefined }))];
   const cardOptions = data.cards.map((row) => ({ value: row.id, label: row.kind === 'card' ? row.label : `${row.label} (bank)` }));
 
-  const tagFields = (line: EditorLine, index: number) => (
+  const tagFields = (line: EditorLine, index: number, withJob = true) => (
     <div className="grid gap-3 sm:grid-cols-2">
-      {data.pulseConnected ? (
+      {data.pulseConnected && withJob ? (
         <Field label="Job in Pulse" hint="Optional. It counts as cost on that job.">
           {({ inputId, describedBy }) => (
             <Combobox id={inputId} aria-describedby={describedBy} value={line.pulseJobId ?? NONE} onValueChange={(value) => pickJob(index, value === NONE ? null : value)} placeholder="No job" searchPlaceholder="Search jobs" emptyMessage="No open job by that name." options={jobOptions} aria-label={`Line ${index + 1} job`} />
@@ -177,7 +205,8 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
       }}
     >
       <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
-        <Panel title="1. The receipt">
+        <Panel title={isMiles ? '1. A photo, if you have one' : '1. The receipt'}>
+          {isMiles ? <p className="mb-3 text-sm text-fg-secondary">Miles need no receipt. Add a map or a log if your approver asks for one.</p> : null}
           <ExpenseReceipts expenseId={existing?.id ?? null} files={files} onChange={setFiles} canChange needed={needsReceipt ? ruleWords : null} />
           {errors.receipt ? (
             <p role="alert" className="mt-2 text-xs font-medium text-danger-text">
@@ -195,12 +224,20 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
         ) : null}
         <Panel title="2. How much, and how you paid">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Amount on the receipt" required error={errors.amount}>
-              {({ inputId, invalid }) => (
-                <Input id={inputId} invalid={invalid} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" className="h-11 text-right text-lg font-semibold tabular-nums" data-testid="expense-amount" />
-              )}
-            </Field>
-            <Field label="Day you spent it" required error={errors.spentOn}>
+            {isMiles ? (
+              <Field label="Miles you drove" required error={errors.miles} hint={`Paid at ${mileageWords('1', data.mileageRate).replace(/^1 mile at /, '')}.`}>
+                {({ inputId, invalid, describedBy }) => (
+                  <Input id={inputId} invalid={invalid} aria-describedby={describedBy} inputMode="decimal" value={miles} onChange={(event) => setMiles(event.target.value)} placeholder="42.5" className="h-11 text-right text-lg font-semibold tabular-nums" data-testid="expense-miles" />
+                )}
+              </Field>
+            ) : (
+              <Field label="Amount on the receipt" required error={errors.amount}>
+                {({ inputId, invalid }) => (
+                  <Input id={inputId} invalid={invalid} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" className="h-11 text-right text-lg font-semibold tabular-nums" data-testid="expense-amount" />
+                )}
+              </Field>
+            )}
+            <Field label={isMiles ? 'Day you drove' : 'Day you spent it'} required error={errors.spentOn}>
               {({ inputId }) => <IsoDatePicker id={inputId} value={spentOn} max={data.today} onChange={(value) => value && setSpentOn(value)} />}
             </Field>
             <div className="sm:col-span-2">
@@ -211,10 +248,11 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
                 options={[
                   { value: 'card', label: 'Company card', disabled: data.cards.length === 0 },
                   { value: 'reimbursement', label: 'My own money' },
+                  { value: 'miles', label: 'Miles I drove', disabled: !data.mileageReady },
                 ]}
               />
               <p className="mt-1.5 text-xs text-fg-muted">
-                {kind === 'card' ? 'The company already paid. Ledger records it on the card.' : 'You paid. After it is approved, the company pays you back.'}
+                {kind === 'card' ? 'The company already paid. Ledger records it on the card.' : isMiles ? 'You drove your own car for work. After it is approved, the company pays you back for the miles.' : 'You paid. After it is approved, the company pays you back.'}
               </p>
             </div>
             {kind === 'card' ? (
@@ -222,16 +260,27 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
                 {({ inputId, invalid }) => <GridSelect id={inputId} invalid={invalid} value={cardId ?? undefined} onValueChange={setCardId} options={cardOptions} placeholder="Pick a card" aria-label="Which card" />}
               </Field>
             ) : null}
-            <Field label="Where" hint="The store or company on the receipt." className={kind === 'card' ? '' : 'sm:col-span-2'}>
-              {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={merchant} onChange={(event) => setMerchant(event.target.value)} placeholder="Home Depot" maxLength={120} data-testid="expense-merchant" />}
-            </Field>
+            {isMiles ? (
+              <>
+                <Field label="From" hint="Optional. Where you started.">
+                  {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={tripFrom} onChange={(event) => setTripFrom(event.target.value)} placeholder="The warehouse" maxLength={200} data-testid="expense-trip-from" />}
+                </Field>
+                <Field label="To" hint="Optional. Where you went.">
+                  {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={tripTo} onChange={(event) => setTripTo(event.target.value)} placeholder="Apex Threads, Chicago" maxLength={200} data-testid="expense-trip-to" />}
+                </Field>
+              </>
+            ) : (
+              <Field label="Where" hint="The store or company on the receipt." className={kind === 'card' ? '' : 'sm:col-span-2'}>
+                {({ inputId, describedBy }) => <Input id={inputId} aria-describedby={describedBy} value={merchant} onChange={(event) => setMerchant(event.target.value)} placeholder="Home Depot" maxLength={120} data-testid="expense-merchant" />}
+              </Field>
+            )}
           </div>
         </Panel>
 
         <Panel
           title="3. What it was for"
           action={
-            split ? (
+            isMiles ? undefined : split ? (
               <Button type="button" variant="ghost" size="sm" onClick={turnSplitOff}>
                 One category
               </Button>
@@ -243,7 +292,12 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
           }
           bodyClassName={split ? 'p-0' : undefined}
         >
-          {!split ? (
+          {isMiles ? (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-fg-secondary">Miles go to the travel account. Pick a client if the trip was for one.</p>
+              {lines[0] ? tagFields({ ...lines[0], pulseJobId: null }, 0, false) : null}
+            </div>
+          ) : !split ? (
             <div className="flex flex-col gap-4">
               <Field label="Category" required error={errors['lines.0.accountId']}>
                 {({ inputId, invalid }) => (
@@ -314,7 +368,7 @@ export function ExpenseEditor({ data, existing, prefill }: { readonly data: Expe
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <p className="text-sm text-fg-secondary">
-                {total === null ? 'Type the amount on the receipt.' : <>Total <strong className="text-fg tabular-nums">{formatCents(total)}</strong>{kind === 'reimbursement' ? ', paid back to you once approved' : ', on the company card'}</>}
+                {total === null ? (isMiles ? 'Type the miles you drove.' : 'Type the amount on the receipt.') : <>Total <strong className="text-fg tabular-nums" data-testid="expense-total">{formatCents(total)}</strong>{kind === 'card' ? ', on the company card' : ', paid back to you once approved'}</>}
               </p>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button type="button" variant="ghost" onClick={() => router.push(existing ? routes.expense(existing.number ?? existing.id) : routes.expenses())}>

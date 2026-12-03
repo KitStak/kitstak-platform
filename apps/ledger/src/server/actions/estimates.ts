@@ -16,7 +16,7 @@ import {
 import { deliverEstimateEmail } from '@/server/domain/estimate-mail';
 import { orgToday } from '@/server/domain/invoices';
 import type { DomainContext } from '@/server/domain/_shared';
-import { iso, lineSchema, optionalText } from '@/server/operations/invoices';
+import { invoiceSchema, iso, lineSchema, optionalText } from '@/server/operations/invoices';
 import { runAction, type ActionResult } from './_action';
 
 const estimateSchema = z.object({
@@ -30,6 +30,7 @@ const estimateSchema = z.object({
   memo: optionalText(2000),
   internalNote: optionalText(2000),
   lines: z.array(lineSchema).max(500),
+  discount: invoiceSchema.shape.discount,
 });
 
 function deliverLater(ctx: DomainContext, emailId: string | null, token: string | null): void {

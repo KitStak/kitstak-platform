@@ -20,6 +20,7 @@ import { seedCollections } from './collections';
 import { seedBills } from './bills';
 import { seedExpenses } from './expenses';
 import { seedBank } from './bank';
+import { seedVolume } from './volume';
 import { seedClose } from './close';
 import { saveCustomer } from '@/server/domain/customers';
 import { insertVendor, saveVendor } from '@/server/domain/vendors';
@@ -239,6 +240,11 @@ async function main(): Promise<void> {
         const bad = Object.entries(spent.checks).filter(([, ok]) => !ok);
         if (bad.length > 0) throw new Error(`Seed checks failed: ${bad.map(([name]) => name).join(', ')}`);
       }
+      const volume = await seedVolume(owner);
+      process.stdout.write(`db:seed - ${slug} volume: ${JSON.stringify(volume)}
+`);
+      const thin = Object.entries(volume.checks).filter(([, ok]) => !ok);
+      if (thin.length > 0) throw new Error(`Seed checks failed: ${thin.map(([name]) => name).join(', ')}`);
       const banked = await seedBank(bookkeeper);
       process.stdout.write(`db:seed - ${slug} bank: ${JSON.stringify(banked)}
 `);

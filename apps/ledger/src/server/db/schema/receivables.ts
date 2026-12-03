@@ -306,6 +306,8 @@ export const estimateLines = ledgerSchema.table('estimate_lines', {
   taxRateId: uuid('tax_rate_id'),
   rateMillionths: integer('rate_millionths'),
   taxCents: cents('tax_cents').notNull().default(BigInt(0)),
+  /** `discount:percent:10` on a discount line (0015), like `invoice_lines.source_ref`. */
+  sourceRef: text('source_ref'),
 });
 
 export const estimateLinks = ledgerSchema.table('estimate_links', {

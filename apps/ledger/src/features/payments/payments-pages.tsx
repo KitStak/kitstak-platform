@@ -531,9 +531,10 @@ export async function PaymentPage({ refValue }: { readonly refValue: string }) {
                         <TableCell className="whitespace-nowrap">
                           <Link
                             href={routes.invoice(app.invoiceNumber ?? app.invoiceId)}
-                            className="font-medium tabular-nums hover:underline"
+                            className="font-medium text-fg tabular-nums underline decoration-primary underline-offset-2 hover:decoration-2"
+                            data-testid="payment-application-invoice"
                           >
-                            {app.invoiceNumber}
+                            {app.invoiceNumber ?? 'Draft invoice'}
                           </Link>
                           {app.removedAt ? <span className="ml-2 text-xs text-fg-muted">Removed</span> : null}
                         </TableCell>

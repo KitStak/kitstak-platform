@@ -3,7 +3,7 @@
  * Settings, Approvals (SPEC 3.3, 4.7, 6): keep entering, approving and paying apart, approve small
  * bills from trusted vendors on entry, the write off limit, and how far a bill may go above the
  * purchase order or the hours Crew recorded before Ledger warns, and from what amount an expense
- * needs a receipt.
+ * needs a receipt, and what the shop pays per mile driven for work.
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -22,6 +22,7 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
   const [percent, setPercent] = useState((settings.priceToleranceBp / 100).toString());
   const [hours, setHours] = useState(settings.agencyHoursTolerance);
   const [receipt, setReceipt] = useState(centsToInput(settings.receiptLimitCents));
+  const [mileageRate, setMileageRate] = useState(Number(settings.mileageRate).toString());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   return (
@@ -31,7 +32,7 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
-          const result = await saveApprovalSettingsAction({ separateApproval: separate, autoApproveBelow: auto, writeOffLimit: limit, pricePercent: percent, agencyHoursTolerance: hours, receiptLimit: receipt });
+          const result = await saveApprovalSettingsAction({ separateApproval: separate, autoApproveBelow: auto, writeOffLimit: limit, pricePercent: percent, agencyHoursTolerance: hours, receiptLimit: receipt, mileageRate });
           if (!result.ok) {
             setErrors(result.error.fields ?? {});
             toast.error(result.error.message);
@@ -78,6 +79,9 @@ export function ApprovalsEditor({ settings, canManage }: { readonly settings: Ap
         </Field>
         <Field label="Expenses of this much or more need a receipt" error={errors.receiptLimit} hint="Smaller expenses, like parking, can be sent without a photo. 0 means every expense needs one.">
           {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={receipt} onChange={(event) => setReceipt(event.target.value)} disabled={!canManage} className="text-right tabular-nums" data-testid="receipt-limit" />}
+        </Field>
+        <Field label="Pay people this much per mile they drive for work" error={errors.mileageRate} hint="Used for Miles I drove on a new expense. Mileage already sent keeps the rate it was saved at.">
+          {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} inputMode="decimal" value={mileageRate} onChange={(event) => setMileageRate(event.target.value)} disabled={!canManage} className="text-right tabular-nums" data-testid="mileage-rate" />}
         </Field>
       </section>
       {canManage ? (

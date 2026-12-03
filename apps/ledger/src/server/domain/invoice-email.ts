@@ -88,13 +88,14 @@ export const queueInvoiceEmail = scoped(async function queueInvoiceEmail(
 /** Files on the invoice ticked "Send with the email", kept in the database. Bigger sets stay off the email. */
 const MAX_EXTRA_BYTES = 10 * 1024 * 1024;
 
-async function filesForEmail(
+export const filesForEmail = scoped(async function filesForEmail(
   ctx: DomainContext,
   invoiceId: string,
+  entityType: 'invoice' | 'estimate' = 'invoice',
 ): Promise<readonly { name: string; contentType: string; content: Uint8Array }[]> {
   const found = await db.execute<{ name: string; content_type: string; data: Buffer | null }>(
     sql`select name, content_type, data from ledger.attachments
-         where org_id = ${ctx.orgId}::uuid and entity_type = 'invoice' and entity_id = ${invoiceId}::uuid and send_with_email and storage = 'db' and data is not null
+         where org_id = ${ctx.orgId}::uuid and entity_type = ${entityType} and entity_id = ${invoiceId}::uuid and send_with_email and storage = 'db' and data is not null
          order by created_at`,
   );
   const files: { name: string; contentType: string; content: Uint8Array }[] = [];
@@ -106,7 +107,7 @@ async function filesForEmail(
     files.push({ name: row.name, contentType: row.content_type, content: new Uint8Array(row.data) });
   }
   return files;
-}
+});
 
 const MAX_ATTEMPTS = 8;
 const RETRY_BATCH = 20;

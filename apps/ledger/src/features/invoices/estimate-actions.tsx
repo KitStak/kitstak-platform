@@ -22,6 +22,8 @@ export function EstimateActions({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirm, setConfirm] = useState<'invoice' | 'accepted' | 'declined' | null>(null);
+  // An accepted estimate is turned down only on purpose: the button says it changes their answer.
+  const changing = status === 'accepted';
   const [note, setNote] = useState('');
 
   const toInvoice = () =>
@@ -56,7 +58,7 @@ export function EstimateActions({
           Mark accepted
         </Button>
       ) : null}
-      {status === 'sent' || status === 'expired' || status === 'accepted' ? (
+      {status === 'sent' || status === 'expired' ? (
         <Button
           variant="secondary"
           leadingIcon={<X aria-hidden />}
@@ -65,6 +67,16 @@ export function EstimateActions({
           data-testid="estimate-mark-declined"
         >
           Mark declined
+        </Button>
+      ) : null}
+      {changing ? (
+        <Button
+          variant="ghost"
+          onClick={() => setConfirm('declined')}
+          disabled={pending}
+          data-testid="estimate-change-declined"
+        >
+          Change to turned down
         </Button>
       ) : null}
       {canInvoice ? (
@@ -92,10 +104,17 @@ export function EstimateActions({
         title={
           confirm === 'accepted'
             ? `Did the customer say yes to ${number}?`
-            : `Did the customer turn down ${number}?`
+            : changing
+              ? `Change ${number} from accepted to turned down?`
+              : `Did the customer turn down ${number}?`
         }
-        description="Use this when they told you by phone or in person. The view link then shows their answer."
-        confirmLabel={confirm === 'accepted' ? 'Mark accepted' : 'Mark declined'}
+        description={
+          changing && confirm === 'declined'
+            ? 'The customer accepted this estimate. Change it only if they told you they changed their mind. It can no longer be turned into an invoice until it is accepted again.'
+            : 'Use this when they told you by phone or in person. The view link then shows their answer.'
+        }
+        confirmLabel={confirm === 'accepted' ? 'Mark accepted' : changing ? 'Change to turned down' : 'Mark declined'}
+        destructive={changing && confirm === 'declined'}
         loading={pending}
         onConfirm={() => decide(confirm === 'declined' ? 'declined' : 'accepted')}
       >

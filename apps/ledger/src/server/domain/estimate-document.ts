@@ -9,6 +9,7 @@ import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { notFound } from '@/server/errors';
 import { quantityTimesPriceMatches, taxByRate } from '@/lib/calc/invoice-math';
+import { discountFromRef, discountWords } from '@/lib/calc/discount';
 import type { EstimateStatus } from '@/lib/calc/estimate-status';
 import type { InvoiceDocument, DocumentLine } from './invoice-document';
 import { isUuid, type DomainContext } from './_shared';
@@ -74,6 +75,7 @@ type LineRow = {
   tax_rate_name: string | null;
   rate_millionths: number | null;
   tax_cents: string;
+  source_ref: string | null;
 };
 
 const LOGO_TYPES = new Set(['image/png', 'image/jpeg']);
@@ -103,7 +105,7 @@ export const readEstimateDocument = scoped(async function readEstimateDocument(
   if (!row) throw notFound('That estimate');
   const lineResult = await executor.execute<LineRow>(
     sql`select l.id, l.position, l.item_id, it.code as item_code, l.description, l.quantity::text, l.unit_price::text, l.amount_cents::text, l.account_id,
-               (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text
+               (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text, l.source_ref
           from ledger.estimate_lines l
           join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
           left join ledger.items it on it.org_id = l.org_id and it.id = l.item_id
@@ -111,7 +113,20 @@ export const readEstimateDocument = scoped(async function readEstimateDocument(
          where l.org_id = ${ctx.orgId}::uuid and l.estimate_id = ${id}::uuid
          order by l.position, l.created_at`,
   );
-  const lines: DocumentLine[] = lineResult.rows.map((line) => ({
+  // Discount lines read back as the Discount row under the subtotal, as on an invoice.
+  const discountRows = lineResult.rows.filter((line) => discountFromRef(line.source_ref) !== null);
+  const discountInput = discountRows.length > 0 ? discountFromRef(discountRows[0]!.source_ref) : null;
+  const discountCents = discountRows.reduce((sum, line) => sum + BigInt(line.amount_cents), BigInt(0));
+  const discount = discountInput
+    ? {
+        label: discountWords(discountInput),
+        kind: discountInput.kind,
+        value: discountInput.value,
+        amountCents: discountCents.toString(),
+        itemsSubtotalCents: (BigInt(row.subtotal_cents) - discountCents).toString(),
+      }
+    : null;
+  const allLines: DocumentLine[] = lineResult.rows.map((line) => ({
     id: line.id,
     position: line.position,
     itemId: line.item_id,
@@ -130,8 +145,9 @@ export const readEstimateDocument = scoped(async function readEstimateDocument(
     showQuantity: quantityTimesPriceMatches(line.quantity, line.unit_price, BigInt(line.amount_cents)),
     inDispute: false,
   }));
+  const lines = allLines.filter((_, index) => discountFromRef(lineResult.rows[index]!.source_ref) === null);
   const rates = taxByRate(
-    lines.map((line) => ({
+    allLines.map((line) => ({
       amountCents: BigInt(line.amountCents),
       taxCents: BigInt(line.taxCents),
       taxRateId: line.taxRateId,
@@ -189,7 +205,7 @@ export const readEstimateDocument = scoped(async function readEstimateDocument(
           : null,
     },
     lines,
-    discount: null,
+    discount,
     taxByRate: rates.map((rate) => ({
       ...rate,
       baseCents: rate.baseCents.toString(),

@@ -31,7 +31,16 @@ describe('Ledger tile words', () => {
   it('writes the two home tiles', () => {
     expect(moneyHomeTiles(both)).toEqual([
       { key: 'owed', label: 'Money owed to you', value: '$12,400', caption: '$3,101 past due on 2 invoices', path: '/collections' },
-      { key: 'bills', label: 'Bills due', value: '$450', caption: '1 bill due in the next 7 days', path: '/bills' },
+      { key: 'bills', label: 'Bills to pay this week', value: '$450', caption: '1 bill due in the next 7 days', path: '/bills' },
     ]);
+  });
+
+  it('counts bills already past due in the amount to pay, and says so first', () => {
+    const late = { ...both, billsDueSoonCents: '0', billsDueSoonCount: 0, billsPastDueCents: '89830', billsPastDueCount: 2 };
+    const [, bills] = moneyHomeTiles(late);
+    expect(bills).toEqual({ key: 'bills', label: 'Bills to pay this week', value: '$898', caption: '$898 already past due on 2 bills, 0 bills due in the next 7 days', path: '/bills' });
+    expect(ledgerTileStat(late)).toBe('$12,400 owed to you, 2 bills past due');
+    const both2 = { ...late, billsDueSoonCents: '45000', billsDueSoonCount: 1 };
+    expect(moneyHomeTiles(both2)[1]!.value).toBe('$1,348');
   });
 });

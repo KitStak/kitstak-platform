@@ -20,6 +20,7 @@ import { scoped } from '@/server/db/scope';
 import { conflict, DomainError, invalid } from '@/server/errors';
 import { expenseApproveRefusal, receiptNeeded, receiptRuleWords } from '@/lib/calc/expenses';
 import { isIsoDate } from '@/lib/dates';
+import { mileageCents, mileageWords, parseMiles } from '@/lib/calc/mileage';
 import type { ExpenseKind } from '@/lib/ledger-enums';
 import { formatCents, inCentsBounds, ZERO, type Cents } from '@/lib/money';
 import { ledgerAccessFor, requireRight } from './access';
@@ -54,6 +55,22 @@ export interface ExpenseInput {
   readonly lines: readonly ExpenseLineInput[];
   /** Receipts uploaded on the new expense screen before it existed (theirs, not linked yet). */
   readonly attachmentIds?: readonly string[];
+  /** Miles driven for work: the amount is the miles times the shop's rate, on the mileage account. No receipt needed. */
+  readonly mileage?: MileageInput | null;
+}
+
+export interface MileageInput {
+  /** Typed miles, like "42.5". */
+  readonly miles: string;
+  readonly tripFrom: string | null;
+  readonly tripTo: string | null;
+}
+
+interface PreparedMileage {
+  readonly miles: string;
+  readonly rate: string;
+  readonly tripFrom: string | null;
+  readonly tripTo: string | null;
 }
 
 export interface ExpenseSaveOptions {
@@ -88,13 +105,58 @@ interface Prepared {
   readonly amountCents: Cents;
   readonly memo: string | null;
   readonly lines: readonly PreparedLine[];
+  readonly mileage: PreparedMileage | null;
 }
 
 const LINE_SUBTYPES_REFUSED = ['bank', 'card', 'undeposited', 'receivable', 'payable', 'unbilled', 'sales_tax'];
 
 const uuidList = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
 
+/** The shop's rate per mile and the account mileage goes to (the travel account, 6700, unless Settings picks another). */
+export const mileageSettings = scoped(async function mileageSettings(executor: Transaction | typeof db, ctx: DomainContext): Promise<{ readonly rate: string; readonly accountId: string | null }> {
+  const found = await executor.execute<{ rate: string | null; account_id: string | null }>(
+    sql`select s.mileage_rate::text as rate,
+               coalesce(s.mileage_account_id, (select a.id from ledger.accounts a where a.org_id = ${ctx.orgId}::uuid and a.number = '6700' and a.archived_at is null)) as account_id
+          from ledger.settings s where s.org_id = ${ctx.orgId}::uuid`,
+  );
+  return { rate: found.rows[0]?.rate ?? '0.7000', accountId: found.rows[0]?.account_id ?? null };
+}, 1);
+
+/** A mileage expense: one line, miles times the rate, on the mileage account. The client tag of the first typed line stays. */
+async function prepareMileage(tx: Transaction, ctx: DomainContext, input: ExpenseInput, mileage: MileageInput, today: string): Promise<Prepared> {
+  if (!isIsoDate(input.spentOn)) throw invalid('Pick the day you drove.', { spentOn: 'Pick a date.' });
+  if (input.spentOn > today) throw invalid('That day is still to come. Pick the day you drove.', { spentOn: 'Not in the future.' });
+  const miles = parseMiles(mileage.miles);
+  if (!miles) throw invalid('Type the miles you drove, like 42.5. One trip is 10,000 miles at most.', { miles: 'Type the miles.' });
+  assertSingleLines({ tripFrom: mileage.tripFrom, tripTo: mileage.tripTo });
+  const settings = await mileageSettings(tx, ctx);
+  if (!settings.accountId) throw invalid('Pick the account for mileage in Settings first.', { miles: 'No mileage account yet.' });
+  const amountCents = mileageCents(miles, settings.rate);
+  const first = input.lines[0];
+  const tripFrom = textOrNull(mileage.tripFrom)?.slice(0, 200) ?? null;
+  const tripTo = textOrNull(mileage.tripTo)?.slice(0, 200) ?? null;
+  return {
+    kind: 'reimbursement',
+    spentOn: input.spentOn,
+    merchant: 'Mileage',
+    paidFromAccountId: null,
+    amountCents,
+    memo: textOrNull(input.memo)?.slice(0, 2000) ?? null,
+    lines: [
+      {
+        accountId: settings.accountId,
+        amountCents,
+        customerId: first?.customerId && isUuid(first.customerId) ? first.customerId : null,
+        pulseJobId: null,
+        memo: mileageWords(miles, settings.rate),
+      },
+    ],
+    mileage: { miles, rate: settings.rate, tripFrom, tripTo },
+  };
+}
+
 async function prepare(tx: Transaction, ctx: DomainContext, input: ExpenseInput, today: string): Promise<Prepared> {
+  if (input.mileage) return prepareMileage(tx, ctx, input, input.mileage, today);
   const kind: ExpenseKind = input.kind === 'card' ? 'card' : 'reimbursement';
   if (!isIsoDate(input.spentOn)) throw invalid('Pick the day you spent it.', { spentOn: 'Pick a date.' });
   if (input.spentOn > today) throw invalid('That day is still to come. Pick the day on the receipt.', { spentOn: 'Not in the future.' });
@@ -158,6 +220,7 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: ExpenseInput,
     amountCents: input.amountCents,
     memo: textOrNull(input.memo)?.slice(0, 2000) ?? null,
     lines,
+    mileage: null,
   };
 }
 
@@ -188,6 +251,7 @@ const snapshot = (doc: Prepared) => ({
   merchant: doc.merchant,
   amountCents: doc.amountCents.toString(),
   lines: doc.lines.map((line) => ({ amountCents: line.amountCents.toString() })),
+  ...(doc.mileage ? { miles: doc.mileage.miles, mileRate: doc.mileage.rate, tripFrom: doc.mileage.tripFrom, tripTo: doc.mileage.tripTo } : {}),
 });
 
 /** The approver to use when none is picked: the last one this person sent to, if they can still approve. */
@@ -212,7 +276,9 @@ export const submitInTx = scoped(async function submitInTx(tx: Transaction, ctx:
   if (head.amountCents <= ZERO) throw invalid('An expense needs an amount above zero before it goes for approval.', { amount: 'Above zero.' });
   if (head.kind === 'card' && !head.paidFromAccountId) throw invalid('Pick the company card you paid with.', { paidFromAccountId: 'Pick a card.' });
   const settings = await expenseSettings(tx, ctx);
-  if (receiptNeeded(head.amountCents, settings.receiptLimitCents)) {
+  const driven = await tx.execute<{ miles: string | null }>(sql`select miles::text as miles from ledger.expenses where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+  const isMileage = Boolean(driven.rows[0]?.miles);
+  if (!isMileage && receiptNeeded(head.amountCents, settings.receiptLimitCents)) {
     const files = await tx.execute<{ n: number }>(sql`select count(*)::int as n from ledger.attachments where org_id = ${ctx.orgId}::uuid and entity_type = 'expense' and entity_id = ${id}::uuid`);
     if ((files.rows[0]?.n ?? 0) === 0) {
       throw invalid(`${receiptRuleWords(settings.receiptLimitCents, formatCents)} Take a photo of it, then send it.`, { receipt: 'Add a photo of the receipt.' });
@@ -269,9 +335,11 @@ export const createExpenseInTx = scoped(async function createExpenseInTx(tx: Tra
   const number = await nextNumber(tx, ctx, 'expense');
   const source = options.source ?? (options.isSample ? 'sample' : 'manual');
   const result = await tx.execute<{ id: string }>(
-    sql`insert into ledger.expenses (org_id, number, kind, spent_on, submitted_by, paid_from_account_id, merchant, amount_cents, status, memo, source, source_ref, import_batch_id, is_sample, created_by, updated_by)
+    sql`insert into ledger.expenses (org_id, number, kind, spent_on, submitted_by, paid_from_account_id, merchant, amount_cents, status, memo, source, source_ref, import_batch_id, is_sample, created_by, updated_by,
+                                     miles, mile_rate, trip_from, trip_to)
         values (${ctx.orgId}::uuid, ${number}, ${doc.kind}, ${doc.spentOn}::date, ${by}::uuid, ${doc.paidFromAccountId}::uuid, ${doc.merchant}, ${doc.amountCents.toString()}::bigint,
-                'draft', ${doc.memo}, ${source}, ${options.sourceRef ?? null}, ${options.importBatchId ?? null}::uuid, ${options.isSample ?? false}, ${by}::uuid, ${by}::uuid)
+                'draft', ${doc.memo}, ${source}, ${options.sourceRef ?? null}, ${options.importBatchId ?? null}::uuid, ${options.isSample ?? false}, ${by}::uuid, ${by}::uuid,
+                ${doc.mileage?.miles ?? null}::numeric, ${doc.mileage?.rate ?? null}::numeric, ${doc.mileage?.tripFrom ?? null}, ${doc.mileage?.tripTo ?? null})
         returning id`,
   );
   const id = result.rows[0]!.id;
@@ -297,7 +365,8 @@ export const updateExpense = scoped(async function updateExpense(ctx: DomainCont
       const doc = await prepare(tx, ctx, input, now);
       await tx.execute(
         sql`update ledger.expenses set kind = ${doc.kind}, spent_on = ${doc.spentOn}::date, paid_from_account_id = ${doc.paidFromAccountId}::uuid, merchant = ${doc.merchant},
-                   amount_cents = ${doc.amountCents.toString()}::bigint, memo = ${doc.memo}, updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
+                   amount_cents = ${doc.amountCents.toString()}::bigint, memo = ${doc.memo},
+                   miles = ${doc.mileage?.miles ?? null}::numeric, mile_rate = ${doc.mileage?.rate ?? null}::numeric, trip_from = ${doc.mileage?.tripFrom ?? null}, trip_to = ${doc.mileage?.tripTo ?? null}, updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
       await writeLines(tx, ctx, id, doc);

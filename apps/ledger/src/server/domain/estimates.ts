@@ -13,6 +13,7 @@ import { estimateLines, estimates } from '@/server/db/schema';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { isIsoDate } from '@/lib/dates';
+import { DISCOUNT_REF_PREFIX, discountFromRef, type DiscountInput } from '@/lib/calc/discount';
 import type { EstimateStatus } from '@/lib/calc/estimate-status';
 import { requireRight } from './access';
 import { logActivity } from './activity';
@@ -34,6 +35,8 @@ export interface EstimateInput {
   readonly memo: string | null;
   readonly internalNote: string | null;
   readonly lines: readonly InvoiceLineInput[];
+  /** A discount under the subtotal, before tax, like an invoice's (4.5.4). Turn into invoice keeps it. */
+  readonly discount?: DiscountInput | null;
 }
 
 type Head = {
@@ -58,7 +61,7 @@ async function lockEstimate(tx: Transaction, ctx: DomainContext, id: string): Pr
   return row;
 }
 
-/** The invoice rules for the lines and totals; an estimate has no terms, no due date and no discount. */
+/** The invoice rules for the lines, the discount and the totals; an estimate has no terms and no due date. */
 async function prepare(tx: Transaction, ctx: DomainContext, input: EstimateInput) {
   if (input.expiresOn !== null && !isIsoDate(input.expiresOn))
     throw invalid('The good until date is not a date.', { expiresOn: 'Not a date.' });
@@ -76,9 +79,13 @@ async function prepare(tx: Transaction, ctx: DomainContext, input: EstimateInput
     memo: input.memo,
     internalNote: input.internalNote,
     lines: input.lines,
-    discount: null,
+    discount: input.discount ?? null,
   });
 }
+
+/** Only a discount line keeps its marker on an estimate line (the CHECK of 0015). */
+const discountRefOf = (ref: string | null): string | null =>
+  ref?.startsWith(DISCOUNT_REF_PREFIX) ? ref.slice(0, 80) : null;
 
 async function writeEstimateLines(
   tx: Transaction,
@@ -104,6 +111,7 @@ async function writeEstimateLines(
       taxRateId: line.taxRateId,
       rateMillionths: line.rateMillionths,
       taxCents: line.taxCents,
+      sourceRef: discountRefOf(line.sourceRef),
     })),
   );
 }
@@ -118,6 +126,7 @@ const snapshot = (input: EstimateInput) => ({
     unitPrice: line.unitPrice,
     taxRateId: line.taxRateId,
   })),
+  discount: input.discount ?? null,
 });
 
 async function guarded<T>(work: () => Promise<T>): Promise<T> {
@@ -126,6 +135,26 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
   } catch (error) {
     throw asDomainError(error);
   }
+}
+
+/**
+ * An estimate goes to a customer only when it says what the work is and what it costs: at least one
+ * line with words or an item, and a total above $0.00.
+ */
+async function assertWorthSending(tx: Transaction, ctx: DomainContext, id: string): Promise<void> {
+  const found = await tx.execute<{ named: number; total: string }>(
+    sql`select (select count(*)::int from ledger.estimate_lines l where l.org_id = e.org_id and l.estimate_id = e.id and l.source_ref is null
+                   and (l.item_id is not null or btrim(l.description) <> '')) as named,
+               e.total_cents::text as total
+          from ledger.estimates e where e.org_id = ${ctx.orgId}::uuid and e.id = ${id}::uuid`,
+  );
+  const row = found.rows[0];
+  if (!row || row.named === 0)
+    throw invalid('Say what the work is first: add a line with an item or a description.', {
+      lines: 'Add a line.',
+    });
+  if (BigInt(row.total) <= BigInt(0))
+    throw invalid('This estimate comes to $0.00. Add a price before you send it.', { lines: 'Add a price.' });
 }
 
 /** Makes a draft estimate. */
@@ -251,10 +280,7 @@ export const sendEstimate = scoped(async function sendEstimate(
             ? 'This estimate is already an invoice.'
             : 'The customer already answered this estimate.',
         );
-      const lines = await tx.execute(
-        sql`select 1 from ledger.estimate_lines where org_id = ${ctx.orgId}::uuid and estimate_id = ${id}::uuid limit 1`,
-      );
-      if (lines.rows.length === 0) throw invalid('Add at least one line before you send it.');
+      await assertWorthSending(tx, ctx, id);
       const number = head.number ?? (await nextNumber(tx, ctx, 'estimate'));
       const sendNo = head.send_count + 1;
       await tx.execute(
@@ -360,17 +386,20 @@ export const turnEstimateIntoInvoice = scoped(async function turnEstimateIntoInv
       }>(
         sql`select po_number, memo, internal_note from ledger.estimates where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
-      const lineRows = await tx.execute<{
+      const allLines = await tx.execute<{
         item_id: string | null;
         description: string;
         quantity: string;
         unit_price: string;
         account_id: string;
         tax_rate_id: string | null;
+        source_ref: string | null;
       }>(
-        sql`select item_id, description, quantity::text, unit_price::text, account_id, tax_rate_id from ledger.estimate_lines
+        sql`select item_id, description, quantity::text, unit_price::text, account_id, tax_rate_id, source_ref from ledger.estimate_lines
              where org_id = ${ctx.orgId}::uuid and estimate_id = ${id}::uuid order by position, created_at`,
       );
+      const lineRows = { rows: allLines.rows.filter((line) => discountFromRef(line.source_ref) === null) };
+      const discountRow = allLines.rows.find((line) => discountFromRef(line.source_ref) !== null);
       if (lineRows.rows.length === 0) throw invalid('This estimate has no lines to copy.');
       const number = head.number ?? (await nextNumber(tx, ctx, 'estimate'));
       const facts = found.rows[0]!;
@@ -394,10 +423,17 @@ export const turnEstimateIntoInvoice = scoped(async function turnEstimateIntoInv
             taxRateId: line.tax_rate_id,
             serviceDate: null,
           })),
+          discount: discountRow ? discountFromRef(discountRow.source_ref) : null,
         },
         lineRows.rows.map((line) => line.tax_rate_id).filter((rate): rate is string => rate !== null),
       );
       const invoiceId = await insertDraft(tx, ctx, 'invoice', doc, { source: 'manual' });
+      // The estimate's files (a drawing, a site photo) go on the invoice too, ticked as they were.
+      await tx.execute(
+        sql`insert into ledger.attachments (org_id, entity_type, entity_id, name, content_type, size_bytes, storage, storage_key, data, uploaded_by, send_with_email)
+            select org_id, 'invoice', ${invoiceId}::uuid, name, content_type, size_bytes, storage, storage_key, data, uploaded_by, send_with_email
+              from ledger.attachments where org_id = ${ctx.orgId}::uuid and entity_type = 'estimate' and entity_id = ${id}::uuid order by created_at`,
+      );
       await tx.execute(
         sql`update ledger.estimates set number = ${number}, status = 'invoiced', invoice_id = ${invoiceId}::uuid, invoiced_at = now(), version = version + 1, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,

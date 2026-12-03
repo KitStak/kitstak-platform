@@ -142,8 +142,25 @@ export default async function PublicEstimatePage({
               </table>
             </div>
             <dl className="mt-4 ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
-              <dt className="text-fg-secondary">Subtotal</dt>
-              <dd className="text-right tabular-nums">{formatCents(doc.subtotalCents, doc.currency)}</dd>
+              {doc.discount ? (
+                <>
+                  <dt className="text-fg-secondary">Subtotal</dt>
+                  <dd className="text-right tabular-nums">
+                    {formatCents(doc.discount.itemsSubtotalCents, doc.currency)}
+                  </dd>
+                  <dt className="text-fg-secondary">{doc.discount.label}</dt>
+                  <dd className="text-right tabular-nums" data-testid="public-estimate-discount">
+                    {formatCents(doc.discount.amountCents, doc.currency)}
+                  </dd>
+                  <dt className="text-fg-secondary">Subtotal after discount</dt>
+                  <dd className="text-right tabular-nums">{formatCents(doc.subtotalCents, doc.currency)}</dd>
+                </>
+              ) : (
+                <>
+                  <dt className="text-fg-secondary">Subtotal</dt>
+                  <dd className="text-right tabular-nums">{formatCents(doc.subtotalCents, doc.currency)}</dd>
+                </>
+              )}
               {doc.taxByRate.map((rate) => (
                 <div key={rate.taxRateId} className="contents">
                   <dt className="text-fg-secondary">{rate.name}</dt>
