@@ -133,7 +133,7 @@ export function CloseSheet({ month }: { readonly month: IsoMonth }) {
         const result = await cancelBuildsAction({ ids });
         if (!result.ok) throw new Error(result.error.message);
         toast.undo(`Cancelled ${buildsText(result.data.changed)}.`, {
-          description: 'Logged output stays. The batch fee stops.',
+          description: 'Logged output stops counting until the build is reopened. The batch fee stops.',
           onUndo: async () => {
             const back = await restoreBuildsAction({ ids });
             if (back.ok) toast.success(`Restored ${buildsText(back.data.changed)}.`);
@@ -182,7 +182,7 @@ export function CloseSheet({ month }: { readonly month: IsoMonth }) {
     }
   };
   const confirmCopy: Record<BulkAction, { title: string; description: string; label: string }> = {
-    cancel: { title: `Cancel ${buildsText(count)}?`, description: `Builds dated before today in ${name} stop. Logged output stays and the batch fee stops. You can undo this right after.`, label: `Cancel ${buildsText(count)}` },
+    cancel: { title: `Cancel ${buildsText(count)}?`, description: `Builds dated before today in ${name} stop. Their logged output stops counting and the batch fee stops. You can undo this right after.`, label: `Cancel ${buildsText(count)}` },
     move: { title: `Move ${buildsText(count)} to ${shortDate(moveTo)}?`, description: `What is left to build moves to ${shortDate(moveTo)}. Output already logged stays in ${name}. You can undo this right after.`, label: `Move ${buildsText(count)}` },
     short: { title: `Close ${buildsText(count)} short?`, description: `They close at what was built, with the reason "${reason.trim()}". The rest is not built.`, label: `Close ${buildsText(count)} short` },
   };

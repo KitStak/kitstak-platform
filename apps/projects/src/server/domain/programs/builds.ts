@@ -30,6 +30,7 @@ import { defaultStatus, insertTask, nextTaskNumber, projectStatuses } from '../t
 import { selectTaskSummaries } from '../task-queries';
 import { calendarFor, centsOut, dayText, lockSettings, pgError, shared, todayInZone, versionConflict } from './_program';
 import { requireProgram, seesMoney } from './access';
+import { cancelOutputMonths } from './build-hooks';
 import { emitProgramChanged, emitProgramsChanged } from './events';
 import { refreshLedgerFor } from './ledger';
 import { assertOpen, containerLocks, isLocked, type ProgramLocks } from './locks';
@@ -1127,7 +1128,11 @@ export async function copyDay(ctx: DomainContext, key: string, input: { readonly
   return { createdIds: created.createdIds };
 }
 
-/** Cancels builds: logged output and its per unit revenue stay; no batch fee (A7). */
+/**
+ * Cancels builds: no batch fee (A7), and their logged output stops counting (output sheet, ledger
+ * inputs, Pulse) while it stays stored, so a restore brings it back. Refused when that output sits
+ * on a locked day.
+ */
 export async function cancelBuilds(ctx: DomainContext, ids: readonly string[]): Promise<{ changed: number }> {
   return changeBuildStatus(ctx, ids, 'cancelled');
 }
@@ -1168,6 +1173,8 @@ async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], cat
           return true;
         });
         if (moving.length === 0) return;
+        // Their output leaves (or rejoins) every count, so its days must be open.
+        const outputMonths = await cancelOutputMonths(tx, await containerLocks(ctx, container, tx), moving.map((row) => row.id));
         const idsSql = sql.join(moving.map((row) => sql`${row.id}::uuid`), sql`, `);
         await tx.execute(
           sql`update pm.tasks set status_id = ${status.id}::uuid,
@@ -1191,7 +1198,7 @@ async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], cat
           })),
         );
         if (container.programId) {
-          const months = new Set<string>([monthOf(todayInZone(container.timezone))]);
+          const months = new Set<string>([monthOf(todayInZone(container.timezone)), ...outputMonths]);
           for (const row of moving) {
             if (row.finished_on) months.add(monthOf(row.finished_on.slice(0, 10)));
             if (row.build_date) months.add(monthOf(row.build_date.slice(0, 10)));

@@ -30,6 +30,7 @@ import { resolvePostings } from './postings';
 import { restampOutput, snapshotFor, versionsFor } from './pricing';
 
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
+const CANCELLED_BUILD_OUTPUT = 'This build is cancelled; reopen it to change output.';
 const qtyText = (scaled: bigint): string => fromScaled(scaled, 3);
 
 // --- Sheet ---------------------------------------------------------------------------------------
@@ -77,7 +78,7 @@ async function sheetRows(executor: Executor, ctx: DomainContext, containerId: st
           join pm.tasks t on t.id = b.task_id and t.deleted_at is null
           join pm.statuses s on s.id = t.status_id
           left join pm.program_variants v on v.id = b.variant_id
-          left join pm.build_output o on o.build_id = b.task_id and o.work_date = ${date}::date and o.deleted_at is null
+          left join pm.build_output o on o.build_id = b.task_id and o.work_date = ${date}::date and o.deleted_at is null and s.category <> 'cancelled'
          where b.org_id = ${ctx.orgId}::uuid and b.container_id = ${containerId}::uuid
            and (b.build_date = ${date}::date
                 or o.id is not null
@@ -114,7 +115,8 @@ async function outputSheet(executor: Executor, ctx: DomainContext, container: Bu
       source = snap.priceSource;
     }
     const builtToday = row.today_qty ?? '0.000';
-    const builtBefore = qtyText(maxCents(ZERO, quantityToScaled(row.built_qty) - quantityToScaled(builtToday)));
+    // A cancelled build's output does not count anywhere, so it shows nothing built.
+    const builtBefore = row.category === 'cancelled' ? qtyText(ZERO) : qtyText(maxCents(ZERO, quantityToScaled(row.built_qty) - quantityToScaled(builtToday)));
     const assignee = row.assignee_id ? (people.get(row.assignee_id) ?? null) : null;
     out.push({
       buildId: row.id,
@@ -142,10 +144,12 @@ async function outputSheet(executor: Executor, ctx: DomainContext, container: Bu
       note: row.today_id ? (row.today_note ?? null) : null,
     });
   }
-  // Day revenue straight from the stored snapshots.
+  // Day revenue straight from the stored snapshots. A cancelled build's output does not count.
   const dayCents = await executor.execute(
-    sql`select coalesce(sum(revenue_cents), 0)::text as cents from pm.build_output
-         where container_id = ${container.project.id}::uuid and work_date = ${date}::date and deleted_at is null`,
+    sql`select coalesce(sum(o.revenue_cents), 0)::text as cents from pm.build_output o
+          join pm.tasks t on t.id = o.build_id and t.deleted_at is null
+          join pm.statuses s on s.id = t.status_id and s.category <> 'cancelled'
+         where o.container_id = ${container.project.id}::uuid and o.work_date = ${date}::date and o.deleted_at is null`,
   );
   const revenue = BigInt((dayCents as unknown as { rows: { cents: string }[] }).rows[0]?.cents ?? '0');
   const calendar = container.programId ? await calendarFor(executor, ctx, container.project, container.settings ?? undefined) : null;
@@ -341,6 +345,8 @@ async function logOutputIn(
     const build = byId.get(buildId)!;
     const task = taskById.get(buildId);
     if (!task || task.deletedAt) throw notFound('That build');
+    // A cancelled build's output does not count, so it cannot be changed until the build is reopened.
+    if (statuses.find((s) => s.id === task.statusId)?.category === 'cancelled') throw invalid(CANCELLED_BUILD_OUTPUT);
     const target = postings.targets.get(buildId);
     const goesToJob = target?.posting === 'build_job' || target?.posting === 'program_job';
     assertOpen(locks, date, { goesToJob });

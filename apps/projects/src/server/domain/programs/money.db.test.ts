@@ -142,7 +142,7 @@ describe.skipIf(!ready)('programs: output, ledger, prices, locks and close', () 
     const fin = await one<{ first_finished_on: string; finished_on: string }>(`select first_finished_on::text, finished_on::text from pm.builds where task_id = $1`, [b.id]);
     expect(fin).toEqual({ first_finished_on: '2026-11-25', finished_on: '2026-11-25' });
     expect((await ledger('per_order')).some((f) => f.ref.endsWith(b.id))).toBe(true);
-    // A cancelled build keeps its per unit revenue and has no batch fee.
+    // A cancelled build has no batch fee; its output row stays stored (it stops counting until restored).
     await programs.cancelBuilds(owner, [b.id]);
     expect((await ledger('per_order')).some((f) => f.ref.endsWith(b.id))).toBe(false);
     const kept = await one<{ revenue_cents: string }>(`select revenue_cents::text from pm.build_output where build_id = $1 and deleted_at is null`, [b.id]);

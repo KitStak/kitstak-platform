@@ -3,7 +3,9 @@
  * (ledger writer, summary, statements), pm-bridge (CRM and WMS panels) and Pulse (sync) all read
  * the same rows through these functions, so the same filters apply everywhere:
  *
- * - Output: `pm.build_output.deleted_at IS NULL`, joined to `pm.tasks` and `pm.projects`, both live.
+ * - Output: `pm.build_output.deleted_at IS NULL`, joined to `pm.tasks` and `pm.projects`, both live,
+ *   and the build's status category not `cancelled` (a cancelled build's output does not count;
+ *   restoring the build brings it back).
  * - Finished: builds with `finished_on` in the month, task and container live, status category not
  *   `cancelled`, `built_qty > 0`.
  * - Time: `pm.time_entries` live, ended, `duration_minutes > 0`, task and project live, task in the
@@ -321,6 +323,7 @@ const OUTPUT_COLUMNS = sql.raw(
 
 const LIVE_OUTPUT_JOINS = sql.raw(
   `join pm.tasks t on t.id = o.build_id and t.deleted_at is null
+   join pm.statuses os on os.id = t.status_id and os.category <> 'cancelled'
    join pm.projects p on p.id = t.project_id and p.deleted_at is null`,
 );
 
@@ -643,6 +646,7 @@ export async function loadTrailingDays(db: Executor, orgId: string, programId: s
     sql`select d.date::text as date, coalesce(sum(d.units), 0)::text as units, coalesce(sum(d.cents), 0)::text as cents from (
           select o.work_date as date, o.qty as units, o.revenue_cents as cents
             from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
+            join pm.statuses os on os.id = t.status_id and os.category <> 'cancelled'
            where o.org_id = ${orgId}::uuid and o.program_id = ${programId}::uuid and o.deleted_at is null
              and o.work_date >= ${range.from}::date and o.work_date < ${range.before}::date
           union all
