@@ -19,7 +19,7 @@ import { scoped } from '@/server/db/scope';
 import { attendanceEvents, people, publishedAssignments, publishedShifts, sites, timeOffLedger, timeOffRequests } from '@/server/db/schema';
 import { todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { rolloverSite } from '@/server/domain/attendance-engine';
-import { requestTimeOff } from '@/server/domain/time-off';
+import { cancelTimeOff, requestTimeOff } from '@/server/domain/time-off';
 import { balancesFor, ensureTimeOffTypes } from '@/server/domain/time-off-core';
 import { parseOrgRole } from '@/lib/permissions';
 import { addDays } from '@/lib/dates';
@@ -83,6 +83,7 @@ export const seedPhase5 = scoped(async function seedPhase5(ctx: DomainContext): 
 
   // 2. Time off, made once.
   const story: StoryPick[] = attendanceStory(await storyRows(ctx, mlt1, today), today);
+  const STORY_REASON = 'Family visit, asked a week ahead';
   const [seeded] = await db.select({ id: timeOffRequests.id }).from(timeOffRequests).where(eq(timeOffRequests.orgId, ctx.orgId)).limit(1);
   let made = 0;
   if (!seeded) {
@@ -91,7 +92,7 @@ export const seedPhase5 = scoped(async function seedPhase5(ctx: DomainContext): 
     const ksPeople = home(ks2);
     const away = story.find((pick) => pick.role === 'time_off');
     if (away) {
-      await requestTimeOff(ctx, { personId: away.personId, typeId: pto.id, startDate: away.workDate, endDate: away.workDate, reason: 'Family visit, asked a week ahead', approveNow: true, clearShifts: false });
+      await requestTimeOff(ctx, { personId: away.personId, typeId: pto.id, startDate: away.workDate, endDate: away.workDate, reason: STORY_REASON, approveNow: true, clearShifts: false });
       made += 1;
     }
     const nextWeek = addDays(weekStartOf(today, mlt1.weekStart), 7);
@@ -117,6 +118,22 @@ export const seedPhase5 = scoped(async function seedPhase5(ctx: DomainContext): 
     }
     if (free[1]) {
       await requestTimeOff(ctx, { personId: free[1].id, typeId: sick.id, startDate: addDays(nextWeek, 1), endDate: addDays(nextWeek, 1), minutesPerDay: 240, reason: 'Doctor visit in the morning' });
+      made += 1;
+    }
+  }
+
+  // The story day moves with today's date (`--reset-clock` on a later day): the story time off follows it,
+  // so the person away is never also a no call no show (round 1 review: the reseed failed on 2026-12-03).
+  const storyAway = story.find((pick) => pick.role === 'time_off');
+  if (seeded && storyAway) {
+    const approved = await db
+      .select({ id: timeOffRequests.id, personId: timeOffRequests.personId, startDate: timeOffRequests.startDate, endDate: timeOffRequests.endDate, reason: timeOffRequests.reason })
+      .from(timeOffRequests)
+      .where(and(eq(timeOffRequests.orgId, ctx.orgId), eq(timeOffRequests.status, 'approved')));
+    const covered = approved.some((row) => row.personId === storyAway.personId && row.startDate <= storyAway.workDate && row.endDate >= storyAway.workDate);
+    if (!covered) {
+      for (const stale of approved.filter((row) => row.reason === STORY_REASON)) await cancelTimeOff(ctx, { requestId: stale.id, reason: 'The seed story moved to a new day' });
+      await requestTimeOff(ctx, { personId: storyAway.personId, typeId: pto.id, startDate: storyAway.workDate, endDate: storyAway.workDate, reason: STORY_REASON, approveNow: true, clearShifts: false });
       made += 1;
     }
   }

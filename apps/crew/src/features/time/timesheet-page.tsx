@@ -25,7 +25,7 @@ export async function TimesheetPage({ query }: { readonly query: TimesheetQuery 
     <Page
       title="Time"
       icon={<Clock3 aria-hidden className="size-6 text-icon" />}
-      subtitle={access.role === 'lead' ? 'Your crew, one week at a time. Your supervisor fixes and approves.' : 'Time cards for one site and week. Fix what needs a fix, then approve the week for payroll.'}
+      subtitle={access.role === 'lead' ? 'Your crew, one week at a time. Your supervisor fixes and approves.' : 'Time cards for one site and week. Fix what needs a fix, then approve the week.'}
       actions={
         <>
           {can('punch:edit') ? (

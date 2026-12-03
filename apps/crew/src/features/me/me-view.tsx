@@ -8,7 +8,6 @@ import { Teach } from '@/components/crew/teach';
 import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Select, toast } from '@/components/ui';
 import { answerSwapAction, cancelRequestAction, markNoticesReadAction, requestDropAction, requestPickupAction, requestSwapAction, swapOptionsAction } from '@/server/actions/schedule';
 import type { MyShiftDto, MyWorkDto, SwapOptionDto } from '@/server/domain/my-work';
-import { arrivesIn } from '@/lib/pages';
 import { hoursLabel, REQUEST_LABELS } from '@/lib/schedule';
 import { shortDay } from '@/lib/notices';
 import { formatWhen } from '@/lib/dates';
@@ -247,11 +246,6 @@ export function MeView({ work, calledOut = [] }: { readonly work: MyWorkDto; rea
         )}
       </Panel>
 
-      <Panel title="Coming to My work">
-        <ul className="flex flex-col gap-1 text-sm text-fg-secondary">
-          <li>My certifications and when they end. {arrivesIn(6)}.</li>
-        </ul>
-      </Panel>
       {swapping ? <SwapDialog shift={swapping} onClose={closeSwap} /> : null}
       {missing ? <MissDialog shift={missing} onClose={() => setMissing(null)} /> : null}
     </div>

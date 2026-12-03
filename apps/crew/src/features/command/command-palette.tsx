@@ -1,15 +1,15 @@
 'use client';
 /**
- * Ctrl/Cmd+K command palette (docs/crew/SPEC.md 6.1 `/search`, Cmd+K). Phase 0: go to any page the
- * person may open, the first actions (Add person, Open today, Make kiosk link), switch theme or
- * organization, open the Portal, sign out. Finding people by name or number arrives with Phase 1.
+ * Ctrl/Cmd+K command palette (docs/crew/SPEC.md 6.1 `/search`, Cmd+K): find a person by name or
+ * number, go to any page the person may open, the common actions (Add person, Open today, Make
+ * kiosk link), switch theme or organization, open the Portal, sign out.
  * Same frame, group headings and row anatomy as the Pulse palette.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { CornerDownLeft, Download, Keyboard, LayoutGrid, Lock, LogOut, Moon, Rocket, Search, Sun, TabletSmartphone, TrendingUp, UserPlus, UserCheck, Wrench } from 'lucide-react';
+import { CornerDownLeft, Download, UserRound, Keyboard, LayoutGrid, Lock, LogOut, Moon, Rocket, Search, Sun, TabletSmartphone, TrendingUp, UserPlus, UserCheck, Wrench } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
 import { Kbd, cn, toast } from '@/components/ui';
@@ -22,6 +22,12 @@ import { NAV_ICONS } from '@/features/shell/nav-icons';
 import { orgInitials } from '@/features/shell/org-switcher';
 import { useShell } from '@/features/shell/shell-context';
 import { useShellStore } from '@/features/shell/store';
+import { findPeopleAction } from '@/server/actions/people';
+import type { PersonHitDto } from '@/server/domain/people-search';
+import { KIND_LABELS } from '@/features/people/labels';
+
+/** Wait this long after the last key before asking for people. */
+const PEOPLE_DEBOUNCE_MS = 180;
 
 const groupClass =
   '[&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-muted';
@@ -59,6 +65,24 @@ export function CommandPalette() {
     setLastOpen(open);
     if (open) setQuery(initial);
   }
+
+  const [hits, setHits] = useState<{ readonly q: string; readonly people: readonly PersonHitDto[] }>({ q: '', people: [] });
+  const term = query.trim();
+  const findsPeople = canCrew(crewRole, 'crew:read');
+  useEffect(() => {
+    if (!open || !findsPeople || term.length < 2) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      void findPeopleAction({ q: term }).then((result) => {
+        if (live && result.ok) setHits({ q: term, people: result.data });
+      });
+    }, PEOPLE_DEBOUNCE_MS);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, findsPeople, term]);
+  const people = term.length >= 2 && hits.q === term ? hits.people : [];
 
   const go = (href: string) => {
     setOpen(false);
@@ -102,11 +126,20 @@ export function CommandPalette() {
     >
       <div className="flex items-center gap-3 border-b border-border-subtle px-4">
         <Search aria-hidden className="size-5 shrink-0 text-icon" />
-        <Command.Input value={query} onValueChange={setQuery} placeholder="Go to a page or type a command" className="h-13 min-w-0 flex-1 bg-transparent text-md text-fg outline-none placeholder:text-fg-placeholder" data-testid="palette-input" />
+        <Command.Input value={query} onValueChange={setQuery} placeholder="Find a person, go to a page or type a command" className="h-13 min-w-0 flex-1 bg-transparent text-md text-fg outline-none placeholder:text-fg-placeholder" data-testid="palette-input" />
         <Kbd>Esc</Kbd>
       </div>
       <Command.List className="min-h-0 flex-1 overflow-y-auto pb-2">
-        <Command.Empty className="px-4 py-8 text-center text-sm text-fg-muted">Nothing matches that. Finding people by name arrives in phase 1.</Command.Empty>
+        <Command.Empty className="px-4 py-8 text-center text-sm text-fg-muted">Nothing matches that. Try part of a name, a Crew number or a page name.</Command.Empty>
+        {people.length > 0 ? (
+          <Command.Group heading="People" className={groupClass}>
+            {people.map((hit) => (
+              <Item key={hit.id} value={`person ${hit.id} ${hit.name} ${hit.number}`} keywords={[term]} icon={<UserRound aria-hidden />} meta={[hit.number, KIND_LABELS[hit.kind] ?? hit.kind, hit.siteName, hit.status === 'ended' ? 'Ended' : null].filter(Boolean).join(' · ')} onSelect={() => go(routes.person(hit.id))}>
+                {hit.name}
+              </Item>
+            ))}
+          </Command.Group>
+        ) : null}
         {crewRole !== 'none' ? (
           <Command.Group heading="Do something" className={groupClass}>
             <Item value="Open today" keywords={['board', 'floor']} icon={<UserCheck aria-hidden />} onSelect={() => go(routes.today())}>

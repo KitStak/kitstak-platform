@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AlertTriangle, CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Copy, Eraser, Plus, Send, UserPlus, Users, X } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
-import { Badge, Button, Combobox, ConfirmDialog, IconButton, Popover, PopoverContent, PopoverTrigger, Select, Tooltip } from '@/components/ui';
+import { Badge, Button, Combobox, ConfirmDialog, IconButton, Popover, PopoverContent, PopoverTrigger, Select, toast, Tooltip } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { Teach } from '@/components/crew/teach';
 import { addShiftsFromTemplatesAction, assignPersonAction, clearDraftAction, copyLastWeekAction, removeShiftAction, unassignPersonAction, updateShiftAction } from '@/server/actions/schedule';
@@ -170,8 +170,33 @@ function ShiftCard({ shift, editable, pickable, onAssign, busy, needs, canEditNe
   );
 }
 
-function PersonChip({ shift, chip, editable }: { readonly shift: ShiftDto; readonly chip: AssignmentDto; readonly editable: boolean }) {
-  const { run, pending } = useRun();
+function PersonChip({ shift, chip, editable, today }: { readonly shift: ShiftDto; readonly chip: AssignmentDto; readonly editable: boolean; readonly today: string }) {
+  const router = useRouter();
+  const [gone, setGone] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const past = shift.workDate < today;
+  // Optimistic (SPEC 6): the chip leaves at once, the save runs behind it, and Undo puts the person back.
+  const takeOff = async () => {
+    setConfirming(false);
+    setGone(true);
+    const result = await unassignPersonAction({ assignmentId: chip.id }).catch(() => null);
+    if (!result || !result.ok) {
+      setGone(false);
+      toast.error('That did not save', result && !result.ok ? result.error.message : 'Check your connection and try again.');
+      return;
+    }
+    router.refresh();
+    toast.undo(`${chip.personName} is off this shift`, {
+      description: `${shortDay(shift.workDate)}, ${shift.timeLabel}`,
+      onUndo: async () => {
+        const back = await assignPersonAction({ shiftId: shift.id, personId: chip.personId, overrideReason: chip.overrideReason });
+        if (!back.ok) throw new Error(back.error.message);
+        setGone(false);
+        router.refresh();
+      },
+    });
+  };
+  if (gone) return null;
   return (
     <div className="flex items-center gap-1 rounded-md bg-sunken px-1.5 py-1 text-xs" data-testid="person-chip">
       <span className="min-w-0 flex-1">
@@ -179,7 +204,18 @@ function PersonChip({ shift, chip, editable }: { readonly shift: ShiftDto; reado
         <span className="block truncate text-fg-secondary tabular-nums">{shift.timeLabel}</span>
       </span>
       <WarningMark chip={chip} />
-      {editable ? <IconButton label={`Take ${chip.personName} off this shift`} icon={<X aria-hidden />} size="xs" loading={pending === 'off'} onClick={() => void run('off', () => unassignPersonAction({ assignmentId: chip.id }))} /> : null}
+      {editable ? <IconButton label={`Take ${chip.personName} off this shift`} icon={<X aria-hidden />} size="xs" onClick={() => (past ? setConfirming(true) : void takeOff())} /> : null}
+      {confirming ? (
+        <ConfirmDialog
+          open
+          onOpenChange={setConfirming}
+          destructive
+          title={`Take ${chip.personName} off a past shift?`}
+          description={`${shortDay(shift.workDate)} has already happened. Their punches and time card stay as they are; only the schedule changes.`}
+          confirmLabel="Take off"
+          onConfirm={() => void takeOff()}
+        />
+      ) : null}
     </div>
   );
 }
@@ -339,10 +375,10 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
                   {week.dates.map((date) => (
                     <th key={date} scope="col" className={cn('px-2 py-2 font-medium', date === week.today && 'text-fg')}>
                       {shortDay(date)}
-                      {date === week.today ? <span className="ml-1 text-primary">today</span> : null}
+                      {date === week.today ? <span className="ml-1 text-primary-text">today</span> : null}
                     </th>
                   ))}
-                  <th scope="col" className="w-16 px-2 py-2 text-right font-medium">
+                  <th scope="col" className="sticky right-0 w-16 bg-sunken px-2 py-2 text-right font-medium shadow-[-1px_0_0_var(--border-subtle)]">
                     Hours
                   </th>
                 </tr>
@@ -366,7 +402,7 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
                   </tr>
                 ))}
                 {areas.map(([area, rows]) => (
-                  <AreaRows key={area} area={area} rows={rows} dates={week.dates} chipsByPerson={chipsByPerson} editable={editable} out={week.out} />
+                  <AreaRows key={area} area={area} rows={rows} dates={week.dates} chipsByPerson={chipsByPerson} editable={editable} out={week.out} today={week.today} />
                 ))}
               </tbody>
               <tfoot>
@@ -381,7 +417,7 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
                       {day.openSlots > 0 ? <span className="block">{day.openSlots} open</span> : null}
                     </td>
                   ))}
-                  <td className="px-2 py-2 text-right tabular-nums text-fg">{hoursLabel(week.days.reduce((sum, day) => sum + day.minutes, 0))}</td>
+                  <td className="sticky right-0 bg-sunken px-2 py-2 text-right tabular-nums text-fg shadow-[-1px_0_0_var(--border-subtle)]">{hoursLabel(week.days.reduce((sum, day) => sum + day.minutes, 0))}</td>
                 </tr>
                 {gaps ? (
                   <tr className="border-t border-border-subtle text-xs text-fg-secondary" data-testid="plan-row">
@@ -430,7 +466,7 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
   );
 }
 
-function AreaRows({ area, rows, dates, chipsByPerson, editable, out }: { readonly area: string; readonly rows: ScheduleWeekDto['people']; readonly dates: readonly string[]; readonly chipsByPerson: Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>; readonly editable: boolean; readonly out?: ScheduleWeekDto['out'] }) {
+function AreaRows({ area, rows, dates, chipsByPerson, editable, out, today }: { readonly today: string; readonly area: string; readonly rows: ScheduleWeekDto['people']; readonly dates: readonly string[]; readonly chipsByPerson: Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>; readonly editable: boolean; readonly out?: ScheduleWeekDto['out'] }) {
   return (
     <>
       <tr className="border-b border-border-subtle bg-sunken/60">
@@ -469,12 +505,12 @@ function AreaRows({ area, rows, dates, chipsByPerson, editable, out }: { readonl
                     </span>
                   ) : null}
                   {chips.filter((entry) => entry.shift.workDate === date).map((entry) => (
-                    <PersonChip key={entry.chip.id} shift={entry.shift} chip={entry.chip} editable={editable} />
+                    <PersonChip key={entry.chip.id} shift={entry.shift} chip={entry.chip} editable={editable} today={today} />
                   ))}
                 </div>
               </td>
             ))}
-            <td className="px-2 py-1.5 text-right text-xs tabular-nums text-fg-secondary">{person.minutes > 0 ? hoursLabel(person.minutes) : ''}</td>
+            <td className="sticky right-0 bg-panel px-2 py-1.5 text-right text-xs tabular-nums text-fg-secondary shadow-[-1px_0_0_var(--border-subtle)]">{person.minutes > 0 ? hoursLabel(person.minutes) : ''}</td>
           </tr>
         );
       })}

@@ -126,3 +126,18 @@ export async function siblingStates(orgId: string): Promise<Readonly<Record<Sibl
     return { pulse: off, projects: off, wms: off, crm: off };
   }
 }
+
+/**
+ * Ledger reads Crew, not the other way round (SPEC 8.6: an agency bill is checked against the
+ * approved hours of that agency). Crew only shows whether that check is live. Never throws.
+ */
+export async function ledgerState(orgId: string): Promise<SiblingState['state']> {
+  try {
+    const flags = await orgSiblingFlags(orgId);
+    if (!flags.ledger) return 'not_on_plan';
+    return (await siblingTableExists('ledger.bills')) ? 'connected' : 'not_set_up';
+  } catch (error) {
+    logSoftFail(orgId, 'detect.ledgerState', error);
+    return 'not_on_plan';
+  }
+}

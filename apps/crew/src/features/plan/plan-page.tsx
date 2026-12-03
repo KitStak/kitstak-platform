@@ -32,7 +32,7 @@ export async function PlanPage({ siteId, day }: { readonly siteId: string | null
     <Page
       title="Labor plan"
       icon={<TrendingUp aria-hidden className="size-6 text-icon" />}
-      subtitle="How many people each of the next 14 days needs, against how many are scheduled. Work becomes hours with the target pace, and hours become people with one shift."
+      subtitle="How many people each of the next 14 days needs, against how many are scheduled."
       width="full"
       actions={
         <span className="flex gap-2">

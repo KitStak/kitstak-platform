@@ -21,10 +21,10 @@ export async function ConnectedAppsPage() {
     <Page
       title="Connected apps"
       icon={<Blocks aria-hidden className="size-6 text-icon" />}
-      subtitle="Crew reads from the other KitStak apps in this workspace. Nothing is typed twice, and Crew never changes their data."
+      subtitle="Crew reads from the other KitStak apps in this workspace, so nothing is typed twice."
     >
       <div className="flex flex-col gap-4">
-        <AppsPanel apps={data.apps} />
+        <AppsPanel apps={data.apps} ledger={data.ledger} />
         {anyConnected ? <SiteLinksPanel sites={data.sites} pulseSites={data.pulseSites} wmsWarehouses={data.wmsWarehouses} /> : null}
         {data.wmsUsers ? <PeopleLinksPanel people={data.people} wmsUsers={data.wmsUsers} /> : null}
       </div>

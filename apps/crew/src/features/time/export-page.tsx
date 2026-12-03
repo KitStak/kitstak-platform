@@ -18,7 +18,7 @@ export async function PayrollExportPage() {
     <Page
       title="Payroll export"
       icon={<Download aria-hidden className="size-6 text-icon" />}
-      subtitle="Send approved hours to payroll as a file. Every export is logged, so you know when a week changed after it was sent."
+      subtitle="Send approved hours to payroll as a file. Every export is logged."
       actions={<ButtonLink href={routes.time()} variant="secondary">Timesheets</ButtonLink>}
     >
       <ExportView center={center} />

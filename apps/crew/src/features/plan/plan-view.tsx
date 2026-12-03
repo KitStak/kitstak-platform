@@ -65,7 +65,7 @@ function DayCard({ day, selected, onPick, today, pay }: { readonly day: PlanDayD
     >
       <span className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold text-fg">{shortDay(day.date)}</span>
-        {day.date === today ? <span className="text-xs font-medium text-primary">today</span> : null}
+        {day.date === today ? <span className="text-xs font-medium text-primary-text">today</span> : null}
       </span>
       <span>
         <Badge tone={look.tone} icon={<Icon aria-hidden className="size-3" />}>
@@ -271,7 +271,8 @@ function DayDetail({ data, day, onAdd, onEdit }: { readonly data: PlanPageDto; r
             {day.explain}
             {day.scheduledFromDraft ? ' This week is not published yet, so the count comes from its draft.' : ''}
             {day.draftExtra > 0 ? ` ${day.draftExtra} more ${day.draftExtra === 1 ? 'person is' : 'people are'} in changes not sent yet.` : ''}
-            {data.can.pay && day.tempCostCents !== null && data.tempRate ? ` Temps at ${formatCents(data.tempRate.cents)} an hour (${data.tempRate.className}, wage only, not the real cost).` : ''}
+            {data.can.pay && day.tempCostCents !== null && data.tempRate ? ` Temps at ${formatCents(data.tempRate.cents)} an hour (${data.tempRate.className}, the Crew wage only, not the real cost).` : ''}
+            {data.can.pay && day.tempCostCents !== null && data.tempRate && data.loadedRate && data.tempRate.cents > 0 ? ` With the agency fee, Pulse says an hour really costs ${formatCents(data.loadedRate.cents)}, so about ${formatCents(Math.round((day.tempCostCents * data.loadedRate.cents) / data.tempRate.cents))}.` : ''}
           </p>
         </div>
         {day.calc.missingPace.length > 0 ? (
@@ -452,7 +453,8 @@ function CountsPanel({ data }: { readonly data: PlanPageDto }) {
             <dt className="text-xs text-fg-secondary">A temp costs</dt>
             <dd className="font-medium text-fg tabular-nums" data-testid="plan-temp-rate">{data.tempRate ? `${formatCents(data.tempRate.cents)} an hour` : 'Not set'}</dd>
             <dd className="text-xs text-fg-muted">
-              {data.tempRate ? `${data.tempRate.className}, wage only, not the real cost.` : 'Set a temp wage to see what people short will cost.'}{' '}
+              {data.tempRate ? `${data.tempRate.className}, the Crew wage only, not the real cost.` : 'Set a temp wage to see what people short will cost.'}{' '}
+              {data.loadedRate ? <span data-testid="plan-loaded-rate">{`Pulse says an hour really costs ${formatCents(data.loadedRate.cents)} with the agency fee.`} </span> : null}
               {data.can.payManage && data.tempClasses.length > 0 ? (
                 <button type="button" className="text-fg-link hover:underline" onClick={() => setRate(true)} data-testid="temp-change">
                   {data.tempRate ? 'Change' : 'Set it'}

@@ -30,7 +30,7 @@ export async function ImportsPage() {
     <Page
       title="Import"
       icon={<FileSpreadsheet aria-hidden className="size-6 text-icon" />}
-      subtitle="Bring people, certifications, skills and plan inputs in from a spreadsheet. Every row is checked first, with a plain message on the exact cell."
+      subtitle="Bring people, cards, skills and plan inputs in from a spreadsheet. Every row is checked first."
       actions={can('export:run') ? <ButtonLink href={routes.exportCenter()} variant="secondary">Export</ButtonLink> : null}
     >
       <div className="flex flex-col gap-4">

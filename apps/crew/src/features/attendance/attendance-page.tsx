@@ -19,7 +19,7 @@ export async function AttendancePage({ filters }: { readonly filters: Attendance
     <Page
       title="Attendance"
       icon={<ListChecks aria-hidden className="size-6 text-icon" />}
-      subtitle="Late, early out, no call, no show and called out. Found from the time clock every night, so the record is fair and nobody types it."
+      subtitle="Late, early out, no call no show and called out, found from the time clock each night."
       actions={<ButtonLink href={routes.today()} variant="secondary">Today</ButtonLink>}
     >
       <Suspense>

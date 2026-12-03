@@ -100,7 +100,9 @@ export interface TempRate {
 
 /**
  * The temp class's real cost of an hour from Pulse (SPEC 8.2: rates stay in Pulse), when the class
- * mirrors a Pulse class and the reader may see wages in Pulse. Null otherwise, so the Crew wage is used.
+ * mirrors a Pulse class and the reader may see wages in Pulse. Null otherwise. It is shown beside the
+ * plan as a second number only: the plan itself always prices people short at the Crew wage, so every
+ * pay reader sees the same totals (round 1 review: the owner and payroll saw different temp costs).
  */
 async function pulseTempRate(executor: Executor, orgId: string, userId: string, siteId: string, date: string): Promise<TempRate | null> {
   const [setting] = await executor.select({ classId: settings.planTempClassId }).from(settings).where(eq(settings.orgId, orgId));
@@ -221,17 +223,19 @@ export interface PlanRun {
   readonly days: readonly PlanDayDto[];
   readonly shift: ShiftBasis | null;
   readonly tempRate: TempRate | null;
+  /** Pulse's real cost of a temp hour, for readers who may see it in Pulse. Never used for the totals. */
+  readonly loadedRate: TempRate | null;
   readonly indirectBp: number;
 }
 
 /** Works the plan for a run of dates at one site. */
 export async function planDays(executor: Executor, orgId: string, site: PlanSite, dates: readonly string[], options: PlanRunOptions): Promise<PlanRun> {
-  if (dates.length === 0) return { days: [], shift: null, tempRate: null, indirectBp: 0 };
+  if (dates.length === 0) return { days: [], shift: null, tempRate: null, loadedRate: null, indirectBp: 0 };
   const from = dates[0]!;
   const to = dates.at(-1)!;
   const shift = await defaultShift(executor, orgId, site);
-  const crewRate = options.canSeePay ? await tempRate(executor, orgId) : null;
-  const rate = options.canSeePay && options.userId ? ((await pulseTempRate(executor, orgId, options.userId, site.id, from)) ?? crewRate) : crewRate;
+  const rate = options.canSeePay ? await tempRate(executor, orgId) : null;
+  const loadedRate = options.canSeePay && options.userId ? await pulseTempRate(executor, orgId, options.userId, site.id, from) : null;
   const bp = await indirectBpOf(executor, orgId);
   const paces = await loadPaces(executor, orgId);
   const inputRows = await executor.select().from(planInputs).where(and(eq(planInputs.orgId, orgId), eq(planInputs.siteId, site.id), isNull(planInputs.deletedAt), gte(planInputs.workDate, from), lte(planInputs.workDate, to))).orderBy(asc(planInputs.workDate), asc(planInputs.createdAt));
@@ -297,7 +301,7 @@ export async function planDays(executor: Executor, orgId: string, site: PlanSite
       tempCostCents: options.canSeePay && hasWork ? calc.tempCostCents : null,
     };
   });
-  return { days, shift, tempRate: rate, indirectBp: bp };
+  return { days, shift, tempRate: rate, loadedRate, indirectBp: bp };
 }
 
 /* Snapshots: plan against actual -------------------------------------------------------------- */

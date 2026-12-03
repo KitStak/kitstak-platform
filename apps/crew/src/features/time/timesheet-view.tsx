@@ -415,7 +415,7 @@ export function TimesheetView({ sheet, only, agency }: { readonly sheet: Timeshe
                       </Link>
                       <span className="flex flex-wrap items-center gap-1.5 text-xs text-fg-secondary">
                         {row.number}
-                        {row.kind === 'temp' ? <Badge tone="outline">{row.agency ?? 'Temp'}</Badge> : null}
+                        {row.kind === 'temp' ? <Badge tone="neutral">{row.agency ?? 'Temp'}</Badge> : null}
                         {row.blocking > 0 ? <Badge tone="warning">{row.blocking === 1 ? '1 fix' : `${row.blocking} fixes`}</Badge> : null}
                       </span>
                     </th>

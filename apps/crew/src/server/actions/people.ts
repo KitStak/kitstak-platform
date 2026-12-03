@@ -13,6 +13,7 @@ import {
 } from '@/server/domain/people';
 import { PAY_TYPES, PERSON_STATUSES } from '@/lib/csv/people';
 import { createPersonOperation, privateSchema, updatePersonOperation } from '@/server/operations/people';
+import { findPeople } from '@/server/domain/people-search';
 import { runAction } from './_action';
 
 const text = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -69,4 +70,10 @@ const bulkSchema = z.object({
 });
 export async function bulkUpdatePeopleAction(input: z.input<typeof bulkSchema>) {
   return runAction(bulkSchema, input, (data, ctx) => bulkUpdatePeople(ctx, data.personIds, data.patch));
+}
+
+const findSchema = z.object({ q: z.string().trim().max(80) });
+/** Ctrl K: people by name or number. A lookup, so it works while the plan is view only. */
+export async function findPeopleAction(input: z.input<typeof findSchema>) {
+  return runAction(findSchema, input, (data, ctx) => findPeople(ctx, data.q), { read: true, revalidate: false });
 }

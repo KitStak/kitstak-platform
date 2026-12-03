@@ -40,6 +40,8 @@ export interface HomeDto {
   readonly steps: readonly SetupStepState[];
   readonly setupDone: boolean;
   readonly isLead: boolean;
+  /** Viewers get no time cards (SPEC 3.2), so Home leaves out Needs a fix for them. */
+  readonly seesTimeCards: boolean;
   /** Ended weeks with hours that are not approved yet, newest first (supervisors and up). */
   readonly weeksToApprove: Awaited<ReturnType<typeof readWeeksToApprove>>;
   /** Time off waiting for a decision in the reader's sites (supervisors and up). */
@@ -84,5 +86,5 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     });
   }
   const steps = setupChecklist(signals);
-  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', weeksToApprove, timeOffWaiting, attendanceWeek, certsEnding, planGaps };
+  return { sites: out, needsFix, steps, setupDone: steps.every((step) => step.done || step.key === 'crew_approve' || step.key === 'crew_connect'), isLead: access.role === 'lead', seesTimeCards: access.role !== 'viewer', weeksToApprove, timeOffWaiting, attendanceWeek, certsEnding, planGaps };
 });

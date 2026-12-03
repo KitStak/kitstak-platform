@@ -19,7 +19,7 @@ export async function FixesPage({ siteId, kind }: { readonly siteId: string | nu
     <Page
       title="Needs a fix"
       icon={<Wrench aria-hidden className="size-6 text-icon" />}
-      subtitle="Every time card that needs a look, across sites and weeks. Missing punches are never guessed: you add them with a reason."
+      subtitle="Every time card that needs a look. Missing punches are never guessed: you add them with a reason."
       actions={<ButtonLink href={routes.time()} variant="secondary">Timesheets</ButtonLink>}
     >
       <FixesView fixes={fixes} siteId={siteId} kind={filterKind} />

@@ -161,7 +161,7 @@ export function ExportView({ center }: { readonly center: ExportCenterDto }) {
                 </label>
               ))}
             </fieldset>
-            <p className="mt-3 text-xs text-fg-secondary">Hours only. Payroll keeps the pay rates, so no wage is ever in the file. A QuickBooks Payroll layout comes once its file format is confirmed.</p>
+            <p className="mt-3 text-xs text-fg-secondary">Hours only. Payroll keeps the pay rates, so no wage is ever in the file. Pick the layout your payroll tool reads, then upload the file there.</p>
           </Panel>
           <Panel title="3. Check and download">
             <p className="text-sm text-fg-secondary">{picks.length === 0 ? 'Pick at least one approved week.' : `${picks.length} ${picks.length === 1 ? 'week' : 'weeks'} picked.`}</p>

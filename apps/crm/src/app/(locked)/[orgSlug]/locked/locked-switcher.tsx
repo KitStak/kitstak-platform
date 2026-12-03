@@ -7,8 +7,8 @@ const URLS = {
   crm: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3100',
   wms: process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000',
   projects: process.env.NEXT_PUBLIC_PROJECTS_URL || 'http://localhost:3400',
-  pulse: process.env.NEXT_PUBLIC_PULSE_URL,
-  crew: process.env.NEXT_PUBLIC_CREW_URL,
+  pulse: (process.env.NEXT_PUBLIC_PULSE_URL || 'http://localhost:3500').replace(/\/+$/, ''),
+  crew: (process.env.NEXT_PUBLIC_CREW_URL || 'http://localhost:3800').replace(/\/+$/, ''),
   ledger: process.env.NEXT_PUBLIC_LEDGER_URL,
 };
 

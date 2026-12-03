@@ -117,7 +117,7 @@ function Matrix({ data, onCert }: { readonly data: SkillsPageDto; readonly onCer
                         {data.can.manage ? (
                           <button type="button" aria-label={cell ? `Change ${label}` : `Add ${label}`} onClick={() => onCert({ row, typeId: type.id, editing: cell ? toEdit(cell) : null })} className="flex w-full items-center gap-1 rounded-md px-1 py-1 text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="cert-cell">
                             {cell ? <CertChip status={cell.status} expiresOn={cell.expiresOn} short /> : <span className="inline-flex items-center gap-1 text-xs text-fg-muted"><Plus aria-hidden className="size-3" />Add</span>}
-                            {cell && type.cardRequired && !cell.hasCard ? <Badge tone="outline" title="No card copy yet">No copy</Badge> : null}
+                            {cell && type.cardRequired && !cell.hasCard ? <Badge tone="warning" title="No card copy yet">No copy</Badge> : null}
                           </button>
                         ) : cell ? (
                           <CertChip status={cell.status} expiresOn={cell.expiresOn} short />
@@ -276,7 +276,7 @@ function Types({ data, onAdd, onEdit, onArchive }: { readonly data: SkillsPageDt
                 <TableCell>
                   <span className="font-medium text-fg">{type.name}</span>
                   <span className="ml-2 font-mono text-xs text-fg-muted">{type.code}</span>
-                  {type.cardRequired ? <Badge tone="outline" className="ml-2">Card copy needed</Badge> : null}
+                  {type.cardRequired ? <Badge tone="neutral" className="ml-2">Card copy needed</Badge> : null}
                 </TableCell>
                 <TableCell>{type.validMonths ? `${type.validMonths} months` : 'Never ends'}</TableCell>
                 <TableCell>{type.warnDays} days before</TableCell>

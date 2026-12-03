@@ -47,7 +47,7 @@ export function PersonSkills({ data }: { readonly data: PersonSkillsDto }) {
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-fg">{entry.typeName}</span>
                     <CertChip status={entry.status} expiresOn={entry.expiresOn} />
-                    {entry.cardRequired && !entry.hasCard ? <Badge tone="outline">No card copy yet</Badge> : null}
+                    {entry.cardRequired && !entry.hasCard ? <Badge tone="warning">No card copy yet</Badge> : null}
                   </p>
                   <p className="mt-0.5 text-xs text-fg-secondary">
                     {entry.earnedOn ? `Earned ${formatDate(entry.earnedOn)}. ` : ''}

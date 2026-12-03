@@ -19,7 +19,7 @@ export async function TimeOffPage({ siteId, from, tab }: { readonly siteId: stri
     <Page
       title="Time off"
       icon={<CalendarOff aria-hidden className="size-6 text-icon" />}
-      subtitle="Decide requests, see who is out, and keep balances right. Approved time off shows on the schedule and goes to payroll as hours."
+      subtitle="Decide requests, see who is out and keep balances right. Approved time off goes to payroll."
       actions={<ButtonLink href={routes.schedule()} variant="secondary">Schedule</ButtonLink>}
     >
       <Suspense>

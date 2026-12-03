@@ -77,6 +77,8 @@ export interface PlanPageDto {
   readonly indirectBp: number;
   /** Pay readers only; otherwise null and `payHidden` is true. */
   readonly tempRate: TempRate | null;
+  /** Pulse's real cost of a temp hour (agency fee and burden in), for readers who may see it in Pulse. Shown beside the plan, never in its totals. */
+  readonly loadedRate: TempRate | null;
   readonly tempClasses: readonly { readonly id: string; readonly name: string; readonly kind: string; readonly wageCents: number | null }[];
   readonly payHidden: boolean;
   readonly signals: readonly SignalDto[];
@@ -133,6 +135,7 @@ export const readPlanPage = scoped(async function readPlanPage(ctx: DomainContex
     }),
     indirectBp: run.indirectBp,
     tempRate: pay ? run.tempRate : null,
+    loadedRate: pay ? run.loadedRate : null,
     tempClasses: classes.map((row) => ({ id: row.id, name: row.name, kind: row.kind, wageCents: row.wageCents })),
     payHidden: !pay,
     signals: signals.filter((signal) => signal.startDate >= today),

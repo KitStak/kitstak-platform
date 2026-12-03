@@ -14,7 +14,7 @@ import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
 import { invalid, notFound } from '@/server/errors';
 import { readPulseSetup, readWmsSetup } from './readers';
-import { siblingStates, SIBLING_APPS, type SiblingApp, type SiblingState } from './sibling';
+import { ledgerState, siblingStates, SIBLING_APPS, type SiblingApp, type SiblingState } from './sibling';
 
 export interface ConnectedAppDTO {
   readonly app: SiblingApp;
@@ -49,6 +49,8 @@ export interface PersonLinkDTO {
 
 export interface ConnectedAppsDTO {
   readonly apps: readonly ConnectedAppDTO[];
+  /** Ledger reads approved agency hours from Crew to check agency bills (SPEC 8.6). Crew reads nothing from Ledger. */
+  readonly ledger: SiblingState['state'];
   readonly sites: readonly SiteLinkDTO[];
   readonly pulseSites: readonly LinkOptionDTO[] | null;
   readonly wmsWarehouses: readonly LinkOptionDTO[] | null;
@@ -67,7 +69,7 @@ interface StateRow {
 
 export const readConnectedApps = scoped(async function readConnectedApps(ctx: DomainContext): Promise<ConnectedAppsDTO> {
   await requireCrew(ctx, 'settings:manage');
-  const [states, stateRows, siteRows, personRows, pulse, wms] = await Promise.all([
+  const [states, stateRows, siteRows, personRows, pulse, wms, ledger] = await Promise.all([
     siblingStates(ctx.orgId),
     rows<StateRow>(
       db,
@@ -86,6 +88,7 @@ export const readConnectedApps = scoped(async function readConnectedApps(ctx: Do
       .orderBy(people.lastName, people.firstName),
     readPulseSetup(ctx.orgId),
     readWmsSetup(ctx.orgId),
+    ledgerState(ctx.orgId),
   ]);
   const byApp = new Map(stateRows.map((row) => [row.source, row]));
   return {
@@ -101,6 +104,7 @@ export const readConnectedApps = scoped(async function readConnectedApps(ctx: Do
         syncing: row?.syncing ?? false,
       };
     }),
+    ledger,
     sites: siteRows,
     pulseSites: pulse.available ? pulse.sites.map((site) => ({ value: site.id, label: `${site.name} (${site.code})` })) : null,
     wmsWarehouses: wms.available ? wms.warehouses.map((house) => ({ value: house.id, label: `${house.name} (${house.code})` })) : null,

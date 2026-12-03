@@ -13,7 +13,7 @@ export async function RequestsPage() {
   if (!can('request:decide')) return <BlockedPage title="Shift requests" role={access.role} />;
   const requests = await listShiftRequests(ctx);
   return (
-    <Page title="Shift requests" icon={<Inbox aria-hidden className="size-6 text-icon" />} subtitle="People ask to pick up, swap or drop shifts from My work. You decide here. A request ends on its own when its shift starts.">
+    <Page title="Shift requests" icon={<Inbox aria-hidden className="size-6 text-icon" />} subtitle="People ask to pick up, swap or drop shifts from My work. You decide here.">
       <RequestsView pending={requests.pending} recent={requests.recent} />
     </Page>
   );

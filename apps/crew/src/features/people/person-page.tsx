@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui';
 import { getPerson, personFormOptions } from '@/server/domain/people';
 import { isDomainError } from '@/server/errors';
 import { pageFor } from '@/server/page';
-import { arrivesIn, type BuildPhase } from '@/lib/pages';
 import { routes } from '@/lib/routes';
 import { PAGE_ICONS } from '@/features/phase/page-icons';
 import { BlockedPage } from './blocked';
@@ -25,17 +24,19 @@ import { readPersonAttendance } from '@/server/domain/attendance';
 import { readPersonTimeOff } from '@/server/domain/time-off-reads';
 import { readPersonSkills } from '@/server/domain/skills-reads';
 import { PersonSkills } from './person-skills';
+import { PersonSchedule } from './person-schedule';
+import { readPersonSchedule } from '@/server/domain/person-schedule';
 
 export const PERSON_TABS = [
-  { id: 'overview', label: 'Overview', phase: 1 },
-  { id: 'schedule', label: 'Schedule', phase: 2 },
-  { id: 'time', label: 'Time', phase: 3 },
-  { id: 'attendance', label: 'Attendance', phase: 5 },
-  { id: 'time-off', label: 'Time off', phase: 5 },
-  { id: 'skills', label: 'Skills', phase: 6 },
-  { id: 'pay', label: 'Pay', phase: 1 },
-  { id: 'activity', label: 'Activity', phase: 1 },
-] as const satisfies readonly { id: string; label: string; phase: BuildPhase }[];
+  { id: 'overview', label: 'Overview' },
+  { id: 'schedule', label: 'Schedule' },
+  { id: 'time', label: 'Time' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'time-off', label: 'Time off' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'pay', label: 'Pay' },
+  { id: 'activity', label: 'Activity' },
+] as const satisfies readonly { id: string; label: string }[];
 export type PersonTab = (typeof PERSON_TABS)[number]['id'];
 
 /** `/people/[id]` (docs/crew/SPEC.md 6.1): Overview, Schedule, Time, Attendance, Time off, Skills, Pay and Activity. */
@@ -64,7 +65,7 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
   const current: PersonTab = (tabs.find((entry) => entry.id === tab)?.id ?? 'overview') as PersonTab;
   const manage = can('person:manage');
   const options = manage ? await personFormOptions(ctx) : null;
-  const later = tabs.find((entry) => entry.id === current && entry.phase > 1 && entry.id !== 'time' && entry.id !== 'attendance' && entry.id !== 'time-off' && entry.id !== 'skills');
+  const schedule = current === 'schedule' && can('schedule:read') ? await readPersonSchedule(ctx, person.id) : null;
   const card = current === 'time' && access.role !== 'viewer' ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null) : null;
   const attendance = current === 'attendance' && can('attendance:read') ? await readPersonAttendance(ctx, person.id) : null;
   const timeOff = current === 'time-off' ? await readPersonTimeOff(ctx, person.id).catch(() => null) : null;
@@ -100,12 +101,16 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
           ))}
         </nav>
       }
-      width={current === 'activity' || current === 'time' || current === 'attendance' || current === 'time-off' ? 'default' : 'narrow'}
+      width={current === 'activity' || current === 'schedule' || current === 'time' || current === 'attendance' || current === 'time-off' ? 'default' : 'narrow'}
     >
-      {later ? (
-        <Panel>
-          <Teach icon={UserRound} size="sm" title={`${later.label} is on its way`} why={`This tab shows ${person.displayName}'s ${later.label.toLowerCase()} once it lands.`} footnote={arrivesIn(later.phase)} testId={`person-tab-later-${later.id}`} />
-        </Panel>
+      {current === 'schedule' ? (
+        schedule ? (
+          <PersonSchedule name={person.displayName} data={schedule} />
+        ) : (
+          <Panel>
+            <Teach icon={UserRound} size="sm" title="The schedule is not part of your role" why="Every Crew role from viewer up sees the schedule. Ask an admin of your workspace for a Crew role." testId="person-schedule-blocked" />
+          </Panel>
+        )
       ) : current === 'time' ? (
         card ? (
           <TimeCard card={card} weekHref={(next) => `${path}?tab=time&week=${next}`} />

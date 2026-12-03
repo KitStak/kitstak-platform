@@ -49,7 +49,7 @@ function PersonRow({ person, kind, canOpen, onCallOut }: { readonly person: Toda
         <span className="block truncate text-sm font-medium text-fg">{person.name}</span>
         <span className={cn('block truncate text-xs', late ? 'font-semibold text-warning-text' : 'text-fg-secondary')}>{line}</span>
       </span>
-      {person.kind === 'temp' ? <Badge tone="outline">Temp</Badge> : null}
+      {person.kind === 'temp' ? <Badge tone="neutral">Temp</Badge> : null}
       {kind === 'here' && person.state === 'on_break' ? <Coffee aria-label="On break" className="size-4 shrink-0 text-warning-text" /> : null}
     </>
   );

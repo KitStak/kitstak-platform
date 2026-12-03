@@ -3,11 +3,14 @@
  * Connected apps (docs/crew/SPEC.md 8.1): each app's state with Sync now, the site map and the
  * person to WMS user link. Every control saves on its own and shows what happened.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { CircleCheck, CircleDashed, CircleOff, RefreshCw } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Select, toast } from '@/components/ui';
 import { formatWhen } from '@/lib/dates';
+import { routes } from '@/lib/routes';
 import { useRun } from '@/features/people/bits';
 import { linkPersonToWmsAction, linkSiteAction, syncNowAction } from '@/server/actions/integrations';
 import type { ConnectedAppDTO, LinkOptionDTO, PersonLinkDTO, SiteLinkDTO } from '@/server/integrations/connected-apps';
@@ -21,14 +24,27 @@ const APP_WORDS: Readonly<Record<ConnectedAppDTO['app'], { readonly name: string
   crm: { name: 'KitStak CRM', gives: 'Won deals show as work coming, so you can see a busy month before it starts.' },
 };
 
-function StateBadge({ app }: { readonly app: ConnectedAppDTO }) {
+/** A sync older than this runs again as the page opens (SPEC 8.1), so the page reloads once to show it. */
+const STALE_MS = 10 * 60 * 1000;
+/** How long to wait for that sync before reloading the times. */
+const RELOAD_AFTER_MS = 5000;
+
+function StateBadge({ app }: { readonly app: Pick<ConnectedAppDTO, 'state'> }) {
   if (app.state === 'connected') return <Badge tone="success" icon={<CircleCheck aria-hidden className="size-3.5" />}>Connected</Badge>;
   if (app.state === 'not_set_up') return <Badge tone="warning" icon={<CircleDashed aria-hidden className="size-3.5" />}>On your plan, not set up yet</Badge>;
   return <Badge tone="neutral" icon={<CircleOff aria-hidden className="size-3.5" />}>Not on your plan</Badge>;
 }
 
-export function AppsPanel({ apps }: { readonly apps: readonly ConnectedAppDTO[] }) {
+export function AppsPanel({ apps, ledger }: { readonly apps: readonly ConnectedAppDTO[]; readonly ledger: ConnectedAppDTO['state'] }) {
   const { run, pending } = useRun();
+  const router = useRouter();
+  // The page starts a sync of stale apps after it is sent: show the new times once that has had a moment.
+  const [stale] = useState(() => apps.some((app) => app.state === 'connected' && !app.syncing && (!app.lastOkAt || Date.now() - new Date(app.lastOkAt).getTime() > STALE_MS)));
+  useEffect(() => {
+    if (!stale) return;
+    const timer = window.setTimeout(() => router.refresh(), RELOAD_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [stale, router]);
   const sync = async (app: ConnectedAppDTO['app'] | 'all') => {
     const results = await run(`sync-${app}`, () => syncNowAction({ app }), { failure: "Couldn't sync" });
     if (!results) return;
@@ -75,6 +91,15 @@ export function AppsPanel({ apps }: { readonly apps: readonly ConnectedAppDTO[] 
             ) : null}
           </li>
         ))}
+        <li className="flex flex-wrap items-start justify-between gap-3 py-3 last:pb-0" data-testid="app-ledger">
+          <div className="flex min-w-0 max-w-[64ch] flex-col gap-1 text-sm">
+            <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
+              KitStak Ledger <StateBadge app={{ state: ledger }} />
+            </p>
+            <p className="text-fg-secondary">Ledger reads approved temp agency hours from Crew, so an agency bill is checked against the hours you approved. Crew reads nothing from Ledger.</p>
+            {ledger === 'connected' ? <p className="text-fg-muted">Nothing to sync: Ledger reads the approved weeks each time a bill is opened.</p> : null}
+          </div>
+        </li>
       </ul>
     </Panel>
   );
@@ -109,6 +134,14 @@ export function SiteLinksPanel({
       <p className="mb-3 max-w-[64ch] text-sm text-fg-secondary">
         Each Crew site matches one Pulse site and one WMS warehouse. Sync links them by warehouse and code. Change a link here if it picked the wrong one.
       </p>
+      {links.length === 0 ? (
+        <p className="text-sm text-fg-muted" data-testid="site-links-empty">
+          No Crew sites yet, so there is nothing to link.{' '}
+          <Link href={routes.settings()} className="text-fg-link hover:underline">
+            Add a site
+          </Link>
+        </p>
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm" data-testid="site-links">
           <thead>
@@ -153,6 +186,7 @@ export function SiteLinksPanel({
           </tbody>
         </table>
       </div>
+      )}
     </Panel>
   );
 }

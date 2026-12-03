@@ -146,40 +146,42 @@ export async function HomePage() {
           })}
         </div>
 
-        <Panel
-          title={
-            <span className="flex items-center gap-2">
-              <Wrench aria-hidden className="size-4 text-icon" />
-              Needs a fix
-              {home.needsFix.total > 0 ? <Badge tone={home.needsFix.blocking > 0 ? 'warning' : 'neutral'}>{home.needsFix.total}</Badge> : null}
-            </span>
-          }
-        >
-          {home.needsFix.total === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-fg-secondary" data-testid="home-needs-fix-empty">
-              <CheckCircle2 aria-hidden className="size-4 text-success-text" />
-              Nothing to fix. Every time card in the last two weeks adds up.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border-subtle" data-testid="home-needs-fix">
-              {home.needsFix.rows.map((row) => (
-                <li key={`${row.personId}${row.workDate}`}>
-                  <Link href={routes.timePerson(row.personId, row.workDate)} className="flex items-center gap-3 px-1 py-2.5 hover:bg-muted">
-                    <TriangleAlert aria-hidden className={`size-4 shrink-0 ${row.blocking ? 'text-warning-text' : 'text-icon'}`} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-fg">{row.name}</span>
-                      <span className="block truncate text-xs text-fg-secondary">
-                        {formatDate(row.workDate)} · {row.siteName} · {row.labels.join(', ')}
+        {home.seesTimeCards ? (
+          <Panel
+            title={
+              <span className="flex items-center gap-2">
+                <Wrench aria-hidden className="size-4 text-icon" />
+                Needs a fix
+                {home.needsFix.total > 0 ? <Badge tone={home.needsFix.blocking > 0 ? 'warning' : 'neutral'}>{home.needsFix.total}</Badge> : null}
+              </span>
+            }
+          >
+            {home.needsFix.total === 0 ? (
+              <p className="flex items-center gap-2 text-sm text-fg-secondary" data-testid="home-needs-fix-empty">
+                <CheckCircle2 aria-hidden className="size-4 text-success-text" />
+                Nothing to fix. Every time card in the last two weeks adds up.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border-subtle" data-testid="home-needs-fix">
+                {home.needsFix.rows.map((row) => (
+                  <li key={`${row.personId}${row.workDate}`}>
+                    <Link href={routes.timePerson(row.personId, row.workDate)} className="flex items-center gap-3 px-1 py-2.5 hover:bg-muted">
+                      <TriangleAlert aria-hidden className={`size-4 shrink-0 ${row.blocking ? 'text-warning-text' : 'text-icon'}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-fg">{row.name}</span>
+                        <span className="block truncate text-xs text-fg-secondary">
+                          {formatDate(row.workDate)} · {row.siteName} · {row.labels.join(', ')}
+                        </span>
                       </span>
-                    </span>
-                    <ArrowRight aria-hidden className="size-4 shrink-0 text-icon" />
-                  </Link>
-                </li>
-              ))}
-              {home.needsFix.total > home.needsFix.rows.length ? <li className="px-1 pt-2.5 text-xs text-fg-secondary">And {home.needsFix.total - home.needsFix.rows.length} more. Missing punches are never guessed: a supervisor adds them with a reason.</li> : null}
-            </ul>
-          )}
-        </Panel>
+                      <ArrowRight aria-hidden className="size-4 shrink-0 text-icon" />
+                    </Link>
+                  </li>
+                ))}
+                {home.needsFix.total > home.needsFix.rows.length ? <li className="px-1 pt-2.5 text-xs text-fg-secondary">And {home.needsFix.total - home.needsFix.rows.length} more. Missing punches are never guessed: a supervisor adds them with a reason.</li> : null}
+              </ul>
+            )}
+          </Panel>
+        ) : null}
 
         {home.weeksToApprove.length > 0 ? (
           <Panel
