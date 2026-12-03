@@ -11,6 +11,7 @@ export const createSchema = z.object({
   buildDate: isoDate,
   plannedQty: qty,
   title: z.string().trim().max(500).nullable().optional(),
+  titleNote: z.string().trim().max(60).nullable().optional(),
   assigneeId: uuid.nullable().optional(),
   statusId: uuid.nullable().optional(),
   rateOverride: price.nullable().optional(),
