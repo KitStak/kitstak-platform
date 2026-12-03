@@ -13,7 +13,7 @@ import { scoped } from '@/server/db/scope';
 import { forbidden } from '@/server/errors';
 import { approvalRuleWords, approveRefusal, payRefusal, refusalWords, type BillKind } from '@/lib/calc/bills';
 import { agencyCheck, agencyCheckWords, receiptLineWords, type ReceiptCheck, type ReceiptLineCheck } from '@/lib/calc/bill-checks';
-import { daysBetween } from '@/lib/dates';
+import { daysBetween, formatIsoDate, weekdayOf } from '@/lib/dates';
 import type { BillStatus, TermsKind } from '@/lib/ledger-enums';
 import { ledgerAccessFor } from './access';
 import { listBillFiles, type AttachmentRow } from './attachments';
@@ -23,6 +23,8 @@ import { orgToday } from './invoices';
 import { findRecord } from './records';
 import { wmsPurchaseSchema } from './wms-purchase-orders';
 import { actorUserId, isUuid, type DomainContext } from './_shared';
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 
 export const BILL_TABS = ['waiting', 'to_pay', 'drafts', 'paid', 'credits', 'all'] as const;
 export type BillTab = (typeof BILL_TABS)[number];
@@ -199,7 +201,8 @@ export const agencyRowFor = scoped(async function agencyRowFor(
   const crew = await readAgencyHours(ctx, { vendorId: bill.vendorId, weekStart: bill.weekStart });
   if (!crew.available) return { crewConnected: false };
   const words = agencyCheckWords(agencyCheck({ billedHours: bill.billedHours, crewHours: crew.hours, rateCents: null, toleranceHours }), toleranceHours, crew.weeksWaiting);
-  return { crewConnected: true, ...words };
+  const crewWeek = crew.crewWeekStart !== bill.weekStart ? ` Crew weeks start on ${WEEKDAYS[weekdayOf(crew.crewWeekStart)]}, so this uses the Crew week of ${formatIsoDate(crew.crewWeekStart)}.` : '';
+  return { crewConnected: true, ...words, detail: `${words.detail}${crewWeek}` };
 });
 
 export interface BillDetail {

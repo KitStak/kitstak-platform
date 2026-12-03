@@ -11,6 +11,8 @@
  *     and the MONTHLY SERVICE FEE (a rule fills it in, a person still creates it).
  *   Company card (OFX): the approved card expenses, the power bill paid on the card, the payment
  *     from checking, and 1 line with nothing behind it: an Amazon charge with no receipt.
+ *   Both statements start from the book balance the day before last month, so once the 3 lines are
+ *     dealt with, the books vs bank check ties out to the cent too.
  *
  * Every line but those 3 gets a suggestion and is confirmed; the 3 wait and block last month's
  * close. Each file is brought in twice: the second time adds nothing. The files are written to
@@ -51,13 +53,13 @@ interface Line {
   readonly amountCents: Cents;
   readonly description: string;
   readonly checkNumber?: string | null;
+  /** The day the record behind the line is dated in Ledger, when the bank shows it later. */
+  readonly bookedOn?: string;
 }
 
 export const PLANNED_UNMATCHED = ['CHECK 1187', 'MONTHLY SERVICE FEE', 'AMZN MKTP US*2K4 SEATTLE WA'] as const;
 
 const B = (n: number | string) => BigInt(n);
-const CHECKING_OPENING = B(31248015);
-const CARD_OPENING = B(-245000);
 
 function toChoice(choice: MatchChoiceDto): MatchChoice {
   if (choice.kind === 'payments') return { kind: 'payments', paymentIds: choice.paymentIds, feeCents: B(choice.feeCents) };
@@ -117,7 +119,7 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
     const deposits = await db.execute<{ id: string; date: string; net: string; fee: string }>(
       sql`select id, deposited_on::text as date, (total_cents - fee_cents)::text as net, fee_cents::text as fee from ledger.deposits where org_id = ${orgId}::uuid and bank_account_id = ${checking.id}::uuid order by deposited_on`,
     );
-    for (const row of deposits.rows) checkingLines.push({ postedOn: addDays(row.date, 1), amountCents: B(row.net), description: B(row.fee) > B(0) ? 'MERCHANT SETTLEMENT VISA MC' : 'BRANCH DEPOSIT' });
+    for (const row of deposits.rows) checkingLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: B(row.net), description: B(row.fee) > B(0) ? 'MERCHANT SETTLEMENT VISA MC' : 'BRANCH DEPOSIT' });
     if (storySet.length === 2) checkingLines.push({ postedOn: day(13), amountCents: B(265350), description: 'DEPOSIT' });
     const straight = await db.execute<{ date: string; amount: string; kind: string; name: string; reference: string | null }>(
       sql`select p.received_on::text as date, p.amount_cents::text as amount, p.kind, upper(c.name) as name, p.reference from ledger.payments p join core.customers c on c.id = p.customer_id
@@ -131,14 +133,14 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
     );
     const cardLines: Line[] = [];
     for (const row of billPayments.rows) {
-      if (row.account === '2100') cardLines.push({ postedOn: addDays(row.date, 1), amountCents: -B(row.amount), description: `${row.vendor} AUTOPAY`.slice(0, 60) });
+      if (row.account === '2100') cardLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: -B(row.amount), description: `${row.vendor} AUTOPAY`.slice(0, 60) });
       else if (row.method === 'check') {
         check += 1;
-        checkingLines.push({ postedOn: addDays(row.date, 2), amountCents: -B(row.amount), description: `CHECK ${check}`, checkNumber: String(check) });
+        checkingLines.push({ postedOn: addDays(row.date, 2), bookedOn: row.date, amountCents: -B(row.amount), description: `CHECK ${check}`, checkNumber: String(check) });
       } else checkingLines.push({ postedOn: row.date, amountCents: -B(row.amount), description: `ACH DEBIT ${row.vendor}`.slice(0, 60) });
     }
     const paidBack = await db.execute<{ date: string; amount: string }>(sql`select paid_on::text as date, amount_cents::text as amount from ledger.reimbursement_payments where org_id = ${orgId}::uuid and account_id = ${checking.accountId}::uuid and voided_at is null`);
-    for (const row of paidBack.rows) checkingLines.push({ postedOn: addDays(row.date, 1), amountCents: -B(row.amount), description: 'ACH DEBIT EMPLOYEE REIMBURSEMENT' });
+    for (const row of paidBack.rows) checkingLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: -B(row.amount), description: 'ACH DEBIT EMPLOYEE REIMBURSEMENT' });
     checkingLines.push({ postedOn: day(25), amountCents: B(-150000), description: 'ONLINE PAYMENT TO CARD 4417' });
     checkingLines.push({ postedOn: day(22), amountCents: B(-18500), description: 'CHECK 1187', checkNumber: '1187' });
     checkingLines.push({ postedOn: end, amountCents: B(-2500), description: 'MONTHLY SERVICE FEE' });
@@ -147,9 +149,20 @@ export async function seedBank(bookkeeper: DomainContext): Promise<BankSeedResul
     const cardExpenses = await db.execute<{ date: string; amount: string; merchant: string | null }>(
       sql`select spent_on::text as date, amount_cents::text as amount, upper(merchant) as merchant from ledger.expenses where org_id = ${orgId}::uuid and kind = 'card' and status = 'approved' and paid_from_account_id = ${card.accountId}::uuid order by spent_on`,
     );
-    for (const row of cardExpenses.rows) cardLines.push({ postedOn: addDays(row.date, 1), amountCents: -B(row.amount), description: row.merchant ?? 'CARD PURCHASE' });
+    for (const row of cardExpenses.rows) cardLines.push({ postedOn: addDays(row.date, 1), bookedOn: row.date, amountCents: -B(row.amount), description: row.merchant ?? 'CARD PURCHASE' });
     cardLines.push({ postedOn: day(26), amountCents: B(150000), description: 'PAYMENT THANK YOU' });
     cardLines.push({ postedOn: day(21), amountCents: B(-6418), description: 'AMZN MKTP US*2K4 SEATTLE WA' });
+
+    // Each statement starts where the books stood the day before last month: the bank and Ledger
+    // agree on the starting day, so the books vs bank check of the reconciliation ties out.
+    const bookBalance = async (accountId: string, through: string) =>
+      B((await db.execute<{ net: string }>(sql`select coalesce(sum(debit_cents - credit_cents), 0)::text as net from ledger.journal_lines where org_id = ${orgId}::uuid and account_id = ${accountId}::uuid and entry_date <= ${through}::date`)).rows[0]?.net ?? '0');
+    // A record dated on or before that day that the bank shows only last month (a check cashed on the
+    // 2nd) was not in the bank yet: the bank's starting balance leaves it out.
+    const openingDay = addDays(start, -1);
+    const notInBankYet = (lines: readonly Line[]) => lines.filter((line) => line.bookedOn !== undefined && line.bookedOn <= openingDay && within(line.postedOn)).reduce((sum, line) => sum + line.amountCents, B(0));
+    const CHECKING_OPENING = (await bookBalance(checking.accountId, openingDay)) - notInBankYet(checkingLines);
+    const CARD_OPENING = (await bookBalance(card.accountId, openingDay)) - notInBankYet(cardLines);
 
     const onStatement = (lines: Line[]) => lines.filter((line) => within(line.postedOn)).sort((a, b) => a.postedOn.localeCompare(b.postedOn) || (a.amountCents > b.amountCents ? -1 : 1));
     const checkingRows = onStatement(checkingLines);

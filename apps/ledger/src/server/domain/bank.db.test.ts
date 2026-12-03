@@ -276,7 +276,10 @@ describe.skipIf(!ready)('bank import and matching on the database', () => {
   });
 
   it('finishes a reconciliation only at a $0.00 difference, then locks its lines until an admin reopens it', async () => {
-    await saveBankAccountDetails(w.roles.bookkeeper, w.checking, { last4: '7781', openingBalanceCents: B(1000000), openingDate: '2026-10-31' });
+    // The bank starts $1.00 above the books on Oct 31: every line can match and the books still disagree.
+    const [book] = await w.org.query<{ net: string }>(`select coalesce(sum(debit_cents - credit_cents), 0)::text as net from ledger.journal_lines where org_id = $1 and account_id = $2 and entry_date <= '2026-10-31'`, [w.org.orgId, w.account['1000']]);
+    const bookAtOpening = B(book!.net);
+    await saveBankAccountDetails(w.roles.bookkeeper, w.checking, { last4: '7781', openingBalanceCents: bookAtOpening + B(100), openingDate: '2026-10-31' });
     const unmatched = await unmatchedLines(w.roles.bookkeeper, { asOf: '2026-11-30' });
     const waitingOnChecking = unmatched.rows.filter((row) => row.bankAccountId === w.checking).reduce((sum, row) => sum + B(row.amountCents), B(0));
     const view = await reconcileView(w.roles.bookkeeper, w.checking, { endDate: '2026-11-30', endBalanceCents: B(0) });
@@ -291,10 +294,21 @@ describe.skipIf(!ready)('bank import and matching on the database', () => {
     ).rejects.toMatchObject({ code: '23514' });
     // Match what is left: mark the rest not ours, then it finishes at 0.
     for (const row of unmatched.rows.filter((line) => line.bankAccountId === w.checking)) await markNotOurs(w.roles.bookkeeper, row.id, 'Test clean up');
-    const saved = await saveReconciliation(w.roles.bookkeeper, { bankAccountId: w.checking, endDate: '2026-11-30', endBalanceCents: statement, finish: true });
+    // Every line is dealt with, so the lines tie out, but the books are $1.00 below the bank: no finish.
+    const apart = await reconcileView(w.roles.bookkeeper, w.checking, { endDate: '2026-11-30', endBalanceCents: statement });
+    expect(apart.figures).toMatchObject({ differenceCents: '0', canFinish: false });
+    expect(apart.figures.books.differenceCents).toBe('100');
+    const refused = await failure(saveReconciliation(w.roles.bookkeeper, { bankAccountId: w.checking, endDate: '2026-11-30', endBalanceCents: statement, finish: true }));
+    expect(refused).toMatchObject({ code: 'VALIDATION' });
+    expect(refused!.message).toMatch(/books and the bank are \$1\.00 apart/);
+    // Start the bank where the books were, and both checks tie out.
+    await saveBankAccountDetails(w.roles.bookkeeper, w.checking, { last4: '7781', openingBalanceCents: bookAtOpening, openingDate: '2026-10-31' });
+    const tied = statement - B(100);
+    const saved = await saveReconciliation(w.roles.bookkeeper, { bankAccountId: w.checking, endDate: '2026-11-30', endBalanceCents: tied, finish: true });
     expect(saved).toMatchObject({ finished: true, differenceCents: B(0) });
+    expect(saved.books?.differenceCents).toBe(B(0));
     const [row] = await w.org.query<{ status: string; cleared: string; lines: number }>(`select status, cleared_cents::text as cleared, cardinality(matched_line_ids) as lines from ledger.reconciliations where id = $1`, [saved.id]);
-    expect(row).toMatchObject({ status: 'finished', cleared: statement.toString() });
+    expect(row).toMatchObject({ status: 'finished', cleared: tied.toString() });
     expect(row!.lines).toBeGreaterThan(5);
     const locked = await lineId(w, w.checking, 'BRANCH DEPOSIT');
     expect(await failure(undoLine(w.roles.bookkeeper, locked))).toMatchObject({ code: 'CONFLICT' });

@@ -2,6 +2,8 @@ import 'server-only';
 import type { ReactNode } from 'react';
 import { Badge, EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
 import { listChart } from '@/server/domain/chart';
+import { connectedApps, type ConnectedApp, type ConnectedAppStatus } from '@/server/domain/connected-apps';
+import { formatIsoDate } from '@/lib/dates';
 import { listItems } from '@/server/domain/items';
 import { KNOWN_MAPPING_KEYS, listMappings, type MappingSource } from '@/server/domain/mappings';
 import { listTaxRates } from '@/server/domain/tax-rates';
@@ -244,34 +246,83 @@ const SOURCE_WORDS: Readonly<Record<MappingSource, { readonly title: string; rea
   pulse_job_type: { title: 'Pulse job types', text: 'Work billed from Pulse by job type.' },
 };
 
+const STATUS_WORDS: Readonly<Record<ConnectedAppStatus, { readonly label: string; readonly tone: 'success' | 'neutral' | 'warning'; readonly note: string }>> = {
+  on: { label: 'Connected', tone: 'success', note: '' },
+  not_set_up: { label: 'Not set up yet', tone: 'warning', note: 'It is in your plan, but it has no data here yet. Ledger works without it.' },
+  not_in_plan: { label: 'Not in your plan', tone: 'neutral', note: 'Ledger works on its own without it. Add it to your plan in Portal to connect it.' },
+};
+
+/** "Per unit" from `per_unit`, "Pick and pack" stays as typed. */
+function keyWords(key: string): string {
+  const words = key.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function AppCard({ app }: { readonly app: ConnectedApp }) {
+  const status = STATUS_WORDS[app.status];
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border-subtle p-4" data-testid={`connected-app-${app.key}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-fg">{app.name}</h3>
+        <Badge tone={status.tone}>{status.label}</Badge>
+      </div>
+      {status.note ? <p className="text-sm text-fg-secondary">{status.note}</p> : null}
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-fg-secondary">
+        {app.flows.map((flow) => (
+          <li key={flow}>{flow}</li>
+        ))}
+      </ul>
+      <p className="text-xs text-fg-muted" data-testid={`connected-app-${app.key}-last`}>
+        {app.live ? app.live : app.lastOn ? `${app.lastWhat}: ${formatIsoDate(app.lastOn)}.` : app.status === 'on' ? 'Nothing has come across yet.' : 'Nothing comes across until it is connected.'}
+      </p>
+    </li>
+  );
+}
+
 export async function AppsSection({ page }: { readonly page: LedgerPage }) {
-  const [mappings, items] = await Promise.all([listMappings(page.ctx), listItems(page.ctx)]);
+  const [mappings, items, apps] = await Promise.all([listMappings(page.ctx), listItems(page.ctx), connectedApps(page.ctx)]);
   const manage = page.can('settings:manage');
   const options = items.map((item) => ({ value: item.id, label: `${item.code} ${item.name}` }));
   const sources = (Object.keys(SOURCE_WORDS) as MappingSource[]).filter((source) => KNOWN_MAPPING_KEYS[source].length > 0 || mappings.some((row) => row.source === source));
   return (
-    <div className="flex flex-col gap-6" data-testid="source-mappings">
-      <p className="text-sm text-fg-secondary">
-        WMS, Pulse, Projects, CRM, Crew and Portal connect through the shared database. Below is which item each kind of sibling row becomes on an invoice.
-        {manage ? '' : ` ${readOnlyNote}`}
-      </p>
-      {items.length === 0 ? <p className="text-sm text-warning-text">Add items first, then map each kind of row to one.</p> : null}
-      {sources.map((source) => (
-        <section key={source} className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-fg">{SOURCE_WORDS[source].title}</h3>
-          <p className="text-sm text-fg-muted">{SOURCE_WORDS[source].text}</p>
-          <ul className="divide-y divide-border-subtle">
-            {mappings
-              .filter((row) => row.source === source)
-              .map((row) => (
-                <li key={`${row.source}:${row.key}`} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
-                  <span className="text-fg">{row.key.replace(/_/g, ' ')}</span>
-                  <MappingPicker source={row.source} mappingKey={row.key} itemId={row.itemId} items={options} canManage={manage} />
-                </li>
-              ))}
-          </ul>
-        </section>
-      ))}
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3" aria-labelledby="connected-apps-title">
+        <div>
+          <h2 id="connected-apps-title" className="text-lg font-semibold text-fg">Apps Ledger works with</h2>
+          <p className="text-sm text-fg-secondary">Each KitStak app your workspace has shares its data with Ledger here. Nothing to install and no keys to copy.</p>
+        </div>
+        <ul className="grid gap-3 md:grid-cols-2" data-testid="connected-apps">
+          {apps.map((app) => (
+            <AppCard key={app.key} app={app} />
+          ))}
+        </ul>
+      </section>
+      <section className="flex flex-col gap-6" data-testid="source-mappings" aria-labelledby="mappings-title">
+        <div>
+          <h2 id="mappings-title" className="text-lg font-semibold text-fg">Which item each row becomes</h2>
+          <p className="text-sm text-fg-secondary">
+            When a WMS bill, a program or a Pulse job becomes an invoice, each kind of row becomes the item you pick here.
+            {manage ? '' : ` ${readOnlyNote}`}
+          </p>
+        </div>
+        {items.length === 0 ? <p className="text-sm text-warning-text">Add items first, then map each kind of row to one.</p> : null}
+        {sources.map((source) => (
+          <section key={source} className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-fg">{SOURCE_WORDS[source].title}</h3>
+            <p className="text-sm text-fg-muted">{SOURCE_WORDS[source].text}</p>
+            <ul className="divide-y divide-border-subtle">
+              {mappings
+                .filter((row) => row.source === source)
+                .map((row) => (
+                  <li key={`${row.source}:${row.key}`} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                    <span className="text-fg">{keyWords(row.key)}</span>
+                    <MappingPicker source={row.source} mappingKey={row.key} itemId={row.itemId} items={options} canManage={manage} />
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ))}
+      </section>
     </div>
   );
 }

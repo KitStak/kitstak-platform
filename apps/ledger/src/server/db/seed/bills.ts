@@ -4,8 +4,10 @@
  * records payments, the approver (ops.manager@) approves them, so the approve vs pay rule holds
  * (two people can approve bills: the owner and the approver).
  *
- *   weekly Northstar Staffing bills (temp agency, hours at $19.75); the last one billed 412.00 hours
- *     for last week and waits for approval (the agency check reads "Connect Crew" until Crew shares hours);
+ *   weekly Brightway Staffing bills (temp agency, hours at $19.75; the same core vendor Crew's temps
+ *     belong to); the last one, for last week, waits for approval. With Crew it bills 16.00 hours more
+ *     than Crew approved for the Crew week that holds last Monday (412.00 against 396.00 in the spec
+ *     story); without Crew it bills 412.00 and the check reads "Connect Crew";
  *   monthly rent (Maple Industrial) and power (City Power and Light); freight each week (Bluewater);
  *   monthly packaging (Ridgeway), one bill matched to a WMS purchase order line and over by 40 units
  *     (the receipt match flags it) when the warehouse has the order;
@@ -28,7 +30,8 @@ import { postManualEntry } from '@/server/domain/journal';
 import { apAgingReport, apBalanceAsOf, apAgingInputs } from '@/server/domain/payables-reads';
 import { agePayables } from '@/lib/calc/ap-aging';
 import { searchPoLines } from '@/server/domain/wms-purchase-orders';
-import { addDays, isoOf } from '@/lib/dates';
+import { addDays, formatIsoDate, isoOf } from '@/lib/dates';
+import { readAgencyHours } from '@/server/domain/crew-hours';
 import { centsToInput, mulQuantityPrice } from '@/lib/money';
 
 export interface BillsSeedResult {
@@ -67,6 +70,26 @@ function mondayOf(iso: string): string {
   return addDays(iso, -((day + 6) % 7));
 }
 
+/** The spec story without Crew: the agency billed 412.00 hours for last week. */
+const STORY_HOURS = '412.00';
+/** With Crew the agency bills this many hours more than Crew approved (SPEC 4.7.3: 412 against 396). */
+const STORY_GAP_HUNDREDTHS = 1600;
+
+/**
+ * The hours on last week's agency bill: 16.00 more than Crew approved for the Crew week that holds
+ * last Monday when Crew has approved hours for this agency, else 412.00.
+ */
+async function agencyHoursForLastWeek(owner: DomainContext, vendorId: string, monday: string | undefined): Promise<string> {
+  if (!monday) return STORY_HOURS;
+  const crew = await readAgencyHours(owner, { vendorId, weekStart: monday });
+  if (!crew.available) return STORY_HOURS;
+  const [whole = '0', part = '00'] = crew.hours.split('.');
+  const hundredths = Number(whole) * 100 + Number(part.padEnd(2, '0').slice(0, 2));
+  if (!Number.isFinite(hundredths) || hundredths <= 0) return STORY_HOURS;
+  const billed = hundredths + STORY_GAP_HUNDREDTHS;
+  return `${Math.floor(billed / 100)}.${String(billed % 100).padStart(2, '0')}`;
+}
+
 export async function seedBills(owner: DomainContext, bookkeeper: DomainContext, approver: DomainContext): Promise<BillsSeedResult> {
   return withOrg(owner.orgId, async () => {
     const orgId = owner.orgId;
@@ -80,8 +103,8 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
     const id = new Map(rows.rows.map((row) => [row.key, row.id]));
     const vendor = (name: string) => id.get(name.toLowerCase())!;
     const account = (number: string) => id.get(number)!;
-    const [northstar, maple, power, bluewater, ridgeway, clearline] = ['Northstar Staffing', 'Maple Industrial Properties', 'City Power and Light', 'Bluewater Freight', 'Ridgeway Packaging', 'Clearline Waste'].map(vendor);
-    if (!northstar || !maple || !power || !bluewater || !ridgeway || !clearline) throw new Error('Seed vendors are missing. Run the setup step first.');
+    const [agency, maple, power, bluewater, ridgeway, clearline] = ['Brightway Staffing', 'Maple Industrial Properties', 'City Power and Light', 'Bluewater Freight', 'Ridgeway Packaging', 'Clearline Waste'].map(vendor);
+    if (!agency || !maple || !power || !bluewater || !ridgeway || !clearline) throw new Error('Seed vendors are missing. Run the setup step first.');
 
     // Who approves what, and the auto approve rule for one trusted vendor.
     await db.execute(sql`update ledger.vendor_profiles set default_approver_id = ${approver.userId}::uuid where org_id = ${orgId}::uuid`);
@@ -129,12 +152,13 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
     for (let monday = mondayOf(start); monday < thisMonday; monday = addDays(monday, 7)) weeks.push(monday);
 
     // Weekly temp labor and freight. The last week's agency bill waits for approval (412.00 hours).
+    const lastWeekHours = await agencyHoursForLastWeek(owner, agency, weeks.at(-1));
     for (const [index, monday] of weeks.entries()) {
       const last = index === weeks.length - 1;
-      const hours = last ? '412.00' : `${between(372, 404)}.${random() < 0.5 ? '00' : '50'}`;
+      const hours = last ? lastWeekHours : `${between(372, 404)}.${random() < 0.5 ? '00' : '50'}`;
       const billDate = addDays(monday, 7);
-      await enter(northstar, billDate, [{ description: `Temp labor, week of ${monday}`, accountId: account('5100'), quantity: hours, unitPrice: '19.75', amountCents: null, unitLabel: 'hour' }], {
-        vendorRef: `NS-${monday.replace(/-/g, '')}`,
+      await enter(agency, billDate, [{ description: `Temp labor, week of ${formatIsoDate(monday)}`, accountId: account('5100'), quantity: hours, unitPrice: '19.75', amountCents: null, unitLabel: 'hour' }], {
+        vendorRef: `BS-${monday.replace(/-/g, '')}`,
         agencyWeekStart: monday,
         billedHours: hours,
         approve: !last,
@@ -197,7 +221,7 @@ export async function seedBills(owner: DomainContext, bookkeeper: DomainContext,
       await recordBillPayment(bookkeeper, { vendorId: row.vendor_id, paidOn: due, accountId: row.vendor_id === power ? card : checking, method: row.vendor_id === power ? 'card' : 'ach', reference: null, memo: null, applications: [{ billId: row.id, amountCents: BigInt(row.balance) }] });
       payments += 1;
     }
-    const runItems = old.filter((bill) => bill.vendor_id === northstar || bill.vendor_id === bluewater || bill.vendor_id === clearline);
+    const runItems = old.filter((bill) => bill.vendor_id === agency || bill.vendor_id === bluewater || bill.vendor_id === clearline);
     const byWeek = new Map<string, typeof runItems>();
     for (const row of runItems) {
       const week = mondayOf(row.due);

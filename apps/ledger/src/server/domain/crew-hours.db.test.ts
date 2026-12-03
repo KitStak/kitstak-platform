@@ -9,6 +9,8 @@ const bridge = vi.hoisted(() => ({
   installed: true,
   hours: '396.00',
   calls: 0,
+  /** When set, Crew has rows only for the week that starts on this day (a Sunday week, say). */
+  onlyWeek: null as string | null,
 }));
 
 vi.mock('@kitstak/crew-bridge', async (original) => ({
@@ -17,6 +19,7 @@ vi.mock('@kitstak/crew-bridge', async (original) => ({
   getAgencyHours: async (_db: unknown, input: { orgId: string; weekStart: string; vendorId?: string }) => {
     bridge.calls += 1;
     if (!bridge.installed) return { available: false, reason: 'not_installed' };
+    if (bridge.onlyWeek && input.weekStart !== bridge.onlyWeek) return { available: true, rows: [] };
     return {
       available: true,
       rows: [{ vendorId: input.vendorId, vendorName: 'Temp Agency', weekStart: input.weekStart, hours: bridge.hours, people: [{ personId: 'p1', number: '1001', name: 'Maria L', agencyRef: null, hours: bridge.hours }], weeksWaiting: 0 }],
@@ -43,6 +46,7 @@ describe.skipIf(!ready)('agency hours check against Crew', () => {
   let owner: DomainContext;
   let billId: string;
   let supplierBillId: string;
+  let mondayBillId: string;
 
   beforeAll(async () => {
     org = await createTestOrg('crew agency check');
@@ -58,6 +62,7 @@ describe.skipIf(!ready)('agency hours check against Crew', () => {
     const base = { kind: 'bill' as const, vendorRef: null, billDate: addDays(today, -3), dueDate: null, termsId: null, memo: null, lines: line };
     billId = (await createBill(owner, { ...base, vendorId: agency, agencyWeekStart: WEEK, billedHours: '412.00' })).id;
     supplierBillId = (await createBill(owner, { ...base, vendorId: supplier })).id;
+    mondayBillId = (await createBill(owner, { ...base, vendorId: agency, vendorRef: 'WEEK-1123', lines: [{ ...line[0]!, amountCents: BigInt(813700) }], agencyWeekStart: '2026-11-23', billedHours: '412.00' })).id;
   });
 
   afterAll(async () => org?.destroy());
@@ -66,6 +71,7 @@ describe.skipIf(!ready)('agency hours check against Crew', () => {
     bridge.installed = true;
     bridge.hours = '396.00';
     bridge.calls = 0;
+    bridge.onlyWeek = null;
   });
 
   it('with Crew: shows billed hours against Crew approved hours on the agency bill', async () => {
@@ -87,6 +93,22 @@ describe.skipIf(!ready)('agency hours check against Crew', () => {
     expect(await readAgencyHours(owner, { vendorId: owner.orgId, weekStart: WEEK })).toEqual({ available: false });
     expect((await getBillDetail(owner, billId))!.agency).toEqual({ crewConnected: false });
     expect(bridge.calls).toBe(0);
+  });
+
+  it('a Monday bill week reads the Crew week that holds it, when Crew weeks start on Sunday', async () => {
+    bridge.onlyWeek = '2026-11-22';
+    expect(await readAgencyHours(owner, { vendorId: (await getBillDetail(owner, mondayBillId))!.vendor.id, weekStart: '2026-11-23' })).toMatchObject({ available: true, hours: '396.00', crewWeekStart: '2026-11-22' });
+    const agency = (await getBillDetail(owner, mondayBillId))!.agency;
+    expect(agency).toMatchObject({ crewConnected: true, headline: 'Agency billed 412 hours. Crew recorded 396.', flagged: true });
+    expect(agency && 'detail' in agency ? agency.detail : '').toMatch(/Crew weeks start on Sunday, so this uses the Crew week of Nov 22, 2026\.$/);
+  });
+
+  it('no Crew rows for the agency in any week that can hold the bill week: Crew recorded 0', async () => {
+    bridge.onlyWeek = '2026-10-01';
+    const vendorId = (await getBillDetail(owner, mondayBillId))!.vendor.id;
+    bridge.calls = 0;
+    expect(await readAgencyHours(owner, { vendorId, weekStart: '2026-11-23' })).toMatchObject({ available: true, hours: '0.00', crewWeekStart: '2026-11-23' });
+    expect(bridge.calls).toBe(7);
   });
 
   it('a bill that is not from a temp agency has no agency row', async () => {

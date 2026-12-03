@@ -103,7 +103,7 @@ export interface SeedVendor {
 
 export const SEED_VENDORS: readonly SeedVendor[] = [
   { name: 'Ridgeway Packaging', kinds: ['supplier'], email: 'ar@ridgewaypackaging.example', phone: '(512) 555-0110', account: '5200', terms: 'Net 30' },
-  { name: 'Northstar Staffing', kinds: ['temp_agency'], email: 'billing@northstarstaffing.example', phone: '(512) 555-0122', account: '5100', terms: 'Net 15', tracks1099: true, w9OnFile: true },
+  { name: 'Brightway Staffing', kinds: ['temp_agency'], email: 'billing@brightwaystaffing.example', phone: '(512) 555-0122', account: '5100', terms: 'Net 15', tracks1099: true, w9OnFile: true },
   { name: 'Bluewater Freight', kinds: ['carrier'], email: 'ar@bluewaterfreight.example', phone: '(512) 555-0134', account: '5300', terms: 'Net 30', tracks1099: true, w9OnFile: true },
   { name: 'Maple Industrial Properties', kinds: ['landlord'], email: 'rent@mapleindustrial.example', phone: '(512) 555-0146', account: '6000', terms: '1st of next month', tracks1099: true },
   { name: 'City Power and Light', kinds: ['utility'], email: 'accounts@citypower.example', phone: '(512) 555-0158', account: '6100', terms: 'Net 15' },

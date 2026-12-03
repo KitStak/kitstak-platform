@@ -30,7 +30,7 @@ export async function ReconcilePage({ id, endDate, endBalance }: { readonly id: 
     <Page
       title={`Reconcile ${account.name}`}
       breadcrumbs={[{ label: 'Bank', href: routes.bank() }, { label: account.name, href: routes.bankAccount(account.id) }, { label: 'Reconcile' }]}
-      subtitle="Type the end date and ending balance from your statement. When Ledger's cleared balance is the same to the cent, finish."
+      subtitle="Type the end date and balance from your statement. Finish when both checks are $0.00."
       actions={
         <ButtonLink href={routes.bankAccount(account.id)} variant="secondary">
           Back to the lines

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { dateOrder, normalizeDescription, parseBankAmount, parseBankDate, parseStatement, parseStatementCsv, withDedupeBasis } from '@/lib/bank-statement';
 import { looksLikeOfx, ofxAmount, ofxDate, parseOfx, writeOfx } from '@/lib/ofx';
 import { assignSuggestions, inWindow, matchWords, MATCH_RULES, paymentSets, ruleFor, sameCheck, suggestMatches, type MatchLine, type MatchPools, type MatchRecord, type WaitingPayment } from './match';
-import { reconcile } from './reconcile';
+import { booksVsBank, reconcile } from './reconcile';
 
 const B = (n: number | string) => BigInt(n);
 const line = (over: Partial<MatchLine> = {}): MatchLine => ({ id: 'L1', postedOn: '2026-11-20', amountCents: B(800000), description: 'DEPOSIT', checkNumber: null, accountKind: 'bank', ...over });
@@ -304,5 +304,30 @@ describe('reconcile (SPEC 4.9)', () => {
     expect(figures.differenceCents).toBe(B(0));
     expect(figures.canFinish).toBe(true);
     expect(reconcile({ openingCents: B(1000000), openingDate: '2026-10-31', endDate: '2026-11-30', endBalanceCents: B(1781001), lines: matched }).canFinish).toBe(false);
+  });
+
+  it('books vs bank: book balance less what has not cleared, plus bank errors, must be the statement too', () => {
+    const matched = lines.map((row) => (row.id === 'c' ? { ...row, status: 'matched' as const } : row));
+    // Books: 1,000,000 at the start, the 800,000 deposit and the 18,500 check (both cleared), and a
+    // 200,000 check written on the 29th that the bank has not cashed yet: 1,581,500 in the books.
+    const books = { bookEndCents: B(1781500 - 200000), unclearedInCents: B(0), unclearedOutCents: B(200000), notOursCents: B(-500) };
+    const figures = reconcile({ openingCents: B(1000000), openingDate: '2026-10-31', endDate: '2026-11-30', endBalanceCents: B(1781000), lines: matched, books });
+    expect(figures.differenceCents).toBe(B(0));
+    expect(figures.books).toMatchObject({ adjustedCents: B(1781000), differenceCents: B(0) });
+    expect(figures.canFinish).toBe(true);
+  });
+
+  it('refuses to finish when every line is matched but the books disagree with the bank', () => {
+    const matched = lines.map((row) => (row.id === 'c' ? { ...row, status: 'matched' as const } : row));
+    // The books are 83,646.54 short of the bank (a starting balance that does not match the books).
+    const books = { bookEndCents: B(1781500 - 8364654), unclearedInCents: B(0), unclearedOutCents: B(0), notOursCents: B(-500) };
+    const figures = reconcile({ openingCents: B(1000000), openingDate: '2026-10-31', endDate: '2026-11-30', endBalanceCents: B(1781000), lines: matched, books });
+    expect(figures.differenceCents).toBe(B(0));
+    expect(figures.books?.differenceCents).toBe(B(8364654));
+    expect(figures.canFinish).toBe(false);
+  });
+
+  it('a deposit in the books that the bank has not shown yet is added back the other way', () => {
+    expect(booksVsBank({ bookEndCents: B(150000), unclearedInCents: B(50000), unclearedOutCents: B(0), notOursCents: B(0) }, B(100000))).toMatchObject({ adjustedCents: B(100000), differenceCents: B(0) });
   });
 });

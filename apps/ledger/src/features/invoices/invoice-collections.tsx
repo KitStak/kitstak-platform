@@ -6,6 +6,7 @@
  */
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import { useRouter } from 'next/navigation';
 import { CalendarCheck, Eraser, Eye, Flag } from 'lucide-react';
 import { Badge, Button, ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, GridSelect, Input, IsoDatePicker, Switch, Textarea, toast } from '@/components/ui';
@@ -291,9 +292,17 @@ export function InvoiceCollectionsPanels(props: InvoiceCollectionsProps) {
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
             <Switch
               label="Payment reminders"
-              description={!data.customerRemindersOn ? 'Off for this customer, so none go out.' : data.remindersSent > 0 ? `${data.remindersSent} sent so far.` : 'None sent yet.'}
-              checked={data.remindersOn}
-              disabled={!props.canManage || toggling}
+              description={
+                !data.customerRemindersOn
+                  ? `Off for ${props.customerName}, so none go out for this invoice. Turn them on for the customer first.`
+                  : !data.remindersOn
+                    ? 'Off for this invoice, so none go out.'
+                    : data.remindersSent > 0
+                      ? `On. ${data.remindersSent} sent so far.`
+                      : 'On. None sent yet.'
+              }
+              checked={data.customerRemindersOn && data.remindersOn}
+              disabled={!props.canManage || toggling || !data.customerRemindersOn}
               onCheckedChange={(on) =>
                 startToggle(async () => {
                   const result = await setInvoiceRemindersAction({ invoiceId: props.invoiceId, on });
@@ -304,6 +313,11 @@ export function InvoiceCollectionsPanels(props: InvoiceCollectionsProps) {
               }
               data-testid="invoice-reminders"
             />
+            {!data.customerRemindersOn && props.canManage ? (
+              <Link href={routes.customer(props.customerId)} className="shrink-0 text-sm text-fg-link underline" data-testid="invoice-reminders-customer">
+                Open {props.customerName}
+              </Link>
+            ) : null}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             {props.canRecord ? (

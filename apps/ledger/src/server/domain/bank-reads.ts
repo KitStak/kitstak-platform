@@ -19,7 +19,7 @@ import { requireRight } from './access';
 import { accountRecords, bankAccountHead, bankAccountHeads, ensureBankAccounts, waitingPayments, type BankAccountHead } from './bank-core';
 import { matchPools } from './bank-match';
 import { orgToday } from './invoices';
-import { reconcileFigures } from './reconciliations';
+import { reconcileFigures, type UnclearedRecord } from './reconciliations';
 import { isUuid, type DomainContext } from './_shared';
 
 /* ------------------------------------------------------------------ shapes */
@@ -82,6 +82,20 @@ export interface BankAccountSummary {
   readonly reconciledTo: string | null;
   readonly openingBalanceCents: string;
   readonly openingDate: string | null;
+  /**
+   * Why "In Ledger" and "Last statement" differ, when asked for (the Bank page). Each part is what it
+   * adds to Ledger's side: records dated after the statement, records the bank had not shown by then,
+   * lines on the statement that are not in Ledger (waiting or not ours), and whatever is left.
+   */
+  readonly statementGap: StatementGap | null;
+}
+
+export interface StatementGap {
+  readonly totalCents: string;
+  readonly afterCents: string;
+  readonly notClearedCents: string;
+  readonly bankOnlyCents: string;
+  readonly otherCents: string;
 }
 
 const money = (cents: bigint) => formatCents(cents);
@@ -135,7 +149,7 @@ export function suggestionDto(suggestion: Suggestion): SuggestionDto {
 
 /* ------------------------------------------------------------------ overview */
 
-export const bankOverview = scoped(async function bankOverview(ctx: DomainContext): Promise<{
+export const bankOverview = scoped(async function bankOverview(ctx: DomainContext, options: { readonly explainGaps?: boolean } = {}): Promise<{
   readonly accounts: readonly BankAccountSummary[];
   readonly imports: readonly { readonly id: string; readonly accountName: string; readonly bankAccountId: string; readonly fileName: string | null; readonly format: string; readonly lines: number; readonly added: number; readonly alreadyIn: number; readonly at: string; readonly by: string | null }[];
   readonly transfers: readonly { readonly id: string; readonly date: string; readonly fromName: string; readonly toName: string; readonly amountCents: string; readonly memo: string | null; readonly voided: boolean; readonly voidReason: string | null; readonly matched: boolean }[];
@@ -190,8 +204,25 @@ export const bankOverview = scoped(async function bankOverview(ctx: DomainContex
       reconciledTo: row?.reconciled_to ?? null,
       openingBalanceCents: head.openingBalanceCents.toString(),
       openingDate: head.openingDate,
+      statementGap: null as StatementGap | null,
     };
   });
+  if (options.explainGaps) {
+    for (const [index, account] of accounts.entries()) {
+      const head = heads.find((row) => row.id === account.id);
+      if (!head || !account.lastStatement) continue;
+      const ledger = BigInt(account.ledgerBalanceCents);
+      const statement = BigInt(account.lastStatement.balanceCents);
+      if (ledger === statement) continue;
+      const figures = await reconcileFigures(db, ctx, head, account.lastStatement.date, statement);
+      const books = figures.books!;
+      const after = ledger - books.bookEndCents;
+      const notCleared = books.unclearedInCents - books.unclearedOutCents;
+      const bankOnly = -(books.notOursCents + figures.waitingCents);
+      const other = ledger - statement - after - notCleared - bankOnly;
+      accounts[index] = { ...account, statementGap: { totalCents: (ledger - statement).toString(), afterCents: after.toString(), notClearedCents: notCleared.toString(), bankOnlyCents: bankOnly.toString(), otherCents: other.toString() } };
+    }
+  }
   return {
     accounts,
     imports: imports.rows.map((row) => ({ id: row.id, accountName: row.account, bankAccountId: row.bank_account_id, fileName: row.file_name, format: row.format, lines: row.line_count, added: row.new_count, alreadyIn: row.duplicate_count, at: row.at, by: row.by })),
@@ -434,7 +465,7 @@ export interface ReconcileView {
   readonly endBalanceCents: string;
   /** Where the date and balance came from: what was typed or saved, the last statement brought in, or nothing yet. */
   readonly source: 'typed' | 'saved' | 'statement' | 'none';
-  readonly figures: Omit<ReconcileFigures, 'openingCents' | 'clearedInCents' | 'clearedOutCents' | 'clearedCents' | 'differenceCents' | 'waitingCents' | 'waiting'> & {
+  readonly figures: Omit<ReconcileFigures, 'openingCents' | 'clearedInCents' | 'clearedOutCents' | 'clearedCents' | 'differenceCents' | 'waitingCents' | 'waiting' | 'books'> & {
     readonly openingCents: string;
     readonly clearedInCents: string;
     readonly clearedOutCents: string;
@@ -442,9 +473,42 @@ export interface ReconcileView {
     readonly differenceCents: string;
     readonly waitingCents: string;
     readonly waiting: readonly { readonly id: string; readonly postedOn: string; readonly amountCents: string; readonly description: string }[];
+    /** Where this statement starts: the last finished reconciliation, or the account's starting balance. */
+    readonly start: { readonly date: string | null; readonly from: 'reconciled' | 'opening' };
+    /** The books vs bank check. */
+    readonly books: {
+      readonly bookEndCents: string;
+      readonly unclearedInCents: string;
+      readonly unclearedOutCents: string;
+      readonly notOursCents: string;
+      readonly adjustedCents: string;
+      readonly differenceCents: string;
+    };
+    /** Ledger records no bank line has cleared by the end date (the first 30). */
+    readonly uncleared: readonly { readonly entryId: string; readonly date: string; readonly label: string; readonly amountCents: string }[];
+    readonly unclearedCount: number;
   };
   readonly past: readonly { readonly id: string; readonly endDate: string; readonly endBalanceCents: string; readonly status: 'in_progress' | 'finished'; readonly finishedBy: string | null; readonly finishedAt: string | null; readonly lines: number; readonly reopenReason: string | null }[];
   readonly reconciledTo: string | null;
+}
+
+const SOURCE_LABELS: Readonly<Record<string, string>> = {
+  bill_payment: 'Bill payment',
+  deposit: 'Deposit',
+  payment: 'Payment from a customer',
+  refund: 'Refund to a customer',
+  transfer: 'Transfer',
+  expense: 'Expense',
+  reimbursement_payment: 'Paid back to people',
+  manual: 'Journal entry',
+  opening: 'Starting balance',
+};
+
+/** "Bill payment (entry JE-42)" or "Journal entry JE-3, Cash on hand". */
+function unclearedLabel(row: UnclearedRecord): string {
+  const kind = SOURCE_LABELS[row.sourceType] ?? 'Entry';
+  const number = row.number ? (row.sourceType === 'manual' ? ` ${row.number}` : ` (entry ${row.number})`) : '';
+  return [`${kind}${number}`, row.memo].filter(Boolean).join(', ');
 }
 
 export const reconcileView = scoped(async function reconcileView(ctx: DomainContext, id: string, typed: { readonly endDate?: string | null; readonly endBalanceCents?: bigint | null } = {}): Promise<ReconcileView> {
@@ -503,6 +567,17 @@ export const reconcileView = scoped(async function reconcileView(ctx: DomainCont
       waitingCents: figures.waitingCents.toString(),
       waiting: figures.waiting.map((line) => ({ id: line.id, postedOn: line.postedOn, amountCents: line.amountCents.toString(), description: descriptions.get(line.id) ?? '' })),
       canFinish: figures.canFinish,
+      start: { date: figures.start.date, from: figures.start.from },
+      books: {
+        bookEndCents: figures.books!.bookEndCents.toString(),
+        unclearedInCents: figures.books!.unclearedInCents.toString(),
+        unclearedOutCents: figures.books!.unclearedOutCents.toString(),
+        notOursCents: figures.books!.notOursCents.toString(),
+        adjustedCents: figures.books!.adjustedCents.toString(),
+        differenceCents: figures.books!.differenceCents.toString(),
+      },
+      uncleared: figures.uncleared.slice(0, 30).map((row) => ({ entryId: row.entryId, date: row.date, label: unclearedLabel(row), amountCents: row.amountCents.toString() })),
+      unclearedCount: figures.uncleared.length,
     },
     past: past.rows.map((row) => ({ id: row.id, endDate: row.end_date, endBalanceCents: row.balance, status: row.status, finishedBy: row.finished_by, finishedAt: row.finished_at, lines: row.lines, reopenReason: row.reopen_reason })),
     reconciledTo: account.reconciledTo,

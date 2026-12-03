@@ -132,6 +132,11 @@ function toAccount(row: AccountRow, matchTerms: (text: string | null) => string 
 }
 
 /** CRM accounts that are not customers yet, for "Add from CRM". `available: false` without the CRM. */
+/** Whether this workspace has KitStak CRM turned on and its tables are there. */
+export const crmIsReady = scoped(async function crmIsReady(ctx: DomainContext): Promise<boolean> {
+  return crmReady(ctx);
+});
+
 export const crmAccountsToAdd = scoped(async function crmAccountsToAdd(ctx: DomainContext): Promise<CrmAccountsToAdd> {
   await requireRight(ctx, 'invoice:write');
   if (!(await crmReady(ctx))) return { available: false };

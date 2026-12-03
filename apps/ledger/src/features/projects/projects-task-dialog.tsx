@@ -52,7 +52,8 @@ export function ProjectsTaskDialog({
     start(async () => {
       const result = await submit({ projectId, title, assigneeId: assigneeId || null, dueDate });
       if (!result.ok) return void toast.error(result.error.message);
-      toast.success(`Task ${result.data.key} made in Projects`, 'It links back here. Open it from KitStak Projects.');
+      if (result.data.url) toast.successWithLink(`Task ${result.data.key} made in Projects`, { label: `Open ${result.data.key}`, href: result.data.url, description: 'It links back here.' });
+      else toast.success(`Task ${result.data.key} made in Projects`, 'It links back here.');
       onOpenChange(false);
       router.refresh();
     });

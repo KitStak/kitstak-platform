@@ -136,6 +136,14 @@ export const toast = {
     }
     return sonnerToast.error(message, { description, id: options?.id, action: undefined, icon: undefined });
   },
+  /** A success toast with a button that opens a link (in another app, so a new tab), like "Open PEAK-19". */
+  successWithLink: (message: string, link: { readonly label: string; readonly href: string; readonly description?: string }) =>
+    sonnerToast.success(message, {
+      description: link.description,
+      icon: undefined,
+      duration: 10_000,
+      action: { label: link.label, onClick: () => void window.open(link.href, '_blank', 'noopener,noreferrer') },
+    }),
   info: (message: string, description?: string, options?: ToastOptions) =>
     sonnerToast.info(message, { description, id: options?.id }),
   warning: (message: string, description?: string, options?: ToastOptions) =>

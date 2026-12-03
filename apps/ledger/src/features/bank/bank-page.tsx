@@ -19,7 +19,7 @@ export async function BankPage({ importFor }: { readonly importFor?: string }) {
   const page = await ledgerPage('/bank', 'bank');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Bank" role={page.access.role} />;
-  const data = await bankOverview(page.ctx);
+  const data = await bankOverview(page.ctx, { explainGaps: true });
   const canMatch = page.can('bank:reconcile');
   const pickable = data.accounts.map((account) => ({ id: account.id, label: `${account.number} ${account.name}${account.last4 ? ` (ending ${account.last4})` : ''}`, kind: account.kind }));
   const chartPickable = data.accounts.map((account) => ({ id: account.accountId, label: `${account.number} ${account.name}` }));
@@ -152,6 +152,32 @@ export async function BankPage({ importFor }: { readonly importFor?: string }) {
   );
 }
 
+/** Why In Ledger and Last statement differ, in plain words, one reason per line. */
+function GapWords({ gap, end }: { readonly gap: NonNullable<BankAccountSummary['statementGap']>; readonly end: string }) {
+  const zero = BigInt(0);
+  const signed = (cents: string) => `${BigInt(cents) > zero ? '+' : '-'}${formatCents(BigInt(cents) < zero ? -BigInt(cents) : BigInt(cents))}`;
+  const parts = [
+    { cents: gap.afterCents, words: `Records in Ledger dated after ${formatIsoDate(end)}` },
+    { cents: gap.notClearedCents, words: `Checks and deposits in Ledger the bank had not shown by ${formatIsoDate(end)}` },
+    { cents: gap.bankOnlyCents, words: 'Lines on the statement that are not in Ledger yet' },
+    { cents: gap.otherCents, words: 'Not explained yet. Reconcile to find it' },
+  ].filter((part) => BigInt(part.cents) !== zero);
+  if (parts.length === 0) return null;
+  return (
+    <details className="rounded-lg bg-muted px-3 py-2 text-xs text-fg-secondary" data-testid="bank-gap">
+      <summary className="cursor-pointer font-medium text-fg">Why Ledger and the statement differ by {formatCents(BigInt(gap.totalCents) < zero ? -BigInt(gap.totalCents) : BigInt(gap.totalCents))}</summary>
+      <ul className="mt-1 flex flex-col gap-0.5">
+        {parts.map((part) => (
+          <li key={part.words} className="flex justify-between gap-3">
+            <span>{part.words}</span>
+            <span className={`shrink-0 tabular-nums ${part.words.startsWith('Not explained') ? 'text-warning-text' : ''}`}>{signed(part.cents)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function AccountCard({ account, canMatch }: { readonly account: BankAccountSummary; readonly canMatch: boolean }) {
   const Icon = account.kind === 'card' ? CreditCard : Landmark;
   return (
@@ -195,6 +221,7 @@ function AccountCard({ account, canMatch }: { readonly account: BankAccountSumma
           )}
         </div>
       </dl>
+      {account.statementGap && account.lastStatement ? <GapWords gap={account.statementGap} end={account.lastStatement.date} /> : null}
       <p className="text-xs text-fg-muted">
         {account.reconciledTo ? `Reconciled to ${formatIsoDate(account.reconciledTo)}.` : 'Not reconciled yet.'} {account.lastMatchedOn ? `Matched through ${formatIsoDate(account.lastMatchedOn)}.` : ''}
       </p>

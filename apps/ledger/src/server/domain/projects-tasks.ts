@@ -27,6 +27,7 @@ import { appUrls } from '@/server/env';
 import { DomainError, forbidden, invalid, notFound } from '@/server/errors';
 import { orgModuleFlags } from '@/server/entitlements';
 import { monthLabel } from '@/features/close/months';
+import { formatIsoDate } from '@/lib/dates';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { actorUserId, isUuid, type DomainContext } from './_shared';
@@ -157,7 +158,7 @@ export const makeFollowUpTask = scoped(async function makeFollowUpTask(ctx: Doma
   const made = await makeTask(ctx, {
     ...input,
     title,
-    description: `Follow up with ${invoice.customer} about invoice ${invoice.number}${invoice.due_date ? `, due ${invoice.due_date}` : ''}. Open it in KitStak Ledger for the amounts.`,
+    description: `Follow up with ${invoice.customer} about invoice ${invoice.number}${invoice.due_date ? `, due ${formatIsoDate(invoice.due_date)}` : ''}. Open it in KitStak Ledger for the amounts.`,
     link: {
       type: 'ledger_invoice',
       id: invoice.id,

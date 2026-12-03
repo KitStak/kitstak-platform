@@ -15,6 +15,7 @@ import { crewAvailability as bridgeCrewAvailability, getAgencyHours, type Bridge
 import { db } from '@/server/db';
 import { orgModuleFlags } from '@/server/entitlements';
 import { asSystem, scoped } from '@/server/db/scope';
+import { addDays } from '@/lib/dates';
 import { isUuid, type DomainContext } from './_shared';
 
 export type CrewAgencyHoursRead =
@@ -27,6 +28,11 @@ export type CrewAgencyHoursRead =
       readonly people: number;
       /** Site weeks of this agency's people that are not approved yet (not counted in `hours`). */
       readonly weeksWaiting: number;
+      /**
+       * The first day of the Crew week that was read. Crew weeks start on the site's own first day (often
+       * Sunday), so a bill "for the week of Monday Nov 23" is read from the Crew week that holds Nov 23.
+       */
+      readonly crewWeekStart: string;
     };
 
 const OFF = { available: false } as const;
@@ -48,17 +54,32 @@ export const crewAvailability = scoped(async function crewAvailability(ctx: Doma
   }
 });
 
-/** Hours Crew approved for one temp agency in one week. `available: false` when Crew cannot be read. */
+/**
+ * The Crew weeks that can hold the bill's week start, closest first: the same day, then each of the 6
+ * days before. Crew stores each site week by its own first day, which need not be the bill's Monday.
+ */
+export function crewWeekCandidates(weekStart: string): readonly string[] {
+  return Array.from({ length: 7 }, (_, back) => addDays(weekStart, -back));
+}
+
+/**
+ * Hours Crew approved for one temp agency in the Crew week that holds `weekStart`. `available: false`
+ * when Crew cannot be read. When Crew has nothing for this agency in any of those weeks, the hours are
+ * 0.00 for the bill's own week.
+ */
 export const readAgencyHours = scoped(async function readAgencyHours(ctx: DomainContext, input: { readonly vendorId: string; readonly weekStart: string }): Promise<CrewAgencyHoursRead> {
   if (!isUuid(input.vendorId) || !/^\d{4}-\d{2}-\d{2}$/.test(input.weekStart)) return OFF;
   if (!(await crewAvailability(ctx)).available) return OFF;
   try {
-    const answer = await asSystem('sibling read: Crew approved agency hours for this workspace (agency hours check)', () =>
-      getAgencyHours(bridgeDb(), { orgId: ctx.orgId, weekStart: input.weekStart, vendorId: input.vendorId }),
-    );
-    if (!answer.available) return OFF;
-    const row = answer.rows.find((entry) => entry.vendorId === input.vendorId);
-    return { available: true, hours: row?.hours ?? '0.00', people: row?.people.length ?? 0, weeksWaiting: row?.weeksWaiting ?? 0 };
+    for (const candidate of crewWeekCandidates(input.weekStart)) {
+      const answer = await asSystem('sibling read: Crew approved agency hours for this workspace (agency hours check)', () =>
+        getAgencyHours(bridgeDb(), { orgId: ctx.orgId, weekStart: candidate, vendorId: input.vendorId }),
+      );
+      if (!answer.available) return OFF;
+      const row = answer.rows.find((entry) => entry.vendorId === input.vendorId);
+      if (row) return { available: true, hours: row.hours, people: row.people.length, weeksWaiting: row.weeksWaiting, crewWeekStart: candidate };
+    }
+    return { available: true, hours: '0.00', people: 0, weeksWaiting: 0, crewWeekStart: input.weekStart };
   } catch (error) {
     softFail('agency hours', error);
     return OFF;

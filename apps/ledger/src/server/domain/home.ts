@@ -1,30 +1,36 @@
 /**
  * The Money home headline (docs/ledger/SPEC.md 6): what customers owe and what you owe, read from
- * the books (`account_month_totals` of the AR and AP system accounts). Cents leave as strings.
+ * the books (journal lines of the AR and AP system accounts) as of today in the workspace's time zone,
+ * so a bill dated next week is not counted yet and the numbers tie to the AP aging and the balance
+ * sheet for today. Cents leave as strings.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import type { DomainContext } from './_shared';
+import { orgToday } from './invoices';
 
 export interface MoneyHeadline {
   /** Debit balance of AR, whole cents as a decimal string. */
   readonly owedToYouCents: string;
   /** Credit balance of AP, whole cents as a decimal string. */
   readonly youOweCents: string;
+  /** The day both balances are for (today in the workspace's time zone). */
+  readonly asOf: string;
 }
 
 export const moneyHeadline = scoped(async function moneyHeadline(ctx: DomainContext): Promise<MoneyHeadline> {
+  const asOf = await orgToday(ctx);
   const result = await db.execute<{ ar: string | null; ap: string | null }>(
     sql`select
-          (select coalesce(sum(t.debit_cents - t.credit_cents), 0)::text from ledger.account_month_totals t join ledger.accounts a on a.id = t.account_id
-            where t.org_id = ${ctx.orgId}::uuid and a.system_key = 'ar') as ar,
-          (select coalesce(sum(t.credit_cents - t.debit_cents), 0)::text from ledger.account_month_totals t join ledger.accounts a on a.id = t.account_id
-            where t.org_id = ${ctx.orgId}::uuid and a.system_key = 'ap') as ap`,
+          coalesce(sum(case when a.system_key = 'ar' then l.debit_cents - l.credit_cents else 0 end), 0)::text as ar,
+          coalesce(sum(case when a.system_key = 'ap' then l.credit_cents - l.debit_cents else 0 end), 0)::text as ap
+          from ledger.journal_lines l join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
+         where l.org_id = ${ctx.orgId}::uuid and a.system_key in ('ar', 'ap') and l.entry_date <= ${asOf}::date`,
   );
   const row = result.rows[0];
-  return { owedToYouCents: row?.ar ?? '0', youOweCents: row?.ap ?? '0' };
+  return { owedToYouCents: row?.ar ?? '0', youOweCents: row?.ap ?? '0', asOf };
 });
 
 export interface NeedsYou {
