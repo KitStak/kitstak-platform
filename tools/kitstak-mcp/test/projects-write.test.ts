@@ -66,6 +66,7 @@ const READS: Record<string, unknown> = {
   'people.list': [{ id: 'p1', name: 'Pat Lee', email: 'pat@x.test' }],
   'spaces.list': [{ id: 'sp', name: 'Ops' }],
   'programs.get': { program: { id: ID(3), key: 'GLOVE', name: 'Gloves', status: 'active' }, variants: [{ id: ID(4), key: 'XL-BR', name: 'XL Brown', version: 1 }] },
+  'programs.output_sheet': { date: '2026-12-01', rows: [{ buildId: ID(8), outputVersion: 3 }, { buildId: ID(9), outputVersion: null }] },
 };
 
 describe('Projects and program tools', () => {
@@ -187,6 +188,21 @@ describe('Projects and program tools', () => {
     schemas.scheduleInputSchema.parse(writes[1]!.body.input);
     await call('programs_log_output', { program: 'GLOVE', date: '2026-12-01', entries: [{ build_id: ID(8), mode: 'add', qty: 2.5, scrap_qty: 1, note: 'x', mark_done: true }] });
     schemas.logOutputInputSchema.parse(writes[2]!.body);
+  });
+
+  it('sets a day total with the output version from the sheet, so set works on a day that already has output', async () => {
+    const entries = [
+      { build_id: ID(8), mode: 'set', qty: 0 },
+      { build_id: ID(9), mode: 'set', qty: 12 },
+      { build_id: ID(5), mode: 'set', qty: 5, expected_version: 7 },
+      { build_id: ID(6), mode: 'add', qty: 1 },
+    ];
+    const logged = await call('programs_log_output', { program: 'GLOVE', date: '2026-12-01', entries });
+    assert.equal(logged.isError, false, logged.text);
+    const sent = writes[0]!.body.entries as { buildId: string; expectedVersion?: number | null }[];
+    assert.deepEqual(sent.map((entry) => entry.expectedVersion), [3, null, 7, undefined]);
+    const schemas = await import('../../../apps/projects/src/lib/program-types.ts').catch(() => null);
+    schemas?.logOutputInputSchema.parse(writes[0]!.body);
   });
 
   it('says a save is unsure after a gateway error, and certain after a refusal', async () => {

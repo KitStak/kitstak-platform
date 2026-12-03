@@ -370,6 +370,8 @@ async function logOutputIn(
       nextScrap = quantityToScaled(beforeScrap) + addScrap;
     } else {
       const expected = e.expectedVersion ?? null;
+      // A set with no version over output that is already there is a caller that never read it, not a race.
+      if (existing && expected === null) throw new DomainError('CONFLICT', `This build already has output on ${date}. Read the output sheet again and set the total from it.`);
       if (existing ? Number(existing.version) !== expected : expected !== null) throw new DomainError('CONFLICT', 'Someone else changed this. Reload to see their change.');
       nextQty = addQty;
       nextScrap = e.scrapQty !== undefined ? addScrap : quantityToScaled(beforeScrap);
