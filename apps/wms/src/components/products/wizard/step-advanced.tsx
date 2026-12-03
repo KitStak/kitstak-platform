@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Advanced step: 8-section accordion (kits get customs, hazmat and channel allocation only).
+ * Advanced step: kits get customs, hazmat, lot/batch, and channel allocation. Standard products also get expiry, production, replenishment and serials.
  * A section with an error opens itself so the inline message and focus land on the field.
  */
 import * as React from 'react';
@@ -602,28 +602,28 @@ export function StepAdvanced() {
           <ChannelAllocations />
         </Section>
       )}
+      <Section
+        {...sec('lot')}
+        title="Lot/batch tracking"
+        description="Capture lot numbers at receiving, picking or packing"
+        summary={lot ? 'On' : null}
+      >
+        <FormGrid columns={2}>
+          <YesNoF name="trackLot" label="Lot/batch tracking" />
+          <YesNoF name="lotReceivingOnly" label="Receiving-only lot/batch tracking" disabled={!lot} />
+          <YesNoF name="autoCreateLot" label="Auto create lot/batch number" disabled={!lot} />
+          <TextF
+            name="lotRegex"
+            label="Regex"
+            disabled={!lot}
+            placeholder="e.g. ^L[0-9]{6}$"
+            maxLength={200}
+          />
+          <ScanMethod name="lotScanMethod" disabled={!lot} />
+        </FormGrid>
+      </Section>
       {kit ? null : (
         <>
-          <Section
-            {...sec('lot')}
-            title="Lot/batch tracking"
-            description="Capture lot numbers at receiving, picking or packing"
-            summary={lot ? 'On' : null}
-          >
-            <FormGrid columns={2}>
-              <YesNoF name="trackLot" label="Lot/batch tracking" />
-              <YesNoF name="lotReceivingOnly" label="Receiving-only lot/batch tracking" disabled={!lot} />
-              <YesNoF name="autoCreateLot" label="Auto create lot/batch number" disabled={!lot} />
-              <TextF
-                name="lotRegex"
-                label="Regex"
-                disabled={!lot}
-                placeholder="e.g. ^L[0-9]{6}$"
-                maxLength={200}
-              />
-              <ScanMethod name="lotScanMethod" disabled={!lot} />
-            </FormGrid>
-          </Section>
           <Section
             {...sec('production')}
             title="Production date tracking"

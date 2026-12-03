@@ -13,7 +13,15 @@ import { isoDate, uuid } from './schemas';
 export const programKey = z.string().trim().min(2).max(6).regex(/^[A-Za-z][A-Za-z0-9]{1,5}$/, 'That program key is not valid.').transform((v) => v.toUpperCase());
 export const containerKey = z.string().trim().min(2).max(40);
 export const isoMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pick a month.');
-export const qty = z.string().trim().regex(/^\d{1,8}(\.\d{1,3})?$/, 'Use a number with up to 3 decimals.');
+const qtyMessage = 'Use a number with up to 3 decimals.';
+/**
+ * A build quantity. The planner sends a string. The agent also sends a JSON number, or a numeric
+ * string such as "400". Both become the same text before the decimal check.
+ */
+export const qty = z.preprocess(
+  (value) => (typeof value === 'number' && Number.isFinite(value) ? String(value) : value),
+  z.string().trim().regex(/^\d{1,8}(\.\d{1,3})?$/, qtyMessage),
+);
 export const price = z.string().trim().regex(/^\$?\d{1,6}(\.\d{1,4})?$/, 'Use a price with up to 4 decimals.');
 export const cents = z.string().trim().regex(/^-?\d{1,13}$/, 'Use whole cents.');
 export const version = z.number().int().min(0);

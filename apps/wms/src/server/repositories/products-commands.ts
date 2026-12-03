@@ -22,6 +22,7 @@ import {
   derivedVolume,
   duplicateBarcodesWithin,
   normalizePackTypes,
+  productImportSchema,
   productInputSchema,
   type ProductInput,
   type ProductValue,
@@ -56,8 +57,9 @@ async function validate(
   ctx: ScopedCtx,
   raw: ProductInput,
   existing: ProductRow | null,
+  options?: { readonly allowEmptyKit?: boolean },
 ): Promise<ProductValue> {
-  const parsed = productInputSchema.safeParse(raw);
+  const parsed = (options?.allowEmptyKit ? productImportSchema : productInputSchema).safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const i of parsed.error.issues) {
@@ -296,7 +298,7 @@ export function productColumns(
   const isKit = v.productCategory === 'Kit';
   const isPackaging = v.productCategory === 'Packaging Material';
   const tracking = isKit
-    ? { trackExpiry: false, trackLot: false, trackProductionDate: false, trackSerial: false }
+    ? { trackExpiry: false, trackLot: v.trackLot, trackProductionDate: false, trackSerial: false }
     : {
         trackExpiry: v.trackExpiry,
         trackLot: v.trackLot,
@@ -353,8 +355,8 @@ export function productColumns(
     expiryFormat: tracking.trackExpiry ? v.expiryFormat : null,
     expiryScanMethod: tracking.trackExpiry ? (v.expiryScanMethod ?? 'During Picking') : null,
     shelfLifeDays: isKit ? null : v.shelfLifeDays,
-    lotReceivingOnly: !isKit && v.lotReceivingOnly,
-    autoCreateLot: !isKit && v.autoCreateLot,
+    lotReceivingOnly: isKit ? v.trackLot && v.lotReceivingOnly : v.lotReceivingOnly,
+    autoCreateLot: isKit ? v.trackLot && v.autoCreateLot : v.autoCreateLot,
     lotRegex: tracking.trackLot ? v.lotRegex : null,
     lotScanMethod: tracking.trackLot ? (v.lotScanMethod ?? 'During Picking') : null,
     productionReceivingOnly: !isKit && v.productionReceivingOnly,
@@ -537,8 +539,9 @@ export async function createProductFromWizard(
   tx: AppDb,
   ctx: ScopedCtx,
   raw: ProductInput,
+  options?: { readonly allowEmptyKit?: boolean },
 ): Promise<ProductRow> {
-  const v = await validate(tx, ctx, raw, null);
+  const v = await validate(tx, ctx, raw, null, options);
   const row = (
     await tx
       .insert(p)

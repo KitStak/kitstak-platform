@@ -111,6 +111,14 @@ function BulkImportMenu() {
             Products
           </DropdownMenuItem>
           <DropdownMenuItem
+            href="/imports/inventory"
+            icon={FileUp}
+            disabledReason={reason}
+            description="Opening stock and adjustments by location"
+          >
+            On-hand stock
+          </DropdownMenuItem>
+          <DropdownMenuItem
             href="/imports/pack-types"
             icon={FileUp}
             disabledReason={reason}
