@@ -5,7 +5,7 @@
  * offered shipping-order fields (ship-to, carrier, store order #) instead of lot / WO / qty.
  */
 import { describe, expect, it } from 'vitest';
-import { kitLabelRecord } from '@/lib/grid-defs/work-orders/kit-steps';
+import { kitBuildSummary, kitLabelRecord, kitSummaryLabelRecord } from '@/lib/grid-defs/work-orders/kit-steps';
 import { bindableFieldsFor, printFieldValue } from '@/lib/grid-defs/admin/printouts';
 import { productLabelSchema, toProductSpec } from '@/server/print/templates/barcode-label';
 import { builtInSample } from '@/server/repositories/printouts-render';
@@ -31,6 +31,32 @@ describe('Build kits: kit barcode label record', () => {
       workOrderCode: 'WO-1042',
       quantity: 12,
     });
+  });
+
+  it('prints the post-build summary label from the build snapshot, not the live form', () => {
+    // Build with expiry A; the dialog then refetches and may reseed the form's expiry to B.
+    let formExpiry: string | null = '2027-06-30';
+    let formLot = ' ZTEST-LOT1 ';
+    const summary = kitBuildSummary({
+      qty: 12,
+      status: 'Completed',
+      processedQty: 12,
+      location: 'A-01',
+      lot: formLot,
+      expiryDate: formExpiry,
+      workOrderCode: 'WO-1042',
+    });
+    formExpiry = '2028-01-15';
+    formLot = 'ZTEST-LOT2';
+
+    const record = productLabelSchema.parse(kitSummaryLabelRecord(kit, summary));
+    expect(record.expiryDate).toBe('2027-06-30');
+    expect(record.lotNumber).toBe('ZTEST-LOT1');
+    expect(record.workOrderCode).toBe('WO-1042');
+    expect(record.quantity).toBe(12);
+    expect(formExpiry).not.toBe(record.expiryDate);
+    expect(formLot).not.toBe(record.lotNumber);
+    expect(Object.isFrozen(summary)).toBe(true);
   });
 
   it('leaves out a blank lot and a missing expiry', () => {

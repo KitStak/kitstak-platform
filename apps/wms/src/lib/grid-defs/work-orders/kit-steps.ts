@@ -295,3 +295,38 @@ export function kitLabelRecord(input: KitLabelInput): Record<string, string | nu
     ...(input.qty >= 1 ? { quantity: input.qty } : {}),
   };
 }
+
+/** What a finished build posted, captured once so the Kit summary never reads live form state. */
+export interface KitBuildSummary {
+  readonly qty: number;
+  readonly status: string;
+  readonly processedQty: number;
+  readonly location: string | null;
+  /** Trimmed; null when blank. */
+  readonly lot: string | null;
+  /** YYYY-MM-DD. */
+  readonly expiryDate: string | null;
+  readonly workOrderCode: string;
+}
+
+/**
+ * Snapshot of a successful build. The dialog refetches after the build and may reseed its form,
+ * so everything the Kit summary shows or prints comes from this frozen copy.
+ */
+export function kitBuildSummary(input: KitBuildSummary): KitBuildSummary {
+  return Object.freeze({ ...input, lot: input.lot?.trim() || null });
+}
+
+/** Product Label record for the post-build Kit summary, built only from the build snapshot. */
+export function kitSummaryLabelRecord(
+  kit: KitLabelInput['kit'],
+  summary: KitBuildSummary,
+): Record<string, string | number> {
+  return kitLabelRecord({
+    kit,
+    workOrderCode: summary.workOrderCode,
+    qty: summary.qty,
+    lotNumber: summary.lot,
+    expiryDate: summary.expiryDate,
+  });
+}
