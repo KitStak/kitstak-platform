@@ -6,9 +6,10 @@
  * resolves the person's Ledger role, so a page can hide what the role may not do. The domain
  * layer re-checks every read and write.
  *
- * The preview gate is checked here too (SPEC 3.1): Next renders a page in parallel with its layout,
- * so a page runs even when the (app) layout shows the locked screen. A locked workspace reads
- * nothing and gets no page content: every page returns null when `page.locked` (page-gate.test.tsx).
+ * The plan gate is checked here too (SPEC 3.1): Next renders a page in parallel with its layout,
+ * so a page runs even when the (app) layout shows the lock screen. A workspace without Ledger in
+ * its plan reads nothing and gets no page content: every page returns null when `page.locked`
+ * (page-gate.test.tsx). View only opens every page; the server refuses each change.
  */
 import 'server-only';
 import { NO_ACCESS } from '@kitstak/ledger-bridge';
@@ -24,7 +25,7 @@ export interface LedgerPage {
   readonly ctx: DomainContext;
   readonly context: LedgerContext;
   readonly access: LedgerAccess;
-  /** The workspace is not in the preview: render nothing. */
+  /** Ledger is not in the workspace's plan: render nothing. */
   readonly locked: boolean;
   /** True when this person's role does not get this page (for example a submitter on Invoices). */
   readonly blocked: boolean;
@@ -34,7 +35,7 @@ export interface LedgerPage {
 export async function ledgerPage(returnTo: string, nav?: NavId): Promise<LedgerPage> {
   const context = await requirePageContext(returnTo);
   const ctx = toDomainContext(context);
-  const locked = orgLedgerAccess(context.org) === 'locked';
+  const locked = (await orgLedgerAccess(context.org)) === 'locked';
   if (locked) return { ctx, context, access: NO_ACCESS, locked, blocked: true, can: () => false };
   const access = await ledgerAccessFor(ctx);
   const entry = nav ? NAV.find((item) => item.id === nav) : undefined;

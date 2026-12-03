@@ -2,8 +2,8 @@
  * KitStak Crew for the temp agency hours check (docs/ledger/SPEC.md 4.7.3, docs/crew/SPEC.md 8.6). Read
  * only, fail soft.
  *
- * `crewAvailability` says whether Crew can be read for this workspace: the org is let in to Crew (the
- * preview gate, later the entitlement) and the `crew` schema is in this database. `readAgencyHours`
+ * `crewAvailability` says whether Crew can be read for this workspace: Crew is in the org's plan (the
+ * `crew` entitlement) and the `crew` schema is in this database. `readAgencyHours`
  * gives the hours Crew approved for one agency and week through `@kitstak/crew-bridge`. Without Crew,
  * on bad input or on any error the answer is `available: false` and the bill shows no comparison.
  *
@@ -12,8 +12,8 @@
  */
 import 'server-only';
 import { crewAvailability as bridgeCrewAvailability, getAgencyHours, type BridgeExecutor } from '@kitstak/crew-bridge';
-import { previewAccess } from '@kitstak/entitlements';
 import { db } from '@/server/db';
+import { orgModuleFlags } from '@/server/entitlements';
 import { asSystem, scoped } from '@/server/db/scope';
 import { isUuid, type DomainContext } from './_shared';
 
@@ -39,7 +39,7 @@ function softFail(where: string, error: unknown): void {
 /** Can Ledger read Crew for this workspace? Never throws. */
 export const crewAvailability = scoped(async function crewAvailability(ctx: DomainContext): Promise<{ readonly available: boolean }> {
   try {
-    if (previewAccess('crew', ctx.orgId) !== 'full') return OFF;
+    if (!(await orgModuleFlags(ctx.orgId)).crew) return OFF;
     const state = await asSystem('sibling read: is the crew schema installed (agency hours check)', () => bridgeCrewAvailability(bridgeDb()));
     return { available: state.installed };
   } catch (error) {

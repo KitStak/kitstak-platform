@@ -17,7 +17,7 @@
  *    site code. Labor classes by the Crew mirror (`pulse_labor_class_id`), else by the same code.
  *  - One run per workspace at a time (the five minute lease on `sync_state`, source `crew`).
  *
- * Crew is optional: when the preview gate keeps it out of this workspace, or the crew schema is not
+ * Crew is optional: when Crew is not in this workspace's plan, or the crew schema is not
  * in this database, the sync is skipped quietly and Pulse works as before.
  */
 import 'server-only';

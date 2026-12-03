@@ -85,9 +85,6 @@ export const LEDGER_STATUS_LABELS = {
 } as const;
 export type LedgerStatus = keyof typeof LEDGER_STATUS_LABELS;
 
-/** Words the siblings show for a preview org that is not let in (SPEC 3.1). */
-export const LEDGER_PREVIEW_LOCKED = 'Ledger is in early preview. Ask KitStak to add your workspace.';
-
 /** A read that could not answer: Ledger is not here, the person has no Ledger role, or it failed. */
 export interface LedgerUnavailable {
   readonly available: false;

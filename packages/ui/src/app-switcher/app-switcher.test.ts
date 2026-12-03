@@ -80,17 +80,29 @@ describe('appSwitcherRow', () => {
   });
 });
 
-describe('preview apps (Crew, Ledger)', () => {
+describe('Crew and Ledger (billed since 2026-12-02)', () => {
   const crew = { id: 'crew', name: 'KitStak Crew' } as const;
+  const ledger = { id: 'ledger', name: 'KitStak Ledger' } as const;
+  const withApps = { ...urls, crew: 'https://crew.test', ledger: 'https://ledger.test' };
 
-  it('opens Crew from its own origin and never shows a plan badge or an add to plan link', () => {
-    const row = appSwitcherRow(crew, {
-      current: 'pulse',
-      urls: { ...urls, crew: 'https://crew.test' },
-      planBadges: { pulse: 'trial' },
-      addHref: () => 'https://portal.test/billing/plan?add=x',
-    });
-    expect(row).toMatchObject({ locked: false, href: 'https://crew.test', badge: null });
+  it('opens Crew from its own origin with its plan badge', () => {
+    const row = appSwitcherRow(crew, { current: 'pulse', urls: withApps, planBadges: { pulse: 'trial', crew: 'trial' } });
+    expect(row).toMatchObject({ locked: false, href: 'https://crew.test', badge: 'trial' });
+  });
+
+  it('turns a Ledger row that is not in the plan into an add to plan link', () => {
+    const row = appSwitcherRow(ledger, { current: 'crm', urls: withApps, planBadges: { ledger: 'not_in_plan' }, addHref: (app) => `https://portal.test/billing/plan?add=${app}&from=crm` });
+    expect(row).toMatchObject({ locked: true, href: 'https://portal.test/billing/plan?add=ledger&from=crm', badge: 'not_in_plan' });
+  });
+
+  it('defaults the add to plan link to the Portal plan picker with the app turned on', () => {
+    const row = appSwitcherRow(crew, { current: 'wms', urls: withApps, planBadges: { crew: 'not_in_plan' } });
+    expect(row.href).toBe('https://portal.test/billing/plan?add=crew');
+  });
+
+  it('locks a Crew row by its entitlement flag when no badge is given', () => {
+    expect(appSwitcherRow(crew, { current: 'pulse', urls: withApps, entitled: { crm: true, wms: true, crew: false } })).toMatchObject({ locked: true });
+    expect(appSwitcherRow(crew, { current: 'pulse', urls: withApps, entitled: { crm: true, wms: true, crew: true } })).toMatchObject({ locked: false, href: 'https://crew.test' });
   });
 
   it('lists Crew as the current app inside Crew even with no origin passed', () => {

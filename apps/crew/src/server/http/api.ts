@@ -6,8 +6,8 @@
  *
  * Auth: the shared KitStak session cookie, the active org of the session. Same origin only:
  * sibling apps read Crew through `@kitstak/crew-bridge` on their own servers. Writes pass the CSRF
- * guard (`assertSafeOrigin`) and must send JSON. A workspace outside the preview answers 402
- * NOT_ENTITLED (SPEC 3.4).
+ * guard (`assertSafeOrigin`) and must send JSON. A workspace without Crew in its plan answers 402
+ * NOT_ENTITLED, and a view only plan refuses writes with 402 `plan.read_only` (SPEC 3.4).
  */
 import 'server-only';
 import { NextResponse } from 'next/server';

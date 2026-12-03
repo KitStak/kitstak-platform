@@ -55,9 +55,9 @@ const envSchema = z.object({
   NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
   /** KitStak Pulse origin (app switcher, Profit tab deep links). */
   NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
-  /** KitStak Crew origin (app switcher, behind the preview gate; docs/crew/SPEC.md 8.7). */
+  /** KitStak Crew origin (app switcher). */
   NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
-  /** KitStak Ledger origin (app switcher, Money tab and balance links; behind the preview gate, docs/ledger/SPEC.md 9.6). */
+  /** KitStak Ledger origin (app switcher, Money tab and balance links; docs/ledger/SPEC.md 9.6). */
   NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
   TRUSTED_ORIGINS: commaList,
   /**

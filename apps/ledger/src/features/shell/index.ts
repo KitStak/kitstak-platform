@@ -1,7 +1,7 @@
 /** App shell. */
 export { AppShell, type AppShellProps } from './app-shell';
 export { LockedFrame, type LockedFrameProps } from './locked-frame';
-export { NoAccessScreen, PreviewLockedScreen } from './locked-screen';
+export { NoAccessScreen } from './locked-screen';
 export { Logo, LogoMark, LedgerMark } from './logo';
 export { useShell, useOptionalShell, ShellProvider, type ShellBadges, type ShellContextValue } from './shell-context';
 export { useShellStore } from './store';

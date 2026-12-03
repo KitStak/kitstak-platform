@@ -101,7 +101,7 @@ async function readSnapshot(db: EntitlementsDb, orgId: string, knownStamp?: stri
     .from(entitlements)
     .where(eq(entitlements.orgId, orgId));
 
-  const draft: Record<Module, ModuleEntitlement | null> = { crm: null, wms: null, projects: null, pulse: null };
+  const draft: Record<Module, ModuleEntitlement | null> = { crm: null, wms: null, projects: null, pulse: null, crew: null, ledger: null };
   for (const row of rows) {
     draft[row.module] = {
       status: row.status,

@@ -5,6 +5,7 @@
  * a token may not do.
  */
 import { createApiToken, revokeApiToken } from '@kitstak/db/api-tokens';
+import { clearEntitlementsCache } from '@kitstak/entitlements';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
@@ -293,15 +294,21 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     expect(await events('viewer')).toMatchObject([{ action: 'vendors.create', ok: false, error_code: 'FORBIDDEN', dry_run: false }]);
   });
 
-  it('answers only organizations on the preview list', async () => {
+  it('answers only organizations with Ledger in their plan', async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', 'false');
     vi.stubEnv('NODE_ENV', 'production');
-    const locked = await call('write', 'customers.list');
-    vi.stubEnv('KITSTAK_PREVIEW_ORGS', org.orgId);
-    const open = await call('write', 'customers.list');
-    vi.stubEnv('NODE_ENV', 'test');
-    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
-    expect([locked.status, open.status]).toEqual([402, 200]);
+    try {
+      const locked = await call('write', 'customers.list');
+      await org.query(`insert into core.entitlements (org_id, module, status, source) values ($1, 'ledger', 'active', 'manual')`, [org.orgId]);
+      clearEntitlementsCache(org.orgId);
+      const open = await call('write', 'customers.list');
+      expect([locked.status, open.status]).toEqual([402, 200]);
+    } finally {
+      await org.query(`delete from core.entitlements where org_id = $1 and module = 'ledger'`, [org.orgId]);
+      clearEntitlementsCache(org.orgId);
+      vi.stubEnv('NODE_ENV', 'test');
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    }
   });
 
   it('never reaches another organization, not even by id', async () => {

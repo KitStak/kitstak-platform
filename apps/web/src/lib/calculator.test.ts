@@ -5,7 +5,7 @@ import { formatMoney, quote } from './pricing';
 
 describe('the cart the calculator opens with', () => {
   test('is the cart sign-up leads with: CRM for five and one warehouse, monthly', () => {
-    expect(CALCULATOR_START).toEqual({ products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' });
+    expect(CALCULATOR_START).toEqual({ products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
     expect(formatMoney(quote(CALCULATOR_START).totalCents)).toBe('$395.20');
   });
 });
@@ -21,8 +21,15 @@ describe('selectionFromSearch', () => {
       products: ['projects', 'pulse'],
       seats: 12,
       warehouses: 3,
+      people: 1,
       interval: 'yearly',
     });
+  });
+
+  test('reads the people on the floor for Crew, clamped to the catalog limit', () => {
+    expect(selectionFromSearch('?stack=crew&people=40', CALCULATOR_START)).toMatchObject({ products: ['crew'], people: 40 });
+    expect(selectionFromSearch('?stack=crew&people=99999', CALCULATOR_START).people).toBe(1000);
+    expect(selectionFromSearch('?people=lots', CALCULATOR_START).people).toBe(CALCULATOR_START.people);
   });
 
   test('reads the old word for yearly', () => {
@@ -38,7 +45,7 @@ describe('selectionFromSearch', () => {
   test('drops junk and clamps numbers to the catalog limits', () => {
     const read = selectionFromSearch('?stack=erp,crm&seats=99999&warehouses=-2&billing=weekly', CALCULATOR_START);
 
-    expect(read).toEqual({ products: ['crm'], seats: 500, warehouses: 1, interval: 'monthly' });
+    expect(read).toEqual({ products: ['crm'], seats: 500, warehouses: 1, people: 1, interval: 'monthly' });
     expect(selectionFromSearch('?seats=lots&warehouses=1e3', CALCULATOR_START)).toEqual(CALCULATOR_START);
     expect(selectionFromSearch('?seats=0', CALCULATOR_START).seats).toBe(1);
     expect(selectionFromSearch('?stack=nothing', CALCULATOR_START).products).toEqual(CALCULATOR_START.products);

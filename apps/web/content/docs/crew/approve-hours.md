@@ -1,17 +1,15 @@
 ---
 title: Approve hours and send them to payroll
-description: How Crew is planned to handle punch edits with a reason, approve and lock each week, and send approved hours to your payroll provider and to Pulse.
+description: How Crew handles punch edits with a reason, approve and lock each week, and send approved hours to your payroll provider and to Pulse.
 section: Shifts and time
 order: 30
 ---
 
-> **Note:** Crew is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
-
-Punches are evidence of what people worked, so Crew is planned to treat every change to them with care. A supervisor fixes what needs fixing, approves the week, and the approved hours go to payroll.
+Punches are evidence of what people worked, so Crew treats every change to them with care. A supervisor fixes what needs fixing, approves the week, and the approved hours go to payroll.
 
 ## Fix a punch
 
-People forget to clock out, or clock in at the wrong site. A supervisor is planned to be able to:
+People forget to clock out, or clock in at the wrong site. A supervisor can:
 
 - Add a missing punch.
 - Change the time of a punch.
@@ -27,7 +25,7 @@ An approved week locks, the same way Pulse locks a closed month. To change a loc
 
 ## Send hours to payroll
 
-Crew does not run payroll. It is planned to send approved hours to your payroll provider. Providers like Gusto, ADP, Paychex and QuickBooks Payroll are on the list. Which ones Crew connects to first is still being decided.
+Crew does not run payroll. It sends approved hours to your payroll provider. Providers like Gusto, ADP, Paychex and QuickBooks Payroll are on the list. Which ones Crew connects to first is still being decided.
 
 ## Where else approved hours go
 

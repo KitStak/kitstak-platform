@@ -34,10 +34,15 @@ describe('parseStack', () => {
     expect(parseStack('crm,wms,projects')).toEqual(['crm', 'wms', 'projects']);
   });
 
-  test('reads Pulse on its own and puts it last in a mix', () => {
+  test('reads Pulse on its own and puts it after Projects in a mix', () => {
     expect(parseStack('pulse')).toEqual(['pulse']);
     expect(parseStack('pulse,crm')).toEqual(['crm', 'pulse']);
-    expect(parseStack('pulse,projects,wms,crm')).toEqual(FULL_STACK);
+    expect(parseStack('pulse,projects,wms,crm')).toEqual(['crm', 'wms', 'projects', 'pulse']);
+  });
+
+  test('reads Crew and Ledger and puts them last, in that order', () => {
+    expect(parseStack('ledger,crew')).toEqual(['crew', 'ledger']);
+    expect(parseStack('ledger,pulse,crew,projects,wms,crm')).toEqual(FULL_STACK);
   });
 
   test('keeps old "both" links working', () => {
@@ -77,7 +82,9 @@ describe('toggleProduct and getStartedHref', () => {
       PULSE_IS_LIVE ? '/get-started?stack=wms,pulse' : '/get-started?stack=wms',
     );
     expect(getStartedHref(FULL_STACK)).toBe(
-      PULSE_IS_LIVE ? '/get-started?stack=crm,wms,projects,pulse' : '/get-started?stack=crm,wms,projects',
+      PULSE_IS_LIVE
+        ? '/get-started?stack=crm,wms,projects,pulse,crew,ledger'
+        : '/get-started?stack=crm,wms,projects,crew,ledger',
     );
     expect(toggleProduct(['crm', 'pulse'], 'wms')).toEqual(['crm', 'wms', 'pulse']);
   });
@@ -155,6 +162,7 @@ describe('handoffUrl', () => {
           teamSize: 'medium',
           seats: 25,
           warehouses: 2,
+          people: 40,
           billing: 'yearly',
           guided: true,
         }),
@@ -166,6 +174,7 @@ describe('handoffUrl', () => {
       products: 'crm,wms',
       seats: '25',
       warehouses: '2',
+      people: '40',
       billing: 'yearly',
       businessType: '3pl',
       teamSize: 'medium',
@@ -183,6 +192,7 @@ describe('handoffUrl', () => {
       teamSize: 'small',
       seats: 5,
       warehouses: 1,
+      people: 1,
       billing: 'monthly',
       startMode: 'sample',
     });
@@ -191,7 +201,7 @@ describe('handoffUrl', () => {
     const read = parseHandoff(url.searchParams);
 
     expect(read).toEqual({
-      selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
       profile: { businessType: 'brand', teamSize: 'small', startMode: 'sample', guided: false },
       source: 'wizard',
     });
@@ -250,11 +260,11 @@ describe('handoffUrl', () => {
 
 describe('trialUrl', () => {
   test('goes straight to sign-up with the cart and says where the click came from', () => {
-    const url = new URL(trialUrl({ products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' }, 'pricing'));
+    const url = new URL(trialUrl({ products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, 'pricing'));
 
     expect(url.pathname).toBe('/signup');
     expect(parseHandoff(url.searchParams)).toEqual({
-      selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' },
       profile: {},
       source: 'pricing',
     });
@@ -262,18 +272,19 @@ describe('trialUrl', () => {
   });
 
   test('cleans a cart that is out of range', () => {
-    const url = new URL(trialUrl({ products: ['wms'], seats: 0, warehouses: 9999, interval: 'yearly' }, 'product'));
+    const url = new URL(trialUrl({ products: ['wms'], seats: 0, warehouses: 9999, people: 1, interval: 'yearly' }, 'product'));
 
     expect(parseHandoff(url.searchParams).selection).toEqual({
       products: ['wms'],
       seats: 1,
       warehouses: 50,
+      people: 1,
       interval: 'yearly',
     });
   });
 
   test('an empty cart opens plain sign-up', () => {
-    const url = new URL(trialUrl({ products: [], seats: 5, warehouses: 1, interval: 'monthly' }, 'pricing'));
+    const url = new URL(trialUrl({ products: [], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, 'pricing'));
 
     expect(parseHandoff(url.searchParams).selection).toBeNull();
     expect(url.searchParams.get('products')).toBeNull();
@@ -362,6 +373,7 @@ describe('wizardHref and applyPrefill', () => {
       stack: ['crm', 'wms', 'projects'],
       seats: 12,
       warehouses: 3,
+      people: 1,
       billing: 'monthly',
     });
     const params = new URL(href, 'https://kitstak.com').searchParams;
@@ -372,12 +384,13 @@ describe('wizardHref and applyPrefill', () => {
       products: ['crm', 'wms', 'projects'],
       seats: 12,
       warehouses: 3,
+      people: 1,
       billing: 'monthly',
     });
   });
 
   test('round-trips a stack with Pulse through the query string', () => {
-    const href = wizardHref({ stack: FULL_STACK, seats: 7, warehouses: 2, billing: 'yearly' });
+    const href = wizardHref({ stack: FULL_STACK, seats: 7, warehouses: 2, people: 1, billing: 'yearly' });
     const params = new URL(href, 'https://kitstak.com').searchParams;
 
     const open = startableStack(FULL_STACK);
@@ -388,6 +401,7 @@ describe('wizardHref and applyPrefill', () => {
       products: open,
       seats: 7,
       warehouses: 2,
+      people: 1,
       billing: 'yearly',
     });
     // A link made before the rename still says `annual`.
@@ -404,13 +418,14 @@ describe('wizardHref and applyPrefill', () => {
   });
 
   test('ignores malformed values', () => {
-    const params = new URLSearchParams({ stack: 'erp', seats: 'lots', warehouses: '-4', billing: 'weekly' });
+    const params = new URLSearchParams({ stack: 'erp', seats: 'lots', warehouses: '-4', people: 'many', billing: 'weekly' });
 
     const result = applyPrefill(DEFAULT_ANSWERS, params);
 
     expect(result.products).toEqual([]);
     expect(result.seats).toBe(DEFAULT_ANSWERS.seats);
     expect(result.warehouses).toBe(1);
+    expect(result.people).toBe(DEFAULT_ANSWERS.people);
     expect(result.billing).toBe(DEFAULT_ANSWERS.billing);
   });
 });

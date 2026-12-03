@@ -5,6 +5,9 @@
  * module flags. Read it anywhere with `useShell()`.
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import type { AppSwitcherBilledAppId } from '@kitstak/ui/app-switcher';
+import type { PlanBannerNotice } from '@kitstak/ui/plan-banner';
+import type { AppSwitcherPlanBadge } from '@kitstak/ui/plan-badges';
 import { canCrew, type CrewAction, type CrewRole, type OrgRole } from '@/lib/permissions';
 
 export interface ShellOrg {
@@ -29,8 +32,18 @@ export interface ShellAppUrls {
   readonly wms: string;
   readonly projects: string;
   readonly pulse: string;
-  readonly ledger: string | null;
+  readonly ledger: string;
   readonly crew: string;
+}
+
+/** The apps a plan holds (the switcher's billed rows other than the Portal). */
+export type ShellProductId = Exclude<AppSwitcherBilledAppId, 'portal'>;
+
+export interface ShellPlan {
+  /** `read_only` = view only: everything opens and reads, every change is refused by the server. */
+  readonly access: 'full' | 'read_only';
+  /** The plan banner under the top bar, or null. Words and link come from `@kitstak/billing`. */
+  readonly notice: PlanBannerNotice | null;
 }
 
 export interface ShellContextValue {
@@ -44,8 +57,14 @@ export interface ShellContextValue {
   /** The live Crew person linked to this login (phone clock and My work), or null. */
   readonly linkedPersonId: string | null;
   readonly appUrls: ShellAppUrls;
-  /** Which billed sibling apps the org may open (app switcher locks). */
-  readonly modules: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse: boolean };
+  /** Which apps the org may open (app switcher locks). */
+  readonly modules: Readonly<Record<ShellProductId, boolean>>;
+  /** Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included). */
+  readonly planBadges?: Readonly<Partial<Record<ShellProductId, AppSwitcherPlanBadge>>>;
+  /** Where a row that is not in the plan goes: the Portal plan picker with that app turned on. */
+  readonly addHrefs?: Readonly<Record<ShellProductId, string>>;
+  /** The organization's plan as the shell needs it. Omitted outside the signed in app. */
+  readonly plan?: ShellPlan;
   readonly badges?: ShellBadges;
   /** Unread in app notices of the signed in user (schedule and request notices). */
   readonly unreadNotices?: number;

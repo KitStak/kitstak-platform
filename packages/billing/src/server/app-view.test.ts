@@ -18,7 +18,7 @@ const { pool, db, available } = await openTestDb();
 vi.setConfig({ testTimeout: 60_000 });
 
 const DAY = 24 * 60 * 60 * 1000;
-const CRM_WMS = { products: ['crm', 'wms'], seats: 2, warehouses: 1, interval: 'monthly' } as const;
+const CRM_WMS = { products: ['crm', 'wms'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' } as const;
 
 describe('validateBillingProfile', () => {
   it('cleans a good profile', () => {
@@ -92,7 +92,7 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     expect(locked.access).toBe('locked');
     expect(locked.notice).toBeNull();
     expect(locked.lock).toMatchObject({ kind: 'trial_available', primary: { label: 'Start free trial', href: `http://localhost:3300/billing/plan?add=crm&from=crm&org=${org.orgId}` } });
-    expect(locked.badges).toEqual({ crm: 'not_in_plan', wms: 'not_in_plan', projects: 'not_in_plan', pulse: 'not_in_plan' });
+    expect(locked.badges).toEqual({ crm: 'not_in_plan', wms: 'not_in_plan', projects: 'not_in_plan', pulse: 'not_in_plan', crew: 'not_in_plan', ledger: 'not_in_plan' });
 
     const dev = await view(org, 'crm', owner, true);
     expect(dev).toMatchObject({ access: 'full', notice: null, lock: null });
@@ -111,7 +111,7 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     // Day one has no banner (nobody is asked to pick a plan in their first session). The badges
     // already say "Trial", so the new trial does show at once.
     expect(crm.notice).toBeNull();
-    expect(crm.badges).toEqual({ crm: 'trial', wms: 'trial', projects: 'not_in_plan', pulse: 'not_in_plan' });
+    expect(crm.badges).toEqual({ crm: 'trial', wms: 'trial', projects: 'not_in_plan', pulse: 'not_in_plan', crew: 'not_in_plan', ledger: 'not_in_plan' });
     const dayTwo = await view(org, 'crm', owner!, false, new Date(Date.now() + 25 * 60 * 60 * 1000));
     expect(dayTwo.notice).toMatchObject({ kind: 'trial', tone: 'info', action: { label: 'Pick a plan', href: `http://localhost:3300/billing/plan?from=crm&org=${org.orgId}` } });
     expect(dayTwo.notice?.text).toMatch(/^Free trial\. 13 days left\. Ends [A-Z][a-z]{2} \d{1,2}\.$/);
@@ -163,7 +163,7 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     const checkout = await createCheckout(rt, {
       orgId: paidOrg.orgId,
       orgName: paidOrg.name,
-      selection: { products: ['crm'], seats: 1, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' },
       actor: { userId: owner.id, label: owner.name },
       actorEmail: owner.email,
     });
@@ -199,7 +199,7 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     const checkout = await createCheckout(rt, {
       orgId: seatOrg.orgId,
       orgName: seatOrg.name,
-      selection: { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' },
+      selection: { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' },
       actor: { userId: owner.id, label: owner.name },
       actorEmail: owner.email,
     });
@@ -270,10 +270,10 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
 
     const first = await upsertSignupIntent(db, {
       userId: person.id,
-      handoff: { selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' }, profile: { businessType: '3pl', guided: true }, source: 'wizard' },
+      handoff: { selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, profile: { businessType: '3pl', guided: true }, source: 'wizard' },
     });
     expect(first).toMatchObject({ userId: person.id, orgId: null, step: 'company', source: 'wizard', verifySkippedAt: null });
-    expect(first.selection).toEqual({ products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' });
+    expect(first.selection).toEqual({ products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
 
     // A revisit with a plain link keeps the cart and where the person came from, and adds answers.
     const second = await upsertSignupIntent(db, {
@@ -298,7 +298,7 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
       JSON.stringify({ businessType: 'bank', teamSize: 'small', role: 'admin' }),
     ]);
     const read = await getOpenSignupIntent(db, person.id);
-    expect(read?.selection).toEqual({ products: ['crm'], seats: 500, warehouses: 1, interval: 'monthly' });
+    expect(read?.selection).toEqual({ products: ['crm'], seats: 500, warehouses: 1, people: 1, interval: 'monthly' });
     expect(read?.profile).toEqual({ teamSize: 'small' });
 
     await completeSignupIntent(db, person.id);

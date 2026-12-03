@@ -25,7 +25,7 @@ const endpoint = createAgentEndpoint<DomainContext>({
     const context = await tokenContext(userId, orgId);
     return context && { ctx: toDomainContext(context), org: context.org, user: context.user, role: context.orgRole };
   },
-  // Crew is in preview: the gate asks about the org, and only the orgs on the preview list pass.
+  // The plan gate asks about the org of the token: Crew must be in its plan.
   assertPlan: (orgId, kind) => assertPlanAllows({ id: orgId, slug: '' }, kind),
   read: (caller, work) => withOrg(caller.org.id, work),
   write: (caller, work, { beforeCommit, ...options }) =>

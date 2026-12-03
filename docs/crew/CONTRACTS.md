@@ -10,8 +10,8 @@ What exists, who owns it and what each phase added, so nobody builds a thing twi
 | `apps/crew/**` | Crew |
 | `packages/crew-bridge/**` | Crew (read by Pulse, Ledger, WMS, Projects, Portal) |
 | `core.vendors` (`packages/db/drizzle/0012_core_vendors.sql`, `src/schema/core/vendors.ts`) | `@kitstak/db`. Crew writes only through `upsertVendorKind` in `apps/crew/src/server/domain/vendors.ts`, adds the `temp_agency` kind, and never archives a vendor that has any other kind. Ledger writes the same table. |
-| Preview gate (`previewAccess` in `@kitstak/entitlements`) | `@kitstak/entitlements`. Crew calls it only from `apps/crew/src/server/entitlements.ts`; the layout, `pageFor`, API routes and actions all go through that file (a test enforces it). |
-| App switcher row (`@kitstak/ui/app-switcher`) | `@kitstak/ui`. Crew is a preview app: listed only when a host passes `urls.crew`, no plan badge or add to plan link. |
+| Plan gate (`getModuleAccess(db, orgId, 'crew')` in `@kitstak/entitlements`, since the launch on 2026-12-02) | `@kitstak/entitlements`. Crew reads it only in `apps/crew/src/server/entitlements.ts` (`orgCrewAccess`); the layout, `pageFor`, API routes, actions, the agent endpoint and agency links all go through that file or `src/server/plan-gate.ts` (a test enforces it). The people limit is `assertPeopleAvailable` in `src/server/plan.ts` over `checkPeopleAvailable` from `@kitstak/billing/server`. |
+| App switcher row (`@kitstak/ui/app-switcher`) | `@kitstak/ui`. Crew is a billed app: every sibling passes `urls.crew` (`NEXT_PUBLIC_CREW_URL`), its entitlement flag and the plan badge; a row that is not in the plan opens the plan picker. |
 | Agent endpoint (`src/server/agent`, `src/server/operations`, `/api/v1/agent`) | Crew; the endpoint itself is `@kitstak/db/agent-endpoint`. What a platform API token may read and change: `docs/integration/AGENT_WRITE_API.md` section 12. A server action and the endpoint run the same operation, so a change there is a change to both. A token reads people only through the field lists in `src/server/agent/people.ts`. |
 
 ## 2. Database
@@ -29,7 +29,7 @@ What exists, who owns it and what each phase added, so nobody builds a thing twi
 | `0001_crew_user_delete` | 1 | `crew.activity_immutable` lets `actor_id` go to null (ON DELETE SET NULL of a deleted person), nothing else |
 | `0002_crew_schedule` | 2 | `shift_templates`, `schedule_weeks`, `shifts`, `shift_assignments`, `shift_requests` (spec 5.3) with RLS; `is_sample` on them and on `sites` and `areas`; `shifts.week_start` (FK to the week row), `schedule_weeks.published_snapshot`, `shift_requests.decision_note`; FK from `sites.default_template_id` |
 | `0003_crew_published` | 2 | `published_shifts`, `published_assignments` with RLS; `shift_requests.peer_answer` and its CHECK; drops `schedule_weeks.published_snapshot` |
-| `0004_crew_clock` onward | 3 to 7 | as spec section 12, two numbers higher than first planned |
+| `0005_crew_clock` onward | 3 to 7 | as spec section 12, three numbers higher than first planned (0004 is `0004_crew_launch` from main) |
 
 ## 3. `@kitstak/crew-bridge`
 
@@ -87,7 +87,7 @@ email, and seeded people have `@crew-seed.example` addresses.
 so a token write is one transaction and a dry run is rolled back. Activity of a person, a shift, a template and an area keeps more fields than before. `discardImport`
 takes a file that was never brought in off the import page. New phases add their actions on purpose: `src/server/agent/actions.test.ts` freezes the list.
 
-**Phase 3: kiosk and clock** (2026-12-01, migration `0004_crew_clock`). Pure engine in `src/lib/time/`: `presets.ts` (Federal, California,
+**Phase 3: kiosk and clock** (2026-12-01, migration `0005_crew_clock`). Pure engine in `src/lib/time/`: `presets.ts` (Federal, California,
 rule sets as data), `round.ts` (wall clock rounding, `divRoundInt`, `hoursText`), `segments.ts` (the allowed sequence, double taps, the 120
 minute shift match for the work date, `buildSegments`, `currentRun`), `breaks.ts` (meal missed and short), `overtime.ts` (`splitWeek`),
 `card.ts` (`buildWeekCard` and the exception lists). Every worked example of 4.3 to 4.5 is a unit test with the spec numbers.
@@ -110,7 +110,7 @@ Rules to keep: never write `crew.punches` outside `recordPunch` and `editPunch` 
 statements one after another (one connection); a purge or test cleanup sets `crew.allow_purge` locally (the 0004 triggers let it through).
 Phase 4 adds `week_approvals`, the lock trigger on `(site_id, week_start)`, Fix on the time card and the payroll exports.
 
-**Phase 4: approve hours and export** (2026-12-01, migration `0005_crew_approvals`). Pure: `src/lib/time/hours.ts` (hundredths of an hour
+**Phase 4: approve hours and export** (2026-12-01, migration `0006_crew_approvals`). Pure: `src/lib/time/hours.ts` (hundredths of an hour
 converted once per person, day and bucket, then added, so the timesheet, the time card and the file show the same totals to the cent;
 `hoursHashInput`; the by week and by day layouts of 7.1 with `buildHoursFile`; `isoLocal`), `src/lib/time/edits.ts` (reason codes and
 labels, suggested punch and reason per exception). Domain: `week-hours.ts` (site week days, the sha256 hours hash, approval row,
@@ -143,7 +143,7 @@ approve on `/time`, a fix from a page opened before the approval is refused with
 reason and sees "This week was sent to payroll on ... You will need a new export.") and `e2e/payroll-export.spec.ts` (flow 8: on
 `/time/export` the KS2 week by week and by day, preview and download, both CSV files' `total_hours` add up to the timesheet total), each
 at 1440 and 390, light and dark. Flow 7 re-runs the seed with `--reset-clock` when the waiting week was already used.
-**Phase 5: attendance and time off** (2026-12-02). Migration `0006_crew_attendance.sql` (5.5): `attendance_events` (auto or manual,
+**Phase 5: attendance and time off** (2026-12-02). Migration `0007_crew_attendance.sql` (5.5): `attendance_events` (auto or manual,
 excuse with reason, void with reason that stays on record, `shift_start`/`shift_end` snapshot, unique live per person, shift and kind),
 `time_off_types` (code, name, paid, uses a balance, color; Paid time off, Sick and Unpaid made on first use), `time_off_requests` (`days`
 jsonb with each work day and its minutes, `total_minutes`, `cleared_shifts`), `time_off_ledger` (set, adjust, used, import; `import_ref`
@@ -186,7 +186,7 @@ and other cross app reads (Phase 8).
 
 ### Phase 6: skills (2026-12-02)
 
-Migration `0007_crew_skills.sql` (next is **0008**, the labor plan). Pure: `src/lib/certs.ts` (`certStatus` Good, Ending soon, Expired in
+Migration `0008_crew_skills.sql` (next is **0009**, the labor plan). Pure: `src/lib/certs.ts` (`certStatus` Good, Ending soon, Expired in
 site time; `expiresFrom` the last valid day; `clearanceCheck` the "not cleared" warnings, with the spec sentence "Forklift card ends Dec
 10, before this shift on Dec 12."; `mergeNeeds`; `certNoticeDue`), `src/lib/csv/skill-files.ts` (Certifications and Skills streams:
 columns, aliases, readers, level words). Domain: `skills.ts` (writes: certification types `certtype:manage`; skills list, person cards,
@@ -219,7 +219,7 @@ the `northwind-robotics` and `crew-only` skills stories wait for those orgs' see
 
 ### Phase 7: labor plan (2026-12-02)
 
-Migration `0008_crew_plan.sql` (next is **0009**). Pure: `src/lib/plan.ts` (`calcPlanDay`, the 4.9 formula on exact `bigint`
+Migration `0009_crew_plan.sql` (next is **0010**). Pure: `src/lib/plan.ts` (`calcPlanDay`, the 4.9 formula on exact `bigint`
 fractions with one rounding at hours needed, `ceilDiv`, `shiftHours100`, `pickPace` (row, then Pulse, then the site pace in
 force on the day, then the all sites pace), `gapWords`, `explainDay`, `readDecimal`, `signalsByMonth`), `src/lib/csv/plan-inputs.ts`
 (the Plan inputs stream of SPEC 7). Domain: `plan-core.ts` (`planDays` is the one place a day is worked: inputs, paces, plan
@@ -260,7 +260,7 @@ as the MLT1 supervisor the page has no temp cost and no dollar amount.
 
 ### Phase 8: integrations (2026-12-02)
 
-No new Crew migration (next is still **0009**); Pulse added `0017_crew_hours.sql`. Bridge reads (SPEC 8.1) in
+No new Crew migration (next is still **0010**); Pulse added `0017_crew_hours.sql`. Bridge reads (SPEC 8.1) in
 `@kitstak/crew-bridge` (`hours.ts`: `listApprovedHours`, `getSuggestedJobHours`, `getAgencyHours`; `floor.ts`: `getWhoIsOnSite`,
 `getClearances`, `getTimeOff`; `wages.ts`: `getClassWages`, `markWagesSent`), `@kitstak/pulse-bridge` `crew.ts` (`listLaborClasses`,
 `getLoadedRate`, `getTargetPace`, `listFloorJobs`, `getIndirectShare`) and `@kitstak/pm-bridge` `builds.ts` (`listPlannedBuilds`).

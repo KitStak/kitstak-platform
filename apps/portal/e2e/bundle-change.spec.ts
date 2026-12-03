@@ -6,7 +6,7 @@ import { cents, paidAccount, textOf } from './support';
  * Review round 3: removing an app can raise the bill, because the bundle discount needs 2 apps. The
  * confirm panel says so before anyone confirms, and every sentence names the real cause.
  */
-const CRM_PULSE: PlanSelection = { products: ['crm', 'pulse'], seats: 7, warehouses: 1, interval: 'monthly' };
+const CRM_PULSE: PlanSelection = { products: ['crm', 'pulse'], seats: 7, warehouses: 1, people: 1, interval: 'monthly' };
 
 test.describe('a plan change that starts or ends the bundle discount', () => {
   test('removing Pulse from CRM and Pulse: a plain warning, the new price, and math that adds up', async ({ page }) => {
@@ -44,7 +44,7 @@ test.describe('a plan change that starts or ends the bundle discount', () => {
   });
 
   test('removing WMS from CRM and WMS leaves a credit, and the reason names the app and the CRM price', async ({ page }) => {
-    await paidAccount(page, 'bundlecredit', { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' });
+    await paidAccount(page, 'bundlecredit', { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
     for (let day = 0; day < 8; day += 1) await page.getByTestId('test-tool-shift-1').click().then(() => expect(page.getByTestId('test-tool-shift-1')).toBeEnabled({ timeout: 60_000 }));
     await page.goto('/billing/plan');
     await page.getByTestId('plan-product-wms').click();

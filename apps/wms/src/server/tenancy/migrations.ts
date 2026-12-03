@@ -34,8 +34,49 @@ export interface TenantMigration {
   readonly sql: string;
 }
 
+/**
+ * Trigram indexes for the Portal home page search (apps/portal/src/server/search/sources/wms.ts),
+ * which looks for typed text anywhere inside these columns (`ILIKE '%text%'`). Without them every
+ * search reads every order and product of the warehouse.
+ *
+ * `pg_trgm` may live in any schema (Supabase keeps extensions in `extensions`), so the operator
+ * class is looked up, not assumed. Where the extension cannot be installed (PGlite in tests, a
+ * role without the right) the indexes are skipped with a warning: the search still works, slower.
+ * Not mirrored in the Drizzle table definitions: nothing in the WMS reads these indexes by name.
+ */
+const SEARCH_TRGM_INDEXES = `
+DO $$
+DECLARE
+  ops text;
+  target record;
+BEGIN
+  BEGIN
+    CREATE EXTENSION IF NOT EXISTS pg_trgm;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'pg_trgm is not available (%), search indexes skipped', SQLERRM;
+    RETURN;
+  END;
+  SELECT quote_ident(n.nspname) || '.gin_trgm_ops' INTO ops
+    FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+   WHERE e.extname = 'pg_trgm';
+  FOR target IN
+    SELECT * FROM (VALUES
+      ('shipment_orders', 'shipment_orders_code_trgm_idx', 'code'),
+      ('shipment_orders', 'shipment_orders_store_number_trgm_idx', 'store_order_number'),
+      ('shipment_orders', 'shipment_orders_tracking_trgm_idx', 'tracking_number'),
+      ('shipment_orders', 'shipment_orders_customer_trgm_idx', 'customer_name'),
+      ('products', 'products_sku_trgm_idx', 'sku'),
+      ('products', 'products_name_trgm_idx', 'name'),
+      ('products', 'products_barcode_trgm_idx', 'barcode'),
+      ('work_orders', 'work_orders_code_trgm_idx', 'code')
+    ) AS t(tbl, idx, col)
+  LOOP
+    EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON __TENANT__.%I USING gin (%I %s)', target.idx, target.tbl, target.col, ops);
+  END LOOP;
+END $$`;
+
 /** Append-only. See the module comment. */
-export const TENANT_MIGRATIONS: readonly TenantMigration[] = [];
+export const TENANT_MIGRATIONS: readonly TenantMigration[] = [{ name: '0001_search_trgm_indexes', sql: SEARCH_TRGM_INDEXES }];
 
 const BREAKPOINT = '--> statement-breakpoint';
 

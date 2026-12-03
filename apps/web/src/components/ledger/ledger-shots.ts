@@ -1,7 +1,8 @@
 /**
  * Screenshot slots on /ledger: real Ledger screens of the seeded kitstak org (light theme, 1440 wide
- * at 2x, or 390 wide for the narrow slot), each in public/ledger/shots/<slot>.webp. While any slot is
- * empty, LEDGER_IS_LIVE cannot be turned on (src/lib/go-live.test.ts).
+ * at 2x, or 390 wide for the narrow slot), each in public/ledger/shots/<slot>.webp with its `file`,
+ * `width`, `height` and `alt`. A slot whose `file` is null shows its ShotPlaceholder frame instead.
+ * Ledger went live before the captures; src/lib/go-live.test.ts checks every slot that has a file.
  */
 import type { AppShotSlot } from '../product/app-shot';
 

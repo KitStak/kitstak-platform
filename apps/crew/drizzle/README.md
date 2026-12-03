@@ -39,8 +39,11 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
 - **0003_crew_published**. The copy of a published week (`published_shifts`, `published_assignments`, filled for weeks
   already published), `shift_requests.peer_answer` with the rule that an approved swap has one, and
   `schedule_weeks.published_snapshot` dropped. The copy cascades from shifts, weeks and people. The
-  clock migration of Phase 3 is therefore 0004, and each later phase moves up one more.
-- **0004_crew_clock** (Phase 3). SPEC 5.4 without approvals and exports: `kiosk_devices` (with `public_key`,
+  clock migration of Phase 3 was first 0004; the launch migration from main took 0004, so the clock is 0005 and each
+  later phase moves up one more.
+- **0004_crew_launch** (launch, 2026-12-02, from main). `crew` becomes a licensable module; re-adds the full
+  `core.entitlements` module CHECK list. Already applied in production.
+- **0005_crew_clock** (Phase 3). SPEC 5.4 without approvals and exports: `kiosk_devices` (with `public_key`,
   `private_key_enc` and `version` beyond 5.4), `punches` (with `is_sample`), `punch_edits`, `time_segments`, `time_days`
   (CHECK regular + ot + dt = worked). Append only triggers: `punches_guard` (KC003) lets through only superseded and photo set
   once and a person column going to null; `punch_edits_guard` (KC004) refuses every change but the 0001 rule. Both let a delete
@@ -48,7 +51,7 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   and areas (no action); the rebuilt tables cascade. `client_ref` is unique per device (kiosk) and per person (phone). Delete
   order for tests and seeds: under `allow_purge`, clear `superseded_by_edit_id`, then punch edits, punches, kiosk devices, then
   people. The approvals migration of Phase 4 is 0005.
-- **0005_crew_approvals** (Phase 4). SPEC 5.4 approvals and exports: `week_approvals` (one row per site and week, unique; status
+- **0006_crew_approvals** (Phase 4). SPEC 5.4 approvals and exports: `week_approvals` (one row per site and week, unique; status
   `approved` or `reopened`, `accepted` warnings, `hours_hash`, `approve_count`, plus `approved_minutes`, `people`, `version`) and
   `payroll_exports` (the log, with `weeks jsonb` holding each site week and its hash at export, `total_minutes`, `total_hours100`,
   `file_name`; the file is a `crew.attachments` row). The week lock: `crew.week_lock_guard()` (KC005) on INSERT, UPDATE and DELETE
@@ -58,14 +61,14 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   an INSERT that will conflict with an existing row is left to ON CONFLICT (DO NOTHING changes nothing, DO UPDATE fires the UPDATE
   check), so seeds that re-insert their rule rows keep working. RLS and crew_app grants on both tables. Nothing new to delete for
   tests: both tables cascade from the org. The attendance migration of Phase 5 is 0006.
-- **0006_crew_attendance** (Phase 5). SPEC 5.5: `attendance_events` (kind late, early_out, no_call_no_show, called_out; source auto or
+- **0007_crew_attendance** (Phase 5). SPEC 5.5: `attendance_events` (kind late, early_out, no_call_no_show, called_out; source auto or
   manual, called out always manual; excuse needs a reason; void keeps the row with a reason; `deleted_at` for automatic events that stop
   being true; unique live `(org_id, person_id, shift_id, kind)`), `time_off_types` (code `^[A-Z][A-Z0-9_]{0,11}$`, unique live per org),
   `time_off_requests` (span at most 92 days, `days jsonb`, `total_minutes`, `cleared_shifts`, a decline needs a reason),
   `time_off_ledger` (minutes plus or minus; a `used` row needs its request). Composite FKs to people, sites and types; everything here
   cascades from the person, so purging a person takes their rows. No new site column: the rollover mark is `sites.last_rollover_date`
   from 0000. RLS and crew_app grants on all four. Safe to run again. The skills migration of Phase 6 is 0007.
-- **0007_crew_skills** (Phase 6). SPEC 5.6: `certification_types` (code `^[A-Z][A-Z0-9_]{0,15}$`, unique live per org,
+- **0008_crew_skills** (Phase 6). SPEC 5.6: `certification_types` (code `^[A-Z][A-Z0-9_]{0,15}$`, unique live per org,
   `valid_months`, `warn_days` default 30, `card_required`, `position`), `person_certifications` (SRC columns, `earned_on`,
   `expires_on` = the last valid day or null for never, a card never ends before it was earned, `card_attachment_id` into
   `crew.attachments` with owner type `certification`, `warned_soon_at` and `warned_expired_at` so the cron tells each card once;
@@ -76,7 +79,7 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `min_level`; unique `(org, target_type, target_id, type or skill)`; `target_id` has no FK, reads join the live target).
   Certifications and skills cascade from the person; requirements and person skills cascade from their type or skill. RLS and
   crew_app grants on all five. Safe to run again. The labor plan migration of Phase 7 is 0008.
-- **0008_crew_plan** (Phase 7). SPEC 5.7: `plan_paces` (site or all sites with a null site, activity kit_build,
+- **0009_crew_plan** (Phase 7). SPEC 5.7: `plan_paces` (site or all sites with a null site, activity kit_build,
   receiving, pick_pack or other, `unit_label`, `units_per_labor_hour > 0`, `effective_from`; one live pace per site,
   activity and date), `plan_inputs` (SRC columns, `unit_label`, `units >= 0`, a null pace means look it up,
   `setup_hours`, `pulse_job_id`, `pm_build_id` and `wms_ref` with no FK, `locked_fields`, unique source ref),

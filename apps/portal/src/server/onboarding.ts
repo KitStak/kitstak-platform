@@ -9,12 +9,10 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { invitation, member, onboardingProgress } from '@kitstak/db/schema';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import { getSetupSignals as getPulseSetupSignals, type BridgeExecutor } from '@kitstak/pulse-bridge';
-import { getSetupSignals as getCrewSetupSignals, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
-import { getSetupSignals as getLedgerSetupSignals, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
 import { formatDayShort } from '@kitstak/billing/catalog';
 import type { PlanState } from '@kitstak/billing/plan-state';
 import { getPlanState } from '@kitstak/billing/server';
-import { isDevAllowAll, previewAccess } from '@kitstak/entitlements';
+import { isDevAllowAll } from '@kitstak/entitlements';
 import { billingRuntime } from '@/server/billing/runtime';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
@@ -121,11 +119,7 @@ async function getSetupSignals(
     wmsSchema
       ? countOrNull(sql`select count(*) as n from ${wmsTable(wmsSchema, table)}`, label)
       : Promise.resolve(0);
-  // Crew is a preview app (docs/crew/SPEC.md 3.4): its steps show only for an org the preview gate lets in.
-  const crewOpen = previewAccess('crew', orgId) === 'full';
-  // Ledger too (docs/ledger/SPEC.md 10): after the plan's own steps, only for an org the gate lets in.
-  const ledgerOpen = previewAccess('ledger', orgId) === 'full';
-  const [team, plan, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse, crew, ledgerCounts] =
+  const [team, plan, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse, crew, ledger] =
     await Promise.all([
       teamSignals(orgId),
       planStateOrNull(orgId),
@@ -148,20 +142,9 @@ async function getSetupSignals(
       projectsSignals(orgId),
       // to_regclass guarded inside the bridge: null when Pulse is not installed here.
       getPulseSetupSignals(db as unknown as BridgeExecutor, orgId),
-      // to_regclass guarded inside the bridge: null when Crew is not installed here.
-      crewOpen ? getCrewSetupSignals(db as unknown as CrewBridgeExecutor, { orgId }) : Promise.resolve(null),
-      // to_regclass guarded inside the bridge: null when Ledger is not installed here or the read fails.
-      ledgerOpen ? getLedgerSetupSignals(db as unknown as LedgerBridgeExecutor, orgId) : Promise.resolve(null),
+      crewSignals(orgId),
+      ledgerSignals(orgId),
     ]);
-  const ledger = ledgerCounts
-    ? {
-        ledger_customer: ledgerCounts.customers > 0,
-        ledger_first_invoice: ledgerCounts.sentInvoices > 0,
-        ledger_first_bill: ledgerCounts.bills > 0,
-        ledger_bank: ledgerCounts.bankImports > 0,
-        ledger_books: ledgerCounts.booksConnected,
-      }
-    : null;
   const products = chosenProducts(plan, orgSlug, isDevAllowAll());
   const has = (product: SetupProduct): boolean => products.includes(product);
   const signals: SetupSignals = {
@@ -183,13 +166,98 @@ async function getSetupSignals(
     pulseJobs: pulse?.jobs ?? null,
     pulseEntries: pulse?.entries ?? null,
     pulseLinks: pulse?.links ?? null,
-    crewEntitled: crewOpen && crew !== null,
-    crew,
-    ledgerEntitled: ledgerOpen && ledger !== null,
-    ledger,
+    crewEntitled: has('crew'),
+    crewPeople: crew?.people ?? null,
+    crewSchedule: crew?.schedule ?? null,
+    crewKiosk: crew?.kiosk ?? null,
+    crewApprove: crew?.approve ?? null,
+    crewConnect: crew?.connect ?? null,
+    ledgerEntitled: has('ledger'),
+    ledgerCustomer: ledger?.customer ?? null,
+    ledgerFirstInvoice: ledger?.invoice ?? null,
+    ledgerFirstBill: ledger?.bill ?? null,
+    ledgerBank: ledger?.bank ?? null,
+    ledgerBooks: ledger?.books ?? null,
     billing: billingSignal(plan, timeZone),
   };
   return { signals, products, plan };
+}
+
+/** Which of these tables exist in this database. A missing one is not an error. */
+async function tablesThatExist(names: readonly string[]): Promise<ReadonlySet<string>> {
+  const result = await db.execute<{ name: string; present: boolean }>(sql`
+    select t.name, to_regclass(t.name) is not null as present
+      from unnest(array[${sql.join(
+        names.map((name) => sql`${name}`),
+        sql`, `,
+      )}]::text[]) as t(name)`);
+  return new Set(result.rows.filter((row) => row.present).map((row) => row.name));
+}
+
+async function anyRow(statement: ReturnType<typeof sql>): Promise<boolean> {
+  const result = await db.execute<{ ok: boolean }>(sql`select exists (${statement}) as ok`);
+  return result.rows[0]?.ok === true;
+}
+
+/**
+ * KitStak Crew signals (docs/crew/SPEC.md section 9), the same reads as `getSetupSignals` in
+ * `@kitstak/crew-bridge`. Guarded by to_regclass: null quietly when Crew is not installed here,
+ * and a table a later Crew phase adds reads as "not done" until it exists.
+ */
+async function crewSignals(
+  orgId: string,
+): Promise<{ people: boolean; schedule: boolean; kiosk: boolean; approve: boolean; connect: boolean | null } | null> {
+  try {
+    const present = await tablesThatExist(['crew.people', 'crew.schedule_weeks', 'crew.kiosk_devices', 'crew.punches', 'crew.week_approvals', 'pulse.time_punches']);
+    if (!present.has('crew.people')) return null;
+    const people = await anyRow(sql`select 1 from crew.people where org_id = ${orgId} and deleted_at is null and is_sample = false`);
+    const schedule = present.has('crew.schedule_weeks')
+      ? await anyRow(sql`select 1 from crew.schedule_weeks where org_id = ${orgId} and status = 'published' and is_sample = false`)
+      : false;
+    const kiosk =
+      (present.has('crew.kiosk_devices') &&
+        (await anyRow(sql`select 1 from crew.kiosk_devices where org_id = ${orgId} and deleted_at is null and revoked_at is null`))) ||
+      (present.has('crew.punches') &&
+        (await anyRow(sql`select 1 from crew.punches where org_id = ${orgId} and source = 'phone' and superseded_at is null`)));
+    const approve = present.has('crew.week_approvals')
+      ? await anyRow(sql`select 1 from crew.week_approvals where org_id = ${orgId} and status = 'approved'`)
+      : false;
+    const connect = present.has('pulse.time_punches')
+      ? await anyRow(sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`)
+      : null;
+    return { people, schedule, kiosk, approve, connect };
+  } catch (error: unknown) {
+    console.error('[portal] setup signal query failed (crew)', error);
+    return null;
+  }
+}
+
+/**
+ * KitStak Ledger signals (docs/ledger/SPEC.md section 10). Guarded by to_regclass: null quietly
+ * when Ledger is not installed here. Sample data never counts.
+ */
+async function ledgerSignals(
+  orgId: string,
+): Promise<{ customer: boolean; invoice: boolean; bill: boolean; bank: boolean; books: boolean } | null> {
+  try {
+    const present = await tablesThatExist(['ledger.invoices', 'ledger.customer_profiles', 'ledger.bills', 'ledger.bank_imports', 'ledger.sync_connections']);
+    if (!present.has('ledger.invoices')) return null;
+    const when = async (table: string, statement: ReturnType<typeof sql>): Promise<boolean> => (present.has(table) ? anyRow(statement) : false);
+    const [customer, invoice, bill, bank, books] = await Promise.all([
+      when('ledger.customer_profiles', sql`select 1 from ledger.customer_profiles where org_id = ${orgId}`),
+      when(
+        'ledger.invoices',
+        sql`select 1 from ledger.invoices where org_id = ${orgId} and status <> 'draft' and is_sample = false and deleted_at is null`,
+      ),
+      when('ledger.bills', sql`select 1 from ledger.bills where org_id = ${orgId} and is_sample = false and deleted_at is null`),
+      when('ledger.bank_imports', sql`select 1 from ledger.bank_imports where org_id = ${orgId} and is_sample = false`),
+      when('ledger.sync_connections', sql`select 1 from ledger.sync_connections where org_id = ${orgId} and status = 'connected'`),
+    ]);
+    return { customer, invoice, bill, bank, books };
+  } catch (error: unknown) {
+    console.error('[portal] setup signal query failed (ledger)', error);
+    return null;
+  }
 }
 
 /**
@@ -297,17 +365,13 @@ interface StepLink {
  * to the Imports hub; 'sample' starts the CRM step in the template center where sample
  * data is on by default. External links carry ?setup=<key> for in-app arrival callouts.
  */
-/** A page of KitStak Ledger. */
-function ledgerAt(path: string): string {
-  return `${env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '')}${path}`;
-}
-
 function stepHref(key: SetupStepKey, orgSlug: string, profile: SetupProfile | null): StepLink {
   const crm = (path: string): string => `${env.NEXT_PUBLIC_CRM_URL}/${orgSlug}${path}`;
   const wms = (path: string): string => `${env.NEXT_PUBLIC_WMS_URL}${path}`;
   const projects = (path: string): string => `${env.NEXT_PUBLIC_PROJECTS_URL}${path}`;
   const pulse = (path: string): string => `${env.NEXT_PUBLIC_PULSE_URL}${path}`;
-  const crew = (path: string): string => `${env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '')}${path}`;
+  const crew = (path: string): string => `${env.NEXT_PUBLIC_CREW_URL}${path}`;
+  const ledger = (path: string): string => `${env.NEXT_PUBLIC_LEDGER_URL}${path}`;
   switch (key) {
     case 'profile':
       return { href: '/welcome', external: false };
@@ -352,15 +416,15 @@ function stepHref(key: SetupStepKey, orgSlug: string, profile: SetupProfile | nu
     case 'crew_connect':
       return { href: pulse('/settings/apps?setup=crew_connect'), external: true };
     case 'ledger_customer':
-      return { href: ledgerAt('/customers?setup=ledger_customer'), external: true };
+      return { href: ledger('/customers?setup=ledger_customer'), external: true };
     case 'ledger_first_invoice':
-      return { href: ledgerAt('/invoices/new?setup=ledger_first_invoice'), external: true };
+      return { href: ledger('/invoices/new?setup=ledger_first_invoice'), external: true };
     case 'ledger_first_bill':
-      return { href: ledgerAt('/bills/new?setup=ledger_first_bill'), external: true };
+      return { href: ledger('/bills/new?setup=ledger_first_bill'), external: true };
     case 'ledger_bank':
-      return { href: ledgerAt('/bank?setup=ledger_bank'), external: true };
+      return { href: ledger('/bank?setup=ledger_bank'), external: true };
     case 'ledger_books':
-      return { href: ledgerAt('/settings/accounting?setup=ledger_books'), external: true };
+      return { href: ledger('/settings/accounting?setup=ledger_books'), external: true };
     case 'billing_plan':
       return { href: '/billing/plan', external: false };
   }

@@ -17,7 +17,7 @@ import type {
 import { LINKS, ROUTES, parseStack, stackParam, startableStack, toStack, walkthroughHref } from '@/components/site-links';
 import type { ProductId, Stack } from '@/components/site-links';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
-import { MAX_SEATS, MAX_WAREHOUSES, normalizeSelection } from './pricing';
+import { MAX_PEOPLE, MAX_SEATS, MAX_WAREHOUSES, normalizeSelection } from './pricing';
 import type { BillingInterval, PlanSelection } from './pricing';
 
 export type { BusinessType, StartMode, TeamSize };
@@ -109,6 +109,8 @@ export interface StakAnswers {
   readonly teamSize: TeamSize;
   readonly seats: number;
   readonly warehouses: number;
+  /** People on the floor, temps included. Crew is priced per person. */
+  readonly people: number;
   readonly wmsNeeds: readonly string[];
   readonly crmBoards: readonly string[];
   /** Projects templates to start from (built-in slugs). */
@@ -128,6 +130,7 @@ export const DEFAULT_ANSWERS: StakAnswers = {
   teamSize: 'small',
   seats: 5,
   warehouses: 1,
+  people: 10,
   wmsNeeds: [],
   crmBoards: [],
   projectTemplates: [],
@@ -145,6 +148,8 @@ export const hasCrm = (answers: StakAnswers): boolean => hasProduct(answers, 'cr
 export const hasWms = (answers: StakAnswers): boolean => hasProduct(answers, 'wms');
 export const hasProjects = (answers: StakAnswers): boolean => hasProduct(answers, 'projects');
 export const hasPulse = (answers: StakAnswers): boolean => hasProduct(answers, 'pulse');
+export const hasCrew = (answers: StakAnswers): boolean => hasProduct(answers, 'crew');
+export const hasLedger = (answers: StakAnswers): boolean => hasProduct(answers, 'ledger');
 
 /** Whether the required answers for a step are in. `shape` and `launch` have sensible defaults. */
 export function canLeaveStep(step: StepId, answers: StakAnswers): boolean {
@@ -209,6 +214,7 @@ export function selectionOf(answers: StakAnswers): PlanSelection {
     products: startableStack(answers.products),
     seats: answers.seats,
     warehouses: answers.warehouses,
+    people: answers.people,
     interval: answers.billing,
   });
 }
@@ -229,7 +235,7 @@ export function trialUrl(selection: PlanSelection, source: HandoffSource): strin
 }
 
 /**
- * Portal sign-up link carrying the wizard's answers: the cart (apps, seats, warehouses, period) and
+ * Portal sign-up link carrying the wizard's answers: the cart (apps, seats, warehouses, people, period) and
  * the business answers in the query, and name, email and company after the "#". The part after the
  * "#" never reaches a server or a log. The link holds no price: the portal prices the cart itself
  * from the shared catalog. A product whose app is not open yet is never handed to sign-up.
@@ -290,6 +296,7 @@ export function parseAnswers(raw: unknown): StakAnswers {
     teamSize: oneOf(TEAM_SIZES, data.teamSize) ?? DEFAULT_ANSWERS.teamSize,
     seats: clampInt(data.seats, MAX_SEATS, DEFAULT_ANSWERS.seats),
     warehouses: clampInt(data.warehouses, MAX_WAREHOUSES, DEFAULT_ANSWERS.warehouses),
+    people: clampInt(data.people, MAX_PEOPLE, DEFAULT_ANSWERS.people),
     wmsNeeds: knownValues(WMS_NEEDS, data.wmsNeeds),
     crmBoards: knownValues(CRM_BOARDS, data.crmBoards),
     projectTemplates: knownValues(PROJECT_TEMPLATES, data.projectTemplates),
@@ -306,6 +313,7 @@ export interface WizardPrefill {
   readonly stack: Stack;
   readonly seats: number;
   readonly warehouses: number;
+  readonly people: number;
   readonly billing: BillingInterval;
 }
 
@@ -321,6 +329,7 @@ export function wizardHref(prefill: WizardPrefill): string {
     stack: stackParam(stack),
     seats: String(prefill.seats),
     warehouses: String(prefill.warehouses),
+    people: String(prefill.people),
     billing: prefill.billing,
   });
   return `${ROUTES.getStarted}?${params.toString()}`;
@@ -344,6 +353,7 @@ export function applyPrefill(base: StakAnswers, params: URLSearchParams): StakAn
   const stack = startableStack(parseStack(params.get('stack')));
   const seats = params.get('seats');
   const warehouses = params.get('warehouses');
+  const people = params.get('people');
   const billing = params.get('billing');
   return {
     ...base,
@@ -351,6 +361,7 @@ export function applyPrefill(base: StakAnswers, params: URLSearchParams): StakAn
     seats: seats === null ? base.seats : clampInt(Number(seats), MAX_SEATS, base.seats),
     warehouses:
       warehouses === null ? base.warehouses : clampInt(Number(warehouses), MAX_WAREHOUSES, base.warehouses),
+    people: people === null ? base.people : clampInt(Number(people), MAX_PEOPLE, base.people),
     billing: intervalFrom(billing) ?? base.billing,
   };
 }

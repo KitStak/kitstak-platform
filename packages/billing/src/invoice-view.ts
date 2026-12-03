@@ -89,11 +89,13 @@ export function invoiceView(invoice: InvoiceViewInput): InvoiceView {
   if (plain && new Set(products).size === products.length) {
     const seatLine = rawLines.find((line) => line.product !== null && CATALOG.products[line.product].quantityFrom === 'seats');
     const warehouseLine = rawLines.find((line) => line.product === 'wms');
+    const peopleLine = rawLines.find((line) => line.product === 'crew');
     const candidate = quote(
       normalizeSelection({
         products,
         seats: seatLine?.quantity ?? 1,
         warehouses: warehouseLine?.quantity ?? 1,
+        people: peopleLine?.quantity ?? 1,
         interval: intervalOf(invoice),
       }),
     );

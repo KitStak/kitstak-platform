@@ -66,8 +66,9 @@ export async function findPublicInvoice(token: string): Promise<PublicLinkHit | 
     ),
   );
   const row = result.rows[0];
-  // A workspace that is not let in has no Ledger (3.1): its links stop, and work again when it is.
-  if (row && orgLedgerAccess({ id: row.org_id }) !== 'full') return null;
+  // A workspace without Ledger in its plan has no Ledger (3.1): its links stop, and work again when
+  // it has. View only keeps them: a customer can still read and download an invoice already sent.
+  if (row && (await orgLedgerAccess({ id: row.org_id })) === 'locked') return null;
   return row ? { orgId: row.org_id, orgSlug: row.slug, invoiceId: row.invoice_id, linkId: row.link_id, lastViewedAt: row.last_viewed_at ? new Date(row.last_viewed_at) : null } : null;
 }
 

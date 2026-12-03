@@ -7,15 +7,16 @@
  * next tick or when someone opens its invoice list, with the bill's exact amounts. A bill that is
  * canceled leaves `wms_bill_changed`, so Ledger removes its draft or flags a sent invoice.
  *
- * Degrades quietly: no ledger schema, Ledger not opened for this organization, or a person with no
+ * Degrades quietly: no ledger schema, Ledger not in this organization's plan, or a person with no
  * Ledger role all read as `available: false` and the bill shows no Ledger line. Notes never throw.
  */
 import { eq, inArray } from 'drizzle-orm';
 import { emitLedgerEvent, getInvoiceForSource, ledgerAvailability, ledgerUrls, type BridgeExecutor, type InvoiceForSource } from '@kitstak/ledger-bridge';
-import { previewAccess } from '@kitstak/entitlements/preview';
+import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { validationError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { billingReports } from '@/server/db/schema';
 import { loadReport } from '@/server/repositories/billing-reports';
@@ -26,12 +27,13 @@ export function ledgerUrl(): string {
   return (process.env.NEXT_PUBLIC_LEDGER_URL || 'http://localhost:3700').replace(/\/+$/, '');
 }
 
-/** The organization when Ledger is installed and open to it, else null. Never throws. */
+/** The organization when Ledger is installed and in its plan (the `ledger` entitlement), else null. Never throws. */
 async function ledgerOrg(db: AppDb): Promise<string | null> {
   try {
     if (!(await ledgerAvailability(bridgeDb(db))).available) return null;
     const orgId = await warehouseOrgId(db);
-    return previewAccess('ledger', orgId) === 'full' ? orgId : null;
+    if (entitlementsAllowAll()) return orgId;
+    return (await hasModule(db as unknown as EntitlementsDb, orgId, 'ledger')) ? orgId : null;
   } catch {
     return null;
   }

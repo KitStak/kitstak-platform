@@ -115,7 +115,7 @@ describe.skipIf(!ready)('CRM accounts become Ledger customers (SPEC 9.6)', () =>
 
   it('offers nothing without the CRM module', async () => {
     const entitlements = await import('@/server/entitlements');
-    const spy = vi.spyOn(entitlements, 'orgModuleFlags').mockResolvedValue({ crm: false, wms: false, projects: false, pulse: false });
+    const spy = vi.spyOn(entitlements, 'orgModuleFlags').mockResolvedValue({ crm: false, wms: false, projects: false, pulse: false, crew: false, ledger: false });
     try {
       expect(await crmAccountsToAdd(owner)).toEqual({ available: false });
       await expect(addCustomerFromCrm(owner, meridian ?? '00000000-0000-4000-8000-000000000000')).rejects.toThrow(/not set up/);

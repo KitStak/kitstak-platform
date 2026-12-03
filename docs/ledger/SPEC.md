@@ -2,6 +2,11 @@
 
 Status: approved by the owner (2026-11-27). Every proposed default in 0.2 and every marked small choice is confirmed as written.
 
+**Launched 2026-12-02** as a paid module (module key `ledger`, $49 each month for the whole team, 5 included seats). The preview gate of
+3.1 is gone: `orgLedgerAccess` reads `getModuleAccess(db, orgId, 'ledger')` with Pulse's allow all rule, the plan gate answers full, view only
+or locked, the lock screen links to Portal billing, and seats are enforced. Launch steps: `docs/DEPLOYMENT.md`, "KitStak Crew and Ledger".
+Text below that describes the preview is kept as history.
+
 The money app for kitting, 3PL and contract packaging shops: invoices and collections, vendor bills and payments, expenses, bank reconciliation and month-end
 close. Tagline: *Bill it. Pay it. Close it.* It runs alone (only Ledger, CSV in and out, customers kept in `core`) or bundled with WMS, Pulse, Projects, CRM,
 Crew and Portal. It syncs every posted entry to the shop's accounting tool, QuickBooks Online first, and keeps its own double entry books from day one so that
@@ -144,7 +149,10 @@ Every `(app)` layout, route handler, server action and cron fan out calls it, th
 - Seed and tests: seed orgs are let in by the dev rule. E2E runs with `ENTITLEMENTS_DEV_ALLOW_ALL=0` and `KITSTAK_PREVIEW_ORGS` holding the ids of `kitstak` and `ledger-only`, so the
   locked screen is proven for `northwind-robotics`.
 
-**Replaced at launch (Phase 12).** `orgLedgerAccess` stops calling `previewAccess` and becomes a copy of Pulse's `orgPulseAccess`
+**Replaced at launch (Phase 12), done 2026-12-02.** `previewAccess`, `PREVIEW_APPS`, `KITSTAK_PREVIEW_ORGS` and the bridge's `ledgerOpenFor`
+and `LEDGER_PREVIEW_LOCKED` are removed. A locked org sees the shared `PlanLockScreen`, whose main button opens `/billing/plan?add=ledger` in the
+Portal; a call answers 402 "Ledger is not in your plan yet. Add it in the Portal to use it." and a write in view only answers 402 `plan.read_only`.
+What the phase said: `orgLedgerAccess` stops calling `previewAccess` and becomes a copy of Pulse's `orgPulseAccess`
 (`getModuleAccess(db, orgId, 'ledger')`, allow all in dev unless `ENTITLEMENTS_DEV_ALLOW_ALL=0`), and the plan gate (full, view only, locked) is copied from
 `apps/pulse/src/server/plan-gate.ts` with Ledger's sentences. Siblings replace `previewAccess('ledger', ...)` with their normal entitlement flag
 (`entitled.ledger`), and `ledger` leaves `PREVIEW_APPS`. Before the switch, each org in `KITSTAK_PREVIEW_ORGS` gets a manual grant so nobody loses access mid
@@ -205,7 +213,7 @@ Rights are a table, not ranks, because approving and paying are kept apart.
   the only one to pay it, when the org has two or more people with `bill:approve`. With one person (a small shop) the rule is off and the screen says so: "You
   are the only approver. Ledger lets you approve your own bills."
 - **Seats.** Ledger includes 5 people with a role other than `none`. Submitters do not count (call). Giving a sixth person a role is refused: "Ledger includes 5
-  people. Remove someone first." Before launch the limit is shown but not enforced.
+  people. Remove someone first." Before launch the limit is shown but not enforced. Enforced since the launch on 2026-12-02 (`setMemberRole`).
 - **Balance readers outside Ledger.** `member_roles.sees_balances` (default off) lets a person with role `none`, for example a salesperson, see a customer's
   balance and days past due in CRM and Portal. Without it, sibling screens show days past due and the invoice count but no amount (9.1).
 - **Money hiding is on the server.** Every DTO builder takes the reader's rights. Without `money:read` every AR amount is `null` with `moneyHidden: true`;

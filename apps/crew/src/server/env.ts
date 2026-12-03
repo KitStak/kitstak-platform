@@ -35,8 +35,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
   NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
   NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
-  /** Optional until Ledger exists. */
-  NEXT_PUBLIC_LEDGER_URL: z.url().optional(),
+  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
   AUTH_COOKIE_DOMAIN: z
     .string()
     .regex(
@@ -45,8 +44,11 @@ const envSchema = z.object({
     )
     .optional(),
   TRUST_PROXY: z.string().optional(),
-  /** Org ids (uuids, comma separated) let in to the preview before launch (SPEC 3.4). Read by `@kitstak/entitlements` previewAccess. */
-  KITSTAK_PREVIEW_ORGS: z.string().optional(),
+  /**
+   * `1` or `true`: every org can open every app (local default). Unset: allow all except in
+   * production. Read by `entitlementsAllowAll` in `src/server/entitlements.ts`; listed here so it is documented.
+   */
+  ENTITLEMENTS_DEV_ALLOW_ALL: z.string().optional(),
   /** Bearer token for scheduled routes (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`). */
   CRON_SECRET: z.string().min(16).optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(5),
@@ -119,8 +121,7 @@ export interface AppUrls {
   readonly wms: string;
   readonly projects: string;
   readonly pulse: string;
-  /** Null until Ledger is deployed for this host. */
-  readonly ledger: string | null;
+  readonly ledger: string;
   readonly crew: string;
 }
 
@@ -135,7 +136,7 @@ export function appUrls(): AppUrls {
     wms: trim(current.NEXT_PUBLIC_WMS_URL),
     projects: trim(current.NEXT_PUBLIC_PROJECTS_URL),
     pulse: trim(current.NEXT_PUBLIC_PULSE_URL),
-    ledger: current.NEXT_PUBLIC_LEDGER_URL ? trim(current.NEXT_PUBLIC_LEDGER_URL) : null,
+    ledger: trim(current.NEXT_PUBLIC_LEDGER_URL),
     crew: appUrl(),
   };
 }

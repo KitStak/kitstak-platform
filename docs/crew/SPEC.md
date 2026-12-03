@@ -2,6 +2,10 @@
 
 Status: approved by the owner (2026-11-27). Every proposed default in 0.2 and every marked small choice is confirmed as written.
 
+**Launched 2026-12-02** as a paid module (module key `crew`, $4 per person each month). The preview gate of 3.4 is gone: `orgCrewAccess`
+reads `getModuleAccess(db, orgId, 'crew')` with Pulse's allow all rule, the plan gate answers full, view only or locked, and the lock screen
+links to Portal billing. Launch steps: `docs/DEPLOYMENT.md`, "KitStak Crew and Ledger". Text below that describes the preview is kept as history.
+
 The people app for kitting, 3PL and contract packaging floors: people, shifts, the time clock, attendance, skills and labor planning.
 Working tagline: *Staff it. Clock it. Plan it.* It runs standalone (only Crew licensed, CSV in and out) or bundled with Pulse, WMS,
 Projects, CRM and, when it exists, Ledger.
@@ -163,6 +167,13 @@ any pay, wage, private or attendance field is not null, or if any string matches
 stored as `{ kind, params }` and rendered per reader, the Pulse `renderReason` pattern.
 
 ### 3.4 Preview gate (before launch) and the swap at launch
+
+**Done 2026-12-02.** Everything under "At launch" below is in place: `previewAccess`, `PREVIEW_APPS` and `KITSTAK_PREVIEW_ORGS` are
+removed; `apps/crew/src/server/entitlements.ts` is a copy of Pulse's gate; `src/server/plan-gate.ts` says "Crew is not in your plan yet. Add
+it in the Portal to use it."; the locked screen is the shared `PlanLockScreen` whose main button opens `/billing/plan?add=crew` in the Portal;
+siblings show Crew from their entitlement flags with a plan badge; adding a person checks `checkPeopleAvailable` from `@kitstak/billing/server`
+and refuses with its sentence; every preview org got a manual grant (`deploy/grant-preview-orgs.mjs`). The launch test in
+`apps/crew/src/server/entitlements.test.ts` runs and passes.
 
 Before launch Crew has no entitlement row to read. One function decides access, shared with Ledger and living in
 `@kitstak/entitlements` (`packages/entitlements/src/preview.ts`, being added in this branch) so every app agrees:
@@ -932,29 +943,29 @@ open slots, copy last week, publish with in app notices and email through `@kits
 "changed since publish", pickups, swaps and drops with approval, `/me` schedule. Done when: a supervisor builds and publishes a week from
 templates in under 5 minutes for 40 people; a linked person picks up an open shift and a supervisor approves it; notices go once per publish.
 
-**Phase 3: kiosk and clock.** Migration `0004_crew_clock.sql` (5.4 without approvals and exports). Kiosk devices and links, the kiosk
+**Phase 3: kiosk and clock.** Migration `0005_crew_clock.sql` (5.4 without approvals and exports). Kiosk devices and links, the kiosk
 with identify modes, PIN lockout, photos, English and Spanish, the service worker and offline queue with encrypted PINs, the phone clock
 and fence, the time engine (`zone`, `round`, `segments`, `overtime`, `breaks`) with presets and the rules settings, time cards, the today
 board, Home tiles. Done when: every worked example in 4.3 to 4.5 is a passing test; a tablet with the network cut records 20 punches and
 sends each exactly once when it reconnects; a reload while offline still opens the kiosk; the today board matches the punches.
 
-**Phase 4: approve hours and export.** Migration `0004_crew_approvals.sql`. Timesheets, the person week with fixes and the edit audit,
+**Phase 4: approve hours and export.** Migration `0006_crew_approvals.sql`. Timesheets, the person week with fixes and the edit audit,
 `/time/fixes`, approve the week, the lock trigger, reopen, generic payroll exports (by week and by day) with the export log and hash
 check, the punches export. Then the QuickBooks Payroll layout once its format is confirmed (7.1). Done when: an edit keeps the original and
 shows who, when and why; an approved week refuses every write in the domain and in the database; reopen is logged; an exported file's
 totals equal the timesheet to the cent of an hour.
 
-**Phase 5: attendance and time off.** Migration `0005_crew_attendance.sql` (5.5). Day rollover per site, attendance events, excuse and
+**Phase 5: attendance and time off.** Migration `0007_crew_attendance.sql` (5.5). Day rollover per site, attendance events, excuse and
 void, called out from Today and `/me`, time off types, requests, approvals, the balance ledger and its import, time off on the schedule
 and in exports. Done when: the seeded lates, early out and no call no show are found by rollover and not by the seed; approved time off
 removes the event; a balance import and a used request add up.
 
-**Phase 6: skills.** Migration `0006_crew_skills.sql` (5.6). Certification types, person certifications with card copies, skills and
+**Phase 6: skills.** Migration `0008_crew_skills.sql` (5.6). Certification types, person certifications with card copies, skills and
 levels, requirements on areas, templates and shifts, assignment warnings with override reasons, the matrix, Ending soon and the cron
 notices, the certifications and skills imports. Done when: assigning the seeded expired card holder to Receiving shows the warning and
 needs a reason; each card is told once when ending soon and once when expired.
 
-**Phase 7: labor plan.** Migration `0007_crew_plan.sql` (5.7). Plan inputs (typed and imported), typed paces, plan days, the formula in
+**Phase 7: labor plan.** Migration `0009_crew_plan.sql` (5.7). Plan inputs (typed and imported), typed paces, plan days, the formula in
 `src/lib/plan.ts`, the Plan page, the gap beside the schedule, "Fill the gap", snapshots and plan against actual, temp cost from the
 Crew wage when Pulse is absent. Done when: the 4.9 example is a test and shows on the seeded Tuesday; inputs with no pace are listed and
 left out; temp cost shows only to pay readers.
@@ -967,7 +978,8 @@ approved Crew week shows in Pulse as paid hours with no file, and a reopen takes
 write nothing until saved; every reader returns `available: false` for `crew-only` and on a database with no sibling schemas.
 
 **Launch (not a build phase).** Reference 11: the 3.4 swap PR, Stripe prices, manual grants for preview orgs, screenshots, `CREW_IS_LIVE
-= true`, site docs rewritten against the real screens.
+= true`, site docs rewritten against the real screens. Launched 2026-12-02: the app side (3.4 swap, plan gate, people limit, sibling
+flags, env and deploy) is done; the order of the deploy steps is in `docs/DEPLOYMENT.md`.
 
 ## 13. Quality bar and test plan
 

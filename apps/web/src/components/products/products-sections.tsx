@@ -33,6 +33,18 @@ const SLABS = [
     name: 'KitStak Pulse',
     line: 'Profit by job, client and extra service, from what you log each day.',
   },
+  {
+    id: 'crew',
+    href: ROUTES.crew,
+    name: 'KitStak Crew',
+    line: 'Shifts, a time clock, attendance and a labor plan for the floor.',
+  },
+  {
+    id: 'ledger',
+    href: ROUTES.ledger,
+    name: 'KitStak Ledger',
+    line: 'Invoices, collections, bills and one month-end close.',
+  },
 ] as const;
 
 /** The mark as navigation: each bar of the stack is a product you can open. */
@@ -42,12 +54,13 @@ export function StackHero() {
       <div className={`container ${styles.heroInner}`}>
         <div>
           <h1 id="hero-heading" className={styles.heroTitle}>
-            <span>Four products.</span>
+            <span>Six products.</span>
             <span>One stack.</span>
           </h1>
           <p className={styles.heroLead}>
             A CRM for the people who sell, a WMS for the people who ship, Projects for the work in between,
-            and Pulse to show which jobs make money. Each one stands on its own. Stack two or more and they
+            Pulse to show which jobs make money, Crew for the people on the floor and Ledger for the money.
+            Each one stands on its own. Stack two or more and they
             share one sign-in and one bill, and cost {BUNDLE_OFF} less.
             {comingSoonSentence(isAppLive('pulse') ? [] : ['Pulse'])}
           </p>
@@ -84,7 +97,7 @@ export function StackHero() {
 /* ------------------------------------------------------------------ Line-up */
 
 interface ProductCard {
-  readonly id: 'wms' | 'crm' | 'projects' | 'pulse';
+  readonly id: 'wms' | 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger';
   readonly name: string;
   readonly title: string;
   readonly body: string;
@@ -155,6 +168,38 @@ const CARDS: readonly ProductCard[] = [
     ],
     href: ROUTES.pulse,
   },
+  {
+    id: 'crew',
+    name: 'KitStak Crew',
+    title: 'For the people.',
+    body: 'Schedule the floor, clock people in at the door, and see how many people tomorrow needs.',
+    // Every point is a part of the app in docs/crew/REFERENCE.md section 3.
+    points: [
+      'Everyone on the floor, temps included',
+      'Shift templates, swaps and open shifts',
+      'Kiosk and phone time clock',
+      'Attendance and time off',
+      'Certifications with expiry warnings',
+      'A labor plan that shows the people gap',
+    ],
+    href: ROUTES.crew,
+  },
+  {
+    id: 'ledger',
+    name: 'KitStak Ledger',
+    title: 'For the money.',
+    body: 'Turn WMS bill lines into invoices, collect what you are owed, pay your bills and close the month once.',
+    // Every point is a part of the app in docs/ledger/REFERENCE.md section 3.
+    points: [
+      'Invoices from WMS bill lines and Pulse',
+      'Collections, aging and reminders',
+      'Vendor bills and payments',
+      'Expenses with receipt photos',
+      'Bank reconciliation',
+      'One month-end close, shared with Pulse',
+    ],
+    href: ROUTES.ledger,
+  },
 ];
 
 export function Lineup() {
@@ -222,14 +267,25 @@ interface Row {
   readonly wms: Cell;
   readonly projects: Cell;
   readonly pulse: Cell;
+  readonly crew: Cell;
+  readonly ledger: Cell;
   /** Two or more products together. */
   readonly stacked: Cell;
 }
 
 const ROWS: readonly Row[] = [
-  { label: 'One sign-in and one launcher', crm: true, wms: true, projects: true, pulse: true, stacked: true },
+  { label: 'One sign-in and one launcher', crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true, stacked: true },
   // Pulse keeps its own client list and links it to the shared one when another app is licensed.
-  { label: 'Shared customer list', crm: true, wms: true, projects: true, pulse: 'Own list', stacked: true },
+  {
+    label: 'Shared customer list',
+    crm: true,
+    wms: true,
+    projects: true,
+    pulse: 'Own list',
+    crew: false,
+    ledger: true,
+    stacked: true,
+  },
   // A new member gets no Pulse access until an admin grants it (SPEC 3), so the row promises the
   // shared team list, not that one invite opens every app.
   {
@@ -238,6 +294,8 @@ const ROWS: readonly Row[] = [
     wms: true,
     projects: true,
     pulse: true,
+    crew: false,
+    ledger: false,
     stacked: true,
   },
   {
@@ -246,6 +304,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: true,
   },
   {
@@ -254,6 +314,8 @@ const ROWS: readonly Row[] = [
     wms: true,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: true,
   },
   {
@@ -262,6 +324,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: true,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: true,
   },
   {
@@ -270,6 +334,28 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: true,
+    crew: false,
+    ledger: false,
+    stacked: true,
+  },
+  {
+    label: 'Shifts, time clock, attendance and skills',
+    crm: false,
+    wms: false,
+    projects: false,
+    pulse: false,
+    crew: true,
+    ledger: false,
+    stacked: true,
+  },
+  {
+    label: 'Invoices, collections, bills and month-end close',
+    crm: false,
+    wms: false,
+    projects: false,
+    pulse: false,
+    crew: false,
+    ledger: true,
     stacked: true,
   },
   {
@@ -278,6 +364,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: true,
+    crew: false,
+    ledger: false,
     stacked: true,
   },
   {
@@ -286,6 +374,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: 'CRM + WMS',
   },
   {
@@ -294,6 +384,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: 'With Projects',
   },
   {
@@ -302,6 +394,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: 'CRM + Projects',
   },
   {
@@ -310,6 +404,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: 'CRM + Pulse',
   },
   {
@@ -318,6 +414,8 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: 'WMS + Pulse',
   },
   {
@@ -326,7 +424,29 @@ const ROWS: readonly Row[] = [
     wms: false,
     projects: false,
     pulse: false,
+    crew: false,
+    ledger: false,
     stacked: 'Projects + Pulse',
+  },
+  {
+    label: 'Approved hours go to Pulse',
+    crm: false,
+    wms: false,
+    projects: false,
+    pulse: false,
+    crew: false,
+    ledger: false,
+    stacked: 'Crew + Pulse',
+  },
+  {
+    label: 'WMS bill lines become draft invoices',
+    crm: false,
+    wms: false,
+    projects: false,
+    pulse: false,
+    crew: false,
+    ledger: false,
+    stacked: 'WMS + Ledger',
   },
   {
     label: 'Bundle price',
@@ -334,12 +454,21 @@ const ROWS: readonly Row[] = [
     wms: 'List',
     projects: 'List',
     pulse: 'List',
+    crew: 'List',
+    ledger: 'List',
     stacked: `${BUNDLE_OFF} off each`,
   },
 ];
 
-const COLUMNS = ['crm', 'wms', 'projects', 'pulse'] as const;
-const COLUMN_LABEL = { crm: 'CRM', wms: 'WMS', projects: 'Projects', pulse: 'Pulse' } as const;
+const COLUMNS = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const;
+const COLUMN_LABEL = {
+  crm: 'CRM',
+  wms: 'WMS',
+  projects: 'Projects',
+  pulse: 'Pulse',
+  crew: 'Crew',
+  ledger: 'Ledger',
+} as const;
 
 function CellMark({ value }: { readonly value: Cell }) {
   if (typeof value === 'string') return <span className={styles.cellText}>{value}</span>;
@@ -365,7 +494,8 @@ export function Compare({ visual }: { readonly visual: React.ReactNode }) {
               Every app reads the same customer record. Link a CRM account to the customer your warehouse
               ships for, and sales can see what is on the shelf. Add Projects, and the work for that customer
               points at the deal and the order it is about. Add Pulse, and you can turn a won deal or a work
-              order into a job, then see its profit as the work is logged.
+              order into a job, then see its profit as the work is logged. Add Crew, and approved hours go to
+              Pulse. Add Ledger, and WMS bill lines become invoices.
             </p>
           </div>
           <div data-reveal>{visual}</div>

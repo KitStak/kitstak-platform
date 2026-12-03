@@ -1,21 +1,18 @@
 /**
- * Ledger's access gate (docs/ledger/SPEC.md 3.1). Before launch Ledger is not a billed module: one
- * function, `orgLedgerAccess`, decides whether an org may open Ledger at all, by the shared preview
- * rule `previewAccess('ledger', org.id, env)` in `@kitstak/entitlements`. It answers `full` or
- * `locked`, never view only. Every (app) layout, route handler, server action and cron fan out
- * calls it.
- *
- * At launch (Phase 12) this becomes a copy of Pulse's `orgPulseAccess` (`getModuleAccess(db,
- * orgId, 'ledger')`) with the plan gate.
+ * Ledger module entitlement gate (docs/ledger/SPEC.md 3.1, launched 2026-12-02), a copy of Pulse's
+ * `orgPulseAccess`. `ENTITLEMENTS_DEV_ALLOW_ALL` set: that value wins; unset: allow all everywhere
+ * except production. Production fails closed: access comes from a free trial, a paid plan
+ * (docs/billing) or a manual grant:
+ *   pnpm --filter @kitstak/entitlements grant grant <org-slug> ledger
+ * Every (app) layout, route handler, server action, public link and cron fan out goes through
+ * `orgLedgerAccess` (directly or through `assertPlanAllows` in `src/server/plan-gate.ts`).
  *
  * Also exposes sibling module flags for the app switcher.
  */
 import 'server-only';
-import { getEntitlements, isDevAllowAll, isEntitled, previewAccess, type EntitlementsDb, type ModuleAccess } from '@kitstak/entitlements';
-import { LEDGER_PREVIEW_LOCKED } from '@kitstak/ledger-bridge/types';
+import { getEntitlements, getModuleAccess, isDevAllowAll, isEntitled, type EntitlementsDb, type Module, type ModuleAccess } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
-import { DomainError } from '@/server/errors';
 
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
   const explicit = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim();
@@ -23,33 +20,29 @@ export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): bool
   return env.NODE_ENV !== 'production';
 }
 
-export type LedgerGate = Extract<ModuleAccess, 'full' | 'locked'>;
-
-/** `full` or `locked` for the org (SPEC 3.1). Pure over the env, so it is cheap to call everywhere. */
-export function orgLedgerAccess(org: { readonly id: string | null | undefined }, env: NodeJS.ProcessEnv = process.env): LedgerGate {
-  return previewAccess('ledger', org.id, env) === 'full' ? 'full' : 'locked';
-}
-
-/** The sentence a locked org sees, on screen and in the API's 402 answer. */
-export const LOCKED_SENTENCE = LEDGER_PREVIEW_LOCKED;
-
-/** Route handlers and server actions: refuse a locked org with 402 NOT_ENTITLED. */
-export function assertLedgerOpen(org: { readonly id: string | null | undefined }): void {
-  if (orgLedgerAccess(org) !== 'full') throw new DomainError('NOT_ENTITLED', LOCKED_SENTENCE);
-}
-
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
-export interface ModuleFlags {
-  readonly crm: boolean;
-  readonly wms: boolean;
-  readonly projects: boolean;
-  readonly pulse: boolean;
+/**
+ * The org's access level to Ledger (docs/billing/SPEC.md P14): `full`, `read_only` (view only:
+ * trial over, payment late, paused, plan ended) or `locked` (not in the plan). Allow all answers
+ * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
+ * An org with no id is locked.
+ */
+export async function orgLedgerAccess(org: { readonly id: string | null | undefined }, env: NodeJS.ProcessEnv = process.env): Promise<ModuleAccess> {
+  if (entitlementsAllowAll(env)) return 'full';
+  if (!org.id) return 'locked';
+  const orgId = org.id;
+  return asSystem('entitlement check (core.entitlements)', () => getModuleAccess(entitlementsDb(), orgId, 'ledger'));
 }
 
-/** Every billed module's entitlement for the org (app switcher). Fails soft to locked rows. */
+export type ModuleFlags = Readonly<Record<Module, boolean>>;
+
+const ALL_OPEN: ModuleFlags = { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
+const ALL_LOCKED: ModuleFlags = { crm: false, wms: false, projects: false, pulse: false, crew: false, ledger: false };
+
+/** Every module's entitlement for the org (app switcher). Fails soft to locked rows. */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true };
+  if (entitlementsAllowAll()) return ALL_OPEN;
   try {
     const snapshot = await asSystem('entitlement check (core.entitlements)', () => getEntitlements(entitlementsDb(), orgId));
     return {
@@ -57,9 +50,11 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
       wms: isEntitled(snapshot.wms),
       projects: isEntitled(snapshot.projects),
       pulse: isEntitled(snapshot.pulse),
+      crew: isEntitled(snapshot.crew),
+      ledger: isEntitled(snapshot.ledger),
     };
   } catch (error) {
     console.error('[ledger] module flags read failed', error instanceof Error ? error.message : error);
-    return { crm: false, wms: false, projects: false, pulse: false };
+    return ALL_LOCKED;
   }
 }

@@ -41,7 +41,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const CARD = { cardNumber: '4242 4242 4242 4242', expMonth: 12, expYear: 2031, cvc: '123', name: 'Maya Chen', postalCode: '60601' };
 const FAILS_AT_RENEWAL = '4000 0000 0000 0341';
-const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({ products: ['crm'], seats, warehouses: 1, interval });
+const CRM = (seats: number, interval: 'monthly' | 'yearly' = 'monthly'): PlanSelection => ({ products: ['crm'], seats, warehouses: 1, people: 1, interval });
 
 const orgs: TestOrg[] = [];
 
@@ -446,10 +446,10 @@ describe.skipIf(!available)('the confirm panel says why the amount is what it is
 
   it('monthly to yearly with credit on the account: a full year, less the unused month, less the credit, and it adds up', async () => {
     const s = await scene();
-    await paidPlan(s, { products: ['crm', 'wms'], seats: 5, warehouses: 3, interval: 'monthly' });
+    await paidPlan(s, { products: ['crm', 'wms'], seats: 5, warehouses: 3, people: 1, interval: 'monthly' });
     s.advance(HOUR);
     // Credit first: two warehouses fewer.
-    const smaller: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
+    const smaller: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
     const down = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: smaller });
     if (!down.ok) throw new Error(down.error.message);
     expect(down.data.creditCents).toBeGreaterThan(0);

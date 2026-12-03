@@ -15,6 +15,7 @@ import { ArrowRight, Check, CircleAlert, Info, Lock, ShieldCheck } from 'lucide-
 import { AppIcon } from '@kitstak/ui/app-icon';
 import {
   CATALOG,
+  MAX_PEOPLE,
   MAX_SEATS,
   MAX_WAREHOUSES,
   PRODUCT_IDS,
@@ -44,7 +45,22 @@ import {
   startTrialAction,
 } from '@/features/billing/actions';
 import { saveSignupSelectionAction } from '@/server/signup-actions';
-import { addMonthsUtc, cardLabel, describeChange, eachPeriod, listPriceWords, perPeriod, pickerPriceWords, rebaseSelection, sameSelection, showsSeats, usesSeats, usesWarehouses } from '../format';
+import {
+  addMonthsUtc,
+  cardLabel,
+  describeChange,
+  eachPeriod,
+  flatSeatApps,
+  listPriceWords,
+  perPeriod,
+  pickerPriceWords,
+  rebaseSelection,
+  sameSelection,
+  showsSeats,
+  usesPeople,
+  usesSeats,
+  usesWarehouses,
+} from '../format';
 import { clearPlanDraft, readPlanDraft, writePlanDraft } from './plan-draft';
 import { QuoteSummary, SummaryRow } from '../quote-summary';
 import { ChangeConfirm } from './change-confirm';
@@ -57,7 +73,7 @@ export interface PlanPickerProps {
   readonly initialSelection: PlanSelection;
   /** null only in mode 'trial' for a brand new org. */
   readonly planState: PlanState | null;
-  readonly focus?: 'seats' | 'warehouses' | 'interval' | ProductId;
+  readonly focus?: 'seats' | 'warehouses' | 'people' | 'interval' | ProductId;
   /** Where the person goes after the primary action succeeds. Default: mode specific. */
   readonly doneHref?: string;
   /** signup: wider, no page chrome, heading "Pick your apps". billing: inside the billing shell. */
@@ -99,12 +115,15 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
   const seatMin = planState?.usage.seatFloor ?? seatsUsed;
   const openInvites = planState?.usage.pendingInvites ?? 0;
   const warehousesUsed = planState?.usage.warehousesUsed ?? 0;
+  // People active in Crew: the plan cannot cover fewer people on the floor than this.
+  const peopleUsed = planState?.usage.peopleUsed ?? 0;
 
   const [selection, setSelection] = useState<PlanSelection>(() => ({
     ...initialSelection,
     products: toStack(initialSelection.products.filter((id) => !included.includes(id))),
     seats: Math.min(Math.max(initialSelection.seats, seatMin, 1), MAX_SEATS),
     warehouses: Math.min(Math.max(initialSelection.warehouses, warehousesUsed, 1), MAX_WAREHOUSES),
+    people: Math.min(Math.max(initialSelection.people, peopleUsed, 1), MAX_PEOPLE),
   }));
   // The apps a person came with (their cart, or the plan they have) are listed first, as on the
   // launcher. A Pulse only buyer sees Pulse at the top, not fourth. The order is set once, so no
@@ -154,7 +173,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
    * it happens, in the same words the confirm panel uses (`bundleChangeNote` in @kitstak/billing).
    *   - Changing a paid plan: compared with the plan as it is billed now.
    *   - Everywhere else (a trial, a first plan): compared with the cart as it was a moment ago,
-   *     with the same seats, warehouses and pay period, so only the app that came off differs.
+   *     with the same seats, warehouses, people and pay period, so only the app that came off differs.
    */
   const bundleNote = useMemo(() => {
     if (selection.products.length === 0) return null;
@@ -168,7 +187,13 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
     if (activeMode === 'trial') {
       return { tone: 'info' as const, text: `The ${percentLabel(CATALOG.bundlePercentOff)} bundle discount needs ${CATALOG.bundleMinProducts} apps.` };
     }
-    const before: PlanSelection = { ...lastBundle, seats: selection.seats, warehouses: selection.warehouses, interval: selection.interval };
+    const before: PlanSelection = {
+      ...lastBundle,
+      seats: selection.seats,
+      warehouses: selection.warehouses,
+      people: selection.people,
+      interval: selection.interval,
+    };
     return bundleChangeNote({ before, after: selection, beforeRecurringCents: quote(before).totalCents, afterRecurringCents: q.totalCents });
   }, [activeMode, current, currentQuote, lastBundle, q, selection]);
   const unchanged = activeMode === 'change' && current !== null && sameSelection(current, selection);
@@ -192,9 +217,11 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
 
   const seatFloor = usesSeats(selection) ? Math.max(1, seatMin) : 1;
   const warehouseFloor = Math.max(1, warehousesUsed);
-  const pulseSeats = CATALOG.products.pulse.includedSeats ?? 0;
-  const pulsePeople = Math.max(selection.seats, seatsUsed);
-  const pulseOver = selection.products.includes('pulse') && pulsePeople > pulseSeats;
+  const peopleFloor = Math.min(Math.max(1, peopleUsed), MAX_PEOPLE);
+  // Pulse and Ledger: one flat price that covers a set number of seats.
+  const flat = flatSeatApps(selection);
+  const flatPeople = Math.max(selection.seats, seatsUsed);
+  const flatOver = flat.products.length > 0 && flatPeople > flat.seats;
 
   /*
    * Nothing a person picks here is lost by a refresh or a closed tab (docs/billing/SPEC.md 5.6):
@@ -219,7 +246,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
           ? 'local'
           : null;
   const draftKey = planState ? `${planState.orgId}:${activeMode}` : null;
-  const draftBase = `${trialProducts.join(',')}|${current ? `${current.products.join(',')}:${current.seats}:${current.warehouses}:${current.interval}` : ''}`;
+  const draftBase = `${trialProducts.join(',')}|${current ? `${current.products.join(',')}:${current.seats}:${current.warehouses}:${current.people}:${current.interval}` : ''}`;
   const touched = useRef(false);
 
   // A local draft is read after the first paint (the browser's storage is not there on the server).
@@ -235,6 +262,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
         products: toStack(draft.products.filter((id) => !included.includes(id))),
         seats: Math.min(Math.max(draft.seats, seatMin, 1), MAX_SEATS),
         warehouses: Math.min(Math.max(draft.warehouses, warehousesUsed, 1), MAX_WAREHOUSES),
+        people: Math.min(Math.max(draft.people, peopleUsed, 1), MAX_PEOPLE),
         interval: draft.interval,
       }));
     });
@@ -269,6 +297,8 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
     const next = { ...selection, products };
     // Turning on the first per user app must not leave fewer seats than people.
     if (usesSeats(next) && next.seats < seatMin) next.seats = Math.min(seatMin, MAX_SEATS);
+    // Turning on Crew must not leave fewer people on the floor than are active in Crew.
+    if (usesPeople(next) && next.people < peopleFloor) next.people = peopleFloor;
     update(next);
   };
 
@@ -532,7 +562,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                     ) : (
                       <span className="mt-1 block text-sm text-fg">
                         <span className="font-semibold">{pickerPriceWords(id, selection.interval, bundleIfOn).list}</span>
-                        {/* With CRM or Projects on, Pulse covers every seat in the plan, so no limit is named. */}
+                        {/* With CRM or Projects on, Pulse and Ledger cover every seat in the plan, so no limit is named. */}
                         {pricing.includedSeats !== null && !usesSeats(selection) ? <span className="text-fg-muted">. Up to {pricing.includedSeats} seats.</span> : null}
                         {discounted ? (
                           // "Your price" is only said about an app that is switched on. An app that is
@@ -567,8 +597,8 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             ) : null}
           </fieldset>
 
-          {showsSeats(selection) || usesWarehouses(selection) ? (
-            <Card className="flex flex-col gap-6 p-5 sm:flex-row sm:gap-10">
+          {showsSeats(selection) || usesWarehouses(selection) || usesPeople(selection) ? (
+            <Card className="flex flex-col flex-wrap gap-6 p-5 sm:flex-row sm:gap-10">
               {showsSeats(selection) ? (
                 <QuantityStepper
                   label="People on your team"
@@ -582,7 +612,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                   hint={
                     usesSeats(selection)
                       ? 'One seat for each person who signs in. Guests are free.'
-                      : `Pulse covers up to ${pulseSeats} people for one price.`
+                      : `${flat.names} ${flat.covers} up to ${flat.seats} people for one price.`
                   }
                   floorHint={
                     seatFloor <= 1
@@ -609,27 +639,44 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
                   }
                 />
               ) : null}
+              {usesPeople(selection) ? (
+                <QuantityStepper
+                  label="People on the floor"
+                  unit="person"
+                  testId="plan-people"
+                  value={selection.people}
+                  min={peopleFloor}
+                  max={MAX_PEOPLE}
+                  onChange={(people) => update({ ...selection, people })}
+                  autoFocus={focus === 'people'}
+                  hint="Everyone who works shifts in Crew, temps included. They do not need to sign in."
+                  floorHint={
+                    peopleFloor > 1 ? `You have ${peopleUsed} people active in Crew. Mark someone as ended in Crew first to go lower.` : null
+                  }
+                />
+              ) : null}
             </Card>
           ) : null}
 
-          {pulseOver && usesSeats(selection) ? (
+          {flatOver && usesSeats(selection) ? (
             // One plain rule (SPEC P8, review round 4). With a per user app in the plan nothing is
             // held back: Pulse follows the team, at the same flat price. So this is a calm fact, not
             // a warning, and it does not send anyone to sales.
             <p role="status" data-testid="plan-pulse-note" data-tone="info" className="flex items-start gap-2 rounded-lg border border-border-default bg-sunken px-3 py-2 text-sm text-fg-secondary">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
               <span>
-                Pulse covers every seat in a plan with CRM or Projects. All {pulsePeople} people can use it for the same flat price.
+                {flat.names} {flat.covers} every seat in a plan with CRM or Projects. All {flatPeople} people can use {flat.products.length > 1 ? 'them' : 'it'} for the
+                same flat price.
               </span>
             </p>
-          ) : pulseOver ? (
-            // Pulse alone stops at its included seats: the next person cannot be added.
+          ) : flatOver ? (
+            // Pulse or Ledger alone stops at its included seats: the next person cannot be added.
             <p role="status" data-testid="plan-pulse-note" data-tone="warning" className="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning-subtle px-3 py-2 text-sm font-medium text-warning-text">
               <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
               <span>
                 {/* True for what is on screen: the team's own size when it is over, else the number picked. */}
-                Pulse alone covers up to {pulseSeats} people, and{' '}
-                {seatsUsed > pulseSeats ? `you have ${seatsUsed}` : `you picked ${selection.seats} seats`}. Add CRM or Projects to cover everyone, or{' '}
+                {flat.names} alone {flat.covers} up to {flat.seats} people, and{' '}
+                {seatsUsed > flat.seats ? `you have ${seatsUsed}` : `you picked ${selection.seats} seats`}. Add CRM or Projects to cover everyone, or{' '}
                 <a href={`${SITE_URL}/contact?topic=sales`} className="underline underline-offset-2">
                   talk to us
                 </a>

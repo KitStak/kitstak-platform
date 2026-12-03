@@ -1,17 +1,15 @@
 ---
 title: Collections and aging
-description: How Ledger is planned to show unpaid invoices by age, send reminders on a schedule, track promises to pay and disputes, and record partial payments.
+description: How Ledger shows unpaid invoices by age, send reminders on a schedule, track promises to pay and disputes, and record partial payments.
 section: Getting paid
 order: 20
 ---
-
-> **Note:** Ledger is planned and not available yet. This page describes how it is planned to work, and details may change before launch.
 
 Sending an invoice is half the job. Collections is the other half: knowing who owes you, for how long, and what happens next.
 
 ## Aging
 
-Ledger is planned to group every unpaid invoice by how long it has been open:
+Ledger groups every unpaid invoice by how long it has been open:
 
 | Bucket | What it holds |
 | --- | --- |
@@ -25,7 +23,7 @@ You can read aging for all customers or for one.
 
 ## Reminders
 
-Reminders are planned to go out on a schedule you set, like a few days before the due date and again after it. Each reminder links back to the invoice.
+Reminders go out on a schedule you set, like a few days before the due date and again after it. Each reminder links back to the invoice.
 
 ## Promises, disputes and partial payments
 
@@ -36,7 +34,7 @@ Reminders are planned to go out on a schedule you set, like a few days before th
 
 ## Follow ups as tasks
 
-If you use Projects, collections follow ups are planned to become tasks with an owner and a due date. If you use CRM, each account is planned to show its balance, its oldest open invoice and days past due. See [How Ledger connects to the other apps](/docs/ledger/connected-apps).
+If you use Projects, collections follow ups become tasks with an owner and a due date. If you use CRM, each account shows its balance, its oldest open invoice and days past due. See [How Ledger connects to the other apps](/docs/ledger/connected-apps).
 
 ## Related
 

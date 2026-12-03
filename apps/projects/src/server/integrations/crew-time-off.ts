@@ -2,13 +2,13 @@
  * Approved time off from KitStak Crew for the workload "Out" days (docs/crew/SPEC.md 8.3).
  *
  * Read through @kitstak/crew-bridge over this app's own database handle. Fails soft: when the org is
- * not let in to Crew (the preview gate), Crew is not installed, the input is wrong or the read fails,
+ * not entitled to Crew (no Crew in its plan), Crew is not installed, the input is wrong or the read fails,
  * the answer is `available: false` with no days and the workload shows no marks. Only the user ids,
  * dates and full or part day leave Crew: never a time off type or a reason.
  */
 import 'server-only';
 import { getTimeOff, type BridgeExecutor } from '@kitstak/crew-bridge';
-import { previewAccess } from '@kitstak/entitlements';
+import { orgModuleFlags } from '@/server/entitlements';
 import { db, type Executor } from '@/server/db';
 import type { DomainContext } from '@/server/domain/_shared';
 
@@ -39,7 +39,7 @@ export async function readCrewTimeOff(
   const userIds = [...new Set(input.userIds.filter((id) => UUID.test(id)))].slice(0, TIME_OFF_MAX_PEOPLE);
   if (userIds.length === 0) return NONE;
   try {
-    if (previewAccess('crew', ctx.orgId) !== 'full') return NONE;
+    if (!(await orgModuleFlags(ctx.orgId)).crew) return NONE;
     const answer = await getTimeOff(executor as unknown as BridgeExecutor, { orgId: ctx.orgId, userIds, from: input.from, to: input.to });
     if (!answer.available) return NONE;
     const days = answer.rows.filter((row): row is typeof row & { userId: string } => row.userId !== null).map((row) => ({ userId: row.userId, date: row.date, fullDay: row.fullDay }));

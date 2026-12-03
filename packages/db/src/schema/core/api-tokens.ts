@@ -8,7 +8,7 @@ import { boolean, check, foreignKey, index, jsonb, text, timestamp, unique, uuid
 import { coreSchema, createdAt } from '../_shared';
 import { organization, user } from './auth';
 
-/** Crew and Ledger are preview apps: Portal offers them only where they were opened (`../../preview-apps.ts`). */
+/** Crew and Ledger are billed modules (launched 2026-12-02): Portal offers a scope only when the org has the app in its plan. */
 export const API_TOKEN_APPS = ['crm', 'projects', 'pulse', 'crew', 'ledger'] as const;
 export type ApiTokenApp = (typeof API_TOKEN_APPS)[number];
 

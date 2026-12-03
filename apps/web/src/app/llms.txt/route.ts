@@ -27,7 +27,7 @@ export function GET(): Response {
       `Invoices, collections, vendor bills, expenses, bank reconciliation and month-end close.${isAppLive('ledger') ? '' : ' Not available yet.'}`,
     ],
     ['Pricing', '/pricing', 'Prices for each app, the bundle discount and how billing works.'],
-    ['Compare products', '/products', 'All four apps side by side.'],
+    ['Compare products', '/products', 'All six apps side by side.'],
     [
       'Customer story: Team 1',
       '/customers/team-1',
@@ -40,7 +40,7 @@ export function GET(): Response {
   const lines = [
     '# KitStak',
     '',
-    `> KitStak runs a CRM, a WMS, Projects and Pulse on one database and one sign-in. Use one app or any mix.${comingSoonSentence()} Built for warehouses, 3PLs and operations teams.`,
+    `> KitStak runs a CRM, a WMS, Projects, Pulse, Crew and Ledger on one database and one sign-in. Use one app or any mix.${comingSoonSentence()} Built for warehouses, 3PLs and operations teams.`,
     '',
     '## Products and company',
     '',

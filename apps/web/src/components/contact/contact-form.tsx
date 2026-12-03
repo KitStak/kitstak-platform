@@ -18,7 +18,7 @@ const MAX_MESSAGE = 1200;
 export function ContactForm() {
   const searchParams = useSearchParams();
   const [draft, setDraft] = useState<ContactDraft>(() => {
-    const topic = parseTopic(searchParams.get('topic'));
+    const topic = parseTopic(searchParams.get('topic'), searchParams.get('product'));
     return {
       topic,
       name: '',

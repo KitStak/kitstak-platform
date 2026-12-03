@@ -90,7 +90,7 @@ export function appUrl(): string {
 }
 
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
-export function appUrls(): { portal: string; crm: string; wms: string; projects: string; pulse: string } {
+export function appUrls(): { portal: string; crm: string; wms: string; projects: string; pulse: string; crew: string; ledger: string } {
   const current = getEnv();
   return {
     portal: current.NEXT_PUBLIC_PORTAL_URL.replace(/\/+$/, ''),
@@ -98,10 +98,12 @@ export function appUrls(): { portal: string; crm: string; wms: string; projects:
     wms: current.NEXT_PUBLIC_WMS_URL.replace(/\/+$/, ''),
     projects: appUrl(),
     pulse: current.NEXT_PUBLIC_PULSE_URL.replace(/\/+$/, ''),
+    crew: current.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
+    ledger: current.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, ''),
   };
 }
 
-/** KitStak Crew's origin (docs/crew/SPEC.md 8.7). Crew is a preview app: shown only to orgs the preview gate lets in. */
+/** KitStak Crew's origin (docs/crew/SPEC.md 8.7): deep links into Crew. */
 export function crewUrl(): string {
   return getEnv().NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '');
 }
@@ -116,7 +118,14 @@ export function trustedOrigins(): string[] {
   const current = getEnv();
   const origins = new Set<string>([new URL(current.BETTER_AUTH_URL).origin]);
   if (current.NEXT_PUBLIC_APP_URL) origins.add(new URL(current.NEXT_PUBLIC_APP_URL).origin);
-  for (const sibling of [current.NEXT_PUBLIC_PORTAL_URL, current.NEXT_PUBLIC_CRM_URL, current.NEXT_PUBLIC_WMS_URL, current.NEXT_PUBLIC_PULSE_URL, current.NEXT_PUBLIC_CREW_URL, current.NEXT_PUBLIC_LEDGER_URL]) {
+  for (const sibling of [
+    current.NEXT_PUBLIC_PORTAL_URL,
+    current.NEXT_PUBLIC_CRM_URL,
+    current.NEXT_PUBLIC_WMS_URL,
+    current.NEXT_PUBLIC_PULSE_URL,
+    current.NEXT_PUBLIC_CREW_URL,
+    current.NEXT_PUBLIC_LEDGER_URL,
+  ]) {
     origins.add(new URL(sibling).origin);
   }
   for (const origin of current.TRUSTED_ORIGINS) {

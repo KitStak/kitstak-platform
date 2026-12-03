@@ -1,6 +1,6 @@
 /**
  * Fail soft (docs/crew/SPEC.md 8.3, 12 Phase 8): the workload "Out" days read answers no days when the
- * org is not let in to Crew, when Crew is not installed and when the read throws.
+ * org is not entitled to Crew, when Crew is not installed and when the read throws.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/db', () => ({ db: {} }));
-vi.mock('@kitstak/entitlements', () => ({ previewAccess: () => mocks.access }));
+vi.mock('@/server/entitlements', () => ({ orgModuleFlags: async () => ({ crew: mocks.access === 'full' }) }));
 vi.mock('@kitstak/crew-bridge', () => ({
   getTimeOff: vi.fn(async () => {
     mocks.calls += 1;
@@ -40,7 +40,7 @@ describe('readCrewTimeOff', () => {
     expect(await readCrewTimeOff({ orgId: ORG }, RANGE)).toEqual({ available: true, days: [{ userId: USER, date: '2026-12-08', fullDay: true }] });
   });
 
-  it('answers no days, without reading, for an org Crew does not let in', async () => {
+  it('answers no days, without reading, for an org without Crew in its plan', async () => {
     mocks.access = 'locked';
     expect(await readCrewTimeOff({ orgId: ORG }, RANGE)).toEqual({ available: false, days: [] });
     expect(mocks.calls).toBe(0);

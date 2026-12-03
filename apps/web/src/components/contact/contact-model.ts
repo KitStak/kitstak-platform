@@ -1,8 +1,18 @@
 import { priceOf } from '@/lib/pricing';
-import { CONTACT, NOTIFY_LABEL, comingSoonSentence, isAppLive, isPlannedProductId, isProductId } from '../site-links';
+import {
+  COMING_SOON_APPS,
+  CONTACT,
+  NOTIFY_LABEL,
+  comingSoonSentence,
+  isAnnouncedApp,
+  isAppLive,
+  isPlannedProductId,
+  isProductId,
+} from '../site-links';
 import type { SiteProductId } from '../site-links';
 
-export const TOPICS = [
+/** Every topic the form knows. `TOPICS` below is the list a visitor can pick from today. */
+const ALL_TOPICS = [
   {
     id: 'founder',
     label: 'Talk to the founder',
@@ -14,7 +24,7 @@ export const TOPICS = [
   {
     id: 'demo',
     label: 'Book a walkthrough',
-    note: 'A guided tour of the WMS, the CRM, Projects, Pulse or the whole stack, using an operation like yours.',
+    note: 'A guided tour of any app or the whole stack, using an operation like yours.',
     prompt: 'Which product do you want to see, and what does your operation look like?',
     action: 'Request a walkthrough',
     subject: 'Walkthrough request',
@@ -39,6 +49,23 @@ export const TOPICS = [
     subject: 'KitStak Pulse',
   },
   {
+    id: 'crew',
+    label: 'KitStak Crew',
+    note: 'Add Crew to an organization you already run, or ask how it fits the way you schedule the floor today.',
+    prompt: 'How many people work your floor, and how do you schedule them and track their hours today?',
+    action: 'Ask about Crew',
+    subject: 'KitStak Crew',
+  },
+  {
+    id: 'ledger',
+    label: 'KitStak Ledger',
+    note: 'Add Ledger to an organization you already run, or ask how it fits the way you invoice and close the month today.',
+    prompt: 'What do you use for invoices and bills today, and how do you close the month?',
+    action: 'Ask about Ledger',
+    subject: 'KitStak Ledger',
+  },
+  {
+    // Only offered while an announced app is not open yet. Both are live today, so it is hidden.
     id: 'notify',
     label: NOTIFY_LABEL,
     note: `${comingSoonSentence().trim() || 'New apps are on the way.'} We will email you once when you can start.`,
@@ -49,7 +76,7 @@ export const TOPICS = [
   {
     id: 'sales',
     label: 'Pricing and bundles',
-    note: 'Questions about price, the bundle, larger teams or more warehouses.',
+    note: 'Questions about price, the bundle, larger teams, more warehouses or more people on the floor.',
     prompt: 'How many people and warehouses are you planning for?',
     action: 'Ask about pricing',
     subject: 'Pricing question',
@@ -72,7 +99,12 @@ export const TOPICS = [
   },
 ] as const;
 
-export type TopicId = (typeof TOPICS)[number]['id'];
+export type TopicId = (typeof ALL_TOPICS)[number]['id'];
+
+/** The topics a visitor can pick. "Tell me when it's ready" is left out while no app is coming soon. */
+export const TOPICS: readonly (typeof ALL_TOPICS)[number][] = ALL_TOPICS.filter(
+  (topic) => topic.id !== 'notify' || COMING_SOON_APPS.length > 0,
+);
 
 export interface ContactDraft {
   readonly topic: TopicId;
@@ -82,8 +114,15 @@ export interface ContactDraft {
   readonly message: string;
 }
 
-export function parseTopic(value: string | null | undefined): TopicId {
-  return TOPICS.find((topic) => topic.id === value)?.id ?? 'other';
+/**
+ * The topic from `?topic=`. An old "Tell me when it's ready" link for an app that is now live opens
+ * that app's own topic, so `?topic=notify&product=crew` lands on KitStak Crew. Anything unknown is "other".
+ */
+export function parseTopic(value: string | null | undefined, product?: string | null): TopicId {
+  const known = TOPICS.find((topic) => topic.id === value)?.id;
+  if (known) return known;
+  if (value === 'notify' && product && isAnnouncedApp(product) && isAppLive(product)) return product;
+  return 'other';
 }
 
 /** Reads `?product=` from a walkthrough link. Null for anything that is not a product. */

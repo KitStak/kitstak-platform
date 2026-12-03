@@ -13,7 +13,7 @@ import { ensurePlatformOrg, identityManagedHere, warehouseOrgId } from '@/server
 import { companySettings, users, warehouses } from '@/server/db/schema';
 import { dbAll, dbGet, withWriteTx } from '@/server/db/sql';
 import { buildTenantDb, currentWmsSchema, rewriteTenantSql, setPathSql, tenantSchemaOf } from '@/server/db/tenant';
-import { migrateTenantSchema } from '@/server/tenancy/migrations';
+import { migrateTenantSchema, TENANT_MIGRATIONS } from '@/server/tenancy/migrations';
 import { provisionWarehouse } from '@/server/tenancy/provision';
 import { listWmsOrgs, pickWmsOrg, rankWmsOrgs, setupCandidates, type WmsOrgChoice } from '@/server/tenancy/registry';
 import { loadWarehouseAccess } from '@/server/auth/session-store';
@@ -377,6 +377,19 @@ describe('shared identities', () => {
 });
 
 describe('tenant migration stream', () => {
+  it('applies the real stream to the platform schema and to a tenant, where pg_trgm may be missing', async () => {
+    await ensurePlatformOrg(platform);
+    const orgId = await addOrg('zeta');
+    const ownerId = await addUser('o@zeta.example', [[orgId, 'owner']]);
+    const { schemaName } = await provisionWarehouse(platform, { tenantDb }, { orgId, userId: ownerId, warehouse: WAREHOUSE });
+    const names = TENANT_MIGRATIONS.map((m) => m.name);
+    for (const schema of ['wms', schemaName]) {
+      await migrateTenantSchema(platform, schema);
+      expect((await migrateTenantSchema(platform, schema)).applied).toEqual([]);
+      const ledger = await dbAll<{ name: string }>(platform, sql.raw(`SELECT "name" FROM "${schema}"."__tenant_migrations" ORDER BY 1`));
+      expect(ledger.map((r) => r.name)).toEqual(expect.arrayContaining(names));
+    }
+  });
   it('applies each entry once to every schema, recording it per schema', async () => {
     await ensurePlatformOrg(platform);
     const orgId = await addOrg('epsilon');

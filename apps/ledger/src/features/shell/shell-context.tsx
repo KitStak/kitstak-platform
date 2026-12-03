@@ -5,6 +5,9 @@
  * and module flags. Read it anywhere with `useShell()`.
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import type { AppSwitcherBilledAppId } from '@kitstak/ui/app-switcher';
+import type { PlanBannerNotice } from '@kitstak/ui/plan-banner';
+import type { AppSwitcherPlanBadge } from '@kitstak/ui/plan-badges';
 import type { LedgerRight, LedgerRole, OrgRole } from '@/lib/permissions';
 import type { BadgeKey } from '@/lib/nav';
 
@@ -29,6 +32,29 @@ export interface ShellAppUrls {
   readonly ledger: string;
 }
 
+/** The apps a plan holds (the switcher's billed rows other than the Portal). */
+export type ShellProductId = Exclude<AppSwitcherBilledAppId, 'portal'>;
+
+/** Which apps the org may open (app switcher locks). */
+export type ShellModules = Readonly<Record<ShellProductId, boolean>>;
+
+export interface ShellPlan {
+  /** `read_only` = view only: everything opens and reads, every change is refused by the server. */
+  readonly access: 'full' | 'read_only';
+  /** The plan banner under the top bar, or null. Words and link come from `@kitstak/billing`. */
+  readonly notice: PlanBannerNotice | null;
+}
+
+/** What the app switcher needs, in the shell and in the lock screen frame. */
+export interface ShellSwitcherProps {
+  readonly urls: ShellAppUrls;
+  readonly modules: ShellModules;
+  /** Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included). */
+  readonly planBadges?: Readonly<Partial<Record<ShellProductId, AppSwitcherPlanBadge>>>;
+  /** Where a row that is not in the plan goes: the Portal plan picker with that app turned on. */
+  readonly addHrefs?: Readonly<Record<ShellProductId, string>>;
+}
+
 export interface ShellContextValue {
   readonly user: { readonly id: string; readonly name: string; readonly email: string; readonly image: string | null };
   readonly org: ShellOrg;
@@ -37,8 +63,12 @@ export interface ShellContextValue {
   readonly ledgerRole: LedgerRole;
   readonly rights: readonly LedgerRight[];
   readonly appUrls: ShellAppUrls;
-  /** Which billed apps the org is licensed for (app switcher locks). */
-  readonly modules: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse: boolean };
+  /** Which apps the org is licensed for (app switcher locks). */
+  readonly modules: ShellModules;
+  readonly planBadges?: ShellSwitcherProps['planBadges'];
+  readonly addHrefs?: ShellSwitcherProps['addHrefs'];
+  /** The organization's plan as the shell needs it. Omitted outside the signed in app. */
+  readonly plan?: ShellPlan;
   readonly badges?: ShellBadges;
   /** The reader's latest notifications, worded for them on the server. */
   readonly notifications?: { readonly rows: readonly ShellNotification[]; readonly unread: number };

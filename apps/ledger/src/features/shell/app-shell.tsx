@@ -2,9 +2,11 @@
 /**
  * Signed in application frame (same anatomy as Pulse): a 56px top bar that carries the primary
  * navigation, then the page across the full width. Hosts the global surfaces every page can open:
- * the command palette and the shortcuts sheet.
+ * the command palette and the shortcuts sheet. The plan banner (trial, payment and view only
+ * notices) sits under the top bar; in view only the server refuses every change.
  */
 import type { ReactNode } from 'react';
+import { PlanBanner } from '@kitstak/ui/plan-banner';
 import { CommandPalette } from '@/features/command/command-palette';
 import { ShellProvider, type ShellContextValue } from './shell-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
@@ -30,6 +32,7 @@ export function AppShell({ context, children }: AppShellProps) {
       </a>
       <div data-testid="app-shell" className="flex h-dvh min-h-[480px] flex-col overflow-hidden bg-app">
         <TopBar />
+        <PlanBanner notice={context.plan?.notice ?? null} dismissible />
         <main id="main-content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-app outline-none">
           <div className="h-full overflow-auto">{children}</div>
         </main>

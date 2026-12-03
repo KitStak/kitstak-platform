@@ -10,8 +10,7 @@ import { getAppDb, getPlatformDb, type AppDb } from '@/server/api/db';
 import { getAuthContext } from '@/server/auth/context';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { getPlanView, warehouseLimitNotice, wmsPlanLink, type WarehouseLimitNotice } from '@/server/auth/plan';
-import { hasModule, previewAccess, type EntitlementsDb } from '@kitstak/entitlements';
-import { ledgerOpenFor, type BridgeExecutor } from '@kitstak/ledger-bridge';
+import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import { accessibleWmsOrgs } from '@/server/auth/session-store';
 import { getPasswordPolicy, isPasswordExpired } from '@/server/auth/password-policy';
 import { users } from '@/server/db/schema';
@@ -50,7 +49,7 @@ export interface ShellProps {
   readonly plan?: ShellPlan;
 }
 
-type ProductId = 'crm' | 'wms' | 'projects' | 'pulse';
+type ProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 export interface ShellPlan {
   /** `read_only` = view only: everything opens and reads, every change is refused by the server. */
@@ -67,17 +66,13 @@ export interface ShellPlan {
 
 /** Sibling modules the org holds (allow-all outside production, like the WMS gate). */
 async function loadEntitledApps(db: AppDb, orgId: string): Promise<NonNullable<ShellProps['entitledApps']>> {
-  // KitStak Crew is a preview app: its switcher row shows only for an org the preview gate lets in (docs/crew/SPEC.md 8.7).
-  const crew = previewAccess('crew', orgId) === 'full';
-  // KitStak Ledger the same way, and only when its tables are in this database (docs/ledger/SPEC.md 9.7). Never throws.
-  const ledger = (await ledgerOpenFor(db as unknown as BridgeExecutor, orgId, (id) => previewAccess('ledger', id))).open;
-  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew, ledger };
+  if (entitlementsAllowAll()) return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
   try {
-    const check = (module: 'crm' | 'projects' | 'pulse') => hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
-    const [crm, projects, pulse] = await Promise.all([check('crm'), check('projects'), check('pulse')]);
+    const check = (module: 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger') => hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
+    const [crm, projects, pulse, crew, ledger] = await Promise.all([check('crm'), check('projects'), check('pulse'), check('crew'), check('ledger')]);
     return { crm, wms: true, projects, pulse, crew, ledger };
   } catch {
-    return { crm: false, wms: true, projects: false, pulse: false, crew, ledger };
+    return { crm: false, wms: true, projects: false, pulse: false, crew: false, ledger: false };
   }
 }
 
@@ -149,6 +144,8 @@ export async function loadShellProps(): Promise<ShellProps | null> {
         wms: wmsPlanLink({ to: 'add', product: 'wms' }),
         projects: wmsPlanLink({ to: 'add', product: 'projects' }),
         pulse: wmsPlanLink({ to: 'add', product: 'pulse' }),
+        crew: wmsPlanLink({ to: 'add', product: 'crew' }),
+        ledger: wmsPlanLink({ to: 'add', product: 'ledger' }),
       },
       warehouseLimit: planView.access === 'read_only' ? null : await warehouseLimitNotice(platformDb, auth.user.orgId),
     },

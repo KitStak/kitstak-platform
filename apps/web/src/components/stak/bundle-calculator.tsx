@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
   BUNDLE_OFF,
+  MAX_PEOPLE,
   MAX_SEATS,
   MAX_WAREHOUSES,
   TRIAL_LINE,
@@ -51,15 +52,23 @@ interface PriceCalculatorProps {
  * goes straight to sign-up with the cart; "Help me choose" opens the wizard with the same cart.
  */
 export function PriceCalculator({ selection, onChange, source }: PriceCalculatorProps) {
-  const { products: stack, seats, warehouses, interval } = selection;
+  const { products: stack, seats, warehouses, people, interval } = selection;
   const result = quote(selection);
   const bundled = isBundle(stack);
   const set = (patch: Partial<PlanSelection>) => onChange(normalizeSelection({ ...selection, ...patch }));
 
-  // The seat count sets the price for the CRM and Projects, and the team limit for Pulse.
-  const usesPeople = stack.some((id) => priceOf(id).quantityFrom !== 'warehouses');
+  // The seat count sets the price for the CRM and Projects, and the team limit for Pulse and Ledger.
+  const signsIn = (id: ProductId) => {
+    const price = priceOf(id);
+    return price.quantityFrom === 'seats' || (price.quantityFrom === 'flat' && price.includedSeats !== null);
+  };
+  const usesSeats = stack.some(signsIn);
   const perUser = stack.filter((id) => priceOf(id).quantityFrom === 'seats').map((id) => START_NAME[id]);
-  const usesWarehouses = stack.includes('wms');
+  const flatTeam = stack.filter((id) => signsIn(id) && priceOf(id).quantityFrom === 'flat').map((id) => START_NAME[id]);
+  const seatApps = PRODUCT_IDS.filter(signsIn).map((id) => START_NAME[id]);
+  const usesWarehouses = stack.some((id) => priceOf(id).quantityFrom === 'warehouses');
+  // Crew is priced per person on the floor, temps included, whether or not they sign in.
+  const usesFloor = stack.some((id) => priceOf(id).quantityFrom === 'people');
   // Apps priced here that cannot be set up yet. They are left out of the sign-up link.
   const startable = startableStack(stack);
   const waiting = stack.filter((id) => !startable.includes(id)).map((id) => START_NAME[id]);
@@ -118,15 +127,15 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
         <fieldset className={styles.field}>
           <legend>2. Set your size</legend>
           <div className={styles.sizes}>
-            <div className={styles.size} data-off={!usesPeople || undefined} inert={!usesPeople}>
+            <div className={styles.size} data-off={!usesSeats || undefined} inert={!usesSeats}>
               <span>
                 <span className={styles.sizeName}>People on your team</span>
                 <span className={styles.sizeNote}>
                   {perUser.length > 0
                     ? `Everyone who signs in to ${joinNames(perUser)}`
-                    : stack.includes('pulse')
-                      ? 'Everyone who signs in to Pulse'
-                      : 'For the CRM, Projects and Pulse'}
+                    : flatTeam.length > 0
+                      ? `Everyone who signs in to ${joinNames(flatTeam)}`
+                      : `For ${joinNames(seatApps)}`}
                 </span>
               </span>
               <Stepper
@@ -150,6 +159,21 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
                 max={MAX_WAREHOUSES}
                 onChange={(next) => set({ warehouses: next })}
                 testId="plan-warehouses"
+              />
+            </div>
+            <div className={styles.size} data-off={!usesFloor || undefined} inert={!usesFloor}>
+              <span>
+                <span className={styles.sizeName}>People on the floor</span>
+                <span className={styles.sizeNote}>
+                  {usesFloor ? 'Everyone Crew schedules, temps included' : 'For Crew'}
+                </span>
+              </span>
+              <Stepper
+                label="people on the floor"
+                value={people}
+                max={MAX_PEOPLE}
+                onChange={(next) => set({ people: next })}
+                testId="plan-people"
               />
             </div>
           </div>
@@ -221,7 +245,7 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
         ) : null}
         <div className={styles.more}>
           <Link
-            href={isEmpty ? ROUTES.getStarted : wizardHref({ stack, seats, warehouses, billing: interval })}
+            href={isEmpty ? ROUTES.getStarted : wizardHref({ stack, seats, warehouses, people, billing: interval })}
             className={styles.talk}
           >
             {HELP_LABEL}
@@ -237,7 +261,7 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
 
 interface BundleCalculatorProps {
   readonly source?: CalculatorSource;
-  /** The cart to open with. A link can still change it (`?stack=`, `?seats=`, `?warehouses=`, `?billing=`). */
+  /** The cart to open with. A link can still change it (`?stack=`, `?seats=`, `?warehouses=`, `?people=`, `?billing=`). */
   readonly initial?: PlanSelection;
 }
 

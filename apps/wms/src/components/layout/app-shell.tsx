@@ -31,7 +31,6 @@ import { ShellProvider, useShell, useShellAllows, type ShellUser } from './shell
 import { TransactionsTray } from './transactions-tray';
 import { OrgSwitcher, type OrgRef } from './org-switcher';
 import { UserMenu } from './user-menu';
-import { switcherUrls } from './switcher-urls';
 
 /**
  * Top-bar logo: the company logo uploaded in Settings › Company Settings (on a white chip so a
@@ -82,14 +81,11 @@ const APP_URLS = {
   wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
   projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
   pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
+  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
+  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
 } as const;
 
-/** KitStak Crew origin: passed to the switcher only when the shell says the preview gate lets this org in. */
-const CREW_URL = process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800';
-/** KitStak Ledger origin: passed only when the gate lets this org in and Ledger is set up (docs/ledger/SPEC.md 9.7). */
-const LEDGER_URL = process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700';
-
-type ProductId = 'crm' | 'wms' | 'projects' | 'pulse';
+type ProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 /** The organization's plan as the shell needs it (docs/billing/CONTRACTS.md section 18). */
 export interface ShellPlan {
@@ -203,7 +199,7 @@ function TopBar({
           </div>
           <AppSwitcher
             current="wms"
-            urls={switcherUrls(APP_URLS, entitledApps, { crew: CREW_URL, ledger: LEDGER_URL })}
+            urls={APP_URLS}
             entitled={entitledApps}
             planBadges={plan?.badges}
             addHref={plan ? (app) => (app === 'portal' ? `${APP_URLS.portal}/billing/plan` : plan.addHrefs[app]) : undefined}

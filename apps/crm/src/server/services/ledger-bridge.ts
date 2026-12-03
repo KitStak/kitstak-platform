@@ -4,21 +4,21 @@
  * trigger "An account is past due by N days" that runs on CRM's own scan.
  *
  * Everything is read through @kitstak/ledger-bridge over the CRM's own executor (one shared
- * Postgres, no browser call to Ledger). Each read fails soft: an org the preview gate keeps out, a
+ * Postgres, no browser call to Ledger). Each read fails soft: an org without Ledger in its plan, a
  * database without the ledger schema, a person with no Ledger role or an account that is not a
  * Ledger customer answers `available: false` and the CRM shows nothing about money. Amounts are
  * hidden on the server for people without the money right; they still see days and counts.
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { previewAccess } from '@kitstak/entitlements';
+import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import {
   getCustomerBalance,
   getCustomerBalances,
   customersForCrmItems,
   getPastDueCustomers,
   LEDGER_STATUS_LABELS,
-  ledgerOpenFor,
+  ledgerAvailability,
   ledgerUrls,
   listOpenInvoices,
   rowsOf,
@@ -27,6 +27,8 @@ import {
 } from '@kitstak/ledger-bridge';
 import { automationRuns, automations, items } from '@/server/db/schema';
 import { parseAutomation, runAutomation, type RunResult } from '@/server/automations-engine/engine';
+import { db as appDb } from '@/server/db';
+import { entitlementsAllowAll } from '@/server/entitlements';
 import { env } from '@/server/env';
 import { logger } from '@/server/logger';
 import { isLedgerBalanceColumn, LEDGER_BALANCE_SOURCE, ledgerHeadline } from '@/lib/ledger-balance';
@@ -74,9 +76,21 @@ export function ledgerBase(): string {
   return env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
 }
 
-/** May this org see any Ledger UI at all (preview gate and the ledger schema)? Never throws. */
+/**
+ * May this org see any Ledger UI at all? Ledger is a paid app since the launch (docs/ledger/SPEC.md 3.1):
+ * the org's `ledger` entitlement, the same flag the app switcher uses, and the ledger schema being here.
+ * Never throws.
+ */
 export async function ledgerOpen(ctx: Pick<ServiceContext, 'db' | 'orgId'>): Promise<{ readonly open: boolean; readonly reason: 'open' | 'locked' | 'not_installed' | 'error' }> {
-  return ledgerOpenFor(ctx.db as unknown as BridgeExecutor, ctx.orgId, (orgId) => previewAccess('ledger', orgId));
+  if (!UUID.test(ctx.orgId)) return { open: false, reason: 'error' };
+  try {
+    const availability = await ledgerAvailability(bridgeDb(ctx));
+    if (!availability.available) return { open: false, reason: availability.reason };
+    const entitled = entitlementsAllowAll() || (await hasModule(appDb as unknown as EntitlementsDb, ctx.orgId, 'ledger'));
+    return entitled ? { open: true, reason: 'open' } : { open: false, reason: 'locked' };
+  } catch {
+    return { open: false, reason: 'error' };
+  }
 }
 
 function unavailable(reason: ItemLedgerReason, balanceColumn: ItemLedgerDto['balanceColumn'] = { exists: false, canAdd: false }): ItemLedgerDto {

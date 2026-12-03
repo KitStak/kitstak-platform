@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import {
   BUNDLE_OFF,
+  MAX_PEOPLE,
   MAX_SEATS,
   MAX_WAREHOUSES,
   MORE_SEATS_ACTION,
@@ -19,7 +20,9 @@ import {
   START_MODES,
   TEAM_SIZES,
   WMS_NEEDS,
+  hasCrew,
   hasCrm,
+  hasLedger,
   hasProjects,
   hasPulse,
   hasWms,
@@ -146,6 +149,16 @@ const PRODUCTS: readonly { readonly value: ProductId; readonly label: string; re
     label: 'KitStak Pulse',
     note: 'Profit by job, client and extra service, from what you log each day.',
   },
+  {
+    value: 'crew',
+    label: 'KitStak Crew',
+    note: 'Shifts, a time clock, attendance and a labor plan for the floor.',
+  },
+  {
+    value: 'ledger',
+    label: 'KitStak Ledger',
+    note: 'Invoices, collections, bills and one month-end close.',
+  },
 ];
 
 /** A product whose app is not open yet: shown in its place, labeled, with no box to tick. */
@@ -196,7 +209,7 @@ export function StackStep({ answers, update }: StepProps) {
             </span>
             <span className={styles.tileNote}>
               {hasAllApps
-                ? 'Sales, the warehouse, the work between them and the profit on every job, with one sign-in.'
+                ? 'Sales, the warehouse, the work, the profit, the people and the money, with one sign-in.'
                 : 'Sales, the warehouse and the work between them, with one sign-in.'}
             </span>
           </span>
@@ -355,6 +368,39 @@ export function ShapeStep({ answers, update }: StepProps) {
             values={answers.pulseNeeds}
             onToggle={(value) => update({ pulseNeeds: toggleIn(answers.pulseNeeds, value) })}
           />
+        </section>
+      ) : null}
+
+      {hasCrew(answers) ? (
+        <section className={styles.product} aria-label="Crew">
+          <h3 className={styles.productHead}>
+            <AppIcon app="crew" size={38} /> Your floor
+          </h3>
+          <div className={styles.quantity}>
+            <span>
+              <span className={styles.quantityName}>How many people on the floor?</span>
+              <span className={styles.tileNote}>Everyone Crew schedules, temps included. They do not need a login.</span>
+            </span>
+            <Stepper
+              label="people on the floor"
+              value={answers.people}
+              max={MAX_PEOPLE}
+              onChange={(people) => update({ people })}
+            />
+          </div>
+          <p className={styles.reassure}>{priceInWords('crew')}. Add or remove people any time.</p>
+        </section>
+      ) : null}
+
+      {hasLedger(answers) ? (
+        <section className={styles.product} aria-label="Ledger">
+          <h3 className={styles.productHead}>
+            <AppIcon app="ledger" size={38} /> Your books
+          </h3>
+          <p className={styles.reassure}>
+            {priceInWords('ledger')}. {includedSeatsLabel('ledger')}. {moreSeatsPrompt('ledger')}{' '}
+            <Link href={ROUTES.contact}>{MORE_SEATS_ACTION}</Link>
+          </p>
         </section>
       ) : null}
     </>

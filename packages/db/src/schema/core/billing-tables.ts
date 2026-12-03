@@ -102,6 +102,8 @@ export const billingSubscriptions = coreSchema.table(
     interval: text('interval', { enum: BILLING_INTERVAL_VALUES }).notNull(),
     seats: integer('seats').notNull().default(1),
     warehouses: integer('warehouses').notNull().default(1),
+    /** Added by 0015. Crew: people on the floor the plan pays for. */
+    people: integer('people').notNull().default(1),
     items: jsonb('items').$type<BillingSubscriptionItemJson[]>().notNull().default([]),
     recurringCents: integer('recurring_cents').notNull().default(0),
     currency: text('currency').notNull().default('usd'),

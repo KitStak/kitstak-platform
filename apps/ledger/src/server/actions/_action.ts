@@ -5,7 +5,7 @@
  *     return runAction(z.object({}), {}, (_data, ctx) => claimLedger(ctx));
  *   }
  *
- * runAction: zod validates the input, resolves the signed in context and the preview gate,
+ * runAction: zod validates the input, resolves the signed in context and the plan gate,
  * calls the domain function (which checks rights), turns DomainErrors into a typed failure and
  * revalidates the app layout so server components refresh. Actions never throw to the client.
  */
@@ -17,8 +17,8 @@ import { withOrg } from '@/server/db/scope';
 import { asDomainError } from '@/server/domain/posting';
 import { kickSync } from '@/server/domain/sync-worker';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
-import { assertLedgerOpen } from '@/server/entitlements';
 import { isDomainError, type ErrorCode } from '@/server/errors';
+import { assertPlanAllows } from '@/server/plan-gate';
 import { requireActionContext } from '@/server/session';
 
 export interface ActionError {
@@ -32,6 +32,11 @@ export type ActionResult<T> = { readonly ok: true; readonly data: T } | { readon
 export interface RunActionOptions {
   /** Revalidate the whole app layout after success (default true). */
   readonly revalidate?: boolean;
+  /**
+   * Marks an action that changes no business data (a lookup). It passes the plan gate in view only
+   * (billing SPEC 9.4). Every other action is refused in view only with code `plan.read_only`.
+   */
+  readonly read?: boolean;
 }
 
 function zodFields(error: z.ZodError): Record<string, string> {
@@ -63,12 +68,12 @@ export async function runAction<S extends z.ZodType, T>(
       return { ok: false, error: { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(parsed.error) } };
     }
     const context = await requireActionContext();
-    assertLedgerOpen(context.org);
+    await assertPlanAllows(context.org, { write: options.read !== true });
     const ctx = toDomainContext(context);
     const data = await withOrg(context.org.id, () => handler(parsed.data, ctx));
     if (options.revalidate !== false) revalidatePath('/', 'layout');
-    // Anything this posted goes to QuickBooks right away when it is connected (SPEC 8.5).
-    after(() => withOrg(context.org.id, () => kickSync(ctx)));
+    // Anything this posted goes to QuickBooks right away when it is connected (SPEC 8.5). A lookup posts nothing.
+    if (options.read !== true) after(() => withOrg(context.org.id, () => kickSync(ctx)));
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: toActionError(error) };

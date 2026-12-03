@@ -1,12 +1,24 @@
 /**
- * The preview gate (docs/crew/SPEC.md 3.4): `orgCrewAccess` is the only caller of `previewAccess`,
- * and every gated surface goes through it. The launch test turns on once `crew` is a module.
+ * The plan gate (docs/crew/SPEC.md 3.4, launched 2026-12-02): `orgCrewAccess` reads the `crew`
+ * entitlement like Pulse reads `pulse`, and every gated surface goes through it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { isModule } from '@kitstak/entitlements';
-import { describe, expect, it } from 'vitest';
-import { orgCrewAccess } from './entitlements';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const moduleAccess = vi.hoisted(() => ({ value: 'locked' as 'full' | 'read_only' | 'locked', calls: [] as string[] }));
+
+vi.mock('@kitstak/entitlements', async (original) => ({
+  ...(await original<typeof import('@kitstak/entitlements')>()),
+  getModuleAccess: async (_db: unknown, orgId: string, module: string) => {
+    moduleAccess.calls.push(`${orgId}:${module}`);
+    return moduleAccess.value;
+  },
+}));
+vi.mock('@/server/db/scope', () => ({ asSystem: (_reason: string, run: () => unknown) => run() }));
+
+const { orgCrewAccess } = await import('./entitlements');
 
 const SRC = path.resolve(__dirname, '..');
 const org = { id: '11111111-1111-4111-8111-111111111111', slug: 'kitstak' };
@@ -22,18 +34,29 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('orgCrewAccess', () => {
-  it('lets everyone in outside production, unless the allow all switch says no', async () => {
-    expect(await orgCrewAccess(org, { NODE_ENV: 'development' } as unknown as NodeJS.ProcessEnv)).toBe('full');
-    expect(await orgCrewAccess(org, { NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: 'false' } as unknown as NodeJS.ProcessEnv)).toBe('locked');
+  beforeEach(() => {
+    moduleAccess.value = 'locked';
+    moduleAccess.calls = [];
   });
 
-  it('in production lets in listed orgs only, ignoring case and spaces', async () => {
-    expect(await orgCrewAccess(org, prod())).toBe('locked');
-    expect(await orgCrewAccess(org, prod({ KITSTAK_PREVIEW_ORGS: ` 22222222-2222-4222-8222-222222222222, ${org.id.toUpperCase()} ,` }))).toBe('full');
-    expect(await orgCrewAccess(org, prod({ KITSTAK_PREVIEW_ORGS: '22222222-2222-4222-8222-222222222222' }))).toBe('locked');
-    // The slug never counts: an owner can change it.
-    expect(await orgCrewAccess(org, prod({ KITSTAK_PREVIEW_ORGS: org.slug }))).toBe('locked');
+  it('lets everyone in outside production, unless the allow all switch says no', async () => {
+    expect(await orgCrewAccess(org, { NODE_ENV: 'development' } as unknown as NodeJS.ProcessEnv)).toBe('full');
+    expect(moduleAccess.calls).toEqual([]);
+    expect(await orgCrewAccess(org, { NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: 'false' } as unknown as NodeJS.ProcessEnv)).toBe('locked');
+    expect(moduleAccess.calls).toEqual([`${org.id}:crew`]);
+  });
+
+  it('in production answers what the crew entitlement says: full, view only or locked', async () => {
+    for (const value of ['full', 'read_only', 'locked'] as const) {
+      moduleAccess.value = value;
+      expect(await orgCrewAccess(org, prod())).toBe(value);
+    }
+    expect(new Set(moduleAccess.calls)).toEqual(new Set([`${org.id}:crew`]));
+  });
+
+  it('opens every org when ENTITLEMENTS_DEV_ALLOW_ALL is true, even in production', async () => {
     expect(await orgCrewAccess(org, prod({ ENTITLEMENTS_DEV_ALLOW_ALL: 'true' }))).toBe('full');
+    expect(moduleAccess.calls).toEqual([]);
   });
 });
 
@@ -41,19 +64,24 @@ describe('every gate goes through orgCrewAccess', () => {
   const files = walk(SRC);
   const read = (relative: string) => fs.readFileSync(path.join(SRC, relative), 'utf8');
 
-  it('only src/server/entitlements.ts calls previewAccess', () => {
-    const callers = files.filter((file) => /previewAccess\(/.test(fs.readFileSync(file, 'utf8'))).map((file) => path.relative(SRC, file).replace(/\\/g, '/'));
+  it('only src/server/entitlements.ts reads the crew entitlement', () => {
+    const callers = files.filter((file) => /getModuleAccess\(/.test(fs.readFileSync(file, 'utf8'))).map((file) => path.relative(SRC, file).replace(/\\/g, '/'));
     expect(callers).toEqual(['server/entitlements.ts']);
   });
 
   it('the (app) layout, route handlers and server actions use the gate', () => {
     expect(read('features/shell/shell-frame.tsx')).toContain('orgCrewAccess(context.org)');
-    expect(read('app/(app)/layout.tsx')).toContain('PreviewLockedFrame');
+    expect(read('app/(app)/layout.tsx')).toContain('<LockedFrame lock={shell.lock}');
     expect(read('server/http/api.ts')).toContain('assertPlanAllows(context.org');
     expect(read('server/actions/_action.ts')).toContain('assertPlanAllows(context.org');
     expect(read('server/plan-gate.ts')).toContain('orgCrewAccess(org)');
     // Pages render in parallel with the layout, so each one checks the gate itself.
     expect(read('server/page.ts')).toContain('orgCrewAccess(context.org)');
+  });
+
+  it('the lock screen links to Portal billing with Crew turned on', () => {
+    expect(read('features/shell/locked-frame.tsx')).toContain('<PlanLockScreen app="crew"');
+    expect(read('features/shell/shell-frame.tsx')).toContain("crewBillingLink({ to: 'add', product: 'crew' }");
   });
 
   it('every signed in API route under /api/v1 uses apiRoute, csvRoute, apiUploadRoute or apiFileRoute (and so the gate)', () => {
@@ -87,6 +115,7 @@ describe('every gate goes through orgCrewAccess', () => {
   });
 
   it.skipIf(!isModule('crew'))('at launch Crew no longer calls previewAccess', () => {
+    expect(isModule('crew')).toBe(true);
     expect(files.some((file) => /previewAccess\(/.test(fs.readFileSync(file, 'utf8')))).toBe(false);
   });
 });

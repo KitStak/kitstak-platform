@@ -147,7 +147,7 @@ describe('changeWords', () => {
 
 /* ===== review round 3: a change that starts or ends the bundle discount names it ===== */
 
-const plan = (products: ProductId[], seats = 5, warehouses = 1): PlanSelection => ({ products, seats, warehouses, interval: 'monthly' });
+const plan = (products: ProductId[], seats = 5, warehouses = 1, people = 1): PlanSelection => ({ products, seats, warehouses, people, interval: 'monthly' });
 const line = (product: ProductId, amountCents: number) => ({ product, amountCents, proration: true });
 const between = (before: PlanSelection, after: PlanSelection) => ({
   before,
@@ -289,6 +289,35 @@ describe('a change that ends the bundle discount', () => {
       lines: [part(-4485), part(2243)],
     });
     expect(unnamed.creditNote).toBe(`$44.85 back for the 29 full days left at your old prices. Less $22.43 for the same days at your new prices. ${STARTED_DAY_RULE}`);
+  });
+
+  it('adding an app and giving Crew people back names the people (Crew launch)', () => {
+    // Crew 20 people and Ledger (bundle before and after), then Pulse on and 10 people off.
+    const before = plan(['crew', 'ledger'], 1, 1, 20);
+    const after = plan(['pulse', 'crew', 'ledger'], 1, 1, 10);
+    const words = changeWords({
+      ...base,
+      ...between(before, after),
+      daysLeft: 29,
+      direction: 'credit',
+      creditCents: 3093 - 2243,
+      lines: [line('crew', -3093), line('pulse', 2243)],
+    });
+    expect(words.creditNote).toBe(`$30.93 back for 10 people. $22.43 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`);
+  });
+
+  it('seats and people given back together are named in one list', () => {
+    const before = plan(['crm', 'crew'], 5, 1, 20);
+    const after = plan(['crm', 'pulse', 'crew'], 3, 1, 19);
+    const words = changeWords({
+      ...base,
+      ...between(before, after),
+      daysLeft: 29,
+      direction: 'credit',
+      creditCents: 4485 + 309 - 2243,
+      lines: [line('crm', -4485), line('crew', -309), line('pulse', 2243)],
+    });
+    expect(words.creditNote).toBe(`$47.94 back for 2 seats and 1 person. $22.43 for Pulse. Both are for the 29 full days left. ${STARTED_DAY_RULE}`);
   });
 
   it('amounts that would not add up fall back to a sentence with no wrong reason', () => {

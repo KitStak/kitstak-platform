@@ -27,6 +27,7 @@ function sameSelection(a: PlanSelection, b: PlanSelection): boolean {
   return (
     a.seats === b.seats &&
     a.warehouses === b.warehouses &&
+    a.people === b.people &&
     a.interval === b.interval &&
     a.products.join(',') === b.products.join(',')
   );

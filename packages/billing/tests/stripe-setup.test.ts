@@ -121,12 +121,14 @@ function fakeStripe() {
 const spec = buildStripeSpec();
 
 describe('buildStripeSpec', () => {
-  it('describes 4 products by fixed id, with the SaaS tax code and the catalog version', () => {
+  it('describes 6 products by fixed id, with the SaaS tax code and the catalog version', () => {
     expect(spec.products).toEqual([
       { id: 'kitstak_crm', name: 'KitStak CRM', description: 'Track every customer, deal and follow up in one place.', unit_label: 'user', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'crm', kitstak_catalog: '2026-11' } },
       { id: 'kitstak_wms', name: 'KitStak WMS', description: 'Run receiving, inventory, picking and shipping in your warehouse.', unit_label: 'warehouse', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'wms', kitstak_catalog: '2026-11' } },
       { id: 'kitstak_projects', name: 'KitStak Projects', description: 'Plan work, assign tasks and see what is due.', unit_label: 'user', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'projects', kitstak_catalog: '2026-11' } },
       { id: 'kitstak_pulse', name: 'KitStak Pulse', description: 'See the profit on every job, client and month.', unit_label: null, tax_code: 'txcd_10103001', metadata: { kitstak_module: 'pulse', kitstak_catalog: '2026-11' } },
+      { id: 'kitstak_crew', name: 'KitStak Crew', description: 'Schedule the floor, clock people in and plan the labor tomorrow needs.', unit_label: 'person', tax_code: 'txcd_10103001', metadata: { kitstak_module: 'crew', kitstak_catalog: '2026-11' } },
+      { id: 'kitstak_ledger', name: 'KitStak Ledger', description: 'Send invoices, collect what you are owed, pay bills and close the month.', unit_label: null, tax_code: 'txcd_10103001', metadata: { kitstak_module: 'ledger', kitstak_catalog: '2026-11' } },
     ]);
   });
 
@@ -143,6 +145,19 @@ describe('buildStripeSpec', () => {
       metadata: { kitstak_module: 'crm', kitstak_interval: 'yearly', kitstak_bundle: 'true', kitstak_catalog: '2026-11' },
     });
     expect(spec.prices.find((price) => price.lookup_key === 'kitstak_pulse_monthly')?.nickname).toBe('Pulse monthly');
+    expect(spec.prices.find((price) => price.lookup_key === 'kitstak_crew_monthly')).toMatchObject({
+      product: 'kitstak_crew',
+      unit_amount: 400,
+      recurring: { interval: 'month', interval_count: 1, usage_type: 'licensed' },
+      nickname: 'Crew monthly',
+      metadata: { kitstak_module: 'crew', kitstak_interval: 'monthly', kitstak_bundle: 'false', kitstak_catalog: '2026-11' },
+    });
+    expect(spec.prices.find((price) => price.lookup_key === 'kitstak_ledger_yearly_bundle')).toMatchObject({
+      product: 'kitstak_ledger',
+      unit_amount: 39984,
+      recurring: { interval: 'year' },
+      nickname: 'Ledger yearly bundle',
+    });
   });
 
   it('the portal lets a customer update a card and details, and nothing about the plan', () => {
@@ -160,23 +175,23 @@ describe('buildStripeSpec', () => {
 });
 
 describe('check and apply', () => {
-  it('an empty account: everything is missing, apply creates 4 products, 16 prices and the portal', async () => {
+  it('an empty account: everything is missing, apply creates 6 products, 24 prices and the portal', async () => {
     const account = fakeStripe();
     const before = await checkStripe(account.client, spec);
     expect(before.allOk).toBe(false);
-    expect(before.lines).toHaveLength(21);
+    expect(before.lines).toHaveLength(31);
     expect(before.lines.every((line) => line.status === 'missing')).toBe(true);
     expect(account.writes).toEqual([]);
 
     const applied = await applyStripe(account.client, spec);
-    expect(applied.changed).toBe(21);
+    expect(applied.changed).toBe(31);
     expect(applied.skipped).toBe(0);
     expect(applied.portalConfigurationId).toMatch(/^bpc_/);
-    expect(account.products.size).toBe(4);
-    expect(account.prices).toHaveLength(16);
+    expect(account.products.size).toBe(6);
+    expect(account.prices).toHaveLength(24);
     expect(account.portals).toHaveLength(1);
     // Products come first: a price needs its product.
-    expect(account.writes.slice(0, 4).every((write) => write.startsWith('create product'))).toBe(true);
+    expect(account.writes.slice(0, 6).every((write) => write.startsWith('create product'))).toBe(true);
 
     const after = await checkStripe(account.client, spec);
     expect(after.allOk).toBe(true);
@@ -253,7 +268,47 @@ describe('check and apply', () => {
     const applied = await applyStripe(account.client, spec);
     expect(applied.changed).toBe(2);
     expect(account.writes.sort()).toEqual([`update price labels ${id}`, 'update product kitstak_pulse']);
+    expect(account.prices).toHaveLength(24);
+    expect((await checkStripe(account.client, spec)).allOk).toBe(true);
+  });
+
+  it('an account set up before the Crew and Ledger launch: apply adds only Crew and Ledger', async () => {
+    const account = fakeStripe();
+    await applyStripe(account.client, spec);
+    // What the account held on 2026-12-01: 4 products and 16 prices.
+    for (const id of ['kitstak_crew', 'kitstak_ledger']) account.products.delete(id);
+    for (let index = account.prices.length - 1; index >= 0; index -= 1) {
+      if (/^kitstak_(crew|ledger)_/.test(account.prices[index]!.lookup_key ?? '')) account.prices.splice(index, 1);
+    }
+    expect(account.products.size).toBe(4);
     expect(account.prices).toHaveLength(16);
+
+    const report = await checkStripe(account.client, spec);
+    const open = report.lines.filter((line) => line.status !== 'ok');
+    expect(open.every((line) => line.status === 'missing')).toBe(true);
+    expect(open.map((line) => line.name).sort()).toEqual([
+      'kitstak_crew',
+      'kitstak_crew_monthly',
+      'kitstak_crew_monthly_bundle',
+      'kitstak_crew_yearly',
+      'kitstak_crew_yearly_bundle',
+      'kitstak_ledger',
+      'kitstak_ledger_monthly',
+      'kitstak_ledger_monthly_bundle',
+      'kitstak_ledger_yearly',
+      'kitstak_ledger_yearly_bundle',
+    ]);
+
+    account.writes.length = 0;
+    const applied = await applyStripe(account.client, spec);
+    expect(applied.changed).toBe(10);
+    expect(applied.skipped).toBe(0);
+    expect(account.writes.slice(0, 2)).toEqual(['create product kitstak_crew', 'create product kitstak_ledger']);
+    expect(account.writes.filter((write) => write.startsWith('create price'))).toHaveLength(8);
+    // Nothing that was already there is touched.
+    expect(account.writes.every((write) => write.startsWith('create '))).toBe(true);
+    expect(account.products.size).toBe(6);
+    expect(account.prices).toHaveLength(24);
     expect((await checkStripe(account.client, spec)).allOk).toBe(true);
   });
 

@@ -65,8 +65,9 @@ describe.skipIf(!ready)('crew row level security', () => {
     expect(rows.map((row) => row.tag)).toContain('0000_crew_init');
   });
 
-  it('leaves the core.entitlements module CHECK without crew until launch', async () => {
+  it('puts crew and ledger in the core.entitlements module CHECK (launch, 0004)', async () => {
     const { rows } = await client.query<{ def: string }>("select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'entitlements_module_check'");
-    for (const row of rows) expect(row.def).not.toContain('crew');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) for (const mod of ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger']) expect(row.def).toContain(`'${mod}'`);
   });
 });

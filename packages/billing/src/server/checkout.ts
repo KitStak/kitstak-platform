@@ -34,7 +34,7 @@ const MIN_TRIAL_AHEAD_MS = 48 * HOUR_MS + 5 * 60 * 1000;
 
 /**
  * The plan cannot be smaller than what is in use. Returns the plain sentence, or null when it fits.
- * Seats matter when a per user app or Pulse is in the stack; warehouses when WMS is.
+ * Seats matter when a per user app, Pulse or Ledger is in the stack; warehouses when WMS is; people when Crew is.
  */
 export function belowUsageMessage(selection: PlanSelection, state: PlanState): string | null {
   const seatsMatter = selection.products.some(
@@ -52,15 +52,22 @@ export function belowUsageMessage(selection: PlanSelection, state: PlanState): s
     return `You have ${people} and ${open}. Each open invite holds a seat. Pick ${floor} seats or more, or cancel an invite first.`;
   }
   if (seatsMatter && !perUser) {
-    const included = CATALOG.products.pulse.includedSeats ?? 0;
-    if (used > included) return `Pulse covers up to ${included} seats and you have ${used} people. For a bigger team, talk to us.`;
+    // Pulse and Ledger are flat and cover the same number of seats. Name the ones in the stack.
+    const flat = selection.products.filter((id) => CATALOG.products[id].includedSeats !== null);
+    const included = Math.min(...flat.map((id) => CATALOG.products[id].includedSeats ?? 0));
+    const covers = `${productListLabel(flat)} ${flat.length === 1 ? 'covers' : 'cover'} up to ${included} seats`;
+    if (used > included) return `${covers} and you have ${used} people. For a bigger team, talk to us.`;
     if (floor > included) {
-      return `Pulse covers up to ${included} seats. You have ${people} and open invites for more. Cancel an invite first, or talk to us for a bigger team.`;
+      return `${covers}. You have ${people} and open invites for more. Cancel an invite first, or talk to us for a bigger team.`;
     }
   }
   const warehouses = state.usage.warehousesUsed ?? 0;
   if (selection.products.includes('wms') && selection.warehouses < warehouses) {
     return `You have ${warehouses} warehouses. Pick ${warehouses} or more.`;
+  }
+  const onFloor = state.usage.peopleUsed ?? 0;
+  if (selection.products.includes('crew') && selection.people < onFloor) {
+    return `You have ${onFloor} people in Crew. Pick ${onFloor} or more.`;
   }
   return null;
 }

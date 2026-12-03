@@ -12,7 +12,7 @@
  *                                                          old price switched off).
  *
  * It needs STRIPE_SECRET_KEY in the environment (a test key or a live key). With no key, `check`
- * prints the 4 products and 16 prices it would look for and exits 0, so the mapping can be read
+ * prints the 6 products and 24 prices it would look for and exits 0, so the mapping can be read
  * anywhere. Optional: STRIPE_PORTAL_CONFIGURATION_ID (check that exact configuration) and
  * STRIPE_PORTAL_RETURN_URL (default https://kitstak.app/billing).
  *

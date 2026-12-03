@@ -13,6 +13,7 @@ import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { activity, areas, laborClasses, people, personPay, personPrivate, personWages, publishedAssignments, settings, shiftAssignments, sites } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
+import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew, type CrewAction } from '@/lib/permissions';
 import { isRealDate } from '@/lib/dates';
 import { LANGUAGES, PAY_TYPES, PERSON_KINDS, PERSON_STATUSES, type Language, type PayType, type PersonKind, type PersonStatus } from '@/lib/csv/people';
@@ -587,6 +588,8 @@ function checkRights(access: CrewAccess, extra: { readonly private?: PrivateInpu
 export const createPerson = scoped(async function createPerson(ctx: DomainContext, input: PersonInput, extra: { readonly private?: PrivateInput; readonly pay?: PayInput } = {}): Promise<WriteResult> {
   const access = await requireAction(ctx, 'person:manage');
   checkRights(access, extra);
+  // Crew is priced per person: one more active person must fit the people the plan pays for.
+  if ((input.status ?? 'active') === 'active') await assertPeopleAvailable(ctx.orgId, 1);
   return inTx(async (tx) => {
     const siteId = cleanText(input.homeSiteId) ?? (await defaultSiteId(tx, ctx.orgId));
     requireSite(access, siteId);

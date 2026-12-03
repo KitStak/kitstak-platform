@@ -15,13 +15,13 @@
  *  - Ledger rows cannot be changed in Pulse by a person (entries.ts); change them in Ledger.
  *  - One run per workspace at a time (the five minute lease on `sync_state`, source `ledger`).
  *
- * Ledger is optional: when the preview gate keeps it out of this workspace, or the ledger schema is
+ * Ledger is optional: when Ledger is not in this workspace's plan, or the ledger schema is
  * not in this database, the sync is skipped quietly and Pulse works as before.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { feedForPulse, ledgerAvailability, ledgerHasSentInvoices, type BridgeExecutor, type PulseFeedRow } from '@kitstak/ledger-bridge';
-import { previewAccess } from '@kitstak/entitlements';
+import { orgModuleFlags } from '@/server/entitlements';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { siblingDb, tableExists } from '@/server/integrations/detect';
@@ -63,10 +63,10 @@ export interface LedgerSyncResultDTO {
   readonly message: string;
 }
 
-/** Ledger is open to this workspace and its tables are in this database. Never throws. */
+/** Ledger is in this workspace's plan and its tables are in this database. Never throws. */
 export const ledgerReady = scoped(async function ledgerReady(ctx: DomainContext): Promise<boolean> {
   try {
-    if (previewAccess('ledger', ctx.orgId) !== 'full') return false;
+    if (!(await orgModuleFlags(ctx.orgId)).ledger) return false;
     return (await ledgerAvailability(ledgerDb())).available;
   } catch (error) {
     logSoftFail(ctx.orgId, 'ledger.ready', error);

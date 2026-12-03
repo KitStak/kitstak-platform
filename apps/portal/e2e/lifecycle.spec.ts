@@ -200,8 +200,14 @@ test.describe('the whole lifecycle, and the record it leaves', () => {
       await expect(page.getByTestId('outbox-subject')).not.toHaveText('');
       const frame = page.frameLocator('[data-testid="outbox-html"]');
       await expect(frame.locator('h1')).toBeVisible();
-      // No image, so nothing is blocked and nothing is tracked.
-      await expect(frame.locator('img')).toHaveCount(0);
+      // The only images are the KitStak lockup, light and dark (#58), from kitstak.com. No tracking
+      // pixel, nothing from anywhere else. packages/billing/src/emails/render.test.ts pins the same.
+      const images = frame.locator('img');
+      await expect(images).toHaveCount(2);
+      for (const src of await images.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('src')))) {
+        expect(src).toMatch(/^https:\/\/kitstak\.com\/brand\/kitstak-lockup-(navy|cream)\.png$/);
+      }
+      await expect(images.first()).toHaveAttribute('alt', 'KitStak');
     }
     // The email is shown in a frame that cannot run scripts.
     const sandbox = await page.getByTestId('outbox-html').getAttribute('sandbox');

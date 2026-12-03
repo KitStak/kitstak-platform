@@ -16,19 +16,13 @@ import './app-switcher.css';
 /** Icon box in a row. The supplied artwork carries its own padding, so it fills the tile. */
 const MARK_SIZE = 32;
 
-/** The apps a plan can hold. Plan badges and "add to plan" links exist only for these. */
-export type AppSwitcherBilledAppId = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse';
 /**
- * Every app the switcher can list. Crew and Ledger are in preview (not sold yet): they have no plan
- * badge and no "add to plan" link. At launch they move into AppSwitcherBilledAppId.
+ * The apps a plan can hold. Plan badges and "add to plan" links exist for each of them. Crew and
+ * Ledger joined on 2026-12-02, when they launched as paid modules.
  */
-export type AppSwitcherAppId = AppSwitcherBilledAppId | 'crew' | 'ledger';
-
-const BILLED_APP_IDS: readonly AppSwitcherAppId[] = ['portal', 'crm', 'wms', 'projects', 'pulse'];
-
-function isBilledApp(id: AppSwitcherAppId): id is AppSwitcherBilledAppId {
-  return BILLED_APP_IDS.includes(id);
-}
+export type AppSwitcherBilledAppId = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
+/** Every app the switcher can list. Today every app is billed (the Portal holds the plan itself). */
+export type AppSwitcherAppId = AppSwitcherBilledAppId;
 
 export interface AppSwitcherUrls {
   readonly portal: string;
@@ -38,17 +32,16 @@ export interface AppSwitcherUrls {
   readonly projects?: string;
   /** KitStak Pulse origin. Omitted → the Pulse row is hidden (app not deployed for this host). */
   readonly pulse?: string;
-  /**
-   * KitStak Crew and KitStak Ledger origins. Omitted → their rows are hidden. Before launch a host
-   * passes them only for an org the preview gate lets in (`previewAccess` in @kitstak/entitlements).
-   */
+  /** KitStak Crew origin (NEXT_PUBLIC_CREW_URL). Omitted → the Crew row is hidden. */
   readonly crew?: string;
+  /** KitStak Ledger origin (NEXT_PUBLIC_LEDGER_URL). Omitted → the Ledger row is hidden. */
   readonly ledger?: string;
 }
 
 /**
  * Per-module unlock state. Omit the prop entirely to show every product app unlocked; an
- * omitted `projects` or `pulse` flag counts as unlocked so hosts that predate those apps keep working.
+ * omitted `projects`, `pulse`, `crew` or `ledger` flag counts as unlocked so hosts that predate
+ * those apps keep working.
  */
 export interface AppSwitcherEntitled {
   readonly crm: boolean;
@@ -110,7 +103,7 @@ export function appSwitcherRow(
   const portal = props.urls.portal.replace(/\/+$/, '');
   const own = props.urls[app.id] ?? '/';
   const isCurrent = app.id === props.current;
-  const billedId = isBilledApp(app.id) && app.id !== 'portal' ? app.id : null;
+  const billedId = app.id !== 'portal' ? app.id : null;
   const badge = billedId === null ? null : (props.planBadges?.[billedId] ?? null);
 
   if (badge !== null && billedId !== null) {
@@ -301,7 +294,7 @@ function AppRow({
   );
 }
 
-/** Module-grid button + popover listing Portal / CRM / WMS / Projects / Pulse with entitlement-aware rows. */
+/** Module-grid button + popover listing Portal / CRM / WMS / Projects / Pulse / Crew / Ledger with entitlement-aware rows. */
 export function AppSwitcher({ current, urls, entitled, notInPlan, planBadges, addHref, billingOnly = false }: AppSwitcherProps) {
   const [open, setOpen] = React.useState(false);
   const [handoff, startHandoff] = useHandoff();

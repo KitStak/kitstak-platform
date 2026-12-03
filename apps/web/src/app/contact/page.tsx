@@ -27,7 +27,7 @@ const PATHS = [
   },
   {
     title: 'See what it costs',
-    body: 'Price the CRM, the WMS, Projects, Pulse or a bundle for your team.',
+    body: 'Price any of the six apps, or a bundle, for your team.',
     href: ROUTES.pricing,
     label: 'Price your stack',
   },

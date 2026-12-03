@@ -3,11 +3,9 @@ import { notFound, redirect } from 'next/navigation';
 import { findBillingOnlyOrg, getPageOrgMembership, getSession } from '@/server/auth/session';
 import { passwordChangeRedirect } from '@/server/auth/password-change';
 import type { OrgContextValue } from '@/features/shell/org-context';
-import { previewAccess } from '@kitstak/entitlements';
 import { orgModuleFlags } from '@/server/entitlements';
-import { db } from '@/server/db';
 import { env } from '@/server/env';
-import { ledgerBase, ledgerOpen } from '@/server/services/ledger-bridge';
+import { ledgerBase } from '@/server/services/ledger-bridge';
 import { crmBillingLink, getPlanView, portalUrl } from '@/server/plan';
 import { ShellClient } from './shell-client';
 
@@ -46,10 +44,6 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
     orgModuleFlags(membership.organization.id),
     getPlanView({ orgId: membership.organization.id, userId: session.user.id, role: membership.roleString }),
   ]);
-  // KitStak Crew shows in the switcher only for an org the preview gate lets in (docs/crew/SPEC.md 8.7).
-  const crew = previewAccess('crew', membership.organization.id) === 'full';
-  // KitStak Ledger the same way, and only when the ledger schema is here (docs/ledger/SPEC.md 9.6).
-  const ledger = (await ledgerOpen({ db, orgId: membership.organization.id })).open;
   const context: OrgContextValue = {
     org: {
       id: membership.organization.id,
@@ -72,10 +66,11 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         wms: process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000',
         projects: env.NEXT_PUBLIC_PROJECTS_URL,
         pulse: env.NEXT_PUBLIC_PULSE_URL,
-        ...(crew ? { crew: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '') } : {}),
-        ...(ledger ? { ledger: ledgerBase() } : {}),
+        // Crew and Ledger are paid apps: always listed, and `entitled` plus the plan badges say whether they open.
+        crew: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
+        ledger: ledgerBase(),
       },
-      entitled: { ...entitled, crew, ledger },
+      entitled,
       // Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included).
       // A row that is not in the plan opens the plan picker with that app turned on.
       planBadges: plan.badges,
@@ -84,6 +79,8 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         wms: crmBillingLink({ to: 'add', product: 'wms' }),
         projects: crmBillingLink({ to: 'add', product: 'projects' }),
         pulse: crmBillingLink({ to: 'add', product: 'pulse' }),
+        crew: crmBillingLink({ to: 'add', product: 'crew' }),
+        ledger: crmBillingLink({ to: 'add', product: 'ledger' }),
       },
     },
     plan: { access: plan.access === 'read_only' ? 'read_only' : 'full', notice: plan.notice },

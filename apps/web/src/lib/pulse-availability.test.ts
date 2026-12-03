@@ -105,8 +105,8 @@ describe.skipIf(PULSE_IS_LIVE)('while Pulse is coming soon', () => {
     for (const stack of everyStack()) {
       const links = [
         getStartedHref(stack),
-        wizardHref({ stack, seats: 5, warehouses: 1, billing: 'yearly' }),
-        trialUrl({ products: stack, seats: 5, warehouses: 1, interval: 'monthly' }, 'pricing'),
+        wizardHref({ stack, seats: 5, warehouses: 1, people: 1, billing: 'yearly' }),
+        trialUrl({ products: stack, seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, 'pricing'),
         handoffUrl({ ...DEFAULT_ANSWERS, products: stack }),
       ];
       expect(links.filter(isPulseStartLink)).toEqual([]);
@@ -119,7 +119,7 @@ describe.skipIf(PULSE_IS_LIVE)('while Pulse is coming soon', () => {
 
     expect(getStartedHref('pulse')).toBe(pulseWalkthrough);
     expect(getStartedHref(['pulse'])).toBe(pulseWalkthrough);
-    expect(wizardHref({ stack: ['pulse'], seats: 5, warehouses: 1, billing: 'yearly' })).toBe(
+    expect(wizardHref({ stack: ['pulse'], seats: 5, warehouses: 1, people: 1, billing: 'yearly' })).toBe(
       pulseWalkthrough,
     );
     expect(startLink('pulse')).toEqual({ href: pulseWalkthrough, label: 'Book a walkthrough' });
@@ -181,21 +181,21 @@ describe.skipIf(PULSE_IS_LIVE)('while Pulse is coming soon', () => {
 
   test('the wizard page does not offer Pulse as a choice in its description', () => {
     expect(String(getStartedMetadata.description)).not.toMatch(/Pulse/);
-    expect(String(getStartedMetadata.description)).toMatch(/the CRM, the WMS, Projects or any mix/);
+    expect(String(getStartedMetadata.description)).toMatch(/the CRM, the WMS, Projects(, Crew)?(, Ledger)? or any mix/);
   });
 });
 
 describe.skipIf(!PULSE_IS_LIVE)('once Pulse is open', () => {
   test('the normal start flow is back', () => {
     expect(getStartedHref('pulse')).toBe('/get-started?stack=pulse');
-    expect(getStartedHref(FULL_STACK)).toBe('/get-started?stack=crm,wms,projects,pulse');
+    expect(getStartedHref(FULL_STACK)).toBe('/get-started?stack=crm,wms,projects,pulse,crew,ledger');
     // A product's own start button takes the short road: straight to portal sign-up with that app on.
     expect(startLink('pulse')).toEqual({ href: startFreeHref('pulse', 'product'), label: 'Start with Pulse' });
-    expect(startFreeHref('pulse', 'product')).toBe(`${LINKS.portal}/signup?products=pulse&seats=1&warehouses=1&billing=monthly&src=product`);
+    expect(startFreeHref('pulse', 'product')).toBe(`${LINKS.portal}/signup?products=pulse&seats=1&warehouses=1&people=1&billing=monthly&src=product`);
     expect(STARTABLE_STACK).toEqual(FULL_STACK);
     expect(availabilityLabel('pulse')).toBeNull();
     expect(SURFACES['products cards']).toContain('Start with Pulse');
-    // Crew and Ledger are labelled "Coming soon" on some of these surfaces. Pulse and the live apps never are.
+    // No live app is ever labelled "Coming soon".
     expect(PRODUCT_NAV.every((product) => product.status === null)).toBe(true);
     expect(Object.values(SURFACES).join('')).not.toMatch(/Pulse[^<.]{0,60}coming soon/i);
     expect(CLOSING.note).not.toMatch(/coming soon/i);
@@ -203,11 +203,11 @@ describe.skipIf(!PULSE_IS_LIVE)('once Pulse is open', () => {
 });
 
 describe('availability in general', () => {
-  test('the other three apps are open and carry no label', () => {
-    for (const id of ['crm', 'wms', 'projects'] as const) {
+  test('the other apps are open and carry no label', () => {
+    for (const id of ['crm', 'wms', 'projects', 'crew', 'ledger'] as const) {
       expect(isAppLive(id)).toBe(true);
       expect(availabilityLabel(id)).toBeNull();
-      expect(startLink(id).href).toBe(`${LINKS.portal}/signup?products=${id}&seats=1&warehouses=1&billing=monthly&src=product`);
+      expect(startLink(id).href).toBe(`${LINKS.portal}/signup?products=${id}&seats=1&warehouses=1&people=1&billing=monthly&src=product`);
     }
     expect(isAppLive('pulse')).toBe(PULSE_IS_LIVE);
   });

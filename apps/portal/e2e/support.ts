@@ -115,9 +115,9 @@ export function newPerson(label: string, name = 'Maya Chen'): Person {
   };
 }
 
-export const CART_CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, interval: 'monthly' };
-export const CART_PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, interval: 'monthly' };
-export const CART_CRM_2: PlanSelection = { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' };
+export const CART_CRM_WMS: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
+export const CART_PULSE: PlanSelection = { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' };
+export const CART_CRM_2: PlanSelection = { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' };
 
 /** '$395.20': what every screen must show for a cart, worked out from the one catalog. */
 export function totalOf(selection: PlanSelection): string {
@@ -365,6 +365,40 @@ export async function skipDays(page: Page, days: number): Promise<void> {
       left -= step;
     }
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whole days from now until `at`, rounded up, so skipping them always reaches `at`. */
+function daysUntil(at: Date): number {
+  return Math.max(0, Math.ceil((at.getTime() - Date.now()) / DAY_MS));
+}
+
+/**
+ * Moves the clock to the end of the current paid period, so the renewal is due a moment ago. A
+ * fixed 30 or 31 days is not enough: a month is 28 to 31 days, and a plan paid on Dec 2 renews on
+ * Jan 2. Run `run-due` after it to bill the renewal.
+ */
+export async function skipToRenewal(page: Page, orgId: string): Promise<void> {
+  const [row] = await sql<{ current_period_end: Date | null }>(
+    'SELECT current_period_end FROM core.billing_subscriptions WHERE org_id = $1',
+    [orgId],
+  );
+  if (!row?.current_period_end) throw new Error(`No paid period to renew for ${orgId}`);
+  await skipDays(page, daysUntil(new Date(row.current_period_end)));
+}
+
+/**
+ * Whole days since a late payment began. The renewal that failed can sit up to a day before the
+ * moment a test moved the clock to, so the day of the grace period is read, never assumed.
+ */
+export async function daysPastDue(orgId: string): Promise<number> {
+  const [row] = await sql<{ past_due_since: Date | null }>(
+    'SELECT past_due_since FROM core.billing_subscriptions WHERE org_id = $1',
+    [orgId],
+  );
+  if (!row?.past_due_since) throw new Error(`No late payment for ${orgId}`);
+  return Math.floor((Date.now() - new Date(row.past_due_since).getTime()) / DAY_MS);
 }
 
 /**

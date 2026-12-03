@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'KitStak',
     short_name: 'KitStak',
-    description: 'CRM, WMS, Projects and Pulse on one stack.',
+    description: 'CRM, WMS, Projects, Pulse, Crew and Ledger on one stack.',
     start_url: '/',
     display: 'browser',
     background_color: '#0a1628',

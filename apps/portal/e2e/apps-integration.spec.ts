@@ -176,7 +176,7 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     test.setTimeout(600_000);
     await holdDevReloads(page.context());
     // A trial with the WMS and Pulse. Projects is not in it.
-    const { orgId } = await trialAccount(page, 'viewonly-wms', { products: ['wms', 'pulse'], seats: 1, warehouses: 1, interval: 'monthly' });
+    const { orgId } = await trialAccount(page, 'viewonly-wms', { products: ['wms', 'pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' });
     const slug = await slugOf(orgId);
     if (!(await appIsUp(page, `${APP_URLS.wms}/login`)) || !(await appIsUp(page, `${APP_URLS.pulse}/login`))) test.skip(true, 'The WMS or Pulse is not running.');
 

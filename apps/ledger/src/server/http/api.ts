@@ -6,8 +6,9 @@
  *
  * Auth: the shared KitStak session cookie, same-org only (the active org of the session).
  * The Ledger API is same origin only (SPEC 9.9): sibling apps read through `@kitstak/ledger-bridge`
- * on their own servers, so routes send no CORS headers. Every call checks the session, the preview
- * gate (`assertLedgerOpen`, 402 NOT_ENTITLED) and, when the route names one, a Ledger right.
+ * on their own servers, so routes send no CORS headers. Every call checks the session, the plan
+ * gate (`assertPlanAllows`: 402 NOT_ENTITLED when Ledger is not in the plan, 402 `plan.read_only`
+ * for a write in view only) and, when the route names one, a Ledger right.
  * Writes also pass the CSRF guard (`assertSafeOrigin`) and must send `Content-Type: application/json`.
  *
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
@@ -18,7 +19,7 @@ import { withOrg } from '@/server/db/scope';
 import { ledgerAccessFor } from '@/server/domain/access';
 import { asDomainError } from '@/server/domain/posting';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
-import { assertLedgerOpen } from '@/server/entitlements';
+import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import type { LedgerRight } from '@/lib/permissions';
@@ -128,8 +129,8 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       assertSafeOrigin(request);
       const context = await getApiContext(request);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      // Preview gate (SPEC 3.1): a locked org gets 402 with the preview sentence.
-      assertLedgerOpen(context.org);
+      // Plan gate (SPEC 3.1): not in the plan answers 402 NOT_ENTITLED, view only refuses writes.
+      await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
@@ -151,7 +152,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
 }
 
 /**
- * A CSV download route: the same session, preview gate and rights checks as `apiRoute`, but the
+ * A CSV download route: the same session, plan gate and rights checks as `apiRoute`, but the
  * handler returns a file. Errors still answer with the JSON envelope.
  */
 export function apiCsvRoute<P = Record<string, never>>(
@@ -162,7 +163,7 @@ export function apiCsvRoute<P = Record<string, never>>(
     try {
       const context = await getApiContext(request);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      assertLedgerOpen(context.org);
+      await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
@@ -246,13 +247,13 @@ export function fileResponse(file: FileAnswer, headers: Record<string, string> =
   });
 }
 
-/** A file download route (an invoice PDF): the same session, preview gate and rights checks as `apiRoute`. */
+/** A file download route (an invoice PDF): the same session, plan gate and rights checks as `apiRoute`. */
 export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) => Promise<FileAnswer>, options: ApiOptions = {}) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
       const context = await getApiContext(request);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      assertLedgerOpen(context.org);
+      await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
@@ -287,7 +288,7 @@ function assertSafeUpload(request: Request): void {
 
 /**
  * A file upload route (a photo or PDF of a bill): multipart form data from this app only, then the
- * same session, preview gate and rights checks as `apiRoute`, answered with the JSON envelope.
+ * same session, plan gate and rights checks as `apiRoute`, answered with the JSON envelope.
  */
 export function apiUploadRoute<P = Record<string, never>, T = unknown>(handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>, options: ApiOptions = {}) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
@@ -295,7 +296,7 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(handler: 
       assertSafeUpload(request);
       const context = await getApiContext(request);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      assertLedgerOpen(context.org);
+      await assertPlanAllows(context.org, { write: true });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;

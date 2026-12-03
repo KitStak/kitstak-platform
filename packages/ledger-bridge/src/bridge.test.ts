@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   canClaim,
   ledgerAvailability,
-  ledgerOpenFor,
   ledgerUrls,
   listLedgerAccess,
   NO_ACCESS,
@@ -132,15 +131,6 @@ describe('reads never throw', () => {
     await expect(ledgerAvailability(fakeDb({ rows: [{ installed: false }] }))).resolves.toEqual({ available: false, reason: 'not_installed' });
     await expect(ledgerAvailability(fakeDb({ rows: [{ installed: true }] }))).resolves.toEqual({ available: true });
     await expect(ledgerAvailability(missingSchema())).resolves.toEqual({ available: false, reason: 'error' });
-  });
-
-  it('ledgerOpenFor stays closed without Ledger and follows the gate with it', async () => {
-    const open = (orgId: string): 'full' | 'locked' => (orgId === ORG ? 'full' : 'locked');
-    const closed = (): 'locked' => 'locked';
-    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: false }] }), ORG, open)).resolves.toEqual({ open: false, reason: 'not_installed' });
-    await expect(ledgerOpenFor(missingSchema(), ORG, open)).resolves.toMatchObject({ open: false });
-    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: true }] }), ORG, open)).resolves.toEqual({ open: true, reason: 'open' });
-    await expect(ledgerOpenFor(fakeDb({ rows: [{ installed: true }] }), ORG, closed)).resolves.toEqual({ open: false, reason: 'locked' });
   });
 });
 

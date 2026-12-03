@@ -1,6 +1,6 @@
 /**
- * Copy for /ledger. Ledger is a planned app with no code yet, so every line here comes from
- * docs/ledger/REFERENCE.md and is written as what Ledger will do, never as a screen that exists.
+ * Copy for /ledger. Every line here comes from docs/ledger/REFERENCE.md. The copy was written before
+ * launch; Ledger is live now (LEDGER_IS_LIVE), and the screenshots are still placeholders (ledger-shots.ts).
  * Open questions in the reference (section 9) are left out or said to be still being decided.
  * Ledger is the shop's own books. It is never KitStak's subscription billing, and the copy keeps
  * the words apart: "invoices" for the shop's customers, "billing" only for KitStak's plan.
@@ -99,7 +99,7 @@ export const CHAPTERS = {
     index: '07',
     label: 'Month-end close',
     title: 'Close the month once. For every app.',
-    lead: 'A close checklist, accruals for work done and not billed yet, and a lock on the month. When you run Pulse too, the plan is for the Ledger close to run the Pulse checks and lock both in one step.',
+    lead: 'A close checklist, accruals for work done and not billed yet, and a lock on the month. When you run Pulse too, the Ledger close runs the Pulse checks and locks both in one step.',
   },
   stack: {
     id: 'stack',
@@ -197,7 +197,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     question: 'Does Ledger replace QuickBooks or Xero?',
     answer:
-      'Not at first. The plan is for Ledger to handle invoices, collections, bills and expenses and sync the entries to the accounting tool you already use. Which tool comes first is still being decided.',
+      'Not at first. Ledger handles invoices, collections, bills and expenses. Syncing entries to the accounting tool you already use is the plan, and which tool comes first is still being decided.',
   },
   {
     question: 'Is this how KitStak bills me?',

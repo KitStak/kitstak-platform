@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { toDomainContext } from '@/server/domain/_shared';
 import { startConnect } from '@/server/domain/sync-connection';
-import { assertLedgerOpen } from '@/server/entitlements';
 import { isDomainError } from '@/server/errors';
+import { assertPlanAllows } from '@/server/plan-gate';
 import { getApiContext } from '@/server/session';
 
 const OAUTH_COOKIE = 'ledger_qbo_oauth';
@@ -18,7 +18,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   const context = await getApiContext(request);
   if (!context) return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent('/settings/accounting')}`, request.url));
   try {
-    assertLedgerOpen(context.org);
+    // Connecting QuickBooks changes the workspace, so view only refuses it like any other write.
+    await assertPlanAllows(context.org, { write: true });
     const started = await withOrg(context.org.id, () => startConnect(toDomainContext(context)));
     const response = NextResponse.redirect(started.url);
     response.cookies.set(OAUTH_COOKIE, started.nonce, { httpOnly: true, secure: new URL(request.url).protocol === 'https:', sameSite: 'lax', path: '/api/v1/oauth/qbo', maxAge: 600 });

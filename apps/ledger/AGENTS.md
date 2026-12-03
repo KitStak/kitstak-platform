@@ -17,7 +17,7 @@ Spec: `docs/ledger/SPEC.md` (source of truth). Stack and layering copy `apps/pul
   `posting-rules.ts`, one builder per row of SPEC 4.4, each unit tested.
 - **Database guard (R13)**: every domain export is `scoped(...)`; `asSystem(reason, fn)` callers are listed in `src/server/db-guard.test.ts`. Tests run
   with `LEDGER_DB_GUARD=1`.
-- **Access**: the preview gate is `orgLedgerAccess` in `src/server/entitlements.ts` (SPEC 3.1). Roles and rights come from `@kitstak/ledger-bridge`; pages
+- **Access**: the plan gate is `orgLedgerAccess` in `src/server/entitlements.ts` (the `ledger` entitlement, like Pulse, since the launch on 2026-12-02) and `assertPlanAllows` in `src/server/plan-gate.ts` (SPEC 3.1). Roles and rights come from `@kitstak/ledger-bridge`; pages
   gate with `ledgerPage(path, nav)`, routes with `apiRoute(handler, { rights })`, actions in the domain with `requireRight`.
 - **Words**: no em or en dashes, no double dashes, and never "billing" or "subscription" on screen (`copy-rules.test.ts`). Debit and credit only on the
   Journal, the chart of accounts and reports.
@@ -120,7 +120,7 @@ CRM accounts become customers through Add from CRM on the customer list (`domain
 
 Phase 10: polish and proof (SPEC 13). Reports list and filters (`features/reports/more-reports.tsx`, `report-filters.tsx`, pure math in
 `lib/calc/report-math.ts`), the audit log at `/reports/audit-log` and `/settings/audit` (`audit-rows.tsx`). The move from QuickBooks (7.2) at
-`/import/opening` (`domain/opening.ts`, migration `0012_ledger_opening.sql`): opening date, trial balance (no AR or AP rows), open invoices and
+`/import/opening` (`domain/opening.ts`, migration `0013_ledger_opening.sql`): opening date, trial balance (no AR or AP rows), open invoices and
 bills checked against the old books' totals to the cent, then Finish closes Before Ledger for good. Every stream in the import center
 (`server/csv/doc-streams.ts`, `domain/doc-import.ts`: invoices, bills, expenses, payroll runs plus the 4 opening streams; all or nothing;
 a second run is unchanged) and Export everything as one zip (`/api/v1/export/everything.zip`, `lib/zip.ts`). Settings General (name, address,

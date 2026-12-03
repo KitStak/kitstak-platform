@@ -1,13 +1,14 @@
 /**
  * KitStak Crew reads for the warehouse (docs/crew/SPEC.md 8.4), through `@kitstak/crew-bridge`.
- * Read only and fail soft: without Crew (not let in by the preview gate, no `crew` schema in this
+ * Read only and fail soft: without Crew (not in the org's plan, no `crew` schema in this
  * database, or any error) every answer is empty and the warehouse shows its own names.
  *
  * The crew tables live in the shared database beside `core`, so the reads go through the platform
  * handle, not the warehouse (tenant) handle, and every bridge query filters by the org id.
  */
 import { getPeopleForWmsUsers, getWhoIsOnSite, type BridgeExecutor, type CrewOnSitePerson } from '@kitstak/crew-bridge';
-import { previewAccess } from '@kitstak/entitlements';
+import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import { entitlementsAllowAll } from '@/server/auth/entitlements';
 
 /** Where the bridge reads run. Tests hand a fake; the app hands the platform handle. */
 export type CrewDbSource = () => Promise<BridgeExecutor>;
@@ -17,8 +18,10 @@ const platformSource: CrewDbSource = async () => {
   return (await getPlatformDb()) as unknown as BridgeExecutor;
 };
 
-function crewOpen(orgId: string | null | undefined): orgId is string {
-  return typeof orgId === 'string' && orgId.length > 0 && previewAccess('crew', orgId) === 'full';
+/** Crew is in this org's plan (the `crew` entitlement; allow-all outside production). Never throws. */
+async function crewOpen(orgId: string, db: BridgeExecutor): Promise<boolean> {
+  if (entitlementsAllowAll()) return true;
+  return hasModule(db as unknown as EntitlementsDb, orgId, 'crew').catch(() => false);
 }
 
 /**
@@ -26,9 +29,11 @@ function crewOpen(orgId: string | null | undefined): orgId is string {
  * not there, so callers keep the WMS user name.
  */
 export async function crewNamesForWmsUsers(orgId: string | null | undefined, wmsUserIds: readonly string[], source: CrewDbSource = platformSource): Promise<ReadonlyMap<string, string>> {
-  if (!crewOpen(orgId) || wmsUserIds.length === 0) return new Map();
+  if (typeof orgId !== 'string' || orgId.length === 0 || wmsUserIds.length === 0) return new Map();
   try {
-    const people = await getPeopleForWmsUsers(await source(), { orgId, wmsUserIds });
+    const db = await source();
+    if (!(await crewOpen(orgId, db))) return new Map();
+    const people = await getPeopleForWmsUsers(db, { orgId, wmsUserIds });
     return new Map(people.filter((person) => person.wmsUserId && person.name).map((person) => [person.wmsUserId as string, person.name]));
   } catch {
     return new Map();
@@ -48,9 +53,11 @@ export type CrewOnSiteRead = { readonly available: true; readonly people: readon
 
 /** Who is clocked in now, optionally at the Crew site tied to one warehouse. `available: false` when Crew is not there. */
 export async function crewOnSite(orgId: string | null | undefined, wmsWarehouseId: string | null = null, source: CrewDbSource = platformSource): Promise<CrewOnSiteRead> {
-  if (!crewOpen(orgId)) return { available: false };
+  if (typeof orgId !== 'string' || orgId.length === 0) return { available: false };
   try {
-    const answer = await getWhoIsOnSite(await source(), { orgId, wmsWarehouseId });
+    const db = await source();
+    if (!(await crewOpen(orgId, db))) return { available: false };
+    const answer = await getWhoIsOnSite(db, { orgId, wmsWarehouseId });
     return answer.available ? { available: true, people: answer.rows } : { available: false };
   } catch {
     return { available: false };

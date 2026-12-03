@@ -45,7 +45,7 @@ export function organizationLd(): Thing {
     email: CONTACT.email,
     slogan: 'Sell it. Stock it. Ship it.',
     description:
-      'KitStak is one platform for a CRM, a WMS, Projects and Pulse, on one database and one sign-in.',
+      'KitStak is one platform for a CRM, a WMS, Projects, Pulse, Crew and Ledger, on one database and one sign-in.',
     contactPoint: [
       { '@type': 'ContactPoint', contactType: 'sales', email: CONTACT.email, url: absoluteUrl('/contact') },
       {
@@ -123,8 +123,8 @@ const APP_FACTS: Readonly<Record<SiteProductId, AppFacts>> = {
 
 /**
  * One app as a SoftwareApplication. An app customers can start on carries its monthly list price as
- * the offer. Crew and Ledger before launch carry no offer and say "Coming soon", because nobody can
- * buy them yet and the data says only what the page says.
+ * the offer. An app that is not open yet (Crew or Ledger with its switch off) carries no offer and
+ * says "Coming soon", because nobody can buy it yet and the data says only what the page says.
  */
 export function softwareApplicationLd(product: SiteProductId): Thing {
   const facts = APP_FACTS[product];
@@ -146,7 +146,9 @@ export function softwareApplicationLd(product: SiteProductId): Thing {
       ? 'Per user'
       : pricing.quantityFrom === 'warehouses'
         ? 'Per warehouse'
-        : 'Per organization';
+        : pricing.quantityFrom === 'people'
+          ? 'Per person'
+          : 'Per organization';
   return {
     ...base,
     description: facts.description,

@@ -1,8 +1,8 @@
 # Deploying KitStak Platform to Vercel
 
-Six Vercel projects (portal, crm, wms, projects, pulse + the `kitstak-website` marketing site at `apps/web`), all importing the same repo `KitStak/kitstak-platform`,
+Eight Vercel projects (portal, crm, wms, projects, pulse, crew, ledger + the `kitstak-website` marketing site at `apps/web`), all importing the same repo `KitStak/kitstak-platform`,
 distinguished only by **Root Directory**. KitStak Pulse is the fifth product app: see "KitStak Pulse" below for the one-time
-steps to add its project.
+steps to add its project. KitStak Crew and KitStak Ledger launched on 2026-12-02: see "KitStak Crew and Ledger" below.
 
 ## Per-project settings
 
@@ -13,7 +13,12 @@ steps to add its project.
 | Install Command | default (`pnpm install`) | default | default | default | default |
 | Build Command | default | default (`vercel-build` runs migrations — needs `DATABASE_URL`) | default | default | default (migrations are run by hand, see below) |
 | Node | 22.x | 22.x | 22.x | 22.x | 22.x |
+| Function region | `sfo1` | `sfo1` | `sfo1` | `sfo1` | `sfo1` |
 | Domain (prod) | `kitstak.app` | `crm.kitstak.app` | `wms.kitstak.app` | `projects.kitstak.app` | `pulse.kitstak.app` |
+
+Function region: every app that reads the database (Crew and Ledger too) pins `"regions": ["sfo1"]` in its
+`vercel.json`, next to the Supabase project in `us-west-1`. The code runs statements one at a time, so from
+`iad1` (the Vercel default) each statement cost about 70 ms. If the database moves, move the region with it.
 
 Enable "Include files outside the Root Directory" (on by default for pnpm
 workspaces — the apps import `packages/*`).
@@ -264,26 +269,65 @@ project for you, and `deploy/push-env.mjs` only pushes variables to a project th
 
 Optional: load the demo data with `pnpm --filter kitstak-pulse db:seed --org=<slug>`.
 
-## KitStak Crew and Ledger (preview apps)
+## KitStak Crew and Ledger (launched 2026-12-02)
 
-Deployed 2026-12-01 as Vercel projects `crew` and `ledger` (Root Directories `apps/crew` and `apps/ledger`),
-production target only. They are not sold yet: `previewAccess` locks every organization whose id is not in
-`KITSTAK_PREVIEW_ORGS`.
+Vercel projects `crew` and `ledger` (Root Directories `apps/crew` and `apps/ledger`, domains `crew.kitstak.app` and
+`ledger.kitstak.app`). Since 2026-12-02 they are paid modules: access follows `core.entitlements` (modules `crew` and
+`ledger`) exactly like Pulse, with the same `ENTITLEMENTS_DEV_ALLOW_ALL` posture, and `deploy/push-env.mjs` pushes
+them with the other apps. The preview list (`KITSTAK_PREVIEW_ORGS`, `previewAccess`) and `deploy/push-preview-env.mjs`
+are retired. Crew is priced per person (adding an active person past the people the plan pays for is refused with the
+plan's sentence); Ledger is a flat price with 5 included seats, and a sixth person with a role is refused.
 
-- **Migrations are run by hand**, after `@kitstak/db` (which the CRM production deploy applies on its own) and
-  before any deploy that needs them: `node deploy/with-prod-db.mjs pnpm --filter kitstak-crew db:migrate`, then
-  `kitstak-ledger`. Production has Crew 0000 to 0003 and Ledger 0000 to 0004.
-- **Environment:** `node deploy/push-preview-env.mjs`. Never set `ENTITLEMENTS_DEV_ALLOW_ALL` on these two
-  projects: it opens them to every organization (`push-env.mjs` sets it on the other five). To let an organization
-  in, put its id in `KITSTAK_PREVIEW_ORGS` in `deploy/secrets.env`, push, and redeploy both.
-- **Guard:** production always runs workspace statements as `crew_app` or `ledger_app`. `/api/health` answers 503
-  `degraded` when that role cannot be used, so a plain `ok` means the guard is in force. With the
-  `x-health-token` header (`PREVIEW_HEALTH_TOKEN` in `deploy/secrets.env`) it also says why.
-- **Domains:** `crew.kitstak.app` and `ledger.kitstak.app` are added to the projects. DNS for `kitstak.app` is at
-  GoDaddy: each needs a CNAME with the value the project's Domains tab shows.
-- **Sign in:** both origins are in the Portal's `TRUSTED_ORIGINS` (`push-env.mjs` keeps them there), or a person who
-  signs in on the way to one of them would stay in the Portal. Leave `NEXT_PUBLIC_CREW_URL` and `NEXT_PUBLIC_LEDGER_URL` off the other
-  apps until launch: they show the app switcher rows to every customer.
+### Launch steps, in order
+
+Run each from the repo root of the checkout that holds `deploy/secrets.env`. Keep `KITSTAK_PREVIEW_ORGS` in
+`deploy/secrets.env` until step 2 is done: the grant script reads it. Nothing reads it after that.
+
+1. **Migrate**, core first, then Crew, then Ledger (Ledger migrates last, it re asserts the module CHECK):
+   ```bash
+   node deploy/with-prod-db.mjs pnpm --filter @kitstak/db db:migrate       # 0015_core_crew_ledger_modules
+   node deploy/with-prod-db.mjs pnpm --filter kitstak-crew db:migrate      # 0004_crew_launch
+   node deploy/with-prod-db.mjs pnpm --filter kitstak-ledger db:migrate    # 0005_ledger_launch
+   ```
+   Production had Crew 0000 to 0003 and Ledger 0000 to 0004 before the launch.
+2. **Grant every preview org** a manual grant for `crew` and `ledger`, so nobody who used the preview is locked out:
+   ```bash
+   node deploy/grant-preview-orgs.mjs --dry-run   # lists the org ids from KITSTAK_PREVIEW_ORGS
+   node deploy/grant-preview-orgs.mjs             # grants both, then prints `grant list` per org
+   ```
+   It runs `pnpm --filter @kitstak/entitlements grant grant <org id> crew` (and `ledger`) through
+   `deploy/with-prod-db.mjs`. The grant CLI takes an org slug or an org id. A manual grant is never billed. Then
+   delete the `KITSTAK_PREVIEW_ORGS` line from `deploy/secrets.env`.
+3. **Push the environment:** `node deploy/push-env.mjs`. Every app gets `NEXT_PUBLIC_CREW_URL` and
+   `NEXT_PUBLIC_LEDGER_URL` and trusts both origins (the app switcher rows, the Portal tiles and the shared sign in).
+   Crew and Ledger get their database guard flag, `HEALTH_TOKEN` (`CREW_LEDGER_HEALTH_TOKEN` in
+   `deploy/secrets.env`, made on the first run; an older `PREVIEW_HEALTH_TOKEN` is reused) and lose
+   `KITSTAK_PREVIEW_ORGS`. `URL_CREW`, `URL_LEDGER`, `PROJECT_CREW` and `PROJECT_LEDGER` are optional (defaults
+   `https://crew.kitstak.app`, `https://ledger.kitstak.app`, `crew`, `ledger`). Check the line it prints about
+   `ENTITLEMENTS_DEV_ALLOW_ALL`: with `ENFORCE_ENTITLEMENTS=1` it is removed everywhere, Crew and Ledger included;
+   without it every organization can open every app.
+4. **Stripe:** `pnpm -F @kitstak/billing stripe:setup check` with the live key lists the Crew and Ledger prices
+   Stripe still needs; `pnpm -F @kitstak/billing stripe:setup apply` creates them. Run `check` again: it must be clean.
+5. **Redeploy all seven product projects** (portal, crm, wms, projects, pulse, crew, ledger) so each one picks up the
+   new variables and code. Redeploy Crew and Ledger last.
+
+### Check after the deploy
+
+- A preview org opens Crew and Ledger as before. An org without the module sees the lock screen, whose main button
+  opens the Portal plan picker with the app turned on (`/billing/plan?add=crew` or `add=ledger`); the API answers 402
+  `NOT_ENTITLED`.
+- The app switcher in every app lists Crew and Ledger with a plan badge; a row that is not in the plan opens the plan
+  picker with that app turned on. The Portal launcher shows their tiles once they are on the plan.
+- `/api/health` on both answers `ok`. 503 `degraded` means the `crew_app` or `ledger_app` role cannot be used; with
+  the `x-health-token` header it also says why.
+- To grant one more org by hand: `node deploy/with-prod-db.mjs pnpm --filter @kitstak/entitlements grant grant <org-slug> crew`.
+
+### Standing notes
+
+- **Migrations are run by hand**, after `@kitstak/db` (which the CRM production deploy applies on its own) and before
+  any deploy that needs them: `node deploy/with-prod-db.mjs pnpm --filter kitstak-crew db:migrate`, then `kitstak-ledger`.
+- **Guard:** production always runs workspace statements as `crew_app` or `ledger_app`.
+- **Domains:** DNS for `kitstak.app` is at GoDaddy: each app needs a CNAME with the value the project's Domains tab shows.
 
 ## Marketing site (`apps/web` → kitstak.com)
 

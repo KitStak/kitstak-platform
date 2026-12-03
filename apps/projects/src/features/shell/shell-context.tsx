@@ -22,8 +22,23 @@ export interface ShellContextValue {
   readonly org: ShellOrg;
   readonly orgRole: OrgRole;
   readonly orgs: readonly ShellOrg[];
-  readonly appUrls: { readonly portal: string; readonly crm: string; readonly wms: string; readonly projects: string; readonly pulse?: string; readonly crew?: string; readonly ledger?: string };
-  readonly modules: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean; readonly pulse?: boolean };
+  readonly appUrls: {
+    readonly portal: string;
+    readonly crm: string;
+    readonly wms: string;
+    readonly projects: string;
+    readonly pulse?: string;
+    readonly crew?: string;
+    readonly ledger?: string;
+  };
+  readonly modules: {
+    readonly crm: boolean;
+    readonly wms: boolean;
+    readonly projects: boolean;
+    readonly pulse?: boolean;
+    readonly crew?: boolean;
+    readonly ledger?: boolean;
+  };
   readonly integrations: { readonly crm: boolean; readonly wms: boolean };
   /** Sibling apps this org cannot use on any plan (app switcher shows them as "Not in your plan"). */
   readonly notInPlan?: readonly ('crm' | 'wms')[];
@@ -35,7 +50,7 @@ export interface ShellContextValue {
   readonly plan?: ShellPlan;
 }
 
-export type ShellProductId = 'crm' | 'wms' | 'projects' | 'pulse';
+export type ShellProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 /** docs/billing/CONTRACTS.md section 18. */
 export interface ShellPlan {

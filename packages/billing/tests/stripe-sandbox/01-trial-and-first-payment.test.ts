@@ -13,7 +13,7 @@ vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: trial with no card, then the first payment', () => {
   let box: Sandbox;
-  const selection = { products: ['crm'], seats: 2, warehouses: 1, interval: 'monthly' } as const;
+  const selection = { products: ['crm'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' } as const;
 
   beforeAll(async () => {
     box = await Sandbox.create(test!, '01 trial and first payment');

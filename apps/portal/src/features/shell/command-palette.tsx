@@ -41,11 +41,18 @@ export interface CommandPaletteProps {
   readonly projectsUrl?: string;
   /** KitStak Pulse origin (omitted: the Pulse entries are hidden). */
   readonly pulseUrl?: string;
-  /** KitStak Crew origin, passed only for an org the preview gate lets in (omitted: no Crew entry). */
+  /** KitStak Crew origin (omitted: the Crew entry is hidden). */
   readonly crewUrl?: string;
-  /** KitStak Ledger origin, passed only for an org the preview gate lets in (omitted: no Ledger entry). */
+  /** KitStak Ledger origin (omitted: the Ledger entry is hidden). */
   readonly ledgerUrl?: string;
-  readonly entitled: { readonly crm: boolean; readonly wms: boolean; readonly projects?: boolean; readonly pulse?: boolean };
+  readonly entitled: {
+    readonly crm: boolean;
+    readonly wms: boolean;
+    readonly projects?: boolean;
+    readonly pulse?: boolean;
+    readonly crew?: boolean;
+    readonly ledger?: boolean;
+  };
   /** A person who only manages billing: no app rows, no launcher and no setup guide. */
   readonly billingOnly?: boolean;
   /** false: no button in the bar; the palette still opens with Ctrl/⌘+K and '/'. */
@@ -337,30 +344,6 @@ export function CommandPalette({
                   Open Pulse
                 </PaletteItem>
               ) : null}
-              {crewUrl ? (
-                <PaletteItem
-                  value="open-crew"
-                  keywords={['crew', 'people', 'schedule', 'shifts', 'time clock', 'hours', 'time off']}
-                  onSelect={() => openApp(crewUrl)}
-                  icon={<AppIcon app="crew" size={20} className="-m-0.5" />}
-                  meta="People, shifts and the time clock"
-                  external
-                >
-                  Open Crew
-                </PaletteItem>
-              ) : null}
-              {ledgerUrl ? (
-                <PaletteItem
-                  value="open-ledger"
-                  keywords={['ledger', 'money', 'invoices', 'bills', 'books', 'accounting', 'bank']}
-                  onSelect={() => openApp(ledgerUrl)}
-                  icon={<AppIcon app="ledger" size={20} className="-m-0.5" />}
-                  meta="Bill it. Pay it. Close it."
-                  external
-                >
-                  Open Ledger
-                </PaletteItem>
-              ) : null}
               {pulseUrl && entitled.pulse ? (
                 <>
                   <PaletteItem
@@ -394,6 +377,30 @@ export function CommandPalette({
                     Jobs at risk
                   </PaletteItem>
                 </>
+              ) : null}
+              {crewUrl ? (
+                <PaletteItem
+                  value="open-crew"
+                  keywords={['crew', 'people', 'shifts', 'schedule', 'time clock', 'timesheets', 'staff', 'hours', 'time off']}
+                  onSelect={() => (entitled.crew ? openApp(crewUrl) : go('/billing?module=crew'))}
+                  icon={entitled.crew ? <AppIcon app="crew" size={20} className="-m-0.5" /> : <Lock aria-hidden className="size-4" />}
+                  meta={entitled.crew ? 'People, shifts and the time clock' : 'Locked. View billing'}
+                  external={entitled.crew}
+                >
+                  Open Crew
+                </PaletteItem>
+              ) : null}
+              {ledgerUrl ? (
+                <PaletteItem
+                  value="open-ledger"
+                  keywords={['ledger', 'invoices', 'bills', 'accounting', 'payments', 'close', 'books', 'money', 'bank']}
+                  onSelect={() => (entitled.ledger ? openApp(ledgerUrl) : go('/billing?module=ledger'))}
+                  icon={entitled.ledger ? <AppIcon app="ledger" size={20} className="-m-0.5" /> : <Lock aria-hidden className="size-4" />}
+                  meta={entitled.ledger ? 'Invoices, bills and month end close' : 'Locked. View billing'}
+                  external={entitled.ledger}
+                >
+                  Open Ledger
+                </PaletteItem>
               ) : null}
             </Command.Group>
           )}

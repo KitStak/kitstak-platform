@@ -1,25 +1,34 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { previewAccess, type Module } from '@kitstak/entitlements';
-import { getPortalSummary, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
+import type { Module } from '@kitstak/entitlements';
 import { formatDayShort } from '@kitstak/billing/catalog';
-import { DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
+import { getPortalSummary, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
+import { getMoneyTiles, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
-import { CREW_TILE_NAME, crewTileTagline } from '@/lib/crew-tile';
-import { getMoneyTiles, ledgerOpenFor, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
-import { LEDGER_TILE_NAME, LEDGER_TILE_TAGLINE, ledgerTileStat, moneyHomeTiles, type LedgerTileCounts, type MoneyHomeTile } from '@/lib/ledger-tile';
 import { requirePageSession } from '@/server/session';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { getBillingContext } from '@/server/billing/context';
 import { getOrgPlan, type ModuleState } from '@/server/entitlements';
 import { wasInOrganization } from '@/server/signup';
 import { plural, viewOnlyAsk, viewOnlyFix } from '@/features/billing/format';
-import { AppLauncher, type LauncherApp, type LauncherPlanNote } from '@/features/launcher/app-launcher';
+import {
+  AppLauncher,
+  type LauncherAction,
+  type LauncherApp,
+  type LauncherMoneyTile,
+  type LauncherPlanNote,
+  type LauncherShortcut,
+} from '@/features/launcher/app-launcher';
 import { getProjectsCardCounts } from '@/server/onboarding';
 import { CreateOrgForm } from '@/features/launcher/create-org-form';
 import { LogoMark } from '@/features/shell/logo';
+import { firstNameOf, pickGreeting } from '@/lib/greetings';
+import { buildSearchHints } from '@/lib/search-hints';
+import { getSearchHintNames } from '@/server/search-hints';
+import { crewTileTagline } from '@/lib/crew-tile';
+import { ledgerTileStat, moneyHomeTiles, type LedgerTileCounts } from '@/lib/ledger-tile';
 
 export const metadata: Metadata = { title: 'Apps' };
 
@@ -33,6 +42,8 @@ const PRODUCTS: Readonly<Record<Module, ProductCopy>> = {
   wms: { name: 'KitStak WMS', tagline: 'Warehouse operations' },
   projects: { name: 'KitStak Projects', tagline: 'Projects, programs and tasks' },
   pulse: { name: 'KitStak Pulse', tagline: 'Job performance and profitability' },
+  crew: { name: 'KitStak Crew', tagline: 'People, shifts and the time clock' },
+  ledger: { name: 'KitStak Ledger', tagline: 'Invoices, bills and month end close' },
 };
 
 function productUrl(module: Module): string {
@@ -45,67 +56,30 @@ function productUrl(module: Module): string {
       return env.NEXT_PUBLIC_PROJECTS_URL;
     case 'pulse':
       return env.NEXT_PUBLIC_PULSE_URL;
+    case 'crew':
+      return env.NEXT_PUBLIC_CREW_URL;
+    case 'ledger':
+      return env.NEXT_PUBLIC_LEDGER_URL;
   }
 }
 
 /**
- * The Crew tile (docs/crew/SPEC.md 8.7): only for an org the preview gate lets in, and only when Crew
- * is installed in this database. People on site now and weeks to approve come through the bridge;
- * when they cannot be read the tile still opens Crew with its plain description.
+ * The live words on the Crew tile (docs/crew/SPEC.md 8.7): people on site now and weeks to approve,
+ * read through the bridge. null when they cannot be read: the tile keeps its plain tagline.
  */
-async function crewTile(orgId: string): Promise<LauncherApp | null> {
-  if (previewAccess('crew', orgId) !== 'full') return null;
+async function crewTagline(orgId: string): Promise<string | null> {
   const summary = await getPortalSummary(db as unknown as CrewBridgeExecutor, { orgId });
-  if (!summary.available && summary.reason === 'not_installed') return null;
-  return {
-    module: 'crew',
-    name: CREW_TILE_NAME,
-    tagline: crewTileTagline(summary.available ? summary : null),
-    href: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
-    planNote: null,
-  };
+  return summary.available ? crewTileTagline(summary) : null;
 }
 
 /**
- * The Ledger tile and the home money tiles (docs/ledger/SPEC.md 9.7): only for an org the preview
- * gate lets in, and only when Ledger is installed here. The numbers come through the bridge with the
- * person's own Ledger rights, so each side is hidden from someone who may not see it. When they
- * cannot be read the tile still opens Ledger with its tagline.
+ * The Ledger numbers for this person (docs/ledger/SPEC.md 9.7), read with their own Ledger rights,
+ * so a side they may not see is never shown. null when they cannot be read (Ledger not installed
+ * here, or an error): the Ledger tile still opens, with no money cards.
  */
-async function ledgerHome(orgId: string, userId: string): Promise<{ readonly tile: LauncherApp; readonly money: readonly MoneyHomeTile[] } | null> {
-  const ledgerDb = db as unknown as LedgerBridgeExecutor;
-  const opened = await ledgerOpenFor(ledgerDb, orgId, (id) => previewAccess('ledger', id));
-  if (!opened.open) return null;
-  const tiles = await getMoneyTiles(ledgerDb, { orgId, userId });
-  const counts: LedgerTileCounts | null = tiles.available ? tiles : null;
-  return {
-    tile: { module: 'ledger', name: LEDGER_TILE_NAME, tagline: LEDGER_TILE_TAGLINE, stat: ledgerTileStat(counts), href: env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, ''), planNote: null },
-    money: moneyHomeTiles(counts),
-  };
-}
-
-/** The two money tiles under the apps: each opens its Ledger page. */
-function MoneyTiles({ tiles }: { readonly tiles: readonly MoneyHomeTile[] }) {
-  const base = env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
-  return (
-    <section aria-label="Money" className="mt-6 grid gap-5 sm:grid-cols-2" data-testid="home-money">
-      {tiles.map((tile) => (
-        <a
-          key={tile.key}
-          href={`${base}${tile.path}`}
-          target="_blank"
-          rel="noopener"
-          data-testid={`home-money-${tile.key}`}
-          className="flex flex-col rounded-2xl border border-border-default bg-panel p-5 transition-[border-color,box-shadow] duration-[var(--duration-fast)] ease-out hover:border-border-strong hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          <span className="text-sm font-medium text-fg-secondary">{tile.label}</span>
-          <span className="mt-1 text-2xl font-semibold tabular-nums text-fg">{tile.value}</span>
-          <span className="mt-1 text-xs text-fg-muted">{tile.caption}</span>
-          <span className="sr-only">(opens KitStak Ledger in a new tab)</span>
-        </a>
-      ))}
-    </section>
-  );
+async function ledgerCounts(orgId: string, userId: string): Promise<LedgerTileCounts | null> {
+  const tiles = await getMoneyTiles(db as unknown as LedgerBridgeExecutor, { orgId, userId });
+  return tiles.available ? tiles : null;
 }
 
 /**
@@ -140,8 +114,8 @@ function NoAppsOnPlan({ canSeeBilling, canStartTrial, askWho }: { readonly canSe
       <p className="text-md font-semibold text-fg">No apps on your plan yet</p>
       <p className="mt-1 text-sm text-fg-secondary">
         {canSeeBilling
-          ? 'Add CRM, WMS, Projects or Pulse to start using them here.'
-          : `Ask ${askWho} to add CRM, WMS, Projects or Pulse. They will show up here.`}
+          ? 'Add CRM, WMS, Projects, Pulse, Crew or Ledger to start using them here.'
+          : `Ask ${askWho} to add CRM, WMS, Projects, Pulse, Crew or Ledger. They will show up here.`}
       </p>
       {canSeeBilling ? (
         <Link
@@ -225,39 +199,78 @@ export default async function LauncherPage() {
     }
   };
 
-  // The Projects card says what is in it ("9 projects · 4 programs") once anything is.
-  const projectsCounts = modules.some((state) => state.module === 'projects' && state.entitled)
-    ? await getProjectsCardCounts(activeOrg.id)
-    : null;
+  // The Projects card says what is in it ("9 projects · 4 programs") once anything is. The Crew and
+  // Ledger tiles carry live numbers, read only when the plan opens that app.
+  const entitledTo = (module: Module): boolean => modules.some((state) => state.module === module && state.entitled);
+  const [projectsCounts, hintNames, crewLive, ledger] = await Promise.all([
+    entitledTo('projects') ? getProjectsCardCounts(activeOrg.id) : null,
+    getSearchHintNames(activeOrg.id),
+    entitledTo('crew') ? crewTagline(activeOrg.id) : null,
+    entitledTo('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,
+  ]);
 
   // Apps that are not on the plan are left out; Billing lists them. A view only app still opens.
-  const planApps: readonly LauncherApp[] = modules
+  const apps: readonly LauncherApp[] = modules
     .filter((state) => state.entitled)
     .map((state) => ({
       module: state.module,
       ...PRODUCTS[state.module],
       ...(state.module === 'projects' && projectsCounts ? { tagline: projectsCounts.label } : {}),
+      ...(state.module === 'crew' && crewLive ? { tagline: crewLive } : {}),
+      ...(state.module === 'ledger' ? { stat: ledgerTileStat(ledger) } : {}),
       href: productUrl(state.module),
       planNote: planNoteFor(state),
     }));
-  const [crew, ledger] = await Promise.all([crewTile(activeOrg.id), ledgerHome(activeOrg.id, session.user.id)]);
-  const apps: readonly LauncherApp[] = [...planApps, ...(crew ? [crew] : []), ...(ledger ? [ledger.tile] : [])];
 
-  return (
-    <DashboardFrame app="portal" className="mx-auto w-full max-w-[1110px]">
-      <DashboardHeader title="Your apps" />
-      {apps.length > 0 ? (
-        <>
-          <AppLauncher apps={apps} />
-          {ledger && ledger.money.length > 0 ? <MoneyTiles tiles={ledger.money} /> : null}
-        </>
-      ) : (
+  // The Ledger money cards under the app row: each opens its Ledger page.
+  const ledgerBase = env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
+  const money: readonly LauncherMoneyTile[] = moneyHomeTiles(ledger).map((tile) => ({
+    key: tile.key,
+    label: tile.label,
+    value: tile.value,
+    caption: tile.caption,
+    href: `${ledgerBase}${tile.path}`,
+  }));
+
+  // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
+  const canInvite = activeOrg.role === 'owner' || activeOrg.role === 'admin';
+  const actions: readonly LauncherAction[] = [
+    ...(canInvite ? [{ id: 'invite', label: 'Invite a teammate', href: '/settings/organization' }] : []),
+    ...(access?.canView ? [{ id: 'billing', label: 'Plan and billing', href: '/billing' }] : []),
+    { id: 'api-tokens', label: 'API tokens', href: '/settings/api-tokens' },
+    { id: 'account', label: 'Your account', href: '/settings/account' },
+  ];
+  // The last icon in the row adds more apps. Billing is where an owner adds one and a member asks for one.
+  const shortcut: LauncherShortcut = { label: 'Add more', href: '/billing' };
+
+  if (apps.length === 0) {
+    return (
+      <section className="mx-auto w-full max-w-[720px]">
+        <h1 className="mb-6 text-2xl font-semibold tracking-[-0.02em] text-fg">Your apps</h1>
         <NoAppsOnPlan
           canSeeBilling={access?.canView ?? false}
           canStartTrial={(access?.canStartTrial ?? false) && plan.phase === 'none' && plan.trialEligible}
           askWho={askWho}
         />
-      )}
-    </DashboardFrame>
+      </section>
+    );
+  }
+
+  // A new greeting each visit, in the organization's time zone ("Good morning" only in the morning).
+  const greeting = pickGreeting(new Date(), timeZone);
+
+  // Questions about the team's own customers and job types, picked on the server like the greeting.
+  const searchHints = buildSearchHints(hintNames);
+
+  return (
+    <AppLauncher
+      greeting={greeting}
+      firstName={firstNameOf(session.user.name)}
+      searchHints={searchHints}
+      apps={apps}
+      actions={actions}
+      shortcut={shortcut}
+      money={money}
+    />
   );
 }
