@@ -109,7 +109,14 @@ export async function ImportsPage() {
                       {batch.createdByName} · {formatWhen(batch.createdAt)}
                     </TableCell>
                     <TableCell>
-                      {batch.status === 'uploading' || batch.status === 'checked' ? (
+                      {batch.status === 'stopped' ? (
+                        <span className="flex items-center gap-1">
+                          <ButtonLink href={routes.importBatch(batch.id)} variant="ghost" size="sm" testId="import-retry">
+                            Retry
+                          </ButtonLink>
+                          <DiscardImport batchId={batch.id} fileName={batch.fileName ?? 'this file'} />
+                        </span>
+                      ) : batch.status === 'uploading' || batch.status === 'checked' ? (
                         <DiscardImport batchId={batch.id} fileName={batch.fileName ?? 'this file'} />
                       ) : null}
                     </TableCell>

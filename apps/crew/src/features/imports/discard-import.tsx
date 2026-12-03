@@ -1,6 +1,7 @@
 'use client';
-/** Takes an import that was never brought in (still sending, or checked and left) off the list. */
+/** Takes an import that was never brought in (still sending, stopped, or checked and left) off the list. */
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
 import { Button, ConfirmDialog } from '@/components/ui';
 import { discardImportAction } from '@/server/actions/imports';
@@ -9,11 +10,15 @@ import { useRun } from '@/features/people/bits';
 export function DiscardImport({
   batchId,
   fileName,
+  afterHref,
 }: {
   readonly batchId: string;
   readonly fileName: string;
+  /** Where to go once it is gone (the file's own page no longer exists). */
+  readonly afterHref?: string;
 }) {
   const { run, pending } = useRun();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -35,8 +40,10 @@ export function DiscardImport({
         confirmLabel="Discard"
         loading={pending === 'discard'}
         onConfirm={async () => {
-          if (await run('discard', () => discardImportAction({ batchId }), { success: 'Import discarded' }))
+          if (await run('discard', () => discardImportAction({ batchId }), { success: 'Import discarded', refresh: !afterHref })) {
             setOpen(false);
+            if (afterHref) router.push(afterHref);
+          }
         }}
       />
     </>

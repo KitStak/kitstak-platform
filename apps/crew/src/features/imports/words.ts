@@ -1,6 +1,7 @@
 /** Words for import states and row actions (pure, server and client). */
 export const BATCH_STATUS: Readonly<Record<string, { readonly label: string; readonly tone: 'neutral' | 'success' | 'warning' | 'danger' | 'info' }>> = {
   uploading: { label: 'Sending', tone: 'neutral' },
+  stopped: { label: 'Stopped', tone: 'warning' },
   mapped: { label: 'Mapped', tone: 'neutral' },
   checked: { label: 'Checked, not in yet', tone: 'info' },
   committed: { label: 'Brought in', tone: 'success' },
@@ -26,3 +27,4 @@ export const NEW_WORDS: Readonly<Record<string, { readonly made: string; readonl
   plan_inputs: { made: 'New work', one: 'plan row', many: 'plan rows', done: 'Plan rows brought in', undo: 'Work this file added comes off the plan. Work it changed goes back to how it was.' },
   skills: { made: 'New skills', one: 'skill level', many: 'skill levels', done: 'Skill levels brought in', undo: 'Levels this file set go back to how they were. Skills it added to the list leave again when nobody else has them.' },
 };
+

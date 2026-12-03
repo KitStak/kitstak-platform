@@ -25,6 +25,7 @@ import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew } from '@/lib/permissions';
 import { centsToDecimal } from '@/lib/money';
 import { toCsv } from '@/lib/csv/write';
+import { shownBatchStatus } from '@/lib/import-status';
 import { PEOPLE_COLUMN_KEYS, PEOPLE_COLUMNS, readPeopleRow, type CellIssue, type PeopleColumnKey, type PeopleRowValues, type PersonKind } from '@/lib/csv/people';
 import { accessDenied, crewAccessFor, type CrewAccess } from './access';
 import { inTx, isUuid, todayInZone, type DomainContext } from './_shared';
@@ -742,7 +743,7 @@ function toSummary(batch: typeof importBatches.$inferSelect, createdByName: stri
     id: batch.id,
     stream: batch.stream,
     fileName: batch.fileName,
-    status: batch.status,
+    status: shownBatchStatus(batch.status, batch.updatedAt),
     totalRows: batch.totalRows,
     counts: { create: batch.createCount, update: batch.updateCount, unchanged: batch.unchangedCount, skip: batch.skipCount, error: batch.errorCount, warning: batch.warningCount },
     createdAt: batch.createdAt.toISOString(),

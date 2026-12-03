@@ -3,11 +3,14 @@ import { useState } from 'react';
 import { Download, Undo2, Upload } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Checkbox, ConfirmDialog, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, ToggleGroup, type BadgeTone } from '@/components/ui';
+import { ButtonLink } from '@/components/crew/button-link';
 import { checkImportAction, commitImportAction, undoImportAction } from '@/server/actions/imports';
 import type { ImportBatchDetail } from '@/server/domain/imports';
 import { formatWhen } from '@/lib/dates';
 import { useRun } from '@/features/people/bits';
 import { PinSlipsButton } from '@/features/people/pin-slips';
+import { routes } from '@/lib/routes';
+import { DiscardImport } from './discard-import';
 import { BATCH_STATUS, NEW_WORDS, ROW_ACTION } from './words';
 
 function Count({ label, value, tone }: { readonly label: string; readonly value: number; readonly tone: BadgeTone }) {
@@ -42,6 +45,24 @@ export function ImportBatchView({ detail }: { readonly detail: ImportBatchDetail
           <Count label="Looks the same, left out" value={batch.counts.skip} tone="warning" />
           <Count label="Errors" value={batch.counts.error} tone="danger" />
         </div>
+        {batch.status === 'stopped' ? (
+          <div className="mt-4 flex flex-col gap-3" data-testid="import-stopped">
+            <p className="text-sm text-fg-secondary">
+              This file stopped while it was sending: the page that sent it was closed or lost the network. {batch.totalRows} {batch.totalRows === 1 ? 'row' : 'rows'} arrived. Check the rows that arrived, send the whole file again, or discard it.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {batch.totalRows > 0 ? (
+                <Button loading={pending === 'retry'} onClick={() => void run('retry', () => checkImportAction({ batchId: batch.id }))} data-testid="import-retry-check">
+                  Check the {batch.totalRows} {batch.totalRows === 1 ? 'row' : 'rows'} that arrived
+                </Button>
+              ) : null}
+              <ButtonLink href={routes.importCenter()} variant="secondary" icon={<Upload aria-hidden />} testId="import-send-again">
+                Send the file again
+              </ButtonLink>
+              <DiscardImport batchId={batch.id} fileName={batch.fileName ?? 'this file'} afterHref={routes.importCenter()} />
+            </div>
+          </div>
+        ) : null}
         {batch.status === 'checked' ? (
           <div className="mt-4 flex flex-col gap-3">
             <Checkbox
