@@ -6,19 +6,11 @@
  *   flow 6: a dispute on a line, reminders ask only for the rest, resolved with a credit note.
  * Each flow starts from a fresh Ledger seed of the kitstak org and saves a screenshot per step.
  */
-import { expect, test, type Page, type TestInfo } from './support/test';
+import { expect, test, type Page } from './support/test';
+import { resetShots, shot } from './support/flow';
 import { LEDGER_STATUS_LABELS } from '@kitstak/ledger-bridge/types';
 import { customerCreditCents, customerId, draftOf, invoiceByNumber, reseedLedger } from './support/db';
 
-let step = 0;
-
-async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
-  step += 1;
-  await page.waitForLoadState('networkidle').catch(() => undefined);
-  const file = info.outputPath(`${String(step).padStart(2, '0')}-${name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
-  await info.attach(name, { path: file, contentType: 'image/png' });
-}
 
 /** No horizontal page scroll at any width (SPEC 12): wide tables scroll inside their panel. */
 async function expectNoPageScroll(page: Page): Promise<void> {
@@ -35,7 +27,7 @@ const cents = (value: string) => {
 };
 
 test.beforeEach(() => {
-  step = 0;
+  resetShots();
   reseedLedger();
 });
 

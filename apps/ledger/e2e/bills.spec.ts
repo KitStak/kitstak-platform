@@ -12,16 +12,8 @@ import { deflateSync } from 'node:zlib';
 import { expect, newFlowContext, request, test, type Browser, type BrowserContext, type Page, type TestInfo } from './support/test';
 import { one, reseedLedger } from './support/db';
 import { AUTH_STATE, BASE_URL, credentials } from './support/env';
+import { resetShots, shot } from './support/flow';
 
-let step = 0;
-
-async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
-  step += 1;
-  await page.waitForLoadState('networkidle').catch(() => undefined);
-  const file = info.outputPath(`${String(step).padStart(2, '0')}-${name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
-  await info.attach(name, { path: file, contentType: 'image/png' });
-}
 
 async function expectNoPageScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -81,7 +73,7 @@ function photo(): Buffer {
 }
 
 test.beforeEach(() => {
-  step = 0;
+  resetShots();
   reseedLedger();
 });
 

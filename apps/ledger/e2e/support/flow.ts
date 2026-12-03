@@ -17,7 +17,9 @@ export async function shot(page: Page, info: TestInfo, name: string): Promise<vo
   step += 1;
   await page.waitForLoadState('networkidle').catch(() => undefined);
   const file = info.outputPath(`${String(step).padStart(2, '0')}-${name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  // caret 'initial': Playwright otherwise hides the caret by writing an inline caret-color onto every input, and a page
+  // still hydrating on a dev server then logs a React hydration mismatch for each (Radix's hidden inputs on /welcome).
+  await page.screenshot({ path: file, fullPage: true, caret: 'initial' });
   await info.attach(name, { path: file, contentType: 'image/png' });
 }
 
