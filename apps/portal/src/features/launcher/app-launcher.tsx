@@ -7,13 +7,16 @@ import { AppIcon, type AppIconId } from '@kitstak/ui/app-icon';
 import { LogoMark } from '@kitstak/ui/logo';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { filterApps, type SearchableApp } from '@/lib/app-search';
+import { looksLikeQuestion, parseQuestion } from '@/lib/ask/parse';
 import { normalizeQuery, recordQuery } from '@/lib/search/query';
 import { rankResults } from '@/lib/search/rank';
 import type { SearchResult } from '@/lib/search/types';
 import { cn } from '@/components/ui';
+import { AskAnswer } from './ask-answer';
 import { reportSearch } from './search-log';
 import { SearchHint } from './search-hint';
 import { APP_LABEL, SearchResults, opensNewTab, optionId } from './search-results';
+import { browserToday, useAsk } from './use-ask';
 import { useRecordSearch } from './use-record-search';
 
 /**
@@ -100,6 +103,14 @@ function shortName(name: string): string {
 /** Rows the list under the box shows. The same number the server answers with. */
 const MAX_ROWS = 10;
 
+/** The link of the row that asks. It only marks the row: the box answers on this page. */
+const ASK_HREF = '#ask';
+
+/** The row that asks what is typed as a question, instead of looking for a record with that name. */
+function askRow(question: string): SearchResult {
+  return { id: 'ask', app: 'portal', kind: 'question', title: `Ask: ${question}`, subtitle: 'Answered here, from your own records', href: ASK_HREF };
+}
+
 /** An app as a row of the list, so "crm" finds the app itself next to its records. */
 function appRow(app: LauncherApp): SearchResult {
   return { id: app.module, app: app.module, kind: 'app', title: app.name, subtitle: app.tagline, href: app.href, keywords: [app.module] };
@@ -110,8 +121,8 @@ function appRow(app: LauncherApp): SearchResult {
  * action pills, then a single row of app icons with their names. Typing opens a list under the box:
  * the apps, their pages and the organization's own records that match (customers, jobs, orders,
  * invoices, SKUs, people). Arrow keys move through it, Enter opens the row in its app, Esc clears
- * the box. The empty box shows questions about the team's own work, one at a time (they only hint
- * at the questions to come: nothing answers them yet).
+ * the box. Text that reads as a question gets an "Ask" row: picking it answers on this page, under
+ * the box, by fixed rules on the server (src/server/ask). The empty box shows things to type.
  */
 export function AppLauncher({
   greeting,
@@ -147,11 +158,19 @@ export function AppLauncher({
 
   const search = useRecordSearch(query);
   const cleanQuery = normalizeQuery(query);
-  const rows = useMemo(
+  const ask = useAsk();
+  const rows = useMemo(() => {
+    if (cleanQuery === null) return [];
     // Rows of an earlier answer stay only while they still match what is typed now.
-    () => (cleanQuery === null ? [] : rankResults([...apps.map(appRow), ...search.results], cleanQuery, MAX_ROWS)),
-    [apps, cleanQuery, search.results],
-  );
+    const found = rankResults([...apps.map(appRow), ...search.results], cleanQuery, MAX_ROWS);
+    // A question the rules know goes first, so Enter asks it. Text that only reads like a question
+    // goes last: it may still be a name, and the box does not guess.
+    if (parseQuestion(typed, browserToday()) !== null) return [askRow(typed), ...found.slice(0, MAX_ROWS - 1)];
+    if (looksLikeQuestion(typed)) return [...found.slice(0, MAX_ROWS - 1), askRow(typed)];
+    return found;
+  }, [apps, cleanQuery, search.results, typed]);
+  /** Rows that are records, pages or apps: what the search itself found. */
+  const foundCount = rows.filter((row) => row.kind !== 'question').length;
   const answered = search.status === 'done' && search.answeredQuery === recordQuery(query);
   const showPanel = panelOpen && searching;
   const active = Math.max(
@@ -164,7 +183,8 @@ export function AppLauncher({
   let note: string | null = null;
   if (search.status === 'error') note = search.error;
   else if (failedApps !== '') note = `Could not search ${failedApps} right now. Other apps are shown.`;
-  else if (rows.length > 0) note = null;
+  else if (foundCount > 0) note = null;
+  else if (rows.length > 0 && answered) note = null;
   else if (recordQuery(query) === null) note = 'Keep typing to search your records.';
   else if (answered) note = `Nothing matches “${typed}”.`;
   else note = 'Searching…';
@@ -174,17 +194,25 @@ export function AppLauncher({
     // Only the answer to what is typed now counts, and not one with an app missing: that is not a miss.
     if (!answered || cleanQuery === null || search.failed.length > 0 || loggedQuery.current === cleanQuery) return;
     loggedQuery.current = cleanQuery;
-    reportSearch({ q: cleanQuery, count: rows.length, picked: null });
+    reportSearch({ q: cleanQuery, count: foundCount, picked: null });
   };
 
   const logPick = (result: SearchResult, index: number) => {
     if (cleanQuery === null) return;
     loggedQuery.current = cleanQuery;
-    reportSearch({ q: cleanQuery, count: rows.length, picked: { app: result.app, kind: result.kind, position: index } });
+    reportSearch({ q: cleanQuery, count: foundCount, picked: { app: result.app, kind: result.kind, position: index } });
   };
 
   const open = (result: SearchResult, index: number) => {
     logPick(result, index);
+    if (result.kind === 'question') {
+      // The answer shows under the box, so the list gets out of its way.
+      setPanelOpen(false);
+      // Enter again on a question that is already answered below asks nothing new.
+      const shownAlready = ask.state.question === typed && ask.state.status !== 'idle' && ask.state.response?.ok !== false;
+      if (!shownAlready) ask.ask(typed);
+      return;
+    }
     if (opensNewTab(result)) window.open(withThemeParam(result.href), '_blank', 'noopener');
     else router.push(result.href);
   };
@@ -195,6 +223,7 @@ export function AppLauncher({
     loggedQuery.current = null;
     setQuery('');
     setActiveHref(null);
+    ask.clear();
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -225,7 +254,7 @@ export function AppLauncher({
 
   const onPick = (result: SearchResult, index: number, event: MouseEvent<HTMLAnchorElement>) => {
     // Ctrl, Cmd, Shift or the middle button: the browser opens the link its own way. It is still a pick.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+    if (result.kind !== 'question' && (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) {
       logPick(result, index);
       return;
     }
@@ -305,6 +334,8 @@ export function AppLauncher({
         ) : null}
       </form>
 
+      <AskAnswer state={ask.state} onAsk={ask.ask} onClose={ask.clear} />
+
       {actions.length > 0 ? (
         <nav aria-label="Quick actions" className="mt-5 flex max-w-[760px] flex-wrap justify-center gap-2.5">
           {actions.map((action) => (
@@ -336,7 +367,7 @@ export function AppLauncher({
         ) : null}
       </section>
 
-      {searching && shown.length === 0 && !showPanel ? (
+      {searching && shown.length === 0 && !showPanel && ask.state.status === 'idle' ? (
         <p role="status" className="mt-2 text-md text-fg-secondary">
           No apps match “{query.trim()}”.
         </p>

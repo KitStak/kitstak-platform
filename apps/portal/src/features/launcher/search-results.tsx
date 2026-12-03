@@ -1,6 +1,6 @@
 'use client';
 import type { MouseEvent } from 'react';
-import { ArrowUpRight, CornerDownLeft } from 'lucide-react';
+import { ArrowUpRight, CornerDownLeft, MessageCircleQuestion } from 'lucide-react';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { cn } from '@/components/ui';
 import type { SearchApp, SearchKind, SearchResult } from '@/lib/search/types';
@@ -18,6 +18,7 @@ export const APP_LABEL: Readonly<Record<SearchApp, string>> = {
 const KIND_LABEL: Readonly<Record<SearchKind, string>> = {
   app: 'App',
   page: 'Page',
+  question: 'Answer',
   customer: 'Customer',
   vendor: 'Vendor',
   person: 'Person',
@@ -36,7 +37,7 @@ const KIND_LABEL: Readonly<Record<SearchKind, string>> = {
 
 /** "Pulse › Job". An app row is just "App": its title already names it. */
 function whereLabel(result: SearchResult): string {
-  if (result.kind === 'app') return KIND_LABEL.app;
+  if (result.kind === 'app' || result.kind === 'question') return KIND_LABEL[result.kind];
   return `${APP_LABEL[result.app]} › ${KIND_LABEL[result.kind]}`;
 }
 
@@ -102,7 +103,7 @@ export function SearchResults({ listId, results, activeIndex, note, noteTone, an
                 )}
               >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-app">
-                  <AppIcon app={result.app} size={20} />
+                  {result.kind === 'question' ? <MessageCircleQuestion aria-hidden className="size-4 text-icon-strong" /> : <AppIcon app={result.app} size={20} />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-fg">{result.title}</span>

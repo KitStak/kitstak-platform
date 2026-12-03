@@ -39,6 +39,7 @@ everything from zero, in journal order.
 | `0013_core_api_tokens_fks.sql` | idx 15 | The two `core.api_tokens` foreign keys (organization, user; ON DELETE CASCADE) that `0012` skipped: its guard matched CRM's `crm.api_tokens` constraints of the same names. New names `core_api_tokens_org_id_fk` and `core_api_tokens_user_id_fk`, guarded on name and table. Deletes token rows whose person or organization is already gone first. `0012` is left as applied (its hash is recorded). |
 | `0014_core_api_token_apps.sql` | idx 16 | Platform API tokens may name Crew and Ledger: widens the scope CHECK of `core.api_tokens` and the app CHECK of `core.api_token_events` (new names `api_tokens_scopes_v2_check`, `api_token_events_app_v2_check`, added before the old ones are dropped). |
 | `0016_core_search_log.sql` | idx 18 | `core.search_log`: one row per finished Portal home page search (typed text, record count, the row opened if any). Misses and picks tune the search. FKs `core_search_log_org_id_fk` (CASCADE) and `core_search_log_user_id_fk` (SET NULL), guarded. RLS enabled, no policies. Written by `apps/portal/src/app/api/search/log/route.ts`. |
+| `0017_core_ask_log.sql` | idx 19 | `core.ask_log`: one row per question asked in the Portal home page box (typed text, the kind of question, how it ended, thumbs up or down). The misses say which question to add next. FKs `core_ask_log_org_id_fk` (CASCADE) and `core_ask_log_user_id_fk` (SET NULL), guarded. RLS enabled, no policies. Written by `apps/portal/src/app/api/ask/route.ts`. |
 
 ## Conventions (§2.2)
 

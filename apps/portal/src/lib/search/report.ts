@@ -5,6 +5,7 @@ const APPS: readonly SearchApp[] = ['portal', 'crm', 'wms', 'projects', 'pulse',
 const KINDS: readonly SearchKind[] = [
   'app',
   'page',
+  'question',
   'customer',
   'vendor',
   'person',
