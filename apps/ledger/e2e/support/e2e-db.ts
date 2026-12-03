@@ -202,7 +202,7 @@ export async function ensureE2eDatabase(devUrl: string, e2eUrl: string): Promise
       );
       if (others.rowCount) {
         throw new Error(
-          `The e2e database ${name} needs a rebuild (the dev schema changed), but ${others.rowCount} connection(s) use it (${[...new Set(others.rows.map((row) => row.application_name || 'unnamed'))].join(', ')}). Stop the e2e servers (ports 3000, 3100, 3300, 3700, 3701) and run again.`,
+          `The e2e database ${name} needs a rebuild (the dev schema changed), but ${others.rowCount} connection(s) use it (${[...new Set(others.rows.map((row) => row.application_name || 'unnamed'))].join(', ')}). Stop the e2e servers (Ledger: ports 3000, 3100, 3300, 3700, 3701; Crew: 3800) and run again.`,
         );
       }
       await client.query(`drop database "${name}"`);

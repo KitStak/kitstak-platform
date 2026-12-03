@@ -1,27 +1,40 @@
 import { defineConfig, devices } from '@playwright/test';
-import { BASE_URL, PHONE_AUTH_STATE } from './e2e/support/env';
+import { BASE_URL, PHONE_AUTH_STATE, databaseUrl } from './e2e/support/env';
 
 /**
- * Browser checks (docs/crew/SPEC.md section 13) against a running Crew with the seed loaded. Use a
- * production build: offline hydration of the kiosk never works under `next dev`.
- *   pnpm build && pnpm start          (port 3800, or your own port with E2E_BASE_URL)
- *   pnpm e2e
- * Global setup makes the clock test people (numbers 9901 to 9909 at MLT1, PIN 2468) and a phone
- * clock test login; global teardown removes them (set E2E_KEEP_PEOPLE=1 to keep them). The flows
- * share those rows, so they run one at a time against the local database (e2e/support/env.ts refuses
- * a remote one). The kiosk runs on a 1024 x 768 tablet, the phone clock 390 wide.
- * Global setup also signs in the MLT1 supervisor (j.okafor@) and payroll (finance@) for flows 7 and 8
- * (approve-week, payroll-export), which run 1440 and 390 wide in light and dark. Flow 7 approves and
- * reopens the seeded MLT1 week, so the next run puts it back with `db:seed --reset-clock` (about 45 s).
- * Flow 10 (time-off) gives the phone clock test person two published shifts (yesterday and today), runs the
- * day rollover with `db:rollover`, and removes what it made afterwards (e2e/support/time-off.ts).
+ * Browser checks (docs/crew/SPEC.md section 13), the same fast harness as the Ledger suite
+ * (apps/ledger/AGENTS.md, "Browser flows"):
+ * - Database: never the dev one. Global setup clones it into `<dev name>_crew_e2e` when it is missing or
+ *   the dev schema moved on, runs the Crew seed for every org with `--reset-clock` once a day (or when the
+ *   Crew code changed), makes the clock test people (numbers 9901 to 9909 at MLT1, PIN 2468) and a phone
+ *   clock test login, and snapshots every app table. Each test starts by putting back only the tables
+ *   written since (support/test.ts, about a second, no dropped connections), so flow 7 approving the
+ *   MLT1 week or flow 10's rollover never leak into the next test. E2E_RESEED=1 forces the seed.
+ * - Server: a production build (offline hydration of the kiosk never works under `next dev`), built only
+ *   when the source changed (apps/ledger/e2e/support/serve.ts, `.next/prod`, E2E_REBUILD=1 forces it),
+ *   then `next start` on the e2e database. A Crew already answering on E2E_BASE_URL is reused; global
+ *   setup refuses one that is not on the e2e database.
+ * - Projects: the kiosk on a 1024 x 768 tablet, the phone clock 390 wide, the desk flows 1440 and 390 wide
+ *   in light and dark. The flows share one database, so they run one at a time.
  */
+const port = Number(new URL(BASE_URL).port || 80);
+const serverEnv = { DATABASE_URL: databaseUrl(), DIRECT_URL: databaseUrl(), DATABASE_URL_UNPOOLED: databaseUrl() };
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
   outputDir: './test-results',
   globalSetup: './e2e/global-setup.ts',
-  globalTeardown: './e2e/global-teardown.ts',
+  webServer: {
+    command: `pnpm exec tsx ../ledger/e2e/support/serve.ts crew ${port} .next-prod`,
+    port,
+    reuseExistingServer: true,
+    stdout: 'ignore',
+    stderr: 'pipe',
+    env: { ...serverEnv, E2E_SERVE_SET: Object.keys(serverEnv).join(',') },
+    // A cold production build takes 1 to 3 minutes.
+    timeout: 600_000,
+  },
   timeout: 180_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,
@@ -31,7 +44,8 @@ export default defineConfig({
     baseURL: BASE_URL,
     navigationTimeout: 90_000,
     actionTimeout: 20_000,
-    trace: 'retain-on-failure',
+    // A trace for a failed flow with DOM snapshots but no screencast (the Ledger suite's choice); E2E_TRACE=full records it too.
+    trace: process.env.E2E_TRACE === 'full' ? 'retain-on-failure' : { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : undefined,
   },
   projects: [
@@ -48,22 +62,22 @@ export default defineConfig({
     // Flows 7, 8, 10 and 11 (approve the week, payroll export, time off, labor plan) and Phase 6 skills: 1440 and 390 wide, light and dark.
     {
       name: 'desk-light',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan|import)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'light' },
     },
     {
       name: 'desk-dark',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan|import)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, colorScheme: 'dark' },
     },
     {
       name: 'phone-light',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan|import)\.spec\.ts/,
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'light' },
     },
     {
       name: 'phone-dark',
-      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan)\.spec\.ts/,
+      testMatch: /(approve-week|payroll-export|time-off|skills|plan|sign-in|lead-scan|import)\.spec\.ts/,
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, colorScheme: 'dark' },
     },
     {

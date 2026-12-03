@@ -9,7 +9,7 @@
  * the shift" checked. Then the schedule grid and Today show the person Out, Attendance has no event for
  * yesterday (and the rollover run again does not bring one back), and My work says Approved.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/test';
 import { PHONE_AUTH_STATE, SUPERVISOR_AUTH_STATE } from './support/env';
 import { contextAs } from './support/contexts';
 import { arrangeTimeOffStory, clearTimeOffStory, liveEventsOn, runRollover, type TimeOffStory } from './support/time-off';

@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Client } from 'pg';
-import { CREW_DIR, ORG_SLUG, SITE_CODE } from './env';
+import { CREW_DIR, e2eDbEnv, ORG_SLUG, SITE_CODE } from './env';
 import { PHONE, withDb } from './db';
 
 /** Marks the rows this flow makes, so cleanup never touches the seeded schedule. */
@@ -131,7 +131,7 @@ export function runRollover(from: string): { readonly added: number; readonly re
     cwd: CREW_DIR,
     encoding: 'utf8',
     timeout: 120_000,
-    env: { ...process.env, NODE_ENV: 'development' },
+    env: e2eDbEnv(),
   });
   if (result.status !== 0) throw new Error(`db:rollover failed: ${(result.stderr || result.stdout || String(result.error)).slice(-1500)}`);
   const last = result.stdout.trim().split('\n').pop() ?? '{}';

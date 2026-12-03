@@ -3,14 +3,13 @@
  * database, and the reset that puts them back. The Phase 4 seed leaves, for org `kitstak`:
  *   - MLT1 last week waiting for approval, with one forgotten clock out (last Wednesday, Phase 3);
  *   - KS2 last week approved and sent to payroll once.
- * Flow 7 approves and reopens MLT1, so the next run finds the week changed: `ensureWaitingWeek` then runs
- * `db:seed --reset-clock` (about 45 seconds), which makes the clock story again from scratch.
+ * Flow 7 approves and reopens MLT1; the snapshot restore before each test (support/test.ts) puts it back.
  */
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Client } from 'pg';
-import { CREW_DIR, ORG_SLUG } from './env';
+import { CREW_DIR, e2eDbEnv, ORG_SLUG } from './env';
 import { withDb } from './db';
 
 export interface SiteWeek {
@@ -69,26 +68,42 @@ async function findWaiting(): Promise<MissingOut | null> {
   });
 }
 
-/** Runs the Crew seed with `--reset-clock` (the clock story again, from scratch, with today's dates). */
-export function reseedClock(): void {
+/** How many times the seed runs before setup fails: on Windows it sometimes dies with 0xC0000409 and nothing on stderr. */
+const SEED_TRIES = 2;
+
+/**
+ * Runs the Crew seed with `--reset-clock` (the clock story again, from scratch, with today's dates) on
+ * the e2e database. Global setup runs it once a day (support/test.ts puts its rows back before each test).
+ */
+export function reseedClock(extra: readonly string[] = []): void {
   const tsx = createRequire(path.join(CREW_DIR, 'package.json')).resolve('tsx/cli');
-  const result = spawnSync(process.execPath, [tsx, '--conditions=react-server', 'src/server/db/seed/index.ts', '--reset-clock'], {
-    cwd: CREW_DIR,
-    encoding: 'utf8',
-    timeout: 300_000,
-    env: { ...process.env, NODE_ENV: 'development' },
-  });
-  if (result.status !== 0) throw new Error(`db:seed --reset-clock failed: ${(result.stderr || result.stdout || String(result.error)).slice(-1500)}`);
+  let last = '';
+  for (let attempt = 1; attempt <= SEED_TRIES; attempt += 1) {
+    const result = spawnSync(process.execPath, [tsx, '--conditions=react-server', 'src/server/db/seed/index.ts', '--reset-clock', ...extra], {
+      cwd: CREW_DIR,
+      encoding: 'utf8',
+      timeout: 400_000,
+      env: e2eDbEnv(),
+    });
+    if (result.status === 0) return;
+    const status = typeof result.status === 'number' ? `exit status ${result.status} (0x${(result.status >>> 0).toString(16).toUpperCase()})` : String(result.error ?? result.signal);
+    last = `${status}
+stderr:
+${(result.stderr ?? '').slice(-1500)}
+stdout:
+${(result.stdout ?? '').slice(-1500)}`;
+    process.stderr.write(`db:seed --reset-clock: try ${attempt} of ${SEED_TRIES} failed: ${last}
+`);
+  }
+  throw new Error(`db:seed --reset-clock failed ${SEED_TRIES} times. Last output:
+${last}`);
 }
 
-/** The waiting MLT1 week with a forgotten clock out, putting the seed story back first when needed. */
+/** The waiting MLT1 week with a forgotten clock out. The snapshot always holds it (global setup). */
 export async function ensureWaitingWeek(): Promise<MissingOut> {
   const found = await findWaiting();
-  if (found) return found;
-  reseedClock();
-  const again = await findWaiting();
-  if (!again) throw new Error('After db:seed --reset-clock, MLT1 last week still has no forgotten clock out to fix.');
-  return again;
+  if (!found) throw new Error('MLT1 last week has no forgotten clock out to fix in the seed snapshot. Run again with E2E_RESEED=1.');
+  return found;
 }
 
 export interface ClockTime {

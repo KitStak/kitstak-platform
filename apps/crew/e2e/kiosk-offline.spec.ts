@@ -5,7 +5,7 @@
  * empties. Needs a production build (`pnpm build && pnpm start`): offline hydration never works
  * under `next dev`.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { OFFLINE_A, OFFLINE_B, kioskPath, punchesOf, resetTestPeople } from './support/db';
 import { expectDone, identify } from './support/kiosk';
 

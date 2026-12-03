@@ -3,7 +3,7 @@
  * and PIN, clock in, switch area, meal break, clock out, in English and in Spanish; the idle lock;
  * 5 wrong PINs lock the person.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { KIOSK_EN, KIOSK_ES, KIOSK_LOCK, kioskPath, punchesOf, resetTestPeople } from './support/db';
 import { expectDone, identify, tapDigits } from './support/kiosk';
 

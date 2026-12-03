@@ -9,7 +9,7 @@
  *   - The person Skills tab lists the cards with their status.
  * Read only: nothing is saved, so the seed story stays as it is.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { SUPERVISOR_AUTH_STATE } from './support/env';
 
 test.use({ storageState: SUPERVISOR_AUTH_STATE, timezoneId: 'America/New_York', locale: 'en-US' });

@@ -69,14 +69,15 @@ function envFor(target: Target): NodeJS.ProcessEnv {
 /**
  * The source part of an app build key: every file except the other apps (no app imports another;
  * shared code lives in packages/), so a Ledger change does not rebuild WMS, Portal or CRM. The
- * Playwright config and the e2e folder are left out too: no build reads them.
+ * Playwright configs and e2e folders are left out too: no build reads them. The Crew suite serves
+ * its app through this file too (apps/crew/playwright.config.ts).
  */
 const sourceHashes = new Map<string, string>();
 function sourceHash(app: string): string {
   const known = sourceHashes.get(app);
   if (known) return known;
   const others = readdirSync(path.join(ROOT, 'apps')).filter((name) => name !== app).map((name) => `:(exclude)apps/${name}`);
-  const digest = contentKey(['.', ':(exclude,glob)**/next-env.d.ts', ':(exclude)apps/ledger/e2e', ':(exclude)apps/ledger/playwright.config.ts', ...others]);
+  const digest = contentKey(['.', ':(exclude,glob)**/next-env.d.ts', `:(exclude)apps/${app}/e2e`, `:(exclude)apps/${app}/playwright.config.ts`, ...others]);
   sourceHashes.set(app, digest);
   return digest;
 }

@@ -7,7 +7,7 @@
  *     and the Labor plan row under the grid says 3 short. The dialog is closed without saving, so the story stays.
  *   - as the MLT1 supervisor (j.okafor@, no pay): the plan shows no temp cost and no dollar amount anywhere.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { PAYROLL_AUTH_STATE, SUPERVISOR_AUTH_STATE } from './support/env';
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });

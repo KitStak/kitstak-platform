@@ -4,9 +4,9 @@
  * clock out with a reason, correct it once more and see the original struck through with who, when and why,
  * approve the week, then try a fix from a page opened before the approval and see the lock message. As
  * payroll: send the week to payroll, then reopen it with a reason and see the reopen message.
- * The week is put back by `db:seed --reset-clock` before the next run (support/weeks.ts).
+ * Each test starts from the seed snapshot (support/test.ts), so the week waits again for the next project.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/test';
 import { PAYROLL_AUTH_STATE, PAYROLL_EMAIL, SUPERVISOR_AUTH_STATE, SUPERVISOR_EMAIL } from './support/env';
 import { contextAs, dateText, dayHeading } from './support/contexts';
 import { ensureWaitingWeek, shiftEnd, userName, type MissingOut } from './support/weeks';
@@ -17,8 +17,8 @@ let story: MissingOut;
 let supervisorName = '';
 let payrollName = '';
 
-test.beforeAll(async () => {
-  test.setTimeout(360_000);
+// After the snapshot restore (a test fixture), so the week another project approved waits again.
+test.beforeEach(async () => {
   story = await ensureWaitingWeek();
   supervisorName = await userName(SUPERVISOR_EMAIL);
   payrollName = await userName(PAYROLL_EMAIL);

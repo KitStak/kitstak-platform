@@ -2,7 +2,7 @@
  * SPEC 13 flow 9: a lead (ops.manager@, role lead) signs in and walks the pages a lead can open. No page shows
  * a dollar amount or a pay label, since pay and cost are kept from leads. Read only.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { seedPassword } from './support/env';
 
 const LEAD_EMAIL = 'ops.manager@kitstak.io';

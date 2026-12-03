@@ -4,7 +4,7 @@
  * both CSV files and check that their total_hours add up to the timesheet total to the cent of an hour.
  */
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/test';
 import { PAYROLL_AUTH_STATE } from './support/env';
 import { dateText } from './support/contexts';
 import { hundredths, lastWeekAt, parseCsv, type SiteWeek } from './support/weeks';

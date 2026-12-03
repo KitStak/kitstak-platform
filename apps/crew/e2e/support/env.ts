@@ -1,11 +1,14 @@
 /**
- * Where the browser checks point and what they read. Local dev only: the flows add and remove their
- * own test people in the local database, so a remote database is refused.
+ * Where the browser checks point and what they read. Local only: every flow puts its database back
+ * to the seed snapshot first, so a remote database is refused.
  *
- *   E2E_BASE_URL   the running Crew (default http://localhost:3800). Use a production build
- *                  (`pnpm build && pnpm start`): offline hydration of the kiosk never works under `next dev`.
- *   E2E_PASSWORD   default: the shared seed password in apps/wms/src/server/db/seed/access.ts
- *   DATABASE_URL   default: apps/crew/.env.local, then the repo root .env.local
+ *   E2E_BASE_URL     the Crew under test (default http://localhost:3800). Playwright serves a production
+ *                    build there unless one already answers (offline hydration of the kiosk never works under `next dev`).
+ *   E2E_PASSWORD     default: the shared seed password in apps/wms/src/server/db/seed/access.ts
+ *   DATABASE_URL     the dev database (apps/crew/.env.local, then the repo root .env.local); the e2e
+ *                    database is cloned from it and never the other way (apps/ledger/e2e/support/e2e-db.ts)
+ *   E2E_DATABASE_URL the e2e database instead (default: the dev name plus `_crew_e2e`, local only)
+ *   E2E_REBUILD      1 forces the production build; E2E_RESEED=1 forces the seed and a new snapshot
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -38,12 +41,34 @@ export function seedPassword(): string {
   return found[1];
 }
 
-/** The local database the server uses. Refuses anything that is not on this machine. */
-export function databaseUrl(): string {
-  const url = process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL;
-  if (!url) throw new Error('Set DATABASE_URL (apps/crew/.env.local) to the local dev database.');
+function localOnly(url: string): string {
   const host = new URL(url).hostname;
   if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(host))
-    throw new Error(`The e2e flows write test people, so they only run against a local database, not ${host}.`);
+    throw new Error(`The e2e flows reset their database, so they only run against a local one, not ${host}.`);
   return url;
+}
+
+/** The dev database (DATABASE_URL): the e2e database is cloned from it, and a run never writes it. */
+export function devDatabaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('Set DATABASE_URL (apps/crew/.env.local) to the local dev database.');
+  return localOnly(url);
+}
+
+/**
+ * The database the e2e server and flows use: E2E_DATABASE_URL, else the dev name plus `_crew_e2e`
+ * (kitstak_crewledger -> kitstak_crewledger_crew_e2e), apart from the Ledger suite's copy so the two
+ * suites never reset each other's rows.
+ */
+export function databaseUrl(): string {
+  if (process.env.E2E_DATABASE_URL) return localOnly(process.env.E2E_DATABASE_URL);
+  const url = new URL(devDatabaseUrl());
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}_crew_e2e`;
+  return url.toString();
+}
+
+/** The env a seed or rollover child process needs to write the e2e database, never the dev one. */
+export function e2eDbEnv(): NodeJS.ProcessEnv {
+  const url = databaseUrl();
+  return { ...process.env, DATABASE_URL: url, DIRECT_URL: url, DATABASE_URL_UNPOOLED: url, NODE_ENV: 'development' };
 }

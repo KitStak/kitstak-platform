@@ -3,7 +3,7 @@
  * person at MLT1 (fence pin, 150 m). The location is mocked inside and outside the fence, in `flag`
  * mode (the punch is saved and flagged) and `block` mode (the punch is refused outside).
  */
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './support/test';
 import { PHONE, fenceOf, punchesOf, resetTestPeople, setFenceMode } from './support/db';
 
 let fence = { lat: 0, lng: 0, radiusM: 150 };

@@ -3,12 +3,12 @@
  * (`pnpm db:seed --org=crew-only`). The locked screen half needs a server that checks plans
  * (ENTITLEMENTS_DEV_ALLOW_ALL=0) and a login whose workspace has no Crew: set E2E_LOCKED_EMAIL to run it.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { seedPassword } from './support/env';
 
 const CREW_ONLY_OWNER = 'owner@crew-only.example';
 
-async function signInWithForm(page: import('@playwright/test').Page, email: string): Promise<void> {
+async function signInWithForm(page: import('./support/test').Page, email: string): Promise<void> {
   await page.goto('/login');
   await page.getByLabel('Work email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(seedPassword());
