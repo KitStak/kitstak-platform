@@ -94,6 +94,61 @@ describe.skipIf(!ready)('programs: cancelled builds and their output', () => {
     }
   });
 
+  it('leaves a cancelled build out of every Projects total, so they all match the output sheet', async () => {
+    const { db } = await import('@/server/db');
+    const { unitsOn } = await import('./programs');
+    const { programMonthStats } = await import('./stats');
+    const otherId = (await org.query<{ id: string }>(
+      `select b.task_id::text as id from pm.builds b join pm.tasks t on t.id = b.task_id where b.program_id = $1 and b.build_date = $2 and b.task_id <> $3 order by t.number limit 1`,
+      [programId, DAY, buildId],
+    ))[0]!.id;
+    await programs.logOutput(owner, 'CANC', { date: DAY, entries: [{ buildId: otherId, mode: 'add', qty: '40' }] });
+    await programs.cancelBuilds(owner, [buildId]);
+    try {
+      const sheet = await programs.getOutputSheet(owner, 'CANC', DAY);
+      expect(sheet.totals.builtUnits).toBe('40.000');
+      const units = sheet.totals.builtUnits;
+      const cents = BigInt(sheet.totals.revenueCents ?? '0');
+      expect(cents).toBeGreaterThan(BigInt(0));
+      const ledger = BigInt((await org.query<{ cents: string }>(`select coalesce(sum(cents), 0)::text as cents from pm.program_ledger where program_id = $1 and deleted_at is null and month = '2026-11-01'`, [programId]))[0]!.cents);
+
+      // Program summary: the daily series and the month row.
+      const range = await programs.getProgramRange(owner, 'CANC', { from: DAY, to: DAY });
+      expect.soft(range.days.map((d) => [d.date, d.units, d.workCents])).toEqual([[DAY, units, String(cents)]]);
+      expect.soft(range.months[0]?.workCents).toBe(String(cents));
+
+      // Month report rollup (output plus the month's fees).
+      const trends = await programs.programTrends(owner, { from: '2026-11', to: '2026-11', groupBy: 'program' });
+      const cell = trends.rows.find((row) => row.key === 'CANC')!.cells[0]!;
+      expect.soft(cell.units).toBe(units);
+      expect.soft(cell.revenueCents).toBe(String(cents + ledger));
+
+      // Per variant report of the week: built units and revenue.
+      const report = await programs.shareReport(owner, { key: 'CANC', week: DAY, includeCharges: true, format: 'csv' });
+      const lines = String(report.body).trim().split('\n').slice(1).map((line) => line.split(','));
+      const toCents = (text: string) => BigInt(Math.round(Number(text.replace(/"/g, '')) * 100));
+      expect.soft(lines.reduce((sum, line) => sum + toCents(line.at(-1)!), BigInt(0))).toBe(cents);
+      expect.soft(lines.reduce((sum, line) => sum + Number(line.at(-3)!.replace(/"/g, '')), 0)).toBe(Number(units));
+
+      // Stats: stored output revenue of the month.
+      const stats = await programMonthStats(db, owner, { id: programId }, { timezone: 'America/Chicago', monthlyTargetCents: null, dailyTargetUnits: null }, '2026-11');
+      expect.soft(stats.outputCents).toBe(cents);
+
+      // Trailing units: the directory sparkline and units on a day.
+      const item = (await programs.listPrograms(owner)).find((row) => row.key === 'CANC')!;
+      expect.soft(item.sparkline.find((point) => point.date === DAY)?.units).toBe(units);
+      expect.soft(await unitsOn(db, programId, [DAY])).toBe(units);
+      expect.soft(item.today.builtUnits).toBe(units);
+
+      // Runs: the day's run revenue.
+      const runs = await programs.listRuns(owner, 'CANC', { from: DAY, to: DAY });
+      expect.soft(runs.reduce((sum, run) => sum + BigInt(run.revenueCents ?? '0'), BigInt(0))).toBe(cents);
+    } finally {
+      await programs.restoreBuilds(owner, [buildId]);
+      await programs.logOutput(owner, 'CANC', { date: DAY, entries: [{ buildId: otherId, mode: 'set', qty: '0', expectedVersion: null }] }).catch(() => undefined);
+    }
+  });
+
   it('keeps the status of a build whose output is in a closed month', async () => {
     const [close] = await org.query<{ id: string }>(
       `insert into pm.program_closes (org_id, program_id, month, total_cents, units, checklist, closed_by, closed_at)

@@ -327,6 +327,17 @@ const LIVE_OUTPUT_JOINS = sql.raw(
    join pm.projects p on p.id = t.project_id and p.deleted_at is null`,
 );
 
+/**
+ * The output rule above as a predicate, for readers that sum `pm.build_output` themselves (the
+ * program directory, summary days, reports, runs, panels). It needs the output row aliased `o` and
+ * keeps only output of builds whose status category is not `cancelled`, the same rule as
+ * `LIVE_OUTPUT_JOINS`, so every total agrees with the output sheet, the ledger and Pulse.
+ */
+export const COUNTED_OUTPUT = sql.raw(
+  `exists (select 1 from pm.tasks ct join pm.statuses cs on cs.id = ct.status_id
+            where ct.id = o.build_id and cs.category <> 'cancelled')`,
+);
+
 function toOutputRow(raw: OutputRaw): OutputRow {
   return {
     buildId: raw.build_id,

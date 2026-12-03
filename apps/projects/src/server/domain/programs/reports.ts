@@ -5,6 +5,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { firstDayOfMonth, lastDayOfMonth, monthsBetween, addDays, startOfWeek } from '@kitstak/programs-engine/calendar';
 import { fromScaled, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
 import { formatCents } from '@kitstak/programs-engine/format';
@@ -32,7 +33,7 @@ export async function programTrends(ctx: DomainContext, input: { readonly from: 
   const [output, ledger] = await Promise.all([
     db.execute(sql`select o.program_id::text as program_id, to_char(o.work_date, 'YYYY-MM') as month, sum(o.qty)::text as units, sum(o.revenue_cents)::text as cents
                      from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-                    where o.program_id in (${list}) and o.deleted_at is null and o.work_date between ${from}::date and ${to}::date group by 1, 2`),
+                    where o.program_id in (${list}) and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${from}::date and ${to}::date group by 1, 2`),
     db.execute(sql`select program_id::text as program_id, to_char(month, 'YYYY-MM') as month, sum(cents)::text as cents from pm.program_ledger
                     where program_id in (${list}) and deleted_at is null and month between ${from}::date and ${to}::date group by 1, 2`),
   ]);
@@ -123,9 +124,10 @@ export async function shareReport(ctx: DomainContext, input: { readonly key: str
     title = `Week of ${from}`;
   }
   const result = await db.execute(
-    sql`select coalesce(v.name, 'No variant') as name, sum(b.planned_qty)::text as planned, sum(b.built_qty)::text as built, sum(b.scrap_qty)::text as scrap,
-               coalesce(sum((select sum(o.revenue_cents) from pm.build_output o where o.build_id = b.task_id and o.deleted_at is null)), 0)::text as cents
-          from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null left join pm.program_variants v on v.id = b.variant_id
+    sql`select coalesce(v.name, 'No variant') as name, sum(b.planned_qty)::text as planned, coalesce(sum(b.built_qty) filter (where s.category <> 'cancelled'), 0.000)::text as built,
+               coalesce(sum(b.scrap_qty) filter (where s.category <> 'cancelled'), 0.000)::text as scrap,
+               coalesce(sum((select sum(o.revenue_cents) from pm.build_output o where o.build_id = b.task_id and o.deleted_at is null and ${COUNTED_OUTPUT})), 0)::text as cents
+          from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id left join pm.program_variants v on v.id = b.variant_id
          where b.program_id = ${access.program.id}::uuid and b.build_date between ${from}::date and ${to}::date${schedule}
          group by v.name, v.position order by v.position nulls last`,
   );

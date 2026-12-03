@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { groupRuns, parseRunId, type RunBuild } from '@kitstak/programs-engine/runs';
 import { fromScaled, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
 import { nextWorkDay } from '@kitstak/programs-engine/schedule';
@@ -44,7 +45,7 @@ async function runBuilds(executor: Executor, ctx: DomainContext, containerIds: r
   const result = await executor.execute(
     sql`select b.task_id::text as id, b.container_id::text as container_id, b.build_date::text as build_date, b.schedule_id::text as schedule_id,
                sc.name as schedule_name, s.category, b.planned_qty::text as planned_qty, b.built_qty::text as built_qty, b.closed_short,
-               (select coalesce(sum(o.revenue_cents), 0)::text from pm.build_output o where o.build_id = b.task_id and o.deleted_at is null) as revenue,
+               (select coalesce(sum(o.revenue_cents), 0)::text from pm.build_output o where o.build_id = b.task_id and o.deleted_at is null and ${COUNTED_OUTPUT}) as revenue,
                v.std_minutes_per_unit::text as std_minutes
           from pm.builds b
           join pm.tasks t on t.id = b.task_id and t.deleted_at is null

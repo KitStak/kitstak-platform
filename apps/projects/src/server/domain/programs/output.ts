@@ -7,6 +7,7 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { runId as engineRunId } from '@kitstak/programs-engine/runs';
 import { monthOf } from '@kitstak/programs-engine/calendar';
 import { fromScaled, maxCents, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
@@ -650,8 +651,8 @@ export async function repriceOpenDays(tx: Executor, ctx: DomainContext, program:
 /** Units logged per variant for a program over a range (forecasts and previews). */
 export async function variantUnits(executor: Executor, programId: string, from: IsoDate, to: IsoDate): Promise<Map<string | null, string>> {
   const result = await executor.execute(
-    sql`select variant_id::text as variant_id, coalesce(sum(qty), 0)::text as units from pm.build_output
-         where program_id = ${programId}::uuid and deleted_at is null and work_date between ${from}::date and ${to}::date group by 1`,
+    sql`select o.variant_id::text as variant_id, coalesce(sum(o.qty), 0)::text as units from pm.build_output o
+         where o.program_id = ${programId}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${from}::date and ${to}::date group by 1`,
   );
   return new Map((result as unknown as { rows: { variant_id: string | null; units: string }[] }).rows.map((row) => [row.variant_id, row.units]));
 }
