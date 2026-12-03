@@ -27,6 +27,7 @@ import { assertOpen, closedMonths, finishWrite, newTouched, restampFixedJob, res
 import { toDayReviewDTO } from './reviews';
 import { listIndirect, listPaidHours } from './time';
 import { loadSettings } from './settings';
+import { crewJobSuggestions } from './sync-crew';
 import { buildLineReadOnly, isBuildRef, isProgramRef, jobFeed, prepLineReadOnly, programLineOrigin, TYPED_UNITS_REFUSED } from './program-feed';
 
 type EntryRow = typeof productionEntries.$inferSelect;
@@ -866,11 +867,14 @@ export const getLogGrid = scoped(async function getLogGrid(ctx: DomainContext, o
     tasks: tasksOfJob(job.id),
     lastTaskId: lastTaskOf.get(job.id) ?? null,
   }));
-  const [indirect, paid, reviewRows] = await Promise.all([
+  const [indirect, paid, reviewRows, crewHours] = await Promise.all([
     listIndirect(ctx, { siteId: site.id, from: date, to: date }),
     listPaidHours(ctx, { siteId: site.id, from: date, to: date }),
     db.select().from(dayReviews).where(and(eq(dayReviews.orgId, ctx.orgId), eq(dayReviews.siteId, site.id), eq(dayReviews.workDate, date))),
+    // Crew time clock suggestions (docs/crew/SPEC.md 8.2): read only, never for a day ahead, quiet when Crew is absent.
+    date > today ? Promise.resolve([]) : crewJobSuggestions(ctx, { siteId: site.id, date }).catch(() => []),
   ]);
+  const shownJobs = new Set(gridRows.map((row) => row.jobId));
   const monthClosed = closed.has(monthStart(date));
   // A day after today is read only for everyone: work that was done cannot be dated ahead.
   const lockedReason = monthClosed ? 'This month is closed.' : date > today ? FUTURE_DAY : await dayLockReason(db, ctx, access, site.id, site.timezone, date);
@@ -893,6 +897,9 @@ export const getLogGrid = scoped(async function getLogGrid(ctx: DomainContext, o
       indirectHours: sum(indirect.map((item) => item.hours)),
       paidHours: sum(paid.map((item) => item.paidHours)),
     },
+    crewHours: crewHours
+      .filter((item) => shownJobs.has(item.pulseJobId))
+      .map((item) => ({ jobId: item.pulseJobId, laborClassId: item.pulseLaborClassId, laborHours: item.laborHours, people: item.people, stillWorking: item.stillWorking })),
   };
 });
 

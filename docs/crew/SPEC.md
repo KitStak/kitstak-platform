@@ -903,6 +903,14 @@ approved week's hours equal the bridge's `listApprovedHours`).
 Seeded people get PIN `2468` in local dev only, printed by the seed with the kiosk links. The in app "Load sample data" uses a smaller set
 (1 site, 10 people, 2 weeks) flagged `is_sample`, removed exactly by "Clear sample data".
 
+Small orgs (polish round 2): `--org=northwind-robotics`, `--org=crew-only` and `--org=all`. Both small orgs get a `crew`
+grant; `crew-only` is made by the seed (logins owner@crew-only.example and floor@crew-only.example, crew entitlement only).
+Running the seed again is safe (the California preset is saved once). `pnpm db:demo-day` tops up today's punches so the
+demo looks alive (2 lates, 1 called out, punches at MLT1 and KS2); in dev, `src/instrumentation.ts` runs it every 30 minutes.
+Payroll provider files (`/time/export`, migration 0010): ADP Workforce Now, Paychex Flex, Gusto and QuickBooks Online Payroll
+layouts next to the generic ones, with per org earning codes in `crew.settings.payroll_codes`. The columns follow each provider's
+published import layout; run a test import with each provider before the first real payroll.
+
 ## 11. Brand pack
 
 - **Icon**: the brand pack's **People** mark (a pink head over red shoulders), named `crew` in code: `AppIcon app="crew"` in
@@ -943,29 +951,29 @@ open slots, copy last week, publish with in app notices and email through `@kits
 "changed since publish", pickups, swaps and drops with approval, `/me` schedule. Done when: a supervisor builds and publishes a week from
 templates in under 5 minutes for 40 people; a linked person picks up an open shift and a supervisor approves it; notices go once per publish.
 
-**Phase 3: kiosk and clock.** Migration `0004_crew_clock.sql` (5.4 without approvals and exports). Kiosk devices and links, the kiosk
+**Phase 3: kiosk and clock.** Migration `0005_crew_clock.sql` (5.4 without approvals and exports). Kiosk devices and links, the kiosk
 with identify modes, PIN lockout, photos, English and Spanish, the service worker and offline queue with encrypted PINs, the phone clock
 and fence, the time engine (`zone`, `round`, `segments`, `overtime`, `breaks`) with presets and the rules settings, time cards, the today
 board, Home tiles. Done when: every worked example in 4.3 to 4.5 is a passing test; a tablet with the network cut records 20 punches and
 sends each exactly once when it reconnects; a reload while offline still opens the kiosk; the today board matches the punches.
 
-**Phase 4: approve hours and export.** Migration `0004_crew_approvals.sql`. Timesheets, the person week with fixes and the edit audit,
+**Phase 4: approve hours and export.** Migration `0006_crew_approvals.sql`. Timesheets, the person week with fixes and the edit audit,
 `/time/fixes`, approve the week, the lock trigger, reopen, generic payroll exports (by week and by day) with the export log and hash
 check, the punches export. Then the QuickBooks Payroll layout once its format is confirmed (7.1). Done when: an edit keeps the original and
 shows who, when and why; an approved week refuses every write in the domain and in the database; reopen is logged; an exported file's
 totals equal the timesheet to the cent of an hour.
 
-**Phase 5: attendance and time off.** Migration `0005_crew_attendance.sql` (5.5). Day rollover per site, attendance events, excuse and
+**Phase 5: attendance and time off.** Migration `0007_crew_attendance.sql` (5.5). Day rollover per site, attendance events, excuse and
 void, called out from Today and `/me`, time off types, requests, approvals, the balance ledger and its import, time off on the schedule
 and in exports. Done when: the seeded lates, early out and no call no show are found by rollover and not by the seed; approved time off
 removes the event; a balance import and a used request add up.
 
-**Phase 6: skills.** Migration `0006_crew_skills.sql` (5.6). Certification types, person certifications with card copies, skills and
+**Phase 6: skills.** Migration `0008_crew_skills.sql` (5.6). Certification types, person certifications with card copies, skills and
 levels, requirements on areas, templates and shifts, assignment warnings with override reasons, the matrix, Ending soon and the cron
 notices, the certifications and skills imports. Done when: assigning the seeded expired card holder to Receiving shows the warning and
 needs a reason; each card is told once when ending soon and once when expired.
 
-**Phase 7: labor plan.** Migration `0007_crew_plan.sql` (5.7). Plan inputs (typed and imported), typed paces, plan days, the formula in
+**Phase 7: labor plan.** Migration `0009_crew_plan.sql` (5.7). Plan inputs (typed and imported), typed paces, plan days, the formula in
 `src/lib/plan.ts`, the Plan page, the gap beside the schedule, "Fill the gap", snapshots and plan against actual, temp cost from the
 Crew wage when Pulse is absent. Done when: the 4.9 example is a test and shows on the seeded Tuesday; inputs with no pace are listed and
 left out; temp cost shows only to pay readers.

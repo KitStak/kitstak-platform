@@ -156,13 +156,13 @@ the placeholders for real screenshots, and rewrite the docs against the real scr
 **Ledger launched 2026-12-02.** Blocker 1 is done: Ledger is in `PRODUCT_IDS`, `CATALOG.products`, `MODULES`, `ENTITLEMENT_MODULES` and the
 `core.entitlements.module` CHECK, the app reads its entitlement like Pulse, the lock screen links to Portal billing, every sibling lists it in
 the app switcher with a plan badge, and the Portal shows its launcher tile. The deploy order (migrations, grants for the preview orgs, env, Stripe
-prices, redeploy) is in `docs/DEPLOYMENT.md`. Screenshots, `LEDGER_IS_LIVE` and the site docs are tracked with the website.
+prices, redeploy) is in `docs/DEPLOYMENT.md`.
 
 Ledger is live on kitstak.com (launched 2026-12-02). The product page, menus, footer, pricing card,
 calculator, wizard, sign-up links, search data and llms.txt all follow one switch:
 `LEDGER_IS_LIVE` in `apps/web/src/components/site-links.ts`, now set to `true`.
 
-**Billing in the portal (done, the one blocker).**
+**Billing in the portal (done).**
 
 - Ledger is in `PRODUCT_IDS` and `CATALOG.products` in `packages/billing/src/catalog.ts`. The price
   is $49 each month for the whole team, up to 5 seats, with the same four columns.
@@ -171,19 +171,17 @@ calculator, wizard, sign-up links, search data and llms.txt all follow one switc
 - Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
 - The app lives at `ledger.kitstak.app` (`NEXT_PUBLIC_LEDGER_URL`, local port 3700).
 
-**Screenshots (pending, not a blocker).**
+**Screenshots (done 2026-12-02, Phase 10).**
 
-The owner chose to ship without real screenshots while the app is polished. Every slot in
-`apps/web/src/components/ledger/ledger-shots.ts` still shows its placeholder frame. To add one:
-
-- Fill the slot: `file` (`/ledger/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
-- Capture a real screen of the running app with demo data, light theme, 1440 wide at 2x, cropped and
-  compressed to WebP under 200 KB. The placeholder turns into the picture on its own.
+- Every slot in `apps/web/src/components/ledger/ledger-shots.ts` has its `file`
+  (`/ledger/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
+- Real screens of the running app with the kitstak seed, light theme, 1440 wide at 2x (the expense slot
+  390 wide at 2x), resized to 1600 wide (780 for the expense) and compressed to WebP, each under 90 KB.
+  Retake them the same way when a screen changes.
 
 `apps/web/src/lib/go-live.test.ts` fails if the switch is on while billing cannot sell Ledger, or if
 a slot names a file without its size and alt text, or a file that is missing or 200 KB or more. Its
-"launch state today" test counts the pending screenshots, so lower that count and update this section
-as real files land.
+"launch state today" test counts the pending screenshots, which is now none.
 
 The site docs in `apps/web/content/docs/ledger/` read as a shipped product, with the planned notes gone.
-Check them against the real screens when the screenshots are taken.
+Check them against the real screens when a screen changes.

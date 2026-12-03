@@ -5,9 +5,14 @@
  *   cleanup (daily)           import raw rows after the 7 day undo window, read notifications
  *                             after 90 days, sync runs after 30 days, processed bridge events
  *                             after 7 days (failed after 30).
- *           Recurring invoice drafts due today in each org's time zone (4.5.9), and invoice
+ *           Recurring invoice drafts due today in each org's time zone (4.5.9), program invoices
+ *           for each program's last finished period (9.5, counted with the recurring drafts), and invoice
  *           emails still queued for Resend (a retry; the outbox in local dev is never sent).
- * The sync outbox, reminders and promise checks join the tick with their phases.
+ *           Promises to pay that came due (kept or missed, 4.6.3), then payment reminders at 09:00
+ *           org time on working days (4.6.2), delivered after their transaction.
+ *           The accounting sync (8.5): the outbox worker for each workspace with QuickBooks
+ *           connected, then the webhook notifications that settled and, every 30 minutes, the
+ *           change feed. A workspace without QuickBooks costs one cheap query.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -16,7 +21,14 @@ import { asSystem } from '@/server/db/scope';
 import { orgLedgerAccess } from '@/server/entitlements';
 import { todayInZone } from '@/lib/dates';
 import { deliverQueuedInvoiceEmails } from './invoice-email';
+import { deliverQueuedEstimateEmails } from './estimate-mail';
 import { makeDueRecurringDrafts } from './recurring';
+import { draftDueProgramInvoices } from './program-invoices';
+import { takeInWmsBills } from './wms-bills';
+import { checkPromises } from './collections';
+import { deliverReminders, runReminders } from './reminders';
+import { runSyncWorker } from './sync-worker';
+import { readRemoteChanges } from './sync-remote';
 import type { DomainContext } from './_shared';
 
 const count = (result: { rowCount?: number | null }): number => result.rowCount ?? 0;
@@ -26,13 +38,28 @@ export interface TickResult {
   readonly rolesRemoved: number;
   readonly recurringDrafts: number;
   readonly recurringClosedMonth: number;
+  /** Invoice drafts made or redrawn from warehouse bills. */
+  readonly wmsDrafts: number;
   readonly emailsTried: number;
+  readonly promisesKept: number;
+  readonly promisesMissed: number;
+  readonly reminders: number;
+  readonly syncPushed: number;
+  readonly syncFailed: number;
+  readonly remoteChanges: number;
   readonly failures: number;
 }
 
 /** The workspace a scheduled step acts in, as Ledger itself (no person). */
 function automationContext(org: { id: string; slug: string }): DomainContext {
-  return { orgId: org.id, orgSlug: org.slug, userId: 'automation', userName: 'Ledger', orgRole: 'owner', actorKind: 'automation' };
+  return {
+    orgId: org.id,
+    orgSlug: org.slug,
+    userId: 'automation',
+    userName: 'Ledger',
+    orgRole: 'owner',
+    actorKind: 'automation',
+  };
 }
 
 export async function runTick(): Promise<TickResult> {
@@ -41,19 +68,50 @@ export async function runTick(): Promise<TickResult> {
       sql`select o.id, o.slug, s.timezone from core.organization o join ledger.settings s on s.org_id = o.id`,
     );
     // View only and locked workspaces get no scheduled work: a scheduled step only makes changes.
-    const gates = await Promise.all(orgs.rows.map(async (org) => ((await orgLedgerAccess(org)) === 'full' ? org : null)));
+    const gates = await Promise.all(
+      orgs.rows.map(async (org) => ((await orgLedgerAccess(org)) === 'full' ? org : null)),
+    );
     const openOrgs = gates.filter((org): org is (typeof orgs.rows)[number] => org !== null);
     const open = openOrgs.map((org) => org.id);
-    if (open.length === 0) return { orgs: 0, rolesRemoved: 0, recurringDrafts: 0, recurringClosedMonth: 0, emailsTried: 0, failures: 0 };
+    if (open.length === 0)
+      return {
+        orgs: 0,
+        rolesRemoved: 0,
+        recurringDrafts: 0,
+        recurringClosedMonth: 0,
+        wmsDrafts: 0,
+        emailsTried: 0,
+        promisesKept: 0,
+        promisesMissed: 0,
+        reminders: 0,
+        syncPushed: 0,
+        syncFailed: 0,
+        remoteChanges: 0,
+        failures: 0,
+      };
+    const synced = await db.execute<{ org_id: string }>(
+      sql`select org_id from ledger.sync_connections where status = 'connected' and mapped_at is not null`,
+    );
+    const withSync = new Set(synced.rows.map((row) => row.org_id));
+    let syncPushed = 0;
+    let syncFailed = 0;
+    let remoteChanges = 0;
     const removed = await db.execute(
       sql`delete from ledger.member_roles r
-           where r.org_id in (${sql.join(open.map((id) => sql`${id}::uuid`), sql`, `)})
+           where r.org_id in (${sql.join(
+             open.map((id) => sql`${id}::uuid`),
+             sql`, `,
+           )})
              and not exists (select 1 from core.member m where m.organization_id = r.org_id and m.user_id = r.user_id)`,
     );
     let recurringDrafts = 0;
     let recurringClosedMonth = 0;
+    let wmsDrafts = 0;
     let emailsTried = 0;
     let failures = 0;
+    let promisesKept = 0;
+    let promisesMissed = 0;
+    let reminders = 0;
     for (const org of openOrgs) {
       const ctx = automationContext(org);
       try {
@@ -61,27 +119,81 @@ export async function runTick(): Promise<TickResult> {
         recurringDrafts += run.made;
         recurringClosedMonth += run.closedMonth;
         failures += run.failed;
+        const programs = await draftDueProgramInvoices(ctx, todayInZone(org.timezone));
+        recurringDrafts += programs.made;
+        failures += programs.failed;
+        const bills = await takeInWmsBills(ctx);
+        wmsDrafts += bills.drafted;
+        failures += bills.failed;
         const mail = await deliverQueuedInvoiceEmails(ctx);
         emailsTried += mail.tried;
+        emailsTried += await deliverQueuedEstimateEmails(ctx);
         failures += mail.failures;
+        const promises = await checkPromises(ctx, todayInZone(org.timezone));
+        promisesKept += promises.kept;
+        promisesMissed += promises.missed;
+        const reminded = await runReminders(ctx);
+        reminders += reminded.emails;
+        failures += await deliverReminders(
+          ctx,
+          reminded.queued.map((item) => item.emailId),
+        );
+        if (withSync.has(org.id)) {
+          const pushed = await runSyncWorker(ctx);
+          syncPushed += pushed.pushed + pushed.voided;
+          syncFailed += pushed.failed + pushed.parked;
+          const remote = await readRemoteChanges(ctx);
+          remoteChanges += remote.conflicts + remote.madeInRemote;
+        }
       } catch (error) {
         // One workspace's problem never stops the others; it is logged with its org id.
         failures += 1;
-        console.error('[ledger] cron tick step failed', { orgId: org.id, error: error instanceof Error ? error.message : String(error) });
+        console.error('[ledger] cron tick step failed', {
+          orgId: org.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
-    return { orgs: open.length, rolesRemoved: count(removed), recurringDrafts, recurringClosedMonth, emailsTried, failures };
+    return {
+      orgs: open.length,
+      rolesRemoved: count(removed),
+      recurringDrafts,
+      recurringClosedMonth,
+      wmsDrafts,
+      emailsTried,
+      promisesKept,
+      promisesMissed,
+      reminders,
+      syncPushed,
+      syncFailed,
+      remoteChanges,
+      failures,
+    };
   });
 }
 
 export async function runCleanup(): Promise<Record<string, number>> {
   return asSystem('cron cleanup: retention across every org', async () => {
-    const rows = await db.execute(sql`update ledger.import_rows r set raw = null from ledger.import_batches b where b.id = r.batch_id and r.raw is not null and b.created_at < now() - interval '7 days'`);
-    const notes = await db.execute(sql`delete from ledger.notifications where read_at is not null and read_at < now() - interval '90 days'`);
-    const runs = await db.execute(sql`delete from ledger.sync_runs where started_at < now() - interval '30 days'`);
+    const rows = await db.execute(
+      sql`update ledger.import_rows r set raw = null from ledger.import_batches b where b.id = r.batch_id and r.raw is not null and b.created_at < now() - interval '7 days'`,
+    );
+    const notes = await db.execute(
+      sql`delete from ledger.notifications where read_at is not null and read_at < now() - interval '90 days'`,
+    );
+    const runs = await db.execute(
+      sql`delete from ledger.sync_runs where started_at < now() - interval '30 days'`,
+    );
+    await db.execute(
+      sql`delete from ledger.sync_remote_events where (processed_at is not null and processed_at < now() - interval '7 days') or received_at < now() - interval '30 days'`,
+    );
     const events = await db.execute(
       sql`delete from ledger.bridge_events where (processed_at is not null and processed_at < now() - interval '7 days') or (parked_at is not null and parked_at < now() - interval '30 days')`,
     );
-    return { importRowsCleared: count(rows), notificationsRemoved: count(notes), syncRunsRemoved: count(runs), bridgeEventsRemoved: count(events) };
+    return {
+      importRowsCleared: count(rows),
+      notificationsRemoved: count(notes),
+      syncRunsRemoved: count(runs),
+      bridgeEventsRemoved: count(events),
+    };
   });
 }

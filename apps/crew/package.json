@@ -14,6 +14,8 @@
     "test:watch": "vitest",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:seed": "tsx --conditions=react-server src/server/db/seed/index.ts",
+    "db:rollover": "tsx --conditions=react-server src/server/db/seed/rollover.ts",
+    "db:demo-day": "tsx --conditions=react-server src/server/db/seed/demo-day-cli.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -23,6 +25,7 @@
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/mail": "workspace:*",
+    "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",
     "@kitstak/ui": "workspace:*",
     "@radix-ui/react-avatar": "^1.3.1",

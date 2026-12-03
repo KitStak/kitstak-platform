@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Send } from 'lucide-react';
 import { Button, Checkbox, Combobox, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, Select, Textarea, toast } from '@/components/ui';
-import { assignCrewAction, createShiftAction, publishPreviewAction, publishWeekAction } from '@/server/actions/schedule';
+import { assignCrewAction, createShiftAction, fillOpenSpotsAction, publishPreviewAction, publishWeekAction } from '@/server/actions/schedule';
+import { fillGapAction } from '@/server/actions/plan';
 import type { PublishPreview } from '@/server/domain/publish';
 import type { ScheduleWeekDto } from '@/server/domain/schedule';
 import { formatDate } from '@/lib/dates';
@@ -227,6 +228,62 @@ export function ReasonDialog({ ask, onClose, onSubmit }: { readonly ask: ReasonA
             }}
           >
             Put them on
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * "Fill the gap" from the labor plan (docs/crew/SPEC.md 6.1): open slots for the people short on one day,
+ * on the site's default shift (or one picked here). Opened from `/plan`, or from the plan row under the grid.
+ */
+export function FillGapDialog({ open, onOpenChange, week, date, slots: startSlots, needed, scheduled }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly week: ScheduleWeekDto; readonly date: string; readonly slots: number; readonly needed: number | null; readonly scheduled: number | null }) {
+  const { run, pending, fields } = useRun();
+  const firstTemplate = week.templates.find((entry) => entry.isDefault && entry.weekdays.includes(weekdayOf(date))) ?? week.templates.find((entry) => entry.isDefault) ?? week.templates[0];
+  const [templateId, setTemplateId] = useState(firstTemplate?.id ?? '');
+  const [slots, setSlots] = useState(String(startSlots));
+  const template = week.templates.find((entry) => entry.id === templateId);
+  const onDay = week.shifts.find((shift) => shift.workDate === date && shift.templateId === templateId && shift.status === 'active');
+  const count = Number(slots);
+  const save = async (thenFill: boolean) => {
+    const done = await run(thenFill ? 'fill-people' : 'fill', () => fillGapAction({ siteId: week.site.id, workDate: date, slots: count, templateId: templateId || null }), { success: thenFill ? undefined : `${count} open ${count === 1 ? 'spot' : 'spots'} added`, refresh: !thenFill });
+    if (!done) return;
+    if (thenFill) {
+      const filled = await run('fill-people', () => fillOpenSpotsAction({ siteId: week.site.id, weekStart: week.weekStart, date }));
+      if (filled) {
+        if (filled.filled === 0) toast.info(`${count} open ${count === 1 ? 'spot' : 'spots'} added`, 'Nobody free fits them. Put people on them by hand, or offer them to your crew.');
+        else toast.success(`${filled.filled} ${filled.filled === 1 ? 'person' : 'people'} put on`, filled.stillOpen > 0 ? `${filled.stillOpen} still open: nobody free fits them.` : 'The gap is filled.');
+      }
+    }
+    onOpenChange(false);
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="sm">
+        <DialogHeader title="Fill the gap" description={`${shortDay(date)}${needed !== null && scheduled !== null ? `: the plan needs ${needed} people and ${scheduled} are on the schedule` : ''}. Add open spots now. Crew can fill them with free people (no time off, inside their hours, cleared), or you put people on them by hand.`} />
+        <DialogBody className="flex flex-col gap-3">
+          <Field label="Shift" error={fields.templateId ?? null}>
+            {({ inputId }) => <Select id={inputId} value={templateId} onValueChange={setTemplateId} options={week.templates.map((entry) => ({ value: entry.id, label: `${entry.name} (${formatTimeOfDay(entry.startTime)} to ${formatTimeOfDay(entry.endTime)})${entry.isDefault ? ', default' : ''}` }))} data-testid="fill-template" />}
+          </Field>
+          <Field label="Open spots to add" error={fields.slots ?? null}>
+            {({ inputId }) => <Input id={inputId} inputMode="numeric" value={slots} onChange={(event) => setSlots(event.target.value)} data-testid="fill-slots" />}
+          </Field>
+          <p className="rounded-lg bg-sunken px-3 py-2 text-sm text-fg-secondary" aria-live="polite">
+            {onDay ? `The ${template?.name ?? ''} shift that day goes from ${onDay.headcount} to ${onDay.headcount + (Number.isInteger(count) ? count : 0)} people, with ${onDay.openSlots + (Number.isInteger(count) ? count : 0)} open.` : `A new ${template?.name ?? ''} shift is added that day with ${Number.isInteger(count) ? count : 0} open ${count === 1 ? 'spot' : 'spots'}.`}
+            {week.state.status === 'published' ? ' The week is published, so it shows "Changed since publish" until you send the changes.' : ''}
+          </p>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="secondary" loading={pending === 'fill'} disabled={pending !== null || !templateId || !Number.isInteger(count) || count < 1} onClick={() => void save(false)} data-testid="fill-save">
+            Add {Number.isInteger(count) && count > 0 ? count : ''} open {count === 1 ? 'spot' : 'spots'}
+          </Button>
+          <Button loading={pending === 'fill-people'} disabled={pending !== null || !templateId || !Number.isInteger(count) || count < 1} onClick={() => void save(true)} data-testid="fill-save-people">
+            Add and fill with free people
           </Button>
         </DialogFooter>
       </DialogContent>

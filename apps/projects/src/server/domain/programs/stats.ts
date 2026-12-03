@@ -6,7 +6,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { loadProgramBuilds, loadProgramMonthInputs, loadTrailingDays } from '@kitstak/db/programs';
+import { COUNTED_OUTPUT, loadProgramBuilds, loadProgramMonthInputs, loadTrailingDays } from '@kitstak/db/programs';
 import { addDays, eachDay, firstDayOfMonth, isPlannableDay, lastDayOfMonth, monthOf } from '@kitstak/programs-engine/calendar';
 import { forecastMonth, programHealth, type ForecastResult } from '@kitstak/programs-engine/forecast';
 import { monthCharges, type MonthResult } from '@kitstak/programs-engine/month';
@@ -59,7 +59,7 @@ export async function programMonthStats(
     rows<{ output: string; ledger: string }>(
       executor,
       sql`select (select coalesce(sum(revenue_cents), 0)::text from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-                   where o.program_id = ${program.id}::uuid and o.deleted_at is null and o.work_date between ${from}::date and ${to}::date) as output,
+                   where o.program_id = ${program.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${from}::date and ${to}::date) as output,
                  (select coalesce(sum(cents), 0)::text from pm.program_ledger where program_id = ${program.id}::uuid and deleted_at is null and month = ${from}::date) as ledger`,
     ),
     loadTrailingDays(shared(executor), ctx.orgId, program.id, { from: trailingFrom, before: asOf }),

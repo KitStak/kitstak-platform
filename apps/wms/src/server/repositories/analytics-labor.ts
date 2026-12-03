@@ -23,6 +23,7 @@ import {
   type Range,
 } from './analytics-common';
 import { dbAll } from '@/server/db/sql';
+import { withCrewNames } from '@/server/crew/crew-people';
 
 export const MAX_GAP_MINUTES = 30;
 export const RECEIVING_GRID = '/receiving/history';
@@ -903,16 +904,23 @@ export interface SelfScope {
  * against the team medians on the Quadrant, own scorecard with the team rank on Associate, own
  * receipts on Receiving Performance. Coworkers' names and rates never leave the server.
  */
+/** WMS user id to the Crew name, for the users on the page. Empty when Crew is not there. */
+export type CrewNames = (wmsUserIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+const NO_CREW_NAMES: CrewNames = async () => new Map();
+
 export async function buildLabor(
   db: AppDb,
   page: LaborPage,
   r0: Range,
   wh: readonly string[],
   self: SelfScope | null = null,
+  crewNames: CrewNames = NO_CREW_NAMES,
 ): Promise<{ kpis: AnalyticsKpi[]; charts: AnalyticsChart[]; timing?: TimingShare }> {
   const r: Range = self ? { ...r0, executedBy: self.name } : r0;
   if (page === 'receiving-performance') return await receivingPerformance(db, r, wh, self);
-  const team = await loadTaskFacts(db, r, wh);
+  const facts = await loadTaskFacts(db, r, wh);
+  // KitStak Crew names the associates when it is there (docs/crew/SPEC.md 8.4); else the WMS user name stays.
+  const team = withCrewNames(facts, await crewNames([...new Set(facts.map((f) => f.userId))]));
   const own = self ? team.filter((f) => f.userId === self.id) : team;
   // The share is over the tasks this viewer may see (own tasks in self-only mode).
   const timing = timingShare(own);

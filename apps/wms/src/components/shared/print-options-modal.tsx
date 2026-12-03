@@ -117,6 +117,19 @@ export function filterTemplates(
   );
 }
 
+/**
+ * Body for `POST /api/print`. A saved template's id goes along so the server prints its own
+ * layout; the default template and the catalog fallback print the built-in layout.
+ */
+export function printRequestBody(
+  template: Pick<PrintTemplate, 'id' | 'typeKey' | 'isDefault'>,
+  records: readonly unknown[],
+  options: Record<string, unknown>,
+): { typeKey: string; templateId?: string; records: readonly unknown[]; options: Record<string, unknown> } {
+  const saved = !template.isDefault && !template.id.startsWith('default:');
+  return { typeKey: template.typeKey, ...(saved ? { templateId: template.id } : {}), records, options };
+}
+
 export interface PrintOptionsModalProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -181,11 +194,10 @@ export function PrintOptionsModal({
     if (!selected) throw new Error('No template selected');
     const result = await apiFetch<unknown>('/api/print', {
       method: 'POST',
-      body: {
-        typeKey: selected.typeKey,
-        records,
-        options: { copies: copies ?? 1, ...(lineQuantityOption ? { useLineQuantity } : {}) },
-      },
+      body: printRequestBody(selected, records, {
+        copies: copies ?? 1,
+        ...(lineQuantityOption ? { useLineQuantity } : {}),
+      }),
     });
     return printResultSchema.parse(result).fileId;
   };

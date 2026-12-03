@@ -142,7 +142,7 @@ unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
   orgs' rows there; the server filters every query to its one org (tested).
 - `KITSTAK_MCP_CLIENTS` narrows every tool to some clients.
 - Writes never use the database. They call the app's own API with a personal token that expires, can be
-  revoked in Portal, and can do no more than its owner. Nothing can be deleted, except that a Pulse or Crew import can be undone. Every write is a dry run
+  revoked in Portal, and can do no more than its owner. These tools never delete a record (they cancel, archive or retire it), except that a Pulse or Crew import can be undone. In the WMS app, a product with no stock and no history can still be deleted from its row menu. Every write is a dry run
   (the real change, rolled back by the app) unless `dry_run: false`, which is refused until a dry run of
   exactly the same change has passed; a save uses that dry run up. The app logs every write against the token.
 - The token goes only to `KITSTAK_CRM_URL`, `KITSTAK_PROJECTS_URL` and `KITSTAK_PULSE_URL`, over https, and never follows a redirect. It is never printed.

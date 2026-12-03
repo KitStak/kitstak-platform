@@ -83,6 +83,11 @@ changes.** Every change to a WMS table from now on is an entry in `TENANT_MIGRAT
 `__tenant_migrations` ledger. New tenants are cloned from `wms` (already at head) and copy
 its ledger. Update the Drizzle definitions in `src/server/db/schema/*` as before.
 
+Production deploys run it automatically: `scripts/vercel-build.sh` (the `vercel-build` script)
+runs `db:migrate` against `DIRECT_URL` before `next build`, so merging a PR applies its tenant
+migration to every warehouse schema. A failed migration fails the build, and the previous
+deploy stays live. Preview builds never migrate (they share the production database).
+
 ## Identities are shared — guarded
 
 Users are platform-wide (`core."user"`), and one person can belong to several orgs. A WMS

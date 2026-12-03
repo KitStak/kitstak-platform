@@ -1,5 +1,5 @@
 /** 5.4 Money you owe and 5.5 expenses: bills, vendor credits, bill payments, expenses. */
-import { boolean, date, integer, jsonb, text, uuid } from 'drizzle-orm/pg-core';
+import { numeric, boolean, date, integer, jsonb, text, uuid } from 'drizzle-orm/pg-core';
 import type { BillStatus, ExpenseStatus } from '@/lib/ledger-enums';
 import { base, cents, deletedAt, hrs, ledgerSchema, posting, price, qty, src, tstz, version } from './_shared';
 
@@ -23,6 +23,9 @@ export const bills = ledgerSchema.table('bills', {
   approvedAt: tstz('approved_at'),
   approvedBy: uuid('approved_by'),
   sentBackNote: text('sent_back_note'),
+  sentBackAt: tstz('sent_back_at'),
+  sentBackBy: uuid('sent_back_by'),
+  autoApproved: boolean('auto_approved').notNull().default(false),
   payOn: date('pay_on'),
   memo: text('memo'),
   agencyWeekStart: date('agency_week_start'),
@@ -62,6 +65,9 @@ export const billPayments = ledgerSchema.table('bill_payments', {
   reference: text('reference'),
   amountCents: cents('amount_cents').notNull(),
   memo: text('memo'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   ...posting(),
   ...version(),
   ...src(),
@@ -88,6 +94,9 @@ export const reimbursementPayments = ledgerSchema.table('reimbursement_payments'
   reference: text('reference'),
   amountCents: cents('amount_cents').notNull(),
   memo: text('memo'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   ...posting(),
   isSample: boolean('is_sample').notNull().default(false),
   createdBy: uuid('created_by'),
@@ -108,8 +117,18 @@ export const expenses = ledgerSchema.table('expenses', {
   approvedAt: tstz('approved_at'),
   approvedBy: uuid('approved_by'),
   rejectedNote: text('rejected_note'),
+  rejectedAt: tstz('rejected_at'),
+  rejectedBy: uuid('rejected_by'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   memo: text('memo'),
   reimbursementPaymentId: uuid('reimbursement_payment_id'),
+  /** Mileage (0015): miles driven, the rate per mile paid, and where the trip went. All or none. */
+  miles: numeric('miles', { precision: 10, scale: 1 }),
+  mileRate: numeric('mile_rate', { precision: 8, scale: 4 }),
+  tripFrom: text('trip_from'),
+  tripTo: text('trip_to'),
   ...posting(),
   ...deletedAt(),
   ...version(),

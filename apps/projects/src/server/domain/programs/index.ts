@@ -60,7 +60,7 @@ export { getCloseChecklist, closeMonth, reopenMonth } from './closes';
 export { getProgramSummary, getProgramRange, getStatement, statementCsv, statementPdf } from './summary';
 export { programTrends, trendsCsv, shareReport, dashboardPrograms } from './reports';
 export { listRecordLinksFor, linkRecord, unlinkRecord, linkPulseJob, unlinkPulseJob, allLinkedWork, projectProgramChips } from './links';
-export { variantKit, buildShortages, plannerCapacity } from './kits';
+export { variantKit, buildShortages, plannerCapacity, programKitPicker, type KitPickerItem, type ProgramKitPicker } from './kits';
 export { otherPricesForCustomer } from './prices-elsewhere';
 export { wizardPrefill } from './prefill';
 export { saveProgramTemplate, listProgramTemplates } from './templates';

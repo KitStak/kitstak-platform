@@ -351,7 +351,7 @@ describe.skipIf(!ready)('invoices and posting on the database', () => {
     const first = await makeDueRecurringDrafts(owner, today);
     expect(first.made).toBeGreaterThanOrEqual(1);
     const second = await makeDueRecurringDrafts(owner, today);
-    expect(second).toEqual({ made: 0, alreadyMade: 0, closedMonth: 0, failed: 0, invoiceIds: [] });
+    expect(second).toEqual({ made: 0, alreadyMade: 0, closedMonth: 0, failed: 0, invoiceIds: [], sent: 0, sendFailed: 0, emails: [] });
     // A retry from the same start (the next run date not moved on yet) finds the drafts by their source ref.
     await org.query(`update ledger.recurring_invoices set next_run_date = $2 where id = $1`, [templateId, (await getRecurring(owner, templateId))!.drafts.at(-1)!.issueDate]);
     const retry = await makeDueRecurringDrafts(owner, today);

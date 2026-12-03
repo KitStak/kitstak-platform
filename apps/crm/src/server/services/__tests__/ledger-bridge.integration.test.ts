@@ -1,0 +1,210 @@
+/**
+ * KitStak Ledger inside the CRM (docs/ledger/SPEC.md 9.6) against the dev Postgres: the Money tab
+ * read, the header line, the Balance column worked out per reader, the write guard on that column,
+ * the "An account is past due by N days" trigger, and failing soft when the preview gate is shut.
+ *
+ * Orgs, boards and automations are throwaway rows removed afterwards. Every Ledger row (customer,
+ * link, invoice, role) is written inside a transaction that is rolled back, so the sent invoice
+ * never reaches its commit time checks. Skipped when the database or the ledger schema is not up.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
+import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fixture';
+
+async function ledgerInstalled(): Promise<boolean> {
+  if (!(await databaseAvailable())) return false;
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1_500 });
+  try {
+    await client.connect();
+    const result = await client.query<{ ok: boolean }>("select to_regclass('ledger.invoices') is not null and to_regclass('crm.customer_links') is not null as ok");
+    return result.rows[0]?.ok === true;
+  } catch {
+    return false;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
+const available = await ledgerInstalled();
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+
+class Rollback extends Error {}
+
+describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () => {
+  const { sql } = await import('drizzle-orm');
+  const { db } = await import('@/server/db');
+  const { createWorkspace } = await import('../workspaces');
+  const { createBoard, getBoardPayload } = await import('../boards');
+  const { createItem, setCellValue } = await import('../items');
+  const { createAutomation } = await import('../automations');
+  const { listBoardItems } = await import('../item-reads');
+  const { addLedgerBalanceColumn, getItemLedger, ledgerBalanceValues, runLedgerPastDueScan } = await import('../ledger-bridge');
+  type Ctx = Awaited<ReturnType<typeof ctxFor>>;
+  type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+  let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
+  let org: TestOrg;
+  let boardId: string;
+  let groupIds: string[];
+  let accountId: string;
+  let otherAccountId: string;
+  const today = new Date().toISOString().slice(0, 10);
+
+  beforeAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    fixture = await createTestOrgs([{ key: 'ledger', users: { owner: 'owner', approver: 'member', rep: 'member' } }]);
+    org = fixture.orgs.ledger as TestOrg;
+    const owner = await ctxFor(org, 'owner');
+    const workspace = await createWorkspace(owner, { name: 'Customers', color: 'blue', kind: 'open' });
+    const board = await createBoard(owner, { workspaceId: workspace.id, name: 'Accounts', templateId: 'crm-accounts', privacy: 'main', withSampleData: false });
+    boardId = board.id;
+    const payload = await getBoardPayload(owner, boardId, { limit: 50 });
+    groupIds = payload.groups.map((group) => group.id);
+    accountId = (await createItem(owner, boardId, { name: 'Apex Threads' })).id;
+    otherAccountId = (await createItem(owner, boardId, { name: 'Not billed yet' })).id;
+  });
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await fixture?.cleanup();
+  });
+
+  /** Runs `fn` with each person's context bound to one transaction, then rolls it all back. */
+  async function inLedgerWorld<T>(fn: (as: (key: string) => Ctx, tx: Tx) => Promise<T>): Promise<T> {
+    let result: T | undefined;
+    await db
+      .transaction(async (tx) => {
+        const customer = await tx.execute<{ id: string }>(
+          sql`insert into core.customers (org_id, code, name) values (${org.orgId}, 'APEX', 'Apex Threads') returning id::text as id`,
+        );
+        const customerId = (customer as unknown as { rows: { id: string }[] }).rows[0]!.id;
+        await tx.execute(sql`insert into crm.customer_links (org_id, board_id, item_id, core_customer_id) values (${org.orgId}, ${boardId}, ${accountId}, ${customerId})`);
+        // Two sent invoices: one 40 days late, one not due yet. $12,400 and $600 open.
+        await tx.execute(
+          sql`insert into ledger.invoices (org_id, kind, number, status, customer_id, issue_date, due_date, subtotal_cents, total_cents, balance_cents)
+              values (${org.orgId}, 'invoice', 'INV-9001', 'sent', ${customerId}, current_date - 70, current_date - 40, 1240000, 1240000, 1240000),
+                     (${org.orgId}, 'invoice', 'INV-9002', 'sent', ${customerId}, current_date - 5, current_date + 25, 60000, 60000, 60000)`,
+        );
+        // The approver has a Ledger role without the money right: days and counts, no amounts.
+        await tx.execute(sql`insert into ledger.member_roles (org_id, user_id, role) values (${org.orgId}, ${org.users.approver!.id}, 'approver')`);
+        const as = (key: string): Ctx => {
+          const user = org.users[key]!;
+          return { db: tx as unknown as Ctx['db'], orgId: org.orgId, userId: user.id, roles: [user.role] } as Ctx;
+        };
+        result = await fn(as, tx);
+        throw new Rollback();
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Rollback)) throw error;
+      });
+    return result as T;
+  }
+
+  it('shows balance, past due, the oldest late invoice and the header line to the owner', async () => {
+    const dto = await inLedgerWorld((as) => getItemLedger(as('owner'), accountId));
+    expect(dto.available).toBe(true);
+    expect(dto.moneyHidden).toBe(false);
+    expect(dto.balance?.balanceCents).toBe('1300000');
+    expect(dto.balance?.pastDueCents).toBe('1240000');
+    expect(dto.balance?.openCount).toBe(2);
+    expect(dto.balance?.oldestOpen).toMatchObject({ number: 'INV-9001', daysPastDue: 40 });
+    expect(dto.headline).toBe('Owes $13,000 · 40 days past due');
+    expect(dto.invoices.map((row) => row.number)).toEqual(['INV-9001', 'INV-9002']);
+    expect(dto.invoices[0]?.url).toMatch(/\/invoices\/INV-9001$/);
+    expect(dto.customerUrl).toContain('/customers/by-link?coreCustomerId=');
+    expect(dto.balanceColumn).toEqual({ exists: false, canAdd: true });
+  });
+
+  it('gives a person without the money right days and counts, never an amount', async () => {
+    const dto = await inLedgerWorld((as) => getItemLedger(as('approver'), accountId));
+    expect(dto.available).toBe(true);
+    expect(dto.moneyHidden).toBe(true);
+    expect(dto.headline).toBe('40 days past due · 2 open invoices');
+    expect(dto.balance?.balanceCents).toBeNull();
+    expect(dto.invoices.every((row) => row.balanceCents === null && row.totalCents === null)).toBe(true);
+    expect(dto.newInvoiceUrl).toBeNull();
+    expect(JSON.stringify(dto)).not.toContain('1240000');
+  });
+
+  it('fails soft: no Ledger role, an account that is not a customer, a deal, and a shut preview gate', async () => {
+    const [rep, notLinked] = await inLedgerWorld(async (as) => [await getItemLedger(as('rep'), accountId), await getItemLedger(as('owner'), otherAccountId)] as const);
+    expect(rep).toMatchObject({ available: false, reason: 'no_access', headline: null, invoices: [] });
+    expect(notLinked).toMatchObject({ available: false, reason: 'not_linked' });
+    expect(notLinked.balanceColumn.canAdd).toBe(true);
+
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      const locked = await inLedgerWorld((as) => getItemLedger(as('owner'), accountId));
+      expect(locked).toMatchObject({ available: false, reason: 'locked', balance: null });
+      const blank = await inLedgerWorld((as) => ledgerBalanceValues(as('owner'), [accountId], [{ key: 'balance', type: 'currency', settings: { source: 'ledger_balance' } }]));
+      expect(blank.get(accountId)).toEqual({ balance: null });
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    }
+  });
+
+  it('adds a Balance column that is worked out per reader and cannot be typed into', async () => {
+    await inLedgerWorld(async (as) => {
+      const column = await addLedgerBalanceColumn(as('owner'), accountId);
+      expect(column).toMatchObject({ type: 'currency', title: 'Balance' });
+      expect((column.settings as { source?: string }).source).toBe('ledger_balance');
+      await expect(addLedgerBalanceColumn(as('owner'), accountId)).rejects.toThrow(/already shows/);
+
+      const ownerPage = await listBoardItems(as('owner'), boardId, { limit: 50 } as never);
+      const ownerRow = ownerPage.items.find((row) => row.id === accountId);
+      expect(ownerRow?.computed[column.key]).toEqual({ amount: 13000, currency: 'USD' });
+      expect(ownerPage.items.find((row) => row.id === otherAccountId)?.computed[column.key]).toBeNull();
+
+      const approverPage = await listBoardItems(as('approver'), boardId, { limit: 50 } as never);
+      expect(approverPage.items.find((row) => row.id === accountId)?.computed[column.key]).toBeNull();
+
+      const typed = await setCellValue(as('owner'), accountId, { columnKey: column.key, value: { amount: 1, currency: 'USD' } }).then(
+        () => null,
+        (error: unknown) => error as { details?: { issues?: { message: string }[] } },
+      );
+      expect(typed?.details?.issues?.[0]?.message).toBe('"Balance" comes from KitStak Ledger');
+      const state = await getItemLedger(as('owner'), accountId);
+      expect(state.balanceColumn).toEqual({ exists: true, canAdd: false });
+    });
+  });
+
+  it('runs "An account is past due by N days" once a day, only for accounts that late', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const target = groupIds[1] ?? groupIds[0]!;
+    const thirty = await createAutomation(owner, boardId, {
+      name: 'Late 30 days',
+      trigger: { type: 'account_past_due', config: { days: 30 } },
+      conditions: [],
+      actions: [{ type: 'move_to_group', config: { groupId: target } }],
+      enabled: true,
+    });
+    await createAutomation(owner, boardId, {
+      name: 'Late 60 days',
+      trigger: { type: 'account_past_due', config: { days: 60 } },
+      conditions: [],
+      actions: [{ type: 'move_to_group', config: { groupId: target } }],
+      enabled: true,
+    });
+    await inLedgerWorld(async (as, tx) => {
+      const system = { ...as('owner'), userId: null };
+      const first = await runLedgerPastDueScan(system, today);
+      expect(first.automationsScanned).toBe(2);
+      expect(first.runs.map((run) => [run.automationId, run.itemId])).toEqual([[thirty.id, accountId]]);
+      const moved = await tx.execute<{ group_id: string }>(sql`select group_id::text from crm.items where id = ${accountId}`);
+      expect((moved as unknown as { rows: { group_id: string }[] }).rows[0]?.group_id).toBe(target);
+      const again = await runLedgerPastDueScan(system, today);
+      expect(again.runs).toHaveLength(0);
+    });
+  });
+
+  it('does nothing for the trigger when the preview gate is shut', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      const summary = await inLedgerWorld((as) => runLedgerPastDueScan({ ...as('owner'), userId: null }, today));
+      expect(summary.runs).toHaveLength(0);
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    }
+  });
+});

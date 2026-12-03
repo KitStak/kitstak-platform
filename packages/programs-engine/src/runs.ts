@@ -33,7 +33,7 @@ export interface Run {
   readonly cancelled: number;
   /** Planned units of the builds that are not cancelled. */
   readonly plannedUnits: string;
-  /** Built units of every build (a cancelled build keeps what it made). */
+  /** Built units of the builds that are not cancelled (same rule as the output sheet and Pulse). */
   readonly builtUnits: string;
   readonly state: RunState;
   readonly buildIds: readonly string[];
@@ -62,7 +62,7 @@ export function runState(builds: readonly Pick<RunBuild, 'statusCategory' | 'pla
   let planned = ZERO;
   let built = ZERO;
   // Planned and built come from the same live builds, so output of a cancelled build never
-  // hides a short live build (the Run's `builtUnits` still totals every build).
+  // hides a short live build.
   for (const build of live) {
     planned += quantityToScaled(build.plannedQty);
     built += quantityToScaled(build.builtQty);
@@ -98,7 +98,8 @@ export function groupRuns(builds: readonly RunBuild[]): Run[] {
     let planned = ZERO;
     let built = ZERO;
     for (const build of list) {
-      if (build.statusCategory !== 'cancelled') planned += quantityToScaled(build.plannedQty);
+      if (build.statusCategory === 'cancelled') continue;
+      planned += quantityToScaled(build.plannedQty);
       built += quantityToScaled(build.builtQty);
     }
     return {

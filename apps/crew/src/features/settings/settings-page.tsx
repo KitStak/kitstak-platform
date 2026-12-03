@@ -9,7 +9,6 @@ import { loadSettings } from '@/server/domain/settings';
 import { listSitesWithAreas } from '@/server/domain/sites';
 import { sampleStatus } from '@/server/domain/sample-data';
 import { pageFor } from '@/server/page';
-import { arrivesIn } from '@/lib/pages';
 import { assignableRoles } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 import { ClassesPanel } from './classes-panel';
@@ -17,21 +16,22 @@ import { GeneralPanel } from './general-panel';
 import { RolesPanel } from './roles-panel';
 import { NoticesPanel, SamplePanel } from './schedule-panel';
 import { SitesPanel } from './sites-panel';
+import { TimeOffTypesPanel } from './time-off-types-panel';
+import { listTimeOffTypes } from '@/server/domain/time-off-balances';
 
-const LATER = [
-  { title: 'Labor rules', href: routes.settingsRules(), phase: 3 as const },
-  { title: 'Time clocks', href: routes.settingsKiosks(), phase: 3 as const },
-  { title: 'Phone clock and fence', href: null, phase: 3 as const },
-  { title: 'Time off types', href: null, phase: 5 as const },
-  { title: 'Connected apps', href: routes.settingsApps(), phase: 8 as const },
+const READY = [
+  { title: 'Labor rules', href: routes.settingsRules(), detail: 'Overtime, rounding, grace times and meal break checks, per site.' },
+  { title: 'Time clocks', href: routes.settingsKiosks(), detail: 'Tablet links at the door, how people sign in, photos and language.' },
+  { title: 'Phone clock and fence', href: `${routes.settingsKiosks()}#phone`, detail: 'Let people clock in from their phone, and how far from the site.' },
+  { title: 'Connected apps', href: routes.settingsApps(), detail: 'Pulse, Projects, WMS and CRM: what Crew reads, site links and Sync now.' },
 ];
 
-/** `/settings` (docs/crew/SPEC.md 6.1): General, Sites and areas, Labor classes, People and roles. */
+/** `/settings` (docs/crew/SPEC.md 6.1): General, Sites and areas, Labor classes, People and roles, Time off types. */
 export async function SettingsPage() {
   const { ctx, can, locked, access } = await pageFor('/settings');
   if (locked) return null;
   if (!can('settings:manage')) return <BlockedPage title="Settings" role={access.role} />;
-  const [settings, sites, classes, members] = await Promise.all([loadSettings(ctx.orgId), listSitesWithAreas(ctx), listLaborClasses(ctx), can('roles:manage') ? listRoles(ctx) : Promise.resolve([])]);
+  const [settings, sites, classes, members, timeOffTypes] = await Promise.all([loadSettings(ctx.orgId), listSitesWithAreas(ctx), listLaborClasses(ctx), can('roles:manage') ? listRoles(ctx) : Promise.resolve([]), listTimeOffTypes(ctx)]);
   const sample = can('sample:manage') ? await sampleStatus(ctx) : null;
   return (
     <Page title="Settings" icon={<Settings2 aria-hidden className="size-6 text-icon" />} subtitle="Set Crew up for how your floor works.">
@@ -49,20 +49,17 @@ export async function SettingsPage() {
             me={ctx.userId}
           />
         ) : null}
+        <TimeOffTypesPanel types={timeOffTypes} />
         <NoticesPanel scheduleEmail={settings.scheduleEmail} />
         {sample ? <SamplePanel loaded={sample.loaded} loadedAt={sample.loadedAt} people={sample.people} /> : null}
-        <Panel title="More settings">
+        <Panel title="Time clock, labor rules and apps">
           <ul className="grid gap-2 sm:grid-cols-3">
-            {LATER.map((entry) => (
-              <li key={entry.title} className="rounded-lg border border-border-subtle bg-sunken p-3">
-                {entry.href ? (
-                  <Link href={entry.href} className="text-sm font-medium text-fg-link hover:underline">
-                    {entry.title}
-                  </Link>
-                ) : (
-                  <p className="text-sm font-medium text-fg">{entry.title}</p>
-                )}
-                <p className="text-xs text-fg-muted">{arrivesIn(entry.phase)}</p>
+            {READY.map((entry) => (
+              <li key={entry.title}>
+                <Link href={entry.href} className="block h-full rounded-lg border border-border-subtle bg-panel p-3 transition-colors hover:border-border-strong hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus">
+                  <span className="text-sm font-semibold text-fg-link">{entry.title}</span>
+                  <span className="mt-1 block text-xs text-fg-secondary">{entry.detail}</span>
+                </Link>
               </li>
             ))}
           </ul>

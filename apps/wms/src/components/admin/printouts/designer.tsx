@@ -37,7 +37,7 @@ import { useApiQuery } from '@/lib/query-client';
 import { cn } from '@/lib/utils';
 import {
   BARCODE_SYMBOLOGIES,
-  BINDABLE_FIELDS,
+  bindableFieldsFor,
   BLOCK_KIND_LABELS,
   blockDefaults,
   blockIdOf,
@@ -841,7 +841,7 @@ export function DesignerStep({
   const parsedFields = fieldsSchema.safeParse(fieldsQ.data?.data);
   const fields: readonly BindableField[] = parsedFields.success
     ? [...parsedFields.data.builtIn, ...parsedFields.data.custom]
-    : BINDABLE_FIELDS;
+    : bindableFieldsFor(typeKey);
   const samples = sampleSchema.safeParse(samplesQ.data?.data);
   const sampleOptions = [
     ...(samples.success

@@ -22,6 +22,8 @@ export interface ShellOrg {
 export interface ShellBadges {
   /** Time cards that need a fix (Phase 4). */
   readonly needsFix?: number;
+  /** Time off requests waiting for a decision (Phase 5). */
+  readonly timeOff?: number;
 }
 
 export interface ShellAppUrls {

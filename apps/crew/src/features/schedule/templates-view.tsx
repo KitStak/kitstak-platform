@@ -2,6 +2,8 @@
 /** Shift templates per site (docs/crew/SPEC.md 6.1 `/schedule/templates`): times, breaks, days, headcount. */
 import { useState } from 'react';
 import { Archive, Pencil, Plus, Star } from 'lucide-react';
+import type { TargetNeedsDto } from '@/server/domain/skills-reads';
+import { NeedsChips } from '@/features/skills/needs-chips';
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Checkbox, ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, IconButton, Input, Select } from '@/components/ui';
 import { archiveTemplateAction, createTemplateAction, updateTemplateAction } from '@/server/actions/schedule';
@@ -85,7 +87,7 @@ function TemplateDialog({ site, template, open, onOpenChange }: { readonly site:
   );
 }
 
-function TemplateLine({ site, template, canEdit }: { readonly site: TemplateSite; readonly template: TemplateRow; readonly canEdit: boolean }) {
+function TemplateLine({ site, template, canEdit, needs, canEditNeeds }: { readonly site: TemplateSite; readonly template: TemplateRow; readonly canEdit: boolean; readonly needs: TargetNeedsDto; readonly canEditNeeds: boolean }) {
   const { run, pending } = useRun();
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -109,6 +111,7 @@ function TemplateLine({ site, template, canEdit }: { readonly site: TemplateSite
       <span className="text-xs text-fg-secondary">{template.weekdays.map((day) => SHORT[day]).join(' ')}</span>
       <span className="text-xs text-fg-secondary tabular-nums">{template.defaultHeadcount} needed</span>
       {template.areaName ? <span className="text-xs text-fg-secondary">{template.areaName}</span> : null}
+      <NeedsChips target={{ type: 'shift_template', id: template.id, name: template.name }} needs={needs.needs[template.id] ?? []} lists={needs} canEdit={canEditNeeds} />
       {canEdit ? (
         <span className="ml-auto flex gap-1">
           <IconButton label={`Edit ${template.name}`} icon={<Pencil aria-hidden />} size="sm" onClick={() => setEditing(true)} />
@@ -121,7 +124,7 @@ function TemplateLine({ site, template, canEdit }: { readonly site: TemplateSite
   );
 }
 
-export function TemplatesView({ sites, templates, canEdit }: { readonly sites: readonly TemplateSite[]; readonly templates: readonly TemplateRow[]; readonly canEdit: boolean }) {
+export function TemplatesView({ sites, templates, canEdit, needs, canEditNeeds }: { readonly sites: readonly TemplateSite[]; readonly templates: readonly TemplateRow[]; readonly canEdit: boolean; readonly needs: TargetNeedsDto; readonly canEditNeeds: boolean }) {
   const [adding, setAdding] = useState<string | null>(null);
   const [siteFilter, setSiteFilter] = useState<string>(NONE);
   const shown = siteFilter === NONE ? sites : sites.filter((site) => site.id === siteFilter);
@@ -149,7 +152,7 @@ export function TemplatesView({ sites, templates, canEdit }: { readonly sites: r
             {rows.length === 0 ? <p className="text-sm text-fg-muted">No templates yet. Add your usual shifts, like First 6:00 AM to 2:30 PM.</p> : (
               <ul className="divide-y divide-border-subtle">
                 {rows.map((template) => (
-                  <TemplateLine key={template.id} site={site} template={template} canEdit={canEdit} />
+                  <TemplateLine key={template.id} site={site} template={template} canEdit={canEdit} needs={needs} canEditNeeds={canEditNeeds} />
                 ))}
               </ul>
             )}

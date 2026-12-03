@@ -20,6 +20,8 @@ export type PrintOptions = z.output<typeof printOptionsSchema>;
 
 export const printRequestSchema = z.object({
   typeKey: z.string().min(1).max(80),
+  /** A saved template (Settings > Printouts & Labels) to print with instead of the built-in layout. */
+  templateId: z.string().uuid().optional(),
   records: z.array(z.unknown()).min(1).max(MAX_PRINT_RECORDS),
   options: printOptionsSchema.default({ copies: 1 }),
 });

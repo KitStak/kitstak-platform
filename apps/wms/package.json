@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
+    "vercel-build": "sh scripts/vercel-build.sh",
     "start": "next start -p 3000",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -30,8 +31,10 @@
     "@hookform/resolvers": "7.0.3",
     "@kitstak/auth": "workspace:*",
     "@kitstak/billing": "workspace:*",
+    "@kitstak/crew-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
+    "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/mail": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",

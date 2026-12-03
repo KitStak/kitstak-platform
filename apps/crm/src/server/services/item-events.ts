@@ -30,6 +30,13 @@ export type ItemEvent =
       readonly boardId: string;
       readonly itemId: string;
       readonly columnKey: string;
+    }
+  | {
+      /** KitStak Ledger: the account is at least `days` past due (scheduled scan only). */
+      readonly type: 'account_past_due';
+      readonly boardId: string;
+      readonly itemId: string;
+      readonly days: number;
     };
 
 /** Hard cap on nested automation-triggered mutations. */

@@ -15,7 +15,7 @@ import { todayInZone } from '@/lib/dates';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { asDomainError } from './posting';
-import { insertDraft, kindWord, lockInvoice, prepareDocument, ratesInUse, writeHeader, writeLines, type InvoiceInput } from './invoice-core';
+import { insertDraft, keepSourceLines, kindWord, lockInvoice, prepareDocument, ratesInUse, writeHeader, writeLines, type InvoiceInput } from './invoice-core';
 import type { DomainContext } from './_shared';
 
 export type { InvoiceInput, InvoiceLineInput } from './invoice-core';
@@ -62,7 +62,8 @@ export const updateInvoiceDraft = scoped(async function updateInvoiceDraft(ctx: 
       const head = await lockInvoice(tx, ctx, id);
       if (head.status !== 'draft') throw conflict(`This ${kindWord(head.kind)} is already sent. Change it with Edit, or make a credit note.`);
       if (head.version !== version) throw conflict('Someone else changed this invoice. Here is the new one.');
-      const doc = await prepareDocument(tx, ctx, input, await ratesInUse(tx, ctx, id));
+      const kept = { ...input, lines: await keepSourceLines(tx, ctx, id, input.lines) };
+      const doc = await prepareDocument(tx, ctx, kept, await ratesInUse(tx, ctx, id));
       await writeHeader(tx, ctx, id, doc, version);
       await writeLines(tx, ctx, id, doc.lines);
       await logActivity(tx, ctx, { verb: `${head.kind}.edited`, entityType: head.kind, entityId: id, after: snapshot(input), meta: { draft: true } });

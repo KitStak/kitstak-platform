@@ -5,6 +5,7 @@ import { passwordChangeRedirect } from '@/server/auth/password-change';
 import type { OrgContextValue } from '@/features/shell/org-context';
 import { orgModuleFlags } from '@/server/entitlements';
 import { env } from '@/server/env';
+import { ledgerBase } from '@/server/services/ledger-bridge';
 import { crmBillingLink, getPlanView, portalUrl } from '@/server/plan';
 import { ShellClient } from './shell-client';
 
@@ -65,8 +66,9 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         wms: process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000',
         projects: env.NEXT_PUBLIC_PROJECTS_URL,
         pulse: env.NEXT_PUBLIC_PULSE_URL,
-        crew: env.NEXT_PUBLIC_CREW_URL,
-        ledger: env.NEXT_PUBLIC_LEDGER_URL,
+        // Crew and Ledger are paid apps: always listed, and `entitled` plus the plan badges say whether they open.
+        crew: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
+        ledger: ledgerBase(),
       },
       entitled,
       // Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included).

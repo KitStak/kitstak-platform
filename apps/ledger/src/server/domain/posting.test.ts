@@ -7,12 +7,14 @@ import { lineTax, mulQuantityPrice } from '@/lib/money';
 import {
   accrualPosted,
   accrualReversed,
+  applicationRemoved,
   assertBalanced,
   billApproved,
   billPaymentRecorded,
   closedMonthMessage,
   creditApplied,
   creditNoteIssued,
+  creditNoteRefunded,
   depositMade,
   entryTotals,
   expensePosted,
@@ -172,6 +174,23 @@ describe('every posting rule balances (4.4)', () => {
     const entry = refundPaid({ id: 'ref-1', customerId: CUSTOMER, date: '2026-11-21', amountCents: B(2500), bank: { key: 'default_bank' } });
     expectBalanced(entry);
     expect(sides(entry)).toEqual({ customer_credit: B(2500), default_bank: B(-2500) });
+  });
+
+  it('application removed: Dr AR (the invoice); Cr customer credits, on the day it undoes', () => {
+    const entry = applicationRemoved({ id: 'app-2', customerId: CUSTOMER, invoiceId: 'inv-9', date: '2026-11-05', amountCents: B(800000) });
+    expectBalanced(entry);
+    expect(entry.sourceType).toBe('application');
+    expect(entry.entryDate).toBe('2026-11-05');
+    expect(sides(entry)).toEqual({ ar: B(800000), customer_credit: B(-800000) });
+    expect(entry.lines.find((line) => name(line.account) === 'ar')?.invoiceId).toBe('inv-9');
+    expect(() => applicationRemoved({ id: 'x', customerId: CUSTOMER, invoiceId: 'i', date: '2026-11-05', amountCents: B(0) })).toThrow(PostingError);
+  });
+
+  it('refund of a credit note: Dr AR (the credit note); Cr bank', () => {
+    const entry = creditNoteRefunded({ id: 'ref-2', customerId: CUSTOMER, creditNoteId: 'cn-1', date: '2026-11-22', amountCents: B(4200), bank: { id: ACC.checking } });
+    expectBalanced(entry);
+    expect(entry.sourceType).toBe('refund');
+    expect(sides(entry)).toEqual({ ar: B(4200), [ACC.checking]: B(-4200) });
   });
 
   it('deposit with a card fee: Dr bank the net and the fee; Cr undeposited the payments', () => {

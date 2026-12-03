@@ -43,6 +43,21 @@ export default async function WelcomePage() {
             <PeopleList people={people} actorRole={page.access.role} canManage />
           </Panel>
         ) : null}
+        {page.can('import:run') ? (
+          <Panel title="Coming from QuickBooks or a spreadsheet?">
+            <div className="flex flex-col items-start gap-3" data-testid="welcome-move">
+              <p className="text-base text-fg-secondary">Bring over your chart of accounts, lists, opening balances and open invoices and bills. Ledger checks each file against your old totals to the cent.</p>
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink href="/import/opening">Move my books</ButtonLink>
+                {page.can('settings:manage') ? (
+                  <ButtonLink href={routes.settings('sample')} variant="secondary">
+                    Try it with sample data
+                  </ButtonLink>
+                ) : null}
+              </div>
+            </div>
+          </Panel>
+        ) : null}
         <Panel title="Your first steps">
           <ol className="divide-y divide-border-subtle" data-testid="setup-steps">
             {STEPS.map((step, index) => (

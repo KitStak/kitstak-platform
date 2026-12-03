@@ -966,6 +966,14 @@ interface AccountingProvider {
 - **Mapping wizard** (runs once, can be edited): accounts (each Ledger account matched to a QuickBooks account by number, then name; or "Create it in
   QuickBooks"); terms; tax approach (8.4); customers and vendors (matched by name, then email; unmatched ones are created on first push); start date (default
   the first open month; nothing dated before it is sent, because it is already in QuickBooks).
+- **Number or name already used there.** When QuickBooks refuses to make a setup record because its account number or name is taken, Ledger
+  matches only the same record (an account with the same number, name and type, active; a customer or vendor of the same kind and name) and
+  otherwise stops with the fix in plain words ("QuickBooks already has account 1000 named X. Map Ledger's Checking to it in Settings,
+  Accounting, or change the number in QuickBooks."): the wizard refuses the save, and the worker parks the record at once, since trying again
+  cannot help. It never matches an account of another type, and never reuses an item of the same name that points at another account.
+- **Customer credits go to Accounts Receivable.** QuickBooks has no account for money a customer paid ahead: an unapplied payment sits as a minus in
+  A/R. So 2400 Customer credits must be matched to the QuickBooks A/R account (the wizard refuses anything else); its refunds then debit A/R for the
+  customer, and the parity check (8.6) compares Customer credits plus Money owed to you with QuickBooks A/R.
 - QuickBooks needs a display name unique across customers, vendors and employees. When a vendor's name equals a customer's, the vendor is sent as "Name
   (vendor)" and the mapping screen says so.
 
@@ -981,7 +989,7 @@ interface AccountingProvider {
 | Invoice | Invoice | `DocNumber` = Ledger number, `TxnDate`, `DueDate`, `SalesTermRef`, one `SalesItemLineDetail` per line. A line whose quantity times price is not its amount (WMS lines) goes as quantity 1 at the amount, with "412 x $18.5000" in the description. Tax lines per 8.4. |
 | Credit note | CreditMemo | applications sent as a zero amount Payment linking the CreditMemo and the Invoice |
 | Payment received | Payment | `LinkedTxn` per application, `DepositToAccountRef` = Undeposited Funds or the bank; unapplied part stays as the customer's credit |
-| Refund | RefundReceipt | |
+| Refund | JournalEntry | Dr Accounts Receivable for the customer, Cr the bank it left from. Changed from RefundReceipt in Phase 8: a RefundReceipt must carry an item, so the money would run through an item's income account and the per account totals (8.6) would no longer match Ledger's journal. A JournalEntry line with the customer on A/R gives the customer's credit back exactly as Ledger books it. |
 | Deposit | Deposit | `LinkedTxn` to the payments, plus the fee line |
 | Write off | CreditMemo on an item "Bad debt" mapped to the bad debt account, applied with a zero amount Payment | |
 | Bill, vendor credit | Bill, VendorCredit | `DocNumber` = `vendor_ref`, `AccountBasedExpenseLineDetail` per line; job or client tags go as the line's `CustomerRef` (billable off) |
@@ -1003,6 +1011,12 @@ rate on an item "Sales tax: <rate name>" whose account is that rate's liability 
 service item, the fallback, chosen in Phase 8, is: tax lines on an income account "Sales tax clearing", plus one JournalEntry per invoice moving it to the
 liability. Both keep QuickBooks totals equal to Ledger's.
 
+Both approaches are built (`connection.tax_mode`, chosen in the mapping wizard) and unit proven to land the same amount per account. How the choice is settled:
+the live sandbox suite (`src/server/sync/providers/qbo.live.test.ts`) sends a taxed invoice with `item_liability` first; if QuickBooks refuses the tax item,
+it saves the mapping again with `clearing_journal` and sends again, and writes which one worked to its report (`QBO_LIVE_REPORT`). The result is recorded
+here. **Status: proven on 2026-12-02 against a real QuickBooks sandbox (US company, month 2018-09): QuickBooks accepted the tax item on the liability
+account, so `item_liability` is the approach and stays the default. All six live checks passed, including the totals check to the cent.**
+
 ### 8.5 Idempotency, order, conflicts, failures and re sync
 
 - **Outbox.** Posting a document (or voiding it) upserts a `sync_queue` row in the same transaction. The worker runs on each cron tick and in `after()` right
@@ -1014,7 +1028,8 @@ liability. Both keep QuickBooks totals equal to Ledger's.
 - **Rate limits.** The QuickBooks provider keeps under the published per company limits (requests a minute and requests at once), stated as constants in
   `qbo.ts`, and backs off on 429.
 - **Conflicts.** Ledger owns what it makes. A webhook (`/api/v1/webhooks/qbo`, signature checked with `QBO_WEBHOOK_VERIFIER`) or the change data capture poll
-  (every 30 minutes) records QuickBooks changes in `remote_changes`. A Ledger made document changed in QuickBooks becomes a `conflict`: it is not overwritten,
+  (every 30 minutes) records QuickBooks changes in `remote_changes`. The poll asks from its last read as ISO 8601 and never more than 30 days back, which is
+  all QuickBooks keeps; after a longer gap it logs from when changes were not read and says to use Send again for those months. A Ledger made document changed in QuickBooks becomes a `conflict`: it is not overwritten,
   and `/settings/accounting` shows both versions with **Send Ledger's version** or **Keep QuickBooks and stop syncing this one** (the second is logged and
   listed in the close). A stale `SyncToken` error refetches, and only becomes a conflict when the fields Ledger owns differ.
 - **Made in QuickBooks.** Invoices, bills, payments and expenses made in QuickBooks after the start date are listed as "Made in QuickBooks, not in Ledger" with
@@ -1212,12 +1227,12 @@ billing contract per active client and one approved bill per client for last mon
 
 | | `kitstak` (WMS, Pulse, Projects) | `northwind-robotics` (CRM, Projects, Pulse) | `ledger-only` (nothing else) |
 |-|-|-|-|
-| Gate | in `KITSTAK_PREVIEW_ORGS` for e2e | not in the list (proves the locked screen under enforcement) | in the list |
+| Plan (e2e) | `ledger` granted in e2e global setup (grant CLI) | no `ledger` entitlement (proves the lock screen and locked rows under enforcement) | `ledger` granted in e2e global setup |
 | Customers | the 8 `core.customers` (Apex Threads, NovaForge Electronics, Copperline Coffee, Bluebird & Main, Voltbyte Labs, Summit Trail Gear, Harbor Roast Collective, Pixel & Pine inactive) with billing emails and terms | 6 CRM accounts with won deals, turned into customers through the picker | 4 typed customers |
 | Invoices | last month: one per active client from its approved WMS bill (7 invoices), plus 4 from Pulse Ready to bill and 2 from a program (GLOVE, monthly); 3 earlier months of the same shape; 2 recurring templates (monthly storage minimum, a flat account fee) | 30 typed and Pulse sourced invoices over 4 months | 12 typed invoices, 1 recurring |
 | Collections story | INV-1042 Harbor Roast: storage line in dispute, the rest part paid; Bluebird & Main paid half of one; Summit Trail 43 days past due with a missed promise; Pixel & Pine over 90 days with one write off proposal above the limit (waits for an admin); Apex Threads paid early; a credit note for Copperline applied to its next invoice; an unapplied payment from Voltbyte | same shapes with northwind names | one in each aging bucket |
-| Vendors | Ridgeway Packaging (supplier), Northstar Staffing (temp agency), Bluewater Freight (carrier), Maple Industrial Properties (landlord), City Power and Light (utility), Clearline Waste (service) | 5 of the same kinds | 3 |
-| Bills | 4 months: weekly Northstar bills (one billed 412 hours against Crew's 396 when Crew exists; else the check reads "Connect Crew"), monthly rent and power, freight per week, packaging with one bill matched to a WMS purchase order and over by 40 units; 3 waiting for approval, 2 scheduled, 1 vendor credit | similar | 10 |
+| Vendors | Ridgeway Packaging (supplier), Brightway Staffing (temp agency, the same core vendor as the Crew seed temps), Bluewater Freight (carrier), Maple Industrial Properties (landlord), City Power and Light (utility), Clearline Waste (service) | 5 of the same kinds | 3 |
+| Bills | 4 months: weekly Brightway bills (with Crew the last one bills 16 hours more than Crew approved for the Crew week that holds that Monday, the 412 against 396 story; else it bills 412 and the check reads "Connect Crew"), monthly rent and power, freight per week, packaging with one bill matched to a WMS purchase order and over by 40 units; 3 waiting for approval, 2 scheduled, 1 vendor credit | similar | 10 |
 | Expenses | 25 card expenses (8 tagged to Pulse jobs), 4 reimbursements (1 waiting), receipts as small generated images | 15 | 6 |
 | Bank | Checking and the company card: a last month statement as CSV (about 60 lines) and OFX (card): deposits that match payment sets, one deposit with a card fee, bill payments by check, card charges for the expenses, one rent payment, a transfer to pay the card, 3 lines with nothing behind them (a bank fee with a rule, a refund to check, a charge with no receipt) | CSV only | CSV only |
 | Close | months older than last month closed (with Pulse locked through Ledger); last month open with the accrual from Pulse ready and the 3 unmatched lines blocking | same | months closed without Pulse; manual accrual once |

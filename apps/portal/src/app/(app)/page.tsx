@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Module } from '@kitstak/entitlements';
 import { formatDayShort } from '@kitstak/billing/catalog';
+import { getPortalSummary, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
+import { getMoneyTiles, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
+import { db } from '@/server/db';
 import { env } from '@/server/env';
 import { requirePageSession } from '@/server/session';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -14,6 +17,7 @@ import {
   AppLauncher,
   type LauncherAction,
   type LauncherApp,
+  type LauncherMoneyTile,
   type LauncherPlanNote,
   type LauncherShortcut,
 } from '@/features/launcher/app-launcher';
@@ -23,6 +27,8 @@ import { LogoMark } from '@/features/shell/logo';
 import { firstNameOf, pickGreeting } from '@/lib/greetings';
 import { buildSearchHints } from '@/lib/search-hints';
 import { getSearchHintNames } from '@/server/search-hints';
+import { crewTileTagline } from '@/lib/crew-tile';
+import { ledgerTileStat, moneyHomeTiles, type LedgerTileCounts } from '@/lib/ledger-tile';
 
 export const metadata: Metadata = { title: 'Apps' };
 
@@ -55,6 +61,25 @@ function productUrl(module: Module): string {
     case 'ledger':
       return env.NEXT_PUBLIC_LEDGER_URL;
   }
+}
+
+/**
+ * The live words on the Crew tile (docs/crew/SPEC.md 8.7): people on site now and weeks to approve,
+ * read through the bridge. null when they cannot be read: the tile keeps its plain tagline.
+ */
+async function crewTagline(orgId: string): Promise<string | null> {
+  const summary = await getPortalSummary(db as unknown as CrewBridgeExecutor, { orgId });
+  return summary.available ? crewTileTagline(summary) : null;
+}
+
+/**
+ * The Ledger numbers for this person (docs/ledger/SPEC.md 9.7), read with their own Ledger rights,
+ * so a side they may not see is never shown. null when they cannot be read (Ledger not installed
+ * here, or an error): the Ledger tile still opens, with no money cards.
+ */
+async function ledgerCounts(orgId: string, userId: string): Promise<LedgerTileCounts | null> {
+  const tiles = await getMoneyTiles(db as unknown as LedgerBridgeExecutor, { orgId, userId });
+  return tiles.available ? tiles : null;
 }
 
 /**
@@ -174,10 +199,14 @@ export default async function LauncherPage() {
     }
   };
 
-  // The Projects card says what is in it ("9 projects · 4 programs") once anything is.
-  const [projectsCounts, hintNames] = await Promise.all([
-    modules.some((state) => state.module === 'projects' && state.entitled) ? getProjectsCardCounts(activeOrg.id) : null,
+  // The Projects card says what is in it ("9 projects · 4 programs") once anything is. The Crew and
+  // Ledger tiles carry live numbers, read only when the plan opens that app.
+  const entitledTo = (module: Module): boolean => modules.some((state) => state.module === module && state.entitled);
+  const [projectsCounts, hintNames, crewLive, ledger] = await Promise.all([
+    entitledTo('projects') ? getProjectsCardCounts(activeOrg.id) : null,
     getSearchHintNames(activeOrg.id),
+    entitledTo('crew') ? crewTagline(activeOrg.id) : null,
+    entitledTo('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,
   ]);
 
   // Apps that are not on the plan are left out; Billing lists them. A view only app still opens.
@@ -187,9 +216,21 @@ export default async function LauncherPage() {
       module: state.module,
       ...PRODUCTS[state.module],
       ...(state.module === 'projects' && projectsCounts ? { tagline: projectsCounts.label } : {}),
+      ...(state.module === 'crew' && crewLive ? { tagline: crewLive } : {}),
+      ...(state.module === 'ledger' ? { stat: ledgerTileStat(ledger) } : {}),
       href: productUrl(state.module),
       planNote: planNoteFor(state),
     }));
+
+  // The Ledger money cards under the app row: each opens its Ledger page.
+  const ledgerBase = env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
+  const money: readonly LauncherMoneyTile[] = moneyHomeTiles(ledger).map((tile) => ({
+    key: tile.key,
+    label: tile.label,
+    value: tile.value,
+    caption: tile.caption,
+    href: `${ledgerBase}${tile.path}`,
+  }));
 
   // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
   const canInvite = activeOrg.role === 'owner' || activeOrg.role === 'admin';
@@ -229,6 +270,7 @@ export default async function LauncherPage() {
       apps={apps}
       actions={actions}
       shortcut={shortcut}
+      money={money}
     />
   );
 }

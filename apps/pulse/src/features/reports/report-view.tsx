@@ -5,7 +5,7 @@
  * with the same filters, so the three can never disagree.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { CalendarClock, Download, FileText, ListTree, Printer } from 'lucide-react';
+import { CalendarClock, Download, FileText, ListTree, Printer, ReceiptText } from 'lucide-react';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { Teach } from '@/components/pulse/teach';
 import { Button } from '@/components/ui/button';
@@ -66,6 +66,12 @@ export function ReportView({ slug, name, today, weekStart, sites, clients, jobTy
               <Download aria-hidden className="size-4" />
               Download CSV
             </a>
+            {report?.invoiceLink ? (
+              <a href={report.invoiceLink} target="_blank" rel="noreferrer" data-testid="report-create-invoice" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                <ReceiptText aria-hidden className="size-4" />
+                Create invoice
+              </a>
+            ) : null}
           </div>
         </div>
         <FilterBar values={filters} onChange={(patch) => set({ ...('siteId' in patch ? { site: patch.siteId } : {}), ...('clientId' in patch ? { client: patch.clientId } : {}), ...('jobTypeId' in patch ? { jobType: patch.jobTypeId } : {}), ...('status' in patch ? { status: patch.status } : {}) })} sites={sites} clients={clients} jobTypes={jobTypes} />

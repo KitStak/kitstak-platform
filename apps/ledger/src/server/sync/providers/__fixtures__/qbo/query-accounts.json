@@ -1,0 +1,67 @@
+{
+  "QueryResponse": {
+    "Account": [
+      {
+        "Name": "Accounts Receivable (A/R)",
+        "SubAccount": false,
+        "FullyQualifiedName": "Accounts Receivable (A/R)",
+        "Active": true,
+        "Classification": "Asset",
+        "AccountType": "Accounts Receivable",
+        "AccountSubType": "AccountsReceivable",
+        "CurrentBalance": 5281.52,
+        "Id": "84",
+        "SyncToken": "0"
+      },
+      {
+        "Name": "Checking",
+        "AcctNum": "1000",
+        "SubAccount": false,
+        "FullyQualifiedName": "Checking",
+        "Active": true,
+        "Classification": "Asset",
+        "AccountType": "Bank",
+        "AccountSubType": "Checking",
+        "CurrentBalance": 1201,
+        "Id": "35",
+        "SyncToken": "0"
+      },
+      {
+        "Name": "Undeposited Funds",
+        "SubAccount": false,
+        "FullyQualifiedName": "Undeposited Funds",
+        "Active": true,
+        "Classification": "Asset",
+        "AccountType": "Other Current Asset",
+        "AccountSubType": "UndepositedFunds",
+        "Id": "4",
+        "SyncToken": "0"
+      },
+      {
+        "Name": "Services",
+        "SubAccount": false,
+        "FullyQualifiedName": "Services",
+        "Active": true,
+        "Classification": "Revenue",
+        "AccountType": "Income",
+        "AccountSubType": "ServiceFeeIncome",
+        "Id": "1",
+        "SyncToken": "0"
+      },
+      {
+        "Name": "Old Equipment",
+        "SubAccount": false,
+        "FullyQualifiedName": "Old Equipment",
+        "Active": false,
+        "Classification": "Asset",
+        "AccountType": "Fixed Asset",
+        "AccountSubType": "MachineryAndEquipment",
+        "Id": "40",
+        "SyncToken": "1"
+      }
+    ],
+    "startPosition": 1,
+    "maxResults": 5
+  },
+  "time": "2026-12-01T08:00:01.000-08:00"
+}

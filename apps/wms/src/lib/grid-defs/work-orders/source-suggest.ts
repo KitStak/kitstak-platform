@@ -37,6 +37,35 @@ export function suggestSource<B extends SuggestBucket>(buckets: readonly B[], ne
   return ordered.reduce((best, b) => (b.freeQty > best.freeQty ? b : best));
 }
 
+export interface PlannedSource<B> {
+  readonly bucket: B;
+  readonly qty: number;
+}
+
+/**
+ * FEFO/FIFO fill across buckets: one bucket when it covers `need` (the suggestion above), else
+ * buckets in FEFO order, each taking what it has, until the need is met. `shortQty` is what no
+ * usable bucket could cover (0 when the plan is complete).
+ */
+export function planSources<B extends SuggestBucket>(
+  buckets: readonly B[],
+  need: number,
+): { readonly lines: readonly PlannedSource<B>[]; readonly shortQty: number } {
+  if (need <= 0) return { lines: [], shortQty: 0 };
+  const ordered = fefoOrder(buckets);
+  const covering = ordered.find((b) => b.freeQty >= need);
+  if (covering) return { lines: [{ bucket: covering, qty: need }], shortQty: 0 };
+  const lines: PlannedSource<B>[] = [];
+  let left = need;
+  for (const b of ordered) {
+    if (left <= 0) break;
+    const qty = Math.min(left, b.freeQty);
+    lines.push({ bucket: b, qty });
+    left -= qty;
+  }
+  return { lines, shortQty: left };
+}
+
 /* ------------------------------------------------------------ disassemble */
 
 export interface LocatedBucket {

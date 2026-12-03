@@ -577,7 +577,20 @@ interface Total {
  * added to it and the ones after, goes to `unmatched` with the other lines named. So every line
  * read ends up in exactly one place: a row, `merged` or `unmatched`.
  */
-function addUp(feeds: readonly Feed[]): { totals: Total[]; merged: Unmatched[]; unmatched: Unmatched[] } {
+function addUp(feeds: readonly Feed[], options?: { readonly separate?: boolean }): { totals: Total[]; merged: Unmatched[]; unmatched: Unmatched[] } {
+  if (options?.separate) {
+    const totals: Total[] = [];
+    const unmatched: Unmatched[] = [];
+    for (const feed of feeds) {
+      const over = feed.qty > MAX_QTY_SCALED ? 'qty' : feed.scrap > MAX_QTY_SCALED ? 'scrap' : null;
+      if (over) {
+        unmatched.push({ line: feed.line, raw: feed.raw, why: leftOutMessage(over, feed.variantName, feed.date, []) });
+        continue;
+      }
+      totals.push({ variantId: feed.variantId, date: feed.date, qty: feed.qty, scrap: feed.scrap });
+    }
+    return { totals, merged: [], unmatched };
+  }
   const groups = new Map<string, Feed[]>();
   for (const feed of feeds) {
     const group = groups.get(feed.key);
@@ -615,10 +628,11 @@ function byLine(rows: readonly Unmatched[]): Unmatched[] {
 }
 
 /** Plan cells (from a grid or long rows) added up by variant and day. */
-function combine(cells: readonly { variantId: string; date: IsoDate; qty: string; line: number; raw: string }[], variants: readonly VariantMatch[]): { cells: { variantId: string; date: IsoDate; qty: string }[]; unmatched: Unmatched[]; merged: Unmatched[] } {
+function combine(cells: readonly { variantId: string; date: IsoDate; qty: string; line: number; raw: string }[], variants: readonly VariantMatch[], options?: { readonly separate?: boolean }): { cells: { variantId: string; date: IsoDate; qty: string }[]; unmatched: Unmatched[]; merged: Unmatched[] } {
   const nameOf = (variantId: string): string => variants.find((variant) => variant.id === variantId)?.name ?? variantId;
   const added = addUp(
     cells.map((cell) => ({ key: `${cell.variantId}|${cell.date}`, line: cell.line, raw: cell.raw, variantId: cell.variantId, variantName: nameOf(cell.variantId), date: cell.date, qty: quantityToScaled(cell.qty), scrap: BigInt(0) })),
+    options,
   );
   return { cells: added.totals.map((total) => ({ variantId: total.variantId, date: total.date, qty: fromScaled(total.qty, 3) })), unmatched: added.unmatched, merged: added.merged };
 }
@@ -649,16 +663,17 @@ function report(source: { unmatched: Unmatched[]; notes: ImportNote[]; dateOrder
  * a grid are skipped (a grid is mostly blanks); a long row with a qty of 0 is listed in
  * `unmatched` with `ZERO_PLAN_QTY`. Pass `dateOrder` once people pick how slash dates read (see `ImportReport.dateOrderNeeded`).
  */
-export function parsePlanPaste(input: { readonly text: string; readonly variants: readonly VariantMatch[]; readonly dates: readonly IsoDate[]; readonly dateOrder?: DateOrder }): { cells: readonly { variantId: string; date: IsoDate; qty: string }[]; merged: readonly Unmatched[] } & ImportReport {
+export function parsePlanPaste(input: { readonly text: string; readonly variants: readonly VariantMatch[]; readonly dates: readonly IsoDate[]; readonly dateOrder?: DateOrder; readonly separate?: boolean }): { cells: readonly { variantId: string; date: IsoDate; qty: string }[]; merged: readonly Unmatched[] } & ImportReport {
   const sheet = readSheet(input.text);
+  const keep = { separate: input.separate };
   const grid = readGrid(sheet, input.variants, input.dates, input.dateOrder);
   if (grid) {
-    const combined = combine(grid.cells, input.variants);
+    const combined = combine(grid.cells, input.variants, keep);
     return { cells: combined.cells, merged: combined.merged, ...report({ ...grid, unmatched: [...grid.unmatched, ...combined.unmatched] }) };
   }
   const long = readLongRows(sheet, input.variants, { withScrap: false, dates: input.dates, dateOrder: input.dateOrder });
   const read = longCells(long.rows);
-  const combined = combine(read.cells, input.variants);
+  const combined = combine(read.cells, input.variants, keep);
   return { cells: combined.cells, merged: combined.merged, ...report({ ...long, unmatched: [...long.unmatched, ...read.zero, ...combined.unmatched] }) };
 }
 
@@ -667,17 +682,18 @@ export function parsePlanPaste(input: { readonly text: string; readonly variants
  * row of full dates. Dates need a year. Rows for the same variant and day add up, and each later
  * one is listed in `merged` ("Added to line 2, which also has Small Brown on Mon, Nov 30.").
  */
-export function parsePlanCsv(input: { readonly text: string; readonly variants: readonly VariantMatch[]; readonly dateOrder?: DateOrder }): { rows: readonly { buildDate: IsoDate; variantId: string; qty: string }[]; merged: readonly Unmatched[] } & ImportReport {
+export function parsePlanCsv(input: { readonly text: string; readonly variants: readonly VariantMatch[]; readonly dateOrder?: DateOrder; readonly separate?: boolean }): { rows: readonly { buildDate: IsoDate; variantId: string; qty: string }[]; merged: readonly Unmatched[] } & ImportReport {
   const sheet = readSheet(input.text);
+  const keep = { separate: input.separate };
   const toRows = (cells: readonly { variantId: string; date: IsoDate; qty: string }[]): { buildDate: IsoDate; variantId: string; qty: string }[] => cells.map((cell) => ({ buildDate: cell.date, variantId: cell.variantId, qty: cell.qty }));
   const grid = readGrid(sheet, input.variants, undefined, input.dateOrder);
   if (grid) {
-    const combined = combine(grid.cells, input.variants);
+    const combined = combine(grid.cells, input.variants, keep);
     return { rows: toRows(combined.cells), merged: combined.merged, ...report({ ...grid, unmatched: [...grid.unmatched, ...combined.unmatched] }) };
   }
   const long = readLongRows(sheet, input.variants, { withScrap: false, dateOrder: input.dateOrder });
   const read = longCells(long.rows);
-  const combined = combine(read.cells, input.variants);
+  const combined = combine(read.cells, input.variants, keep);
   return { rows: toRows(combined.cells), merged: combined.merged, ...report({ ...long, unmatched: [...long.unmatched, ...read.zero, ...combined.unmatched] }) };
 }
 

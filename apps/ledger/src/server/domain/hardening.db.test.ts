@@ -214,6 +214,8 @@ describe.skipIf(!ready)('review findings on the database', () => {
     expect(await routeMissing(owner, `/expenses/${theirs}`, rights('owner'))).toBe(false);
     expect(await routeMissing(owner, `/invoices/${invoice.number}`, rights('owner'))).toBe(false);
     expect(await routeMissing(owner, '/invoices/NOPE', rights('owner'))).toBe(true);
+    expect(await routeMissing(owner, '/import/opening', rights('owner'))).toBe(false);
+    expect(await routeMissing(owner, '/import/new', rights('owner'))).toBe(false);
   });
 
   it('10: refuses a recurring first run far in the past, and takes a recent one', async () => {

@@ -58,6 +58,9 @@ type Reader = Pick<PulseAccess, 'role' | 'seesWages'>;
 
 const PUNCH_FIELDS = ['hours', 'overtimeHours', 'headcount'] as const;
 
+/** Hours that came from KitStak Crew are fixed in Crew, then approved again there (docs/crew/SPEC.md 8.2). */
+const CREW_OWNED = 'These hours come from KitStak Crew. Fix them on the Crew time card, then approve the week again.';
+
 function toPunchDTO(
   row: PunchRow,
   job: { number: string; name: string } | null,
@@ -627,6 +630,7 @@ export const savePunches = scoped(async function savePunches(
           : [];
         if (!existing) throw notFound('That punch');
         assertVersion(existing.version, input.version);
+        if (existing.source === 'crew') throw invalid(CREW_OWNED);
       }
       let job = input.jobRef ? jobCache.get(input.jobRef) : undefined;
       if (input.jobRef && !job) {
@@ -663,6 +667,8 @@ export const savePunches = scoped(async function savePunches(
               reason ? eq(timePunches.reason, reason) : isNull(timePunches.reason),
               laborClassId ? eq(timePunches.laborClassId, laborClassId) : isNull(timePunches.laborClassId),
               isNull(timePunches.deletedAt),
+              // A typed or file punch never takes over the hours Crew sent.
+              sql`${timePunches.source} <> 'crew'`,
             ),
           );
       }
@@ -775,6 +781,7 @@ async function togglePunches(
       .from(timePunches)
       .where(and(eq(timePunches.orgId, ctx.orgId), inArray(timePunches.id, unique)));
     const targets = found.filter((row) => (row.deletedAt !== null) === restore);
+    if (targets.some((row) => row.source === 'crew')) throw invalid(CREW_OWNED);
     if (targets.length === 0) throw notFound(unique.length === 1 ? 'That punch' : 'Those punches');
     await assertOpen(
       tx,

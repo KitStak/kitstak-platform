@@ -28,7 +28,6 @@ import {
   type WizardNavState,
 } from './wizard-state';
 
-const DRAFT_DEBOUNCE_MS = 300;
 
 export interface UseWizardOptions<T extends FieldValues> {
   readonly steps: readonly WizardStep<T>[];
@@ -113,6 +112,8 @@ export function useWizard<T extends FieldValues>({
   const [submitting, setSubmitting] = React.useState(false);
   const [completed, setCompleted] = React.useState(false);
   const [restoredDraft, setRestoredDraft] = React.useState(false);
+  // Set when the draft is discarded so the unmount flush does not write it back.
+  const skipFlush = React.useRef(false);
   const errorPaths = React.useRef(new Map<string, readonly string[]>());
   const navRef = React.useRef(nav);
   React.useEffect(() => {
@@ -135,26 +136,30 @@ export function useWizard<T extends FieldValues>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
 
-  /* Persist values + navigation (debounced). */
+  /* Persist values + navigation as they change, and again when the page is left.
+     A debounce used to save the header and then lose lines added in the same moment. */
   React.useEffect(() => {
     if (!scope || completed) return undefined;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const save = () =>
+    const save = () => {
+      if (skipFlush.current || !form.formState.isDirty) return;
       writeDraft(sessionStorageOrNull(), scope, {
         values: omitKeys(form.getValues(), transientFields),
         nav: navRef.current,
       });
-    const schedule = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(save, DRAFT_DEBOUNCE_MS);
     };
     const sub = form.watch(() => {
-      if (form.formState.isDirty) schedule();
+      if (!form.formState.isDirty) return;
+      skipFlush.current = false;
+      save();
     });
-    if (form.formState.isDirty) schedule();
+    save();
+    window.addEventListener('pagehide', save);
+    window.addEventListener('beforeunload', save);
     return () => {
       sub.unsubscribe();
-      if (timer) clearTimeout(timer);
+      window.removeEventListener('pagehide', save);
+      window.removeEventListener('beforeunload', save);
+      save();
     };
   }, [form, scope, completed, nav, transientFields]);
 
@@ -226,6 +231,7 @@ export function useWizard<T extends FieldValues>({
   }, []);
 
   const discardDraft = React.useCallback(() => {
+    skipFlush.current = true;
     if (scope) clearDraft(sessionStorageOrNull(), scope);
   }, [scope]);
 

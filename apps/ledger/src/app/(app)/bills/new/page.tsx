@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { ScreenPage } from '@/features/routes/screen-page';
+import { NewBillPage } from '@/features/bills/bill-page';
 
 export const metadata: Metadata = { title: 'New bill' };
 
 export default async function Page({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { tab } = await searchParams;
-  return <ScreenPage id="bills-new" path="/bills/new" tab={typeof tab === 'string' ? tab : undefined} />;
+  const { vendor } = await searchParams;
+  return <NewBillPage vendor={typeof vendor === 'string' ? vendor : undefined} />;
 }

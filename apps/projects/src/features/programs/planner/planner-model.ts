@@ -41,6 +41,19 @@ export type Cells = ReadonlyMap<string, string>;
 
 export const cellKey = (variantId: string, date: IsoDate) => `${variantId}|${date}`;
 
+/** One cell can hold more than one build: `10+20` or a newline. Empty parts are ignored. */
+export function cellQtys(raw: string): { readonly ok: true; readonly qtys: readonly string[] } | { readonly ok: false } {
+  const parts = raw.split(/[+\n]/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0) return { ok: true, qtys: [] };
+  const qtys: string[] = [];
+  for (const part of parts) {
+    const read = readQty(part);
+    if (!read.ok) return { ok: false };
+    if (read.qty && quantityToScaled(read.qty) > ZERO) qtys.push(read.qty);
+  }
+  return { ok: true, qtys };
+}
+
 const ZERO = BigInt(0);
 const q = (value: string | null | undefined): bigint => {
   if (!value) return ZERO;
@@ -261,25 +274,27 @@ export function totalsOf(cells: Cells, variants: readonly PlannerVariant[], days
     for (const day of days) {
       const raw = cells.get(cellKey(variant.id, day));
       if (!raw || !raw.trim()) continue;
-      const read = readQty(raw);
-      if (!read.ok) {
+      const parts = cellQtys(raw);
+      if (!parts.ok) {
         invalid += 1;
         continue;
       }
-      if (!read.qty || !shown.has(day)) continue;
-      const qty = quantityToScaled(read.qty);
-      if (qty <= ZERO) continue;
-      builds += 1;
-      units += qty;
-      byDay.set(day, (byDay.get(day) ?? ZERO) + qty);
-      byRow.set(variant.id, (byRow.get(variant.id) ?? ZERO) + qty);
-      if (variant.unitPrice) cents += mulQuantityPrice(read.qty, variant.unitPrice);
-      if (variant.stdMinutesPerUnit && q(variant.stdMinutesPerUnit) > ZERO) {
-        anyMinutes = true;
-        // minutes (3 dp) x qty (3 dp) -> scaled 6; keep as scaled 3 minutes.
-        const m = divRound(qty * quantityToScaled(variant.stdMinutesPerUnit), BigInt(1000));
-        minutes += m;
-        minutesByDay.set(day, (minutesByDay.get(day) ?? ZERO) + m);
+      if (!shown.has(day)) continue;
+      for (const qtyText of parts.qtys) {
+        const qty = quantityToScaled(qtyText);
+        if (qty <= ZERO) continue;
+        builds += 1;
+        units += qty;
+        byDay.set(day, (byDay.get(day) ?? ZERO) + qty);
+        byRow.set(variant.id, (byRow.get(variant.id) ?? ZERO) + qty);
+        if (variant.unitPrice) cents += mulQuantityPrice(qtyText, variant.unitPrice);
+        if (variant.stdMinutesPerUnit && q(variant.stdMinutesPerUnit) > ZERO) {
+          anyMinutes = true;
+          // minutes (3 dp) x qty (3 dp) -> scaled 6; keep as scaled 3 minutes.
+          const m = divRound(qty * quantityToScaled(variant.stdMinutesPerUnit), BigInt(1000));
+          minutes += m;
+          minutesByDay.set(day, (minutesByDay.get(day) ?? ZERO) + m);
+        }
       }
     }
   }
@@ -312,13 +327,13 @@ export function rowsToCreate(cells: Cells, variants: readonly PlannerVariant[], 
     if (day.locked) continue;
     for (const variant of variants) {
       const key = cellKey(variant.id, day.date);
-      const read = readQty(cells.get(key) ?? '');
-      if (!read.ok || !read.qty || quantityToScaled(read.qty) <= ZERO) continue;
+      const parts = cellQtys(cells.get(key) ?? '');
+      if (!parts.ok || parts.qtys.length === 0) continue;
       if (options.onePerDay && existing.has(key)) {
-        alreadyExisted += 1;
+        alreadyExisted += parts.qtys.length;
         continue;
       }
-      rows.push({ variantId: variant.id, buildDate: day.date, plannedQty: read.qty, assigneeId: options.assigneeId });
+      for (const qty of parts.qtys) rows.push({ variantId: variant.id, buildDate: day.date, plannedQty: qty, assigneeId: options.assigneeId });
     }
   }
   return { rows, alreadyExisted };

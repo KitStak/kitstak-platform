@@ -110,6 +110,8 @@ const LINK_NOTES = {
   wms_work_order: 'Kitting and assembly jobs (WO codes).',
   wms_receipt: 'Inbound receipts (PO codes), with discrepancies.',
   wms_count: 'Cycle counts (CNT codes), with variances.',
+  ledger_invoice: 'A collections follow up opens the invoice it is about.',
+  ledger_close_task: 'Month end close tasks, each linked to its close.',
 } as const satisfies Readonly<Record<IntegrationTargetType, string>>;
 
 export const LINK_DETAILS: readonly Feature[] = linkTargets.map((t) => ({ name: t.label, note: LINK_NOTES[t.type] }));

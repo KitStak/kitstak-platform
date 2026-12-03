@@ -10,7 +10,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { dealFacts, type CrmDealFacts } from '@kitstak/db/crm-deal-facts';
-import { safeTimezone } from '@kitstak/db/programs';
+import { COUNTED_OUTPUT, safeTimezone } from '@kitstak/db/programs';
 import { addDays, monthOf, shiftMonth, startOfWeek } from '@kitstak/programs-engine/calendar';
 import { fromScaled, quantityToScaled, ZERO, type Cents } from '@kitstak/programs-engine/money';
 import { cardSummary, versionFor } from '@kitstak/programs-engine/price';
@@ -476,7 +476,7 @@ export async function listProgramsForKit(
                   and b.build_date between ${weekFrom}::date and ${weekTo}::date) as planned,
               (select coalesce(sum(o.qty), 0)::text from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
                  join pm.builds b on b.task_id = o.build_id
-                where b.variant_id = ${row.variant_id}::uuid and o.deleted_at is null
+                where b.variant_id = ${row.variant_id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT}
                   and o.work_date between ${`${month}-01`}::date and ${today}::date) as built,
               (select min(b.build_date)::text from pm.builds b
                  join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id

@@ -10,6 +10,7 @@ import { useShell, type ShellBadges } from './shell-context';
 
 const BADGE_WORDS: Readonly<Record<keyof ShellBadges, (count: number) => string>> = {
   needsFix: (count) => (count === 1 ? '1 time card needs a fix' : `${count} time cards need a fix`),
+  timeOff: (count) => (count === 1 ? '1 time off request waiting' : `${count} time off requests waiting`),
 };
 
 export function badgeFor(entry: NavEntry, badges: ShellBadges | undefined): number {

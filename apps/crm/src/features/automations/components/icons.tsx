@@ -71,6 +71,7 @@ const CLAUSE_ICONS: Readonly<Record<string, LucideIcon>> = {
   item_created: CirclePlus,
   item_moved_to_group: FolderInput,
   date_arrived: CalendarClock,
+  account_past_due: CalendarClock,
   status_is: Filter,
   column_is_empty: Filter,
   column_not_empty: Filter,

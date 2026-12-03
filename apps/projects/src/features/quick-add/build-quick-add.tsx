@@ -4,20 +4,20 @@
  * "build " in quick add. "build 100 small brown glove tomorrow" picks the program, variant, qty
  * and day (src/lib/nl-parse-build.ts); chips show what was understood, unresolved parts are red
  * with suggestions, and every field can be set by hand. A project key (+FRA) makes a build in
- * that project, with no variant. Saves with `createBuildAction`; "Add another" keeps the
+ * that project, with no variant. A work order number (WO1462) stays in the build title. Saves with `createBuildAction`; "Add another" keeps the
  * program and day.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Boxes, CalendarDays, Hash, Repeat2, Shapes, UserRound } from 'lucide-react';
+import { Boxes, CalendarDays, FileText, Hash, Repeat2, Shapes, UserRound } from 'lucide-react';
 import { shortDate, unitLabel } from '@kitstak/programs-engine';
 import { Button, Checkbox, Combobox, DialogBody, DialogContent, DialogFooter, DialogHeader, Input, IsoDatePicker, Kbd, UserPicker, cn, toast, useModKey } from '@/components/ui';
 import { todayIso } from '@/lib/dates';
 import { usePeople, useProjects } from '@/lib/hooks/use-data';
 import { programInvalidations, usePrograms, useVariants } from '@/lib/hooks/use-programs';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
-import { parseBuildQuickAdd, type BuildQuickAddContainer } from '@/lib/nl-parse-build';
+import { buildQuickAddTitle, parseBuildQuickAdd, type BuildQuickAddContainer } from '@/lib/nl-parse-build';
 import type { BuildDTO } from '@/lib/program-types';
 import { createBuildAction } from '@/server/actions/builds';
 import { useShell } from '@/features/shell/shell-context';
@@ -90,7 +90,7 @@ export function BuildQuickAddForm({ initialText, onTaskMode }: { readonly initia
   const ready = Boolean(container) && qtyRead.ok && Boolean(qtyRead.qty) && !needsVariant;
   const variantProblem = parsed.unresolved.find((entry) => entry.kind === 'variant');
   const programProblem = parsed.unresolved.find((entry) => entry.kind === 'program');
-  const title = parsed.rest && parsed.rest.split(' ').length > 1 ? parsed.rest : null;
+  const { title, titleNote } = buildQuickAddTitle(parsed);
   // Up to three picks under a red variant chip: the closest matches, else the first variants.
   const variantSuggestions = variantProblem ? (variantProblem.suggestions.length ? variantProblem.suggestions : activeVariants.map((entry) => entry.id)).slice(0, 3) : [];
 
@@ -98,7 +98,7 @@ export function BuildQuickAddForm({ initialText, onTaskMode }: { readonly initia
     setAttempted(true);
     if (!ready || !container || !qtyRead.ok || !qtyRead.qty) return;
     setSaving(true);
-    const result = (await createBuildAction({ containerKey: container.key, variantId: container.kind === 'program' ? variantId : null, buildDate: date, plannedQty: qtyRead.qty, title, assigneeId })) as Result<BuildDTO>;
+    const result = (await createBuildAction({ containerKey: container.key, variantId: container.kind === 'program' ? variantId : null, buildDate: date, plannedQty: qtyRead.qty, title, titleNote, assigneeId })) as Result<BuildDTO>;
     setSaving(false);
     for (const key of programInvalidations(container.key, date)) void queryClient.invalidateQueries({ queryKey: key });
     void queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
@@ -131,6 +131,7 @@ export function BuildQuickAddForm({ initialText, onTaskMode }: { readonly initia
     programProblem ? { key: 'program-bad', icon: <Repeat2 aria-hidden className="size-3" />, text: programProblem.message, bad: true } : null,
     variant ? { key: 'variant', icon: <Shapes aria-hidden className="size-3" />, text: variant.name, bad: false } : variantProblem ? { key: 'variant-bad', icon: <Shapes aria-hidden className="size-3" />, text: variantProblem.message, bad: true } : null,
     qtyRead.ok && qtyRead.qty ? { key: 'qty', icon: <Hash aria-hidden className="size-3" />, text: unitLabel(qtyRead.qty, unit), bad: false } : null,
+    titleNote ? { key: 'wo', icon: <FileText aria-hidden className="size-3" />, text: titleNote, bad: false } : null,
     { key: 'date', icon: <CalendarDays aria-hidden className="size-3" />, text: date === today ? 'Today' : shortDate(date), bad: false },
     parsed.assigneeToken && !parsed.assigneeId ? { key: 'who', icon: <UserRound aria-hidden className="size-3" />, text: `No one named ${parsed.assigneeToken.slice(1)}`, bad: true } : null,
   ].filter((chip): chip is { key: string; icon: React.ReactElement; text: string; bad: boolean } => Boolean(chip));

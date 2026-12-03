@@ -5,6 +5,10 @@
     {
       "path": "/api/v1/cron/notification-emails",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/v1/cron/ledger-past-due",
+      "schedule": "15 13 * * *"
     }
   ],
   "ignoreCommand": "bash ../../deploy/vercel-ignore.sh"

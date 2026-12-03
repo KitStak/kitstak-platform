@@ -580,6 +580,13 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
               scrap_qty: money.optional(),
               note: z.string().max(500).optional(),
               mark_done: z.boolean().optional(),
+              expected_version: z
+                .number()
+                .int()
+                .min(1)
+                .nullable()
+                .optional()
+                .describe('For set: the outputVersion programs_get_output_sheet shows for this build (null when it has none). Leave out to use the version on the sheet now.'),
             }),
           )
           .min(1)
@@ -590,6 +597,9 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
     },
     (args) =>
       run('programs_log_output', args, async (save) => {
+        // Setting a day total replaces the row the sheet showed, so the server needs that row's version.
+        const needsVersion = args.entries.some((entry) => entry.mode === 'set' && entry.expected_version === undefined);
+        const onSheet = needsVersion ? await outputVersions(api, args.program.toUpperCase(), args.date) : new Map<string, number | null>();
         const entries = args.entries.map((entry) => ({
           buildId: entry.build_id,
           mode: entry.mode,
@@ -597,9 +607,16 @@ function registerWork(server: McpServer, api: ProjectsApi, run: Runner): void {
           scrapQty: entry.scrap_qty === undefined ? undefined : qtyOf(entry.scrap_qty),
           note: entry.note,
           markDone: entry.mark_done,
+          ...(entry.mode === 'set' && { expectedVersion: entry.expected_version !== undefined ? entry.expected_version : (onSheet.get(entry.build_id) ?? null) }),
         }));
         await save((dry) => api.write('output.log', { key: args.program.toUpperCase(), date: args.date, entries }, dry));
         return { program: args.program.toUpperCase(), date: args.date, entries: entries.length };
       }),
   );
+}
+
+/** Each build's output row version for the day, as the output sheet shows it (null: no output yet). */
+async function outputVersions(api: ProjectsApi, key: string, date: string): Promise<Map<string, number | null>> {
+  const sheet = await api.read<{ rows: readonly { buildId: string; outputVersion: number | null }[] }>('programs.output_sheet', { key, date });
+  return new Map(sheet.rows.map((row) => [row.buildId, row.outputVersion]));
 }

@@ -36,6 +36,14 @@ import {
   renderLayoutZpl,
 } from './printouts-render';
 import { getBranding } from './apps-branding';
+import { labelDocRecords } from '@/server/print/label-records';
+import {
+  pdfOutput,
+  printRequestSchema,
+  zplOutput,
+  type PrintOutput,
+  type PrintRequest,
+} from '@/server/print/types';
 
 /** Custom Branding on printouts: heading accent and logo on/off (identity when the app is inactive). */
 async function branded(
@@ -187,9 +195,7 @@ export async function ensureDefaultPrintouts(db: AppDb): Promise<number> {
   });
 }
 
-export async function printoutTypes(
-  db: AppDb,
-): Promise<
+export async function printoutTypes(db: AppDb): Promise<
   {
     key: string;
     name: string;
@@ -629,4 +635,44 @@ export async function previewPdf(
     companyName: company.displayName,
     logo: logo ? { bytes: new Uint8Array(logo.bytes), mime: logo.mime } : null,
   });
+}
+
+/**
+ * Prints records with a saved template's layout (the template picked in the print dialog).
+ * Barcode labels only: returns null for types whose records don't map onto the designer
+ * (documents print from orders), so the caller falls back to the built-in printout.
+ */
+export async function renderTemplatePrint(
+  db: AppDb,
+  templateId: string,
+  request: PrintRequest,
+): Promise<PrintOutput | null> {
+  const { typeKey, records, options } = printRequestSchema.parse(request);
+  const t = await loadPrintout(db, templateId);
+  if (t.typeKey !== typeKey)
+    throw new AppError('VALIDATION', `"${t.name}" is a ${typeTitle(t.typeKey)} template`, {
+      fieldErrors: { templateId: [`Pick a ${typeTitle(typeKey)} template`] },
+    });
+  if (!t.isActive) throw new AppError('INVALID_STATE', `"${t.name}" is inactive`);
+  const docs = labelDocRecords(typeKey, records);
+  if (!docs) return null;
+  const company = await getCompany(db);
+  if (options.format === 'zpl')
+    return zplOutput(
+      renderLayoutZpl(
+        normalizeLayout(typeKey, t.layout),
+        docs,
+        { companyName: company.displayName },
+        options.copies,
+      ),
+    );
+  const brand = await branded(db, normalizeLayout(typeKey, t.layout));
+  const logo = brand.showLogo ? await readCompanyLogo(db, fileStore()) : null;
+  const copies = docs.flatMap((d) => Array.from({ length: options.copies }, () => d));
+  return pdfOutput(
+    await renderLayoutPdf(typeKey, brand.layout, copies, {
+      companyName: company.displayName,
+      logo: logo ? { bytes: new Uint8Array(logo.bytes), mime: logo.mime } : null,
+    }),
+  );
 }

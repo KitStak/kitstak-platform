@@ -1013,6 +1013,22 @@ function nameAxes(axes: { name: string; values: { label: string; code: string }[
 function inferSkus(all: { line: number; raw: string }[], separator: string | undefined): InferResult {
   // A pasted SKU column often keeps its header ("SKU"). It is not a SKU, so it is left out.
   const lines = all.length > 1 && isSkuHeader((all[0] as { raw: string }).raw) ? all.slice(1) : all;
+  // Auto used to split one hyphenated SKU (BGTEST-KIT1) into an attribute and a kit. A single
+  // hyphenated SKU stays whole. A list still splits, and choosing Dash splits even one SKU.
+  if ((separator === undefined || separator === '') && lines.length === 1) {
+    const only = lines[0] as { line: number; raw: string };
+    const raw = only.raw.trim();
+    if (raw.includes('-') && readsAsSku(raw)) {
+      const sku = raw.toUpperCase();
+      return {
+        mode: 'sku',
+        axes: [],
+        rows: [{ raw: only.raw, attributes: {}, sku, name: sku, qty: null, rate: null }],
+        unmatched: [],
+        notes: [{ line: only.line, text: 'This SKU has a hyphen, so it stayed one kit. Choose Dash if the hyphen separates attributes.' }],
+      };
+    }
+  }
   const sep = separator && separator !== '' ? separator : commonSeparator(lines);
   // A space never sits in a SKU, and mixed case reads as words: such a list is a list of names.
   if (sep === ' ' || !lines.every((row) => readsAsSku(row.raw))) return inferNames(lines, sep);
@@ -1157,7 +1173,8 @@ function inferNames(lines: { line: number; raw: string }[], sep: string): InferR
 /**
  * Reads a pasted list of kits (3.9). A sheet (tabs or commas on most lines) is read by columns:
  * SKU, Name, Qty and Rate columns fill those fields and every other column is an attribute. A
- * plain list of SKUs is split by the separator: a shared first part that looks like a program
+ * plain list of SKUs is split by the separator. One hyphenated SKU (BGTEST-KIT1) stays one kit
+ * when the separator is left on Auto; choose Dash to split it. A shared first part that looks like a program
  * code (GLOVE) is dropped, and every other position is an attribute, named Size or Color when
  * every value is a known size or color, else "Part 1", "Part 2" for the wizard to rename. SKUs
  * typed on one line with commas, tabs or semicolons between them are read the same way, one SKU

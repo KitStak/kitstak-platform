@@ -37,6 +37,8 @@ const LOCATION_TYPE_ALIASES: Readonly<Record<string, (typeof LOCATION_TYPES)[num
   shelving: 'Shelves',
   bin: 'Bins',
   bins: 'Bins',
+  floor: 'Floor',
+  floors: 'Floor',
   virtual: 'Virtual',
   businessstation: 'BusinessStation',
   station: 'BusinessStation',

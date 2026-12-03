@@ -415,7 +415,7 @@ export function FloorToday({ initialDate }: { readonly initialDate: IsoDate | nu
           <EmptyState
             illustration="board"
             title={date === today ? 'No builds today' : `No builds on ${dayLabel(date)}`}
-            description="Plan builds in a program, or pick another day."
+            description="This page lists builds planned for this date. Kits and locations do not appear until those builds exist. Plan builds, or pick another day."
             actions={
               programsList.data?.[0] ? (
                 <Link href={`/programs/${encodeURIComponent(programsList.data[0].key)}/builds/runs?plan=week`} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover">

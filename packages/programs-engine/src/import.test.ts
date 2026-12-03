@@ -239,6 +239,14 @@ describe('parsePlanCsv', () => {
     expect(result.rows).toEqual([{ buildDate: '2026-12-01', variantId: 'v-L-BRN', qty: '120.000' }]);
     expect(result.unmatched[0]!.why).toBe('12/1 has no year. Use dates like 2026-11-30.');
   });
+  it('can keep two rows for the same variant and day as two builds', () => {
+    const result = parsePlanCsv({ text: 'build date,sku,planned\n2026-12-01,GLOVE-L-BRN,100\n2026-12-01,GLOVE-L-BRN,20', variants: MATCHES, separate: true });
+    expect(result.rows).toEqual([
+      { buildDate: '2026-12-01', variantId: 'v-L-BRN', qty: '100.000' },
+      { buildDate: '2026-12-01', variantId: 'v-L-BRN', qty: '20.000' },
+    ]);
+    expect(result.merged).toEqual([]);
+  });
   it('reads a grid with full date headers', () => {
     const result = parsePlanCsv({ text: 'Variant,2026-12-01,2026-12-02\nL-YLW,10,20', variants: MATCHES });
     expect(result.rows).toEqual([

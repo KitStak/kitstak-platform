@@ -365,7 +365,11 @@ export const northwindPrograms: OrgProgramsSeed = {
       });
     }
     // September closes on its second work day after, October on Nov 3 (second work day of November).
-    if (api.date === api.nthWorkDay(api.monthStart(-1), 2)) await api.closeMonth('GLOVE', api.monthStart(-2).slice(0, 7), 'maya');
+    if (api.date === api.nthWorkDay(api.monthStart(-1), 2)) {
+      // Months close in order: on a run early in a month GLOVE starts one month further back, so that month closes first.
+      if (addDays(api.today, glove.startOffset) < api.monthStart(-2)) await api.closeMonth('GLOVE', api.monthStart(-3).slice(0, 7), 'maya');
+      await api.closeMonth('GLOVE', api.monthStart(-2).slice(0, 7), 'maya');
+    }
     if (api.date === api.nthWorkDay(api.monthStart(0), 2)) await api.closeMonth('GLOVE', api.monthStart(-1).slice(0, 7), 'maya');
     // Brightcart credit for 200 bad orders, the 10th of this month.
     if (api.date === addDays(api.monthStart(0), 9)) {

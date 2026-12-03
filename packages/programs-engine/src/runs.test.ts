@@ -66,9 +66,9 @@ describe('runState', () => {
     expect(runState([build({ buildId: 'a', builtQty: '10' })])).toBe('in_progress');
     expect(runState([build({ buildId: 'a' })])).toBe('planned');
   });
-  it('a cancelled build keeps its built units but not its plan', () => {
+  it('a cancelled build counts toward neither the plan nor the built units', () => {
     const [run] = groupRuns([build({ buildId: 'a', statusCategory: 'done', builtQty: '100' }), build({ buildId: 'b', statusCategory: 'cancelled', builtQty: '20' })]);
-    expect(run).toMatchObject({ plannedUnits: '100.000', builtUnits: '120.000', cancelled: 1, state: 'done' });
+    expect(run).toMatchObject({ plannedUnits: '100.000', builtUnits: '100.000', cancelled: 1, state: 'done' });
   });
   it('has words for each state', () => {
     expect(RUN_STATE_LABELS.short).toBe('Closed short');
@@ -83,8 +83,8 @@ describe('cancelled output never hides a short run', () => {
     expect(runState([cancelled, { ...done, builtQty: '100' }])).toBe('done');
     const [run] = groupRuns([build({ buildId: 'c', ...cancelled }), build({ buildId: 'd', ...done })]);
     expect(run?.state).toBe('short');
-    // The Run still totals every build's output.
-    expect(run?.builtUnits).toBe('110.000');
+    // Like the output sheet and Pulse, the Run leaves a cancelled build's output out.
+    expect(run?.builtUnits).toBe('70.000');
     expect(run?.plannedUnits).toBe('100.000');
   });
 });

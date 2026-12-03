@@ -18,7 +18,7 @@ import { RecordHoverCard } from './record-hover-card';
 import { liveProgramUrl } from '@/features/programs/kit/live-pages';
 
 const MARKS: Readonly<
-  Record<'crm' | 'wms', readonly (readonly [number, number, number, number, boolean?])[]>
+  Record<'crm' | 'wms' | 'ledger', readonly (readonly [number, number, number, number, boolean?])[]>
 > = {
   crm: [
     [36, 50, 128, 26],
@@ -35,15 +35,20 @@ const MARKS: Readonly<
     [128, 106, 26, 30, true],
     [34, 136, 132, 14],
   ],
+  // KitStak Ledger: the red bar over the pink stem (docs/ledger/SPEC.md 12).
+  ledger: [
+    [46, 50, 108, 26],
+    [87, 87, 26, 63, true],
+  ],
 };
 
-/** The CRM or WMS app mark from the brand pack (inline so it renders on any origin). */
+/** The CRM, WMS or Ledger app mark from the brand pack (inline so it renders on any origin). */
 export function SiblingAppMark({
   app,
   size = 16,
   className,
 }: {
-  readonly app: 'crm' | 'wms';
+  readonly app: 'crm' | 'wms' | 'ledger';
   readonly size?: number;
   readonly className?: string;
 }) {
@@ -147,7 +152,7 @@ export function RecordChip({
   );
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-0.5" data-testid="record-chip">
-      {link && link.targetType !== 'core_customer' ? (
+      {link && link.targetType !== 'core_customer' && !link.targetType.startsWith('ledger_') ? (
         <RecordHoverCard type={link.targetType} id={link.targetId}>
           {anchor}
         </RecordHoverCard>

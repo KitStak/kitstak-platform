@@ -36,6 +36,8 @@ const SHORT: Readonly<Record<IntegrationTargetType, string>> = {
   wms_work_order: 'Work orders',
   wms_receipt: 'Receipts',
   wms_count: 'Counts',
+  ledger_invoice: 'Invoices',
+  ledger_close_task: 'Close',
 };
 
 const HINT: Readonly<Record<IntegrationTargetType, string>> = {
@@ -46,6 +48,8 @@ const HINT: Readonly<Record<IntegrationTargetType, string>> = {
   wms_work_order: 'Search work orders by number…',
   wms_receipt: 'Search receipts by PO number…',
   wms_count: 'Search cycle counts…',
+  ledger_invoice: 'Ledger invoices are linked from Ledger.',
+  ledger_close_task: 'Close tasks are linked from Ledger.',
 };
 
 export type LinkOwner = { readonly taskId: string } | { readonly projectId: string };

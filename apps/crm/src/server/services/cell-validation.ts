@@ -13,6 +13,7 @@ import {
   type StoredCellValue,
 } from '@/server/db/schema/cell-values';
 import { ValidationError, type FieldIssue } from '@/server/http/errors';
+import { isLedgerBalanceColumn } from '@/lib/ledger-balance';
 import type { ServiceContext } from './context';
 
 export interface ValidationColumn {
@@ -57,6 +58,10 @@ export function validateValuesShape(
     }
     if (isComputedColumnType(column.type)) {
       issues.push({ path: `values.${key}`, message: `"${column.title}" is calculated automatically` });
+      continue;
+    }
+    if (isLedgerBalanceColumn(column)) {
+      issues.push({ path: `values.${key}`, message: `"${column.title}" comes from KitStak Ledger` });
       continue;
     }
     const result = validateCellValue(column.type, raw === undefined ? null : raw);

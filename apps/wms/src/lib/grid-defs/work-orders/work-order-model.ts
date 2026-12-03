@@ -40,16 +40,106 @@ const optionalIso = z
   .transform((v) => (v ? v : null))
   .refine((v) => v === null || !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 
-/** Source inventory for one component (needed for "without picking" work orders). */
-export const componentSourceSchema = z.object({
-  componentProductId: z.string().trim().min(1).max(64),
-  locationId: optionalId,
+/** Most stock rows one component may draw from (several lots / bins when one is too small). */
+export const MAX_COMPONENT_SOURCES = 50;
+
+/** One stock row a component draws from, and how many units the plan takes from it. */
+export const sourceLineSchema = z.object({
+  locationId: z.string({ message: 'Choose a source location' }).trim().min(1).max(64),
   lpId: optionalId,
   lotNumber: optionalText(120),
   expiryDate: optionalText(40),
   productionDate: optionalText(40),
+  qty: z
+    .number()
+    .int('Whole units only')
+    .min(1, 'At least 1')
+    .max(MAX_KIT_QTY * 1000),
 });
+export type SourceLine = z.output<typeof sourceLineSchema>;
+
+/** Same stock row: location + LP + lot + expiry. */
+export const sameSourceRow = (
+  a: Pick<SourceLine, 'locationId' | 'lpId' | 'lotNumber' | 'expiryDate'>,
+  b: Pick<SourceLine, 'locationId' | 'lpId' | 'lotNumber' | 'expiryDate'>,
+): boolean =>
+  a.locationId === b.locationId &&
+  (a.lpId ?? null) === (b.lpId ?? null) &&
+  (a.lotNumber ?? null) === (b.lotNumber ?? null) &&
+  (a.expiryDate ?? null) === (b.expiryDate ?? null);
+
+/**
+ * Source inventory for one component (needed for "without picking" work orders). `sources` lists
+ * every stock row it draws from, in the order Create Kit consumes them; the flat fields then
+ * repeat the first row (older callers send only the flat fields: one source, no quantity).
+ */
+export const componentSourceSchema = z
+  .object({
+    componentProductId: z.string().trim().min(1).max(64),
+    locationId: optionalId,
+    lpId: optionalId,
+    lotNumber: optionalText(120),
+    expiryDate: optionalText(40),
+    productionDate: optionalText(40),
+    sources: z
+      .array(sourceLineSchema)
+      .max(MAX_COMPONENT_SOURCES, `At most ${MAX_COMPONENT_SOURCES} sources per component`)
+      .default([]),
+  })
+  .superRefine((v, ctx) => {
+    v.sources.forEach((s, i) => {
+      if (v.sources.findIndex((o) => sameSourceRow(o, s)) !== i)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sources', i],
+          message: 'The same stock row is chosen twice',
+        });
+    });
+  })
+  .transform((v) => {
+    const first = v.sources[0];
+    return first
+      ? {
+          ...v,
+          locationId: first.locationId,
+          lpId: first.lpId,
+          lotNumber: first.lotNumber,
+          expiryDate: first.expiryDate,
+          productionDate: first.productionDate,
+        }
+      : v;
+  });
 export type ComponentSource = z.output<typeof componentSourceSchema>;
+
+/** A stored component: the flat first source, its total and the full source list. */
+export interface StoredComponentSources {
+  readonly locationId: string | null;
+  readonly lpId: string | null;
+  readonly lotNumber: string | null;
+  readonly expiryDate: string | null;
+  readonly productionDate: string | null;
+  readonly totalQty: number;
+  readonly sources?: readonly SourceLine[] | null;
+}
+
+/**
+ * The stock rows a stored component draws from, in consumption order. A component saved with only
+ * the flat columns is one source for its whole quantity; no location means FEFO (no rows).
+ */
+export function sourceLinesOf(c: StoredComponentSources): SourceLine[] {
+  if (c.sources && c.sources.length > 0) return [...c.sources];
+  if (!c.locationId) return [];
+  return [
+    {
+      locationId: c.locationId,
+      lpId: c.lpId,
+      lotNumber: c.lotNumber,
+      expiryDate: c.expiryDate,
+      productionDate: c.productionDate,
+      qty: c.totalQty,
+    },
+  ];
+}
 
 export const workOrderInputSchema = z
   .object({

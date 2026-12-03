@@ -14,12 +14,16 @@
     "test:watch": "vitest",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:seed": "tsx --conditions=react-server src/server/db/seed/index.ts",
+    "ledger:sync": "tsx --conditions=react-server src/server/db/ledger-cli.ts sync",
+    "ledger:work": "tsx --conditions=react-server src/server/db/ledger-cli.ts work",
     "shot": "node scripts/shot.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
     "@kitstak/auth": "workspace:*",
     "@kitstak/billing": "workspace:*",
+    "@kitstak/crew-bridge": "workspace:*",
+    "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",

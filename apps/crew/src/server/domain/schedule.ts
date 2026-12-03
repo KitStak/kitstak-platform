@@ -7,6 +7,7 @@
  * Publishing lives in `publish.ts`, shift requests in `shift-requests.ts`.
  */
 import 'server-only';
+import { approvedTimeOffBetween } from './time-off-days';
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -68,6 +69,8 @@ export interface ScheduleWeekDto extends ScheduleWeekBody {
   /** Pickups, drops and agreed swaps waiting at this site, for readers who decide them. */
   readonly pendingRequests: number;
   readonly canPublish: boolean;
+  /** Approved time off per person and date (SPEC 4.8): the type for supervisors and up, "Out" for a lead or a viewer. */
+  readonly out: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 const toOption = (site: SiteRecord): SiteOption => ({ id: site.id, code: site.code, name: site.name, timezone: site.timezone, weekStart: site.weekStart });
@@ -139,8 +142,18 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(ctx: Domain
           .where(and(eq(shiftRequests.orgId, ctx.orgId), eq(shiftRequests.status, 'pending'), or(ne(shiftRequests.kind, 'swap'), eq(shiftRequests.peerAnswer, 'agreed')), eq(shifts.siteId, site.id), sql`${shifts.startAt} > now()`))
       : Promise.resolve([{ n: 0 }]),
   ]);
+  const outRows = body.people.length > 0 ? await approvedTimeOffBetween(db, ctx.orgId, dates[0]!, dates.at(-1)!, body.people.map((person) => person.id)) : [];
+  const showType = canCrew(access.role, 'timeoff:decide');
+  const out: Record<string, Record<string, string>> = {};
+  for (const row of outRows) {
+    for (const date of dates) {
+      if (date < row.startDate || date > row.endDate) continue;
+      out[row.personId] = { ...(out[row.personId] ?? {}), [date]: showType ? row.typeName : 'Out' };
+    }
+  }
   return {
     ...body,
+    out,
     site: toOption(site),
     sites: visibleSites.map(toOption),
     weekStart,

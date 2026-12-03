@@ -12,10 +12,12 @@ export const BRIDGE_TARGET_TYPES = [
   'wms_work_order',
   'wms_receipt',
   'wms_count',
+  'ledger_invoice',
+  'ledger_close_task',
 ] as const;
 export type BridgeTargetType = (typeof BRIDGE_TARGET_TYPES)[number];
 
-export const BRIDGE_SOURCES = ['crm', 'wms', 'portal'] as const;
+export const BRIDGE_SOURCES = ['crm', 'wms', 'portal', 'ledger'] as const;
 export type BridgeSource = (typeof BRIDGE_SOURCES)[number];
 
 export type BridgePriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';

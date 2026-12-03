@@ -412,6 +412,20 @@
 }
 
 /*
+ * Links inside running text (a sentence in a paragraph or a note) are underlined, not
+ * told apart by color alone (WCAG 1.4.1, axe link-in-text-block). The neutral KitStak link color stays;
+ * the underline is thin and offset like the prose links. Links styled as buttons or chips (inline-flex)
+ * and a `no-underline` utility keep their own look (the base layer loses to utilities).
+ */
+@layer base {
+  :where(p, dd, figcaption, blockquote) :where(a[href]):where(:not([class*='inline-flex'], [class*='no-underline'], [role='button'], [role='tab'], [role='menuitem'])) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+}
+
+/*
  * Touch targets. The house controls are compact (24 to 36px tall), which is right for a mouse and
  * too small for a thumb. On touch screens every button, tab, checkbox and button-like link gets an
  * invisible hit area of at least 44 by 44px, centered on the control, so nothing moves on screen.

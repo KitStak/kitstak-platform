@@ -6,18 +6,19 @@ import type { LedgerRight } from '@/lib/permissions';
 import { parseMonth } from '@/features/close/months';
 import { REPORTS, SETTINGS_SECTIONS } from './catalog';
 
-/** Detail routes and the record each one names (SPEC 6). `new`, `recurring` and `pay` are pages of their own. */
+/** Detail routes and the record each one names (SPEC 6). `new`, `recurring`, `estimates` and `pay` are pages of their own. */
 const RECORD_ROUTES: readonly { readonly pattern: RegExp; readonly kind: RecordKind }[] = [
   { pattern: /^\/invoices\/recurring\/(?!new$)([^/]+)$/, kind: 'recurring' },
-  { pattern: /^\/invoices\/(?!new$|recurring$)([^/]+)$/, kind: 'invoice' },
+  { pattern: /^\/invoices\/estimates\/(?!new$)([^/]+)$/, kind: 'estimate' },
+  { pattern: /^\/invoices\/(?!new$|recurring$|estimates$)([^/]+)$/, kind: 'invoice' },
   { pattern: /^\/customers\/(?!by-link$)([^/]+)$/, kind: 'customer' },
   { pattern: /^\/payments\/(?!new$)([^/]+)$/, kind: 'payment' },
   { pattern: /^\/bills\/(?!new$|pay$)([^/]+)$/, kind: 'bill' },
   { pattern: /^\/vendors\/([^/]+)$/, kind: 'vendor' },
-  { pattern: /^\/expenses\/(?!new$)([^/]+)$/, kind: 'expense' },
+  { pattern: /^\/expenses\/(?!new$|pay$)([^/]+)$/, kind: 'expense' },
   { pattern: /^\/bank\/([^/]+)(?:\/reconcile)?$/, kind: 'bank_account' },
   { pattern: /^\/journal\/(?!new$)([^/]+)$/, kind: 'journal' },
-  { pattern: /^\/import\/(?!new$)([^/]+)$/, kind: 'import' },
+  { pattern: /^\/import\/(?!new$|opening$)([^/]+)$/, kind: 'import' },
 ];
 
 /**

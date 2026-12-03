@@ -653,6 +653,9 @@ export function builtInSample(typeKey: string): DocRecord {
       details: ['MLT1 - Main Fulfillment', 'Apex Threads Co.', 'Zone A · Level 3'],
       clientName: 'Apex Threads Co.',
       shipFrom: ['MLT1 - Main Fulfillment'],
+      ...(typeKey === 'product-label'
+        ? { lotNumber: 'L2611', expiryDate: '2027-06-30', workOrderCode: 'WO-1042', quantity: 12 }
+        : {}),
     };
   }
   return {

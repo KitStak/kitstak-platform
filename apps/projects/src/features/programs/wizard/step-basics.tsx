@@ -5,13 +5,13 @@
  * monthly target. Fields fall back to the prefill until they are edited.
  */
 import Link from 'next/link';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, Building2, CalendarDays, Handshake, LayoutTemplate, Copy, X } from 'lucide-react';
 import { formatCents, shortDate } from '@kitstak/programs-engine';
 import { Button, Combobox, Field, Input, IsoDatePicker, Switch, Textarea, ToggleGroup, UserPicker, cn } from '@/components/ui';
 import { usePeople } from '@/lib/hooks/use-data';
 import { routes } from '@/lib/routes';
-import { suggestProjectKey } from '@/lib/task-key';
+import { clipProgramKey, suggestProjectKey } from '@/lib/task-key';
 import { useShell } from '@/features/shell/shell-context';
 import { AppearancePicker } from '@/features/projects/appearance-picker';
 import { WEEK_ORDER, WEEKDAY_SHORT } from '@/features/programs/editors';
@@ -126,6 +126,7 @@ export function StepBasics({ state, set, data, problems, showErrors, onChangeSta
   const zones = useMemo(() => timeZoneOptions(b.timezone), [b.timezone]);
   const takenSet = useMemo(() => new Set(data.taken.map((row) => row.key)), [data.taken]);
   const patch = (change: Partial<typeof b>) => set((s) => ({ ...s, basics: { ...s.basics, ...change } }));
+  const [keyNotice, setKeyNotice] = useState<string | null>(null);
   const keyTaken = takenSet.has(b.key.toUpperCase()) ? takenMessages(data.taken, b.name).get(b.key.toUpperCase()) : null;
   const customerOptions = data.customers.map((customer) => ({ value: `${customer.kind}:${customer.id}`, label: customer.name, description: customer.kind === 'core' ? 'Client' : 'CRM account', icon: customer.kind === 'core' ? <Building2 aria-hidden /> : <Handshake aria-hidden /> }));
   const customerValue = b.customer ? `${b.customer.kind}:${b.customer.id}` : null;
@@ -173,18 +174,22 @@ export function StepBasics({ state, set, data, problems, showErrors, onChangeSta
               />
             )}
           </Field>
-          <Field label="Key" required hint={b.key ? `Build ids: ${b.key}-1, ${b.key}-2` : 'Short code for build ids'} error={err('key') ?? keyTaken ?? null}>
+          <Field label="Key" required hint={b.key ? `Build ids: ${b.key}-1, ${b.key}-2` : 'Short code for build ids'} error={err('key') ?? keyTaken ?? keyNotice}>
             {({ inputId, describedBy, invalid }) => (
               <Input
                 id={inputId}
                 value={b.key}
                 size="lg"
                 aria-describedby={describedBy}
-                invalid={invalid}
+                invalid={invalid || Boolean(keyNotice)}
                 className="font-key uppercase"
                 data-field="key"
                 data-testid="program-key"
-                onChange={(event) => patch({ key: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), keyEdited: true })}
+                onChange={(event) => {
+                  const read = clipProgramKey(event.target.value);
+                  setKeyNotice(read.notice);
+                  patch({ key: read.key, keyEdited: true });
+                }}
               />
             )}
           </Field>

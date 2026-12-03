@@ -198,15 +198,21 @@ export function uniq<T extends string>(values: Iterable<T>): T[] {
   return [...new Set(values)].sort();
 }
 
-/** The SQLSTATE and constraint of a Postgres error, through Drizzle's wrapper. */
-export function pgError(error: unknown): { code?: string; constraint?: string } | null {
+/** The SQLSTATE, constraint, column and message of a Postgres error, through Drizzle's wrapper. */
+export function pgError(error: unknown): { code?: string; constraint?: string; column?: string; message?: string } | null {
   let current: unknown = error;
-  for (let depth = 0; current && depth < 4; depth += 1) {
-    const value = current as { code?: unknown; constraint?: unknown; cause?: unknown };
-    if (typeof value.code === 'string' && /^[0-9A-Z]{5}$/.test(value.code)) {
-      return { code: value.code, constraint: typeof value.constraint === 'string' ? value.constraint : undefined };
-    }
+  let code: string | undefined;
+  let constraint: string | undefined;
+  let column: string | undefined;
+  let message: string | undefined;
+  for (let depth = 0; current && depth < 6; depth += 1) {
+    const value = current as { code?: unknown; constraint?: unknown; column?: unknown; message?: unknown; cause?: unknown };
+    if (!code && typeof value.code === 'string' && /^[0-9A-Z]{5}$/.test(value.code)) code = value.code;
+    if (!constraint && typeof value.constraint === 'string') constraint = value.constraint;
+    if (!column && typeof value.column === 'string') column = value.column;
+    if (!message && typeof value.message === 'string') message = value.message;
     current = value.cause;
   }
-  return null;
+  if (!code) return null;
+  return { code, constraint, column, message };
 }

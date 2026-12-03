@@ -11,6 +11,7 @@ import type { NavId } from '@/lib/nav';
 
 const WORDS: Readonly<Record<RecordKind, { readonly noun: string; readonly back: string; readonly empty: string }>> = {
   invoice: { noun: 'Invoice', back: '/invoices', empty: 'Lines, payments, credits and the timeline of this invoice show here.' },
+  estimate: { noun: 'Estimate', back: '/invoices/estimates', empty: 'The lines, the customer answer and the invoice it became show here.' },
   recurring: { noun: 'Recurring invoice', back: '/invoices/recurring', empty: 'The template lines and the drafts it made show here.' },
   customer: { noun: 'Customer', back: '/customers', empty: 'Open invoices, payments, credits and statements for this customer show here once you invoice them.' },
   payment: { noun: 'Payment', back: '/payments', empty: 'The invoices this payment pays show here.' },

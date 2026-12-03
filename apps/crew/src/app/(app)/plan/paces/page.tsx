@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { PhasePage } from '@/features/phase/phase-page';
+import { PacesPage } from '@/features/plan/paces-page';
 
-export const metadata: Metadata = { title: 'Target pace' };
+export const metadata: Metadata = { title: 'Target paces' };
 
 export default function Page() {
-  return <PhasePage id="plan-paces" path="/plan/paces" />;
+  return <PacesPage />;
 }

@@ -106,6 +106,21 @@ export interface ComponentRow {
   readonly trackProductionDate: boolean;
   /** Count plan code locking the chosen source location, if any. */
   readonly sourceLockedBy?: string | null;
+  /** Every chosen stock row, in consumption order (several when one lot or bin is too small). */
+  readonly sources?: readonly ComponentSourceRow[];
+}
+
+export interface ComponentSourceRow {
+  readonly locationId: string;
+  readonly locationCode: string | null;
+  readonly lpId: string | null;
+  readonly lpNumber: string | null;
+  readonly lotNumber: string | null;
+  readonly expiryDate: string | null;
+  readonly productionDate: string | null;
+  readonly qty: number;
+  readonly freeQty: number;
+  readonly lockedBy: string | null;
 }
 
 export interface WorkOrderDetail {
@@ -329,7 +344,9 @@ export function useWoFilterFields(
 
 export function errorMessage(error: unknown): string {
   if (isApiError(error))
-    return error.code === 'CONFLICT' ? 'This work order changed since you opened it. Reload and try again.' : error.message;
+    return error.code === 'CONFLICT'
+      ? 'This work order changed since you opened it. Reload and try again.'
+      : error.message;
   return error instanceof Error ? error.message : 'Something went wrong';
 }
 

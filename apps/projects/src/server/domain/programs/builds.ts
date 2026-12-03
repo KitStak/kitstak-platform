@@ -13,21 +13,25 @@ import { fromScaled, maxCents, mulQuantityPrice, quantityToScaled, ZERO } from '
 import { nextWorkDay } from '@kitstak/programs-engine/schedule';
 import { linkRecords } from '@kitstak/db/record-links';
 import { db, type Executor } from '@/server/db';
-import { builds, programVariants, statuses, tasks, type Build, type Project, type ProgramSettingsRow, type Status } from '@/server/db/schema';
-import { conflict, invalid, locked, notFound } from '@/server/errors';
+import { isIsoDate } from '@/lib/dates';
+import { ranksBetween } from '@/lib/rank';
+import { builds, programVariants, statuses, tasks, watchers, type Build, type Project, type ProgramSettingsRow, type Status } from '@/server/db/schema';
+import { conflict, invalid, isDomainError, locked, notFound } from '@/server/errors';
 import { PLANNED_FROM_LABELS, type PlannedFrom } from '@/lib/constants';
 import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { BuildDTO, BuildsPageDTO, IsoDate } from '@/lib/program-types';
-import type { DomainContext } from '../_shared';
+import { cleanText, type DomainContext } from '../_shared';
 import { requireProject, requireTask } from '../access';
+import { filterOrgMembers } from '../people';
 import { logActivity } from '../activity';
 import { notify } from '../notifications';
 import { defaultStatus, insertTask, nextTaskNumber, projectStatuses } from '../tasks';
 import { selectTaskSummaries } from '../task-queries';
-import { calendarFor, centsOut, dayText, lockSettings, shared, todayInZone, versionConflict } from './_program';
+import { calendarFor, centsOut, dayText, lockSettings, pgError, shared, todayInZone, versionConflict } from './_program';
 import { requireProgram, seesMoney } from './access';
-import { emitProgramsChanged } from './events';
+import { cancelOutputMonths } from './build-hooks';
+import { emitProgramChanged, emitProgramsChanged } from './events';
 import { refreshLedgerFor } from './ledger';
 import { assertOpen, containerLocks, isLocked, type ProgramLocks } from './locks';
 import { jobPricesFor, resolvePostings } from './postings';
@@ -35,6 +39,66 @@ import { restampOutput, versionsFor } from './pricing';
 
 const MAX_ROWS = 500;
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
+
+/**
+ * Postgres and library throws inside a build write become a message the planner and the agent
+ * can show. Anything else still surfaces as an internal error. The original error is logged
+ * before it is replaced, so a real bug still leaves a trace.
+ *
+ * `plan` maps the errors a plan or edit of builds can cause. `status` is for cancel and restore,
+ * where the same transaction also refreshes the ledger and writes activity: only a timeout is
+ * mapped there, so a ledger bug is not reported as bad input.
+ */
+function buildWriteError(error: unknown, scope: 'plan' | 'status' = 'plan'): never {
+  if (isDomainError(error)) throw error;
+  const mapped = scope === 'plan' ? planWriteError(error) : statusWriteError(error);
+  if (!mapped) throw error;
+  console.error('[programs] build write failed', error);
+  throw mapped;
+}
+
+function statusWriteError(error: unknown): Error | null {
+  const pg = pgError(error);
+  if (pg?.code === '57014') return invalid('That change took too long. Try fewer builds at once.');
+  return null;
+}
+
+function planWriteError(error: unknown): Error | null {
+  if (error instanceof RangeError) return invalid('Use a quantity with up to 3 decimals, below 100,000,000.');
+  const pg = pgError(error);
+  if (!pg) return null;
+  const text = pg.message ?? '';
+  switch (pg.code) {
+    case '23502':
+      return invalid(pg.column ? `A required field was empty (${pg.column.replace(/_/g, ' ')}).` : 'A required field was empty.');
+    case '23514':
+      return pg.constraint === 'builds_planned_qty_check'
+        ? invalid('Use a quantity above 0 and below 100,000,000.')
+        : invalid('That build did not pass a check. Look at the quantity, date and variant.');
+    case '22P02':
+      return invalid('A number or date was not valid.');
+    case '22007':
+    case '22008':
+      return invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
+    case '22023':
+      // Only an unknown time zone name. Other bad parameters stay internal.
+      return /time zone/i.test(text) ? invalid("This program's time zone is not valid. Fix it in program settings.") : null;
+    case '57014':
+      return invalid('That change took too long. Try fewer builds at once.');
+    case '23505':
+      return conflict('Those builds collide with a row that already exists. Reload and try again.');
+    case '23503':
+      return invalid('A variant, status or person on this plan no longer exists.');
+    case 'KP105':
+      return text.includes('variant_of_other_program')
+        ? invalid('That variant is not part of this program.')
+        : invalid('A build did not match its task. Reload and try again.');
+    case 'KP101':
+      return invalid('A build cannot be a subtask.');
+    default:
+      return null;
+  }
+}
 
 // --- Containers ----------------------------------------------------------------------------------
 
@@ -83,13 +147,28 @@ export function buildTitle(pattern: string | null | undefined, values: { variant
   return text || `Build · ${dayText(values.date)}`;
 }
 
+/**
+ * A title note (quick add's work order) goes after the variant in the pattern title, like
+ * "DW-FP-18-10 · WO1462 · Dec 4". A typed title gets it at the end unless it already has it.
+ */
+function titleWithNote(typed: string | null | undefined, note: string | null | undefined, pattern: string | null | undefined, values: Parameters<typeof buildTitle>[1]): string {
+  const extra = note?.trim();
+  const own = typed?.trim();
+  if (own) return extra && !own.toLowerCase().includes(extra.toLowerCase()) ? `${own} · ${extra}` : own;
+  if (!extra) return buildTitle(pattern, values);
+  const base = pattern || '{variant} · {date}';
+  return buildTitle(base.includes('{variant}') ? base.replace('{variant}', `{variant} · ${extra}`) : `${base} · ${extra}`, values);
+}
+
 // --- Insert ----------------------------------------------------------------------------------------
 
 export interface InsertBuildInput {
   readonly variantId?: string | null;
   readonly buildDate: IsoDate;
-  readonly plannedQty: string;
+  readonly plannedQty: string | number;
   readonly title?: string | null;
+  /** Text the title carries after the variant (quick add's work order). */
+  readonly titleNote?: string | null;
   readonly assigneeId?: string | null;
   readonly statusId?: string | null;
   readonly rateOverride?: string | null;
@@ -102,8 +181,17 @@ export interface InsertBuildInput {
   readonly description?: string | null;
 }
 
+/** A quantity from the planner (text) or the agent (a JSON number or a numeric string). */
+function asQty(value: string | number): string {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw invalid('Use a number with up to 3 decimals.', { plannedQty: 'Use a number with up to 3 decimals.' });
+    return String(value);
+  }
+  return value.trim();
+}
+
 function assertQty(qty: string, field = 'plannedQty'): void {
-  if (!QTY.test(qty.trim())) throw invalid('Use a number with up to 3 decimals.', { [field]: 'Use a number with up to 3 decimals.' });
+  if (!QTY.test(qty)) throw invalid('Use a number with up to 3 decimals.', { [field]: 'Use a number with up to 3 decimals.' });
 }
 
 /** Inserts one build (task row and builds row) in `tx`. No permission check: callers check. */
@@ -114,8 +202,9 @@ export async function insertBuild(
   input: InsertBuildInput,
   options: { readonly statusList?: readonly Status[]; readonly quiet?: boolean; readonly logVerb?: string } = {},
 ): Promise<{ taskId: string; number: number }> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.buildDate)) throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
-  assertQty(input.plannedQty);
+  if (!isIsoDate(input.buildDate)) throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
+  const plannedQty = asQty(input.plannedQty);
+  assertQty(plannedQty);
   if (input.rateOverride) {
     const problem = buildRateProblem(input.rateOverride);
     if (problem) throw invalid(problem, { rateOverride: problem });
@@ -130,9 +219,7 @@ export async function insertBuild(
     if (!row) throw invalid('That variant is not part of this program.', { variantId: 'Pick a variant of this program.' });
     variant = row;
   }
-  const title =
-    input.title?.trim() ||
-    buildTitle(container.settings?.buildTitlePattern, { variant: variant?.name ?? null, date: input.buildDate, qty: input.plannedQty, program: container.project.key, sku: variant?.sku ?? null });
+  const title = titleWithNote(input.title, input.titleNote, container.settings?.buildTitlePattern, { variant: variant?.name ?? null, date: input.buildDate, qty: plannedQty, program: container.project.key, sku: variant?.sku ?? null });
   const task = await insertTask(
     tx,
     ctx,
@@ -155,7 +242,7 @@ export async function insertBuild(
     programId: container.programId,
     variantId: variant?.id ?? null,
     buildDate: input.buildDate,
-    plannedQty: input.plannedQty,
+    plannedQty,
     plannedFrom: input.plannedFrom ?? 'manual',
     rateOverride: input.rateOverride ?? null,
     rateOverrideReason: input.rateOverride ? (input.rateOverrideReason ?? null) : null,
@@ -394,8 +481,9 @@ export async function getBuild(ctx: DomainContext, taskId: string): Promise<Buil
 export interface CreateBuildInput {
   readonly variantId?: string | null;
   readonly buildDate: IsoDate;
-  readonly plannedQty: string;
+  readonly plannedQty: string | number;
   readonly title?: string | null;
+  readonly titleNote?: string | null;
   readonly assigneeId?: string | null;
   readonly statusId?: string | null;
   readonly rateOverride?: string | null;
@@ -407,19 +495,24 @@ export async function createBuild(ctx: DomainContext, containerKey: string, inpu
   const container = await requireContainer(ctx, containerKey, 'build:plan');
   if (container.project.archivedAt) throw invalid('This program is archived. Restore it to add builds.');
   const created = await db.transaction(async (tx) => {
-    const locks = await containerLocks(ctx, container, tx);
-    if (locks) assertOpen(locks, input.buildDate, { goesToJob: false });
-    return insertBuild(tx, ctx, container, {
-      variantId: input.variantId ?? null,
-      buildDate: input.buildDate,
-      plannedQty: input.plannedQty,
-      title: input.title,
-      assigneeId: input.assigneeId,
-      statusId: input.statusId,
-      rateOverride: input.rateOverride ? input.rateOverride.replace(/[$,\s]/g, '') : null,
-      rateOverrideReason: input.reason ?? null,
-      plannedFrom: input.plannedFrom ?? 'manual',
-    });
+    try {
+      const locks = await containerLocks(ctx, container, tx);
+      if (locks) assertOpen(locks, input.buildDate, { goesToJob: false });
+      return await insertBuild(tx, ctx, container, {
+        variantId: input.variantId ?? null,
+        buildDate: input.buildDate,
+        plannedQty: input.plannedQty,
+        title: input.title,
+        titleNote: input.titleNote,
+        assigneeId: input.assigneeId,
+        statusId: input.statusId,
+        rateOverride: input.rateOverride ? input.rateOverride.replace(/[$,\s]/g, '') : null,
+        rateOverrideReason: input.reason ?? null,
+        plannedFrom: input.plannedFrom ?? 'manual',
+      });
+    } catch (error) {
+      buildWriteError(error);
+    }
   });
   return getBuild(ctx, created.taskId);
 }
@@ -427,7 +520,7 @@ export async function createBuild(ctx: DomainContext, containerKey: string, inpu
 export interface CreateBuildsRow {
   readonly variantId: string | null;
   readonly buildDate: IsoDate;
-  readonly plannedQty: string;
+  readonly plannedQty: string | number;
   readonly assigneeId?: string | null;
   readonly title?: string | null;
 }
@@ -442,40 +535,171 @@ export async function createBuilds(
   if (rows.length > MAX_ROWS) throw invalid(`Make up to ${MAX_ROWS} builds at a time.`);
   const container = await requireContainer(ctx, key, 'build:plan');
   const result = await db.transaction(async (tx) => {
-    const locks = await containerLocks(ctx, container, tx);
-    const statusList = await projectStatuses(tx, container.project.id);
-    const createdIds: string[] = [];
-    const skipped: { reason: string; variantId: string | null; date: IsoDate }[] = [];
-    for (const row of rows) {
-      if (!QTY.test(row.plannedQty) || quantityToScaled(row.plannedQty) <= ZERO) {
-        skipped.push({ reason: 'The qty is 0, so this line plans nothing.', variantId: row.variantId, date: row.buildDate });
-        continue;
-      }
-      if (locks && isLocked(locks, row.buildDate, { goesToJob: false })) {
-        skipped.push({ reason: `${dayText(row.buildDate)} is in a closed month.`, variantId: row.variantId, date: row.buildDate });
-        continue;
-      }
-      const created = await insertBuild(
-        tx,
-        ctx,
-        container,
-        { variantId: row.variantId, buildDate: row.buildDate, plannedQty: row.plannedQty, assigneeId: row.assigneeId, title: row.title, plannedFrom: options.plannedFrom ?? 'planner' },
-        { statusList, quiet: true },
-      );
-      createdIds.push(created.taskId);
+    try {
+      return await insertBuildBatch(tx, ctx, container, rows, options.plannedFrom ?? 'planner');
+    } catch (error) {
+      buildWriteError(error);
     }
-    if (createdIds.length > 1) {
-      await logActivity(tx, ctx, {
-        verb: 'build.planned',
-        entityType: 'project',
-        entityId: container.project.id,
-        projectId: container.project.id,
-        after: { count: createdIds.length, from: rows.map((r) => r.buildDate).sort()[0] ?? null, to: rows.map((r) => r.buildDate).sort().at(-1) ?? null },
-      });
-    }
-    return { createdIds, skipped };
   });
   return result;
+}
+
+/**
+ * One statement per table for a plan, instead of a task insert, a rank lookup and an activity
+ * row per build. A large plan stays inside the agent statement timeout.
+ */
+async function insertBuildBatch(
+  tx: Executor,
+  ctx: DomainContext,
+  container: BuildContainer,
+  rows: readonly CreateBuildsRow[],
+  plannedFrom: PlannedFrom,
+): Promise<{ createdIds: string[]; skipped: { reason: string; variantId: string | null; date: IsoDate }[] }> {
+  const locks = await containerLocks(ctx, container, tx);
+  const status = defaultStatus(await projectStatuses(tx, container.project.id));
+  const skipped: { reason: string; variantId: string | null; date: IsoDate }[] = [];
+  const ready: { variantId: string | null; buildDate: IsoDate; plannedQty: string; assigneeId: string | null; title: string | null }[] = [];
+  for (const row of rows) {
+    const plannedQty = asQty(row.plannedQty);
+    if (!isIsoDate(row.buildDate)) throw invalid(`${row.buildDate} is not a real date. Pick a valid build date.`, { buildDate: 'Pick a valid date.' });
+    if (plannedQty !== '' && !QTY.test(plannedQty)) {
+      skipped.push({ reason: `${plannedQty} is not a quantity. Use a number with up to 3 decimals.`, variantId: row.variantId, date: row.buildDate });
+      continue;
+    }
+    if (plannedQty === '' || quantityToScaled(plannedQty) <= ZERO) {
+      skipped.push({ reason: 'The qty is 0, so this line plans nothing.', variantId: row.variantId, date: row.buildDate });
+      continue;
+    }
+    if (locks && isLocked(locks, row.buildDate, { goesToJob: false })) {
+      skipped.push({ reason: `${dayText(row.buildDate)} is in a closed month.`, variantId: row.variantId, date: row.buildDate });
+      continue;
+    }
+    ready.push({ variantId: row.variantId, buildDate: row.buildDate, plannedQty, assigneeId: row.assigneeId ?? null, title: row.title ?? null });
+  }
+  if (ready.length === 0) return { createdIds: [], skipped };
+
+  const variantIds = [...new Set(ready.flatMap((row) => (row.variantId ? [row.variantId] : [])))];
+  if (variantIds.length > 0 && !container.programId) throw invalid('Builds in a project have no variant.');
+  const variantRows = variantIds.length
+    ? await tx
+        .select({ id: programVariants.id, name: programVariants.name, sku: programVariants.sku })
+        .from(programVariants)
+        .where(and(inArray(programVariants.id, variantIds), eq(programVariants.programId, container.programId!), isNull(programVariants.deletedAt)))
+    : [];
+  const variants = new Map(variantRows.map((row) => [row.id, row]));
+  for (const id of variantIds) {
+    if (!variants.has(id)) throw invalid('That variant is not part of this program.', { variantId: 'Pick a variant of this program.' });
+  }
+  const assigneeIds = [...new Set(ready.flatMap((row) => (row.assigneeId ? [row.assigneeId] : [])))];
+  const members = new Set(await filterOrgMembers(ctx, assigneeIds, tx));
+  for (const id of assigneeIds) {
+    if (!members.has(id)) throw invalid('That person is not in this workspace.');
+  }
+
+  const titles = ready.map((row) => {
+    const custom = cleanText(row.title);
+    const variant = row.variantId ? variants.get(row.variantId) : undefined;
+    const title =
+      custom ||
+      buildTitle(container.settings?.buildTitlePattern, {
+        variant: variant?.name ?? null,
+        date: row.buildDate,
+        qty: row.plannedQty,
+        program: container.project.key,
+        sku: variant?.sku ?? null,
+      });
+    if (title.length > 500) throw invalid('Build titles can be up to 500 characters. Shorten the title or the title pattern.', { title: 'Too long.' });
+    return title;
+  });
+
+  const seq = await tx.execute(sql`update pm.projects set task_seq = task_seq + ${ready.length} where id = ${container.project.id}::uuid returning task_seq`);
+  const taskSeq = Number((seq as unknown as { rows: { task_seq: number | string }[] }).rows[0]?.task_seq);
+  if (!Number.isInteger(taskSeq)) throw notFound('That project');
+  const firstNumber = taskSeq - ready.length + 1;
+  const [last] = await tx
+    .select({ position: tasks.position })
+    .from(tasks)
+    .where(and(eq(tasks.projectId, container.project.id), isNull(tasks.parentTaskId)))
+    .orderBy(sql`${tasks.position} COLLATE "C" desc`)
+    .limit(1);
+  let positions: string[];
+  try {
+    positions = ranksBetween(ready.length, last?.position ?? null, null);
+  } catch (error) {
+    if (isDomainError(error)) throw error;
+    throw invalid('A task in this program has an order key new builds cannot follow. Contact support.');
+  }
+  const reporterId = ctx.actorKind === 'user' || ctx.actorKind === 'integration' ? ctx.userId : null;
+  const closed = status.category === 'done' || status.category === 'cancelled';
+  const inserted = await tx
+    .insert(tasks)
+    .values(
+      ready.map((row, index) => ({
+        orgId: ctx.orgId,
+        projectId: container.project.id,
+        kind: 'build' as const,
+        number: firstNumber + index,
+        title: titles[index]!,
+        statusId: status.id,
+        priority: 'none' as const,
+        assigneeId: row.assigneeId,
+        reporterId,
+        startDate: row.buildDate,
+        dueDate: row.buildDate,
+        position: positions[index]!,
+        customFields: {},
+        completedAt: closed ? new Date() : null,
+        createdBy: reporterId,
+      })),
+    )
+    .returning({ id: tasks.id, number: tasks.number });
+  const idOf = new Map(inserted.map((row) => [row.number, row.id]));
+  const taskIds = ready.map((_, index) => {
+    const id = idOf.get(firstNumber + index);
+    if (!id) throw invalid('Could not assign build numbers. Try again.');
+    return id;
+  });
+  await tx.insert(builds).values(
+    ready.map((row, index) => ({
+      taskId: taskIds[index]!,
+      orgId: ctx.orgId,
+      containerId: container.project.id,
+      programId: container.programId,
+      variantId: row.variantId,
+      buildDate: row.buildDate,
+      plannedQty: row.plannedQty,
+      plannedFrom,
+    })),
+  );
+  const watcherRows = ready.flatMap((row, index) => {
+    const people = [reporterId, row.assigneeId].filter((id): id is string => Boolean(id));
+    return [...new Set(people)].map((userId) => ({ taskId: taskIds[index]!, userId, orgId: ctx.orgId }));
+  });
+  if (watcherRows.length > 0) await tx.insert(watchers).values(watcherRows).onConflictDoNothing();
+  await logActivity(
+    tx,
+    ctx,
+    inserted.map((task) => ({
+      verb: 'task.created',
+      entityType: 'task' as const,
+      entityId: task.id,
+      projectId: container.project.id,
+      taskId: task.id,
+      after: { title: titles[task.number - firstNumber], number: task.number, statusId: status.id, kind: 'build' },
+    })),
+  );
+  const createdIds = taskIds;
+  if (createdIds.length > 1) {
+    const dates = ready.map((row) => row.buildDate).sort();
+    await logActivity(tx, ctx, {
+      verb: 'build.planned',
+      entityType: 'project',
+      entityId: container.project.id,
+      projectId: container.project.id,
+      after: { count: createdIds.length, from: dates[0] ?? null, to: dates.at(-1) ?? null },
+    });
+  }
+  return { createdIds, skipped };
 }
 
 /** Undo for planner and import creates: removes builds that still have no output, time or comments. */
@@ -919,7 +1143,11 @@ export async function copyDay(ctx: DomainContext, key: string, input: { readonly
   return { createdIds: created.createdIds };
 }
 
-/** Cancels builds: logged output and its per unit revenue stay; no batch fee (A7). */
+/**
+ * Cancels builds: no batch fee (A7), and their logged output stops counting (output sheet, ledger
+ * inputs, Pulse) while it stays stored, so a restore brings it back. Refused when that output sits
+ * on a locked day.
+ */
 export async function cancelBuilds(ctx: DomainContext, ids: readonly string[]): Promise<{ changed: number }> {
   return changeBuildStatus(ctx, ids, 'cancelled');
 }
@@ -931,36 +1159,72 @@ export async function restoreBuilds(ctx: DomainContext, ids: readonly string[]):
 
 async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], category: 'cancelled' | 'todo'): Promise<{ changed: number }> {
   const unique = [...new Set(ids)].slice(0, MAX_ROWS);
+  if (unique.length === 0) return { changed: 0 };
   const programs = new Set<string>();
   let changed = 0;
-  const groups = new Map<string, string[]>();
-  for (const id of unique) {
-    const [row] = await db.select({ projectId: tasks.projectId, kind: tasks.kind }).from(tasks).where(and(eq(tasks.id, id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)));
-    if (!row || row.kind !== 'build') continue;
-    groups.set(row.projectId, [...(groups.get(row.projectId) ?? []), id]);
-  }
-  for (const [projectId, taskIds] of groups) {
+  // One read for the whole batch. The old path loaded each task, updated it, and recomputed the
+  // ledger, so 20 cancels timed out while 5 fit.
+  const list = sql.join(unique.map((id) => sql`${id}::uuid`), sql`, `);
+  const loaded = await db.execute(
+    sql`select t.id::text as id, t.project_id::text as project_id, t.status_id::text as status_id, s.category as category,
+               b.finished_on::text as finished_on, b.build_date::text as build_date
+          from pm.tasks t
+          join pm.builds b on b.task_id = t.id
+          join pm.statuses s on s.id = t.status_id
+         where t.org_id = ${ctx.orgId}::uuid and t.id in (${list}) and t.deleted_at is null and t.kind = 'build'`,
+  );
+  const rows = (loaded as unknown as { rows: { id: string; project_id: string; status_id: string; category: string; finished_on: string | null; build_date: string | null }[] }).rows;
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) groups.set(row.project_id, [...(groups.get(row.project_id) ?? []), row]);
+  for (const [projectId, group] of groups) {
     const container = await requireContainer(ctx, projectId, 'build:plan');
     await db.transaction(async (tx) => {
-      const status = await statusOf(tx, projectId, category);
-      const statusRows = await tx.select({ id: statuses.id, category: statuses.category }).from(statuses).where(eq(statuses.projectId, projectId));
-      const categoryOf = new Map(statusRows.map((row) => [row.id, row.category]));
-      const months = new Set<string>();
-      for (const taskId of taskIds) {
-        const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
-        if (!task) continue;
-        const was = categoryOf.get(task.statusId);
-        if (category === 'todo' && was !== 'cancelled') continue;
-        if (category === 'cancelled' && was === 'cancelled') continue;
-        const [current] = await tx.select({ finishedOn: builds.finishedOn, buildDate: builds.buildDate }).from(builds).where(eq(builds.taskId, taskId));
-        if (current?.finishedOn) months.add(monthOf(current.finishedOn));
-        if (current?.buildDate) months.add(monthOf(current.buildDate));
-        await setStatus(tx, ctx, container, taskId, status);
-        changed += 1;
-      }
-      if (container.programId && months.size > 0) {
-        await refreshLedgerFor(tx, ctx, { programIds: [container.programId], months: [...months] });
-        programs.add(container.programId);
+      try {
+        const status = await statusOf(tx, projectId, category);
+        const moving = group.filter((row) => {
+          if (row.status_id === status.id) return false;
+          if (category === 'todo' && row.category !== 'cancelled') return false;
+          if (category === 'cancelled' && row.category === 'cancelled') return false;
+          return true;
+        });
+        if (moving.length === 0) return;
+        // Their output leaves (or rejoins) every count, so its days must be open.
+        const outputMonths = await cancelOutputMonths(tx, await containerLocks(ctx, container, tx), moving.map((row) => row.id));
+        const idsSql = sql.join(moving.map((row) => sql`${row.id}::uuid`), sql`, `);
+        await tx.execute(
+          sql`update pm.tasks set status_id = ${status.id}::uuid,
+                 completed_at = case when ${category} = 'cancelled' then coalesce(completed_at, now()) else null end,
+                 updated_at = now()
+               where id in (${idsSql})`,
+        );
+        await logActivity(
+          tx,
+          ctx,
+          moving.map((row) => ({
+            verb: 'task.updated',
+            entityType: 'task' as const,
+            entityId: row.id,
+            projectId,
+            taskId: row.id,
+            field: 'status',
+            before: row.status_id,
+            after: status.id,
+            meta: { toName: status.name, toCategory: status.category },
+          })),
+        );
+        if (container.programId) {
+          const months = new Set<string>([monthOf(todayInZone(container.timezone)), ...outputMonths]);
+          for (const row of moving) {
+            if (row.finished_on) months.add(monthOf(row.finished_on.slice(0, 10)));
+            if (row.build_date) months.add(monthOf(row.build_date.slice(0, 10)));
+          }
+          await refreshLedgerFor(tx, ctx, { programIds: [container.programId], months: [...months] });
+          await emitProgramChanged(tx, ctx, container.programId);
+          programs.add(container.programId);
+        }
+        changed += moving.length;
+      } catch (error) {
+        buildWriteError(error, 'status');
       }
     });
   }

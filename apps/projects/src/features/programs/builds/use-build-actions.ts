@@ -83,7 +83,7 @@ export function useBuildActions(programKey: string) {
       if (!settle(result, "Couldn't cancel the builds")) return false;
       const changed = result.data.changed;
       toast.undo(changed === 0 ? 'Nothing to cancel' : `Cancelled ${plural(changed, 'build', 'builds')}`, {
-        description: 'Logged output stays. The batch fee stops.',
+        description: 'Logged output stops counting until the build is reopened. The batch fee stops.',
         onUndo: async () => {
           const back = (await restoreBuildsAction({ ids: [...ids] })) as Result<{ changed: number }>;
           if (settle(back, "Couldn't restore the builds")) toast.success(`Restored ${plural(back.data.changed, 'build', 'builds')}`);

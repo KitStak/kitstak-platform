@@ -2,6 +2,7 @@ import 'server-only';
 import { assignableRoles, LEDGER_ROLE_DESCRIPTIONS, LEDGER_SEATS, usesSeat, type LedgerRole } from '@/lib/permissions';
 import type { PersonWithAccess } from '@/server/domain/setup-reads';
 import { RolePicker } from './role-picker';
+import { ApproveBillsSwitch } from './approve-bills-switch';
 
 /** People and roles (SPEC 3.2, 3.3): every member with their Ledger role, editable by an owner or admin. */
 export function PeopleList({ people, actorRole, canManage }: { readonly people: readonly PersonWithAccess[]; readonly actorRole: LedgerRole; readonly canManage: boolean }) {
@@ -23,7 +24,10 @@ export function PeopleList({ people, actorRole, canManage }: { readonly people: 
                   {person.email} · {LEDGER_ROLE_DESCRIPTIONS[person.access.role]}
                 </span>
               </span>
-              <RolePicker userId={person.userId} name={person.name} role={person.access.role} choices={choices} />
+              <span className="flex flex-wrap items-center gap-3">
+                {person.access.role === 'bookkeeper' ? <ApproveBillsSwitch userId={person.userId} name={person.name} on={person.access.rights.includes('bill:approve')} canManage={canManage} /> : null}
+                <RolePicker userId={person.userId} name={person.name} role={person.access.role} choices={choices} />
+              </span>
             </li>
           );
         })}

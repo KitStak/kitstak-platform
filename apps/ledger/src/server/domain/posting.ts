@@ -8,7 +8,8 @@
  *   3. names every account by id (system keys resolved in the org's chart),
  *   4. gives the entry the next `posting_seq` for its document and the next JE number,
  *   5. inserts the entry and its lines; the database checks the balance again at commit, refuses a
- *      closed month (KL003) and keeps `account_month_totals`.
+ *      closed month (KL003) and keeps `account_month_totals`,
+ *   6. queues the document for the accounting sync when one is connected (`sync-outbox.ts`).
  * It must run inside the caller's write transaction, next to the document change and its activity row.
  */
 import 'server-only';
@@ -20,6 +21,7 @@ import { DomainError } from '@/server/errors';
 import type { SystemKey } from '@/lib/ledger-enums';
 import { actorUserId, type DomainContext } from './_shared';
 import { nextNumber } from './numbering';
+import { enqueueForEntry } from './sync-outbox';
 import { assertBalanced, closedMonthMessage, PostingError, reversalOf, type AccountRef, type EntryDraft, type PostingLine } from './posting-rules';
 
 export * from './posting-rules';
@@ -71,10 +73,18 @@ export function asDomainError(error: unknown): unknown {
     const month = /month_closed:(\d{4}-\d{2})/.exec(found.message ?? '')?.[1];
     return new DomainError('CONFLICT', month ? closedMonthMessage(month) : 'That month is closed.');
   }
+  if (found?.code === 'KL010') {
+    const reopen = /^reopen_order/.test(found.message ?? '');
+    return new DomainError('CONFLICT', reopen ? 'Only the latest closed month can be reopened. Reopen the later months first.' : 'Months close in order. Close the earlier month first.');
+  }
   if (found?.code === 'KL001') return new DomainError('VALIDATION', 'This entry does not balance, so nothing was saved.');
   if (found?.code === 'KL005') return new DomainError('CONFLICT', 'Ledger uses this account, so it can be renamed or renumbered but not archived or given another type.');
   if (found?.code === 'KL006') return new DomainError('CONFLICT', 'This rate is used on invoices, so its rate cannot change. Add a new rate and archive this one.');
   if (found?.code === 'KL004') return new DomainError('VALIDATION', 'That customer or vendor is not in this workspace.');
+  if (found?.code === 'KL007') return new DomainError('VALIDATION', 'What you picked does not add up to the bank line, so nothing was matched.');
+  if (found?.code === 'KL008') return new DomainError('FORBIDDEN', 'A person confirms every bank match. Sign in and confirm it yourself.');
+  if (found?.code === 'KL009') return new DomainError('CONFLICT', 'That bank line changed while you were looking at it. Refresh and try again.');
+  if (found?.code === '23505' && found.constraint === 'bank_matches_entity_live_key') return new DomainError('CONFLICT', 'That record is already matched to another bank line. Refresh and pick again.');
   if (found?.code === '23505' && found.constraint === 'journal_entries_one_manual_reversal_key') return new DomainError('CONFLICT', 'This entry is already reversed.');
   if (found?.code === '23505') return new DomainError('CONFLICT', 'That name or code is already used. Pick another one.');
   if (found?.code === '23503') return new DomainError('VALIDATION', 'Something this points at is not in this workspace anymore. Pick it again.');
@@ -138,6 +148,8 @@ export const postEntry = scoped(async function postEntry(tx: Transaction, ctx: D
         periodMonth: firstOfMonth(entry.entryDate),
       })),
     );
+    // The outbox row rides in the same transaction (SPEC 8.5): a rolled back post queues nothing.
+    await enqueueForEntry(tx, ctx, entry.sourceType, entry.sourceId ?? (entry.sourceType === 'manual' || entry.sourceType === 'payroll' ? entryId : null), entry.entryDate);
     return { entryId, number, postingSeq };
   } catch (error) {
     throw asDomainError(error);

@@ -1,0 +1,206 @@
+/**
+ * Program cadence invoicing (docs/ledger/SPEC.md 9.5) on the real database: one draft per program
+ * period with a line per variant and a line per fee, read from pm.build_output and pm.program_ledger
+ * through @kitstak/pm-bridge. Every row is billed once: drafting the same period again finds nothing
+ * new, a new row lands on a new draft alone, and deleting a draft frees its rows. A minimum top up
+ * waits for the program month to be closed. The scheduled step drafts each finished period once.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { dbGuardStatus } from '@/server/db/system';
+import { ensureLedgerSetup } from '@/server/domain/setup';
+import { createCustomer } from '@/server/domain/customers';
+import { deleteInvoiceDraft } from '@/server/domain/invoices';
+import { draftDueProgramInvoices, draftFromProgram, periodHolding, periodRange, previewProgramPeriod, programsToBill, saveProgramBilling } from '@/server/domain/program-invoices';
+import { isDomainError } from '@/server/errors';
+import type { DomainContext } from './_shared';
+import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+
+const base = (await databaseReady()) && (await dbGuardStatus()).ready;
+const MONTH = '2026-09';
+
+describe('period helpers', () => {
+  it('names months and weeks', () => {
+    expect(periodRange('2026-02')).toMatchObject({ from: '2026-02-01', to: '2026-02-28', label: 'February 2026' });
+    expect(periodRange('2026-09-07')).toMatchObject({ from: '2026-09-07', to: '2026-09-13' });
+    expect(periodRange('nope')).toBeNull();
+    // 2026-09-10 is a Thursday; weeks starting Monday hold it from 2026-09-07.
+    expect(periodHolding('2026-09-10', 'weekly', 1)).toBe('2026-09-07');
+    expect(periodHolding('2026-09-10', 'monthly', 1)).toBe('2026-09');
+  });
+});
+
+describe.skipIf(!base)('Program cadence invoices', () => {
+  let org: TestOrg;
+  let owner: DomainContext;
+  let viewer: DomainContext;
+  let customerId: string;
+  let programId: string;
+  let ready = false;
+  let statusId: string;
+  let taskNumber = 0;
+  const variants: Record<string, string> = {};
+
+  async function build(program: string, variant: string, day: string): Promise<string> {
+    taskNumber += 1;
+    // One statement: Projects checks a build task and its build row together when the statement commits.
+    const [task] = await org.query<{ id: string }>(
+      `with t as (insert into pm.tasks (org_id, project_id, number, title, status_id, position, kind) values ($1, $2, $3, 'Build', $4, $5, 'build') returning id),
+            b as (insert into pm.builds (task_id, org_id, container_id, program_id, variant_id, build_date, planned_qty) select t.id, $1, $2, $2, $6, $7, 100 from t)
+       select id from t`,
+      [org.orgId, program, taskNumber, statusId, `a${taskNumber}`, variant, day],
+    );
+    return task!.id;
+  }
+
+  async function output(program: string, variant: string, day: string, qty: string, price: string, cents: number): Promise<string> {
+    const buildId = await build(program, variant, day);
+    const [row] = await org.query<{ id: string }>(
+      `insert into pm.build_output (org_id, container_id, program_id, build_id, variant_id, work_date, qty, unit_price, price_source, revenue_cents, posting)
+       values ($1, $2, $2, $3, $4, $5, $6, $7, 'variant', $8, 'program') returning id`,
+      [org.orgId, program, buildId, variant, day, qty, price, cents],
+    );
+    return row!.id;
+  }
+
+  beforeAll(async () => {
+    vi.stubEnv('LEDGER_DB_GUARD', '1');
+    org = await createTestOrg('ledger-programs');
+    owner = await org.member('owner', 'Programs Owner');
+    viewer = await org.member('member', 'Programs Viewer');
+    await org.query('insert into ledger.member_roles (org_id, user_id, role) values ($1, $2, $3)', [org.orgId, viewer.userId, 'viewer']);
+    await ensureLedgerSetup(org.orgId);
+    await org.query(`update ledger.settings set timezone = 'UTC' where org_id = $1`, [org.orgId]);
+    customerId = await createCustomer(owner, {
+      code: 'NOR', name: 'Northwind Kits', billingEmails: ['ap@northwind.example'], phone: null, billingContactName: null, billingAddress: null,
+      termsId: null, defaultTaxRateId: null, taxExempt: false, exemptionNote: null, remindersEnabled: false, notes: null,
+    });
+    const [pm] = await org.query<{ ok: boolean }>(`select to_regclass('pm.build_output') is not null and to_regclass('pm.program_ledger') is not null as ok`);
+    ready = pm?.ok === true;
+    if (!ready) return;
+    const [program] = await org.query<{ id: string }>(
+      `insert into pm.projects (org_id, key, name, position, kind, crm_customer_id, owner_id) values ($1, 'NWK', 'Northwind gift kits', 'a0', 'program', $2, $3) returning id`,
+      [org.orgId, customerId, owner.userId],
+    );
+    programId = program!.id;
+    const [status] = await org.query<{ id: string }>(`insert into pm.statuses (org_id, project_id, name, category, position, is_default) values ($1, $2, 'To do', 'todo', 'a0', true) returning id`, [org.orgId, programId]);
+    statusId = status!.id;
+    for (const [key, name] of [['RED', 'Red kit'], ['BLUE', 'Blue kit']] as const) {
+      const [row] = await org.query<{ id: string }>(`insert into pm.program_variants (org_id, program_id, key, name, position) values ($1, $2, $3, $4, $3) returning id`, [org.orgId, programId, key, name]);
+      variants[key.toLowerCase()] = row!.id;
+    }
+    await output(programId, variants.red!, `${MONTH}-03`, '100', '2.5', 25000);
+    await output(programId, variants.red!, `${MONTH}-10`, '40', '2.5', 10000);
+    await output(programId, variants.blue!, `${MONTH}-11`, '10', '4', 4000);
+    await org.query(
+      `insert into pm.program_ledger (org_id, program_id, ref, kind, charge_date, month, cents, quantity, unit_price, label, posting)
+       values ($1, $2, $3, 'flat_monthly', $4, $5, 50000, null, null, 'Monthly program fee', 'program'),
+              ($1, $2, $6, 'minimum_top_up', $7, $5, 12345, null, null, 'Monthly minimum top up', 'program')`,
+      [org.orgId, programId, `pmf:${programId}:flat:${MONTH}`, `${MONTH}-01`, `${MONTH}-01`, `pmf:${programId}:min:${MONTH}`, `${MONTH}-30`],
+    );
+  });
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await org?.destroy();
+  });
+
+  it('lists the program with its customer and periods', async () => {
+    if (!ready) return;
+    const found = await programsToBill(owner);
+    expect(found.available).toBe(true);
+    if (!found.available) return;
+    const program = found.programs.find((row) => row.id === programId)!;
+    expect(program).toMatchObject({ key: 'NWK', customerId, customerName: 'Northwind Kits' });
+    expect(program.periods).toHaveLength(2);
+  });
+
+  it('previews a line per variant and price and a line per fee, holding the top up until the month closes', async () => {
+    if (!ready) return;
+    const preview = await previewProgramPeriod(owner, programId, MONTH);
+    expect(preview.lines.map((line) => [line.description.replace('Northwind gift kits: ', ''), line.cents])).toEqual([
+      ['Blue kit, 10 units, September 2026', '4000'],
+      ['Red kit, 140 units, September 2026', '35000'],
+      ['Monthly program fee', '50000'],
+    ]);
+    expect(preview.totalCents).toBe('89000');
+    expect(preview.waitingForClose).toBe(true);
+  });
+
+  let firstId: string;
+
+  it('drafts the period once, with stable source refs, and refuses it again', async () => {
+    if (!ready) return;
+    firstId = await draftFromProgram(owner, programId, MONTH);
+    const [invoice] = await org.query<{ total_cents: string; source: string; customer_id: string }>(`select total_cents::text, source, customer_id from ledger.invoices where id = $1`, [firstId]);
+    expect(invoice).toEqual({ total_cents: '89000', source: 'program', customer_id: customerId });
+    const lines = await org.query<{ source_ref: string; amount_from_source: boolean }>(`select source_ref, amount_from_source from ledger.invoice_lines where invoice_id = $1 order by position`, [firstId]);
+    expect(lines).toHaveLength(3);
+    expect(lines.every((line) => line.amount_from_source)).toBe(true);
+    expect(lines.map((line) => line.source_ref.split(':')[0])).toEqual(['pmv', 'pmv', 'pmf']);
+    const sources = await org.query<{ source_type: string; source_ref: string; program: string; line: string | null }>(
+      `select source_type, source_ref, meta->>'programId' as program, invoice_line_id::text as line from ledger.invoice_sources where invoice_id = $1 and active order by source_type, source_ref`,
+      [firstId],
+    );
+    expect(sources.map((row) => row.source_type)).toEqual(['program_fee', 'program_output', 'program_output', 'program_output']);
+    expect(sources.every((row) => row.program === programId && row.line !== null)).toBe(true);
+    const again = await draftFromProgram(owner, programId, MONTH).catch((error: unknown) => error);
+    expect(isDomainError(again) && again.message).toBe('Everything for September 2026 is already on an invoice.');
+  });
+
+  it('bills only the new rows on a later draft, and the top up once the month is closed', async () => {
+    if (!ready) return;
+    await output(programId, variants.blue!, `${MONTH}-20`, '5', '4', 2000);
+    await org.query(`insert into pm.program_closes (org_id, program_id, month, total_cents, units, checklist, closed_by, closed_at) values ($1, $2, $3, 0, 0, '{}'::jsonb, $4, now())`, [org.orgId, programId, `${MONTH}-01`, owner.userId]);
+    const preview = await previewProgramPeriod(owner, programId, MONTH);
+    expect(preview.lines.map((line) => line.cents)).toEqual(['2000', '12345']);
+    expect(preview.alreadyInvoiced).toBe(4);
+    const secondId = await draftFromProgram(owner, programId, MONTH);
+    const [second] = await org.query<{ total_cents: string }>(`select total_cents::text from ledger.invoices where id = $1`, [secondId]);
+    expect(second!.total_cents).toBe('14345');
+  });
+
+  it('frees the rows of a deleted draft so they can be billed again', async () => {
+    if (!ready) return;
+    await deleteInvoiceDraft(owner, firstId);
+    const preview = await previewProgramPeriod(owner, programId, MONTH);
+    expect(preview.totalCents).toBe('89000');
+    const [{ n }] = (await org.query<{ n: number }>(
+      `select count(*)::int as n from ledger.invoice_sources where org_id = $1 and active and source_type in ('program_output', 'program_fee')`,
+      [org.orgId],
+    )) as [{ n: number }];
+    expect(n).toBe(2);
+  });
+
+  it('the scheduled step drafts the last finished period once', async () => {
+    if (!ready) return;
+    await saveProgramBilling(owner, programId, { cadence: 'monthly', weekday: 1, customerId: null, active: true });
+    // September was drafted by hand above, so the schedule leaves it alone.
+    expect(await draftDueProgramInvoices(owner, '2026-10-02')).toEqual({ made: 0, failed: 0 });
+    await org.query(`update ledger.program_billing set last_period_start = null where org_id = $1`, [org.orgId]);
+    const run = await draftDueProgramInvoices(owner, '2026-10-03');
+    expect(run).toEqual({ made: 1, failed: 0 });
+    const rerun = await draftDueProgramInvoices(owner, '2026-10-04');
+    expect(rerun).toEqual({ made: 0, failed: 0 });
+    const [{ n }] = (await org.query<{ n: number }>(`select count(*)::int as n from ledger.invoices where org_id = $1 and source = 'program' and deleted_at is null`, [org.orgId])) as [{ n: number }];
+    expect(n).toBe(2);
+  });
+
+  it('refuses a viewer and a program of another workspace', async () => {
+    if (!ready) return;
+    const refused = await draftFromProgram(viewer, programId, MONTH).catch((error: unknown) => error);
+    expect(isDomainError(refused) && refused.code).toBe('FORBIDDEN');
+    const foreign = await draftFromProgram(owner, '00000000-0000-4000-8000-000000000001', MONTH).catch((error: unknown) => error);
+    expect(isDomainError(foreign) && foreign.code).toBe('NOT_FOUND');
+  });
+
+  it('without Projects: not available', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      expect(await programsToBill(owner)).toEqual({ available: false });
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '');
+      vi.stubEnv('NODE_ENV', 'test');
+    }
+  });
+});

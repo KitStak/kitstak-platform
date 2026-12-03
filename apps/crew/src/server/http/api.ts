@@ -119,3 +119,78 @@ export function csvRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) 
     }
   };
 }
+
+/** Same origin check as JSON writes, for a file upload (multipart form data, never JSON). */
+function assertSafeUpload(request: Request): void {
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('multipart/form-data')) {
+    throw new DomainError('VALIDATION', 'Send the file as a form upload.');
+  }
+  assertSafeOrigin(request);
+}
+
+/**
+ * A file upload route (the photo or PDF of a card): multipart form data from this app or a trusted
+ * sibling, then the same session and preview gate as `apiRoute`, answered with the JSON envelope. The
+ * domain function checks the role.
+ */
+export function apiUploadRoute<P = Record<string, never>, T = unknown>(handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>) {
+  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
+    const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
+    try {
+      assertSafeUpload(request);
+      const context = await getApiContext(request);
+      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
+      await assertPlanAllows(context.org, { write: true });
+      const params = route?.params ? await route.params : ({} as P);
+      const ctx = toDomainContext(context);
+      const searchParams = new URL(request.url).searchParams;
+      let form: FormData;
+      try {
+        form = await request.formData();
+      } catch {
+        throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
+      }
+      const data = await withOrg(context.org.id, () => handler({ ctx, context, request, params, searchParams, form }));
+      return NextResponse.json({ data: data ?? null });
+    } catch (error) {
+      return errorResponse(error, requestId);
+    }
+  };
+}
+
+export interface FileAnswer {
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly body: Uint8Array;
+  /** Show in the browser (a photo or PDF preview) instead of saving. */
+  readonly inline?: boolean;
+}
+
+/** A file download for a signed in reader (a card copy): same checks as `csvRoute`, never cached. */
+export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) => Promise<FileAnswer>) {
+  return async (request: Request, route: RouteContext<P>): Promise<Response> => {
+    const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
+    try {
+      const context = await getApiContext(request);
+      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
+      await assertPlanAllows(context.org, { write: false });
+      const params = route?.params ? await route.params : ({} as P);
+      const ctx = toDomainContext(context);
+      const searchParams = new URL(request.url).searchParams;
+      const file = await withOrg(context.org.id, () => handler({ ctx, context, request, params, searchParams }));
+      const safeName = file.fileName.replace(/[^A-Za-z0-9._ -]/g, '_');
+      return new Response(Buffer.from(file.body), {
+        status: 200,
+        headers: {
+          'content-type': file.contentType,
+          'content-disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${safeName}"`,
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+        },
+      });
+    } catch (error) {
+      return errorResponse(error, requestId);
+    }
+  };
+}

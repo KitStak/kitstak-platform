@@ -32,6 +32,17 @@ export interface LauncherApp extends SearchableApp {
   readonly href: string;
   /** null: the app is on and there is nothing to say. */
   readonly planNote: LauncherPlanNote | null;
+  /** A quiet line of live numbers for the app (the Ledger tile), when there are any. Read out with the tile. */
+  readonly stat?: string | null;
+}
+
+/** A money card under the app row (docs/ledger/SPEC.md 9.7): one Ledger number that opens its Ledger page. */
+export interface LauncherMoneyTile {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+  readonly caption: string;
+  readonly href: string;
 }
 
 /** A pill under the search box: a one click way to a common Portal task. */
@@ -85,13 +96,50 @@ function IconWell({ icon, dot }: { readonly icon: AppIconId | 'add'; readonly do
 /** One app: its icon and short name. Opens the app in a new tab. */
 function AppTile({ app }: { readonly app: LauncherApp }) {
   return (
-    <a href={app.href} target="_blank" rel="noopener" data-testid={`tile-${app.module}`} className={TILE_CLASS}>
+    <a
+      href={app.href}
+      target="_blank"
+      rel="noopener"
+      data-testid={`tile-${app.module}`}
+      title={app.stat ?? undefined}
+      className={TILE_CLASS}
+    >
       <IconWell icon={app.module} dot={app.planNote?.tone} />
       <span className="w-full truncate text-sm font-medium text-fg">{shortName(app.name)}</span>
       <span className="sr-only">
-        {app.name}. {app.tagline}. (opens in a new tab)
+        {app.name}. {app.tagline}.{app.stat ? <span data-testid={`tile-stat-${app.module}`}> {app.stat}.</span> : null} (opens in a new tab)
       </span>
     </a>
+  );
+}
+
+/** The Ledger money cards under the app row. Each opens its Ledger page in a new tab. */
+function MoneyTiles({ tiles }: { readonly tiles: readonly LauncherMoneyTile[] }) {
+  return (
+    <section aria-label="Money" data-testid="home-money" className="mt-10 grid w-full max-w-[560px] gap-3 sm:grid-cols-2">
+      {tiles.map((tile) => (
+        <a
+          key={tile.key}
+          href={tile.href}
+          target="_blank"
+          rel="noopener"
+          data-testid={`home-money-${tile.key}`}
+          className={cn(
+            'group flex flex-col rounded-2xl border border-border-subtle bg-panel px-5 py-4 text-left shadow-sm',
+            'transition-[box-shadow,border-color] duration-[var(--duration-fast)] ease-out hover:border-border-default hover:shadow-md',
+            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+          )}
+        >
+          <span className="flex items-center gap-2 text-sm font-medium text-fg-secondary">
+            <AppIcon app="ledger" size={16} />
+            {tile.label}
+          </span>
+          <span className="mt-1.5 text-2xl font-semibold tabular-nums text-fg">{tile.value}</span>
+          <span className="mt-0.5 text-xs text-fg-muted">{tile.caption}</span>
+          <span className="sr-only">(opens KitStak Ledger in a new tab)</span>
+        </a>
+      ))}
+    </section>
   );
 }
 
@@ -122,7 +170,8 @@ function appRow(app: LauncherApp): SearchResult {
  * the apps, their pages and the organization's own records that match (customers, jobs, orders,
  * invoices, SKUs, people). Arrow keys move through it, Enter opens the row in its app, Esc clears
  * the box. Text that reads as a question gets an "Ask" row: picking it answers on this page, under
- * the box, by fixed rules on the server (src/server/ask). The empty box shows things to type.
+ * the box, by fixed rules on the server (src/server/ask). The empty box shows things to type. When
+ * Ledger is open to this person, its money cards sit under the app row.
  */
 export function AppLauncher({
   greeting,
@@ -131,6 +180,7 @@ export function AppLauncher({
   apps,
   actions,
   shortcut,
+  money = [],
 }: {
   /** "Good morning". The page picks it on the server so it does not change after load. */
   readonly greeting: string;
@@ -140,6 +190,8 @@ export function AppLauncher({
   readonly apps: readonly LauncherApp[];
   readonly actions: readonly LauncherAction[];
   readonly shortcut: LauncherShortcut | null;
+  /** The Ledger money cards; empty when Ledger is not open to this person or has nothing to show. */
+  readonly money?: readonly LauncherMoneyTile[];
 }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -366,6 +418,8 @@ export function AppLauncher({
           </Link>
         ) : null}
       </section>
+
+      {money.length > 0 && !searching ? <MoneyTiles tiles={money} /> : null}
 
       {searching && shown.length === 0 && !showPanel && ask.state.status === 'idle' ? (
         <p role="status" className="mt-2 text-md text-fg-secondary">

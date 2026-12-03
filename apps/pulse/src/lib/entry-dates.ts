@@ -31,7 +31,7 @@ const SUBJECT: Readonly<Record<EntryDateKind, string>> = {
 };
 
 /** Sources whose dates come from another app or from Pulse itself. Their rows keep their dates. */
-const SYNCED_SOURCES: ReadonlySet<string> = new Set(['wms', 'crm', 'projects', 'punch', 'system']);
+const SYNCED_SOURCES: ReadonlySet<string> = new Set(['wms', 'crm', 'projects', 'punch', 'system', 'crew']);
 
 /** True when a person typed the date (on a form, the API or a file). */
 export const isTypedSource = (source: string | null | undefined): boolean => !SYNCED_SOURCES.has(source ?? 'manual');

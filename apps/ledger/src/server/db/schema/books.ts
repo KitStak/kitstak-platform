@@ -1,5 +1,15 @@
 /** 5.7 Books, close and system: journal, month totals, periods, close, attachments, activity, imports, sync. */
-import { boolean, customType, date, integer, jsonb, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  customType,
+  date,
+  integer,
+  jsonb,
+  primaryKey,
+  smallint,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import type { JournalSourceType } from '@/lib/ledger-enums';
 import { base, cents, createdAt, id, ledgerSchema, orgId, tstz, updatedAt } from './_shared';
 
@@ -67,6 +77,7 @@ export const periods = ledgerSchema.table('periods', {
   checklist: jsonb('checklist').$type<Record<string, unknown>>(),
   snapshot: jsonb('snapshot').$type<Record<string, unknown>>(),
   pulseLocked: boolean('pulse_locked').notNull().default(false),
+  beforeLedger: boolean('before_ledger').notNull().default(false),
 });
 
 export const closeTaskTemplates = ledgerSchema.table('close_task_templates', {
@@ -99,11 +110,16 @@ export const accruals = ledgerSchema.table('accruals', {
   lines: jsonb('lines').$type<Record<string, unknown>[]>().notNull().default([]),
   source: text('source').$type<'pulse' | 'manual'>().notNull(),
   createdBy: uuid('created_by'),
+  note: text('note'),
+  replacedAt: tstz('replaced_at'),
+  replacedBy: uuid('replaced_by'),
 });
 
 export const attachments = ledgerSchema.table('attachments', {
   ...base(),
-  entityType: text('entity_type').$type<'bill' | 'expense' | 'invoice' | 'bank_import' | 'settings'>().notNull(),
+  entityType: text('entity_type')
+    .$type<'bill' | 'expense' | 'invoice' | 'estimate' | 'bank_import' | 'settings'>()
+    .notNull(),
   entityId: uuid('entity_id'),
   name: text('name').notNull(),
   contentType: text('content_type').notNull(),
@@ -113,13 +129,18 @@ export const attachments = ledgerSchema.table('attachments', {
   data: bytea('data'),
   isSample: boolean('is_sample').notNull().default(false),
   uploadedBy: uuid('uploaded_by'),
+  /** 0014: an invoice or estimate file that goes with its email. */
+  sendWithEmail: boolean('send_with_email').notNull().default(false),
 });
 
 export const activity = ledgerSchema.table('activity', {
   id: id(),
   orgId: orgId(),
   actorId: uuid('actor_id'),
-  actorKind: text('actor_kind').$type<'user' | 'system' | 'integration' | 'automation' | 'customer'>().notNull().default('user'),
+  actorKind: text('actor_kind')
+    .$type<'user' | 'system' | 'integration' | 'automation' | 'customer'>()
+    .notNull()
+    .default('user'),
   verb: text('verb').notNull(),
   entityType: text('entity_type').notNull(),
   entityId: uuid('entity_id'),
@@ -198,7 +219,15 @@ export const importPresets = ledgerSchema.table('import_presets', {
 
 export const bridgeEvents = ledgerSchema.table('bridge_events', {
   ...base(),
-  kind: text('kind').$type<'wms_bill_sent' | 'wms_bill_changed' | 'crew_hours_approved' | 'pulse_month_changed'>().notNull(),
+  kind: text('kind')
+    .$type<
+      | 'wms_bill_sent'
+      | 'wms_bill_changed'
+      | 'crew_hours_approved'
+      | 'pulse_month_changed'
+      | 'pm_program_changed'
+    >()
+    .notNull(),
   targetId: text('target_id').notNull(),
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
   claimedAt: tstz('claimed_at'),
@@ -216,7 +245,10 @@ export const syncConnections = ledgerSchema.table(
     provider: text('provider').$type<'qbo' | 'xero'>().notNull(),
     realmId: text('realm_id'),
     companyName: text('company_name'),
-    status: text('status').$type<'connected' | 'needs_reconnect' | 'paused' | 'disconnected'>().notNull().default('disconnected'),
+    status: text('status')
+      .$type<'connected' | 'needs_reconnect' | 'paused' | 'disconnected'>()
+      .notNull()
+      .default('disconnected'),
     accessTokenEnc: text('access_token_enc'),
     refreshTokenEnc: text('refresh_token_enc'),
     accessExpiresAt: tstz('access_expires_at'),
@@ -227,6 +259,11 @@ export const syncConnections = ledgerSchema.table(
     connectedBy: uuid('connected_by'),
     lastOkAt: tstz('last_ok_at'),
     lastError: text('last_error'),
+    cdcCheckedAt: tstz('cdc_checked_at'),
+    mappedAt: tstz('mapped_at'),
+    pendingRealmId: text('pending_realm_id'),
+    pendingCompanyName: text('pending_company_name'),
+    pendingTokensEnc: text('pending_tokens_enc'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -243,9 +280,19 @@ export const syncObjects = ledgerSchema.table('sync_objects', {
   remoteSyncToken: text('remote_sync_token'),
   localVersion: integer('local_version'),
   pushedHash: text('pushed_hash'),
-  status: text('status').$type<'synced' | 'pending' | 'failed' | 'conflict' | 'skipped'>().notNull().default('pending'),
+  status: text('status')
+    .$type<'synced' | 'pending' | 'failed' | 'conflict' | 'skipped'>()
+    .notNull()
+    .default('pending'),
   lastPushedAt: tstz('last_pushed_at'),
   lastError: text('last_error'),
+  remoteHash: text('remote_hash'),
+  remoteExtra: jsonb('remote_extra').$type<Record<string, unknown>>().notNull().default({}),
+  label: text('label'),
+  docDate: date('doc_date'),
+  stoppedAt: tstz('stopped_at'),
+  stoppedBy: uuid('stopped_by'),
+  stopNote: text('stop_note'),
 });
 
 export const syncQueue = ledgerSchema.table('sync_queue', {
@@ -260,6 +307,7 @@ export const syncQueue = ledgerSchema.table('sync_queue', {
   claimedUntil: tstz('claimed_until'),
   parkedAt: tstz('parked_at'),
   lastError: text('last_error'),
+  opNote: text('op_note'),
 });
 
 export const syncRuns = ledgerSchema.table('sync_runs', {
@@ -282,4 +330,41 @@ export const remoteChanges = ledgerSchema.table('remote_changes', {
   kind: text('kind').$type<'made_in_remote' | 'changed_in_remote' | 'deleted_in_remote'>().notNull(),
   status: text('status').$type<'open' | 'brought_in' | 'ignored' | 'resolved'>().notNull().default('open'),
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+  localType: text('local_type'),
+  localId: uuid('local_id'),
+  remoteSyncToken: text('remote_sync_token'),
+  label: text('label'),
+  docDate: date('doc_date'),
+  amountCents: cents('amount_cents'),
+  decidedBy: uuid('decided_by'),
+  decidedAt: tstz('decided_at'),
+  broughtInType: text('brought_in_type'),
+  broughtInId: uuid('brought_in_id'),
+});
+
+/** QuickBooks webhook notifications, read by the tick a minute after they land (0010). */
+export const syncRemoteEvents = ledgerSchema.table('sync_remote_events', {
+  ...base(),
+  provider: text('provider').notNull(),
+  remoteType: text('remote_type').notNull(),
+  remoteId: text('remote_id').notNull(),
+  operation: text('operation').notNull(),
+  changedAt: tstz('changed_at'),
+  receivedAt: tstz('received_at').notNull().defaultNow(),
+  processedAt: tstz('processed_at'),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+});
+
+/** Each totals check against QuickBooks for a month (8.6, 0010). */
+export const syncParity = ledgerSchema.table('sync_parity', {
+  ...base(),
+  provider: text('provider').notNull(),
+  periodMonth: date('period_month').notNull(),
+  checkedAt: tstz('checked_at').notNull().defaultNow(),
+  checkedBy: uuid('checked_by'),
+  matches: boolean('matches').notNull(),
+  accounts: integer('accounts').notNull().default(0),
+  differences: jsonb('differences').$type<unknown[]>().notNull().default([]),
+  error: text('error'),
 });
