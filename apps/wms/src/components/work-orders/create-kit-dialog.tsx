@@ -35,6 +35,7 @@ import {
   createKitDeltas,
   fefoScanCodes,
   groupOfScan,
+  kitLabelRecord,
   matchSourceScan,
   newIdempotencyKey,
   NO_PICK_TASKS_REASON,
@@ -677,13 +678,13 @@ function Body({
           title="Print kit barcode"
           clientId={wo.clientId}
           records={[
-            {
-              sku: d.kit.sku,
-              barcode: d.kit.barcode || d.kit.sku,
-              name: d.kit.name,
-              packType: d.kit.packType,
-              copies: summary.qty,
-            },
+            kitLabelRecord({
+              kit: d.kit,
+              workOrderCode: wo.code,
+              qty: summary.qty,
+              lotNumber: summary.lot,
+              expiryDate: toDateOnly(expiry),
+            }),
           ]}
         />
       </>
@@ -1324,13 +1325,13 @@ function Body({
         title="Print kit barcode"
         clientId={wo.clientId}
         records={[
-          {
-            sku: d.kit.sku,
-            barcode: d.kit.barcode || d.kit.sku,
-            name: d.kit.name,
-            packType: d.kit.packType,
-            copies: Math.max(1, build),
-          },
+          kitLabelRecord({
+            kit: d.kit,
+            workOrderCode: wo.code,
+            qty: Math.max(1, build),
+            lotNumber: lot,
+            expiryDate: toDateOnly(expiry),
+          }),
         ]}
       />
     </form>

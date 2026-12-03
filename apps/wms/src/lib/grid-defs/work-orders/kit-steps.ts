@@ -262,3 +262,36 @@ export function newIdempotencyKey(): string {
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   return `ck-${uuid}`;
 }
+
+export interface KitLabelInput {
+  readonly kit: {
+    readonly sku: string;
+    readonly barcode?: string | null;
+    readonly name: string;
+    readonly packType: string | null;
+  };
+  readonly workOrderCode: string;
+  /** Kits built (or about to be built). */
+  readonly qty: number;
+  readonly lotNumber: string | null;
+  /** YYYY-MM-DD. */
+  readonly expiryDate: string | null;
+}
+
+/**
+ * Product Label record for the kit barcode printed from Build kits: the kit plus the lot,
+ * expiry, work order and quantity of this build (blank values left out).
+ */
+export function kitLabelRecord(input: KitLabelInput): Record<string, string | number> {
+  const lot = input.lotNumber?.trim();
+  return {
+    sku: input.kit.sku,
+    barcode: input.kit.barcode || input.kit.sku,
+    name: input.kit.name,
+    ...(input.kit.packType ? { packType: input.kit.packType } : {}),
+    ...(lot ? { lotNumber: lot } : {}),
+    ...(input.expiryDate ? { expiryDate: input.expiryDate } : {}),
+    workOrderCode: input.workOrderCode,
+    ...(input.qty >= 1 ? { quantity: input.qty } : {}),
+  };
+}
