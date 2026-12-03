@@ -287,6 +287,17 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     expect(result.skipped[0]?.reason).toMatch(/ten is not a quantity/);
   });
 
+  // Quick add sends the WO as a title note: it goes after the variant, like the titles the agent
+  // and Mike wrote by hand ("DW-FP-18-10 · WO1462 · Dec 4").
+  it('keeps a quick add work order in the build title', async () => {
+    const plain = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP1810!, buildDate: '2026-12-04', plannedQty: '817', title: null, titleNote: 'WO1462' });
+    expect(plain.title).toBe('DW-FP-18-10 · WO1462 · Dec 4');
+    const typed = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP1810!, buildDate: '2026-12-04', plannedQty: '10', title: 'Rush reorder', titleNote: 'WO1462' });
+    expect(typed.title).toBe('Rush reorder · WO1462');
+    const already = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP1810!, buildDate: '2026-12-04', plannedQty: '10', title: 'DW-FP-18-10 · WO1462 · 12/4', titleNote: 'WO1462' });
+    expect(already.title).toBe('DW-FP-18-10 · WO1462 · 12/4');
+  });
+
   // Production DUDE: the last task's position is 'z00023', which is not a valid rank key.
   // "invalid order key: z00023" made every Create build return INTERNAL (2026-12-03).
   it('creates builds after a task whose position is not a valid rank key', async () => {

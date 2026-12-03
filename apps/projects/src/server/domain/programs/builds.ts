@@ -146,6 +146,19 @@ export function buildTitle(pattern: string | null | undefined, values: { variant
   return text || `Build · ${dayText(values.date)}`;
 }
 
+/**
+ * A title note (quick add's work order) goes after the variant in the pattern title, like
+ * "DW-FP-18-10 · WO1462 · Dec 4". A typed title gets it at the end unless it already has it.
+ */
+function titleWithNote(typed: string | null | undefined, note: string | null | undefined, pattern: string | null | undefined, values: Parameters<typeof buildTitle>[1]): string {
+  const extra = note?.trim();
+  const own = typed?.trim();
+  if (own) return extra && !own.toLowerCase().includes(extra.toLowerCase()) ? `${own} · ${extra}` : own;
+  if (!extra) return buildTitle(pattern, values);
+  const base = pattern || '{variant} · {date}';
+  return buildTitle(base.includes('{variant}') ? base.replace('{variant}', `{variant} · ${extra}`) : `${base} · ${extra}`, values);
+}
+
 // --- Insert ----------------------------------------------------------------------------------------
 
 export interface InsertBuildInput {
@@ -153,6 +166,8 @@ export interface InsertBuildInput {
   readonly buildDate: IsoDate;
   readonly plannedQty: string | number;
   readonly title?: string | null;
+  /** Text the title carries after the variant (quick add's work order). */
+  readonly titleNote?: string | null;
   readonly assigneeId?: string | null;
   readonly statusId?: string | null;
   readonly rateOverride?: string | null;
@@ -203,9 +218,7 @@ export async function insertBuild(
     if (!row) throw invalid('That variant is not part of this program.', { variantId: 'Pick a variant of this program.' });
     variant = row;
   }
-  const title =
-    input.title?.trim() ||
-    buildTitle(container.settings?.buildTitlePattern, { variant: variant?.name ?? null, date: input.buildDate, qty: plannedQty, program: container.project.key, sku: variant?.sku ?? null });
+  const title = titleWithNote(input.title, input.titleNote, container.settings?.buildTitlePattern, { variant: variant?.name ?? null, date: input.buildDate, qty: plannedQty, program: container.project.key, sku: variant?.sku ?? null });
   const task = await insertTask(
     tx,
     ctx,
@@ -469,6 +482,7 @@ export interface CreateBuildInput {
   readonly buildDate: IsoDate;
   readonly plannedQty: string | number;
   readonly title?: string | null;
+  readonly titleNote?: string | null;
   readonly assigneeId?: string | null;
   readonly statusId?: string | null;
   readonly rateOverride?: string | null;
@@ -488,6 +502,7 @@ export async function createBuild(ctx: DomainContext, containerKey: string, inpu
         buildDate: input.buildDate,
         plannedQty: input.plannedQty,
         title: input.title,
+        titleNote: input.titleNote,
         assigneeId: input.assigneeId,
         statusId: input.statusId,
         rateOverride: input.rateOverride ? input.rateOverride.replace(/[$,\s]/g, '') : null,

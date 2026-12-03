@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeBuild, parseBuildQuickAdd, suggestVariants, type BuildQuickAddContainer } from './nl-parse-build';
+import { buildQuickAddTitle, looksLikeBuild, parseBuildQuickAdd, suggestVariants, type BuildQuickAddContainer } from './nl-parse-build';
 
 const GLOVE: BuildQuickAddContainer = {
   id: 'p-glove',
@@ -25,6 +25,16 @@ const ECOMM: BuildQuickAddContainer = {
   ],
 };
 const FRA: BuildQuickAddContainer = { id: 'p-fra', key: 'FRA', name: 'Frame retool', kind: 'project', variants: [] };
+const DUDE: BuildQuickAddContainer = {
+  id: 'p-dude',
+  key: 'DUDE',
+  name: 'DUDE',
+  kind: 'program',
+  variants: [
+    { id: 'v-fp1810', key: 'DWFP1810', name: 'DW-FP-18-10', sku: 'DW-FP-18-10' },
+    { id: 'v-fp186', key: 'DWFP186', name: 'DW-FP-18-6', sku: 'DW-FP-18-6' },
+  ],
+};
 const containers = [GLOVE, ECOMM, FRA];
 // 2026-11-25 is a Wednesday.
 const today = '2026-11-25';
@@ -93,6 +103,36 @@ describe('parseBuildQuickAdd', () => {
     expect(parse.priority).toBe('high');
     expect(parse.variantId).toBe('v-sy');
     expect(parse.date).toBe(today);
+  });
+
+  // Production DUDE (2026-12-03): "build 817 DW-FP-18-10 WO1462" made "DW-FP-18-10 · Dec 4". The
+  // WO was one leftover word, below the two word title rule, so it was dropped.
+  it('keeps a work order number for the title instead of dropping it', () => {
+    const parse = parseBuildQuickAdd('build 817 DW-FP-18-10 WO1462 fri', { containers: [DUDE], today, defaultContainerId: 'p-dude' });
+    expect(parse.variantId).toBe('v-fp1810');
+    expect(parse.qty).toBe('817');
+    expect(parse.date).toBe('2026-11-27');
+    expect(parse.workOrder).toBe('WO1462');
+    expect(parse.unresolved).toEqual([]);
+    expect(buildQuickAddTitle(parse)).toEqual({ title: null, titleNote: 'WO1462' });
+  });
+
+  it('reads "WO 1462" and "wo-1462" as the work order, not the qty', () => {
+    const spaced = parseBuildQuickAdd('build WO 1462 817 DW-FP-18-10', { containers: [DUDE], today, defaultContainerId: 'p-dude' });
+    expect(spaced.workOrder).toBe('WO1462');
+    expect(spaced.qty).toBe('817');
+    expect(spaced.variantId).toBe('v-fp1810');
+    expect(spaced.segments.filter((s) => s.kind === 'workOrder').map((s) => s.text)).toEqual(['WO 1462']);
+    const dashed = parseBuildQuickAdd('build 817 dw-fp-18-10 wo-1462', { containers: [DUDE], today, defaultContainerId: 'p-dude' });
+    expect(dashed.workOrder).toBe('WO1462');
+    expect(dashed.rest).toBe('');
+  });
+
+  it('keeps the work order next to a typed title', () => {
+    const parse = parseBuildQuickAdd('build 817 DW-FP-18-10 WO1462 rush reorder', { containers: [DUDE], today, defaultContainerId: 'p-dude' });
+    expect(parse.rest).toBe('rush reorder');
+    expect(buildQuickAddTitle(parse)).toEqual({ title: 'rush reorder', titleNote: 'WO1462' });
+    expect(buildQuickAddTitle(parseBuildQuickAdd('build 100 small brown glove', { containers, today }))).toEqual({ title: null, titleNote: null });
   });
 
   it('is deterministic', () => {

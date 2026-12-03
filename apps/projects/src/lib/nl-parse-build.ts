@@ -1,11 +1,12 @@
 /**
  * Quick add in build mode (docs/programs/SPEC.md 5.17). Pure and deterministic.
  *
- *   build [qty] [variant words] [program word or +KEY] [date words] [@assignee] [!priority]
+ *   build [qty] [variant words] [program word or +KEY] [WO number] [date words] [@assignee] [!priority]
  *
  *   "build 100 small brown glove tomorrow"  -> GLOVE, Small Brown, 100, tomorrow
  *   "+ECOMM 250 gift fri"                    -> ECOMM, Gift box, 250, Friday
  *   "build 40 +FRA next mon"                 -> a build in project FRA (no variant)
+ *   "build 817 DW-FP-18-10 WO1462 fri"       -> DUDE, DW-FP-18-10, 817, Friday, work order WO1462
  *
  * Dates, `@assignee`, `!priority` and `+KEY` reuse the task parser (src/lib/nl-parse.ts) so the
  * same words mean the same thing in both modes. The program word matches the program key or a
@@ -32,7 +33,7 @@ export interface BuildQuickAddContainer {
   readonly variants: readonly BuildQuickAddVariant[];
 }
 
-export type BuildSegmentKind = 'mode' | 'qty' | 'variant' | 'program' | 'date' | 'assignee' | 'priority';
+export type BuildSegmentKind = 'mode' | 'qty' | 'variant' | 'program' | 'workOrder' | 'date' | 'assignee' | 'priority';
 
 export interface BuildSegment {
   readonly text: string;
@@ -62,6 +63,8 @@ export interface BuildQuickAddParse {
   /** The raw `@name` text when one was typed. */
   readonly assigneeToken?: string;
   readonly priority?: string;
+  /** A work order number ("WO1462", also typed "WO 1462" or "wo-1462"), kept for the build title. */
+  readonly workOrder?: string;
   /** Words left after every part was read (used as the build title when given). */
   readonly rest: string;
   readonly segments: readonly BuildSegment[];
@@ -81,6 +84,8 @@ export interface BuildQuickAddOptions {
 
 const BUILD_WORD = /^\s*build\s+/i;
 const QTY_RE = /^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,3})?$/;
+const WO_RE = /^WO[-#]?(\d+)$/i;
+const WO_WORD = /^WO#?$/i;
 const STOP = new Set(['of', 'for', 'the', 'a', 'an', 'x', 'kits', 'kit', 'units', 'unit', 'orders', 'order', 'packs', 'pack', 'boxes', 'box', 'on', 'in', 'to', 'at']);
 
 function squash(text: string): string {
@@ -178,16 +183,31 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
   const taken = (start: number, end: number) => segmentsAt.some((span) => start < span.end && end > span.start);
   const words = splitWords(body, bodyStart).filter((word) => !taken(word.start, word.end));
 
-  // 3. Qty: the first plain number.
+  // 3. Work order: "WO1462", "WO-1462" or "WO 1462". Read before qty so its digits are not the qty.
+  let workOrder: string | undefined;
+  let woWords: Word[] = [];
+  for (let index = 0; index < words.length && !workOrder; index += 1) {
+    const word = words[index]!;
+    const next = words[index + 1];
+    const joined = WO_RE.exec(word.text);
+    if (joined) woWords = [word];
+    else if (WO_WORD.test(word.text) && next && /^\d+$/.test(next.text)) woWords = [word, next];
+    else continue;
+    workOrder = `WO${joined ? joined[1] : next!.text}`;
+    segmentsAt.push({ start: woWords[0]!.start, end: woWords[woWords.length - 1]!.end, kind: 'workOrder' });
+  }
+  const plain = words.filter((word) => !woWords.includes(word));
+
+  // 4. Qty: the first plain number.
   let qty: string | undefined;
-  const qtyWord = words.find((word) => QTY_RE.test(word.text));
+  const qtyWord = plain.find((word) => QTY_RE.test(word.text));
   if (qtyWord) {
     qty = qtyWord.text.replace(/,/g, '');
     segmentsAt.push({ start: qtyWord.start, end: qtyWord.end, kind: 'qty' });
   }
-  let left = words.filter((word) => word !== qtyWord);
+  let left = plain.filter((word) => word !== qtyWord);
 
-  // 4. Container: +KEY wins, then a program word, then the default.
+  // 5. Container: +KEY wins, then a program word, then the default.
   let container: BuildQuickAddContainer | undefined = projectToken && !projectToken.unresolved ? options.containers.find((c) => c.id === projectToken.value) : undefined;
   if (!container) {
     const programs = options.containers.filter((c) => c.kind === 'program');
@@ -203,7 +223,7 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
   }
   if (!container && options.defaultContainerId) container = options.containers.find((c) => c.id === options.defaultContainerId);
 
-  // 5. Variant: the best scoring run of the remaining words inside the container.
+  // 6. Variant: the best scoring run of the remaining words inside the container.
   let variantId: string | undefined;
   const candidates = left.filter((word) => !STOP.has(word.text.toLowerCase()));
   if (container && container.kind === 'program' && container.variants.length > 0 && candidates.length > 0) {
@@ -235,7 +255,7 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
   }
   if (buildMode && qty === undefined) unresolved.push({ kind: 'qty', text: '', message: 'Type how many to build, like "build 100".', suggestions: [] });
 
-  // 6. Segments for the highlighted input.
+  // 7. Segments for the highlighted input.
   const sorted = [...segmentsAt].sort((a, b) => a.start - b.start);
   const segments: BuildSegment[] = [];
   let cursor = 0;
@@ -262,10 +282,21 @@ export function parseBuildQuickAdd(input: string, options: BuildQuickAddOptions)
     ...(assignee ? { assigneeId: assignee } : {}),
     ...(assigneeToken ? { assigneeToken: assigneeToken.raw } : {}),
     ...(parsed.priority ? { priority: parsed.priority } : {}),
+    ...(workOrder ? { workOrder } : {}),
     rest,
     segments,
     unresolved,
   };
+}
+
+/**
+ * The title parts quick add sends with a build. Two or more leftover words are a typed title
+ * (one stray word is not). The work order is a title note: the server puts it after the variant
+ * in the program's title pattern ("DW-FP-18-10 · WO1462 · Dec 4"), the same as a planned build.
+ */
+export function buildQuickAddTitle(parse: Pick<BuildQuickAddParse, 'rest' | 'workOrder'>): { title: string | null; titleNote: string | null } {
+  const title = parse.rest && parse.rest.split(' ').length > 1 ? parse.rest : null;
+  return { title, titleNote: parse.workOrder ?? null };
 }
 
 /** True when the text asks for build mode ("build 100 ..."). */
