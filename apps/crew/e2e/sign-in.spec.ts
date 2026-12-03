@@ -11,7 +11,7 @@ const CREW_ONLY_OWNER = 'owner@crew-only.example';
 async function signInWithForm(page: import('@playwright/test').Page, email: string): Promise<void> {
   await page.goto('/login');
   await page.getByLabel('Work email').fill(email);
-  await page.getByLabel('Password').fill(seedPassword());
+  await page.getByLabel('Password', { exact: true }).fill(seedPassword());
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 

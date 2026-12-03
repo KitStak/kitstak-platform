@@ -17,6 +17,7 @@ import { inTx, todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { writePerson, type PersonInput } from '@/server/domain/people';
 import { hashPin } from '@/server/domain/pins';
 import { upsertVendorKind } from '@/server/domain/vendors';
+import { archiveStaleAgencies } from './stale-agencies';
 import { addDays } from '@/lib/dates';
 import type { CrewRole } from '@/lib/permissions';
 
@@ -169,6 +170,7 @@ export const seedPhase1 = scoped(async function seedPhase1(ctx: DomainContext, o
 
     const classBy = await upsertClasses(tx, ctx);
     const agency = (await upsertVendorKind(tx, ctx, { name: AGENCY_NAME, kind: 'temp_agency', email: 'staffing@brightway.example', phone: '555-0170' })).vendor;
+    await archiveStaleAgencies(tx, ctx);
 
     const plan = kitstakPeople();
     const numbers = plan.map((row) => row.number);

@@ -26,6 +26,8 @@ import { readPersonSkills } from '@/server/domain/skills-reads';
 import { PersonSkills } from './person-skills';
 import { PersonSchedule } from './person-schedule';
 import { readPersonSchedule } from '@/server/domain/person-schedule';
+import { readAvailability } from '@/server/domain/availability';
+import { AvailabilityEditor } from './availability-editor';
 
 export const PERSON_TABS = [
   { id: 'overview', label: 'Overview' },
@@ -66,6 +68,8 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
   const manage = can('person:manage');
   const options = manage ? await personFormOptions(ctx) : null;
   const schedule = current === 'schedule' && can('schedule:read') ? await readPersonSchedule(ctx, person.id) : null;
+  // When they can work: shown to whoever may change it (their supervisor and up, or the person).
+  const availability = current === 'schedule' ? await readAvailability(ctx, person.id).catch(() => null) : null;
   const card = current === 'time' && access.role !== 'viewer' ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null) : null;
   const attendance = current === 'attendance' && can('attendance:read') ? await readPersonAttendance(ctx, person.id) : null;
   const timeOff = current === 'time-off' ? await readPersonTimeOff(ctx, person.id).catch(() => null) : null;
@@ -105,7 +109,10 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
     >
       {current === 'schedule' ? (
         schedule ? (
-          <PersonSchedule name={person.displayName} data={schedule} />
+          <div className="flex flex-col gap-4">
+            {availability ? <AvailabilityEditor personId={person.id} availability={availability} self={access.linkedPersonId === person.id} today={schedule.today} /> : null}
+            <PersonSchedule name={person.displayName} data={schedule} />
+          </div>
         ) : (
           <Panel>
             <Teach icon={UserRound} size="sm" title="The schedule is not part of your role" why="Every Crew role from viewer up sees the schedule. Ask an admin of your workspace for a Crew role." testId="person-schedule-blocked" />

@@ -11,6 +11,8 @@ import { routes } from '@/lib/routes';
 import { ScheduleView, type PersonOption } from './schedule-view';
 import { readTargetNeeds } from '@/server/domain/skills-reads';
 import { readPlanGaps } from '@/server/domain/plan';
+import { unavailableByShift } from '@/server/domain/availability';
+import { db } from '@/server/db';
 
 export interface ScheduleSearch {
   readonly site?: string;
@@ -45,6 +47,8 @@ export async function SchedulePage({ search }: { readonly search: ScheduleSearch
   const needs = await readTargetNeeds(ctx, [...new Set(week.shifts.flatMap((shift) => [shift.id, ...(shift.areaId ? [shift.areaId] : []), ...(shift.templateId ? [shift.templateId] : [])]))]);
   // The labor plan beside the grid: people needed and the gap per day (plan readers only).
   const gaps = can('plan:read') ? await readPlanGaps(ctx, week.site.id, week.dates) : null;
+  // Who each shift does not fit (the hours they gave), so the pickers put free people first.
+  const unavailable = week.canEdit ? await unavailableByShift(db, ctx.orgId, week.site.id, week.shifts.filter((shift) => shift.workDate >= week.today), pickable.map((person) => person.value)) : {};
   const slots = Number(search.slots);
   const fill = week.canEdit && search.fill && week.dates.includes(search.fill) ? { date: search.fill, slots: Number.isInteger(slots) && slots > 0 && slots <= 200 ? slots : 1 } : null;
   return (
@@ -66,7 +70,7 @@ export async function SchedulePage({ search }: { readonly search: ScheduleSearch
         ) : null
       }
     >
-      <ScheduleView week={week} pickable={pickable} needs={needs} canEditNeeds={week.canEdit && can('skills:manage')} gaps={gaps} fill={fill} />
+      <ScheduleView week={week} pickable={pickable} needs={needs} canEditNeeds={week.canEdit && can('skills:manage')} gaps={gaps} fill={fill} unavailable={unavailable} />
     </Page>
   );
 }

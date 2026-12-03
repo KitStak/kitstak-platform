@@ -194,7 +194,7 @@ export function AttendanceView({ data, canExport }: { readonly data: AttendanceD
               </Table>
             )}
             <p className="border-t border-border-subtle px-4 py-2 text-xs text-fg-secondary">
-              Excused and voided events do not count. Crew keeps the full record of each event so you can review it with the person. <Link href={routes.settingsRules()} className="text-fg-link hover:underline">Grace minutes</Link>
+              Excused and voided events do not count. Crew keeps the full record of each event so you can review it with the person. <Link href={routes.settingsRules()} className="text-fg-link underline underline-offset-2 hover:decoration-2">Grace minutes</Link>
             </p>
           </Panel>
         </div>

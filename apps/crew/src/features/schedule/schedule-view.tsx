@@ -6,12 +6,12 @@
  */
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { AlertTriangle, CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Copy, Eraser, Plus, Send, UserPlus, Users, X } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Copy, Eraser, Plus, Send, Sparkles, UserPlus, Users, X } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Badge, Button, Combobox, ConfirmDialog, IconButton, Popover, PopoverContent, PopoverTrigger, Select, toast, Tooltip } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { Teach } from '@/components/crew/teach';
-import { addShiftsFromTemplatesAction, assignPersonAction, clearDraftAction, copyLastWeekAction, removeShiftAction, unassignPersonAction, updateShiftAction } from '@/server/actions/schedule';
+import { addShiftsFromTemplatesAction, assignPersonAction, clearDraftAction, copyLastWeekAction, fillOpenSpotsAction, removeShiftAction, unassignPersonAction, updateShiftAction } from '@/server/actions/schedule';
 import type { ScheduleWeekDto } from '@/server/domain/schedule';
 import type { AssignmentDto, ShiftDto } from '@/server/domain/schedule-dto';
 import { addDays, formatDate } from '@/lib/dates';
@@ -25,6 +25,8 @@ import { routes } from '@/lib/routes';
 import type { TargetNeedsDto } from '@/server/domain/skills-reads';
 import { NeedsChips } from '@/features/skills/needs-chips';
 import { ShieldCheck } from 'lucide-react';
+import { fillLabel, summarizeWeekPlan } from '@/lib/schedule-plan';
+import { formatCents } from '@/lib/money';
 
 export interface PersonOption {
   readonly value: string;
@@ -85,13 +87,21 @@ function ShiftNeeds({ shift, needs, canEdit }: { readonly shift: ShiftDto; reado
   );
 }
 
-function ShiftCard({ shift, editable, pickable, onAssign, busy, needs, canEditNeeds }: { readonly shift: ShiftDto; readonly editable: boolean; readonly pickable: readonly PersonOption[]; readonly onAssign: (shiftId: string, personId: string) => void; readonly busy: boolean; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean }) {
+function ShiftCard({ shift, editable: canEdit, pickable, onAssign, busy, needs, canEditNeeds, today, unavailable, siteId, weekStart }: { readonly shift: ShiftDto; readonly editable: boolean; readonly pickable: readonly PersonOption[]; readonly onAssign: (shiftId: string, personId: string) => void; readonly busy: boolean; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean; readonly today: string; readonly unavailable?: Readonly<Record<string, string>>; readonly siteId: string; readonly weekStart: string }) {
+  // A day that is over is done: no remove, no add a spot, no picker. Its time cards are where changes go now.
+  const past = shift.workDate < today;
+  const editable = canEdit && !past;
   const { run, pending } = useRun();
   const [over, setOver] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [picking, setPicking] = useState(false);
   const onIt = new Set(shift.assignments.map((chip) => chip.personId));
-  const options = pickable.filter((person) => !onIt.has(person.value)).map((person) => ({ value: person.value, label: person.label, description: [person.number, person.areaName].filter(Boolean).join(' · ') }));
+  // Free people first; anyone outside the hours they gave says why, so the builder is warned before the drop.
+  const options = pickable
+    .filter((person) => !onIt.has(person.value))
+    .map((person) => ({ person, why: unavailable?.[person.value] ?? null }))
+    .sort((a, b) => Number(a.why !== null) - Number(b.why !== null))
+    .map(({ person, why }) => ({ value: person.value, label: person.label, description: why ? `Not free: ${why}` : [person.number, person.areaName].filter(Boolean).join(' · ') }));
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setOver(false);
@@ -105,7 +115,8 @@ function ShiftCard({ shift, editable, pickable, onAssign, busy, needs, canEditNe
       onDragOver={editable ? (event) => { event.preventDefault(); setOver(true); } : undefined}
       onDragLeave={() => setOver(false)}
       onDrop={drop}
-      className={cn('group rounded-md border border-border-subtle bg-panel p-1.5 text-xs shadow-xs', over && 'border-primary ring-2 ring-primary/30', shift.status !== 'active' && 'opacity-60')}
+      data-past={past ? 'true' : undefined}
+      className={cn('group rounded-md border border-border-subtle p-1.5 text-xs', past ? 'bg-sunken' : 'bg-panel shadow-xs', over && 'border-primary ring-2 ring-primary/30', shift.status !== 'active' && 'opacity-60')}
     >
       <div className="flex items-start justify-between gap-1">
         <div className="min-w-0">
@@ -114,12 +125,18 @@ function ShiftCard({ shift, editable, pickable, onAssign, busy, needs, canEditNe
         </div>
         {editable ? <IconButton label={`Remove the ${shift.templateName ?? ''} shift on ${formatDate(shift.workDate)}`} icon={<X aria-hidden />} size="xs" onClick={() => setRemoving(true)} /> : null}
       </div>
-      <p className="mt-1 text-fg-muted tabular-nums" data-testid="shift-fill">
-        {shift.assignments.length} of {shift.headcount}
+      <p className={cn('mt-1 tabular-nums', !past && shift.openSlots > 0 ? 'font-medium text-warning-text' : 'text-fg-muted')} data-testid="shift-fill">
+        {fillLabel(shift.assignments.length, shift.headcount)}
         {shift.areaName ? ` · ${shift.areaName}` : ''}
       </p>
-      <ShiftNeeds shift={shift} needs={needs} canEdit={Boolean(canEditNeeds) && shift.status === 'active'} />
-      {shift.openSlots > 0 ? (
+      {past ? (
+        <Link href={routes.time(siteId, weekStart)} className="mt-1 inline-flex items-center gap-1 rounded px-0.5 text-fg-secondary hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus" data-testid="shift-done">
+          <CalendarCheck aria-hidden className="size-3" />
+          Done. See time cards
+        </Link>
+      ) : null}
+      {past ? null : <ShiftNeeds shift={shift} needs={needs} canEdit={Boolean(canEditNeeds) && shift.status === 'active'} />}
+      {!past && shift.openSlots > 0 ? (
         <div className="mt-1 flex flex-wrap gap-1">
           {editable ? (
             <Popover open={picking} onOpenChange={setPicking}>
@@ -152,17 +169,17 @@ function ShiftCard({ shift, editable, pickable, onAssign, busy, needs, canEditNe
             <button
               type="button"
               className="rounded px-1 text-fg-muted hover:text-fg"
-              aria-label="Add one more slot"
               disabled={pending !== null}
+              data-testid="add-spot"
               onClick={() => void run('grow', () => updateShiftAction({ shiftId: shift.id, version: shift.version, headcount: Math.min(200, shift.headcount + 1) }))}
             >
-              +1
+              Add a spot
             </button>
           ) : null}
         </div>
       ) : editable ? (
-        <button type="button" className="mt-1 rounded px-1 text-fg-muted hover:text-fg" aria-label="Add one more slot" disabled={pending !== null} onClick={() => void run('grow', () => updateShiftAction({ shiftId: shift.id, version: shift.version, headcount: Math.min(200, shift.headcount + 1) }))}>
-          +1 slot
+        <button type="button" className="mt-1 rounded px-1 text-fg-muted hover:text-fg" data-testid="add-spot" disabled={pending !== null} onClick={() => void run('grow', () => updateShiftAction({ shiftId: shift.id, version: shift.version, headcount: Math.min(200, shift.headcount + 1) }))}>
+          Add a spot
         </button>
       ) : null}
       <ConfirmDialog open={removing} onOpenChange={setRemoving} destructive title="Remove this shift?" description={shift.assignments.length > 0 ? `${shift.assignments.length} ${shift.assignments.length === 1 ? 'person comes' : 'people come'} off it.` : 'Nobody is on it yet.'} confirmLabel="Remove shift" loading={pending === 'remove'} onConfirm={async () => { if (await run('remove', () => removeShiftAction({ shiftId: shift.id }), { success: 'Shift removed' })) setRemoving(false); }} />
@@ -170,14 +187,12 @@ function ShiftCard({ shift, editable, pickable, onAssign, busy, needs, canEditNe
   );
 }
 
-function PersonChip({ shift, chip, editable, today }: { readonly shift: ShiftDto; readonly chip: AssignmentDto; readonly editable: boolean; readonly today: string }) {
+function PersonChip({ shift, chip, editable, today, weekStart }: { readonly shift: ShiftDto; readonly chip: AssignmentDto; readonly editable: boolean; readonly today: string; readonly weekStart: string }) {
   const router = useRouter();
   const [gone, setGone] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const past = shift.workDate < today;
   // Optimistic (SPEC 6): the chip leaves at once, the save runs behind it, and Undo puts the person back.
   const takeOff = async () => {
-    setConfirming(false);
     setGone(true);
     const result = await unassignPersonAction({ assignmentId: chip.id }).catch(() => null);
     if (!result || !result.ok) {
@@ -197,6 +212,18 @@ function PersonChip({ shift, chip, editable, today }: { readonly shift: ShiftDto
     });
   };
   if (gone) return null;
+  if (past) {
+    return (
+      <Link href={routes.timePerson(chip.personId, weekStart)} className="flex items-center gap-1 rounded-md bg-sunken/60 px-1.5 py-1 text-xs text-fg-secondary hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus" data-testid="person-chip" data-past="true" title={`${chip.personName}: open the time card`}>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{shift.templateCode ?? shift.templateName ?? 'Shift'}</span>
+          <span className="block truncate tabular-nums">{shift.timeLabel}</span>
+        </span>
+        <CalendarCheck aria-hidden className="size-3 shrink-0" />
+        <span className="sr-only">Done. Open the time card</span>
+      </Link>
+    );
+  }
   return (
     <div className="flex items-center gap-1 rounded-md bg-sunken px-1.5 py-1 text-xs" data-testid="person-chip">
       <span className="min-w-0 flex-1">
@@ -204,18 +231,7 @@ function PersonChip({ shift, chip, editable, today }: { readonly shift: ShiftDto
         <span className="block truncate text-fg-secondary tabular-nums">{shift.timeLabel}</span>
       </span>
       <WarningMark chip={chip} />
-      {editable ? <IconButton label={`Take ${chip.personName} off this shift`} icon={<X aria-hidden />} size="xs" onClick={() => (past ? setConfirming(true) : void takeOff())} /> : null}
-      {confirming ? (
-        <ConfirmDialog
-          open
-          onOpenChange={setConfirming}
-          destructive
-          title={`Take ${chip.personName} off a past shift?`}
-          description={`${shortDay(shift.workDate)} has already happened. Their punches and time card stay as they are; only the schedule changes.`}
-          confirmLabel="Take off"
-          onConfirm={() => void takeOff()}
-        />
-      ) : null}
+      {editable ? <IconButton label={`Take ${chip.personName} off this shift`} icon={<X aria-hidden />} size="xs" onClick={() => void takeOff()} /> : null}
     </div>
   );
 }
@@ -251,7 +267,7 @@ function WeekNav({ week }: { readonly week: ScheduleWeekDto }) {
   );
 }
 
-export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps = null, fill = null }: { readonly week: ScheduleWeekDto; readonly pickable: readonly PersonOption[]; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean; readonly gaps?: readonly PlanGapDto[] | null; readonly fill?: { readonly date: string; readonly slots: number } | null }) {
+export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps = null, fill = null, unavailable = {} }: { readonly week: ScheduleWeekDto; readonly pickable: readonly PersonOption[]; readonly needs?: TargetNeedsDto; readonly canEditNeeds?: boolean; readonly gaps?: readonly PlanGapDto[] | null; readonly fill?: { readonly date: string; readonly slots: number } | null; readonly unavailable?: Readonly<Record<string, Readonly<Record<string, string>>>> }) {
   const { run, pending } = useRun();
   const [filling, setFilling] = useState<{ date: string; slots: number } | null>(fill);
   const router = useRouter();
@@ -313,6 +329,17 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
   const busy = pending !== null;
   const empty = week.shifts.length === 0;
   const isPublished = week.state.status === 'published';
+  const openAhead = week.shifts.filter((shift) => shift.workDate >= week.today && shift.status === 'active').reduce((sum, shift) => sum + shift.openSlots, 0);
+  const fillOpen = () =>
+    run('auto-fill', async () => {
+      const result = await fillOpenSpotsAction({ siteId: week.site.id, weekStart: week.weekStart });
+      if (result.ok) {
+        const { filled, stillOpen } = result.data;
+        if (filled === 0) toast.info('Nobody free fits the open spots', 'Everyone free is on time off, outside their hours, not cleared or at their weekly hours. Add people, or offer the spots to your crew.');
+        else toast.success(`${filled} ${filled === 1 ? 'spot' : 'spots'} filled`, stillOpen > 0 ? `${stillOpen} still open: nobody free fits them.` : 'Every open spot from today on is filled.');
+      }
+      return result;
+    });
 
   return (
     <div className="flex flex-col gap-4" data-testid="schedule-view">
@@ -329,6 +356,15 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
             <Button variant="secondary" size="sm" leadingIcon={<Plus aria-hidden />} onClick={() => setShiftOpen(true)}>
               Add a shift
             </Button>
+            {!empty ? (
+              <Tooltip content={openAhead > 0 ? `Puts free people on the ${openAhead} open ${openAhead === 1 ? 'spot' : 'spots'} from today on. Only people with no warning: not on time off, inside their hours, cleared, under their weekly hours.` : 'No open spots from today on.'}>
+                <span>
+                  <Button variant="secondary" size="sm" leadingIcon={<Sparkles aria-hidden />} loading={pending === 'auto-fill'} disabled={openAhead === 0} onClick={() => void fillOpen()} data-testid="fill-open-spots">
+                    Fill open spots
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : null}
             {empty ? (
               <Button variant="secondary" size="sm" leadingIcon={<Copy aria-hidden />} loading={pending === 'copy'} onClick={() => void run('copy', () => copyLastWeekAction({ siteId: week.site.id, weekStart: week.weekStart }), { success: 'Last week copied' })} data-testid="copy-last-week">
                 Copy last week
@@ -353,6 +389,8 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
           <Teach testId="schedule-no-templates" icon={CalendarPlus} title="Add your shift templates first" why="Templates are your usual shifts, like First 6:00 AM to 2:30 PM. Then one click puts them on every day of the week." />
         </Panel>
       ) : null}
+
+      {gaps && !empty ? <PlanHeadline week={week} gaps={gaps} canFill={editable} onFill={(date, slots) => setFilling({ date, slots })} /> : null}
 
       {empty ? (
         <Panel>
@@ -393,7 +431,7 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
                       <td key={date} className="px-1.5 py-1.5">
                         <div className="flex flex-col gap-1">
                           {group.shifts.filter((shift) => shift.workDate === date).map((shift) => (
-                            <ShiftCard key={shift.id} shift={shift} editable={editable} pickable={pickable} busy={busy} needs={needs} canEditNeeds={canEditNeeds} onAssign={(shiftId, personId) => void assign(shiftId, personId)} />
+                            <ShiftCard key={shift.id} shift={shift} editable={editable} pickable={pickable} busy={busy} needs={needs} canEditNeeds={canEditNeeds} today={week.today} unavailable={unavailable[shift.id]} siteId={week.site.id} weekStart={week.weekStart} onAssign={(shiftId, personId) => void assign(shiftId, personId)} />
                           ))}
                         </div>
                       </td>
@@ -402,7 +440,7 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
                   </tr>
                 ))}
                 {areas.map(([area, rows]) => (
-                  <AreaRows key={area} area={area} rows={rows} dates={week.dates} chipsByPerson={chipsByPerson} editable={editable} out={week.out} today={week.today} />
+                  <AreaRows key={area} area={area} rows={rows} dates={week.dates} chipsByPerson={chipsByPerson} editable={editable} out={week.out} today={week.today} weekStart={week.weekStart} />
                 ))}
               </tbody>
               <tfoot>
@@ -414,7 +452,7 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
                     <td key={day.date} className="px-2 py-2 tabular-nums" data-testid="day-total">
                       <span className="block text-fg">{hoursLabel(day.minutes)} h</span>
                       <span className="block">{day.people} {day.people === 1 ? 'person' : 'people'}</span>
-                      {day.openSlots > 0 ? <span className="block">{day.openSlots} open</span> : null}
+                      {day.openSlots > 0 ? <span className={cn('block', day.date >= week.today && 'font-medium text-warning-text')}>{day.openSlots} open</span> : null}
                     </td>
                   ))}
                   <td className="sticky right-0 bg-sunken px-2 py-2 text-right tabular-nums text-fg shadow-[-1px_0_0_var(--border-subtle)]">{hoursLabel(week.days.reduce((sum, day) => sum + day.minutes, 0))}</td>
@@ -466,7 +504,7 @@ export function ScheduleView({ week, pickable, needs, canEditNeeds = false, gaps
   );
 }
 
-function AreaRows({ area, rows, dates, chipsByPerson, editable, out, today }: { readonly today: string; readonly area: string; readonly rows: ScheduleWeekDto['people']; readonly dates: readonly string[]; readonly chipsByPerson: Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>; readonly editable: boolean; readonly out?: ScheduleWeekDto['out'] }) {
+function AreaRows({ area, rows, dates, chipsByPerson, editable, out, today, weekStart }: { readonly today: string; readonly weekStart: string; readonly area: string; readonly rows: ScheduleWeekDto['people']; readonly dates: readonly string[]; readonly chipsByPerson: Map<string, { shift: ShiftDto; chip: AssignmentDto }[]>; readonly editable: boolean; readonly out?: ScheduleWeekDto['out'] }) {
   return (
     <>
       <tr className="border-b border-border-subtle bg-sunken/60">
@@ -505,7 +543,7 @@ function AreaRows({ area, rows, dates, chipsByPerson, editable, out, today }: { 
                     </span>
                   ) : null}
                   {chips.filter((entry) => entry.shift.workDate === date).map((entry) => (
-                    <PersonChip key={entry.chip.id} shift={entry.shift} chip={entry.chip} editable={editable} today={today} />
+                    <PersonChip key={entry.chip.id} shift={entry.shift} chip={entry.chip} editable={editable} today={today} weekStart={weekStart} />
                   ))}
                 </div>
               </td>
@@ -526,6 +564,7 @@ function PlanGapCell({ gap, canFill, onFill }: { readonly gap: PlanGapDto | unde
   return (
     <span className="flex flex-col gap-0.5">
       <span className="text-fg">{gap.peopleNeeded} needed</span>
+      <span className="text-fg-muted">{hoursLabel(Math.round((gap.hoursNeeded100 * 60) / 100))} h planned</span>
       <span className={cn('font-medium', short ? 'text-danger-text' : (gap.gap ?? 0) < 0 ? 'text-info-text' : 'text-success-text')} data-testid="plan-gap-words">
         {short ? `${gap.gap} short` : (gap.gap ?? 0) < 0 ? `${-(gap.gap ?? 0)} extra` : 'On plan'}
       </span>
@@ -578,8 +617,8 @@ function DayList({ week, gaps = null, canFill = false, onFill }: { readonly week
                       {shift.templateName ?? 'Shift'} · <span className="tabular-nums">{shift.timeLabel}</span>
                     </p>
                     <p className="text-xs text-fg-muted">
-                      {shift.assignments.length} of {shift.headcount}
-                      {shift.openSlots > 0 ? `, ${shift.openSlots} open` : ''}
+                      {fillLabel(shift.assignments.length, shift.headcount)}
+                      {shift.workDate < week.today ? '. Done' : ''}
                     </p>
                     {shift.assignments.length > 0 ? <p className="mt-1 text-xs text-fg-secondary">{shift.assignments.map((chip) => chip.personName).join(', ')}</p> : null}
                   </li>
@@ -589,6 +628,48 @@ function DayList({ week, gaps = null, canFill = false, onFill }: { readonly week
           </Panel>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * The plan in one line over the grid: the short days from today on, each one a button to fill it,
+ * and the week's scheduled hours against the plan's hours (with the temp cost for pay roles).
+ */
+function PlanHeadline({ week, gaps, canFill, onFill }: { readonly week: ScheduleWeekDto; readonly gaps: readonly PlanGapDto[]; readonly canFill: boolean; readonly onFill: (date: string, slots: number) => void }) {
+  const summary = summarizeWeekPlan(gaps, Object.fromEntries(week.days.map((day) => [day.date, day.minutes])), week.today);
+  if (summary.planHours100 === 0) return null;
+  const short = summary.shortDays.length > 0;
+  const scheduledHours = hoursLabel(summary.scheduledMinutes);
+  const planHours = hoursLabel(Math.round((summary.planHours100 * 60) / 100));
+  return (
+    <div className={cn('flex flex-col gap-2 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between', short ? 'border-warning/40 bg-warning-subtle' : 'border-border-subtle bg-panel')} data-testid="plan-headline" role="status">
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className={cn('font-semibold', short ? 'text-warning-text' : 'text-success-text')}>
+          {short ? `${summary.peopleShort} ${summary.peopleShort === 1 ? 'person' : 'people'} short of the labor plan this week` : 'The schedule covers the labor plan from today on'}
+        </p>
+        <p className="text-fg-secondary tabular-nums" data-testid="plan-hours">
+          {scheduledHours} h scheduled against {planHours} h the plan needs on days with work
+          {summary.tempCostCents !== null && summary.tempCostCents > 0 ? `. Temps to cover the gap: about ${formatCents(summary.tempCostCents)}` : ''}.
+        </p>
+      </div>
+      {short ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {summary.shortDays.map((day) => (
+            <li key={day.date}>
+              {canFill ? (
+                <button type="button" onClick={() => onFill(day.date, day.short)} className="rounded-md border border-warning/40 bg-panel px-2 py-1 text-xs font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus" data-testid="plan-short-day" title={`Plan needs ${day.needed}, ${day.scheduled} scheduled`}>
+                  {shortDay(day.date)}: {day.short} short. Fill
+                </button>
+              ) : (
+                <span className="rounded-md border border-warning/40 bg-panel px-2 py-1 text-xs font-medium text-fg" data-testid="plan-short-day">
+                  {shortDay(day.date)}: {day.short} short
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

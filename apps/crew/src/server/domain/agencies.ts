@@ -8,6 +8,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { vendors, type Vendor } from '@kitstak/db/schema';
+import { getAgencyHours } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { agencyLinks, agencySubmissions, people, sites } from '@/server/db/schema';
@@ -15,7 +16,7 @@ import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew } from '@/lib/permissions';
 import { accessDenied, crewAccessFor, type CrewAccess } from './access';
-import { cleanText, inTx, isUuid, type DomainContext } from './_shared';
+import { cleanText, inTx, isUuid, rows, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { newLinkToken } from './pins';
 import { peopleScope, siteInScope, writePerson } from './people';
@@ -103,6 +104,25 @@ export interface AgencyDetail {
   readonly links: readonly AgencyLinkRow[];
   readonly submissions: readonly SubmissionRow[];
   readonly sites: readonly { readonly value: string; readonly label: string }[];
+  /** The newest week with approved hours for this agency, read the same way Ledger reads it (SPEC 8.6). */
+  readonly lastApproved: { readonly weekStart: string; readonly hours: string } | null;
+}
+
+/** The newest week that has approved worked time for this agency's people, then its hours from the bridge. */
+async function lastApprovedWeek(orgId: string, vendorId: string): Promise<AgencyDetail['lastApproved']> {
+  const [week] = await rows<{ week_start: string }>(
+    db,
+    sql`select d.week_start::text as week_start
+          from crew.time_days d
+          join crew.people p on p.org_id = d.org_id and p.id = d.person_id
+          join crew.week_approvals a on a.org_id = d.org_id and a.site_id = d.site_id and a.week_start = d.week_start and a.status = 'approved'
+         where d.org_id = ${orgId} and p.agency_vendor_id = ${vendorId} and p.is_sample = false and d.worked_minutes > 0
+         order by d.week_start desc limit 1`,
+  );
+  if (!week) return null;
+  const found = await getAgencyHours(db, { orgId, weekStart: week.week_start, vendorId });
+  const row = found.available ? found.rows[0] : undefined;
+  return row ? { weekStart: week.week_start, hours: row.hours } : null;
 }
 
 async function loadAgency(executor: typeof db | Parameters<Parameters<typeof inTx>[0]>[0], orgId: string, vendorId: string): Promise<Vendor> {
@@ -115,7 +135,7 @@ export const getAgency = scoped(async function getAgency(ctx: DomainContext, ven
   const access = await requireManage(ctx);
   if (!isUuid(vendorId)) throw notFound('That agency');
   const agency = await loadAgency(db, ctx.orgId, vendorId);
-  const [personRows, linkRows, submissionRows, siteRows] = await Promise.all([
+  const [personRows, linkRows, submissionRows, siteRows, lastApproved] = await Promise.all([
     db
       .select({ id: people.id, number: people.number, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName, status: people.status, siteName: sites.name, homeSiteId: people.homeSiteId, agencyRef: people.agencyRef, startDate: people.startDate })
       .from(people)
@@ -136,6 +156,7 @@ export const getAgency = scoped(async function getAgency(ctx: DomainContext, ven
       .orderBy(desc(agencySubmissions.createdAt))
       .limit(500),
     db.select({ id: sites.id, name: sites.name, code: sites.code }).from(sites).where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt))).orderBy(sql`${sites.isDefault} desc`, asc(sites.name)),
+    lastApprovedWeek(ctx.orgId, vendorId).catch(() => null),
   ]);
   const now = new Date();
   const active = personRows.filter((row) => row.status === 'active').length;
@@ -168,6 +189,7 @@ export const getAgency = scoped(async function getAgency(ctx: DomainContext, ven
     })),
     submissions: submissionRows.map(({ row, prefix }) => ({ id: row.id, linkPrefix: prefix, firstName: row.firstName, lastName: row.lastName, phone: row.phone, email: row.email, agencyRef: row.agencyRef, startDate: row.startDate, language: row.language, status: row.status, personId: row.personId, createdAt: row.createdAt.toISOString() })),
     sites: siteRows.filter((site) => siteInScope(access, site.id)).map((site) => ({ value: site.id, label: `${site.name} (${site.code})` })),
+    lastApproved,
   };
 });
 

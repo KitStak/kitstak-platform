@@ -1,7 +1,14 @@
 'use server';
 /** Import center actions (docs/crew/SPEC.md section 7). Rows themselves go to `POST /api/v1/import/[batchId]/rows`. */
 import { z } from 'zod';
-import { checkImport, commitImport, createImportBatch, IMPORT_STREAMS, undoImport } from '@/server/domain/imports';
+import {
+  checkImport,
+  commitImport,
+  createImportBatch,
+  discardImport,
+  IMPORT_STREAMS,
+  undoImport,
+} from '@/server/domain/imports';
 import { importColumns, importHeaders, importOptions } from '@/server/operations/imports';
 import { runAction } from './_action';
 
@@ -10,7 +17,11 @@ const id = z.string().uuid();
 const batchSchema = z.object({
   stream: z.enum(IMPORT_STREAMS),
   fileName: z.string().max(200),
-  fileSize: z.number().int().min(0).max(10 * 1024 * 1024),
+  fileSize: z
+    .number()
+    .int()
+    .min(0)
+    .max(10 * 1024 * 1024),
   fileHash: z.string().max(128).nullable().optional(),
   delimiter: z.string().max(2).nullable().optional(),
   headers: importHeaders,
@@ -32,4 +43,7 @@ export async function commitImportAction(input: z.input<typeof batchIdSchema>) {
 }
 export async function undoImportAction(input: z.input<typeof batchIdSchema>) {
   return runAction(batchIdSchema, input, (data, ctx) => undoImport(ctx, data.batchId));
+}
+export async function discardImportAction(input: z.input<typeof batchIdSchema>) {
+  return runAction(batchIdSchema, input, (data, ctx) => discardImport(ctx, data.batchId));
 }

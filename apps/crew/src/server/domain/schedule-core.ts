@@ -16,6 +16,7 @@ import { accessDenied, type CrewAccess } from './access';
 import { isUuid, type DomainContext } from './_shared';
 import { siteInScope } from './people';
 import type { RawShift } from './schedule-dto';
+import { availabilityWarning, availabilityWarnings, loadAvailability, siteZone } from './availability';
 
 export type SiteRecord = typeof sites.$inferSelect;
 export type ShiftRecord = typeof shifts.$inferSelect;
@@ -188,6 +189,7 @@ export async function warningsFor(executor: Executor, orgId: string, person: Per
   const limit = options.limit !== undefined ? options.limit : await weeklyLimit(executor, orgId, target.siteId, target.weekStart);
   const clearance = await clearanceWarnings(executor, orgId, person.id, target);
   const timeOff = await timeOffWarnings(executor, orgId, person.id, target);
+  const availability = await availabilityWarnings(executor, orgId, person.id, target);
   return assignmentWarnings({
     target: toPersonShift(target, target.weekStart),
     others: around.filter((row) => !ignore.has(row.shiftId)).map((row) => toPersonShift(row, target.weekStart)),
@@ -195,6 +197,7 @@ export async function warningsFor(executor: Executor, orgId: string, person: Per
     weeklyLimitMinutes: limit,
     clearance,
     timeOff,
+    availability,
   });
 }
 
@@ -206,6 +209,8 @@ export async function warningsForWeek(executor: Executor, orgId: string, input: 
   const around = await personShifts(executor, orgId, personIds, addDays(input.weekStart, -1), addDays(input.weekStart, 8));
   const limit = await weeklyLimit(executor, orgId, input.siteId, input.weekStart);
   const cleared = await clearanceFor(executor, orgId, input.assignments.map((row) => ({ personId: row.personId, shiftId: row.shiftId })));
+  const patterns = await loadAvailability(executor, orgId, personIds);
+  const timezone = patterns.size > 0 ? await siteZone(executor, orgId, input.siteId) : 'UTC';
   const byPerson = new Map<string, PersonShiftRow[]>();
   for (const row of around) byPerson.set(row.personId, [...(byPerson.get(row.personId) ?? []), row]);
   const shiftBy = new Map(input.shifts.map((shift) => [shift.id, shift]));
@@ -229,6 +234,7 @@ export async function warningsForWeek(executor: Executor, orgId: string, input: 
         weeklyLimitMinutes: limit,
         clearance,
         timeOff,
+        availability: availabilityWarning(patterns.get(person.id), target, timezone),
       }),
     );
   }
@@ -320,7 +326,7 @@ export interface InsertedAssignment {
 
 /** The reason a not cleared assignment needs (SPEC 4.10 choice: warn, then a typed reason). */
 export function reasonNeeded(warnings: readonly ScheduleWarning[]): Error {
-  return invalid(`${warnings.filter((warning) => warning.kind === 'not_cleared' || warning.kind === 'time_off').map((warning) => warning.text).join(' ')} Type why you are putting them on anyway.`.trim(), { overrideReason: 'Type a reason of at least 3 letters.' });
+  return invalid(`${warnings.filter((warning) => needsReason([warning])).map((warning) => warning.text).join(' ')} Type why you are putting them on anyway.`.trim(), { overrideReason: 'Type a reason of at least 3 letters.' });
 }
 
 /**

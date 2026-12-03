@@ -107,3 +107,20 @@ export const agencySubmissions = crewSchema.table('agency_submissions', {
   decidedAt: tstz('decided_at'),
   ipHash: text('ip_hash'),
 });
+
+/** When a person can work (migration 0011): one row per weekday, 0 = Sunday. No rows means free any time. */
+export const personAvailability = crewSchema.table('person_availability', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: orgId(),
+  personId: uuid('person_id').notNull(),
+  weekday: smallint('weekday').notNull(),
+  available: boolean('available').notNull().default(true),
+  /** Minutes after midnight in the site's zone; both null means any time that day. */
+  fromMinute: integer('from_minute'),
+  toMinute: integer('to_minute'),
+  /** The last day the pattern holds; null for no end. */
+  untilDate: date('until_date'),
+  updatedBy: uuid('updated_by'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});

@@ -179,6 +179,8 @@ export interface PlanGapDto {
   readonly scheduled: number;
   readonly gap: number | null;
   readonly hoursNeeded100: number;
+  /** Temp cost of the people short, in cents, for pay readers only (null otherwise or when no rate is known). */
+  readonly tempCostCents: number | null;
 }
 
 /** The plan beside the schedule grid: people needed and the gap per day of a site week (plan readers only). */
@@ -186,8 +188,9 @@ export const readPlanGaps = scoped(async function readPlanGaps(ctx: DomainContex
   const access = await requireCrew(ctx, 'plan:read').catch(() => null);
   if (!access || !siteInScope(access, siteId)) return null;
   const site = await loadSite(db, ctx.orgId, siteId);
-  const run = await planDays(db, ctx.orgId, toPlanSite(site), dates, { canSeePay: false });
-  return run.days.map((day) => ({ date: day.date, hasWork: day.hasWork, peopleNeeded: day.calc.peopleNeeded, scheduled: day.scheduled, gap: day.calc.gap, hoursNeeded100: day.calc.hoursNeeded100 }));
+  const canSeePay = canCrew(access.role, 'pay:read');
+  const run = await planDays(db, ctx.orgId, toPlanSite(site), dates, { canSeePay });
+  return run.days.map((day) => ({ date: day.date, hasWork: day.hasWork, peopleNeeded: day.calc.peopleNeeded, scheduled: day.scheduled, gap: day.calc.gap, hoursNeeded100: day.calc.hoursNeeded100, tempCostCents: canSeePay ? day.calc.tempCostCents : null }));
 });
 
 export interface HomePlanDay {

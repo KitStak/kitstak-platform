@@ -93,5 +93,10 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   of each hours bucket (regular, overtime, double time, each paid time off type code) and the provider ids (ADP company
   code and batch id, Paychex client id) for the payroll provider files; an empty object means the defaults in
   `src/lib/time/provider-files.ts`. The `payroll_exports.format` check now allows `adp_wfn`, `paychex_flex`, `gusto` and
-  `qbo_payroll` next to the two generic layouts. No new table, so no new RLS or grants. Safe to run again. The next Crew
-  migration is **0011**.
+  `qbo_payroll` next to the two generic layouts. No new table, so no new RLS or grants. Safe to run again.
+- **0011_crew_availability** (polish round 3). `person_availability`: one row per person and weekday (0 = Sunday),
+  `available` (false = cannot work that day), optional `from_minute` and `to_minute` in the site's zone (both or neither,
+  to after from), `until_date` (the last day the pattern holds, null for no end). Unique `(org, person, weekday)`;
+  composite FK to the person, cascades. A person with no rows is free. The schedule warns and asks for a reason when
+  someone is put on a shift outside these hours, and the one click fill skips them. RLS and crew_app grants. Safe to run
+  again. The next Crew migration is **0012**.

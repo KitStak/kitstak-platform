@@ -11,14 +11,18 @@ import { pageFor } from '@/server/page';
 import { formatWhen } from '@/lib/dates';
 import { routes } from '@/lib/routes';
 import { ImportBatchView } from './import-batch';
+import { DiscardImport } from './discard-import';
 import { ImportUpload } from './import-center';
 import { StreamUpload } from './stream-upload';
 import { BATCH_STATUS, STREAM_LABELS } from './words';
 
 const READY_ELSEWHERE = [
-  { name: 'Time off balances', href: '/time-off?tab=balances', detail: 'Import a balance file on Time off, Balances. Every row is checked first.' },
+  {
+    name: 'Time off balances',
+    href: '/time-off?tab=balances',
+    detail: 'Import a balance file on Time off, Balances. Every row is checked first.',
+  },
 ];
-
 
 /** `/import` (docs/crew/SPEC.md section 7): the People stream now, the other streams with their phases. */
 export async function ImportsPage() {
@@ -31,7 +35,13 @@ export async function ImportsPage() {
       title="Import"
       icon={<FileSpreadsheet aria-hidden className="size-6 text-icon" />}
       subtitle="Bring people, cards, skills and plan inputs in from a spreadsheet. Every row is checked first."
-      actions={can('export:run') ? <ButtonLink href={routes.exportCenter()} variant="secondary">Export</ButtonLink> : null}
+      actions={
+        can('export:run') ? (
+          <ButtonLink href={routes.exportCenter()} variant="secondary">
+            Export
+          </ButtonLink>
+        ) : null
+      }
     >
       <div className="flex flex-col gap-4">
         <ImportUpload canSeePay={can('pay:manage')} canSeePrivate={access.canSeePrivate} />
@@ -67,19 +77,29 @@ export async function ImportsPage() {
                   <TableHeaderCell numeric>Changed</TableHeaderCell>
                   <TableHeaderCell numeric>Errors</TableHeaderCell>
                   <TableHeaderCell>Who and when</TableHeaderCell>
+                  <TableHeaderCell>
+                    <span className="sr-only">Actions</span>
+                  </TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {batches.map((batch) => (
                   <TableRow key={batch.id}>
                     <TableCell>
-                      <Link href={routes.importBatch(batch.id)} className="font-medium text-fg-link hover:underline">
+                      <Link
+                        href={routes.importBatch(batch.id)}
+                        className="font-medium text-fg-link hover:underline"
+                      >
                         {batch.fileName ?? 'File'}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-fg-secondary">{STREAM_LABELS[batch.stream] ?? batch.stream}</TableCell>
+                    <TableCell className="text-fg-secondary">
+                      {STREAM_LABELS[batch.stream] ?? batch.stream}
+                    </TableCell>
                     <TableCell>
-                      <Badge tone={BATCH_STATUS[batch.status]?.tone ?? 'neutral'}>{BATCH_STATUS[batch.status]?.label ?? batch.status}</Badge>
+                      <Badge tone={BATCH_STATUS[batch.status]?.tone ?? 'neutral'}>
+                        {BATCH_STATUS[batch.status]?.label ?? batch.status}
+                      </Badge>
                     </TableCell>
                     <TableCell numeric>{batch.totalRows}</TableCell>
                     <TableCell numeric>{batch.counts.create}</TableCell>
@@ -87,6 +107,11 @@ export async function ImportsPage() {
                     <TableCell numeric>{batch.counts.error}</TableCell>
                     <TableCell className="text-fg-secondary">
                       {batch.createdByName} · {formatWhen(batch.createdAt)}
+                    </TableCell>
+                    <TableCell>
+                      {batch.status === 'uploading' || batch.status === 'checked' ? (
+                        <DiscardImport batchId={batch.id} fileName={batch.fileName ?? 'this file'} />
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -108,11 +133,20 @@ export async function ImportBatchPage({ batchId }: { readonly batchId: string })
   try {
     detail = await getImportBatch(ctx, batchId);
   } catch (error) {
-    if (isDomainError(error) && error.code === 'NOT_FOUND') return <BlockedPage title="Import" role={access.role} />;
+    if (isDomainError(error) && error.code === 'NOT_FOUND')
+      return <BlockedPage title="Import" role={access.role} />;
     throw error;
   }
   return (
-    <Page title={detail.batch.fileName ?? 'Import'} breadcrumbs={[{ label: 'Import', href: routes.importCenter() }, { label: detail.batch.fileName ?? 'File' }]} icon={<FileSpreadsheet aria-hidden className="size-6 text-icon" />} subtitle="What was added, changed, left out and why.">
+    <Page
+      title={detail.batch.fileName ?? 'Import'}
+      breadcrumbs={[
+        { label: 'Import', href: routes.importCenter() },
+        { label: detail.batch.fileName ?? 'File' },
+      ]}
+      icon={<FileSpreadsheet aria-hidden className="size-6 text-icon" />}
+      subtitle="What was added, changed, left out and why."
+    >
       <ImportBatchView detail={detail} />
     </Page>
   );

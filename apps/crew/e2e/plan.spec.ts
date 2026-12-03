@@ -1,9 +1,9 @@
 /**
  * Flow 11 (docs/crew/SPEC.md 13): the labor plan shows the seeded Tuesday as 3 people short, and "Fill the gap"
- * opens the schedule with 3 open slots ready. At 1440 and 390 wide, light and dark, on the seeded `kitstak` org:
+ * opens the schedule with 3 open spots ready. At 1440 and 390 wide, light and dark, on the seeded `kitstak` org:
  *   - as payroll (finance@, every site, sees pay): KS2 Tuesday next week reads 85.00 hours, 11 needed, 8 in the
  *     draft, 3 people short, $468.00 of temps; the inventory count is listed "Add a target pace" and left out;
- *     Fill the gap opens the KS2 schedule on that week with the Fill the gap dialog set to 3 open slots on First,
+ *     Fill the gap opens the KS2 schedule on that week with the Fill the gap dialog set to 3 open spots on First,
  *     and the Labor plan row under the grid says 3 short. The dialog is closed without saving, so the story stays.
  *   - as the MLT1 supervisor (j.okafor@, no pay): the plan shows no temp cost and no dollar amount anywhere.
  */
@@ -22,7 +22,7 @@ const storyDay = (): string => {
 test.describe('labor plan as payroll', () => {
   test.use({ storageState: PAYROLL_AUTH_STATE });
 
-  test('the seeded Tuesday is 3 people short and Fill the gap opens the schedule with 3 open slots', async ({ page }, testInfo) => {
+  test('the seeded Tuesday is 3 people short and Fill the gap opens the schedule with 3 open spots', async ({ page }, testInfo) => {
     const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
     const phone = (testInfo.project.use.viewport?.width ?? 1440) < 768;
     const day = storyDay();
@@ -58,7 +58,8 @@ test.describe('labor plan as payroll', () => {
     await expect(dialog.getByTestId('fill-slots')).toHaveValue('3');
     await expect(dialog.getByTestId('fill-template')).toContainText('First');
     await expect(dialog).toContainText('goes from 8 to 11 people, with 3 open');
-    await expect(dialog.getByTestId('fill-save')).toHaveText('Add 3 open slots');
+    await expect(dialog.getByTestId('fill-save')).toHaveText('Add 3 open spots');
+    await expect(dialog.getByTestId('fill-save-people')).toHaveText('Add and fill with free people');
     await shot('fill-the-gap');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
