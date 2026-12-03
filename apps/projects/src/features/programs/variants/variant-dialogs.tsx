@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ClipboardPaste, Grid3x3, Link2, Pencil, Plus, Search, Tag } from 'lucide-react';
 import { formatUnitPrice, shortDate } from '@kitstak/programs-engine';
-import { Button, ColorPicker, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, IsoDatePicker, Select, Switch, ToggleGroup, cn, toast } from '@/components/ui';
+import { Button, ColorPicker, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input, IsoDatePicker, Select, ToggleGroup, cn, toast } from '@/components/ui';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useAttributes } from '@/lib/hooks/use-programs';
 import { qk } from '@/lib/query-keys';
@@ -374,11 +374,21 @@ export interface KitItem {
   readonly customerId: string | null;
 }
 
-export function LinkKitDialog({ variant, items, open, onOpenChange }: { readonly variant: VariantDTO; readonly items: readonly KitItem[]; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
-  const { program } = useCurrentProgram();
+/** The program's client whose kits the picker lists (resolved on the server). */
+export interface KitClient {
+  readonly id: string;
+  readonly name: string;
+}
+
+function emptyKitText(client: KitClient | null, total: number): string {
+  if (!client) return 'This program has no client mapped, so there are no kits to pick. Link a client, or a CRM account linked to a WMS client, on the Linked tab.';
+  if (total === 0) return `No kit items for ${client.name} yet. Add kits to the client's items list first.`;
+  return 'No kits match that search.';
+}
+
+export function LinkKitDialog({ variant, items, client, open, onOpenChange }: { readonly variant: VariantDTO; readonly items: readonly KitItem[]; readonly client: KitClient | null; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
   const refresh = useRefreshVariants();
   const [query, setQuery] = useState('');
-  const [onlyCustomer, setOnlyCustomer] = useState(program.customer?.kind === 'core');
   const link = useServerAction(linkVariantKitAction, {
     errorTitle: "Couldn't link the kit",
     successMessage: (dto) => `${dto.name} now uses ${dto.coreItem?.sku ?? dto.coreItem?.name ?? 'the kit'}.`,
@@ -389,7 +399,6 @@ export function LinkKitDialog({ variant, items, open, onOpenChange }: { readonly
   });
   const needle = query.trim().toLowerCase();
   const shown = items
-    .filter((item) => !onlyCustomer || program.customer?.kind !== 'core' || item.customerId === program.customer.id)
     .filter((item) => !needle || item.sku.toLowerCase().includes(needle) || item.name.toLowerCase().includes(needle))
     .slice(0, 60);
   return (
@@ -398,9 +407,9 @@ export function LinkKitDialog({ variant, items, open, onOpenChange }: { readonly
         <DialogHeader icon={<DialogIcon><Link2 aria-hidden className="size-4" /></DialogIcon>} title={`Link a kit to ${variant.name}`} description="Pick the kit item this variant builds. KitStak reads parts and stock from it. Nothing in the warehouse changes." />
         <DialogBody className="flex flex-col gap-3">
           <Input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} leadingIcon={<Search aria-hidden className="size-4" />} placeholder="Search kits by SKU or name" aria-label="Search kits" />
-          {program.customer?.kind === 'core' ? <Switch checked={onlyCustomer} onCheckedChange={setOnlyCustomer} label={`Only kits for ${program.customer.name}`} size="sm" /> : null}
+          {client ? <p className="text-xs text-fg-muted">Kits for {client.name}</p> : null}
           <ul className="flex max-h-[44dvh] flex-col overflow-y-auto rounded-lg border border-border-subtle" role="listbox" aria-label="Kits">
-            {shown.length === 0 ? <li className="px-3 py-6 text-center text-sm text-fg-muted">{items.length === 0 ? 'No kit items in this workspace yet. Add kits to your items list first.' : 'No kits match that search.'}</li> : null}
+            {shown.length === 0 ? <li className="px-3 py-6 text-center text-sm text-fg-muted">{emptyKitText(client, items.length)}</li> : null}
             {shown.map((item) => (
               <li key={item.id} role="option" aria-selected={variant.coreItem?.id === item.id}>
                 <button

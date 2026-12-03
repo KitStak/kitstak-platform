@@ -26,7 +26,7 @@ import { readQty, trimQty } from '../kit/qty-input';
 import { useProgramOverlays } from '../overlays/overlay-params';
 import { BUILD_FILTER_PARAM, DEFAULT_BUILD_FILTERS, formatBuildFilters } from '../builds/builds-model';
 import { readPrice } from '../editors';
-import { AddOneDialog, ChangeRateDialog, EditVariantDialog, LinkKitDialog, VariantMatrixDialog, type KitItem, type MatrixMode } from './variant-dialogs';
+import { AddOneDialog, ChangeRateDialog, EditVariantDialog, LinkKitDialog, VariantMatrixDialog, type KitClient, type KitItem, type MatrixMode } from './variant-dialogs';
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Inline cells                                                                                   */
@@ -220,7 +220,7 @@ function attributeChips(variant: VariantDTO, attributes: readonly AttributeDTO[]
   });
 }
 
-export function VariantsTab({ kitItems }: { readonly kitItems: readonly KitItem[] }) {
+export function VariantsTab({ kitItems, kitClient }: { readonly kitItems: readonly KitItem[]; readonly kitClient: KitClient | null }) {
   const { key, unit, variants, capabilities, moneyHidden } = useCurrentProgram();
   const router = useRouter();
   const params = useSearchParams();
@@ -607,7 +607,7 @@ export function VariantsTab({ kitItems }: { readonly kitItems: readonly KitItem[
       {dialog?.kind === 'matrix' ? <VariantMatrixDialog mode={dialog.mode} open onOpenChange={(open) => (open ? null : setDialog(null))} /> : null}
       {dialog?.kind === 'one' ? <AddOneDialog open onOpenChange={(open) => (open ? null : setDialog(null))} /> : null}
       {dialog?.kind === 'rate' ? <ChangeRateDialog variant={dialog.variant} open onOpenChange={(open) => (open ? null : setDialog(null))} /> : null}
-      {dialog?.kind === 'kit' ? <LinkKitDialog variant={dialog.variant} items={kitItems} open onOpenChange={(open) => (open ? null : setDialog(null))} /> : null}
+      {dialog?.kind === 'kit' ? <LinkKitDialog variant={dialog.variant} items={kitItems} client={kitClient} open onOpenChange={(open) => (open ? null : setDialog(null))} /> : null}
       {dialog?.kind === 'edit' ? <EditVariantDialog variant={dialog.variant} open onOpenChange={(open) => (open ? null : setDialog(null))} /> : null}
       <ConfirmDialog
         open={dialog?.kind === 'delete'}

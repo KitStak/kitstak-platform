@@ -1,31 +1,26 @@
 import type { Metadata } from 'next';
-import { sql } from 'drizzle-orm';
 import { VariantsTab } from '@/features/programs/variants/variants-tab';
-import { db } from '@/server/db';
-import { registryOrgIds } from '@/server/integrations/customers';
+import { programKitPicker, type ProgramKitPicker } from '@/server/domain/programs';
 import { pageContext } from '@/server/page';
 
 type Params = Promise<{ key: string }>;
 
 export const metadata: Metadata = { title: 'Variants' };
 
-/** Kit items (core items marked as kits) for the Link kit picker. Never throws: no kits means an empty list. */
-async function kitItems(ctx: Awaited<ReturnType<typeof pageContext>>['ctx']) {
+/** Kits of the program's client for the Link kit picker. Never throws: no client or no kits means an empty list. */
+async function kitPicker(ctx: Awaited<ReturnType<typeof pageContext>>['ctx'], key: string): Promise<ProgramKitPicker> {
   try {
-    const orgIds = await registryOrgIds(ctx).catch(() => [ctx.orgId]);
-    const result = await db.execute<{ id: string; customer_id: string | null; sku: string; name: string }>(sql`
-      select id::text, customer_id::text, sku, name from core.items
-       where org_id = any(${sql.param(orgIds)}::uuid[]) and is_kit = true and deleted_at is null
-       order by sku limit 1000`);
-    return result.rows.map((row) => ({ id: row.id, customerId: row.customer_id, sku: row.sku, name: row.name }));
+    return await programKitPicker(ctx, key);
   } catch {
-    return [];
+    return { client: null, items: [] };
   }
 }
 
 /** Variants tab (docs/programs/SPEC.md 5.11). Variants come from the program layout's provider. */
 export default async function Page({ params }: { readonly params: Params }) {
   const { key } = await params;
-  const { ctx } = await pageContext(`/programs/${decodeURIComponent(key).toUpperCase()}/variants`);
-  return <VariantsTab kitItems={await kitItems(ctx)} />;
+  const programKey = decodeURIComponent(key).toUpperCase();
+  const { ctx } = await pageContext(`/programs/${programKey}/variants`);
+  const picker = await kitPicker(ctx, programKey);
+  return <VariantsTab kitItems={picker.items} kitClient={picker.client} />;
 }

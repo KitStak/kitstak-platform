@@ -20,6 +20,7 @@ import type { DomainContext } from '../_shared';
 import { logActivity } from '../activity';
 import { centsOut, shared, todayInZone, versionConflict } from './_program';
 import { requireProgram, type ProgramAccess } from './access';
+import { isProgramClientKit } from './kits';
 import { versionsFor } from './pricing';
 
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
@@ -297,6 +298,7 @@ export async function deleteVariant(ctx: DomainContext, id: string): Promise<voi
 /** Links a variant to a core item and or a WMS kit product (`uses_kit` edges plus the cache columns). */
 export async function linkVariantKit(ctx: DomainContext, id: string, input: { readonly coreItemId?: string | null; readonly wmsProductId?: string | null; readonly title?: string; readonly sku?: string | null }): Promise<VariantDTO> {
   const { row, access } = await loadVariant(ctx, id);
+  if (input.coreItemId && !(await isProgramClientKit(ctx, access.program, input.coreItemId))) throw invalid("Pick a kit that belongs to this program's client.");
   await db.transaction(async (tx) => {
     const edges = await listRecordLinks(shared(tx), ctx.orgId, { type: 'pm_variant', id }, { relation: 'uses_kit' });
     for (const [field, type] of [['coreItemId', 'core_item'], ['wmsProductId', 'wms_product']] as const) {
