@@ -25,6 +25,7 @@ import { checkScope, nowIso, type DomainCtx, type Tx } from '@/server/domain/typ
 import { NO_PICK_TASKS_REASON, pickBlockReason, pickProgress } from '@/lib/grid-defs/work-orders/kit-steps';
 import {
   remainingQty,
+  sourceLinesOf,
   type CreateKitInput,
   type DisassembleInput,
   type DisassembleStockInput,
@@ -93,8 +94,20 @@ const skuOf = async (tx: Tx, productId: string): Promise<string> =>
       .limit(1)
   )[0]?.sku ?? productId;
 
-/** Free, allocatable component buckets (FEFO), restricted to the component's chosen source. */
-export async function candidateBuckets(tx: Tx, wo: WorkOrderRecord, c: ComponentRecord): Promise<Bucket[]> {
+/** The restriction one chosen source (or none: FEFO) puts on a component's stock. */
+interface SourceFilter {
+  readonly locationId: string | null;
+  readonly lpId: string | null;
+  readonly lotNumber: string | null;
+  readonly expiryDate: string | null;
+}
+
+async function bucketsFor(
+  tx: Tx,
+  wo: WorkOrderRecord,
+  productId: string,
+  f: SourceFilter,
+): Promise<Bucket[]> {
   const i = schema.inventory;
   const rows = await tx
     .select({ i, locked: schema.locations.isLocked, prevent: schema.locations.preventAllocation })
@@ -104,20 +117,40 @@ export async function candidateBuckets(tx: Tx, wo: WorkOrderRecord, c: Component
       and(
         eq(i.warehouseId, wo.warehouseId),
         eq(i.clientId, wo.clientId),
-        eq(i.productId, c.componentProductId),
+        eq(i.productId, productId),
         eq(i.status, 'Stock'),
         sql`${i.damageReason} IS NULL`,
         sql`${i.onHand} - ${i.allocated} > 0`,
         // FEFO skips count-locked locations; a chosen source that is locked fails in the ledger with the plan code.
-        c.locationId ? eq(i.locationId, c.locationId) : notCountLocked(i.locationId),
-        c.lpId ? eq(i.lpId, c.lpId) : undefined,
-        c.lotNumber ? eq(i.lotNumber, c.lotNumber) : undefined,
-        c.expiryDate ? eq(i.expiryDate, c.expiryDate) : undefined,
+        f.locationId ? eq(i.locationId, f.locationId) : notCountLocked(i.locationId),
+        f.lpId ? eq(i.lpId, f.lpId) : undefined,
+        f.lotNumber ? eq(i.lotNumber, f.lotNumber) : undefined,
+        f.expiryDate ? eq(i.expiryDate, f.expiryDate) : undefined,
       ),
     )
     .orderBy(asc(i.expiryDate), asc(i.receivedAt), asc(schema.locations.walkingPathPriority));
   // A chosen source location is honoured even when it is flagged "prevent allocation".
-  return rows.filter((r) => !r.locked && (c.locationId ? true : !r.prevent)).map((r) => r.i);
+  return rows.filter((r) => !r.locked && (f.locationId ? true : !r.prevent)).map((r) => r.i);
+}
+
+/**
+ * Free, allocatable component buckets, restricted to the component's chosen sources: each chosen
+ * stock row in turn (several lots / bins when one is too small), else FEFO across the warehouse.
+ * A row holding attributes only (with picking: lot / expiry, no location) restricts FEFO.
+ */
+export async function candidateBuckets(tx: Tx, wo: WorkOrderRecord, c: ComponentRecord): Promise<Bucket[]> {
+  const lines = sourceLinesOf(c);
+  if (lines.length === 0) return await bucketsFor(tx, wo, c.componentProductId, c);
+  const seen = new Set<string>();
+  const out: Bucket[] = [];
+  for (const line of lines) {
+    for (const b of await bucketsFor(tx, wo, c.componentProductId, line)) {
+      if (seen.has(b.id)) continue;
+      seen.add(b.id);
+      out.push(b);
+    }
+  }
+  return out;
 }
 
 const freeOf = (b: Bucket): number => b.onHand - b.allocated;
@@ -334,18 +367,16 @@ export async function allocateWorkOrderWith(
     await tx.select().from(schema.products).where(eq(schema.products.id, wo.kitProductId)).limit(1)
   )[0];
   sequence += 1;
-  await tx
-    .insert(schema.tasks)
-    .values({
-      ...base,
-      taskNo: taskNo++,
-      taskType: 'Kitting',
-      sequence,
-      productId: wo.kitProductId,
-      packType: kit?.uom ?? 'Each',
-      plannedQty: remainingQty(wo),
-      targetLocationId: target,
-    });
+  await tx.insert(schema.tasks).values({
+    ...base,
+    taskNo: taskNo++,
+    taskType: 'Kitting',
+    sequence,
+    productId: wo.kitProductId,
+    packType: kit?.uom ?? 'Each',
+    plannedQty: remainingQty(wo),
+    targetLocationId: target,
+  });
   await rollupJob(tx, ctx, job.id);
   await setStatus(tx, ctx, wo, 'In Process', {
     jobId: job.id,
@@ -488,7 +519,8 @@ async function consumeComponent(
     }
   }
   if (left > 0) {
-    const where = c.locationId ? ' at the chosen source' : '';
+    const chosen = sourceLinesOf(c).length;
+    const where = chosen > 1 ? ' at the chosen sources' : chosen === 1 ? ' at the chosen source' : '';
     throw new DomainError(
       'INSUFFICIENT_STOCK',
       `Not enough ${await skuOf(tx, c.componentProductId)} free${where}: ${qty - left} of ${qty} unit${qty === 1 ? '' : 's'} available.`,
@@ -733,16 +765,23 @@ async function assertSourceScan(tx: Tx, wo: WorkOrderRecord, scan: string): Prom
       : undefined;
     if (loc) codes.add(norm(loc.code));
   } else {
-    const c = schema.workOrderComponents;
-    const rows = await tx
-      .select({ loc: schema.locations.code, lp: schema.licensePlates.number })
-      .from(c)
-      .leftJoin(schema.locations, eq(schema.locations.id, c.locationId))
-      .leftJoin(schema.licensePlates, eq(schema.licensePlates.id, c.lpId))
-      .where(eq(c.workOrderId, wo.id));
-    for (const r of rows) {
-      if (r.loc) codes.add(norm(r.loc));
-      if (r.lp) codes.add(norm(r.lp));
+    // Every chosen source row of every component (several per component when one lot is too small).
+    const lines = (await componentsOf(tx, wo.id)).flatMap((c) => sourceLinesOf(c));
+    const locationIds = [...new Set(lines.map((l) => l.locationId))];
+    const lpIds = [...new Set(lines.flatMap((l) => (l.lpId ? [l.lpId] : [])))];
+    if (locationIds.length > 0) {
+      const locs = await tx
+        .select({ code: schema.locations.code })
+        .from(schema.locations)
+        .where(inArray(schema.locations.id, locationIds));
+      for (const l of locs) codes.add(norm(l.code));
+    }
+    if (lpIds.length > 0) {
+      const lps = await tx
+        .select({ number: schema.licensePlates.number })
+        .from(schema.licensePlates)
+        .where(inArray(schema.licensePlates.id, lpIds));
+      for (const l of lps) codes.add(norm(l.number));
     }
     // All-FEFO (no chosen source): the scan must still name a real source (Logiwa requires the
     // Source Location / LP on step 1), i.e. a bin or LP holding usable free stock of a component.

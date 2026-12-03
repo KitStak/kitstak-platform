@@ -3,12 +3,20 @@
  * the source confirmation scan (step 1) and the signed inventory-delta preview (Summary).
  */
 
-export interface ScanComponent {
+export interface ScanSource {
   readonly locationCode: string | null;
   readonly lpNumber: string | null;
 }
 
+export interface ScanComponent extends ScanSource {
+  /** Every chosen stock row when the component draws from several lots / bins (else the fields above). */
+  readonly sources?: readonly ScanSource[];
+}
+
 const norm = (v: string): string => v.trim().toUpperCase();
+
+/** The rows a component is taken from: its source list, else its single source. */
+const rowsOf = (c: ScanComponent): readonly ScanSource[] => (c.sources?.length ? c.sources : [c]);
 
 /**
  * Codes that confirm the component source. With picking, components sit in the kitting
@@ -24,9 +32,9 @@ export function sourceScanCodes(
   if (withPicking) {
     if (outputLocationCode) codes.add(norm(outputLocationCode));
   } else {
-    for (const c of components) {
-      if (c.locationCode) codes.add(norm(c.locationCode));
-      if (c.lpNumber) codes.add(norm(c.lpNumber));
+    for (const r of components.flatMap(rowsOf)) {
+      if (r.locationCode) codes.add(norm(r.locationCode));
+      if (r.lpNumber) codes.add(norm(r.lpNumber));
     }
   }
   return [...codes];
@@ -73,7 +81,7 @@ export interface ScanGroup {
 /**
  * Sources to confirm, one scan each (judge R1: a single scan must not stand in for three locations).
  * With picking: the kitting area for every component. Without picking: one group per chosen source
- * location (its LP also confirms it). FEFO components (no chosen source) need no group of their own;
+ * location (its LP also confirms it), including every row of a component split across several bins. FEFO components (no chosen source) need no group of their own;
  * an all-FEFO work order returns [] and one scan of any usable bin is required instead.
  */
 export function sourceScanGroups(
@@ -94,12 +102,14 @@ export function sourceScanGroups(
   }
   const groups = new Map<string, { label: string; codes: Set<string>; componentIds: string[] }>();
   for (const c of components) {
-    const key = c.locationCode ? norm(c.locationCode) : c.lpNumber ? norm(c.lpNumber) : null;
-    if (!key) continue;
-    const g = groups.get(key) ?? { label: key, codes: new Set<string>([key]), componentIds: [] };
-    if (c.lpNumber) g.codes.add(norm(c.lpNumber));
-    g.componentIds.push(c.id);
-    groups.set(key, g);
+    for (const r of rowsOf(c)) {
+      const key = r.locationCode ? norm(r.locationCode) : r.lpNumber ? norm(r.lpNumber) : null;
+      if (!key) continue;
+      const g = groups.get(key) ?? { label: key, codes: new Set<string>([key]), componentIds: [] };
+      if (r.lpNumber) g.codes.add(norm(r.lpNumber));
+      if (!g.componentIds.includes(c.id)) g.componentIds.push(c.id);
+      groups.set(key, g);
+    }
   }
   return [...groups.values()].map((g) => ({
     label: g.label,

@@ -2,7 +2,7 @@
 import { index, integer, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { wmsSchema } from './_schema';
 import { WORK_ORDER_STATUSES, WORK_ORDER_TYPES } from '../../../lib/enums';
-import { customFields, pk, stamps } from '../columns';
+import { customFields, EMPTY_JSON_ARRAY, json, pk, stamps } from '../columns';
 import { products } from './catalog';
 import { clients, warehouses } from './org';
 
@@ -51,6 +51,16 @@ export const workOrders = wmsSchema.table(
   ],
 );
 
+/** One stock row a work order component draws from (`work_order_components.sources`). */
+export interface WorkOrderComponentSource {
+  readonly locationId: string;
+  readonly lpId: string | null;
+  readonly lotNumber: string | null;
+  readonly expiryDate: string | null;
+  readonly productionDate: string | null;
+  readonly qty: number;
+}
+
 export const workOrderComponents = wmsSchema.table(
   'work_order_components',
   {
@@ -67,6 +77,12 @@ export const workOrderComponents = wmsSchema.table(
     lotNumber: text('lot_number'),
     expiryDate: text('expiry_date'),
     productionDate: text('production_date'),
+    /**
+     * Every stock row the component draws from, in consumption order, with planned units. Empty for
+     * a single source without quantities (the flat columns above) or FEFO. When set, the flat columns
+     * repeat the first row.
+     */
+    sources: json<readonly WorkOrderComponentSource[]>('sources').notNull().default(EMPTY_JSON_ARRAY),
     allocatedQty: integer('allocated_qty').notNull().default(0),
     pickedQty: integer('picked_qty').notNull().default(0),
     consumedQty: integer('consumed_qty').notNull().default(0),

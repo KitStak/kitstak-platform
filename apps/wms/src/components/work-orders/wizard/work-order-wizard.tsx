@@ -153,6 +153,22 @@ function fromDetail(d: WorkOrderDetail): WoForm {
           lotNumber: c.lotNumber,
           expiryDate: c.expiryDate,
           productionDate: c.productionDate,
+          // The chosen rows and their units (a source saved before rows had units counts as its total).
+          ...((c.sources?.length ?? 0) > 0
+            ? {
+                lines: (c.sources ?? []).map((l) => ({
+                  locationId: l.locationId,
+                  locationCode: l.locationCode,
+                  lpId: l.lpId,
+                  lpNumber: l.lpNumber,
+                  lotNumber: l.lotNumber,
+                  expiryDate: l.expiryDate,
+                  productionDate: l.productionDate,
+                  qty: l.qty,
+                  freeQty: l.freeQty,
+                })),
+              }
+            : {}),
         },
       ]),
     ),
@@ -325,7 +341,11 @@ function Body({
   const lockCore = !isNew && status !== 'Open';
   // Logiwa disables Client once the work order exists; warehouse and client are fixed after create.
   const lockOrg = Boolean(prefill) || !isNew;
-  const components = (kit?.components ?? []).map((c) => ({ productId: c.productId, sku: c.sku }));
+  const components = (kit?.components ?? []).map((c) => ({
+    productId: c.productId,
+    sku: c.sku,
+    bomQty: c.bomQty,
+  }));
   // The selected kit (and its components) has loaded; until then "no components" is not known.
   const kitReady = !form.kitProductId || Boolean(kit);
   // Once the selected kit's components have loaded, a "no components" error raised while it was loading is stale.

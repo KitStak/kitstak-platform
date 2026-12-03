@@ -18,6 +18,25 @@ export const WIZARD_STEPS: readonly { readonly key: WizardStepKey; readonly labe
   { key: 'other', label: 'Other Info' },
 ];
 
+/** One chosen stock row and the units taken from it. */
+export interface SourceLineForm {
+  readonly locationId: string;
+  readonly locationCode: string | null;
+  readonly lpId: string | null;
+  readonly lpNumber: string | null;
+  readonly lotNumber: string | null;
+  readonly expiryDate: string | null;
+  readonly productionDate: string | null;
+  readonly qty: number;
+  /** Free stock in the row when it was chosen (shown as "of N free"; not sent). */
+  readonly freeQty?: number;
+}
+
+/**
+ * A component's source. The flat fields are the first (or only) stock row, or, with picking and no
+ * row, the lot / expiry that restrict FEFO. `lines` lists every chosen row with its units when the
+ * component draws from several lots or bins (or one row with a quantity).
+ */
 export interface SourceForm {
   readonly locationId: string | null;
   readonly locationCode: string | null;
@@ -26,6 +45,29 @@ export interface SourceForm {
   readonly lotNumber: string | null;
   readonly expiryDate: string | null;
   readonly productionDate: string | null;
+  readonly lines?: readonly SourceLineForm[];
+}
+
+/** A source built from chosen rows: the flat fields repeat the first row. */
+export function sourceFromLines(lines: readonly SourceLineForm[]): SourceForm {
+  const first = lines[0];
+  if (!first) return EMPTY_SOURCE;
+  return {
+    locationId: first.locationId,
+    locationCode: first.locationCode,
+    lpId: first.lpId,
+    lpNumber: first.lpNumber,
+    lotNumber: first.lotNumber,
+    expiryDate: first.expiryDate,
+    productionDate: first.productionDate,
+    lines,
+  };
+}
+
+/** Units the chosen rows give, or null for a single source without quantities (it covers the need). */
+export function sourceCoveredQty(src: SourceForm | undefined): number | null {
+  const lines = src?.lines ?? [];
+  return lines.length ? lines.reduce((s, l) => s + l.qty, 0) : null;
 }
 
 export const EMPTY_SOURCE: SourceForm = {
@@ -127,6 +169,14 @@ export function toInput(form: WoForm, componentIds: readonly string[]): unknown 
         lotNumber: s.lotNumber,
         expiryDate: s.expiryDate,
         productionDate: s.productionDate,
+        sources: (s.lines ?? []).map((l) => ({
+          locationId: l.locationId,
+          lpId: l.lpId,
+          lotNumber: l.lotNumber,
+          expiryDate: l.expiryDate,
+          productionDate: l.productionDate,
+          qty: l.qty,
+        })),
       };
     }),
     kittingInstructions: form.kittingInstructions.trim() || null,
@@ -141,6 +191,8 @@ export function toInput(form: WoForm, componentIds: readonly string[]): unknown 
 export interface ComponentInfo {
   readonly productId: string;
   readonly sku: string;
+  /** Units per kit; with the kit quantity, checks that chosen rows cover the work order. */
+  readonly bomQty?: number;
 }
 
 export const NO_COMPONENTS_PREFIX = 'The kit has no components';
@@ -171,8 +223,13 @@ export function validateForm(
     errors.kitProductId = errors.kitProductId ?? `${NO_COMPONENTS_PREFIX}; add them on the product first`;
   if (form.type === 'Work Order without Picking') {
     for (const c of components) {
-      if (!form.sources[c.productId]?.locationId)
-        errors[`components.${c.productId}`] = `Choose a source location for ${c.sku}`;
+      const src = form.sources[c.productId];
+      const covered = sourceCoveredQty(src);
+      const need = c.bomQty !== undefined && parsed.success ? c.bomQty * parsed.data.requestedQty : null;
+      if (!src?.locationId) errors[`components.${c.productId}`] = `Choose a source location for ${c.sku}`;
+      else if (covered !== null && need !== null && covered < need)
+        errors[`components.${c.productId}`] =
+          `The sources give ${covered.toLocaleString('en-US')} of ${need.toLocaleString('en-US')} ${c.sku}; add another lot or bin`;
     }
   }
   if (Object.keys(errors).length > 0 || !parsed.success) return { ok: false, errors };
@@ -238,6 +295,10 @@ export function stepBlockReason(
   });
   const sourceKeys = ordered.filter((k) => k.startsWith('components'));
   if (step === 'kit' && ordered.length === sourceKeys.length && sourceKeys.length > 0) {
+    const short = sourceKeys.filter((k) => !res.errors[k]?.startsWith('Choose'));
+    if (short.length === sourceKeys.length && short.length === 1) return res.errors[short[0] ?? ''] ?? null;
+    if (short.length === sourceKeys.length)
+      return `The sources of ${short.length} components don't cover the work order; add another lot or bin`;
     return `Choose a source for ${sourceKeys.length} component${sourceKeys.length === 1 ? '' : 's'}`;
   }
   const labels = [
