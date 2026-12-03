@@ -62,7 +62,13 @@ function template(migrationsFolder: string): Promise<Template> {
     pending = (async () => {
       const pg = await PGlite.create();
       try {
-        await migrate(drizzle(pg, { schema }), { migrationsFolder });
+        const db = drizzle(pg, { schema });
+        await migrate(db, { migrationsFolder });
+        // Then the tenant stream, as `db:migrate` does (WMS table changes after the frozen drizzle/ stream).
+        if (migrationsFolder === MIGRATIONS_DIR) {
+          const { applyTenantMigrations } = await import('@/server/tenancy/migrations');
+          await applyTenantMigrations(db as unknown as Parameters<typeof applyTenantMigrations>[0]);
+        }
         const tables = await appTables(pg);
         const dump = await pg.dumpDataDir('none');
         return { dump, tables };

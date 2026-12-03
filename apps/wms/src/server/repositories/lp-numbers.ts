@@ -488,7 +488,11 @@ const LP_HISTORY_PROBES: readonly { readonly label: string; readonly where: (id:
     where: (id) =>
       sql`SELECT 1 FROM count_plan_lines WHERE lp_id = ${id} UNION ALL SELECT 1 FROM count_line_entries WHERE lp_id = ${id}`,
   },
-  { label: 'work orders', where: (id) => sql`SELECT 1 FROM work_order_components WHERE lp_id = ${id}` },
+  {
+    label: 'work orders',
+    where: (id) =>
+      sql`SELECT 1 FROM work_order_components WHERE lp_id = ${id} OR sources @> jsonb_build_array(jsonb_build_object('lpId', ${id}::text))`,
+  },
   { label: 'order lines', where: (id) => sql`SELECT 1 FROM order_lines WHERE pinned_lp_id = ${id}` },
   {
     label: 'snapshots',

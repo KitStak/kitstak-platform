@@ -16,7 +16,14 @@ import type { GridQuery } from '@/server/query/grid-query';
 import { buildableKits, shortageRecoverable } from '@/lib/grid-defs/work-orders/wo-coverage';
 import { formatInZone } from '@/lib/grid-defs/work-orders/wo-time';
 import { woTxnView } from '@/lib/grid-defs/work-orders/wo-transactions';
-import { ageInDays, type WorkOrderInput } from '@/lib/grid-defs/work-orders/work-order-model';
+import {
+  ageInDays,
+  sameSourceRow,
+  sourceLinesOf,
+  type ComponentSource,
+  type SourceLine,
+  type WorkOrderInput,
+} from '@/lib/grid-defs/work-orders/work-order-model';
 import { assertVersion } from './platform-common';
 import { componentAvailability } from './work-orders-availability';
 import { compileWorkOrderQuery } from './work-orders-grid';
@@ -344,6 +351,25 @@ export interface ComponentRow {
   readonly trackProductionDate: boolean;
   /** Count plan code that locks the chosen source location (stock can't move out until the count is done). */
   readonly sourceLockedBy: string | null;
+  /** Every chosen stock row, in consumption order (one for a single source, none for FEFO). */
+  readonly sources: readonly ComponentSourceRow[];
+}
+
+/** One chosen stock row of a component, with what it plans to give and what it holds now. */
+export interface ComponentSourceRow {
+  readonly locationId: string;
+  readonly locationCode: string | null;
+  readonly lpId: string | null;
+  readonly lpNumber: string | null;
+  readonly lotNumber: string | null;
+  readonly expiryDate: string | null;
+  readonly productionDate: string | null;
+  /** Units the plan takes from this row. */
+  readonly qty: number;
+  /** Free stock in this row now. */
+  readonly freeQty: number;
+  /** Count plan locking the row's location, if any. */
+  readonly lockedBy: string | null;
 }
 
 export async function listComponents(db: AppDb, record: WorkOrderRecord): Promise<ComponentRow[]> {
@@ -372,22 +398,24 @@ export async function listComponents(db: AppDb, record: WorkOrderRecord): Promis
         .groupBy(a.workOrderComponentId)
     ).map((r) => [r.id ?? '', Number(r.qty)]),
   );
+  const allLines = rows.flatMap((r) => sourceLinesOf(r.c));
+  const codes = await sourceCodes(db, allLines);
   return await mapSeq(rows, async ({ c: row, p, loc, lp }) => {
     const remaining = Math.max(0, row.totalQty - row.consumedQty - row.allocatedQty);
     const av = avail.get(row.componentProductId);
     const freeQty = av?.usableQty ?? 0;
-    let sourceFreeQty: number | null = null;
-    if (row.locationId) {
+    const sources = await mapSeq(sourceLinesOf(row), async (line): Promise<ComponentSourceRow> => {
       const conds = [
         eq(i.warehouseId, record.warehouseId),
         eq(i.clientId, record.clientId),
         eq(i.productId, row.componentProductId),
-        eq(i.locationId, row.locationId),
+        eq(i.locationId, line.locationId),
         eq(i.status, 'Stock'),
         sql`${i.damageReason} IS NULL`,
       ];
-      if (row.lpId) conds.push(eq(i.lpId, row.lpId));
-      if (row.lotNumber) conds.push(eq(i.lotNumber, row.lotNumber));
+      if (line.lpId) conds.push(eq(i.lpId, line.lpId));
+      if (line.lotNumber) conds.push(eq(i.lotNumber, line.lotNumber));
+      if (line.expiryDate) conds.push(eq(i.expiryDate, line.expiryDate));
       const got = (
         await db
           .select({ free: sql<number>`COALESCE(SUM(${i.onHand} - ${i.allocated}), 0)` })
@@ -395,11 +423,20 @@ export async function listComponents(db: AppDb, record: WorkOrderRecord): Promis
           .where(and(...conds))
           .limit(1)
       )[0];
-      sourceFreeQty = Math.max(0, Number(got?.free ?? 0));
-    }
-    const sourceLockedBy = row.locationId ? await countLockFor(db, row.locationId) : null;
-    // What this work order can actually draw on: its chosen source (0 while a count locks it), else FEFO's usable stock.
-    const availableQty = row.locationId ? (sourceLockedBy ? 0 : (sourceFreeQty ?? 0)) : freeQty;
+      return {
+        ...line,
+        locationCode: codes.locations.get(line.locationId) ?? null,
+        lpNumber: line.lpId ? (codes.lps.get(line.lpId) ?? null) : null,
+        freeQty: Math.max(0, Number(got?.free ?? 0)),
+        lockedBy: await countLockFor(db, line.locationId),
+      };
+    });
+    const sourceFreeQty = sources.length ? sources.reduce((s, x) => s + x.freeQty, 0) : null;
+    const sourceLockedBy = sources.find((x) => x.lockedBy)?.lockedBy ?? null;
+    // What this work order can actually draw on: its chosen sources (count-locked ones give 0), else FEFO's usable stock.
+    const availableQty = sources.length
+      ? sources.reduce((s, x) => s + (x.lockedBy ? 0 : x.freeQty), 0)
+      : freeQty;
     return {
       availableQty,
       sourceLockedBy,
@@ -430,8 +467,39 @@ export async function listComponents(db: AppDb, record: WorkOrderRecord): Promis
       trackLot: p.trackLot,
       trackExpiry: p.trackExpiry,
       trackProductionDate: p.trackProductionDate,
+      sources,
     };
   });
+}
+
+/** Location codes and LP numbers of chosen source rows (one query each). */
+async function sourceCodes(
+  db: AppDb | Tx,
+  lines: readonly SourceLine[],
+): Promise<{ locations: Map<string, string>; lps: Map<string, string> }> {
+  const locationIds = [...new Set(lines.map((l) => l.locationId))];
+  const lpIds = [...new Set(lines.flatMap((l) => (l.lpId ? [l.lpId] : [])))];
+  const locations = new Map(
+    locationIds.length
+      ? (
+          await db
+            .select({ id: schema.locations.id, code: schema.locations.code })
+            .from(schema.locations)
+            .where(inArray(schema.locations.id, locationIds))
+        ).map((r) => [r.id, r.code])
+      : [],
+  );
+  const lps = new Map(
+    lpIds.length
+      ? (
+          await db
+            .select({ id: schema.licensePlates.id, number: schema.licensePlates.number })
+            .from(schema.licensePlates)
+            .where(inArray(schema.licensePlates.id, lpIds))
+        ).map((r) => [r.id, r.number])
+      : [],
+  );
+  return { locations, lps };
 }
 
 export interface WorkOrderDetail {
@@ -877,27 +945,47 @@ async function validateSources(
     const src = at >= 0 ? input.components[at] : undefined;
     // Field paths follow the request's component order (the wizard maps them back to cards).
     const path = `components.${at >= 0 ? at : index}.locationId`;
-    if (input.type === 'Work Order without Picking' && !src?.locationId) {
+    const lines = src ? inputLines(src) : [];
+    if (input.type === 'Work Order without Picking' && lines.length === 0) {
       errors[path] = [`Choose a source location for ${b.sku}`];
       return;
     }
-    if (src?.locationId) {
+    const prev = previous.find((p) => p.componentProductId === b.componentProductId);
+    const prevLines = prev ? sourceLinesOf(prev) : [];
+    for (const line of lines) {
       const loc = (
-        await tx.select().from(schema.locations).where(eq(schema.locations.id, src.locationId)).limit(1)
+        await tx.select().from(schema.locations).where(eq(schema.locations.id, line.locationId)).limit(1)
       )[0];
       if (!loc || loc.warehouseId !== input.warehouseId) {
-        errors[path] = [`The source location of ${b.sku} is in another warehouse`];
+        errors[path] = [`A source location of ${b.sku} is in another warehouse`];
         return;
       }
-      const prev = previous.find((p) => p.componentProductId === b.componentProductId);
-      const changed = !prev || prev.locationId !== src.locationId;
+      const changed = !prevLines.some((p) => p.locationId === line.locationId);
       const plan = changed ? await countLockFor(tx, loc.id) : null;
-      if (plan)
+      if (plan) {
         errors[path] = [`${loc.code} is locked by count plan ${plan}; choose another source for ${b.sku}`];
+        return;
+      }
     }
   });
   if (Object.keys(errors).length > 0)
     throw validationError(Object.values(errors)[0]?.[0] ?? 'Choose component sources', errors);
+}
+
+/** The source rows a request names for one component (flat fields alone = one row, no quantity). */
+function inputLines(src: ComponentSource): SourceLine[] {
+  if (src.sources.length > 0) return [...src.sources];
+  if (!src.locationId) return [];
+  return [
+    {
+      locationId: src.locationId,
+      lpId: src.lpId,
+      lotNumber: src.lotNumber,
+      expiryDate: src.expiryDate,
+      productionDate: src.productionDate,
+      qty: 0,
+    },
+  ];
 }
 
 /** True when any component's source (location / LP / lot / dates) differs from the stored one. */
@@ -911,10 +999,18 @@ function sourcesChanged(input: WorkOrderInput, previous: readonly ComponentRecor
       (p.lpId ?? null) === (c.lpId ?? null) &&
       (p.lotNumber ?? null) === (c.lotNumber ?? null) &&
       (p.expiryDate ?? null) === (c.expiryDate ?? null) &&
-      (p.productionDate ?? null) === (c.productionDate ?? null);
+      (p.productionDate ?? null) === (c.productionDate ?? null) &&
+      sameLines(sourceLinesOf(p), inputLines(c), (p.sources ?? []).length > 0 && c.sources.length > 0);
     if (!same) out.push(`components.${index}.locationId`);
   });
   return out;
+}
+
+/** Same rows in the same order; quantities count only when both sides list them. */
+function sameLines(a: readonly SourceLine[], b: readonly SourceLine[], compareQty: boolean): boolean {
+  return (
+    a.length === b.length && a.every((x, i) => sameSourceRow(x, b[i]) && (!compareQty || x.qty === b[i].qty))
+  );
 }
 
 /* ------------------------------------------------- change log formatting */
@@ -948,6 +1044,7 @@ export const WO_FIELD_LABELS: Readonly<Record<string, string>> = {
   locationId: 'Source location',
   lotNumber: 'Lot number',
   expiryDate: 'Expiry date',
+  sources: 'Sources',
 };
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
@@ -1070,6 +1167,7 @@ async function writeComponents(
       lotNumber: src?.lotNumber ?? null,
       expiryDate: src?.expiryDate ?? null,
       productionDate: src?.productionDate ?? null,
+      sources: src?.sources ?? [],
     };
     const prev = previous.find((p) => p.componentProductId === b.componentProductId);
     if (!prev) {
@@ -1094,6 +1192,7 @@ async function writeComponents(
       ['locationId', await locCode(prev.locationId), await locCode(values.locationId)],
       ['lotNumber', prev.lotNumber, values.lotNumber],
       ['expiryDate', prev.expiryDate, values.expiryDate],
+      ['sources', await sourcesLabel(tx, prev.sources ?? []), await sourcesLabel(tx, values.sources)],
     ] as const) {
       await changeLog.recordLine(tx, ctx, {
         entityType: WO_ENTITY,
@@ -1112,6 +1211,23 @@ async function writeComponents(
   const stale = previous.filter((p) => !keep.has(p.componentProductId)).map((p) => p.id);
   if (stale.length)
     await tx.delete(schema.workOrderComponents).where(inArray(schema.workOrderComponents.id, stale));
+}
+
+/**
+ * "A-01 lot L1 × 3744, A-02 lot L2 × 3744" for the change log. Null for one source or none: the
+ * Source location / Lot number rows already say what changed.
+ */
+async function sourcesLabel(tx: Tx, lines: readonly SourceLine[]): Promise<string | null> {
+  if (lines.length <= 1) return null;
+  const codes = await sourceCodes(tx, lines);
+  return lines
+    .map((l) => {
+      const where = codes.locations.get(l.locationId) ?? l.locationId;
+      const lp = l.lpId ? ` ${codes.lps.get(l.lpId) ?? l.lpId}` : '';
+      const lot = l.lotNumber ? ` lot ${l.lotNumber}` : '';
+      return `${where}${lp}${lot} × ${l.qty}`;
+    })
+    .join(', ');
 }
 
 function baseValues(input: WorkOrderInput) {
