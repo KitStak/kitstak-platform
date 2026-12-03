@@ -35,6 +35,10 @@ import {
   createKitDeltas,
   fefoScanCodes,
   groupOfScan,
+  kitBuildSummary,
+  type KitBuildSummary,
+  kitLabelRecord,
+  kitSummaryLabelRecord,
   matchSourceScan,
   newIdempotencyKey,
   NO_PICK_TASKS_REASON,
@@ -207,13 +211,9 @@ function Body({
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [conflict, setConflict] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [summary, setSummary] = React.useState<{
-    qty: number;
-    status: string;
-    processedQty: number;
-    location: string | null;
-    lot: string | null;
-  } | null>(null);
+  // Snapshot of the finished build: the post-build refetch may reseed the form, so the Kit summary
+  // and its label read only from here, never from live form state.
+  const [summary, setSummary] = React.useState<KitBuildSummary | null>(null);
   const [printing, setPrinting] = React.useState(false);
   // One idempotency key per build attempt: a retry after a lost response replays, never re-consumes.
   const idemKey = React.useRef<string | null>(null);
@@ -595,13 +595,17 @@ function Body({
         },
       });
       // No toast here: the drawer's success card says the same, and a toast would cover it (judge R1).
-      setSummary({
-        qty: qty ?? 0,
-        status: res.status,
-        processedQty: res.processedQty,
-        location: locationLabel ?? null,
-        lot: lot.trim() || null,
-      });
+      setSummary(
+        kitBuildSummary({
+          qty: qty ?? 0,
+          status: res.status,
+          processedQty: res.processedQty,
+          location: locationLabel ?? null,
+          lot,
+          expiryDate: toDateOnly(expiry),
+          workOrderCode: wo.code,
+        }),
+      );
       idemKey.current = null;
       void invalidate();
       onDone?.();
@@ -626,7 +630,7 @@ function Body({
                   {summary.qty} {d.kit.sku} {summary.qty === 1 ? 'kit' : 'kits'} built
                 </span>
                 <span className="text-xs text-secondary">
-                  {d.kit.name} · {wo.code} is {summary.status}
+                  {d.kit.name} · {summary.workOrderCode} is {summary.status}
                 </span>
                 <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
                   <div>
@@ -676,15 +680,7 @@ function Body({
           typeKeys={['product-label']}
           title="Print kit barcode"
           clientId={wo.clientId}
-          records={[
-            {
-              sku: d.kit.sku,
-              barcode: d.kit.barcode || d.kit.sku,
-              name: d.kit.name,
-              packType: d.kit.packType,
-              copies: summary.qty,
-            },
-          ]}
+          records={[kitSummaryLabelRecord(d.kit, summary)]}
         />
       </>
     );
@@ -1324,13 +1320,13 @@ function Body({
         title="Print kit barcode"
         clientId={wo.clientId}
         records={[
-          {
-            sku: d.kit.sku,
-            barcode: d.kit.barcode || d.kit.sku,
-            name: d.kit.name,
-            packType: d.kit.packType,
-            copies: Math.max(1, build),
-          },
+          kitLabelRecord({
+            kit: d.kit,
+            workOrderCode: wo.code,
+            qty: Math.max(1, build),
+            lotNumber: lot,
+            expiryDate: toDateOnly(expiry),
+          }),
         ]}
       />
     </form>
