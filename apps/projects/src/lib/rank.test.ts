@@ -48,4 +48,33 @@ describe('rank', () => {
     expect([...keys].sort(compareRank)).toEqual(keys);
     expect(new Set(keys).size).toBe(10);
   });
+
+  // Rows written outside the app (production DUDE tasks hold 'z00023') are not valid
+  // fractional-indexing keys. New ranks next to them must still work and still sort after them.
+  describe('next to a rank that is not a valid key', () => {
+    const bad = ['z00023', 'z1', 'a10', 'A0'];
+
+    it.each(bad)('appends after %s', (key) => {
+      const next = rankAfter(key);
+      expect(compareRank(key, next)).toBe(-1);
+      expect(compareRank(next, rankAfter(next))).toBe(-1);
+    });
+
+    it.each(bad)('spreads several keys after %s', (key) => {
+      const keys = ranksBetween(3, key, null);
+      expect(keys).toHaveLength(3);
+      expect(compareRank(key, keys[0]!)).toBe(-1);
+      expect([...keys].sort(compareRank)).toEqual(keys);
+    });
+
+    it('places a key before z00023', () => {
+      expect(compareRank(rankBefore('z00023'), 'z00023')).toBe(-1);
+    });
+
+    it('finds a key between a valid and an invalid neighbour', () => {
+      const between = rankBetween('a0', 'z00023');
+      expect(compareRank('a0', between)).toBe(-1);
+      expect(compareRank(between, 'z00023')).toBe(-1);
+    });
+  });
 });

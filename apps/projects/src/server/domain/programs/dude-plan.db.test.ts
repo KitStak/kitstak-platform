@@ -286,4 +286,28 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     expect(result.createdIds).toEqual([]);
     expect(result.skipped[0]?.reason).toMatch(/ten is not a quantity/);
   });
+
+  // Production DUDE: the last task's position is 'z00023', which is not a valid rank key.
+  // "invalid order key: z00023" made every Create build return INTERNAL (2026-12-03).
+  it('creates builds after a task whose position is not a valid rank key', async () => {
+    await org.query(
+      `update pm.tasks set position = 'z00023'
+        where id = (select id from pm.tasks where project_id = $1 and parent_task_id is null and deleted_at is null
+                     order by position collate "C" desc limit 1)`,
+      [programId],
+    );
+    const one = await programs.createBuild(owner, 'DUDE', { variantId: variant.DWFP186!, buildDate: '2026-12-04', plannedQty: '2160', title: 'DW-FP-18-6 · WO1436 · Dec 4' });
+    expect(one.build.plannedQty).toMatch(/^2160/);
+    expect(one.position > 'z00023').toBe(true);
+    const many = await programs.createBuilds(owner, 'DUDE', [
+      { variantId: variant.DW302!, buildDate: '2026-12-05', plannedQty: '10' },
+      { variantId: variant.DW302!, buildDate: '2026-12-08', plannedQty: '10' },
+    ]);
+    expect(many.createdIds).toHaveLength(2);
+    const positions = await org.query<{ position: string }>(
+      `select position from pm.tasks where project_id = $1 and parent_task_id is null and deleted_at is null order by position collate "C" desc limit 3`,
+      [programId],
+    );
+    expect(positions.every((row) => row.position > 'z00023' || row.position === 'z00023')).toBe(true);
+  });
 });
