@@ -7,6 +7,7 @@
  */
 import 'server-only';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { linkRecords, listRecordLinks, RecordLinkError, unlinkRecords, type RecordLinkRow, type RecordRef } from '@kitstak/db/record-links';
 import { canLinkJob, LINK_JOB_MESSAGES } from '@kitstak/programs-engine/accrual';
 import { firstDayOfMonth, lastDayOfMonth } from '@kitstak/programs-engine/calendar';
@@ -344,7 +345,7 @@ export async function allLinkedWork(ctx: DomainContext, key: string, month: IsoM
   const access = await requireProgram(ctx, key);
   const hidden = !access.caps.seesMoney;
   const totals = await db.execute(
-    sql`select (select coalesce(sum(revenue_cents), 0) from pm.build_output where program_id = ${access.program.id}::uuid and deleted_at is null and work_date between ${firstDayOfMonth(month)}::date and ${lastDayOfMonth(month)}::date)
+    sql`select (select coalesce(sum(o.revenue_cents), 0) from pm.build_output o where o.program_id = ${access.program.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${firstDayOfMonth(month)}::date and ${lastDayOfMonth(month)}::date)
              + (select coalesce(sum(cents), 0) from pm.program_ledger where program_id = ${access.program.id}::uuid and deleted_at is null and month = ${firstDayOfMonth(month)}::date) as cents`,
   );
   const programCents = BigInt(String((totals as unknown as { rows: { cents: string }[] }).rows[0]?.cents ?? '0'));
@@ -378,7 +379,7 @@ export async function projectProgramChips(ctx: DomainContext, projectId: string)
     if (!access) continue;
     const today = todayInZone(access.settings.timezone);
     const month = today.slice(0, 7);
-    const units = await db.execute(sql`select coalesce(sum(qty), 0)::text as units from pm.build_output where program_id = ${row.id}::uuid and deleted_at is null and work_date between ${firstDayOfMonth(month)}::date and ${today}::date`);
+    const units = await db.execute(sql`select coalesce(sum(o.qty), 0)::text as units from pm.build_output o where o.program_id = ${row.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${firstDayOfMonth(month)}::date and ${today}::date`);
     out.push({ key: row.key, name: row.name, units: (units as unknown as { rows: { units: string }[] }).rows[0]?.units ?? '0' });
   }
   return out;

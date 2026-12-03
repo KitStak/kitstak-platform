@@ -9,7 +9,7 @@ import 'server-only';
 import { after } from 'next/server';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { readProgramMonth } from '@kitstak/db/programs';
+import { COUNTED_OUTPUT, readProgramMonth } from '@kitstak/db/programs';
 import { addDays, firstDayOfMonth, isWorkDay, monthOf, monthsBetween, shortDate } from '@kitstak/programs-engine/calendar';
 import { FORECAST_METHOD_LABELS } from '@kitstak/programs-engine/forecast';
 import { formatCents, formatQty, formatUnitPrice } from '@kitstak/programs-engine/format';
@@ -226,7 +226,7 @@ export async function getProgramRange(ctx: DomainContext, key: string, range: { 
   }
   const daily = await db.execute(
     sql`select work_date::text as date, coalesce(sum(qty), 0)::text as units, coalesce(sum(revenue_cents), 0)::text as cents from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-         where o.program_id = ${access.program.id}::uuid and o.deleted_at is null and o.work_date between ${range.from}::date and ${range.to}::date group by 1 order by 1`,
+         where o.program_id = ${access.program.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${range.from}::date and ${range.to}::date group by 1 order by 1`,
   );
   return {
     from: range.from,

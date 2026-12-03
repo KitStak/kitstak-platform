@@ -1,17 +1,77 @@
 /**
  * Kit reads for a program (docs/programs/SPEC.md 6.3, 4.2 `kits.ts`): WMS capacity for a
- * variant's kit, shortages for a build, and the planner capacity tint. Read only, fail soft.
+ * variant's kit, shortages for a build, the planner capacity tint, and the Link kit picker
+ * (only the program client's kits). Read only, fail soft.
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { listRecordLinks } from '@kitstak/db/record-links';
 import { db } from '@/server/db';
-import { builds, programVariants } from '@/server/db/schema';
+import { builds, programVariants, type Project } from '@/server/db/schema';
 import { notFound } from '@/server/errors';
+import { getCustomers } from '@/server/integrations/customers';
+import { tableExists } from '@/server/integrations/detect';
 import { variantKitCapacity, variantKitShortages } from '@/server/integrations/wms-kits';
 import type { IsoDate } from '@/lib/program-types';
 import type { DomainContext } from '../_shared';
 import { requireTask } from '../access';
+import { shared } from './_program';
 import { requireProgram } from './access';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const PICKER_LIMIT = 1000;
+
+export interface KitPickerItem {
+  readonly id: string;
+  readonly customerId: string;
+  readonly sku: string;
+  readonly name: string;
+}
+
+export interface ProgramKitPicker {
+  /** The program's client (a core customer), or null when none is mapped. */
+  readonly client: { readonly id: string; readonly name: string } | null;
+  readonly items: readonly KitPickerItem[];
+}
+
+/**
+ * The program's client as a core customer id: the program's own client, else a linked client,
+ * else the client its linked CRM account maps to (crm.customer_links). Null when none is mapped.
+ */
+export async function programClientId(ctx: DomainContext, program: Pick<Project, 'id' | 'crmCustomerId'>): Promise<string | null> {
+  if (program.crmCustomerId) return program.crmCustomerId;
+  const edges = await listRecordLinks(shared(db), ctx.orgId, { type: 'pm_program', id: program.id }, { relation: 'belongs_to' });
+  const other = (type: string) => edges.map((edge) => (edge.to.type === type ? edge.to.id : edge.from.type === type ? edge.from.id : null)).find((id): id is string => Boolean(id && UUID.test(id))) ?? null;
+  const linked = other('core_customer');
+  if (linked) return linked;
+  const accountId = other('crm_account');
+  if (!accountId || !(await tableExists('crm.customer_links'))) return null;
+  const found = await db.execute<{ id: string }>(sql`select core_customer_id::text as id from crm.customer_links where org_id = ${ctx.orgId}::uuid and item_id = ${accountId}::uuid limit 1`);
+  return found.rows[0]?.id ?? null;
+}
+
+/** Kit items for the Link kit picker: only the program client's kits; none without a client. */
+export async function programKitPicker(ctx: DomainContext, key: string): Promise<ProgramKitPicker> {
+  const { program } = await requireProgram(ctx, key);
+  const clientId = await programClientId(ctx, program);
+  const customer = clientId ? (await getCustomers(ctx, [clientId])).get(clientId) : undefined;
+  if (!customer) return { client: null, items: [] };
+  const result = await db.execute<{ id: string; customer_id: string; sku: string; name: string }>(sql`
+    select id::text, customer_id::text, sku, name from core.items
+     where org_id = ${ctx.orgId}::uuid and customer_id = ${customer.id}::uuid and is_kit = true and deleted_at is null
+     order by sku limit ${PICKER_LIMIT}`);
+  return { client: { id: customer.id, name: customer.name }, items: result.rows.map((row) => ({ id: row.id, customerId: row.customer_id, sku: row.sku, name: row.name })) };
+}
+
+/** Whether a core item is a kit of the program's client (the Link kit guard). */
+export async function isProgramClientKit(ctx: DomainContext, program: Pick<Project, 'id' | 'crmCustomerId'>, coreItemId: string): Promise<boolean> {
+  const clientId = await programClientId(ctx, program);
+  if (!clientId || !UUID.test(coreItemId)) return false;
+  const found = await db.execute<{ ok: number }>(sql`
+    select 1 as ok from core.items
+     where id = ${coreItemId}::uuid and org_id = ${ctx.orgId}::uuid and customer_id = ${clientId}::uuid and deleted_at is null limit 1`);
+  return found.rows.length > 0;
+}
 
 export async function variantKit(ctx: DomainContext, key: string, variantId: string) {
   const { program } = await requireProgram(ctx, key);

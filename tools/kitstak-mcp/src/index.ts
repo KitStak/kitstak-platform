@@ -150,7 +150,7 @@ async function main(): Promise<void> {
         (writers.crew ? 'Crew tools (crew_*) cover people and the working schedule. ' : '') +
         (writers.ledger ? 'Ledger tools (ledger_*) cover customers, vendors, accounts and invoice drafts; nothing is posted or sent. ' : '') +
         (writable.length > 0
-          ? 'Write tools are dry runs unless dry_run is false: show the person the dry run, and save only after they agree. Check one record before a batch. Nothing can be deleted.'
+          ? 'Write tools are dry runs unless dry_run is false: show the person the dry run, and save only after they agree. Check one record before a batch. These tools never delete a record: they cancel, archive or retire it. In the WMS app, a product with no stock and no history can still be deleted from its row menu; otherwise deactivate it.'
           : 'Nothing here can create or change data.'),
     },
   );

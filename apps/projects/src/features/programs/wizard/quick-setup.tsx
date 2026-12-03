@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Building2, ClipboardPaste, Handshake, ListPlus, Plus, Trash2, Zap } from 'lucide-react';
 import { Button, Combobox, Field, IconButton, Input, Switch, ToggleGroup, cn } from '@/components/ui';
-import { suggestProjectKey } from '@/lib/task-key';
+import { clipProgramKey, suggestProjectKey } from '@/lib/task-key';
 import { PasteList, buildRows, localId } from '@/features/programs/editors';
 import { ProjectedMonth } from './preview-rail';
 import { takenMessages } from './step-basics';
@@ -28,6 +28,7 @@ export interface QuickSetupProps {
 
 export function QuickSetup({ state, set, data, env, creating, onCreate, onFullSetup }: QuickSetupProps) {
   const [tried, setTried] = useState(false);
+  const [keyNotice, setKeyNotice] = useState<string | null>(null);
   const [kitsMode, setKitsMode] = useState<'paste' | 'one'>(state.variants.mode === 'list' ? 'one' : 'paste');
   const [qty, setQty] = useState('100');
   const b = state.basics;
@@ -57,8 +58,22 @@ export function QuickSetup({ state, set, data, env, creating, onCreate, onFullSe
               <Input id={inputId} size="lg" value={b.name} invalid={invalid} autoFocus maxLength={80} data-testid="program-name" onChange={(event) => { const name = event.target.value; set((s) => ({ ...s, basics: { ...s.basics, name, key: s.basics.keyEdited ? s.basics.key : suggestProjectKey(name, takenSet) } })); }} />
             )}
           </Field>
-          <Field label="Key" required hint={b.key ? `Build ids: ${b.key}-1` : 'Short code for build ids'} error={err(problems.key) ?? (takenSet.has(b.key) ? taken.get(b.key) : null)}>
-            {({ inputId, invalid }) => <Input id={inputId} size="lg" value={b.key} invalid={invalid} className="font-key uppercase" data-testid="program-key" onChange={(event) => set((s) => ({ ...s, basics: { ...s.basics, key: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), keyEdited: true } }))} />}
+          <Field label="Key" required hint={b.key ? `Build ids: ${b.key}-1` : 'Short code for build ids'} error={err(problems.key) ?? (takenSet.has(b.key) ? taken.get(b.key) : null) ?? keyNotice}>
+            {({ inputId, invalid }) => (
+              <Input
+                id={inputId}
+                size="lg"
+                value={b.key}
+                invalid={invalid || Boolean(keyNotice)}
+                className="font-key uppercase"
+                data-testid="program-key"
+                onChange={(event) => {
+                  const read = clipProgramKey(event.target.value);
+                  setKeyNotice(read.notice);
+                  set((s) => ({ ...s, basics: { ...s.basics, key: read.key, keyEdited: true } }));
+                }}
+              />
+            )}
           </Field>
         </div>
         <div className="grid gap-4">

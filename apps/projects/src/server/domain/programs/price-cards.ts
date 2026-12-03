@@ -6,7 +6,7 @@
  */
 import 'server-only';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
-import { loadProgramMonthInputs } from '@kitstak/db/programs';
+import { COUNTED_OUTPUT, loadProgramMonthInputs } from '@kitstak/db/programs';
 import { firstDayOfMonth, lastDayOfMonth, monthOf, shiftMonth, workDaysInMonth } from '@kitstak/programs-engine/calendar';
 import { cardSummary, compileRateRules, describeRateRule, rateConflictMessage, resolveUnitPrice, versionFor } from '@kitstak/programs-engine/price';
 import { changeBp, fromScaled, mulQuantityPrice, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
@@ -362,7 +362,7 @@ export async function previewVersion(ctx: DomainContext, versionId: string, draf
   const nextDays = workDaysInMonth(calendar, nextMonth);
   const trailing = await db.execute(
     sql`select variant_id::text as variant_id, coalesce(sum(qty), 0)::text as units, count(distinct work_date)::int as days
-          from pm.build_output where program_id = ${program.id}::uuid and deleted_at is null and work_date > (${today}::date - 28) and work_date <= ${today}::date group by 1`,
+          from pm.build_output o where o.program_id = ${program.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date > (${today}::date - 28) and o.work_date <= ${today}::date group by 1`,
   );
   const recent = (trailing as unknown as { rows: { variant_id: string | null; units: string; days: number }[] }).rows;
   const synth = (versions: readonly CardVersion[]): MonthResult => {

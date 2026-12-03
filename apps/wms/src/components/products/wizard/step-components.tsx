@@ -58,13 +58,12 @@ export function StepComponents() {
     if (next.length && form.getFieldState('components').error) form.clearErrors('components');
   };
   const add = (o: ComponentOption) => {
-    if (added.has(o.id))
-      commit(components.map((c) => (c.productId === o.id ? { ...c, quantity: (c.quantity ?? 0) + 1 } : c)));
-    else
-      commit([
-        ...components,
-        { productId: o.id, sku: o.sku, name: o.name, imageUrl: o.imageUrl, quantity: 1 },
-      ]);
+    // A second click used to add 1 to the quantity. Change the quantity on the line instead.
+    if (added.has(o.id)) return;
+    commit([
+      ...components,
+      { productId: o.id, sku: o.sku, name: o.name, imageUrl: o.imageUrl, quantity: 1 },
+    ]);
   };
 
   return (
@@ -139,10 +138,11 @@ export function StepComponents() {
                     size="sm"
                     variant={added.has(o.id) ? 'secondary' : 'primary'}
                     onClick={() => add(o)}
-                    aria-label={`Add ${o.sku}`}
+                    disabled={added.has(o.id)}
+                    aria-label={added.has(o.id) ? `${o.sku} is already in the kit` : `Add ${o.sku}`}
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden />
-                    {added.has(o.id) ? 'Add 1 more' : 'Add'}
+                    {added.has(o.id) ? 'Added' : 'Add'}
                   </Button>
                 </li>
               ))}

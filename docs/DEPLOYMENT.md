@@ -11,7 +11,7 @@ steps to add its project. KitStak Crew and KitStak Ledger launched on 2026-12-02
 | Root Directory | `apps/portal` | `apps/crm` | `apps/wms` | `apps/projects` | `apps/pulse` |
 | Framework | Next.js (auto) | Next.js (auto) | Next.js (auto) | Next.js (auto) | Next.js (auto) |
 | Install Command | default (`pnpm install`) | default | default | default | default |
-| Build Command | default | default (`vercel-build` runs migrations — needs `DATABASE_URL`) | default | default | default (migrations are run by hand, see below) |
+| Build Command | default | default (`vercel-build` runs migrations — needs `DATABASE_URL`) | default (`vercel-build` runs migrations — needs `DIRECT_URL`) | default | default (migrations are run by hand, see below) |
 | Node | 22.x | 22.x | 22.x | 22.x | 22.x |
 | Function region | `sfo1` | `sfo1` | `sfo1` | `sfo1` | `sfo1` |
 | Domain (prod) | `kitstak.app` | `crm.kitstak.app` | `wms.kitstak.app` | `projects.kitstak.app` | `pulse.kitstak.app` |
@@ -152,8 +152,8 @@ DATABASE_URL=<direct> DIRECT_URL=<direct> pnpm --filter kitstak-pulse db:migrate
 Pulse migrates last: `@kitstak/db` migration `0006_core_pulse_module` must already have widened the
 `core.entitlements` module check to include `pulse`, and Pulse's own first migration reads `core.*`.
 
-(CRM's `vercel-build.sh` also runs its migrations on deploy; WMS deploys run
-theirs. Seeding is optional — `db:seed` in each app for demo data.)
+(CRM's and WMS's `vercel-build.sh` also run their migrations on every production deploy;
+for WMS that includes each new `TENANT_MIGRATIONS` entry on every warehouse schema. Seeding is optional — `db:seed` in each app for demo data.)
 
 ## Programs release (migration and seed order)
 

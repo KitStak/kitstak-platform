@@ -35,6 +35,10 @@ import {
   createKitDeltas,
   fefoScanCodes,
   groupOfScan,
+  kitBuildSummary,
+  type KitBuildSummary,
+  kitLabelRecord,
+  kitSummaryLabelRecord,
   matchSourceScan,
   newIdempotencyKey,
   NO_PICK_TASKS_REASON,
@@ -125,6 +129,22 @@ const STEPS: readonly { key: Step; label: string }[] = [
   { key: 'info', label: 'Information' },
   { key: 'summary', label: 'Summary' },
 ];
+/** "A-01 lot L1 · A-02 lot L2" for a component split across several stock rows. */
+function sourcesLabel(
+  rows: readonly {
+    readonly locationCode: string | null;
+    readonly lpNumber: string | null;
+    readonly lotNumber: string | null;
+  }[],
+): string {
+  return rows
+    .map(
+      (r) =>
+        `${r.locationCode ?? '?'}${r.lpNumber ? ` ${r.lpNumber}` : ''}${r.lotNumber ? ` lot ${r.lotNumber}` : ''}`,
+    )
+    .join(' + ');
+}
+
 type Key = 'scan' | 'qty' | 'locationId' | 'lotNumber' | 'expiryDate' | 'productionDate' | 'actualFinishAt';
 
 /** Per-component scan check on Create Kit step 1 (one scan per source location). */
@@ -191,13 +211,9 @@ function Body({
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [conflict, setConflict] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [summary, setSummary] = React.useState<{
-    qty: number;
-    status: string;
-    processedQty: number;
-    location: string | null;
-    lot: string | null;
-  } | null>(null);
+  // Snapshot of the finished build: the post-build refetch may reseed the form, so the Kit summary
+  // and its label read only from here, never from live form state.
+  const [summary, setSummary] = React.useState<KitBuildSummary | null>(null);
   const [printing, setPrinting] = React.useState(false);
   // One idempotency key per build attempt: a retry after a lost response replays, never re-consumes.
   const idemKey = React.useRef<string | null>(null);
@@ -321,11 +337,16 @@ function Body({
   const codes = chosenCodes.length ? chosenCodes : fefoCodes;
   // One group per source location (with picking: the kitting area); each must be scanned once.
   const groups = sourceScanGroups(
-    d.components.map((c) => ({ id: c.id, locationCode: c.locationCode, lpNumber: c.lpNumber })),
+    d.components.map((c) => ({
+      id: c.id,
+      locationCode: c.locationCode,
+      lpNumber: c.lpNumber,
+      sources: c.sources,
+    })),
     withPicking,
     d.outputLocationCode,
   );
-  const groupOf = (componentId: string) => groups.find((g) => g.componentIds.includes(componentId)) ?? null;
+  const groupsOf = (componentId: string) => groups.filter((g) => g.componentIds.includes(componentId));
   const allScanned = groups.length ? groups.every((g) => scanned[g.label]) : Boolean(fefoConfirmed);
   const confirmed = allScanned
     ? groups.length
@@ -416,7 +437,10 @@ function Body({
     lines.map((l) => ({
       id: l.id,
       sku: l.sku,
-      location: `${l.locationCode ?? (withPicking ? (d.outputLocationCode ?? 'Kitting area') : 'FEFO (all bins)')}${l.lpNumber ? ` · ${l.lpNumber}` : ''}${l.lotNumber ? ` · lot ${l.lotNumber}` : ''}`,
+      location:
+        (l.sources?.length ?? 0) > 1 && !withPicking
+          ? sourcesLabel(l.sources ?? [])
+          : `${l.locationCode ?? (withPicking ? (d.outputLocationCode ?? 'Kitting area') : 'FEFO (all bins)')}${l.lpNumber ? ` · ${l.lpNumber}` : ''}${l.lotNumber ? ` · lot ${l.lotNumber}` : ''}`,
       current: l.available,
       perKit: l.componentQty,
     })),
@@ -443,16 +467,21 @@ function Body({
       return false;
     }
     const scanCode = scan.trim().toUpperCase();
+    const lockedRows = locked.flatMap((l) =>
+      l.sources?.length
+        ? l.sources.filter((r) => r.lockedBy)
+        : [{ locationCode: l.locationCode, lpNumber: l.lpNumber, lockedBy: l.sourceLockedBy ?? null }],
+    );
     const lockedScan = scanCode
-      ? locked.find(
-          (l) =>
-            (l.locationCode ?? '').toUpperCase() === scanCode ||
-            (l.lpNumber ?? '').toUpperCase() === scanCode,
+      ? lockedRows.find(
+          (r) =>
+            (r.locationCode ?? '').toUpperCase() === scanCode ||
+            (r.lpNumber ?? '').toUpperCase() === scanCode,
         )
       : undefined;
     if (lockedScan) {
       setErrors({
-        scan: `${scan.trim()} is locked by count plan ${lockedScan.sourceLockedBy}; stock can't leave it until the count is finished or cancelled`,
+        scan: `${scan.trim()} is locked by count plan ${lockedScan.lockedBy}; stock can't leave it until the count is finished or cancelled`,
       });
       focusFirst(rootRef.current, ['scan']);
       return false;
@@ -566,13 +595,17 @@ function Body({
         },
       });
       // No toast here: the drawer's success card says the same, and a toast would cover it (judge R1).
-      setSummary({
-        qty: qty ?? 0,
-        status: res.status,
-        processedQty: res.processedQty,
-        location: locationLabel ?? null,
-        lot: lot.trim() || null,
-      });
+      setSummary(
+        kitBuildSummary({
+          qty: qty ?? 0,
+          status: res.status,
+          processedQty: res.processedQty,
+          location: locationLabel ?? null,
+          lot,
+          expiryDate: toDateOnly(expiry),
+          workOrderCode: wo.code,
+        }),
+      );
       idemKey.current = null;
       void invalidate();
       onDone?.();
@@ -597,7 +630,7 @@ function Body({
                   {summary.qty} {d.kit.sku} {summary.qty === 1 ? 'kit' : 'kits'} built
                 </span>
                 <span className="text-xs text-secondary">
-                  {d.kit.name} · {wo.code} is {summary.status}
+                  {d.kit.name} · {summary.workOrderCode} is {summary.status}
                 </span>
                 <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
                   <div>
@@ -647,15 +680,7 @@ function Body({
           typeKeys={['product-label']}
           title="Print kit barcode"
           clientId={wo.clientId}
-          records={[
-            {
-              sku: d.kit.sku,
-              barcode: d.kit.barcode || d.kit.sku,
-              name: d.kit.name,
-              packType: d.kit.packType,
-              copies: summary.qty,
-            },
-          ]}
+          records={[kitSummaryLabelRecord(d.kit, summary)]}
         />
       </>
     );
@@ -878,9 +903,9 @@ function Body({
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5 text-2xs text-faint">
-                      {l.locationCode ?? (withPicking ? (d.outputLocationCode ?? 'Kitting area') : 'FEFO')}
-                      {l.lpNumber ? ` · ${l.lpNumber}` : ''}
-                      {l.lotNumber ? ` · lot ${l.lotNumber}` : ''}
+                      {(l.sources?.length ?? 0) > 1 && !withPicking
+                        ? sourcesLabel(l.sources ?? [])
+                        : `${l.locationCode ?? (withPicking ? (d.outputLocationCode ?? 'Kitting area') : 'FEFO')}${l.lpNumber ? ` · ${l.lpNumber}` : ''}${l.lotNumber ? ` · lot ${l.lotNumber}` : ''}`}
                       {!withPicking && l.sourceLockedBy ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-1.5 py-0.5 text-2xs font-semibold text-warning">
                           <Lock className="h-2.5 w-2.5" aria-hidden />
@@ -897,10 +922,9 @@ function Body({
                         </span>
                       ) : null}
                     </span>
-                    <ScanChip
-                      code={groupOf(l.id) ? (scanned[groupOf(l.id)?.label ?? ''] ?? null) : null}
-                      expected={groupOf(l.id)?.label ?? null}
-                    />
+                    {groupsOf(l.id).map((g) => (
+                      <ScanChip key={g.label} code={scanned[g.label] ?? null} expected={g.label} />
+                    ))}
                     <span className="flex flex-wrap gap-1.5">
                       <QtyChip label="Component qty" value={l.componentQty} />
                       <QtyChip label="Total qty" value={l.need} />
@@ -1159,7 +1183,9 @@ function Body({
                   <div>
                     <dt className="text-faint">Actual finish</dt>
                     <dd className="font-semibold tabular-nums text-foreground">
-                      {build >= remaining ? formatInZone(finishAt, d.warehouseTimeZone) : 'Not set (partial build)'}
+                      {build >= remaining
+                        ? formatInZone(finishAt, d.warehouseTimeZone)
+                        : 'Not set (partial build)'}
                     </dd>
                   </div>
                 </dl>
@@ -1294,13 +1320,13 @@ function Body({
         title="Print kit barcode"
         clientId={wo.clientId}
         records={[
-          {
-            sku: d.kit.sku,
-            barcode: d.kit.barcode || d.kit.sku,
-            name: d.kit.name,
-            packType: d.kit.packType,
-            copies: Math.max(1, build),
-          },
+          kitLabelRecord({
+            kit: d.kit,
+            workOrderCode: wo.code,
+            qty: Math.max(1, build),
+            lotNumber: lot,
+            expiryDate: toDateOnly(expiry),
+          }),
         ]}
       />
     </form>

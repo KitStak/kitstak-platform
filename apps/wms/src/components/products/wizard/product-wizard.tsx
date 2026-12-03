@@ -186,7 +186,7 @@ export function buildSteps(
     advancedStepSchema,
     () => <StepAdvanced />,
     category === 'Kit'
-      ? 'Customs, hazmat and channel allocation'
+      ? 'Customs, lot/batch, hazmat and channel allocation'
       : 'Customs, tracking, hazmat, channel allocation and replenishment',
     true,
   );

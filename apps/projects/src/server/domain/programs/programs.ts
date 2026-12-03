@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { customers } from '@kitstak/db/schema';
 import { linkRecords, listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
 import { addDays, monthOf } from '@kitstak/programs-engine/calendar';
@@ -74,7 +75,7 @@ async function listItems(executor: Executor, ctx: DomainContext, rows: readonly 
   const [today, variantCounts, schedules, sparks, customerRows] = await Promise.all([
     executor.execute(
       sql`select b.program_id::text as program_id, count(*)::int as builds, count(*) filter (where s.category = 'done')::int as done,
-                 coalesce(sum(b.planned_qty) filter (where s.category <> 'cancelled'), 0)::text as planned, coalesce(sum(b.built_qty), 0)::text as built
+                 coalesce(sum(b.planned_qty) filter (where s.category <> 'cancelled'), 0)::text as planned, coalesce(sum(b.built_qty) filter (where s.category <> 'cancelled'), 0)::text as built
             from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id
            where b.program_id in (${list}) and b.build_date = ${anyToday}::date group by 1`,
     ),
@@ -82,7 +83,7 @@ async function listItems(executor: Executor, ctx: DomainContext, rows: readonly 
     executor.select().from(buildSchedules).where(and(inArray(buildSchedules.programId, ids), eq(buildSchedules.status, 'active'), isNull(buildSchedules.deletedAt))),
     executor.execute(
       sql`select o.program_id::text as program_id, o.work_date::text as date, sum(o.qty)::text as units from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-           where o.program_id in (${list}) and o.deleted_at is null and o.work_date > (${anyToday}::date - 30) and o.work_date <= ${anyToday}::date group by 1, 2 order by 2`,
+           where o.program_id in (${list}) and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date > (${anyToday}::date - 30) and o.work_date <= ${anyToday}::date group by 1, 2 order by 2`,
     ),
     executor.select({ id: customers.id, name: customers.name }).from(customers).where(and(eq(customers.orgId, ctx.orgId), inArray(customers.id, rows.map((r) => r.crmCustomerId).filter((id): id is string => Boolean(id)).concat(['00000000-0000-0000-0000-000000000000'])))),
   ]);
@@ -602,7 +603,7 @@ export async function copyProgram(
 /** Units of the program on a list of days (directory and reports). */
 export async function unitsOn(executor: Executor, programId: string, dates: readonly IsoDate[]): Promise<string> {
   if (dates.length === 0) return '0.000';
-  const result = await executor.execute(sql`select coalesce(sum(qty), 0)::text as units from pm.build_output where program_id = ${programId}::uuid and deleted_at is null and work_date in (${sql.join(dates.map((d) => sql`${d}::date`), sql`, `)})`);
+  const result = await executor.execute(sql`select coalesce(sum(o.qty), 0)::text as units from pm.build_output o where o.program_id = ${programId}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date in (${sql.join(dates.map((d) => sql`${d}::date`), sql`, `)})`);
   return (result as unknown as { rows: { units: string }[] }).rows[0]?.units ?? '0.000';
 }
 

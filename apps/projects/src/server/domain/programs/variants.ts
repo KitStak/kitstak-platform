@@ -6,6 +6,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { linkRecords, listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
 import { findConflicts, conflictMessage, VARIANT_KEY_RULE } from '@kitstak/programs-engine/variants';
 import { resolveUnitPrice, describeRateRule } from '@kitstak/programs-engine/price';
@@ -20,6 +21,7 @@ import type { DomainContext } from '../_shared';
 import { logActivity } from '../activity';
 import { centsOut, shared, todayInZone, versionConflict } from './_program';
 import { requireProgram, type ProgramAccess } from './access';
+import { isProgramClientKit } from './kits';
 import { versionsFor } from './pricing';
 
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
@@ -60,8 +62,8 @@ export async function variantDTOs(executor: Executor, ctx: DomainContext, access
     executor.select().from(programAttributes).where(and(eq(programAttributes.programId, access.program.id), isNull(programAttributes.deletedAt))),
     executor.execute(
       sql`select variant_id::text as variant_id, coalesce(sum(qty), 0)::text as units, coalesce(sum(revenue_cents), 0)::text as cents
-            from pm.build_output where program_id = ${access.program.id}::uuid and deleted_at is null
-             and work_date between ${firstDayOfMonth(month)}::date and ${lastDayOfMonth(month)}::date group by 1`,
+            from pm.build_output o where o.program_id = ${access.program.id}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT}
+             and o.work_date between ${firstDayOfMonth(month)}::date and ${lastDayOfMonth(month)}::date group by 1`,
     ),
   ]);
   const statBy = new Map((stats as unknown as { rows: { variant_id: string; units: string; cents: string }[] }).rows.map((row) => [row.variant_id, row]));
@@ -297,6 +299,7 @@ export async function deleteVariant(ctx: DomainContext, id: string): Promise<voi
 /** Links a variant to a core item and or a WMS kit product (`uses_kit` edges plus the cache columns). */
 export async function linkVariantKit(ctx: DomainContext, id: string, input: { readonly coreItemId?: string | null; readonly wmsProductId?: string | null; readonly title?: string; readonly sku?: string | null }): Promise<VariantDTO> {
   const { row, access } = await loadVariant(ctx, id);
+  if (input.coreItemId && !(await isProgramClientKit(ctx, access.program, input.coreItemId))) throw invalid("Pick a kit that belongs to this program's client.");
   await db.transaction(async (tx) => {
     const edges = await listRecordLinks(shared(tx), ctx.orgId, { type: 'pm_variant', id }, { relation: 'uses_kit' });
     for (const [field, type] of [['coreItemId', 'core_item'], ['wmsProductId', 'wms_product']] as const) {

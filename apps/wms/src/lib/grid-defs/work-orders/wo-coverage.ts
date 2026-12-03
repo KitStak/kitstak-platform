@@ -160,9 +160,25 @@ export function sourceLabel(
     readonly lotNumber: string | null;
     readonly allocatedQty: number;
     readonly consumedQty: number;
+    /** Every chosen stock row when the component draws from several lots / bins. */
+    readonly sources?: readonly {
+      readonly locationCode: string | null;
+      readonly lpNumber: string | null;
+      readonly lotNumber: string | null;
+      readonly qty: number;
+    }[];
   },
   withPicking: boolean,
 ): string {
+  if (c.sources && c.sources.length > 1)
+    return c.sources
+      .map((r) =>
+        [r.locationCode, r.lpNumber ? `LP ${r.lpNumber}` : null, r.lotNumber ? `lot ${r.lotNumber}` : null]
+          .filter(Boolean)
+          .join(' · ')
+          .concat(` × ${r.qty.toLocaleString('en-US')}`),
+      )
+      .join(', ');
   const chosen = [
     c.locationCode,
     c.lpNumber ? `LP ${c.lpNumber}` : null,

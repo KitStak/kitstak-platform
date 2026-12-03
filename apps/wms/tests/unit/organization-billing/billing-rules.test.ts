@@ -229,7 +229,8 @@ describe('organization helpers', () => {
         fullSettings({ packing: { enablePackAll: true }, advanced: { keepPoNumberOnInventory: true } }),
       ),
     ).toBe(2);
-    expect(suggestClientCode('Copperline Coffee Co.')).toBe('CCCOP');
+    expect(suggestClientCode('Copperline Coffee Co.')).toBe('COPPER');
+    expect(suggestClientCode('BGTEST Client 2')).toBe('BGTEST');
     expect(suggestClientCode('Harbor')).toBe('HARBOR');
   });
 

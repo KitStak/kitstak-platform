@@ -8,6 +8,7 @@
  * Short work orders become Shortage with a "Manual Allocation - Work Order" exception.
  */
 import * as React from 'react';
+import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, ListPlus, XCircle } from 'lucide-react';
 import { UserPicker } from '@/components/shared/entity-pickers';
 import { Button } from '@/components/ui/button';
@@ -70,6 +71,19 @@ function OutcomeIcon({ outcome }: { readonly outcome: Outcome['outcome'] }) {
   if (outcome === 'shortage')
     return <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-label="Short" />;
   return <XCircle className="h-4 w-4 shrink-0 text-danger" aria-label="Not eligible" />;
+}
+
+/** The warehouse has no active Work Order job type, so no picking job can be created yet. */
+function NoJobTypeCallout() {
+  return (
+    <Callout variant="attention" title="No Work Order job type in this warehouse" className="mb-3">
+      Picking needs one. Add it in{' '}
+      <Link href="/settings/job-types" className="font-medium text-primary hover:underline">
+        Settings › Job types
+      </Link>{' '}
+      (New job type › Work orders), then run Picking again.
+    </Callout>
+  );
 }
 
 function Body({
@@ -168,6 +182,7 @@ function Body({
         description="Allocates components and creates Work Order Picking jobs to the kitting area."
       />
       <DialogBody>
+        {preview && preview.jobTypes.length === 0 ? <NoJobTypeCallout /> : null}
         {previewError ? (
           <Callout variant="error" title="Allocation check failed">
             {previewError}

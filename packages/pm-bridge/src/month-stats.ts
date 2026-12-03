@@ -6,7 +6,7 @@
  * program overview shows. Keep the two in lockstep; `programs.db.test.ts` compares them.
  */
 import { sql } from 'drizzle-orm';
-import { loadProgramBuilds, loadProgramMonthInputs, loadTrailingDays, type Executor as SharedExecutor } from '@kitstak/db/programs';
+import { COUNTED_OUTPUT, loadProgramBuilds, loadProgramMonthInputs, loadTrailingDays, type Executor as SharedExecutor } from '@kitstak/db/programs';
 import { addDays, firstDayOfMonth, isPlannableDay, lastDayOfMonth, monthOf } from '@kitstak/programs-engine/calendar';
 import { forecastMonth, type ForecastResult } from '@kitstak/programs-engine/forecast';
 import { monthCharges, type MonthResult } from '@kitstak/programs-engine/month';
@@ -34,7 +34,7 @@ export async function storedMonthCents(db: BridgeExecutor, programId: string, mo
   const [row] = await query<{ output: string; ledger: string }>(
     db,
     sql`select (select coalesce(sum(o.revenue_cents), 0)::text from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-                 where o.program_id = ${programId}::uuid and o.deleted_at is null and o.work_date between ${from}::date and ${to}::date) as output,
+                 where o.program_id = ${programId}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT} and o.work_date between ${from}::date and ${to}::date) as output,
                (select coalesce(sum(cents), 0)::text from pm.program_ledger where program_id = ${programId}::uuid and deleted_at is null and month = ${from}::date) as ledger`,
   );
   return BigInt(row?.output ?? '0') + BigInt(row?.ledger ?? '0');
@@ -49,7 +49,7 @@ export async function storedMonthsCents(db: BridgeExecutor, programId: string, f
     sql`select m.month, coalesce(sum(m.cents), 0)::text as cents from (
           select to_char(o.work_date, 'YYYY-MM') as month, o.revenue_cents as cents
             from pm.build_output o join pm.tasks t on t.id = o.build_id and t.deleted_at is null
-           where o.program_id = ${programId}::uuid and o.deleted_at is null
+           where o.program_id = ${programId}::uuid and o.deleted_at is null and ${COUNTED_OUTPUT}
              and o.work_date between ${firstDayOfMonth(from)}::date and ${lastDayOfMonth(to)}::date
           union all
           select to_char(l.month, 'YYYY-MM'), l.cents from pm.program_ledger l

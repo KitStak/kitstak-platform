@@ -21,6 +21,16 @@ const ROWS_PER_INSERT = 500;
 const quoteIdent = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 const quoteLiteral = (value: string): string => `'${value.replace(/'/g, "''")}'`;
 
+/** Columns of `table` that appear in any snapshot row, in the table's own order. */
+function snapshotColumns(
+  rows: ReadonlyArray<Record<string, unknown>>,
+  tableColumns: ReadonlyArray<{ t: string; c: string }>,
+  table: string,
+): string[] {
+  const present = new Set(rows.flatMap((r) => Object.keys(r)));
+  return tableColumns.filter((x) => x.t === table && present.has(x.c)).map((x) => x.c);
+}
+
 export async function restoreSnapshot(
   db: AppDb,
   snapshot: DataSnapshot,
@@ -58,12 +68,21 @@ export async function restoreSnapshot(
       );
     }
 
+    const tableColumns = await dbAll<{ t: string; c: string }>(
+      tx,
+      sql`SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = 'wms' ORDER BY table_name, ordinal_position`,
+    );
     for (const table of snapshot.tables) {
       const target = sql.raw(`wms.${quoteIdent(table.name)}`);
+      // Only the columns the snapshot carries: a column added after it was taken (a tenant
+      // migration) keeps its default instead of being filled with NULL.
+      const cols = snapshotColumns(table.rows, tableColumns, table.name);
+      if (cols.length === 0) continue;
+      const list = sql.raw(cols.map(quoteIdent).join(', '));
       for (let i = 0; i < table.rows.length; i += ROWS_PER_INSERT) {
         const chunk = JSON.stringify(table.rows.slice(i, i + ROWS_PER_INSERT));
         await tx.execute(
-          sql`INSERT INTO ${target} SELECT * FROM json_populate_recordset(NULL::${target}, ${chunk}::json)`,
+          sql`INSERT INTO ${target} (${list}) SELECT ${list} FROM json_populate_recordset(NULL::${target}, ${chunk}::json)`,
         );
       }
       rows += table.rows.length;

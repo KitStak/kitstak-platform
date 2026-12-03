@@ -76,7 +76,14 @@ BEGIN
 END $$`;
 
 /** Append-only. See the module comment. */
-export const TENANT_MIGRATIONS: readonly TenantMigration[] = [{ name: '0001_search_trgm_indexes', sql: SEARCH_TRGM_INDEXES }];
+export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
+  { name: '0001_search_trgm_indexes', sql: SEARCH_TRGM_INDEXES },
+  {
+    // Several source rows (lots / bins) per work order component.
+    name: '0002_wo_component_sources',
+    sql: `ALTER TABLE __TENANT__.work_order_components ADD COLUMN IF NOT EXISTS sources jsonb NOT NULL DEFAULT '[]'::jsonb`,
+  },
+];
 
 const BREAKPOINT = '--> statement-breakpoint';
 
@@ -148,7 +155,10 @@ export async function listTenantSchemas(
   db: AppDb,
   options: { readonly activeOnly?: boolean } = {},
 ): Promise<string[]> {
-  const exists = await dbAll<{ ok: boolean }>(db, sql`SELECT to_regclass('core.wms_tenants') IS NOT NULL AS ok`);
+  const exists = await dbAll<{ ok: boolean }>(
+    db,
+    sql`SELECT to_regclass('core.wms_tenants') IS NOT NULL AS ok`,
+  );
   const rows = exists[0]?.ok
     ? await dbAll<{ schema: string }>(
         db,
@@ -166,6 +176,7 @@ export async function applyTenantMigrations(
   migrations: readonly TenantMigration[] = TENANT_MIGRATIONS,
 ): Promise<TenantMigrationResult[]> {
   const results: TenantMigrationResult[] = [];
-  for (const schema of await listTenantSchemas(db)) results.push(await migrateTenantSchema(db, schema, migrations));
+  for (const schema of await listTenantSchemas(db))
+    results.push(await migrateTenantSchema(db, schema, migrations));
   return results;
 }

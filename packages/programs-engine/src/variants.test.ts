@@ -252,6 +252,17 @@ describe('inferAxes', () => {
     const twoColors = inferAxes({ text: 'GLOVE-BRN-YLW\nGLOVE-YLW-BRN' });
     expect(twoColors.axes.map((axis) => axis.name)).toEqual(['Color', 'Color 2']);
   });
+  it('keeps one hyphenated SKU whole on Auto and splits it when Dash is chosen', () => {
+    const kept = inferAxes({ text: 'BGTEST-KIT1' });
+    expect(kept.axes).toEqual([]);
+    expect(kept.rows).toEqual([
+      { raw: 'BGTEST-KIT1', attributes: {}, sku: 'BGTEST-KIT1', name: 'BGTEST-KIT1', qty: null, rate: null },
+    ]);
+    expect(kept.notes[0]?.text).toMatch(/stayed one kit/);
+    const split = inferAxes({ text: 'BGTEST-KIT1', separator: '-' });
+    expect(split.axes.map((axis) => axis.values.map((value) => value.code))).toEqual([['KIT1']]);
+    expect(split.rows[0]?.sku).toBe('BGTEST-KIT1');
+  });
   it('sends a repeated SKU to unmatched so the same variant is never made twice', () => {
     const result = inferAxes({ text: 'A-1\nB-2\nA-1' });
     expect(result.rows.map((row) => row.sku)).toEqual(['A-1', 'B-2']);
