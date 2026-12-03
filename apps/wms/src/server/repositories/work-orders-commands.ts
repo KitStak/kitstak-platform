@@ -184,6 +184,9 @@ export function componentNeed(wo: WorkOrderRecord, c: ComponentRecord): number {
   return Math.max(0, remainingQty(wo) * c.componentQty - c.allocatedQty);
 }
 
+/** Where a warehouse gets its Work Order job type (the picking error points here). */
+const WORK_ORDER_JOB_TYPE_SETUP_HREF = '/settings/job-types';
+
 async function workOrderJobType(
   tx: Tx,
   warehouseId: string,
@@ -202,8 +205,21 @@ async function workOrderJobType(
           .orderBy(asc(jt.code))
           .limit(1)
       )[0];
-  if (!row)
-    throw new DomainError('VALIDATION', 'No active Work Order job type is configured for this warehouse.');
+  if (!row) {
+    const wh = (
+      await tx
+        .select({ code: schema.warehouses.code })
+        .from(schema.warehouses)
+        .where(eq(schema.warehouses.id, warehouseId))
+        .limit(1)
+    )[0];
+    throw new DomainError(
+      'VALIDATION',
+      `No active Work Order job type in warehouse ${wh?.code ?? warehouseId}. Add one in Settings › Job types ` +
+        '(New job type › Work orders); it needs an allocation algorithm from Automation › Algorithms › Allocation algorithms.',
+      { setupHref: WORK_ORDER_JOB_TYPE_SETUP_HREF },
+    );
+  }
   if (row.warehouseId !== warehouseId)
     throw new DomainError('VALIDATION', `Job type ${row.code} belongs to another warehouse.`);
   if (row.operationType !== 'Work Order')
