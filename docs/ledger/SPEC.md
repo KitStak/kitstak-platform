@@ -1227,7 +1227,7 @@ billing contract per active client and one approved bill per client for last mon
 
 | | `kitstak` (WMS, Pulse, Projects) | `northwind-robotics` (CRM, Projects, Pulse) | `ledger-only` (nothing else) |
 |-|-|-|-|
-| Gate | in `KITSTAK_PREVIEW_ORGS` for e2e | not in the list (proves the locked screen under enforcement) | in the list |
+| Plan (e2e) | `ledger` granted in e2e global setup (grant CLI) | no `ledger` entitlement (proves the lock screen and locked rows under enforcement) | `ledger` granted in e2e global setup |
 | Customers | the 8 `core.customers` (Apex Threads, NovaForge Electronics, Copperline Coffee, Bluebird & Main, Voltbyte Labs, Summit Trail Gear, Harbor Roast Collective, Pixel & Pine inactive) with billing emails and terms | 6 CRM accounts with won deals, turned into customers through the picker | 4 typed customers |
 | Invoices | last month: one per active client from its approved WMS bill (7 invoices), plus 4 from Pulse Ready to bill and 2 from a program (GLOVE, monthly); 3 earlier months of the same shape; 2 recurring templates (monthly storage minimum, a flat account fee) | 30 typed and Pulse sourced invoices over 4 months | 12 typed invoices, 1 recurring |
 | Collections story | INV-1042 Harbor Roast: storage line in dispute, the rest part paid; Bluebird & Main paid half of one; Summit Trail 43 days past due with a missed promise; Pixel & Pine over 90 days with one write off proposal above the limit (waits for an admin); Apex Threads paid early; a credit note for Copperline applied to its next invoice; an unapplied payment from Voltbyte | same shapes with northwind names | one in each aging bucket |

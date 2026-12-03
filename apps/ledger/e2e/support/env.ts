@@ -4,9 +4,9 @@
  *
  *   E2E_BASE_URL   the running Ledger (default http://localhost:3700)
  *   E2E_WMS_URL    the running WMS, for the Send to Ledger flow (default http://localhost:3000)
- *   E2E_GATE_URL   a second Ledger with the preview gate enforced, for flows 13 and 14 (default http://localhost:3701)
- *   E2E_PORTAL_URL the Portal, gate enforced (default http://localhost:3300)
- *   E2E_CRM_URL    the CRM, gate enforced (default http://localhost:3100)
+ *   E2E_GATE_URL   a second Ledger with the plan check enforced, for flows 13 and 14 (default http://localhost:3701)
+ *   E2E_PORTAL_URL the Portal, plan check enforced (default http://localhost:3300)
+ *   E2E_CRM_URL    the CRM, plan check enforced (default http://localhost:3100)
  *   E2E_EMAIL      default admin@kitstak.io (the seeded Ledger owner)
  *   E2E_PASSWORD   default: the shared seed password in apps/wms/src/server/db/seed/access.ts
  *   DATABASE_URL   default: apps/ledger/.env.local, then the repo root .env.local
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 
 export const LEDGER_DIR = path.resolve(__dirname, '..', '..');
-const ROOT = path.resolve(LEDGER_DIR, '..', '..');
+export const ROOT = path.resolve(LEDGER_DIR, '..', '..');
 
 loadDotenv({ path: path.join(LEDGER_DIR, '.env.local'), quiet: true });
 loadDotenv({ path: path.join(ROOT, '.env.local'), quiet: true });
@@ -29,14 +29,18 @@ export const CRM_URL = process.env.E2E_CRM_URL ?? 'http://localhost:3100';
 export const ORG_SLUG = 'kitstak';
 
 /**
- * The preview gate as SPEC 3.1 runs it in e2e: enforcement on, and only `kitstak` and `ledger-only`
- * let in, so `northwind-robotics` proves the locked screen and the hidden sibling UI.
+ * The plan check as SPEC 3.1 runs it in e2e: the dev allow all rule off, so access comes from
+ * `core.entitlements` like production. Global setup grants `ledger` to the orgs in
+ * `LEDGER_ENTITLED_ORGS` through the real grant path (the `@kitstak/entitlements` grant CLI) and makes
+ * sure `NOT_ENTITLED_ORG` has no Ledger, so `northwind-robotics` proves the lock screen and the locked
+ * Ledger rows in its sibling apps.
  */
 export const KITSTAK_ORG_ID = 'a8155c1c-9d04-4b78-9906-3b0bf51c9d20';
 export const LEDGER_ONLY_ORG_ID = '5f0e2c4b-7d1a-4c8e-b3f6-1a9d2e7c4b10';
+export const LEDGER_ENTITLED_ORGS = ['kitstak', 'ledger-only'] as const;
+export const NOT_ENTITLED_ORG = 'northwind-robotics';
 export const GATE_ENV: Readonly<Record<string, string>> = {
   ENTITLEMENTS_DEV_ALLOW_ALL: '0',
-  KITSTAK_PREVIEW_ORGS: `${KITSTAK_ORG_ID},${LEDGER_ONLY_ORG_ID}`,
 };
 export const AUTH_STATE = path.join(LEDGER_DIR, 'test-results', '.auth', 'admin.json');
 

@@ -12,7 +12,7 @@ import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
 export const LEDGER_ONLY_SLUG = 'ledger-only';
-/** Fixed, so a reseed keeps the id that `KITSTAK_PREVIEW_ORGS` lists for e2e. */
+/** Fixed, so a reseed keeps the id the e2e flows read (e2e/support/env.ts). */
 export const LEDGER_ONLY_ORG_ID = '5f0e2c4b-7d1a-4c8e-b3f6-1a9d2e7c4b10';
 /** Same dev only default as the WMS seed (apps/wms/src/server/db/seed/access.ts); SEED_PASSWORD wins. */
 const DEV_PASSWORD_FALLBACK = 'KitStak!demo2026';

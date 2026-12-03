@@ -129,9 +129,11 @@ load and clear in `domain/sample.ts`. Seed step 3 (`seed/opening.ts`); `pnpm db:
 `ledger-only`). Flow 11 `e2e/migration.spec.ts`, flow 15 `e2e/axe.spec.ts` (WCAG 2.1 A and AA, no serious or critical issue on 13 screens).
 On Windows, start `pnpm dev` first and let Playwright reuse it: a server Playwright starts cold can reload pages while it compiles.
 Flow 2 `e2e/invoices.spec.ts` (a hand made invoice with a taxed line, preview, send, PDF totals, the view link with no login).
-Flows 13 and 14 `e2e/gate.spec.ts` run with the gate enforced: `playwright.config.ts` starts a second Ledger on 3701 (`.next-gate`) and the
-Portal (3300) and CRM (3100) with `ENTITLEMENTS_DEV_ALLOW_ALL=0` and `KITSTAK_PREVIEW_ORGS` = kitstak and ledger-only (`GATE_ENV` in
-`e2e/support/env.ts`). Flow 13 signs northwind people in with the CRM seed's password. Flow 12 finds nav links by test id (`nav-<id>`,
+Flows 13 and 14 `e2e/gate.spec.ts` run with the plan check enforced: `playwright.config.ts` starts a second Ledger on 3701 (`.next-gate`) and the
+Portal (3300) and CRM (3100) with `ENTITLEMENTS_DEV_ALLOW_ALL=0` (`GATE_ENV` in `e2e/support/env.ts`); global setup grants `ledger` to kitstak
+and ledger-only with the `@kitstak/entitlements` grant CLI and revokes any open Ledger row of northwind-robotics (`setUpLedgerEntitlements`
+in `e2e/support/db.ts`). Northwind sees the plan lock screen in Ledger, no Ledger tile or money cards on the Portal home, a locked
+"Open Ledger" in the Portal palette and a locked Ledger row in the CRM switcher. Flow 13 signs northwind people in with the CRM seed's password. Flow 12 finds nav links by test id (`nav-<id>`,
 `mobile-nav-<id>`), never by name. Flow 10 deletes the seed step 10 WMS draft dated in the reopened month from the drafts step before
 closing, and reads the accrual Pulse prefills before adding the Apex row. Full run 2026-12-02: 68 tests in 4 projects pass (a Windows
 worker crash, 0xC0000409, can take one test down; rerun that file).

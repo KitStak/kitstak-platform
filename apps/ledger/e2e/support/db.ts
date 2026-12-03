@@ -1,7 +1,7 @@
 /** Test data for the flows: a fresh Ledger seed for the kitstak org, and small reads to find ids and check the books. */
 import { execSync } from 'node:child_process';
 import { Client } from 'pg';
-import { databaseUrl, LEDGER_DIR, ORG_SLUG } from './env';
+import { databaseUrl, LEDGER_DIR, LEDGER_ENTITLED_ORGS, NOT_ENTITLED_ORG, ORG_SLUG, ROOT } from './env';
 
 /** Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, a few seconds). */
 export function reseedLedger(): void {
@@ -13,6 +13,35 @@ export function reseedLedger(): void {
     stdio: 'pipe',
     timeout: 180_000,
   });
+}
+
+/**
+ * Runs the manual entitlement CLI (`pnpm --filter @kitstak/entitlements grant`, the same path an
+ * operator uses, docs/DEPLOYMENT.md) against the local database. The slugs are constants.
+ */
+function entitlementCli(action: 'grant' | 'revoke', slug: string): void {
+  const url = databaseUrl();
+  execSync(`pnpm --filter @kitstak/entitlements grant ${action} ${slug} ledger`, {
+    cwd: ROOT,
+    env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
+    stdio: 'pipe',
+    timeout: 120_000,
+  });
+}
+
+/**
+ * The plan check the gated servers enforce (SPEC 3.1): `kitstak` and `ledger-only` get Ledger
+ * through a manual grant; `northwind-robotics` must not have it, so a Ledger row that would open
+ * the app there is revoked (a manual revoke reads as locked). Idempotent.
+ */
+export async function setUpLedgerEntitlements(): Promise<void> {
+  for (const slug of LEDGER_ENTITLED_ORGS) entitlementCli('grant', slug);
+  const open = await query<{ status: string }>(
+    `select e.status from core.entitlements e join core.organization o on o.id = e.org_id
+      where o.slug = $1 and e.module = 'ledger' and not (e.status = 'canceled' and e.source = 'manual')`,
+    [NOT_ENTITLED_ORG],
+  );
+  if (open.length > 0) entitlementCli('revoke', NOT_ENTITLED_ORG);
 }
 
 export async function query<T extends object>(text: string, values: readonly unknown[] = []): Promise<T[]> {

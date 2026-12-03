@@ -11,9 +11,10 @@ import { AUTH_STATE, BASE_URL, CRM_URL, GATE_ENV, GATE_URL, PORTAL_URL, WMS_URL 
  * one at a time against the local database (e2e/support/env.ts refuses a remote one).
  *   E2E_BASE_URL=http://localhost:3711 npx playwright test
  *
- * Flows 13 and 14 need the preview gate enforced (SPEC 3.1: ENTITLEMENTS_DEV_ALLOW_ALL=0 and
- * KITSTAK_PREVIEW_ORGS holding kitstak and ledger-only), so a second Ledger runs on E2E_GATE_URL
- * with its own build folder, and the Portal and CRM run with the same gate. The other flows keep
+ * Flows 13 and 14 need the plan check enforced (SPEC 3.1: ENTITLEMENTS_DEV_ALLOW_ALL=0, so access
+ * comes from core.entitlements; global setup grants ledger to kitstak and ledger-only through the
+ * grant CLI and leaves northwind-robotics without it), so a second Ledger runs on E2E_GATE_URL
+ * with its own build folder, and the Portal and CRM run with the same rule. The other flows keep
  * the dev rule on E2E_BASE_URL.
  *
  * SPEC 13: each phase's flows pass at 1440 and 390 wide, in light and in dark (4 projects).
