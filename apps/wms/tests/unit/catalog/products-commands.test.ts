@@ -443,7 +443,7 @@ describe('listings', () => {
 });
 
 describe('imports', () => {
-  it('creates products and refuses kits', async () => {
+  it('creates products, kit shells, and refuses bundles', async () => {
     await applyProductImport(importCtx(), {
       clientCode: 'acme',
       sku: 'IMP-1',
@@ -473,16 +473,28 @@ describe('imports', () => {
       expiryFormat: 'yyyy-MM-dd',
     });
     expect(p?.productGroupId).toBeTruthy();
+
+    const kit = await applyProductImport(importCtx(2), {
+      clientCode: 'ACME',
+      sku: 'IMP-K',
+      name: 'k',
+      barcode: 'k',
+      productType: 'Kit',
+    });
+    expect(kit.message).toMatch(/Kit to Stock/);
+    const k = (await w.db.select().from(schema.products).where(eq(schema.products.sku, 'IMP-K')).limit(1))[0];
+    expect(k).toMatchObject({ productCategory: 'Kit', kitType: 'Kit to Stock' });
+
     await expect(
       async () =>
-        await applyProductImport(importCtx(2), {
+        await applyProductImport(importCtx(3), {
           clientCode: 'ACME',
-          sku: 'IMP-K',
-          name: 'k',
-          barcode: 'k',
-          productType: 'Kit',
+          sku: 'IMP-B',
+          name: 'b',
+          barcode: 'b',
+          productType: 'Bundle',
         }),
-    ).rejects.toThrow(/Kit-components/);
+    ).rejects.toThrow(/Bundle/);
   });
 
   it('updates only provided columns', async () => {

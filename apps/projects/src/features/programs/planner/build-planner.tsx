@@ -266,8 +266,10 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
       void create();
       return;
     }
-    // A focused input owns typing, paste and IME. Arrow keys, Enter and Tab still move the grid.
-    if (inField && !['Enter', 'Tab', 'Escape'].includes(event.key) && !event.key.startsWith('Arrow') && !(meta && event.key.toLowerCase() === 'd')) return;
+    // A focused input owns typing, paste and IME for its own cell. Arrow keys, Enter and Tab still
+    // move the grid. With a block selected, Delete and digits apply to the whole block.
+    const blockKey = multi && !meta && (event.key === 'Delete' || event.key === 'Backspace' || /^[0-9.]$/.test(event.key));
+    if (inField && !blockKey && !['Enter', 'Tab', 'Escape'].includes(event.key) && !event.key.startsWith('Arrow') && !(meta && event.key.toLowerCase() === 'd')) return;
     if (meta && event.key.toLowerCase() === 'd') {
       event.preventDefault();
       setCells(event.shiftKey ? fillDown(cells, block, infoOf) : fillRight(cells, block, infoOf));
@@ -325,9 +327,12 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     const target = event.target;
-    if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    const inField = target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
     const textData = event.clipboardData.getData('text/plain');
     if (!textData) return;
+    // One plain value pastes into the focused cell's input. Rows or columns copied from a
+    // spreadsheet (tabs or line breaks) fill the grid from the focused cell.
+    if (inField && !/[\t\r\n]/.test(textData)) return;
     event.preventDefault();
     const lines = textData.replace(/\r/g, '').split('\n').filter((line, index, list) => line !== '' || index < list.length - 1);
     const next = new Map(cells);

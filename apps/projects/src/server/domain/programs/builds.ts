@@ -13,6 +13,7 @@ import { fromScaled, maxCents, mulQuantityPrice, quantityToScaled, ZERO } from '
 import { nextWorkDay } from '@kitstak/programs-engine/schedule';
 import { linkRecords } from '@kitstak/db/record-links';
 import { db, type Executor } from '@/server/db';
+import { isIsoDate } from '@/lib/dates';
 import { ranksBetween } from '@/lib/rank';
 import { builds, programVariants, statuses, tasks, watchers, type Build, type Project, type ProgramSettingsRow, type Status } from '@/server/db/schema';
 import { conflict, invalid, isDomainError, locked, notFound } from '@/server/errors';
@@ -40,25 +41,62 @@ const QTY = /^\d{1,8}(\.\d{1,3})?$/;
 
 /**
  * Postgres and library throws inside a build write become a message the planner and the agent
- * can show. Anything else still surfaces as an internal error.
+ * can show. Anything else still surfaces as an internal error. The original error is logged
+ * before it is replaced, so a real bug still leaves a trace.
+ *
+ * `plan` maps the errors a plan or edit of builds can cause. `status` is for cancel and restore,
+ * where the same transaction also refreshes the ledger and writes activity: only a timeout is
+ * mapped there, so a ledger bug is not reported as bad input.
  */
-function buildWriteError(error: unknown): never {
+function buildWriteError(error: unknown, scope: 'plan' | 'status' = 'plan'): never {
   if (isDomainError(error)) throw error;
-  if (error instanceof RangeError) throw invalid('Use a quantity with up to 3 decimals, below 100,000,000.');
+  const mapped = scope === 'plan' ? planWriteError(error) : statusWriteError(error);
+  if (!mapped) throw error;
+  console.error('[programs] build write failed', error);
+  throw mapped;
+}
+
+function statusWriteError(error: unknown): Error | null {
   const pg = pgError(error);
-  const text = pg?.message ?? '';
-  if (pg?.code === '23502') throw invalid(pg.column ? `A required field was empty (${pg.column.replace(/_/g, ' ')}).` : 'A required field was empty.');
-  if (pg?.code === '23514' && pg.constraint === 'builds_planned_qty_check') throw invalid('Use a quantity above 0 and below 100,000,000.');
-  if (pg?.code === '23514') throw invalid('That build did not pass a check. Look at the quantity, date and variant.');
-  if (pg?.code === '22P02') throw invalid('A number or date was not valid.');
-  if (pg?.code === '22023' || /time zone/i.test(text)) throw invalid("This program's time zone is not valid. Fix it in program settings.");
-  if (pg?.code === '57014') throw invalid('That change took too long. Try fewer builds at once.');
-  if (pg?.code === '23505') throw conflict('Those builds collide with a row that already exists. Reload and try again.');
-  if (pg?.code === '23503') throw invalid('A variant, status or person on this plan no longer exists.');
-  if (pg?.code === 'KP105' && text.includes('variant_of_other_program')) throw invalid('That variant is not part of this program.');
-  if (pg?.code === 'KP105') throw invalid('A build did not match its task. Reload and try again.');
-  if (pg?.code === 'KP101') throw invalid('A build cannot be a subtask.');
-  throw error;
+  if (pg?.code === '57014') return invalid('That change took too long. Try fewer builds at once.');
+  return null;
+}
+
+function planWriteError(error: unknown): Error | null {
+  if (error instanceof RangeError) return invalid('Use a quantity with up to 3 decimals, below 100,000,000.');
+  const pg = pgError(error);
+  if (!pg) return null;
+  const text = pg.message ?? '';
+  switch (pg.code) {
+    case '23502':
+      return invalid(pg.column ? `A required field was empty (${pg.column.replace(/_/g, ' ')}).` : 'A required field was empty.');
+    case '23514':
+      return pg.constraint === 'builds_planned_qty_check'
+        ? invalid('Use a quantity above 0 and below 100,000,000.')
+        : invalid('That build did not pass a check. Look at the quantity, date and variant.');
+    case '22P02':
+      return invalid('A number or date was not valid.');
+    case '22007':
+    case '22008':
+      return invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
+    case '22023':
+      // Only an unknown time zone name. Other bad parameters stay internal.
+      return /time zone/i.test(text) ? invalid("This program's time zone is not valid. Fix it in program settings.") : null;
+    case '57014':
+      return invalid('That change took too long. Try fewer builds at once.');
+    case '23505':
+      return conflict('Those builds collide with a row that already exists. Reload and try again.');
+    case '23503':
+      return invalid('A variant, status or person on this plan no longer exists.');
+    case 'KP105':
+      return text.includes('variant_of_other_program')
+        ? invalid('That variant is not part of this program.')
+        : invalid('A build did not match its task. Reload and try again.');
+    case 'KP101':
+      return invalid('A build cannot be a subtask.');
+    default:
+      return null;
+  }
 }
 
 // --- Containers ----------------------------------------------------------------------------------
@@ -148,7 +186,7 @@ export async function insertBuild(
   input: InsertBuildInput,
   options: { readonly statusList?: readonly Status[]; readonly quiet?: boolean; readonly logVerb?: string } = {},
 ): Promise<{ taskId: string; number: number }> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.buildDate)) throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
+  if (!isIsoDate(input.buildDate)) throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
   const plannedQty = asQty(input.plannedQty);
   assertQty(plannedQty);
   if (input.rateOverride) {
@@ -507,8 +545,12 @@ async function insertBuildBatch(
   const ready: { variantId: string | null; buildDate: IsoDate; plannedQty: string; assigneeId: string | null; title: string | null }[] = [];
   for (const row of rows) {
     const plannedQty = asQty(row.plannedQty);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.buildDate)) throw invalid('Pick a valid build date.', { buildDate: 'Pick a valid date.' });
-    if (!QTY.test(plannedQty) || quantityToScaled(plannedQty) <= ZERO) {
+    if (!isIsoDate(row.buildDate)) throw invalid(`${row.buildDate} is not a real date. Pick a valid build date.`, { buildDate: 'Pick a valid date.' });
+    if (plannedQty !== '' && !QTY.test(plannedQty)) {
+      skipped.push({ reason: `${plannedQty} is not a quantity. Use a number with up to 3 decimals.`, variantId: row.variantId, date: row.buildDate });
+      continue;
+    }
+    if (plannedQty === '' || quantityToScaled(plannedQty) <= ZERO) {
       skipped.push({ reason: 'The qty is 0, so this line plans nothing.', variantId: row.variantId, date: row.buildDate });
       continue;
     }
@@ -1160,7 +1202,7 @@ async function changeBuildStatus(ctx: DomainContext, ids: readonly string[], cat
         }
         changed += moving.length;
       } catch (error) {
-        buildWriteError(error);
+        buildWriteError(error, 'status');
       }
     });
   }

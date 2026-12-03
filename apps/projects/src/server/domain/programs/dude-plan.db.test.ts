@@ -272,4 +272,18 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     expect(result.skipped[0]?.reason).toMatch(/closed/i);
     expect(isDomainError(result)).toBe(false);
   });
+
+  it('refuses a date that does not exist with a named message, not an internal error', async () => {
+    const error = await programs
+      .createBuilds(owner, 'DUDE', [{ variantId: variant.DW302!, buildDate: '2026-02-31', plannedQty: '10' }])
+      .then(() => null, (thrown: unknown) => thrown);
+    expect(isDomainError(error)).toBe(true);
+    expect((error as Error).message).toMatch(/2026-02-31 is not a real date/);
+  });
+
+  it('skips a qty that is not a number with its own reason', async () => {
+    const result = await programs.createBuilds(owner, 'DUDE', [{ variantId: variant.DW302!, buildDate: '2026-12-04', plannedQty: 'ten' }]);
+    expect(result.createdIds).toEqual([]);
+    expect(result.skipped[0]?.reason).toMatch(/ten is not a quantity/);
+  });
 });
