@@ -35,6 +35,7 @@ import { Field, MetaChip, TrackFlag } from '../wo-ui';
 import { chosenQty, suggestedLines, toSourceLine } from './source-pick';
 import {
   EMPTY_SOURCE,
+  overBuildWarning,
   sourceCoveredQty,
   sourceFromLines,
   type FormErrors,
@@ -43,6 +44,28 @@ import {
 } from './wo-form';
 
 type Patch = (p: Partial<WoForm>) => void;
+
+/**
+ * Focusing a pre-filled field (Tab or click) selects its whole value, so typing replaces the
+ * default instead of appending to it (Kit quantity 1 + "130" gave 1130). The mouseup that ends
+ * the focusing click would drop the selection, so it re-selects and is cancelled; later clicks in
+ * the focused field place the caret as usual.
+ */
+function useSelectAllOnFocus() {
+  const focusingClick = React.useRef(false);
+  return {
+    onMouseDown: (e: React.MouseEvent<HTMLInputElement>) => {
+      focusingClick.current = document.activeElement !== e.currentTarget;
+    },
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
+    onMouseUp: (e: React.MouseEvent<HTMLInputElement>) => {
+      if (!focusingClick.current) return;
+      focusingClick.current = false;
+      e.preventDefault();
+      e.currentTarget.select();
+    },
+  };
+}
 
 /**
  * Kit quantity input. Unlike the shared NumberInput (which rounds to its decimals), it never
@@ -67,6 +90,7 @@ export function KitQtyInput({
   const show = (v: number | null) => (v === null || v === undefined || Number.isNaN(v) ? '' : String(v));
   const [text, setText] = React.useState(() => show(value));
   const [focused, setFocused] = React.useState(false);
+  const selectAll = useSelectAllOnFocus();
   React.useEffect(() => {
     if (!focused) setText(show(value));
   }, [value, focused]);
@@ -89,7 +113,12 @@ export function KitQtyInput({
       disabled={disabled}
       invalid={invalid}
       aria-describedby={describedBy}
-      onFocus={() => setFocused(true)}
+      onMouseDown={selectAll.onMouseDown}
+      onMouseUp={selectAll.onMouseUp}
+      onFocus={(e) => {
+        setFocused(true);
+        selectAll.onFocus(e);
+      }}
       onBlur={() => setFocused(false)}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -130,6 +159,7 @@ export function GeneralStep({
   /** The on-blur uniqueness check is running. */
   readonly codeChecking?: boolean;
 }) {
+  const selectAllCode = useSelectAllOnFocus();
   const loadOrders = React.useCallback(
     async (q: string, signal: AbortSignal) =>
       (
@@ -208,6 +238,7 @@ export function GeneralStep({
                 <Spinner className="h-3.5 w-3.5" label="Checking code" />
               ) : undefined
             }
+            {...selectAllCode}
             onChange={(e) => onChange({ code: e.target.value })}
           />
           {codeError && !form.code ? (
@@ -409,6 +440,8 @@ export function KitStep({
   // Keep invalid totals (e.g. 399999996) out of the component chips.
   const qty = kitQtyError(form.requestedQty) ? 0 : (form.requestedQty ?? 0);
   const totalUnits = (kit?.components ?? []).reduce((s, c) => s + c.bomQty * qty, 0);
+  const overBuild =
+    kit && form.warehouseId && !lockCore ? overBuildWarning(form.requestedQty, kit.netKittingCapacity) : null;
   const assigning = assigningExternal;
   const [autoAssigned, setAutoAssigned] = React.useState(false);
   const autoAssign = async () => {
@@ -622,6 +655,12 @@ export function KitStep({
               />
             </Field>
           </div>
+        ) : null}
+        {overBuild ? (
+          <Callout variant="attention" title="More kits than the stock can build">
+            {overBuild}. You&rsquo;ll be asked to confirm before continuing; lower the kit quantity, or
+            receive more component stock before the build.
+          </Callout>
         ) : null}
       </div>
 

@@ -4,6 +4,7 @@
  * keys the steps render (`data-field`), so the wizard can jump to and focus the first error.
  */
 import {
+  kitQtyError,
   workOrderInputSchema,
   type BuildFor,
   type WorkOrderInput,
@@ -261,6 +262,21 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   actualFinishAt: 'Actual finish date',
   kittingInstructions: 'Kitting instructions',
 };
+
+/**
+ * The kit quantity is more than the usable component stock can build (net kitting capacity), or
+ * null. A warning the user confirms, not a validation error: stock may arrive before the build.
+ * Invalid quantities, and a kit that hasn't loaded (capacity null), give null.
+ */
+export function overBuildWarning(
+  requestedQty: number | null | undefined,
+  capacity: number | null | undefined,
+): string | null {
+  if (capacity === null || capacity === undefined || kitQtyError(requestedQty)) return null;
+  const qty = requestedQty ?? 0;
+  if (qty <= capacity) return null;
+  return `${qty.toLocaleString('en-US')} kits is more than the ${capacity.toLocaleString('en-US')} the usable component stock can build`;
+}
 
 /** State of the kit fetch the Kit step depends on (the wizard owns the query). */
 export interface KitLoadState {
