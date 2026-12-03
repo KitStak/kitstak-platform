@@ -66,6 +66,7 @@ import { qk } from '@/lib/query-keys';
 import { routes } from '@/lib/routes';
 import type {
   LaborClassDTO,
+  LogCrewHoursDTO,
   LogGridDTO,
   LogGridRowDTO,
   LogGridTaskDTO,
@@ -104,7 +105,8 @@ import {
   type RowReadout,
 } from './log-math';
 
-type LineStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'stale';
+/** `suggested`: filled from the Crew time clock and not saved; it is written only when the person saves it. */
+type LineStatus = 'idle' | 'dirty' | 'suggested' | 'saving' | 'saved' | 'error' | 'stale';
 
 interface Line {
   readonly key: string;
@@ -165,7 +167,7 @@ function lineFromEntry(entry: ProductionEntryDTO, key = `e:${entry.id}`): Line {
 }
 
 const busy = (line: Line): boolean =>
-  line.status === 'dirty' || line.status === 'saving' || line.status === 'error';
+  line.status === 'dirty' || line.status === 'suggested' || line.status === 'saving' || line.status === 'error';
 
 /**
  * A line Projects owns: a build day or program time. Pulse refuses any change to it, so the grid
@@ -578,7 +580,7 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
         return;
       }
       if (sameValues(line.values, line.saved) && line.status !== 'error') {
-        if (line.status === 'dirty') update(key, (item) => ({ ...item, status: 'idle', message: null }));
+        if (line.status === 'dirty' || line.status === 'suggested') update(key, (item) => ({ ...item, status: 'idle', message: null }));
         return;
       }
       if (!line.entry && isBlank(line.values)) {
@@ -1120,6 +1122,71 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
     [bulkApply, grid.shiftHours, setLines],
   );
 
+  /**
+   * "Use these hours" (docs/crew/SPEC.md 8.2): puts the Crew time clock's people and labor hours on the
+   * job's lines. Nothing is saved: the lines wait as "From Crew, not saved" until the person saves them.
+   */
+  const fillFromCrew = useCallback(
+    (row: LogGridRowDTO, suggestions: readonly LogCrewHoursDTO[]) => {
+      const current = linesRef.current.filter((line) => line.jobId === row.jobId && !fromProjects(line) && !line.entry?.locked);
+      const filled: { key: string; values: LineValues }[] = [];
+      const added: Line[] = [];
+      suggestions.forEach((item, index) => {
+        const fill = (base: LineValues): LineValues =>
+          applyField(applyField({ ...base, laborClassId: item.laborClassId }, 'people', String(item.people)), 'hours', tidy(item.laborHours));
+        const match =
+          current.find((line) => line.values.laborClassId === item.laborClassId) ??
+          (index === 0 ? current.find((line) => !line.entry && isBlank(line.values)) : undefined);
+        if (match) filled.push({ key: match.key, values: fill(match.values) });
+        else {
+          const line = draftLine(row, item.laborClassId);
+          added.push({ ...line, values: fill(line.values), status: 'suggested' });
+        }
+      });
+      const byKey = new Map(filled.map((item) => [item.key, item.values]));
+      setLines((previous) => {
+        const next = previous.map((line) =>
+          byKey.has(line.key) ? { ...line, values: byKey.get(line.key)!, status: 'suggested' as const, message: null } : line,
+        );
+        if (added.length === 0) return next;
+        const last = next.map((item) => item.jobId).lastIndexOf(row.jobId);
+        return [...next.slice(0, last + 1), ...added, ...next.slice(last + 1)];
+      });
+      toast.success(`Crew hours are on ${row.jobNumber}`, 'Check the numbers, then press Save. Nothing is saved until you do.');
+    },
+    [setLines],
+  );
+
+  const saveCrewLines = useCallback(
+    (jobId: string) => {
+      for (const line of linesRef.current) if (line.jobId === jobId && line.status === 'suggested') void saveLine(line.key);
+    },
+    [saveLine],
+  );
+
+  const dropCrewLines = useCallback(
+    (jobId: string) => {
+      setLines((previous) => {
+        // A new line Crew added goes away; a line that was there before gets back what it had.
+        const others = previous.filter((line) => line.jobId === jobId && (line.entry || line.status !== 'suggested'));
+        let keptOne = others.length > 0;
+        return previous.flatMap((line) => {
+          if (line.jobId !== jobId || line.status !== 'suggested') return [line];
+          if (!line.entry && keptOne) return [];
+          keptOne = true;
+          return [{ ...line, values: line.saved, status: 'idle' as const, message: null }];
+        });
+      });
+    },
+    [setLines],
+  );
+
+  const crewByJob = useMemo(() => {
+    const map = new Map<string, LogCrewHoursDTO[]>();
+    for (const item of grid.crewHours ?? []) map.set(item.jobId, [...(map.get(item.jobId) ?? []), item]);
+    return map;
+  }, [grid.crewHours]);
+
   const clearLine = useCallback(
     async (line: Line) => {
       if (!line.entry) {
@@ -1288,7 +1355,7 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       jobs: grid.rows.length,
       money: seesMoney ? moneyReadout(entries) : null,
       unsaved: lines.filter(
-        (line) => line.status === 'dirty' || line.status === 'saving' || line.status === 'error',
+        (line) => line.status === 'dirty' || line.status === 'suggested' || line.status === 'saving' || line.status === 'error',
       ).length,
       stuck: lines.filter((line) => line.status === 'error').length,
     };
@@ -1629,6 +1696,16 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                   </div>
                 );
               })}
+              {canEdit && crewByJob.has(row.jobId) ? (
+                <CrewChip
+                  jobNumber={row.jobNumber}
+                  suggestions={crewByJob.get(row.jobId)!}
+                  waiting={jobLines.some((line) => line.status === 'suggested')}
+                  onUse={() => fillFromCrew(row, crewByJob.get(row.jobId)!)}
+                  onSave={() => saveCrewLines(row.jobId)}
+                  onDrop={() => dropCrewLines(row.jobId)}
+                />
+              ) : null}
             </li>
           );
         })}
@@ -1636,6 +1713,56 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
     </div>
   );
 });
+
+/** "Crew: 46.50 labor hours, 6 people" under a job, with Use these hours, then Save. */
+function CrewChip({
+  jobNumber,
+  suggestions,
+  waiting,
+  onUse,
+  onSave,
+  onDrop,
+}: {
+  readonly jobNumber: string;
+  readonly suggestions: readonly LogCrewHoursDTO[];
+  readonly waiting: boolean;
+  readonly onUse: () => void;
+  readonly onSave: () => void;
+  readonly onDrop: () => void;
+}) {
+  const hours = suggestions.reduce((total, item) => total + Math.round(Number(item.laborHours) * 100), 0) / 100;
+  const people = suggestions.reduce((total, item) => total + item.people, 0);
+  const still = suggestions.reduce((total, item) => total + item.stillWorking, 0);
+  const button =
+    'rounded-sm font-medium text-fg underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  return (
+    <p
+      data-testid={`crew-chip-${jobNumber}`}
+      className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-sunken px-2 py-1 text-xs text-fg-secondary xl:ml-[204px]"
+    >
+      <Users aria-hidden className="size-3.5 shrink-0" />
+      <span>
+        Crew: {hours.toFixed(2)} labor hours, {people} {people === 1 ? 'person' : 'people'}
+        {still > 0 ? `, ${still} still clocked in` : ''}
+      </span>
+      {waiting ? (
+        <>
+          <span className="text-warning-text">From Crew, not saved yet.</span>
+          <button type="button" className={button} onClick={onSave}>
+            Save
+          </button>
+          <button type="button" className={button} onClick={onDrop}>
+            Put it back
+          </button>
+        </>
+      ) : (
+        <button type="button" className={button} onClick={onUse}>
+          Use these hours
+        </button>
+      )}
+    </p>
+  );
+}
 
 /** "4,576 kits": the job's own unit word, which is already plural. */
 function units(value: number, unitLabel: string): string {
@@ -1660,6 +1787,10 @@ function LineState({
       {line.status === 'saving' ? (
         <span className="flex items-center gap-1 text-fg-muted">
           <Loader2 aria-hidden className="size-3.5 animate-spin" /> <span className="xl:sr-only">Saving</span>
+        </span>
+      ) : line.status === 'suggested' ? (
+        <span className="flex items-center gap-1 text-warning-text">
+          <CircleDashed aria-hidden className="size-3.5" /> <span className="xl:sr-only">From Crew, not saved</span>
         </span>
       ) : line.status === 'dirty' ? (
         <span className="flex items-center gap-1 text-fg-muted">

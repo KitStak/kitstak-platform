@@ -39,6 +39,8 @@ export const settings = pulseSchema.table('settings', {
   wmsSyncMaterials: boolean('wms_sync_materials').notNull().default(true),
   wmsSyncVas: boolean('wms_sync_vas').notNull().default(true),
   wmsSyncBilling: boolean('wms_sync_billing').notNull().default(true),
+  /** Where billed memo comes from: 'wms' or 'ledger' (migration 0018). Ledger's first sent invoice switches it. */
+  billedSource: text('billed_source').notNull().default('wms'),
   /** Off: the warehouse contract no longer sets job prices (migration 0011). */
   wmsContractPrices: boolean('wms_contract_prices').notNull().default(true),
   wmsBillingOpsInProfit: text('wms_billing_ops_in_profit').array().notNull().default([]),

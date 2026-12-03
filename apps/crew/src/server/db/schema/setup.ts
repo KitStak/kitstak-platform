@@ -17,7 +17,11 @@ export const settings = crewSchema.table('settings', {
   numberPrefixTemp: text('number_prefix_temp').notNull().default('T-'),
   numberSeq: integer('number_seq').notNull().default(1000),
   indirectBp: integer('indirect_bp').notNull().default(0),
+  /** The labor class the plan prices temps at (0008). */
+  planTempClassId: uuid('plan_temp_class_id'),
   onboarding: jsonb('onboarding').$type<Record<string, unknown>>().notNull().default({}),
+  /** Earning codes and provider ids for the payroll provider files (0010); `{}` = the defaults. */
+  payrollCodes: jsonb('payroll_codes').$type<Record<string, unknown>>().notNull().default({}),
   sampleLoadedAt: tstz('sample_loaded_at'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -110,6 +114,8 @@ export const laborClasses = crewSchema.table('labor_classes', {
   kind: text('kind').notNull().default('employee'),
   isDefault: boolean('is_default').notNull().default(false),
   pulseLaborClassId: uuid('pulse_labor_class_id'),
+  /** Typed hourly wage for the plan's temp cost estimate when Pulse is absent (0008, pay rights only). */
+  wageCents: integer('wage_cents'),
   archivedAt: tstz('archived_at'),
   deletedAt: deletedAt(),
   ...src(),

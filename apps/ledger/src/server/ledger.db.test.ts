@@ -98,7 +98,7 @@ describe.skipIf(!ready)('the ledger books on the database', () => {
               (select default_terms_id::text from ledger.settings where org_id = $1) as def`,
       [orgA.orgId],
     );
-    expect(rows[0]).toMatchObject({ accounts: 46, terms: 6, seqs: 6 });
+    expect(rows[0]).toMatchObject({ accounts: 46, terms: 6, seqs: 10 });
     expect(rows[0]!.def).not.toBeNull();
   });
 

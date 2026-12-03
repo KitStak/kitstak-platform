@@ -114,7 +114,7 @@ export type PlanLineUnit = (typeof PLAN_LINE_UNITS)[number];
 export const LINK_TARGET_TYPES = ['crm_deal', 'crm_account', 'wms_work_order', 'wms_shipment_order', 'wms_client', 'pm_project', 'pm_task', 'pm_program', 'pm_build'] as const;
 export type LinkTargetType = (typeof LINK_TARGET_TYPES)[number];
 
-export const STREAM_SOURCES = ['manual', 'csv', 'wms', 'crm', 'projects', 'punch', 'system', 'sample'] as const;
+export const STREAM_SOURCES = ['manual', 'csv', 'wms', 'crm', 'projects', 'punch', 'system', 'sample', 'crew', 'ledger'] as const;
 export type StreamSource = (typeof STREAM_SOURCES)[number];
 
 export const INDIRECT_REASONS = ['meeting', 'training', 'cleanup', 'waiting', 'maintenance', 'break', 'other'] as const;

@@ -1,0 +1,126 @@
+/**
+ * CRM accounts as Ledger customers (docs/ledger/SPEC.md 9.6) on the real database: the picker lists
+ * accounts with no customer link and reads their email (own column, else a linked contact) and terms
+ * (own column, else a won deal's); "Add from CRM" makes the core customer, its profile with
+ * `crm_account_item_id`, and the `crm.customer_links` row; the bridge then maps the account to the
+ * customer and the account leaves the picker. Without the CRM tables the picker is not offered.
+ * Skipped when no database answers or the crm schema is not migrated here.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import { customersForCrmItems, type BridgeExecutor } from '@kitstak/ledger-bridge';
+import { dbGuardStatus } from '@/server/db/system';
+import { ensureLedgerSetup } from '@/server/domain/setup';
+import { addCustomerFromCrm, crmAccountsToAdd, parseTermsText } from '@/server/domain/crm-accounts';
+import type { DomainContext } from './_shared';
+import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
+
+const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
+
+async function crmHere(org: TestOrg): Promise<boolean> {
+  const [row] = await org.query<{ ok: boolean }>("select to_regclass('crm.items') is not null and to_regclass('crm.customer_links') is not null as ok");
+  return row?.ok === true;
+}
+
+describe('payment terms text from the CRM', () => {
+  it('reads Net N and Due on receipt, and nothing else', () => {
+    expect(parseTermsText('Net 30')).toEqual({ kind: 'net_days', days: 30 });
+    expect(parseTermsText('net45 days')).toEqual({ kind: 'net_days', days: 45 });
+    expect(parseTermsText('Due on receipt')).toEqual({ kind: 'due_on_receipt' });
+    expect(parseTermsText('whenever')).toBeNull();
+    expect(parseTermsText(null)).toBeNull();
+  });
+});
+
+describe.skipIf(!ready)('CRM accounts become Ledger customers (SPEC 9.6)', () => {
+  let org: TestOrg;
+  let owner: DomainContext;
+  let has: boolean;
+  let beacon: string;
+  let meridian: string;
+  let linked: string;
+
+  beforeAll(async () => {
+    org = await createTestOrg('crm accounts');
+    owner = await org.member('owner', 'CRM Owner');
+    await ensureLedgerSetup(org.orgId);
+    has = await crmHere(org);
+    if (!has) return;
+    const q = async (text: string, values: unknown[]) => (await org.query<{ id: string }>(text, values))[0]!.id;
+    const ws = await q("insert into crm.workspaces (org_id, name, position) values ($1, 'Sales', 'a0') returning id", [org.orgId]);
+    const board = async (name: string, kind: string) => q('insert into crm.boards (org_id, workspace_id, name, position, kind) values ($1, $2, $3, $4, $5) returning id', [org.orgId, ws, name, `a${kind.length}`, kind]);
+    const accounts = await board('Accounts', 'accounts');
+    const contacts = await board('Contacts', 'contacts');
+    const deals = await board('Deals', 'deals');
+    const group = async (boardId: string) => q("insert into crm.groups (org_id, board_id, title, position) values ($1, $2, 'All', 'a0') returning id", [org.orgId, boardId]);
+    const column = (boardId: string, key: string, title: string, type: string) =>
+      org.query('insert into crm.columns (org_id, board_id, key, title, type, position) values ($1, $2, $3, $4, $5::column_type, $3)', [org.orgId, boardId, key, title, type]);
+    await column(accounts, 'contacts', 'Contacts', 'connect_boards');
+    await column(accounts, 'deals', 'Deals', 'connect_boards');
+    await column(accounts, 'payment_terms', 'Payment terms', 'text');
+    await column(contacts, 'email', 'Email', 'email');
+    await column(deals, 'payment_terms', 'Payment terms', 'text');
+    const [ga, gc, gd] = [await group(accounts), await group(contacts), await group(deals)];
+    const item = (boardId: string, groupId: string, name: string, values: object) =>
+      q('insert into crm.items (org_id, board_id, group_id, name, position, values) values ($1, $2, $3, $4, $4, $5::jsonb) returning id', [org.orgId, boardId, groupId, name, JSON.stringify(values)]);
+    const nora = await item(contacts, gc, 'Nora Olsen', { email: { email: 'Nora.Olsen@beacon.example' } });
+    const won = await item(deals, gd, 'Beacon renewal', { stage: { labelId: 'won' }, payment_terms: 'Net 45' });
+    const lost = await item(deals, gd, 'Meridian pilot', { stage: { labelId: 'lost' }, payment_terms: 'Net 60' });
+    beacon = await item(accounts, ga, 'Beacon Pharma', { contacts: { itemIds: [nora] }, deals: { itemIds: [won] } });
+    meridian = await item(accounts, ga, 'Meridian Industries', { payment_terms: 'Due on receipt', deals: { itemIds: [lost] } });
+    linked = await item(accounts, ga, 'Already Linked', {});
+    const customer = await q("insert into core.customers (org_id, code, name) values ($1, 'LNK', 'Already Linked') returning id", [org.orgId]);
+    await org.query('insert into crm.customer_links (org_id, board_id, item_id, core_customer_id) values ($1, $2, $3, $4)', [org.orgId, accounts, linked, customer]);
+  }, 120_000);
+
+  afterAll(async () => org?.destroy());
+
+  it('lists accounts with no customer link, with their email and parsed terms', async () => {
+    if (!has) return;
+    const found = await crmAccountsToAdd(owner);
+    expect(found.available).toBe(true);
+    if (!found.available) return;
+    expect(found.accounts.map((account) => account.name)).toEqual(['Beacon Pharma', 'Meridian Industries']);
+    const [b, m] = found.accounts;
+    expect(b).toMatchObject({ itemId: beacon, billingEmail: 'nora.olsen@beacon.example', termsText: 'Net 45' });
+    expect(b!.termsId).not.toBeNull();
+    expect(m).toMatchObject({ itemId: meridian, billingEmail: null, termsText: 'Due on receipt' });
+    expect(found.accounts.some((account) => account.itemId === linked)).toBe(false);
+  }, 60_000);
+
+  it('Add from CRM makes the customer, its profile pointer and the CRM link, and the bridge maps it', async () => {
+    if (!has) return;
+    const id = await addCustomerFromCrm(owner, beacon);
+    const [customer] = await org.query<{ code: string; name: string; emails: string[]; crm: string; terms: string }>(
+      `select c.code, c.name, p.billing_emails as emails, p.crm_account_item_id::text as crm, t.name as terms
+         from core.customers c join ledger.customer_profiles p on p.org_id = c.org_id and p.customer_id = c.id left join ledger.terms t on t.id = p.terms_id
+        where c.id = $1`,
+      [id],
+    );
+    expect(customer).toMatchObject({ code: 'BEACONPH', name: 'Beacon Pharma', emails: ['nora.olsen@beacon.example'], crm: beacon, terms: 'Net 45' });
+    const links = await org.query<{ core: string }>('select core_customer_id::text as core from crm.customer_links where org_id = $1 and item_id = $2', [org.orgId, beacon]);
+    expect(links.map((row) => row.core)).toEqual([id]);
+    const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
+    try {
+      const mapped = await customersForCrmItems(drizzle(pool) as unknown as BridgeExecutor, org.orgId, { itemIds: [beacon, meridian, 'not-an-id'] });
+      expect(mapped).toEqual({ available: true, byItem: { [beacon]: id } });
+    } finally {
+      await pool.end();
+    }
+    const after = await crmAccountsToAdd(owner);
+    expect(after.available && after.accounts.map((account) => account.itemId)).toEqual([meridian]);
+    await expect(addCustomerFromCrm(owner, beacon)).rejects.toThrow(/already a customer/);
+  }, 60_000);
+
+  it('offers nothing without the CRM module', async () => {
+    const entitlements = await import('@/server/entitlements');
+    const spy = vi.spyOn(entitlements, 'orgModuleFlags').mockResolvedValue({ crm: false, wms: false, projects: false, pulse: false, crew: false, ledger: false });
+    try {
+      expect(await crmAccountsToAdd(owner)).toEqual({ available: false });
+      await expect(addCustomerFromCrm(owner, meridian ?? '00000000-0000-4000-8000-000000000000')).rejects.toThrow(/not set up/);
+    } finally {
+      spy.mockRestore();
+    }
+  }, 60_000);
+});

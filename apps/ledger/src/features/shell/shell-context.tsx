@@ -70,6 +70,16 @@ export interface ShellContextValue {
   /** The organization's plan as the shell needs it. Omitted outside the signed in app. */
   readonly plan?: ShellPlan;
   readonly badges?: ShellBadges;
+  /** The reader's latest notifications, worded for them on the server. */
+  readonly notifications?: { readonly rows: readonly ShellNotification[]; readonly unread: number };
+}
+
+export interface ShellNotification {
+  readonly id: string;
+  readonly text: string;
+  readonly url: string | null;
+  readonly unread: boolean;
+  readonly at: string;
 }
 
 interface ShellContextApi extends ShellContextValue {

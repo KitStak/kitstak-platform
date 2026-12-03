@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { PhasePage } from '@/features/phase/phase-page';
+import { ConnectedAppsPage } from '@/features/integrations/connected-apps-page';
 
 export const metadata: Metadata = { title: 'Connected apps' };
 
 export default function Page() {
-  return <PhasePage id="settings-apps" path="/settings/apps" />;
+  return <ConnectedAppsPage />;
 }

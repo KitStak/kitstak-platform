@@ -7,5 +7,5 @@ const one = (value: string | string[] | undefined): string | undefined => (typeo
 
 export default async function Page({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
-  return <JournalPage from={one(params.from)} to={one(params.to)} />;
+  return <JournalPage from={one(params.from)} to={one(params.to)} account={one(params.account)} />;
 }

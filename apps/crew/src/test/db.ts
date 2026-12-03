@@ -66,6 +66,13 @@ export async function createTestOrg(label = 'crew-test'): Promise<TestOrg> {
         await pool.query('delete from crew.shifts where org_id = $1', [orgId]);
         await pool.query('update crew.sites set default_template_id = null where org_id = $1', [orgId]);
       }
+      // Clock rows (0004) are append only and point at people: purge them first, in one transaction.
+      const clock = await pool.query("select to_regclass('crew.punches') is not null as ok");
+      if (clock.rows[0]?.ok) {
+        await pool.query(
+          `begin; set local crew.allow_purge = 'on'; update crew.punches set superseded_by_edit_id = null where org_id = '${orgId}'; delete from crew.punch_edits where org_id = '${orgId}'; delete from crew.punches where org_id = '${orgId}'; delete from crew.kiosk_devices where org_id = '${orgId}'; commit;`,
+        );
+      }
       await pool.query('delete from crew.people where org_id = $1', [orgId]);
       await pool.query('delete from core.organization where id = $1', [orgId]);
       if (userIds.length > 0) await pool.query('delete from core."user" where id = any($1::uuid[])', [userIds]);

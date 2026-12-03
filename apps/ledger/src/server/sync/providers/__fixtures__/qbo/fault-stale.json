@@ -1,0 +1,14 @@
+{
+  "Fault": {
+    "Error": [
+      {
+        "Message": "Stale Object Error",
+        "Detail": "Stale Object Error : You and Ledger were working on this at the same time. Ledger finished before you did, so your work was not saved.",
+        "code": "5010",
+        "element": "SyncToken"
+      }
+    ],
+    "type": "ValidationFault"
+  },
+  "time": "2026-12-01T08:02:00.000-08:00"
+}

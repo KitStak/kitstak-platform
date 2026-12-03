@@ -11,8 +11,10 @@ import { Button, type ButtonVariant } from '@/components/ui';
 import { issuePinSlipsAction } from '@/server/actions/people';
 import type { PinSlip } from '@/server/domain/people';
 import { useRun } from './bits';
+import { slipOrder } from './slip-order';
 
-export function PinSlipsView({ slips, onClose }: { readonly slips: readonly PinSlip[]; readonly onClose: () => void }) {
+export function PinSlipsView({ slips: given, onClose }: { readonly slips: readonly PinSlip[]; readonly onClose: () => void }) {
+  const slips = slipOrder(given);
   return createPortal(
     <div id="crew-pin-slips" role="dialog" aria-modal="true" aria-label="PIN slips" className="fixed inset-0 z-[var(--z-modal)] overflow-auto bg-app p-6 print:static print:overflow-visible print:bg-white print:p-0" data-testid="pin-slips">
       <div className="mx-auto max-w-5xl">

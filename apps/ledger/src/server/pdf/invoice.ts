@@ -62,10 +62,16 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return out;
 }
 
-function addressLines(address: { line1?: string; city?: string; region?: string; postalCode?: string; country?: string } | null): string[] {
+function addressLines(
+  address: { line1?: string; city?: string; region?: string; postalCode?: string; country?: string } | null,
+): string[] {
   if (!address) return [];
-  const place = [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  return [address.line1, place, address.country].filter((part): part is string => Boolean(part && part.trim()));
+  const place = [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')]
+    .filter(Boolean)
+    .join(', ');
+  return [address.line1, place, address.country].filter((part): part is string =>
+    Boolean(part && part.trim()),
+  );
 }
 
 interface Ctx {
@@ -76,19 +82,44 @@ interface Ctx {
   y: number;
 }
 
-function text(c: Ctx, value: string, x: number, y: number, options: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; align?: 'left' | 'right' } = {}): void {
+function text(
+  c: Ctx,
+  value: string,
+  x: number,
+  y: number,
+  options: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; align?: 'left' | 'right' } = {},
+): void {
   const size = options.size ?? 9;
   const font = options.bold ? c.bold : c.regular;
   // One line: a line break typed in another app would make the PDF library refuse the text.
   const clean = pdfText(value).replace(/\s*\n\s*/g, ' ');
   const width = font.widthOfTextAtSize(clean, size);
-  c.page.drawText(clean, { x: options.align === 'right' ? x - width : x, y, size, font, color: options.color ?? INK });
+  c.page.drawText(clean, {
+    x: options.align === 'right' ? x - width : x,
+    y,
+    size,
+    font,
+    color: options.color ?? INK,
+  });
 }
 
-const COL = { desc: MARGIN, descWidth: 262, qty: 380, price: 450, tax: 500, amount: PAGE_W - MARGIN } as const;
+const COL = {
+  desc: MARGIN,
+  descWidth: 262,
+  qty: 380,
+  price: 450,
+  tax: 500,
+  amount: PAGE_W - MARGIN,
+} as const;
 
 function tableHeader(c: Ctx): void {
-  c.page.drawRectangle({ x: MARGIN, y: c.y - 6, width: PAGE_W - 2 * MARGIN, height: 18, color: rgb(0.96, 0.95, 0.92) });
+  c.page.drawRectangle({
+    x: MARGIN,
+    y: c.y - 6,
+    width: PAGE_W - 2 * MARGIN,
+    height: 18,
+    color: rgb(0.96, 0.95, 0.92),
+  });
   text(c, 'Description', COL.desc + 4, c.y, { bold: true, size: 8 });
   text(c, 'Quantity', COL.qty, c.y, { bold: true, size: 8, align: 'right' });
   text(c, 'Price', COL.price, c.y, { bold: true, size: 8, align: 'right' });
@@ -100,7 +131,7 @@ function tableHeader(c: Ctx): void {
 function newPage(c: Ctx, doc: InvoiceDocument): void {
   c.page = c.pdf.addPage([PAGE_W, PAGE_H]);
   c.y = PAGE_H - MARGIN;
-  text(c, `${doc.kind === 'invoice' ? 'Invoice' : 'Credit note'} ${doc.number ?? 'draft'} continued`, MARGIN, c.y, { size: 9, color: MUTED });
+  text(c, `${titleOf(doc)} ${doc.number ?? 'draft'} continued`, MARGIN, c.y, { size: 9, color: MUTED });
   c.y -= 24;
   tableHeader(c);
 }
@@ -118,7 +149,8 @@ async function drawLogo(c: Ctx, doc: InvoiceDocument): Promise<number> {
   const logo = doc.shop.logo;
   if (!logo) return 0;
   try {
-    const image = logo.contentType === 'image/png' ? await c.pdf.embedPng(logo.data) : await c.pdf.embedJpg(logo.data);
+    const image =
+      logo.contentType === 'image/png' ? await c.pdf.embedPng(logo.data) : await c.pdf.embedJpg(logo.data);
     const scale = Math.min(140 / image.width, 48 / image.height, 1);
     const height = image.height * scale;
     c.page.drawImage(image, { x: MARGIN, y: c.y - height + 12, width: image.width * scale, height });
@@ -129,10 +161,16 @@ async function drawLogo(c: Ctx, doc: InvoiceDocument): Promise<number> {
   }
 }
 
+/** "Invoice", "Credit note" or "Estimate". */
+function titleOf(doc: InvoiceDocument): string {
+  if (doc.estimate) return 'Estimate';
+  return doc.kind === 'invoice' ? 'Invoice' : 'Credit note';
+}
+
 /** The PDF bytes for one document. */
 export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  const title = doc.kind === 'invoice' ? 'Invoice' : 'Credit note';
+  const title = titleOf(doc);
   const issued = new Date(`${doc.issueDate}T12:00:00Z`);
   pdf.setTitle(pdfText(`${title} ${doc.number ?? 'draft'} from ${doc.shop.name}`));
   pdf.setAuthor(pdfText(doc.shop.name));
@@ -140,7 +178,13 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
   pdf.setProducer('KitStak Ledger');
   pdf.setCreationDate(issued);
   pdf.setModificationDate(issued);
-  const c: Ctx = { pdf, regular: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold), page: pdf.addPage([PAGE_W, PAGE_H]), y: PAGE_H - MARGIN };
+  const c: Ctx = {
+    pdf,
+    regular: await pdf.embedFont(StandardFonts.Helvetica),
+    bold: await pdf.embedFont(StandardFonts.HelveticaBold),
+    page: pdf.addPage([PAGE_W, PAGE_H]),
+    y: PAGE_H - MARGIN,
+  };
 
   // The shop leads.
   const logoHeight = await drawLogo(c, doc);
@@ -158,10 +202,15 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
   right -= 22;
   const facts: [string, string][] = [
     ['Number', doc.number ?? 'Draft'],
-    [doc.kind === 'invoice' ? 'Invoice date' : 'Date', formatIsoDate(doc.issueDate)],
+    [
+      doc.estimate ? 'Estimate date' : doc.kind === 'invoice' ? 'Invoice date' : 'Date',
+      formatIsoDate(doc.issueDate),
+    ],
   ];
-  if (doc.kind === 'invoice' && doc.dueDate) facts.push(['Due date', formatIsoDate(doc.dueDate)]);
-  if (doc.kind === 'invoice' && doc.termsName) facts.push(['Terms', doc.termsName]);
+  if (doc.estimate?.expiresOn) facts.push(['Good until', formatIsoDate(doc.estimate.expiresOn)]);
+  if (doc.kind === 'invoice' && !doc.estimate && doc.dueDate)
+    facts.push(['Due date', formatIsoDate(doc.dueDate)]);
+  if (doc.kind === 'invoice' && !doc.estimate && doc.termsName) facts.push(['Terms', doc.termsName]);
   if (doc.poNumber) facts.push(['PO number', doc.poNumber]);
   if (doc.creditForNumber) facts.push(['Credit for', doc.creditForNumber]);
   for (const [label, value] of facts) {
@@ -172,11 +221,17 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
 
   // The customer.
   c.y = Math.min(left, right) - 18;
-  text(c, doc.kind === 'invoice' ? 'Bill to' : 'Credit to', MARGIN, c.y, { size: 8, bold: true, color: MUTED });
+  text(c, doc.estimate ? 'Prepared for' : doc.kind === 'invoice' ? 'Bill to' : 'Credit to', MARGIN, c.y, {
+    size: 8,
+    bold: true,
+    color: MUTED,
+  });
   c.y -= 13;
   text(c, doc.customer.name, MARGIN, c.y, { size: 11, bold: true });
   c.y -= 13;
-  for (const line of [doc.customer.billingContactName, ...addressLines(doc.customer.billingAddress)].filter((part): part is string => Boolean(part))) {
+  for (const line of [doc.customer.billingContactName, ...addressLines(doc.customer.billingAddress)].filter(
+    (part): part is string => Boolean(part),
+  )) {
     text(c, line, MARGIN, c.y);
     c.y -= 12;
   }
@@ -186,19 +241,37 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
   tableHeader(c);
   for (const line of doc.lines) {
     const descLines = wrap(line.description, c.regular, 9, COL.descWidth);
-    const extra = line.serviceDate ? 1 : 0;
+    const extra = (line.serviceDate ? 1 : 0) + (line.inDispute ? 1 : 0);
     ensureRoom(c, doc, (descLines.length + extra) * 11 + 8);
     const top = c.y;
     descLines.forEach((part, index) => text(c, part, COL.desc + 4, top - index * 11));
-    if (line.serviceDate) text(c, `Service date ${formatIsoDate(line.serviceDate)}`, COL.desc + 4, top - descLines.length * 11, { size: 7.5, color: MUTED });
+    if (line.serviceDate)
+      text(c, `Service date ${formatIsoDate(line.serviceDate)}`, COL.desc + 4, top - descLines.length * 11, {
+        size: 7.5,
+        color: MUTED,
+      });
+    if (line.inDispute)
+      text(c, 'In dispute', COL.desc + 4, top - (descLines.length + (line.serviceDate ? 1 : 0)) * 11, {
+        size: 7.5,
+        bold: true,
+        color: STAMP,
+      });
     if (line.showQuantity) {
       text(c, quantityText(line.quantity), COL.qty, top, { align: 'right' });
       text(c, priceText(line.unitPrice), COL.price, top, { align: 'right' });
     }
-    text(c, line.rateMillionths === null ? '' : ratePercent(line.rateMillionths), COL.tax, top, { align: 'right', color: MUTED });
+    text(c, line.rateMillionths === null ? '' : ratePercent(line.rateMillionths), COL.tax, top, {
+      align: 'right',
+      color: MUTED,
+    });
     text(c, formatCents(line.amountCents, doc.currency), COL.amount - 4, top, { align: 'right' });
     c.y = top - (descLines.length + extra) * 11 - 6;
-    c.page.drawLine({ start: { x: MARGIN, y: c.y + 2 }, end: { x: PAGE_W - MARGIN, y: c.y + 2 }, thickness: 0.5, color: RULE });
+    c.page.drawLine({
+      start: { x: MARGIN, y: c.y + 2 },
+      end: { x: PAGE_W - MARGIN, y: c.y + 2 },
+      thickness: 0.5,
+      color: RULE,
+    });
     c.y -= 10;
   }
   if (doc.lines.length === 0) {
@@ -208,10 +281,20 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
 
   // Totals, with tax per rate as the sum of its lines.
   const paid = toCents(doc.appliedCents) + toCents(doc.creditedCents) + toCents(doc.writtenOffCents);
-  const totals: { label: string; value: string; bold?: boolean }[] = [{ label: 'Subtotal', value: formatCents(doc.subtotalCents, doc.currency) }];
-  for (const rate of doc.taxByRate) totals.push({ label: `${rate.name} on ${formatCents(rate.baseCents, doc.currency)}`, value: formatCents(rate.taxCents, doc.currency) });
+  const totals: { label: string; value: string; bold?: boolean }[] = doc.discount
+    ? [
+        { label: 'Subtotal', value: formatCents(doc.discount.itemsSubtotalCents, doc.currency) },
+        { label: doc.discount.label, value: formatCents(doc.discount.amountCents, doc.currency) },
+        { label: 'Subtotal after discount', value: formatCents(doc.subtotalCents, doc.currency) },
+      ]
+    : [{ label: 'Subtotal', value: formatCents(doc.subtotalCents, doc.currency) }];
+  for (const rate of doc.taxByRate)
+    totals.push({
+      label: `${rate.name} on ${formatCents(rate.baseCents, doc.currency)}`,
+      value: formatCents(rate.taxCents, doc.currency),
+    });
   totals.push({ label: 'Total', value: formatCents(doc.totalCents, doc.currency), bold: true });
-  if (doc.status !== 'draft' && doc.status !== 'void') {
+  if (doc.status !== 'draft' && doc.status !== 'void' && !doc.estimate) {
     if (doc.kind === 'invoice') {
       totals.push({ label: 'Paid so far', value: formatCents(paid, doc.currency) });
       totals.push({ label: 'Balance due', value: formatCents(doc.balanceCents, doc.currency), bold: true });
@@ -231,7 +314,10 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
   // Memo and payment instructions.
   for (const [label, body] of [
     ['Note', doc.memo],
-    [doc.kind === 'invoice' ? 'How to pay' : null, doc.kind === 'invoice' ? doc.shop.remitText : null],
+    [
+      doc.kind === 'invoice' && !doc.estimate ? 'How to pay' : null,
+      doc.kind === 'invoice' && !doc.estimate ? doc.shop.remitText : null,
+    ],
   ] as const) {
     if (!label || !body) continue;
     const lines = wrap(body, c.regular, 9, PAGE_W - 2 * MARGIN);
@@ -250,9 +336,22 @@ export async function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array
   pages.forEach((page, index) => {
     if (doc.status === 'void' || doc.status === 'draft') {
       const word = doc.status === 'void' ? 'VOID' : 'DRAFT';
-      page.drawText(word, { x: 150, y: 330, size: 110, font: c.bold, color: doc.status === 'void' ? STAMP : MUTED, opacity: 0.16, rotate: degrees(30) });
+      page.drawText(word, {
+        x: 150,
+        y: 330,
+        size: 110,
+        font: c.bold,
+        color: doc.status === 'void' ? STAMP : MUTED,
+        opacity: 0.16,
+        rotate: degrees(30),
+      });
     }
-    const foot = [doc.shop.footer ? 'Sent with KitStak Ledger' : '', pages.length > 1 ? `Page ${index + 1} of ${pages.length}` : ''].filter(Boolean).join('    ');
+    const foot = [
+      doc.shop.footer ? 'Sent with KitStak Ledger' : '',
+      pages.length > 1 ? `Page ${index + 1} of ${pages.length}` : '',
+    ]
+      .filter(Boolean)
+      .join('    ');
     if (foot) page.drawText(foot, { x: MARGIN, y: 26, size: 7.5, font: c.regular, color: MUTED });
   });
   return pdf.save({ useObjectStreams: false });

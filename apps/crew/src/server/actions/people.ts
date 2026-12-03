@@ -13,6 +13,8 @@ import {
 } from '@/server/domain/people';
 import { PAY_TYPES, PERSON_STATUSES } from '@/lib/csv/people';
 import { createPersonOperation, privateSchema, updatePersonOperation } from '@/server/operations/people';
+import { findPeople } from '@/server/domain/people-search';
+import { createMyPerson, linkMeToPerson } from '@/server/domain/link-me';
 import { runAction } from './_action';
 
 const text = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -69,4 +71,23 @@ const bulkSchema = z.object({
 });
 export async function bulkUpdatePeopleAction(input: z.input<typeof bulkSchema>) {
   return runAction(bulkSchema, input, (data, ctx) => bulkUpdatePeople(ctx, data.personIds, data.patch));
+}
+
+const findSchema = z.object({ q: z.string().trim().max(80) });
+/** Ctrl K: people by name or number. A lookup, so it works while the plan is view only. */
+export async function findPeopleAction(input: z.input<typeof findSchema>) {
+  return runAction(findSchema, input, (data, ctx) => findPeople(ctx, data.q), { read: true, revalidate: false });
+}
+
+const linkMeSchema = z.object({ personId: id });
+const createMeSchema = z.object({ firstName: z.string().trim().min(1, 'Type a first name.').max(80), lastName: z.string().trim().min(1, 'Type a last name.').max(80), email: z.string().trim().max(200).nullable().optional() });
+
+/** `/me`: an owner, admin or supervisor links their own login to a person they manage. */
+export async function linkMeToPersonAction(input: z.input<typeof linkMeSchema>) {
+  return runAction(linkMeSchema, input, (data, ctx) => linkMeToPerson(ctx, data.personId));
+}
+
+/** `/me`: an owner, admin or supervisor makes a person for their own login. */
+export async function createMyPersonAction(input: z.input<typeof createMeSchema>) {
+  return runAction(createMeSchema, input, (data, ctx) => createMyPerson(ctx, { firstName: data.firstName, lastName: data.lastName, email: data.email || null }));
 }

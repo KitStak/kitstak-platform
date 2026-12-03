@@ -4,6 +4,7 @@
  *   Reads   listLinkedWork · countLinkedWork · listWritableProjects · listOrgPeople
  *   Writes  createTaskFromExternal · linkProjectToRecord · removeLink
  *   Events  emitRecordStatusChange (deal stage changed, order shipped…)
+ *   Crew     listPlannedBuilds (docs/crew/SPEC.md 8.3)
  *   Programs listLinkedPrograms · countLinkedPrograms · listProgramsForKit (docs/programs/SPEC.md 6.2, 6.3)
  *
  * Every call takes the host app's Drizzle executor. Reads return empty results and events are
@@ -32,5 +33,7 @@ export {
   type ProgramsUnavailableReason,
 } from './programs';
 export { canSeeProgramMoney } from './permissions';
+export { listPlannedBuilds, type PlannedBuild, type PlannedBuilds } from './builds';
 export { PROGRAM_REFUSAL } from './write';
 export * from './types';
+export { listBillablePrograms, readProgramMoney, type BillableProgram, type ProgramFeeRow, type ProgramMoney, type ProgramOutputRow } from './billing';

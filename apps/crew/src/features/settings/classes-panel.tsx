@@ -56,7 +56,7 @@ function ClassLine({ row }: { readonly row: LaborClassRow }) {
     <li className="flex items-center gap-2 py-1.5" data-testid="class-row">
       <span className="w-24 font-mono text-xs text-fg-secondary">{row.code}</span>
       <span className="flex-1 text-sm text-fg">{row.name}</span>
-      <Badge tone="outline">{row.kind === 'temp_agency' ? 'Temp agency' : 'Employee'}</Badge>
+      <Badge tone="neutral">{row.kind === 'temp_agency' ? 'Temp agency' : 'Employee'}</Badge>
       {row.isDefault ? <Badge tone="info">Default</Badge> : null}
       {row.fromPulse ? <Badge tone="neutral">From Pulse, edit in Pulse</Badge> : null}
       <span className="w-20 text-right text-xs text-fg-muted tabular-nums">{row.peopleCount} people</span>

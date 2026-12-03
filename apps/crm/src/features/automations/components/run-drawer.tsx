@@ -214,6 +214,8 @@ function triggerText(type: string | undefined, columnTitle: string | undefined, 
       return `The ${term} moved to another group`;
     case 'date_arrived':
       return 'A date arrived';
+    case 'account_past_due':
+      return `The ${term} is past due in Ledger`;
     default:
       return 'Trigger event';
   }

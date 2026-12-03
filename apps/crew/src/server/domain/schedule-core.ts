@@ -4,6 +4,8 @@
  * place an assignment is written. Not an entry point: callers check the role first.
  */
 import 'server-only';
+import { approvedTimeOffBetween } from './time-off-days';
+import { clearanceFor, clearanceKey } from './skills-core';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
 import { areas, people, publishedAssignments, publishedShifts, scheduleWeeks, shiftAssignments, shiftTemplates, shifts, siteRules, sites } from '@/server/db/schema';
@@ -14,6 +16,7 @@ import { accessDenied, type CrewAccess } from './access';
 import { isUuid, type DomainContext } from './_shared';
 import { siteInScope } from './people';
 import type { RawShift } from './schedule-dto';
+import { availabilityWarning, availabilityWarnings, loadAvailability, siteZone } from './availability';
 
 export type SiteRecord = typeof sites.$inferSelect;
 export type ShiftRecord = typeof shifts.$inferSelect;
@@ -153,19 +156,20 @@ export interface WarningTarget {
 }
 
 /**
- * Certification and skill warnings for a person on a shift (SPEC 4.10). Certifications, skills and
- * requirements arrive in Phase 6 (migration 0006); until then there is nothing to check, and every
- * caller already stores the result and asks for a typed reason when it is not empty.
+ * Certification and skill warnings for a person on a shift (SPEC 4.10): what the shift's area, template
+ * and the shift itself require, against the person's cards and skill levels. Every caller stores the
+ * result and asks for a typed reason when it is not empty.
  */
-export async function clearanceWarnings(...check: readonly [executor: Executor, orgId: string, personId: string, target: WarningTarget]): Promise<ScheduleWarning[]> {
-  void check;
-  return [];
+export async function clearanceWarnings(executor: Executor, orgId: string, personId: string, target: WarningTarget): Promise<ScheduleWarning[]> {
+  const found = await clearanceFor(executor, orgId, [{ personId, shiftId: target.shiftId }]);
+  return found.get(clearanceKey(personId, target.shiftId)) ?? [];
 }
 
-/** Approved time off on the shift date (SPEC 4.8). Time off arrives in Phase 5; empty until then. */
-export async function timeOffWarnings(...check: readonly [executor: Executor, orgId: string, personId: string, target: WarningTarget]): Promise<ScheduleWarning[]> {
-  void check;
-  return [];
+/** Approved time off on the shift date (SPEC 4.8): putting the person on the shift anyway needs a typed reason. */
+export async function timeOffWarnings(executor: Executor, orgId: string, personId: string, target: WarningTarget): Promise<ScheduleWarning[]> {
+  const rows = await approvedTimeOffBetween(executor, orgId, target.workDate, target.workDate, [personId]);
+  if (rows.length === 0) return [];
+  return [{ kind: 'time_off', text: `Approved time off that day (${rows.map((row) => row.typeName).join(', ')}).` }];
 }
 
 const toPersonShift = (row: Pick<PersonShiftRow, 'shiftId' | 'workDate' | 'startAt' | 'endAt' | 'unpaidBreakMinutes'>, weekStart: string): PersonShift => ({
@@ -181,11 +185,11 @@ const toPersonShift = (row: Pick<PersonShiftRow, 'shiftId' | 'workDate' | 'start
 export async function warningsFor(executor: Executor, orgId: string, person: PersonFactsRow, target: WarningTarget, options: { readonly ignoreShiftIds?: readonly string[]; readonly limit?: number; readonly asSent?: boolean } = {}): Promise<ScheduleWarning[]> {
   const around = await (options.asSent ? publishedPersonShifts : personShifts)(executor, orgId, [person.id], addDays(target.weekStart, -1), addDays(target.weekStart, 8));
   const ignore = new Set([target.shiftId, ...(options.ignoreShiftIds ?? [])]);
-  const [limit, clearance, timeOff] = await Promise.all([
-    options.limit !== undefined ? Promise.resolve(options.limit) : weeklyLimit(executor, orgId, target.siteId, target.weekStart),
-    clearanceWarnings(executor, orgId, person.id, target),
-    timeOffWarnings(executor, orgId, person.id, target),
-  ]);
+  // One after another: the executor is often a transaction, and one connection runs one query at a time.
+  const limit = options.limit !== undefined ? options.limit : await weeklyLimit(executor, orgId, target.siteId, target.weekStart);
+  const clearance = await clearanceWarnings(executor, orgId, person.id, target);
+  const timeOff = await timeOffWarnings(executor, orgId, person.id, target);
+  const availability = await availabilityWarnings(executor, orgId, person.id, target);
   return assignmentWarnings({
     target: toPersonShift(target, target.weekStart),
     others: around.filter((row) => !ignore.has(row.shiftId)).map((row) => toPersonShift(row, target.weekStart)),
@@ -193,6 +197,7 @@ export async function warningsFor(executor: Executor, orgId: string, person: Per
     weeklyLimitMinutes: limit,
     clearance,
     timeOff,
+    availability,
   });
 }
 
@@ -201,7 +206,11 @@ export async function warningsForWeek(executor: Executor, orgId: string, input: 
   const out = new Map<string, ScheduleWarning[]>();
   if (input.assignments.length === 0) return out;
   const personIds = [...new Set(input.assignments.map((row) => row.personId))];
-  const [around, limit] = await Promise.all([personShifts(executor, orgId, personIds, addDays(input.weekStart, -1), addDays(input.weekStart, 8)), weeklyLimit(executor, orgId, input.siteId, input.weekStart)]);
+  const around = await personShifts(executor, orgId, personIds, addDays(input.weekStart, -1), addDays(input.weekStart, 8));
+  const limit = await weeklyLimit(executor, orgId, input.siteId, input.weekStart);
+  const cleared = await clearanceFor(executor, orgId, input.assignments.map((row) => ({ personId: row.personId, shiftId: row.shiftId })));
+  const patterns = await loadAvailability(executor, orgId, personIds);
+  const timezone = patterns.size > 0 ? await siteZone(executor, orgId, input.siteId) : 'UTC';
   const byPerson = new Map<string, PersonShiftRow[]>();
   for (const row of around) byPerson.set(row.personId, [...(byPerson.get(row.personId) ?? []), row]);
   const shiftBy = new Map(input.shifts.map((shift) => [shift.id, shift]));
@@ -214,7 +223,8 @@ export async function warningsForWeek(executor: Executor, orgId: string, input: 
       continue;
     }
     const target: WarningTarget = { shiftId: shift.id, siteId: shift.siteId, weekStart: input.weekStart, workDate: shift.workDate, startAt: shift.startAt, endAt: shift.endAt, unpaidBreakMinutes: shift.unpaidBreakMinutes };
-    const [clearance, timeOff] = await Promise.all([clearanceWarnings(executor, orgId, person.id, target), timeOffWarnings(executor, orgId, person.id, target)]);
+    const clearance = cleared.get(clearanceKey(person.id, shift.id)) ?? [];
+    const timeOff = await timeOffWarnings(executor, orgId, person.id, target);
     out.set(
       assignment.id,
       assignmentWarnings({
@@ -224,6 +234,7 @@ export async function warningsForWeek(executor: Executor, orgId: string, input: 
         weeklyLimitMinutes: limit,
         clearance,
         timeOff,
+        availability: availabilityWarning(patterns.get(person.id), target, timezone),
       }),
     );
   }
@@ -315,7 +326,7 @@ export interface InsertedAssignment {
 
 /** The reason a not cleared assignment needs (SPEC 4.10 choice: warn, then a typed reason). */
 export function reasonNeeded(warnings: readonly ScheduleWarning[]): Error {
-  return invalid(`${warnings.filter((warning) => warning.kind === 'not_cleared' || warning.kind === 'time_off').map((warning) => warning.text).join(' ')} Type why you are putting them on anyway.`.trim(), { overrideReason: 'Type a reason of at least 3 letters.' });
+  return invalid(`${warnings.filter((warning) => needsReason([warning])).map((warning) => warning.text).join(' ')} Type why you are putting them on anyway.`.trim(), { overrideReason: 'Type a reason of at least 3 letters.' });
 }
 
 /**

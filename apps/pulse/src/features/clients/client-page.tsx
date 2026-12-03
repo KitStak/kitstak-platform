@@ -1,12 +1,12 @@
 import { notFound, redirect } from 'next/navigation';
-import { ExternalLink, PackagePlus, UserSearch } from 'lucide-react';
+import { ExternalLink, FileText, PackagePlus, UserSearch } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { Teach } from '@/components/pulse/teach';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { routes } from '@/lib/routes';
 import type { ClientDTO } from '@/lib/types';
-import { findClientByRef, getClient, getSettings, listSites, todayInZone } from '@/server/domain';
+import { findClientByRef, getClient, getSettings, ledgerReady, ledgerUrl, listSites, todayInZone } from '@/server/domain';
 import { isDomainError } from '@/server/errors';
 import { appUrls } from '@/server/env';
 import { pulsePage } from '@/server/page';
@@ -42,7 +42,12 @@ export async function ClientPage({ params }: { readonly params: Promise<{ id: st
       </Page>
     );
   }
-  const [settings, sites, available] = await Promise.all([getSettings(page.ctx).catch(() => undefined), listSites(page.ctx).catch(() => undefined), page.integrations()]);
+  const [settings, sites, available, hasLedger] = await Promise.all([
+    getSettings(page.ctx).catch(() => undefined),
+    listSites(page.ctx).catch(() => undefined),
+    page.integrations(),
+    client.coreCustomerId ? ledgerReady(page.ctx).catch(() => false) : Promise.resolve(false),
+  ]);
   const links = await clientSiblingLinks(page.ctx, client, available);
   const urls = appUrls();
   const site = sites?.find((item) => item.isDefault) ?? sites?.[0];
@@ -60,6 +65,12 @@ export async function ClientPage({ params }: { readonly params: Promise<{ id: st
               <ExternalLink aria-hidden className="size-3.5 text-icon" />
             </a>
           ))}
+          {hasLedger && client.coreCustomerId ? (
+            <a href={`${ledgerUrl()}/invoices/new?from=pulse&customer=${encodeURIComponent(client.coreCustomerId)}`} target="_blank" rel="noreferrer" data-testid="client-ledger-invoice" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              <FileText aria-hidden className="size-3.5 text-icon" />
+              Create invoice in Ledger
+            </a>
+          ) : null}
           {page.can('job:manage') ? (
             <ButtonLink href={routes.newJob({ client: client.id })} icon={<PackagePlus aria-hidden />} testId="client-new-job">
               New job

@@ -103,7 +103,19 @@ export function buildLegacyRedirects(
     }));
 }
 
+/**
+ * A dist dir from NEXT_DIST_DIR (the Ledger e2e runs production builds beside the dev server): it lives
+ * INSIDE `.next/` so Turbopack ignores it, and `.next-<name>` maps to `.next/<name>` (same rule as apps/ledger).
+ */
+function distDir(): string {
+  const requested = process.env.NEXT_DIST_DIR?.trim();
+  if (!requested) return ".next";
+  if (requested.startsWith(".next-")) return `.next/${requested.slice(".next-".length)}`;
+  return requested;
+}
+
 const nextConfig: NextConfig = {
+  distDir: distDir(),
   devIndicators: false,
   // @kitstak/* packages are source-shipped TypeScript (no build step); Next compiles them with the app.
   transpilePackages: ["@kitstak/auth", "@kitstak/billing", "@kitstak/db", "@kitstak/entitlements", "@kitstak/mail", "@kitstak/pm-bridge", "@kitstak/programs-engine", "@kitstak/pulse-bridge", "@kitstak/ui"],

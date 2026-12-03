@@ -62,6 +62,8 @@ const UNIQUE_MESSAGES: Readonly<Record<string, string>> = {
   shift_requests_pending_key: 'You already asked about this shift. Your supervisor will decide soon.',
   people_badge_key: 'Another person already has that badge.',
   vendors_org_name_unique: 'Another vendor already has that name.',
+  plan_paces_live_key: 'There is already a pace for this work, site and start date. Change that one instead.',
+  plan_signals_deal_key: 'That won deal is already on the list.',
 };
 
 /** Turns database refusals (unique keys, bad references, checks) into plain DomainErrors. */
@@ -74,6 +76,7 @@ export function toDomainError(error: unknown): unknown {
     if (pg.constraint?.endsWith('_source_ref_key')) return conflict('That row was already brought in from its source.');
     return conflict(message ?? 'That would create a duplicate. Check the code or number and try again.');
   }
+  if (pg.code === 'KC005') return conflict('That week is approved for payroll, so it is locked. Ask payroll to reopen it first.');
   if (pg.code === '23503') return invalid('That points at a record that does not exist in this workspace.');
   if (pg.code === '23514') return invalid('One of the values is outside what Crew can store. Check it and try again.');
   return error;

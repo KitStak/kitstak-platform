@@ -1,0 +1,13 @@
+{
+  "Fault": {
+    "Error": [
+      {
+        "Message": "Account Period Closed, Cannot Update Through Services API",
+        "Detail": "The account period has closed and the account books cannot be updated through through the QBO Services API. Please use the QBO website to make these changes.",
+        "code": "6210"
+      }
+    ],
+    "type": "ValidationFault"
+  },
+  "time": "2026-12-01T08:03:00.000-08:00"
+}

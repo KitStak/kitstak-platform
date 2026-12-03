@@ -63,7 +63,7 @@ describe.skipIf(!ready)('the database guard keeps one workspace out of another w
     vi.unstubAllEnvs();
     await orgA?.destroy();
     await orgB?.destroy();
-  });
+  }, 120_000);
 
   it('is in force: the flag is on and the login really becomes the plain role with the workspace set', async () => {
     expect(await dbGuardStatus()).toMatchObject({ on: true, active: true, ready: true, reason: null, role: DB_GUARD_ROLE });

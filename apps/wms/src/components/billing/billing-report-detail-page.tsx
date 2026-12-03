@@ -58,6 +58,7 @@ import {
 } from '@/components/facility/facility-shared';
 import { withFilterPreset } from '@/components/organization/filter-preset';
 import type { ReportDetail, ReportRow } from '@/server/repositories/billing-reports';
+import { BillLedgerLine, SendToLedgerButton } from './bill-ledger';
 import { BillInfoDialog } from './bill-info-dialog';
 import {
   BillingPill,
@@ -682,6 +683,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                 </Link>{' '}
                 · {b.clientName} · {b.warehouseCode}
               </p>
+              <BillLedgerLine billId={b.id} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="ghost" onClick={() => setLog(true)}>
@@ -708,6 +710,7 @@ export function BillingReportDetailPage({ id }: { readonly id: string }) {
                   </Button>
                 </DisabledReason>
               ) : null}
+              <SendToLedgerButton billId={b.id} approved={b.billStatus === 'Approved'} canSend={perms.approve} />
               {b.billStatus === 'Approved' && perms.cancel ? (
                 <Button onClick={() => setConfirm('cancel')}>
                   <Ban className="h-4 w-4" />

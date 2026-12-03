@@ -32,6 +32,10 @@ export const invoices = ledgerSchema.table('invoices', {
   voidedAt: tstz('voided_at'),
   voidedBy: uuid('voided_by'),
   voidReason: text('void_reason'),
+  sourceFlag: text('source_flag'),
+  sourceFlaggedAt: tstz('source_flagged_at'),
+  sourceFlagClearedAt: tstz('source_flag_cleared_at'),
+  sourceFlagClearedBy: uuid('source_flag_cleared_by'),
   ...posting(),
   ...deletedAt(),
   ...version(),
@@ -58,6 +62,8 @@ export const invoiceLines = ledgerSchema.table('invoice_lines', {
   ...lineColumns(),
   serviceDate: date('service_date'),
   amountFromSource: boolean('amount_from_source').notNull().default(false),
+  /** The line's own source key (`wms:line:<id>`, `pulse:job:<id>`, ...), kept across draft saves (0011). */
+  sourceRef: text('source_ref'),
 });
 
 export const invoiceSources = ledgerSchema.table('invoice_sources', {
@@ -84,6 +90,13 @@ export const recurringInvoices = ledgerSchema.table('recurring_invoices', {
   termsId: uuid('terms_id'),
   memo: text('memo'),
   active: boolean('active').notNull().default(true),
+  /** 0014: 'draft' makes a draft to check, 'send' numbers, posts and emails it on the run date. */
+  sendMode: text('send_mode').$type<'draft' | 'send'>().notNull().default('draft'),
+  emailSubject: text('email_subject'),
+  emailMessage: text('email_message'),
+  lastSendError: text('last_send_error'),
+  lastSendErrorAt: tstz('last_send_error_at'),
+  lastSendInvoiceId: uuid('last_send_invoice_id'),
   createdBy: uuid('created_by'),
   updatedBy: uuid('updated_by'),
   isSample: boolean('is_sample').notNull().default(false),
@@ -102,7 +115,10 @@ export const payments = ledgerSchema.table('payments', {
   number: text('number'),
   customerId: uuid('customer_id').notNull(),
   receivedOn: date('received_on').notNull(),
-  method: text('method').$type<'check' | 'ach' | 'wire' | 'card' | 'cash' | 'other'>().notNull().default('check'),
+  method: text('method')
+    .$type<'check' | 'ach' | 'wire' | 'card' | 'cash' | 'other'>()
+    .notNull()
+    .default('check'),
   reference: text('reference'),
   amountCents: cents('amount_cents').notNull(),
   depositToAccountId: uuid('deposit_to_account_id').notNull(),
@@ -110,6 +126,13 @@ export const payments = ledgerSchema.table('payments', {
   depositId: uuid('deposit_id'),
   externalRef: text('external_ref'),
   memo: text('memo'),
+  /** A refund pays back one unapplied payment or one open credit note (0005). */
+  refundOfPaymentId: uuid('refund_of_payment_id'),
+  refundOfCreditNoteId: uuid('refund_of_credit_note_id'),
+  /** A void (a bounced check, the wrong customer, 0014). */
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   ...posting(),
   ...version(),
   ...src(),
@@ -136,6 +159,9 @@ export const deposits = ledgerSchema.table('deposits', {
   feeAccountId: uuid('fee_account_id'),
   bankLineId: uuid('bank_line_id'),
   memo: text('memo'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
   ...posting(),
   isSample: boolean('is_sample').notNull().default(false),
   createdBy: uuid('created_by'),
@@ -215,7 +241,7 @@ export const publicLinks = ledgerSchema.table('public_links', {
 
 export const emails = ledgerSchema.table('emails', {
   ...base(),
-  kind: text('kind').$type<'invoice' | 'reminder' | 'statement' | 'other'>().notNull(),
+  kind: text('kind').$type<'invoice' | 'reminder' | 'statement' | 'estimate' | 'other'>().notNull(),
   to: text('to').array().notNull().default([]),
   subject: text('subject').notNull(),
   entityType: text('entity_type'),
@@ -229,6 +255,69 @@ export const emails = ledgerSchema.table('emails', {
   attachments: jsonb('attachments').$type<readonly EmailAttachmentMeta[]>().notNull().default([]),
   provider: text('provider').$type<'resend' | 'outbox'>(),
   attempts: integer('attempts').notNull().default(0),
+  /** 0014: the person's own words for this send. */
+  message: text('message'),
+});
+
+/** Estimates (quotes, 0014): post nothing; "Turn into invoice" keeps `invoiceId`. */
+export const estimates = ledgerSchema.table('estimates', {
+  ...base(),
+  number: text('number'),
+  status: text('status')
+    .$type<'draft' | 'sent' | 'accepted' | 'declined' | 'invoiced'>()
+    .notNull()
+    .default('draft'),
+  customerId: uuid('customer_id').notNull(),
+  issueDate: date('issue_date').notNull(),
+  expiresOn: date('expires_on'),
+  poNumber: text('po_number'),
+  memo: text('memo'),
+  internalNote: text('internal_note'),
+  currency: text('currency').notNull().default('USD'),
+  subtotalCents: cents('subtotal_cents').notNull().default(BigInt(0)),
+  taxCents: cents('tax_cents').notNull().default(BigInt(0)),
+  totalCents: cents('total_cents').notNull().default(BigInt(0)),
+  sentAt: tstz('sent_at'),
+  sentBy: uuid('sent_by'),
+  sendCount: integer('send_count').notNull().default(0),
+  decidedAt: tstz('decided_at'),
+  decidedName: text('decided_name'),
+  decidedNote: text('decided_note'),
+  decidedBy: uuid('decided_by'),
+  invoiceId: uuid('invoice_id'),
+  invoicedAt: tstz('invoiced_at'),
+  ...deletedAt(),
+  ...version(),
+  isSample: boolean('is_sample').notNull().default(false),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by'),
+});
+
+export const estimateLines = ledgerSchema.table('estimate_lines', {
+  ...base(),
+  estimateId: uuid('estimate_id').notNull(),
+  position: integer('position').notNull().default(0),
+  itemId: uuid('item_id'),
+  description: text('description').notNull().default(''),
+  quantity: qty('quantity').notNull().default('1'),
+  unitPrice: price('unit_price').notNull().default('0'),
+  amountCents: cents('amount_cents').notNull(),
+  accountId: uuid('account_id').notNull(),
+  taxRateId: uuid('tax_rate_id'),
+  rateMillionths: integer('rate_millionths'),
+  taxCents: cents('tax_cents').notNull().default(BigInt(0)),
+  /** `discount:percent:10` on a discount line (0015), like `invoice_lines.source_ref`. */
+  sourceRef: text('source_ref'),
+});
+
+export const estimateLinks = ledgerSchema.table('estimate_links', {
+  ...base(),
+  estimateId: uuid('estimate_id').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  tokenPrefix: text('token_prefix').notNull(),
+  expiresAt: tstz('expires_at').notNull(),
+  lastViewedAt: tstz('last_viewed_at'),
+  revokedAt: tstz('revoked_at'),
 });
 
 /** What `ledger.emails.attachments` keeps about each file sent (never the bytes). */

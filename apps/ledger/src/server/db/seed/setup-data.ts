@@ -52,6 +52,10 @@ export const SEED_ROLES: Readonly<Record<string, readonly { readonly email: stri
     { email: 'cs.team@kitstak.io', role: 'viewer' },
     { email: 'j.okafor@kitstak.io', role: 'submitter' },
   ],
+  'ledger-only': [
+    { email: 'owner@ledger-only.example', role: 'owner' },
+    { email: 'books@ledger-only.example', role: 'bookkeeper' },
+  ],
 };
 
 /** Seed step 2 (SPEC 11): Ledger's invoice settings for the 8 `core.customers` of the kitstak org, by code. */
@@ -76,6 +80,13 @@ export const SEED_CUSTOMER_PROFILES: Readonly<Record<string, readonly SeedCustom
     { code: 'HRB', billingContact: 'Owen Caldwell', billingEmails: ['ap@harborroast.example'], terms: 'Net 30', taxed: true, address: { line1: '9 Wickenden St', city: 'Providence', region: 'RI', postalCode: '02903', country: 'US' } },
     { code: 'PXP', billingContact: 'Sofia Lindqvist', billingEmails: ['ap@pixelandpine.example'], terms: 'Due on receipt', remindersEnabled: false, address: { line1: '55 Water St', city: 'Brooklyn', region: 'NY', postalCode: '11201', country: 'US' } },
   ],
+  // The `ledger-only` org (no WMS, CRM, Projects or Pulse): 4 customers typed into Ledger.
+  'ledger-only': [
+    { code: 'JNP', billingContact: 'Hana Brooks', billingEmails: ['ap@junipergoods.example'], terms: 'Net 30', address: { line1: '18 Mill St', city: 'Burlington', region: 'VT', postalCode: '05401', country: 'US' } },
+    { code: 'ORC', billingContact: 'Luis Ferreira', billingEmails: ['billing@orchardlane.example'], terms: 'Net 30', address: { line1: '740 Orchard Ln', city: 'Yakima', region: 'WA', postalCode: '98901', country: 'US' } },
+    { code: 'TDL', billingContact: 'Grace Whitman', billingEmails: ['ap@tidelinesupply.example'], terms: 'Net 30', address: { line1: '3 Harbor Rd', city: 'Portland', region: 'ME', postalCode: '04101', country: 'US' } },
+    { code: 'BRK', billingContact: 'Noah Castillo', billingEmails: ['ap@brickandkiln.example'], terms: 'Net 30', address: { line1: '920 Kiln Ave', city: 'Tulsa', region: 'OK', postalCode: '74103', country: 'US' } },
+  ],
 };
 
 /** Seed step 2: the made up vendors of SPEC 11, with the account their bills go to by default. */
@@ -92,9 +103,19 @@ export interface SeedVendor {
 
 export const SEED_VENDORS: readonly SeedVendor[] = [
   { name: 'Ridgeway Packaging', kinds: ['supplier'], email: 'ar@ridgewaypackaging.example', phone: '(512) 555-0110', account: '5200', terms: 'Net 30' },
-  { name: 'Northstar Staffing', kinds: ['temp_agency'], email: 'billing@northstarstaffing.example', phone: '(512) 555-0122', account: '5100', terms: 'Net 15', tracks1099: true, w9OnFile: true },
+  { name: 'Brightway Staffing', kinds: ['temp_agency'], email: 'billing@brightwaystaffing.example', phone: '(512) 555-0122', account: '5100', terms: 'Net 15', tracks1099: true, w9OnFile: true },
   { name: 'Bluewater Freight', kinds: ['carrier'], email: 'ar@bluewaterfreight.example', phone: '(512) 555-0134', account: '5300', terms: 'Net 30', tracks1099: true, w9OnFile: true },
   { name: 'Maple Industrial Properties', kinds: ['landlord'], email: 'rent@mapleindustrial.example', phone: '(512) 555-0146', account: '6000', terms: '1st of next month', tracks1099: true },
   { name: 'City Power and Light', kinds: ['utility'], email: 'accounts@citypower.example', phone: '(512) 555-0158', account: '6100', terms: 'Net 15' },
   { name: 'Clearline Waste', kinds: ['service'], email: 'billing@clearlinewaste.example', phone: '(512) 555-0170', account: '6950', terms: 'Net 30' },
 ];
+
+/** Which of the made up vendors each seed org gets (SPEC 11). An org not listed gets all of them. */
+export const SEED_VENDOR_NAMES: Readonly<Record<string, readonly string[]>> = {
+  'ledger-only': ['Ridgeway Packaging', 'Maple Industrial Properties', 'City Power and Light'],
+};
+
+export function seedVendorsFor(slug: string): readonly SeedVendor[] {
+  const names = SEED_VENDOR_NAMES[slug];
+  return names ? SEED_VENDORS.filter((vendor) => names.includes(vendor.name)) : SEED_VENDORS;
+}

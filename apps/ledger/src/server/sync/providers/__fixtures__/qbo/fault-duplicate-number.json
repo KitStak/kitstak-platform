@@ -1,0 +1,14 @@
+{
+  "Fault": {
+    "Error": [
+      {
+        "Message": "A business validation error has occurred while processing your request",
+        "Detail": "Business Validation Error: Another account is already using this number. Please use a different number.",
+        "code": "6000",
+        "element": ""
+      }
+    ],
+    "type": "ValidationFault"
+  },
+  "time": "2026-12-02T10:06:05.000-08:00"
+}

@@ -36,7 +36,7 @@ function isTab(value: string | null): value is CenterTab {
 }
 
 export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
-  const { org, user, permissions } = useOrg();
+  const { org, user, permissions, apps } = useOrg();
   const pathname = usePathname();
   const params = useSearchParams();
   const tabParam = params.get('tab');
@@ -111,8 +111,10 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
       groups: board.data.groups,
       users: board.data.users,
       boards: boards.data ?? [],
+      boardKind: board.data.board.kind,
+      ledger: apps?.entitled.ledger === true,
     };
-  }, [board.data, boards.data, boardId]);
+  }, [board.data, boards.data, boardId, apps?.entitled.ledger]);
 
   const canWriteAutomations = permissions.includes('automation:write');
   const canEdit = Boolean(board.data?.board.canEdit) && canWriteAutomations;

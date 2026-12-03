@@ -6,7 +6,8 @@
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileUp } from 'lucide-react';
-import { Button, Field, Select, toast } from '@/components/ui';
+import { Button, Field, Input, Select, toast } from '@/components/ui';
+import { parseMoney } from '@/lib/money';
 import { apiPost } from '@/lib/api-client';
 import { routes } from '@/lib/routes';
 
@@ -16,6 +17,12 @@ export interface StreamChoice {
   readonly file: string;
   readonly columns: readonly { readonly key: string; readonly required: boolean }[];
   readonly match: string;
+  /** What a row does, in one sentence (the document streams). */
+  readonly does?: string;
+  /** Open invoices and open bills: the total of the old books the file must add up to. */
+  readonly totalLabel?: string | null;
+  /** The group the picker shows it under. */
+  readonly group?: string;
 }
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -26,6 +33,7 @@ export function ImportUpload({ streams, initialStream }: { readonly streams: rea
   const [stream, setStream] = useState<string>(initialStream ?? streams[0]?.id ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [total, setTotal] = useState('');
   const [pending, startTransition] = useTransition();
   const chosen = streams.find((item) => item.id === stream);
 
@@ -35,10 +43,15 @@ export function ImportUpload({ streams, initialStream }: { readonly streams: rea
       setProblem('This file is larger than 10 MB. Split it into smaller files.');
       return;
     }
+    const expected = chosen.totalLabel ? parseMoney(total) : null;
+    if (chosen.totalLabel && (expected === null || expected < BigInt(0))) {
+      setProblem(`Type ${chosen.totalLabel.toLowerCase()}, as your old books show it.`);
+      return;
+    }
     startTransition(async () => {
       try {
         const text = await file.text();
-        const result = await apiPost<{ batchId: string }>('/api/v1/import', { stream, fileName: file.name, text });
+        const result = await apiPost<{ batchId: string }>('/api/v1/import', { stream, fileName: file.name, text, expectedCents: expected === null ? null : expected.toString() });
         router.push(routes.importBatch(result.batchId));
       } catch (error) {
         const message = error instanceof Error ? error.message : 'The file could not be checked.';
@@ -52,16 +65,24 @@ export function ImportUpload({ streams, initialStream }: { readonly streams: rea
     <div className="flex flex-col gap-5" data-testid="import-upload">
       <Field label="What the file holds" required>
         {({ inputId }) => (
-          <Select id={inputId} value={stream} onValueChange={setStream} options={streams.map((item) => ({ value: item.id, label: item.title }))} data-testid="import-stream" />
+          <Select id={inputId} value={stream} onValueChange={setStream} options={streams.map((item) => ({ value: item.id, label: item.group ? `${item.group}: ${item.title}` : item.title }))} data-testid="import-stream" />
         )}
       </Field>
       {chosen ? (
         <div className="rounded-lg border border-border-subtle bg-sunken p-3 text-sm">
+          {chosen.does ? <p className="mb-2 text-fg">{chosen.does}</p> : null}
           <p className="text-fg">
             Columns of <span className="font-mono">{chosen.file}</span>, needed ones starred. QuickBooks export headers work too. Rows match {chosen.match.charAt(0).toLowerCase() + chosen.match.slice(1)}
           </p>
           <p className="mt-2 font-mono text-xs break-words text-fg-secondary">{chosen.columns.map((column) => `${column.key}${column.required ? '*' : ''}`).join(', ')}</p>
         </div>
+      ) : null}
+      {chosen?.totalLabel ? (
+        <Field label={chosen.totalLabel} required hint="Ledger brings the file in only when its balances add up to this, to the cent.">
+          {({ inputId, describedBy }) => (
+            <Input id={inputId} aria-describedby={describedBy} value={total} onChange={(event) => setTotal(event.target.value)} inputMode="decimal" placeholder="0.00" className="w-48" data-testid="import-total" />
+          )}
+        </Field>
       ) : null}
       <div className="flex flex-col gap-2">
         <input

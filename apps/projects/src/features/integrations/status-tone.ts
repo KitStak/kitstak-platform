@@ -30,6 +30,8 @@ export const TONE_COLOR: Readonly<Record<StatusTone, LabelColor>> = {
 };
 
 /** Which sibling app a link points into (core customers belong to the shared registry, shown as CRM). */
-export function targetApp(type: IntegrationTargetType): 'crm' | 'wms' {
-  return type.startsWith('wms_') ? 'wms' : 'crm';
+export function targetApp(type: IntegrationTargetType): 'crm' | 'wms' | 'ledger' {
+  if (type.startsWith('wms_')) return 'wms';
+  if (type.startsWith('ledger_')) return 'ledger';
+  return 'crm';
 }

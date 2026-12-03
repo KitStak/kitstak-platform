@@ -109,6 +109,11 @@ export const COLUMN_SETTINGS_SCHEMAS = {
         .default('USD'),
       decimals: z.number().int().min(0).max(4).default(0),
       summary: numberSummaryFn.default('sum'),
+      /**
+       * `ledger_balance`: the column shows each account's balance from KitStak Ledger, worked out at
+       * read time for the person looking (docs/ledger/SPEC.md 9.6). Never stored, never typed into.
+       */
+      source: z.literal('ledger_balance').optional(),
     })
     .strict(),
   email: empty,

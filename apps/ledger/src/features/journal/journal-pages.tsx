@@ -1,4 +1,5 @@
 import 'server-only';
+import { ClosedMonthBanner } from '@/features/close/closed-month-banner';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Plus } from 'lucide-react';
@@ -42,15 +43,18 @@ export const SOURCE_WORDS: Readonly<Record<JournalSourceType, string>> = {
 function sourceHref(type: JournalSourceType, id: string | null, label: string | null): string | null {
   if (!id) return null;
   if (type === 'invoice' || type === 'credit_note') return routes.invoice(label ?? id);
+  if (type === 'bill' || type === 'vendor_credit') return `/bills/${encodeURIComponent(label ?? id)}`;
+  if (type === 'expense' || type === 'reimbursement') return routes.expense(label ?? id);
+  if (type === 'reimbursement_payment') return routes.payExpenses();
   return null;
 }
 
 /** `/journal` (SPEC 6): every entry, newest first, with its source and who posted it. */
-export async function JournalPage({ from, to }: { readonly from?: string; readonly to?: string }) {
+export async function JournalPage({ from, to, account }: { readonly from?: string; readonly to?: string; readonly account?: string }) {
   const page = await ledgerPage('/journal', 'journal');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Journal" role={page.access.role} />;
-  const rows = await listJournal(page.ctx, { from: from && isIsoDate(from) ? from : null, to: to && isIsoDate(to) ? to : null });
+  const rows = await listJournal(page.ctx, { from: from && isIsoDate(from) ? from : null, to: to && isIsoDate(to) ? to : null, accountId: account ?? null });
   return (
     <Page
       title="Journal"
@@ -72,6 +76,7 @@ export async function JournalPage({ from, to }: { readonly from?: string; readon
           To (YYYY-MM-DD)
           <input name="to" defaultValue={to ?? ''} inputMode="numeric" className="h-8 w-36 rounded-md border border-border-input bg-panel px-2 text-sm text-fg" />
         </label>
+        {account ? <input type="hidden" name="account" value={account} /> : null}
         <button type="submit" className="h-8 rounded-md border border-border-input bg-panel px-3 font-medium text-fg hover:bg-hover">
           Show
         </button>
@@ -149,6 +154,7 @@ export async function JournalEntryPage({ refValue }: { readonly refValue: string
       }
     >
       <div className="flex flex-col gap-4" data-testid="journal-entry">
+        <ClosedMonthBanner ctx={page.ctx} date={entry.entryDate} instead="To fix it, post a new entry dated in an open month." />
         <Panel>
           <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <Fact label="Date" value={formatIsoDate(entry.entryDate)} />

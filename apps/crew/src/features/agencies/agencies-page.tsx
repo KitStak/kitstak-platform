@@ -8,6 +8,7 @@ import { pageFor } from '@/server/page';
 import { routes } from '@/lib/routes';
 import { AgenciesView } from './agencies-view';
 import { AgencyView } from './agency-view';
+import { agencySubtitle } from './subtitle';
 
 /** `/people/agencies` (docs/crew/SPEC.md 6.1): the temp agencies, each one shared vendor. */
 export async function AgenciesPage() {
@@ -24,7 +25,7 @@ export async function AgenciesPage() {
 
 /** `/people/agencies/[vendorId]`: contact, people, links and pending submissions. */
 export async function AgencyPage({ vendorId }: { readonly vendorId: string }) {
-  const { ctx, can, locked, access, context } = await pageFor(routes.agency(vendorId));
+  const { ctx, can, locked, access } = await pageFor(routes.agency(vendorId));
   if (locked) return null;
   if (!can('person:manage')) return <BlockedPage title="Agency" role={access.role} />;
   let detail;
@@ -34,9 +35,8 @@ export async function AgencyPage({ vendorId }: { readonly vendorId: string }) {
     if (isDomainError(error) && error.code === 'NOT_FOUND') return <BlockedPage title="Agency" role={access.role} />;
     throw error;
   }
-  void context;
   return (
-    <Page title={detail.agency.name} breadcrumbs={[{ label: 'People', href: routes.people() }, { label: 'Agencies', href: routes.agencies() }, { label: detail.agency.name }]} icon={<Building2 aria-hidden className="size-6 text-icon" />} subtitle={`${detail.agency.activePeople} active ${detail.agency.activePeople === 1 ? 'person' : 'people'}. Approved hours per week arrive with phase 4.`}>
+    <Page title={detail.agency.name} breadcrumbs={[{ label: 'People', href: routes.people() }, { label: 'Agencies', href: routes.agencies() }, { label: detail.agency.name }]} icon={<Building2 aria-hidden className="size-6 text-icon" />} subtitle={agencySubtitle(detail)}>
       <AgencyView detail={detail} />
     </Page>
   );

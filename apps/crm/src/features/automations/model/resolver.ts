@@ -21,6 +21,10 @@ export interface BuilderContext {
   readonly boards: readonly BoardSummaryDto[];
   /** Groups of other boards (create_item targets), keyed by board id, when loaded. */
   readonly targetGroups?: Readonly<Record<string, readonly GroupDto[]>>;
+  /** The board's kind (accounts, deals, ...), for clauses that only fit some boards. */
+  readonly boardKind?: string | null;
+  /** KitStak Ledger is open for this org, for the Ledger triggers. */
+  readonly ledger?: boolean;
 }
 
 export function columnLabels(column: ColumnDto | undefined): BoardLabel[] {

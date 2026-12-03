@@ -1,0 +1,74 @@
+{
+  "Header": {
+    "ReportName": "TrialBalance",
+    "StartPeriod": "2026-01-01",
+    "EndPeriod": "2026-10-31",
+    "Currency": "USD",
+    "ReportBasis": "Accrual"
+  },
+  "Columns": {
+    "Column": [
+      {
+        "ColTitle": "",
+        "ColType": "Account"
+      },
+      {
+        "ColTitle": "Debit",
+        "ColType": "Money"
+      },
+      {
+        "ColTitle": "Credit",
+        "ColType": "Money"
+      }
+    ]
+  },
+  "Rows": {
+    "Row": [
+      {
+        "ColData": [
+          {
+            "value": "Checking",
+            "id": "35"
+          },
+          {
+            "value": "12000.00"
+          },
+          {
+            "value": ""
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Services",
+            "id": "1"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "12000.00"
+          }
+        ]
+      },
+      {
+        "type": "Section",
+        "group": "GrandTotal",
+        "Summary": {
+          "ColData": [
+            {
+              "value": "TOTAL"
+            },
+            {
+              "value": "12000.00"
+            },
+            {
+              "value": "12000.00"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -271,3 +271,52 @@ export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<
     }
   };
 }
+
+/** Same origin check as JSON writes, for a file upload (multipart form data, never JSON). */
+function assertSafeUpload(request: Request): void {
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('multipart/form-data')) {
+    throw new DomainError('VALIDATION', 'Send the file as a form upload.');
+  }
+  const origin = request.headers.get('origin');
+  if (origin && origin !== new URL(request.url).origin) {
+    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+  }
+  if (!origin && request.headers.get('sec-fetch-site') === 'cross-site') {
+    throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed to change your data.');
+  }
+}
+
+/**
+ * A file upload route (a photo or PDF of a bill): multipart form data from this app only, then the
+ * same session, plan gate and rights checks as `apiRoute`, answered with the JSON envelope.
+ */
+export function apiUploadRoute<P = Record<string, never>, T = unknown>(handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>, options: ApiOptions = {}) {
+  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
+    try {
+      assertSafeUpload(request);
+      const context = await getApiContext(request);
+      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
+      await assertPlanAllows(context.org, { write: true });
+      const params = route?.params ? await route.params : ({} as P);
+      const ctx = toDomainContext(context);
+      const searchParams = new URL(request.url).searchParams;
+      let form: FormData;
+      try {
+        form = await request.formData();
+      } catch {
+        throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
+      }
+      const data = await withOrg(context.org.id, async () => {
+        const access = await ledgerAccessFor(ctx);
+        if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
+        if (options.rights && !options.rights.some((right) => access.rights.includes(right))) {
+          throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
+        }
+        return handler({ ctx, context, access, request, params, searchParams, form });
+      });
+      return NextResponse.json({ data: data ?? null });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}

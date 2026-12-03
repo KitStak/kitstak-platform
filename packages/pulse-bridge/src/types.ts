@@ -199,7 +199,7 @@ export interface PulseOrgSummary {
 
 export type PulseOrgSummaryResult = PulseOrgSummary | PulseUnavailable;
 
-export const BRIDGE_EVENT_KINDS = ['wms_work_order_changed', 'crm_deal_stage_changed', 'pm_time_logged', 'pm_program_changed'] as const;
+export const BRIDGE_EVENT_KINDS = ['wms_work_order_changed', 'crm_deal_stage_changed', 'pm_time_logged', 'pm_program_changed', 'ledger_doc_changed'] as const;
 export type BridgeEventKind = (typeof BRIDGE_EVENT_KINDS)[number];
 
 export interface BridgeEventInput {

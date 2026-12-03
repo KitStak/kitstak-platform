@@ -11,9 +11,11 @@
  */
 import 'server-only';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { withOrg } from '@/server/db/scope';
 import { asDomainError } from '@/server/domain/posting';
+import { kickSync } from '@/server/domain/sync-worker';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { isDomainError, type ErrorCode } from '@/server/errors';
 import { assertPlanAllows } from '@/server/plan-gate';
@@ -67,8 +69,11 @@ export async function runAction<S extends z.ZodType, T>(
     }
     const context = await requireActionContext();
     await assertPlanAllows(context.org, { write: options.read !== true });
-    const data = await withOrg(context.org.id, () => handler(parsed.data, toDomainContext(context)));
+    const ctx = toDomainContext(context);
+    const data = await withOrg(context.org.id, () => handler(parsed.data, ctx));
     if (options.revalidate !== false) revalidatePath('/', 'layout');
+    // Anything this posted goes to QuickBooks right away when it is connected (SPEC 8.5). A lookup posts nothing.
+    if (options.read !== true) after(() => withOrg(context.org.id, () => kickSync(ctx)));
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: toActionError(error) };

@@ -16,6 +16,7 @@ import {
   useModKey,
 } from '@/components/ui';
 import { routes } from '@/lib/routes';
+import { markNotificationsReadAction } from '@/server/actions/collections';
 import { LedgerAppSwitcher } from './ledger-switcher';
 import { LedgerMark, Logo } from './logo';
 import { MobileNav } from './mobile-nav';
@@ -57,16 +58,39 @@ function HelpMenu() {
   );
 }
 
-/** Notifications land with the features that make them (promises missed, bills sent to you). */
+/** Notifications (promises missed, write offs waiting). Opening the menu marks them read. */
 function NotificationsMenu() {
+  const router = useRouter();
+  const { notifications } = useShell();
+  const rows = notifications?.rows ?? [];
+  const unread = notifications?.unread ?? 0;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton label="Notifications" icon={<Bell aria-hidden />} data-testid="topbar-notifications" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (!open && unread > 0) void markNotificationsReadAction().then(() => router.refresh());
+      }}
+    >
+      <span className="relative inline-flex">
+        <DropdownMenuTrigger asChild>
+          <IconButton label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'} icon={<Bell aria-hidden />} data-testid="topbar-notifications" />
+        </DropdownMenuTrigger>
+        {unread > 0 ? (
+          <span aria-hidden className="pointer-events-none absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-fg tabular-nums">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        ) : null}
+      </span>
+      <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-        <p className="px-2.5 pb-2.5 text-sm text-fg-muted">You are all caught up. Bills sent to you, missed promises and sync problems show up here.</p>
+        {rows.length === 0 ? (
+          <p className="px-2.5 pb-2.5 text-sm text-fg-muted">You are all caught up. Missed promises, write offs waiting for you and bills sent to you show up here.</p>
+        ) : (
+          rows.map((row) => (
+            <DropdownMenuItem key={row.id} onSelect={() => (row.url ? router.push(row.url) : undefined)}>
+              <span className={`text-sm ${row.unread ? 'font-medium text-fg' : 'text-fg-secondary'}`}>{row.text}</span>
+            </DropdownMenuItem>
+          ))
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -119,6 +119,11 @@ export function appUrls(): { portal: string; crm: string; wms: string; projects:
   };
 }
 
+/** KitStak Crew's origin (docs/crew/SPEC.md 8.7): deep links into Crew. */
+export function crewUrl(): string {
+  return getEnv().NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '');
+}
+
 /** All origins allowed to perform mutating requests (own URL + sibling apps + extras). */
 export function trustedOrigins(): string[] {
   const current = getEnv();

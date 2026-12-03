@@ -159,6 +159,18 @@ export const clearSampleData = scoped(async function clearSampleData(ctx: Domain
     const shiftIds = (await tx.select({ id: shifts.id }).from(shifts).where(and(eq(shifts.orgId, org), or(eq(shifts.isSample, true), inSites(shifts.siteId))))).map((row) => row.id);
     const inShifts = (column: AnyPgColumn): SQL => (shiftIds.length > 0 ? inArray(column, shiftIds) : sql`false`);
 
+    // Clock rows (Phase 3) of sample people or at the sample site. Punches and edits are append only,
+    // so this purge says so for this transaction only (the 0004 triggers let it through).
+    const clockPeople = personIds.length > 0 ? sql`person_id in (${sql.join(personIds.map((id) => sql`${id}::uuid`), sql`, `)})` : sql`false`;
+    const clockSites = siteIds.length > 0 ? sql`site_id in (${sql.join(siteIds.map((id) => sql`${id}::uuid`), sql`, `)})` : sql`false`;
+    await tx.execute(sql`select set_config('crew.allow_purge', 'on', true)`);
+    await tx.execute(sql`update crew.punches set superseded_by_edit_id = null where org_id = ${org} and (${clockPeople} or ${clockSites} or is_sample)`);
+    await tx.execute(sql`delete from crew.punch_edits where org_id = ${org} and (${clockPeople} or ${clockSites})`);
+    await tx.execute(sql`delete from crew.punches where org_id = ${org} and (${clockPeople} or ${clockSites} or is_sample)`);
+    await tx.execute(sql`delete from crew.time_segments where org_id = ${org} and (${clockPeople} or ${clockSites})`);
+    await tx.execute(sql`delete from crew.time_days where org_id = ${org} and (${clockPeople} or ${clockSites})`);
+    await tx.execute(sql`delete from crew.kiosk_devices where org_id = ${org} and ${clockSites}`);
+    await tx.execute(sql`select set_config('crew.allow_purge', 'off', true)`);
     await tx.delete(shiftRequests).where(and(eq(shiftRequests.orgId, org), or(eq(shiftRequests.isSample, true), inShifts(shiftRequests.shiftId), inShifts(shiftRequests.toShiftId), inPeople(shiftRequests.fromPersonId), inPeople(shiftRequests.toPersonId))));
     await tx.delete(shiftAssignments).where(and(eq(shiftAssignments.orgId, org), or(eq(shiftAssignments.isSample, true), inShifts(shiftAssignments.shiftId), inPeople(shiftAssignments.personId))));
     await tx.update(people).set({ leadPersonId: null }).where(and(eq(people.orgId, org), eq(people.isSample, false), inPeople(people.leadPersonId)));

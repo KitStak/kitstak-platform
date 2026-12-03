@@ -2,7 +2,8 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge } from '@/components/ui';
+import { VendorBills } from '@/features/bills/vendor-bills';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { Fact, addressText } from '@/features/setup/parts';
 import { listPaymentTerms } from '@/server/domain/terms';
@@ -14,7 +15,7 @@ import { VENDOR_KIND_LABELS } from '@/lib/vendor-kinds';
 import { VendorArchiveButton, VendorForm } from './vendor-form';
 import { billAccountOptions } from './vendors-page';
 
-/** `/vendors/[id]` (SPEC 6): contact, kinds, terms, default account and the 1099 switches. Bills fill in with Phase 4. */
+/** `/vendors/[id]` (SPEC 6): contact, kinds, terms, default account and the 1099 switches, with its bills, payments, totals by year and who approves its bills. */
 export async function VendorPage({ id }: { readonly id: string }) {
   const page = await ledgerPage(`/vendors/${id}`, 'vendors');
   if (page.locked) return null;
@@ -68,9 +69,7 @@ export async function VendorPage({ id }: { readonly id: string }) {
             <Fact label="W 9" value={vendor.w9OnFile ? 'On file' : 'Not on file'} />
           </dl>
         </Panel>
-        <Panel title="Bills and payments" className="lg:col-span-2">
-          <EmptyState title="No bills yet" description="Open bills, payments and totals by year for this vendor show here once they bill you." illustration="board" />
-        </Panel>
+        <VendorBills page={page} vendorId={vendor.id} vendorName={vendor.name} />
       </div>
     </Page>
   );

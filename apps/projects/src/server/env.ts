@@ -103,6 +103,16 @@ export function appUrls(): { portal: string; crm: string; wms: string; projects:
   };
 }
 
+/** KitStak Crew's origin (docs/crew/SPEC.md 8.7): deep links into Crew. */
+export function crewUrl(): string {
+  return getEnv().NEXT_PUBLIC_CREW_URL.replace(/\/+$/, '');
+}
+
+/** KitStak Ledger's origin (docs/ledger/SPEC.md 9.5): the chip on a task Ledger made opens the invoice or the close there. */
+export function ledgerUrl(): string {
+  return getEnv().NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
+}
+
 /** All origins allowed to perform mutating requests (own URL + sibling apps + extras). */
 export function trustedOrigins(): string[] {
   const current = getEnv();

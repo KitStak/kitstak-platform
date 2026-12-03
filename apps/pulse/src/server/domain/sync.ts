@@ -42,6 +42,8 @@ import { deleteProductionEntries, saveProductionEntry } from './production';
 import { assertOpen, closedMonths, finishWrite, newTouched, restampFixedJob, restampProduction, touchDay, touchJob } from './recalc';
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
+import { crewSyncIfStale } from './sync-crew';
+import { ledgerSyncIfStale } from './sync-ledger';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
 
 const SOURCES: readonly SiblingApp[] = ['crm', 'wms', 'projects'];
@@ -284,7 +286,9 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
   }
 
   // 4. Warehouse bills as "billed" memo rows per client, per bill and kind of work. Never profit.
-  if (settings.wmsSyncBilling) {
+  //    Once billing comes from KitStak Ledger (`billed_source`), its invoices are the billed memo
+  //    instead and warehouse bills are left out, so nothing is counted twice (sync-ledger.ts).
+  if (settings.wmsSyncBilling && settings.billedSource !== 'ledger') {
     const lines = await listBilledRevenue(ctx);
     tally.counts.billLines = lines.length;
     if (lines.length > 0) {
@@ -617,6 +621,10 @@ export const syncIfStale = scoped(async function syncIfStale(ctx: DomainContext,
         else await finishBridgeEvents(ctx, events, { outcome: 'busy' });
       } else if (!fresh.has(source)) await runOne(ctx, source, trigger);
     }
+    // Approved Crew hours (docs/crew/SPEC.md 8.2): its own lease and its own ten minutes.
+    await crewSyncIfStale(ctx, trigger);
+    // KitStak Ledger invoices, bills and expenses (docs/ledger/SPEC.md 9.4): its own lease, its own notes.
+    await ledgerSyncIfStale(ctx, trigger);
   } catch (error) {
     console.error('[pulse] background sync skipped', { orgId: ctx.orgId, error: error instanceof Error ? error.message : String(error) });
   }
@@ -653,7 +661,7 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(ctx: Do
       db,
       sql`UPDATE pulse.bridge_events SET claimed_at = now(), attempts = attempts + 1, updated_at = now()
            WHERE id IN (SELECT id FROM pulse.bridge_events
-                         WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts < ${BRIDGE_EVENT_MAX_ATTEMPTS}
+                         WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts < ${BRIDGE_EVENT_MAX_ATTEMPTS} AND kind <> 'ledger_doc_changed'
                            AND (claimed_at IS NULL OR claimed_at < now() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))
                          ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
        RETURNING id::text AS id, kind`,

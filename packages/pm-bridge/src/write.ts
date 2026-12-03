@@ -23,7 +23,7 @@ import {
 
 const PRIORITIES: readonly BridgePriority[] = ['urgent', 'high', 'medium', 'low', 'none'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const SOURCE_LABEL: Readonly<Record<BridgeSource, string>> = { crm: 'CRM', wms: 'WMS', portal: 'Portal' };
+const SOURCE_LABEL: Readonly<Record<BridgeSource, string>> = { crm: 'CRM', wms: 'WMS', portal: 'Portal', ledger: 'Ledger' };
 
 function validDate(value: string | null | undefined, field: string): string | null {
   if (!value) return null;

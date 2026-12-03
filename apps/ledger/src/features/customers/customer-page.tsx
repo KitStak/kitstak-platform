@@ -14,8 +14,9 @@ import { ledgerPage } from '@/server/page';
 import { routes } from '@/lib/routes';
 import { CustomerInvoices } from './customer-invoices';
 import { CustomerForm } from './customer-form';
+import { CustomerMoney } from './customer-money';
 
-/** `/customers/[id]` (SPEC 6): the invoice settings of one customer. Payments arrive with their phase. */
+/** `/customers/[id]` (SPEC 6): what one customer owes, their payments, statement and collections history, and their invoice settings. */
 export async function CustomerPage({ id }: { readonly id: string }) {
   const page = await ledgerPage(`/customers/${id}`, 'customers');
   if (page.locked) return null;
@@ -42,6 +43,7 @@ export async function CustomerPage({ id }: { readonly id: string }) {
       }
     >
       <div className="grid gap-4 lg:grid-cols-2" data-testid="customer-detail">
+        <CustomerMoney page={page} customerId={customer.id} name={customer.name} billingEmails={customer.billingEmails} />
         <Panel title="Invoices go to">
           <dl className="grid gap-3 sm:grid-cols-2">
             <Fact label="Invoice emails" value={customer.billingEmails.join(', ')} />

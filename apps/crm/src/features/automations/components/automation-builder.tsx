@@ -33,7 +33,7 @@ import { errorMessage, useOrgId } from '@/lib/hooks';
 import type { CreateAutomationInput } from '@/server/automations-engine/recipes';
 import type { GroupDto } from '@/server/services/contracts/dto';
 import { centerKeys } from '../api';
-import { clauseDef, clausesFor, tokenIds, type ClauseRole } from '../model/clauses';
+import { clauseDef, clausesFor, tokenIds, type ClauseAvailability, type ClauseRole } from '../model/clauses';
 import {
   autoName,
   compileDraft,
@@ -190,6 +190,7 @@ function BuilderBody({
   const targetGroups = useTargetGroupMap(draft, baseContext.boardId);
   const context = useMemo(() => ({ ...baseContext, targetGroups }), [baseContext, targetGroups]);
   const resolver = useMemo(() => createResolver(context), [context]);
+  const where = useMemo<ClauseAvailability>(() => ({ boardKind: context.boardKind ?? null, ledger: context.ledger === true }), [context.boardKind, context.ledger]);
   const missing = missingTokens(draft);
   const generatedName = autoName(draft, resolver);
   const effectiveName = nameTouched ? name : generatedName;
@@ -379,6 +380,7 @@ function BuilderBody({
                     <EditableClause clause={draft.trigger} omitLead {...clauseProps} />
                   </p>
                   <ClauseMenu
+                    where={where}
                     role="trigger"
                     onPick={setTrigger}
                     trigger={
@@ -389,7 +391,7 @@ function BuilderBody({
                   />
                 </div>
               ) : (
-                <TriggerChooser onPick={setTrigger} />
+                <TriggerChooser onPick={setTrigger} where={where} />
               )}
             </StepCard>
             {draft.conditions.map((clause, index) => (
@@ -409,6 +411,7 @@ function BuilderBody({
             ))}
             <li className="relative pl-12">
               <ClauseMenu
+                where={where}
                 role="condition"
                 onPick={(type) => addClause('condition', type)}
                 trigger={
@@ -463,6 +466,7 @@ function BuilderBody({
             ))}
             <li className="relative pl-12">
               <ClauseMenu
+                where={where}
                 role="action"
                 onPick={(type) => addClause('action', type)}
                 trigger={
@@ -604,9 +608,9 @@ function StepCard({
   );
 }
 
-function groupedClauses(role: ClauseRole) {
+function groupedClauses(role: ClauseRole, where: ClauseAvailability) {
   const groups = new Map<string, ReturnType<typeof clausesFor>[number][]>();
-  for (const def of clausesFor(role)) groups.set(def.menuGroup, [...(groups.get(def.menuGroup) ?? []), def]);
+  for (const def of clausesFor(role, where)) groups.set(def.menuGroup, [...(groups.get(def.menuGroup) ?? []), def]);
   return [...groups.entries()];
 }
 
@@ -614,12 +618,14 @@ function ClauseMenu({
   role,
   onPick,
   trigger,
+  where,
 }: {
   readonly role: ClauseRole;
   readonly onPick: (type: string) => void;
   readonly trigger: React.ReactNode;
+  readonly where: ClauseAvailability;
 }) {
-  const groups = groupedClauses(role);
+  const groups = groupedClauses(role, where);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
@@ -644,10 +650,10 @@ function ClauseMenu({
   );
 }
 
-function TriggerChooser({ onPick }: { readonly onPick: (type: string) => void }) {
+function TriggerChooser({ onPick, where }: { readonly onPick: (type: string) => void; readonly where: ClauseAvailability }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Choose a trigger">
-      {clausesFor('trigger').map((def) => (
+      {clausesFor('trigger', where).map((def) => (
         <button
           key={def.type}
           type="button"

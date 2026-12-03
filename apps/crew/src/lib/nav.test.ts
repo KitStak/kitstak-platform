@@ -20,8 +20,9 @@ describe('Crew navigation (SPEC 6)', () => {
     expect(landingPath('supervisor')).toBe('/');
   });
 
-  it('a viewer sees the read pages only', () => {
-    expect(ids('viewer')).toEqual(['today', 'home', 'schedule', 'time', 'skills']);
+  it('a viewer sees the read pages only, and no Time cards', () => {
+    expect(ids('viewer')).toEqual(['today', 'home', 'schedule', 'skills']);
+    expect(ids('supervisor')).toContain('time');
   });
 
   it('a supervisor sees no Settings; role none sees nothing', () => {

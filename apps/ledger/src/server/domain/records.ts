@@ -11,7 +11,7 @@ import type { LedgerRight } from '@/lib/permissions';
 import { ledgerAccessFor } from './access';
 import { isUuid, type DomainContext } from './_shared';
 
-export const RECORD_KINDS = ['invoice', 'recurring', 'customer', 'payment', 'bill', 'vendor', 'expense', 'bank_account', 'journal', 'import'] as const;
+export const RECORD_KINDS = ['invoice', 'estimate', 'recurring', 'customer', 'payment', 'bill', 'vendor', 'expense', 'bank_account', 'journal', 'import'] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
 export interface RecordSummary {
@@ -27,6 +27,8 @@ function lookup(kind: RecordKind, orgId: string, ref: string): SQL {
   switch (kind) {
     case 'invoice':
       return sql`select id, coalesce(number, 'Draft') as label, status from ledger.invoices where org_id = ${orgId}::uuid and deleted_at is null and ${byId ? sql`id = ${ref}::uuid` : sql`lower(number) = lower(${ref})`} limit 1`;
+    case 'estimate':
+      return sql`select id, coalesce(number, 'Draft') as label, status from ledger.estimates where org_id = ${orgId}::uuid and deleted_at is null and ${byId ? sql`id = ${ref}::uuid` : sql`lower(number) = lower(${ref})`} limit 1`;
     case 'bill':
       return sql`select id, coalesce(number, 'Draft') as label, status from ledger.bills where org_id = ${orgId}::uuid and deleted_at is null and ${byId ? sql`id = ${ref}::uuid` : sql`lower(number) = lower(${ref})`} limit 1`;
     case 'payment':
@@ -51,6 +53,7 @@ function lookup(kind: RecordKind, orgId: string, ref: string): SQL {
 /** Any one of these rights reads the kind (SPEC 3.3). Without it a record looks like it is not there. */
 const READ_RIGHTS: Readonly<Record<RecordKind, readonly LedgerRight[]>> = {
   invoice: ['money:read'],
+  estimate: ['money:read'],
   recurring: ['money:read'],
   customer: ['money:read'],
   payment: ['money:read'],

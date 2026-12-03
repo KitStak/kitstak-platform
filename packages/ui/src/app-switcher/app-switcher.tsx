@@ -145,7 +145,7 @@ const APPS: readonly AppMeta[] = [
   { id: 'projects', name: 'KitStak Projects', descriptor: 'Projects, programs and tasks' },
   { id: 'pulse', name: 'KitStak Pulse', descriptor: 'Profit by job, client and service' },
   { id: 'crew', name: 'KitStak Crew', descriptor: 'People, shifts and the time clock' },
-  { id: 'ledger', name: 'KitStak Ledger', descriptor: 'Invoices, bills and month-end close' },
+  { id: 'ledger', name: 'KitStak Ledger', descriptor: 'Invoices, bills and month end close' },
 ];
 
 function GridIcon() {

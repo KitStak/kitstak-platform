@@ -62,6 +62,8 @@ import {
   type LoadUnit,
   type WorkloadCell,
 } from './workload-model';
+import { outDaysByWeek, type OutWeek } from './out-days';
+import { useOutDays } from './use-out-days';
 
 interface WorkloadPrefs {
   /** `auto` measures in points (or hours) when most open tasks carry that estimate, else in tasks. */
@@ -191,6 +193,11 @@ export function WorkloadView() {
     if (rows.has(UNASSIGNED)) list.push(UNASSIGNED);
     return list;
   }, [project.members, rows, prefs.hideIdle, people]);
+
+  // Approved time off from KitStak Crew: "Out" marks per person and week. None when Crew is not here.
+  const outUserIds = useMemo(() => personIds.filter((id) => id !== UNASSIGNED), [personIds]);
+  const outDays = useOutDays(outUserIds, weeks);
+  const outMarks = useMemo(() => outDaysByWeek(outDays, weeks), [outDays, weeks]);
 
   // Overloaded person-weeks in view (for the toolbar warning).
   const overloads = useMemo(() => {
@@ -550,6 +557,7 @@ export function WorkloadView() {
               capacity: id === UNASSIGNED ? null : capacityFor(settings, id),
               overdue: row?.cells.get(EARLIER)?.tasks.length ?? 0,
               noDate: row?.cells.get(NO_DATE)?.tasks.length ?? 0,
+              out: outMarks.get(id)?.get(weeks[0] as IsoDate) ?? null,
               chips: !collapsed.has(id) && cell ? cell.tasks.map((entry) => chip(entry, id, weeks[0] as IsoDate)) : [],
             };
           })}
@@ -681,6 +689,7 @@ export function WorkloadView() {
                         )}
                       >
                         {isWeek && (capacity !== null || load > 0) ? meter(load, capacity) : load > 0 ? <span className="text-xs font-semibold text-fg-secondary tabular-nums">{unitText(load, unit)}</span> : isWeek ? <span className="text-xs text-fg-muted">Nothing scheduled</span> : null}
+                        {isWeek ? <OutMark mark={outMarks.get(id)?.get(bucket as IsoDate) ?? null} /> : null}
                         {!isCollapsed && cell && cell.tasks.length > 0 ? <ul className="flex flex-col gap-1">{cell.tasks.map((entry) => chip(entry, id, bucket))}</ul> : null}
                         {!isCollapsed && (!cell || cell.tasks.length === 0) && canEdit && bucket !== EARLIER ? (
                           <span className="hidden text-2xs text-fg-muted group-hover/row:block">Drop a task here</span>
@@ -882,6 +891,7 @@ function PhoneWeek({
     readonly capacity: number | null;
     readonly overdue: number;
     readonly noDate: number;
+    readonly out: OutWeek | null;
     readonly chips: readonly ReactNode[];
   }[];
   readonly meter: (load: number, capacity: number | null, team?: boolean) => ReactNode;
@@ -935,10 +945,23 @@ function PhoneWeek({
               {person.noDate ? <span className="shrink-0 text-2xs text-fg-muted">{person.noDate} no date</span> : null}
             </div>
             {person.capacity !== null || person.load > 0 ? meter(person.load, person.capacity) : null}
+            <OutMark mark={person.out} />
             {person.chips.length ? <ul className="mt-2 flex flex-col gap-1">{person.chips}</ul> : null}
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** "Out Mon, Tue": approved time off from KitStak Crew in this week. Nothing when there is none. */
+function OutMark({ mark }: { readonly mark: OutWeek | null }) {
+  if (!mark) return null;
+  return (
+    <Tooltip content={`${mark.detail}. From KitStak Crew.`}>
+      <span data-testid="workload-out" aria-label={`${mark.detail}. From KitStak Crew.`} className="inline-flex w-fit items-center rounded-full bg-warning-subtle px-2 py-0.5 text-2xs font-semibold text-warning-text">
+        {mark.label}
+      </span>
+    </Tooltip>
   );
 }

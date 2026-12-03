@@ -6,6 +6,11 @@ import { orgLedgerAccess, orgModuleFlags } from '@/server/entitlements';
 import { appUrls } from '@/server/env';
 import { getPlanView, planAddLinks, planLockFallback } from '@/server/plan';
 import type { LedgerContext } from '@/server/session';
+import { overdueCount } from '@/server/domain/aging-reads';
+import { listNotifications } from '@/server/domain/notifications';
+import { billsWaitingCount } from '@/server/domain/payables-reads';
+import { expensesWaitingCount } from '@/server/domain/expense-reads';
+import { unmatchedCount } from '@/server/domain/bank-reads';
 
 /**
  * Everything the signed in shell needs: the plan gate (SPEC 3.1), the person's Ledger role and
@@ -33,6 +38,13 @@ export async function loadShell(context: LedgerContext) {
   }
   await ensureLedgerSetup(context.org.id);
   const [access, claimable] = await Promise.all([ledgerAccessFor(ctx), canClaimLedger(ctx)]);
+  const seesMoney = access.rights.includes('money:read');
+  const canApprove = access.rights.includes('bill:approve');
+  const canApproveExpenses = access.rights.includes('expense:approve');
+  const [overdue, notifications, billsWaiting, expensesWaiting, unmatched] =
+    access.role === 'none'
+      ? [null, { rows: [], unread: 0 }, null, null, null]
+      : await Promise.all([overdueCount(ctx, seesMoney), listNotifications(ctx, seesMoney), billsWaitingCount(ctx, canApprove), expensesWaitingCount(ctx, canApproveExpenses), unmatchedCount(ctx, seesMoney)]);
   const shellContext: ShellContextValue = {
     user: context.user,
     org: context.org,
@@ -45,6 +57,8 @@ export async function loadShell(context: LedgerContext) {
     planBadges: switcher.planBadges,
     addHrefs: switcher.addHrefs,
     plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
+    badges: { ...(overdue === null ? {} : { overdue }), ...(billsWaiting === null ? {} : { billsWaiting }), ...(expensesWaiting === null ? {} : { expensesWaiting }), ...(unmatched === null ? {} : { unmatched }) },
+    notifications,
   };
   return { ctx, gate, urls, access, claimable, shellContext, switcher, lock: null };
 }

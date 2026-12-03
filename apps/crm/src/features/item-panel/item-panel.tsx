@@ -82,6 +82,9 @@ import { useItemPrograms } from './programs/api';
 import { PulseHealthLine, PulseTab } from './pulse/pulse-tab';
 import { PulseMark } from './pulse/pulse-mark';
 import { useItemPulse } from './pulse/api';
+import { AppIcon } from '@kitstak/ui/app-icon';
+import { LedgerHealthLine, LedgerTab } from './ledger/ledger-tab';
+import { useItemLedger } from './ledger/api';
 import { useOptionalOrg } from '@/features/shell/org-context';
 
 // Memoized: switching tabs re-renders the body, not every mounted tab.
@@ -709,6 +712,16 @@ function PanelBody({
   const pulseQuery = useItemPulse(itemId, pulseEntitled && data.item?.parentItemId == null);
   const pulseAvailable = pulseEligible && pulseQuery.data?.available !== false && !pulseQuery.isError;
   const pulseCount = pulseAvailable ? (pulseQuery.data?.jobs.length ?? 0) : 0;
+  // KitStak Ledger "Money" tab: account items only, org let in by the Ledger preview gate. Shown
+  // while the account is not a Ledger customer yet (it says how to add it), hidden otherwise.
+  const ledgerEntitled = (shellOrg?.apps?.entitled.ledger ?? false) && pulseKind === 'accounts';
+  const ledgerQuery = useItemLedger(itemId, ledgerEntitled && data.item?.parentItemId == null);
+  const ledgerAvailable =
+    ledgerEntitled &&
+    data.item?.parentItemId === null &&
+    !ledgerQuery.isError &&
+    (ledgerQuery.data === undefined || ledgerQuery.data.available || ledgerQuery.data.reason === 'not_linked');
+  const ledgerCount = ledgerQuery.data?.available ? ledgerQuery.data.invoices.length : 0;
   const actions = useItemActions(data.boardId, data.term);
   const baseServices = useBoardCellServices(data.boardId, data.payload?.items ?? []);
   const linked = data.detail?.linkedItems;
@@ -805,6 +818,7 @@ function PanelBody({
     ...(projectsAvailable ? [{ value: 'projects', label: 'Projects', icon: <ProjectsMark size={14} />, count: projectsCount || undefined }] : []),
     ...(programsAvailable ? [{ value: 'programs', label: 'Programs', icon: <Repeat2 aria-hidden />, count: programsCount || undefined }] : []),
     ...(pulseAvailable ? [{ value: 'pulse', label: 'Profit', icon: <PulseMark size={14} />, count: pulseCount || undefined }] : []),
+    ...(ledgerAvailable ? [{ value: 'ledger', label: 'Money', icon: <AppIcon app="ledger" size={14} />, count: ledgerCount || undefined }] : []),
   ];
 
   const jumpToGroup = () => {
@@ -921,7 +935,10 @@ function PanelBody({
           </div>
           <div className={cn('px-2 pt-1 pb-2', inner)}>
             <ItemNameEditor name={item.name} term={data.term} readOnly={!canEdit} onRename={(name) => actions.rename(item, name)} />
-            {(projectsAvailable && projectsQuery.data?.available) || (programsAvailable && programsQuery.data?.available) || (pulseAvailable && pulseQuery.data?.available) ? (
+            {(projectsAvailable && projectsQuery.data?.available) ||
+            (programsAvailable && programsQuery.data?.available) ||
+            (pulseAvailable && pulseQuery.data?.available) ||
+            (ledgerAvailable && ledgerQuery.data?.available) ? (
               <div className="flex flex-wrap items-center gap-1.5 px-2 pt-1 empty:hidden">
                 {projectsAvailable && projectsQuery.data?.available ? (
                   <ProjectsHealthLine
@@ -935,6 +952,9 @@ function PanelBody({
                 ) : null}
                 {pulseAvailable && pulseQuery.data?.available ? (
                   <PulseHealthLine data={pulseQuery.data} onOpen={() => setTab('pulse')} />
+                ) : null}
+                {ledgerAvailable && ledgerQuery.data?.available ? (
+                  <LedgerHealthLine data={ledgerQuery.data} onOpen={() => setTab('ledger')} />
                 ) : null}
               </div>
             ) : null}
@@ -1021,6 +1041,11 @@ function PanelBody({
               {visited.has('pulse') && pulseAvailable ? (
                 <TabsContent value="pulse" forceMount className={KEEP_MOUNTED}>
                   <PulseTab itemId={item.id} recordName={item.name} />
+                </TabsContent>
+              ) : null}
+              {visited.has('ledger') && ledgerAvailable ? (
+                <TabsContent value="ledger" forceMount className={KEEP_MOUNTED}>
+                  <LedgerTab itemId={item.id} boardId={item.boardId} />
                 </TabsContent>
               ) : null}
             </div>

@@ -16,7 +16,7 @@ import { ChevronDown } from 'lucide-react';
 import { CountBadge, DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger, MenuItemBody, cn } from '@/components/ui';
 import { navMatches, type NavEntry } from '@/lib/nav';
 import { NAV_ICONS } from './nav-icons';
-import { badgeFor, badgeLabel, useNavGroups } from './nav-model';
+import { badgeFor, badgeWords, useNavGroups } from './nav-model';
 
 // Never below 13px: people read these all day. Room is made with tighter padding, not smaller type.
 const triggerClass = [
@@ -43,7 +43,6 @@ function BarLink({ entry, badge, active, parked }: { readonly entry: NavEntry; r
   return (
     <Link
       href={entry.href}
-      aria-label={badgeLabel(entry, badge)}
       aria-current={active ? 'page' : undefined}
       // A parked link (moved into More) stays in the layout only so its width can be measured.
       tabIndex={parked ? -1 : undefined}
@@ -51,7 +50,7 @@ function BarLink({ entry, badge, active, parked }: { readonly entry: NavEntry; r
       className={triggerClass}
     >
       {entry.label}
-      {badge > 0 ? <CountBadge count={badge} /> : null}
+      {badge > 0 ? <CountBadge count={badge} label={badgeWords(entry, badge)} /> : null}
       <ActiveUnderline show={active} />
     </Link>
   );
@@ -63,13 +62,12 @@ function MenuLink({ entry, badge, active }: { readonly entry: NavEntry; readonly
     <Menu.Item asChild>
       <Link
         href={entry.href}
-        aria-label={badgeLabel(entry, badge)}
         aria-current={active ? 'page' : undefined}
         data-testid={`nav-${entry.id}`}
         className="ks-menu-item aria-[current=page]:bg-selected aria-[current=page]:font-medium aria-[current=page]:text-primary-text [&[aria-current=page]>svg]:text-primary-text"
       >
         <MenuItemBody icon={<Icon aria-hidden />}>{entry.label}</MenuItemBody>
-        {badge > 0 ? <CountBadge count={badge} /> : null}
+        {badge > 0 ? <CountBadge count={badge} label={badgeWords(entry, badge)} /> : null}
       </Link>
     </Menu.Item>
   );

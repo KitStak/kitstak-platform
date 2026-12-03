@@ -13,7 +13,7 @@ export const MAX_SHIFT_MINUTES = 24 * 60;
 /** Weekly scheduled minutes that warn when no labor rule says otherwise (40 hours). */
 export const DEFAULT_WEEKLY_LIMIT_MINUTES = 2400;
 
-export const WARNING_KINDS = ['overlap', 'over_hours', 'not_active', 'not_started', 'ended', 'not_cleared', 'time_off'] as const;
+export const WARNING_KINDS = ['overlap', 'over_hours', 'not_active', 'not_started', 'ended', 'not_cleared', 'time_off', 'unavailable'] as const;
 export type WarningKind = (typeof WARNING_KINDS)[number];
 
 export interface ScheduleWarning {
@@ -25,7 +25,7 @@ export interface ScheduleWarning {
  * Warnings that need a typed reason before the person is put on the shift anyway (SPEC 4.10:
  * certifications and skills arrive in Phase 6, time off in Phase 5; the hook is wired now).
  */
-export const NEEDS_REASON: ReadonlySet<WarningKind> = new Set<WarningKind>(['not_cleared', 'time_off']);
+export const NEEDS_REASON: ReadonlySet<WarningKind> = new Set<WarningKind>(['not_cleared', 'time_off', 'unavailable']);
 
 export function needsReason(warnings: readonly ScheduleWarning[]): boolean {
   return warnings.some((warning) => NEEDS_REASON.has(warning.kind));
@@ -107,6 +107,8 @@ export interface WarningInput {
   readonly clearance?: readonly ScheduleWarning[];
   /** Approved time off on the date (Phase 5). Empty until then. */
   readonly timeOff?: readonly ScheduleWarning[];
+  /** Outside the hours the person said they can work (polish round 3). */
+  readonly availability?: readonly ScheduleWarning[];
 }
 
 /** Every warning for putting a person on a shift (SPEC 6.1: time off, over 40 hours, overlapping, not cleared, ended person). */
@@ -120,7 +122,7 @@ export function assignmentWarnings(input: WarningInput): ScheduleWarning[] {
   const limit = input.weeklyLimitMinutes ?? DEFAULT_WEEKLY_LIMIT_MINUTES;
   const week = [...input.others.filter((other) => other.inWeek), target].reduce((sum, shift) => sum + paidMinutes(shift.startAt, shift.endAt, shift.unpaidBreakMinutes), 0);
   if (week > limit) out.push({ kind: 'over_hours', text: `Over ${hoursLabel(limit).replace(/\.00$/, '')} hours this week (${hoursLabel(week)} scheduled).` });
-  out.push(...(input.clearance ?? []), ...(input.timeOff ?? []));
+  out.push(...(input.clearance ?? []), ...(input.timeOff ?? []), ...(input.availability ?? []));
   return out;
 }
 

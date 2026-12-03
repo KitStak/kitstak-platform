@@ -44,6 +44,8 @@ export const bankLines = ledgerSchema.table('bank_lines', {
   dedupeKey: text('dedupe_key').notNull(),
   status: text('status').$type<'unmatched' | 'matched' | 'not_ours'>().notNull().default('unmatched'),
   note: text('note'),
+  decidedBy: uuid('decided_by'),
+  decidedAt: tstz('decided_at'),
 });
 
 export const bankMatches = ledgerSchema.table('bank_matches', {
@@ -79,6 +81,9 @@ export const transfers = ledgerSchema.table('transfers', {
   ...posting(),
   isSample: boolean('is_sample').notNull().default(false),
   createdBy: uuid('created_by'),
+  voidedAt: tstz('voided_at'),
+  voidedBy: uuid('voided_by'),
+  voidReason: text('void_reason'),
 });
 
 export const reconciliations = ledgerSchema.table('reconciliations', {
@@ -91,4 +96,7 @@ export const reconciliations = ledgerSchema.table('reconciliations', {
   finishedBy: uuid('finished_by'),
   finishedAt: tstz('finished_at'),
   matchedLineIds: uuid('matched_line_ids').array().notNull().default([]),
+  reopenedAt: tstz('reopened_at'),
+  reopenedBy: uuid('reopened_by'),
+  reopenReason: text('reopen_reason'),
 });
