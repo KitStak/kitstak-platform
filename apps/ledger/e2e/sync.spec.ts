@@ -10,14 +10,14 @@
  *      Home's Needs you, and the close step linking here. Light and dark, 1440 and 390 wide.
  */
 import { expect, test } from './support/test';
-import { one, query, reseedLedger } from './support/db';
+import { one, query, resetToSeed } from './support/db';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('Accounting tool: not connected, then every state a person acts on', async ({ browser }, info) => {

@@ -6,13 +6,13 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './support/test';
-import { one, reseedLedger } from './support/db';
+import { one, resetToSeed } from './support/db';
 import { resetShots } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
 
-test.beforeAll(() => {
-  reseedLedger();
+test.beforeAll(async () => {
+  await resetToSeed();
 });
 
 test.beforeEach(() => {

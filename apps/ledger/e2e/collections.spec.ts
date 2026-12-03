@@ -9,7 +9,7 @@
 import { expect, test, type Page } from './support/test';
 import { resetShots, shot } from './support/flow';
 import { LEDGER_STATUS_LABELS } from '@kitstak/ledger-bridge/types';
-import { customerCreditCents, customerId, draftOf, invoiceByNumber, reseedLedger } from './support/db';
+import { customerCreditCents, customerId, draftOf, invoiceByNumber, resetToSeed } from './support/db';
 
 
 /** No horizontal page scroll at any width (SPEC 12): wide tables scroll inside their panel. */
@@ -26,9 +26,9 @@ const cents = (value: string) => {
   return `$${dollars}.${(n % BigInt(100)).toString().padStart(2, '0')}`;
 };
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('flow 1: Home shows what is owed, what is past due, and what needs you', async ({ page }, info) => {
@@ -136,10 +136,17 @@ test('flow 5: a payment across two invoices, the rest applied later, then deposi
   // Deposit it alone, less a 12.50 card fee.
   await page.goto('/payments?tab=deposits');
   const deposit = page.getByTestId('deposit-form');
+  // The list must be drawn before it is read (`all()` does not wait: an empty list left PMT-1001
+  // ticked), and a click that lands before the page has hydrated does nothing, so click each other
+  // payment until it shows unticked.
+  await expect(deposit.getByRole('checkbox', { name: `Include ${paymentNumber}` })).toBeVisible();
   for (const box of await deposit.getByRole('checkbox').all()) {
     const label = (await box.getAttribute('aria-label')) ?? '';
-    if (!label.includes(paymentNumber) && (await box.getAttribute('aria-checked')) === 'true')
-      await box.click();
+    if (label.includes(paymentNumber)) continue;
+    await expect(async () => {
+      if ((await box.getAttribute('aria-checked')) === 'true') await box.click();
+      await expect(box).toHaveAttribute('aria-checked', 'false', { timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
   }
   await expect(deposit.getByRole('checkbox', { name: `Include ${paymentNumber}` })).toHaveAttribute(
     'aria-checked',

@@ -8,12 +8,12 @@
  * The estimate: Copperline Coffee, 4 x $250.00 = $1,000.00, less 10% = $900.00, no tax.
  */
 import { expect, test } from './support/test';
-import { reseedLedger } from './support/db';
+import { resetToSeed } from './support/db';
 import { expectNoPageScroll, resetShots, shot } from './support/flow';
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('flow 16: an estimate is made with a discount, marked sent, accepted and turned into an invoice', async ({ page }, info) => {

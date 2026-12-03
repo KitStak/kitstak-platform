@@ -13,7 +13,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { emitLedgerEvent, feedForPulse, getInvoiceForSource, type BridgeExecutor } from '@kitstak/ledger-bridge';
 import { getReadyToBill } from '@kitstak/pulse-bridge';
-import { ensurePulseWork, one, query, reseedLedger } from './support/db';
+import { ensurePulseWork, one, query, resetToSeed } from './support/db';
 import { databaseUrl, ORG_SLUG, WMS_URL } from './support/env';
 import { expectNoPageScroll, resetShots, shot } from './support/flow';
 
@@ -31,9 +31,9 @@ test.afterAll(async () => {
   await pool?.end();
 });
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 const ORG = `(select id from core.organization where slug = '${ORG_SLUG}')`;

@@ -1,6 +1,6 @@
 /**
- * Where the browser checks point and who they sign in as. Local dev only: the database must be on
- * this machine, because every flow reseeds the kitstak org's Ledger rows first.
+ * Where the browser checks point and who they sign in as. Local only: the database must be on this
+ * machine, because every flow resets it to the seed snapshot first.
  *
  *   E2E_BASE_URL   the running Ledger (default http://localhost:3700)
  *   E2E_WMS_URL    the running WMS, for the Send to Ledger flow (default http://localhost:3000)
@@ -9,7 +9,11 @@
  *   E2E_CRM_URL    the CRM, plan check enforced (default http://localhost:3100)
  *   E2E_EMAIL      default admin@kitstak.io (the seeded Ledger owner)
  *   E2E_PASSWORD   default: the shared seed password in apps/wms/src/server/db/seed/access.ts
- *   DATABASE_URL   default: apps/ledger/.env.local, then the repo root .env.local
+ *   DATABASE_URL   the dev database (apps/ledger/.env.local, then the repo root .env.local); the e2e
+ *                  database is cloned from it and named after it with `_e2e` (support/e2e-db.ts)
+ *   E2E_DATABASE_URL the e2e database instead (local only, never the dev one)
+ *   E2E_SERVERS    prod (default: production builds, rebuilt only when the source changed) or dev
+ *   E2E_REBUILD    1 forces the production builds
  *   E2E_RESULTS_DIR traces, screenshots, the session and the seed statements (default: a folder in the
  *                  system temp dir, never inside the repo, see src/server/db/seed/output-dir.ts)
  */
@@ -70,12 +74,30 @@ export function northwindPassword(): string {
   return found[1];
 }
 
-/** The local database the dev server uses. Refuses anything that is not on this machine. */
-export function databaseUrl(): string {
-  const url = process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL;
-  if (!url) throw new Error('Set DATABASE_URL (apps/ledger/.env.local) to the local dev database.');
+function localOnly(url: string): string {
   const host = new URL(url).hostname;
   if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(host))
-    throw new Error(`The e2e flows reseed the database, so they only run against a local one, not ${host}.`);
+    throw new Error(`The e2e flows reset the database, so they only run against a local one, not ${host}.`);
   return url;
 }
+
+/** The dev database (DATABASE_URL): the e2e database is cloned from it, and it is never written by a run. */
+export function devDatabaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('Set DATABASE_URL (apps/ledger/.env.local) to the local dev database.');
+  return localOnly(url);
+}
+
+/**
+ * The database the e2e servers and flows use: E2E_DATABASE_URL, else the dev database's name plus
+ * `_e2e` on the same server (kitstak_crewledger -> kitstak_crewledger_e2e). See support/e2e-db.ts.
+ */
+export function databaseUrl(): string {
+  if (process.env.E2E_DATABASE_URL) return localOnly(process.env.E2E_DATABASE_URL);
+  const url = new URL(devDatabaseUrl());
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}_e2e`;
+  return url.toString();
+}
+
+/** `prod` (default): production builds (`next build`, then `next start`); `dev`: `next dev` as before. */
+export const SERVERS: 'prod' | 'dev' = process.env.E2E_SERVERS === 'dev' ? 'dev' : 'prod';

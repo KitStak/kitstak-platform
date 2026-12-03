@@ -15,7 +15,8 @@ export function resetShots(): void {
 
 export async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
   step += 1;
-  await page.waitForLoadState('networkidle').catch(() => undefined);
+  // A page that is never idle (a request that stays open) is shot after 10 s instead of the navigation timeout.
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
   const file = info.outputPath(`${String(step).padStart(2, '0')}-${name}.png`);
   // caret 'initial': Playwright otherwise hides the caret by writing an inline caret-color onto every input, and a page
   // still hydrating on a dev server then logs a React hydration mismatch for each (Radix's hidden inputs on /welcome).

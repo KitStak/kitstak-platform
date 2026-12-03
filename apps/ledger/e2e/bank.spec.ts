@@ -10,7 +10,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from './support/test';
-import { one, reseedLedger } from './support/db';
+import { one, resetToSeed } from './support/db';
 import { seedStatementsDir } from '../src/server/db/seed/output-dir';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
 
@@ -57,9 +57,9 @@ async function reconcileToZero(page: Page, info: Parameters<typeof shot>[1], nam
   await expect(page.getByTestId('reconcile-history')).toContainText('Finished');
 }
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('flow 9: statements in twice add nothing, all but 3 lines match, both accounts reconcile to 0', async ({

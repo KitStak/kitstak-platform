@@ -8,7 +8,7 @@
  * The seed closes every month before last month and leaves last month open (seed/close.ts).
  */
 import { expect, test, type Locator, type Page } from './support/test';
-import { one, reseedLedger } from './support/db';
+import { one, resetToSeed } from './support/db';
 import { expectNoPageScroll, resetShots, shot, signedIn } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
@@ -33,9 +33,9 @@ function dollars(value: number): string {
   return `$${(value / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('flow 10: last month is blocked by unmatched lines; a closed month is locked; reopen with a reason; close it again', async ({ browser }, info) => {

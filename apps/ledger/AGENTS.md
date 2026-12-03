@@ -110,12 +110,28 @@ shows empty (A/R, A/P and Undeposited Funds are shared by every run) and makes i
 caps active accounts; it will not retire about 3 per run that hold a balance). Seed step 9 (`seed/sync.ts`): not connected, outbox empty.
 Other routes render their gate and empty state; screens fill in by phase (SPEC 13).
 
-Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark). Start a dev server with the seed loaded, then
-`E2E_BASE_URL=http://localhost:3700 npx playwright test`. Each flow reseeds the kitstak org's Ledger rows first, so they run one at a time and only
-against a local database. A second dev server beside another one: `NEXT_DIST_DIR=.next-e2e` plus `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` and
-`TRUSTED_ORIGINS` for its port.
-Integration flow 3 (`e2e/integrations.spec.ts`) clicks Send to Ledger on the real WMS bill page: `playwright.config.ts` starts the
-Ledger and WMS dev servers (`pnpm dev`, ports 3700 and 3000, or reuses ones already up; `E2E_WMS_URL` for another port) and the
+Browser flows: `e2e/` (Playwright, 4 projects: 1440 and 390 wide, light and dark, 1 worker). `npx playwright test` from `apps/ledger`
+starts what it needs on ports 3700, 3701 (gated Ledger), 3000 (WMS), 3300 (Portal) and 3100 (CRM), or reuses a server already
+answering there, so stop your own dev servers on those ports first (global setup fails when the Ledger on 3700 is not on the e2e
+database). Rerun only the failures with `npx playwright test --last-failed`. A failed flow keeps a trace with DOM snapshots but no
+screencast (`E2E_TRACE=full` records it too; it makes the run about a third slower).
+- Database: the flows never touch the dev database. `e2e/support/e2e-db.ts` clones it into `<dev name>_e2e` (`kitstak_crewledger_e2e`;
+  `E2E_DATABASE_URL` for another) the first time and whenever the dev schema has columns the copy lacks: every app's migrations, then the
+  rows through `postgres_fdw`, without the `ledger-load-fixture` org (about 50 s). A rebuild needs no connection on the e2e database.
+  Global setup puts back the last run's snapshot. When that snapshot was taken today from the same Ledger code, packages and e2e
+  support files it stops there (about 2 s); otherwise it runs `pnpm db:seed kitstak` (dated today), grants Ledger for the plan check,
+  checks the seed is whole and copies every app table into the `e2e_snapshot` schema (about 50 s; `E2E_RESEED=1` forces it). A statement trigger on each table notes what a
+  flow wrote; `resetToSeed()` (start of every flow) puts back only those tables and the sequences in one transaction, about a second,
+  with no dropped connection, so the servers' pools are never cut. `core.session` is never put back. Tables a flow creates at runtime
+  (a new WMS tenant schema) are not covered.
+- Servers: `E2E_SERVERS=prod` (default) serves production builds through `e2e/support/serve.ts`: `next build` into `.next/prod`
+  (`.next/gateprod` for the gated Ledger) only when a file of that app or of the shared packages (by content, so a commit alone does not count; other apps,
+  `e2e/` and `playwright.config.ts` do not count) or a `NEXT_PUBLIC_` value changed (1 to 3 minutes per build, 3 at a time;
+  `E2E_REBUILD=1` forces them), then `next start`. `E2E_SERVERS=dev` runs `next dev` as
+  before (pages compile on first visit; on Windows start `pnpm dev` first and let Playwright reuse it). Either way every server gets
+  `DATABASE_URL` of the e2e database and the WMS scheduler is off (`SCHEDULER_ENABLED=0`). The wms, portal and crm configs honour
+  `NEXT_DIST_DIR` the way the Ledger's does. Production mode keeps mail queued (no Resend key: provider `none`).
+Integration flow 3 (`e2e/integrations.spec.ts`) clicks Send to Ledger on the real WMS bill page (`E2E_WMS_URL` for another port); the
 localhost session cookie signs the Ledger owner in to both. Flow 4 drives Pulse through `@kitstak/pulse-bridge` on the same database.
 Seed step 10 (`seed/integrations.ts`) drafts every approved WMS bill, sends 4 invoices from Pulse Ready to bill and 2 program invoices.
 The seed keeps Pulse in step (`seed/pulse-sync.ts`): right after the wipe and again at the end it runs Pulse's own Ledger sync
@@ -135,7 +151,6 @@ a second run is unchanged) and Export everything as one zip (`/api/v1/export/eve
 remit text, time zone, working days, PDF footer, logo through `/api/v1/attachments?for=logo`) in `domain/general-settings.ts`; Sample data
 load and clear in `domain/sample.ts`. Seed step 3 (`seed/opening.ts`); `pnpm db:seed <slug> --fresh` stops after setup (flow 11 uses it on
 `ledger-only`). Flow 11 `e2e/migration.spec.ts`, flow 15 `e2e/axe.spec.ts` (WCAG 2.1 A and AA, no serious or critical issue on 13 screens).
-On Windows, start `pnpm dev` first and let Playwright reuse it: a server Playwright starts cold can reload pages while it compiles.
 Every spec imports `test` from `e2e/support/test.ts`, not `@playwright/test`: it holds back the dev socket's `reloadPage` and
 `serverComponentChanges` messages, because a fresh Turbopack server could send "HMR hash mismatch" reloads without end (flow 4 looped
 1,059 times). Contexts made by hand use `newFlowContext`. Traces, shots, the session and the seed statements go to `E2E_RESULTS_DIR`

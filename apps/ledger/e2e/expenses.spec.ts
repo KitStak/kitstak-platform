@@ -7,14 +7,14 @@
  * Each flow starts from a fresh Ledger seed of the kitstak org and saves a screenshot per step.
  */
 import { expect, test } from './support/test';
-import { one, reseedLedger } from './support/db';
+import { one, resetToSeed } from './support/db';
 import { expectNoPageScroll, photo, resetShots, shot, signedIn } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('flow 8: an expense with a receipt is sent from a phone or a desk, approved, then paid back', async ({ browser }, info) => {

@@ -8,7 +8,7 @@
 import { inflateSync } from 'node:zlib';
 import { expect, newFlowContext, test } from './support/test';
 import { BASE_URL } from './support/env';
-import { one, reseedLedger } from './support/db';
+import { one, resetToSeed } from './support/db';
 import { expectNoPageScroll, resetShots, shot } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
@@ -29,9 +29,9 @@ function drawn(bytes: Buffer): string {
   return out;
 }
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds up on the PDF, and its view link opens with no login', async ({ page, context, browser }, info) => {

@@ -1,7 +1,8 @@
-/** Test data for the flows: a fresh Ledger seed for the kitstak org, and small reads to find ids and check the books. */
+/** Test data for the flows: the kitstak org's Ledger seed, put back before each flow, and small reads to find ids and check the books. */
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { Client } from 'pg';
+import { restoreSnapshot } from './e2e-db';
 import { databaseUrl, LEDGER_DIR, LEDGER_ENTITLED_ORGS, NOT_ENTITLED_ORG, ORG_SLUG, ROOT } from './env';
 
 /** How many times a reseed runs before the flow fails: a busy dev server can hold a row lock long enough to fail one run. */
@@ -18,10 +19,11 @@ function seedOutput(error: unknown): string {
 }
 
 /**
- * Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, a few seconds); the seed runs Pulse's Ledger sync after the
- * wipe and again at the end. A failed run is tried once more; if that fails too, the error carries what the seed printed.
+ * Wipes and rebuilds the kitstak org's Ledger rows (`db:seed`, idempotent, about 30 s); the seed runs Pulse's Ledger sync after the
+ * wipe and again at the end. Global setup runs it once, then takes the snapshot `resetToSeed` puts back. A failed run is tried once
+ * more; if that fails too, the error carries what the seed printed.
  */
-export function reseedLedger(): void {
+export function seedLedger(): void {
   const url = databaseUrl();
   let last = '';
   for (let attempt = 1; attempt <= SEED_TRIES; attempt += 1) {
@@ -36,17 +38,25 @@ export function reseedLedger(): void {
       return;
     } catch (error) {
       last = seedOutput(error);
-      process.stderr.write(`reseedLedger: try ${attempt} of ${SEED_TRIES} failed:\n${last}\n`);
+      process.stderr.write(`seedLedger: try ${attempt} of ${SEED_TRIES} failed:\n${last}\n`);
     }
   }
   throw new Error(`The Ledger seed failed ${SEED_TRIES} times. Last output:\n${last}`);
 }
 
 /**
+ * Puts the e2e database back to the snapshot global setup took right after the seed: only the tables written since, in one
+ * transaction, about a second (support/e2e-db.ts). Every flow starts with it.
+ */
+export async function resetToSeed(): Promise<void> {
+  await restoreSnapshot(databaseUrl());
+}
+
+/**
  * Flow 4's own Pulse work: makes sure the client linked to customer `code` has work ready to bill
  * (`pnpm -F kitstak-pulse ledger:work`, Pulse's own `saveRevenue`, so its job stats stay right),
  * adding one earned fee row of `cents` dated today when none of its jobs is ahead of what was billed.
- * The seed bills one job per customer from Ready to bill, so this runs after `reseedLedger`.
+ * The seed bills one job per customer from Ready to bill, so this runs after `resetToSeed`.
  */
 export function ensurePulseWork(code: string, cents: number): { readonly added: boolean; readonly jobId: string } {
   if (!/^[A-Z0-9]{1,12}$/.test(code) || !Number.isSafeInteger(cents) || cents <= 0) throw new Error('ensurePulseWork: a customer code and whole cents.');

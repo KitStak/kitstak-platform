@@ -10,7 +10,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { expect, newFlowContext, request, test, type Browser, type BrowserContext, type Page, type TestInfo } from './support/test';
-import { one, reseedLedger } from './support/db';
+import { one, resetToSeed } from './support/db';
 import { AUTH_STATE, BASE_URL, credentials } from './support/env';
 import { resetShots, shot } from './support/flow';
 
@@ -72,9 +72,9 @@ function photo(): Buffer {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   resetShots();
-  reseedLedger();
+  await resetToSeed();
 });
 
 test('flow 7: a bookkeeper enters a bill with a photo, the approver approves it, it is paid in a pay run', async ({ browser }, info) => {
