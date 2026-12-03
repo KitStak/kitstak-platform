@@ -135,6 +135,24 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     expect(row?.kind).toBe('task');
   });
 
+  it('shows a build linked from Projects on the WMS work order it names', async () => {
+    // What projects_link_record (Projects links.add) stores for "DUDE-65 -> WO1437": a task level
+    // integration link on the build, keyed by the work order id the WMS page reads with.
+    const [build] = await org.query<{ id: string }>(`select id from pm.tasks where project_id = $1 and kind = 'build' and number = 9001`, [glove.programId]);
+    const workOrderId = randomUUID();
+    await org.query(
+      `insert into pm.integration_links (org_id, task_id, target_type, target_id, cached_title)
+       values ($1, $2, 'wms_work_order', $3, 'WO1437 · Kitting')`,
+      [org.orgId, build!.id, workOrderId],
+    );
+    const work = await listLinkedWork(db, owner(), [{ type: 'wms_work_order', id: workOrderId }], URLS);
+    expect(work.tasks.map((t) => [t.key, t.title])).toEqual([['GLVB-9001', 'S-BRN 2026-11-27']]);
+    expect(work.openTasks).toBe(1);
+    expect(work.projects).toEqual([]);
+    const counts = await countLinkedWork(db, owner(), 'wms_work_order', [workOrderId]);
+    expect(counts[workOrderId]).toEqual({ tasks: 1, openTasks: 1, projects: 0 });
+  });
+
   it('finds the programs that build a kit, with units for the week and the month', async () => {
     const result = await listProgramsForKit(db, owner(), { wmsProductId: 'P-KIT-SBRN' }, URLS, { now: NOW });
     expect(result.available).toBe(true);

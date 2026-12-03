@@ -151,8 +151,12 @@ interface TaskQueryRow {
   assignee_image: string | null;
 }
 
+/**
+ * Tasks reached through their own integration link. No kind filter: a link names its task or
+ * build directly (a build linked to its work order shows on that work order), unlike the project
+ * reads above, which keep programs and builds out of project lists and progress.
+ */
 export async function loadTasks(db: BridgeExecutor, orgId: string, where: SQL, urls: BridgeUrls, limit = 200): Promise<BridgeTask[]> {
-  const { kinds } = await pmAvailability(db);
   const rows = await query<TaskQueryRow>(
     db,
     sql`select l.id as link_id, t.id, t.number, t.title, t.priority, t.due_date::text as due_date,
@@ -165,7 +169,7 @@ export async function loadTasks(db: BridgeExecutor, orgId: string, where: SQL, u
           join pm.projects p on p.id = t.project_id
           join pm.statuses s on s.id = t.status_id
           left join core."user" a on a.id = t.assignee_id
-         where l.org_id = ${orgId}::uuid and t.deleted_at is null ${taskKindOnly(kinds)} ${projectKindOnly(kinds)} and ${where}
+         where l.org_id = ${orgId}::uuid and t.deleted_at is null and ${where}
          order by (s.category in ('done', 'cancelled')), t.due_date nulls last, t.created_at desc
          limit ${limit}`,
   );
@@ -274,7 +278,7 @@ export async function countLinkedWork(
             left join pm.statuses s on s.id = t.status_id
             join pm.projects p on p.id = coalesce(l.project_id, t.project_id)
            where l.org_id = ${actor.orgId}::uuid and l.target_type = ${type} and l.target_id in ${list(wanted)}
-             and (l.task_id is null or (t.deleted_at is null ${taskKindOnly(kinds)})) ${projectKindOnly(kinds)}
+             and (l.task_id is not null and t.deleted_at is null or (l.task_id is null ${projectKindOnly(kinds)}))
              and ${visibleProjects(role, actor.userId)}
            group by l.target_id`,
     );
