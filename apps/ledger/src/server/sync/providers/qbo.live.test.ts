@@ -78,11 +78,21 @@ const live = secrets && (await databaseReady()) && (await dbGuardStatus()).ready
 const B = (n: number) => BigInt(n);
 const TAG = randomBytes(3).toString('hex');
 /**
- * Three digits from the tag, added to every account number Ledger creates there (1000 becomes 1000417).
- * Seven characters in all, the shortest account number limit QuickBooks has; one earlier run in a
- * thousand shares them, and then the save stops with the clash message instead of passing.
+ * Three digits added to every account number Ledger creates there (1000 becomes 1000417). Seven
+ * characters in all, the shortest account number limit QuickBooks has. Set in beforeAll: it starts
+ * from the run tag and moves on to the next three digits until none of the workspace's tagged
+ * numbers is held by an account already in the sandbox (active or not, QuickBooks keeps them unique).
  */
-const NUMBER_TAG = String(parseInt(TAG, 16) % 1000).padStart(3, '0');
+let NUMBER_TAG = '';
+const NUMBER_TAGS = 1000;
+/** The first three digit tag from `start` that makes none of `numbers` meet one in `taken`. */
+const freeNumberTag = (start: number, numbers: readonly string[], taken: ReadonlySet<string>): string => {
+  for (let step = 0; step < NUMBER_TAGS; step += 1) {
+    const tag = String((start + step) % NUMBER_TAGS).padStart(3, '0');
+    if (numbers.every((number) => !taken.has(`${number}${tag}`))) return tag;
+  }
+  throw new Error('Every three digit account number tag is taken in the sandbox.');
+};
 const FIRST_YEAR = 2000;
 const YEARS = 20;
 const MONTH_TRIES = 40;
@@ -169,6 +179,17 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
    * ends (and any an earlier, stopped run left active) or the shared sandbox fills up. An account
    * QuickBooks will not retire is counted, not thrown: it does not change this run's result.
    */
+  /** Every account number in the sandbox, inactive accounts too. */
+  const sandboxAccountNumbers = async (accessToken: string): Promise<Set<string>> => {
+    const numbers = new Set<string>();
+    for (let start = 1; ; start += ACCOUNT_PAGE) {
+      const page = await sandboxCall(accessToken, 'GET', 'query', undefined, { query: `select Id, AcctNum from Account where Active in (true, false) startposition ${start} maxresults ${ACCOUNT_PAGE}` });
+      const rows = ((page.QueryResponse as { Account?: { AcctNum?: string }[] } | undefined)?.Account ?? []);
+      for (const row of rows) if (row.AcctNum) numbers.add(row.AcctNum);
+      if (rows.length < ACCOUNT_PAGE) break;
+    }
+    return numbers;
+  };
   const retireAccounts = async (accessToken: string, mine: (name: string) => boolean): Promise<{ retired: number; kept: number }> => {
     const active: { Id: string; SyncToken: string; Name: string }[] = [];
     for (let start = 1; ; start += ACCOUNT_PAGE) {
@@ -251,7 +272,12 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
 
   beforeAll(async () => {
     vi.stubEnv('RESEND_API_KEY', '');
-    provider.tokens = await provider.refresh({ realmId: realm, tokens: { accessToken: '', refreshToken: env.QBO_SANDBOX_REFRESH_TOKEN!, accessExpiresAt: '', refreshExpiresAt: '' } });
+    try {
+      provider.tokens = await provider.refresh({ realmId: realm, tokens: { accessToken: '', refreshToken: env.QBO_SANDBOX_REFRESH_TOKEN!, accessExpiresAt: '', refreshExpiresAt: '' } });
+    } catch (error) {
+      // Intuit rotates refresh tokens, so the one in .env.local works for one run only.
+      throw new Error(`QuickBooks refused QBO_SANDBOX_REFRESH_TOKEN (${error instanceof Error ? error.message : String(error)}). Take a fresh one from the Intuit OAuth playground for this sandbox company.`);
+    }
     const picked = await pickQuietMonth(provider.tokens.accessToken);
     MONTH = picked.month;
     report.month = MONTH;
@@ -281,6 +307,12 @@ describe.skipIf(!live)('QuickBooks Online sandbox, the whole worker (live)', () 
     const savingsId = await addBankAccount(owner, { name: `Savings ${TAG}`, kind: 'bank', last4: '7001' });
     savings = (await org.query<{ account_id: string }>('select account_id from ledger.bank_accounts where id = $1', [savingsId]))[0]!.account_id;
     taxRate = await createTaxRate(owner, { name: `State ${TAG}`, rateMillionths: 60_000, accountId: null, agency: 'State revenue office' });
+    const ledgerNumbers = (await org.query<{ number: string }>(
+      `select number from ledger.accounts where org_id = $1 and system_key is distinct from 'ar' and system_key is distinct from 'ap' and system_key is distinct from 'undeposited'`,
+      [org.orgId],
+    )).map((row) => row.number);
+    NUMBER_TAG = freeNumberTag(parseInt(TAG, 16), ledgerNumbers, await sandboxAccountNumbers(provider.tokens.accessToken));
+    report.numberTag = NUMBER_TAG;
     // Last, once every account the run uses exists (the savings account above too): names and numbers carry the run tag, so
     // nothing Ledger maps or creates there matches the sample company or an earlier run. QuickBooks keeps an account number
     // unique, and the wizard matches by number first, so an untagged 1001 would meet an earlier run's 1001.
