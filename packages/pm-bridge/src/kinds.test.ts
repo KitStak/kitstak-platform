@@ -45,10 +45,23 @@ describe('kind filters', () => {
   it('keeps programs and builds out of project reads once the column exists', async () => {
     const { db, statements } = fakeDb(true);
     await listWritableProjects(db, { orgId: ORG, userId: USER });
+    await listLinkedWork(db, { orgId: ORG, userId: USER }, [{ type: 'crm_account', id: ACCOUNT }], { projectsUrl: 'https://p.example' });
     await countLinkedWork(db, { orgId: ORG, userId: USER }, 'crm_account', [ACCOUNT]);
     const joined = statements.join('\n');
     expect(joined).toContain("p.kind = 'project'");
     expect(joined).toContain("t.kind = 'task'");
+  });
+
+  it('keeps a task or build linked by its own link, whatever its kind', async () => {
+    const { db, statements } = fakeDb(true);
+    await listLinkedWork(db, { orgId: ORG, userId: USER }, [{ type: 'wms_work_order', id: 'WO1437' }], { projectsUrl: 'https://p.example' });
+    await countLinkedWork(db, { orgId: ORG, userId: USER }, 'wms_work_order', ['WO1437']);
+    const taskReads = statements.filter((text) => text.includes('l.id as link_id'));
+    expect(taskReads).toHaveLength(1);
+    expect(taskReads[0]).not.toMatch(/\.kind\b/);
+    const counts = statements.find((text) => text.includes('group by l.target_id'));
+    expect(counts).not.toContain("t.kind = 'task'");
+    expect(counts).toContain("l.task_id is null and p.kind = 'project'");
   });
 });
 
