@@ -44,6 +44,7 @@ import {
   errorsForStep,
   firstErrorKey,
   formsEqual,
+  overBuildWarning,
   stepBlockReason,
   stepOfField,
   validateForm,
@@ -248,6 +249,12 @@ function Body({
   const takenCode = React.useRef<string | null>(null);
   const checkedCode = React.useRef<string | null>(null);
   const [conflict, setConflict] = React.useState(false);
+  // More kits than the usable component stock builds: asked once per kit, warehouse and quantity.
+  const [overBuildAsk, setOverBuildAsk] = React.useState<{
+    readonly message: string;
+    readonly then: () => void;
+  } | null>(null);
+  const overBuildOk = React.useRef<string | null>(null);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
   // Keys whose error came from the server (kept until that field changes).
@@ -346,6 +353,28 @@ function Body({
     sku: c.sku,
     bomQty: c.bomQty,
   }));
+  /**
+   * Asking for more kits than the usable component stock can build is allowed (stock may arrive
+   * before the build), but only after the user confirms it; nothing on the server blocks it.
+   * Returns true when the confirmation opened (the caller stops; `then` resumes on Continue).
+   */
+  const askOverBuild = (then: () => void): boolean => {
+    const changed = isNew || form.requestedQty !== initial?.requestedQty;
+    const message =
+      kit && form.warehouseId && !lockCore && changed
+        ? overBuildWarning(form.requestedQty, kit.netKittingCapacity)
+        : null;
+    const key = `${form.kitProductId ?? ''}:${form.warehouseId ?? ''}:${form.requestedQty ?? ''}`;
+    if (!message || overBuildOk.current === key) return false;
+    setOverBuildAsk({
+      message,
+      then: () => {
+        overBuildOk.current = key;
+        then();
+      },
+    });
+    return true;
+  };
   // The selected kit (and its components) has loaded; until then "no components" is not known.
   const kitReady = !form.kitProductId || Boolean(kit);
   // Once the selected kit's components have loaded, a "no components" error raised while it was loading is stale.
@@ -463,6 +492,11 @@ function Body({
           return;
         }
       }
+      const kitIndex = order.indexOf('kit');
+      if (ti > kitIndex && stepIndex <= kitIndex && askOverBuild(() => goTo(target))) {
+        setPhase('kit');
+        return;
+      }
     }
     setVisited((v) => new Set([...v, target]));
     setPhase(target);
@@ -479,6 +513,7 @@ function Body({
       }
       return;
     }
+    if (askOverBuild(() => void save())) return;
     setSaving(true);
     setServerError(null);
     try {
@@ -800,6 +835,26 @@ function Body({
         </div>
       </form>
 
+      <ConfirmDialog
+        open={overBuildAsk !== null}
+        onOpenChange={(o) => {
+          if (!o) setOverBuildAsk(null);
+        }}
+        variant="attention"
+        title="Build more kits than the stock allows?"
+        description={
+          overBuildAsk
+            ? `${overBuildAsk.message}. The work order can still be created; the build will be short unless more component stock arrives first.`
+            : undefined
+        }
+        cancelLabel="Change quantity"
+        confirmLabel="Continue"
+        onConfirm={() => {
+          const then = overBuildAsk?.then;
+          setOverBuildAsk(null);
+          then?.();
+        }}
+      />
       <ComponentSourceDialog
         open={Boolean(sourceComponent)}
         onOpenChange={(o) => {
