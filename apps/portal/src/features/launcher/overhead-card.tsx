@@ -72,10 +72,9 @@ export function OverheadCard({ answer, logId, state, onAsk }: OverheadCardProps)
       ) : null}
 
       <div className="mt-6 flex flex-wrap items-center gap-2.5">
-        <a href={withThemeParam(answer.openHref)} target="_blank" rel="noopener" data-testid="ask-open" className={ACTION_CLASS}>
+        <a href={withThemeParam(answer.openHref)} data-testid="ask-open" className={ACTION_CLASS}>
           {answer.openLabel}
           <ArrowUpRight aria-hidden className="size-4 text-icon" />
-          <span className="sr-only">(opens in a new tab)</span>
         </a>
         <button type="button" onClick={() => setPeriodOpen(true)} className={ACTION_CLASS}>
           Change date range

@@ -31,20 +31,20 @@ import { purgeDate } from './admin-policy';
 const DAY_MS = 86_400_000;
 
 /** Board role of the caller on `boards.id` (null when not a board member). */
-function boardRoleSql(ctx: ServiceContext) {
+export function boardRoleSql(ctx: ServiceContext) {
   const userId = ctx.userId ?? '00000000-0000-0000-0000-000000000000';
   return sql<string | null>`(select bm.role from ${boardMembers} bm where bm.board_id = ${boards.id} and bm.user_id = ${userId} limit 1)`;
 }
 
 /** Restoring groups/items needs `item:write` and edit access to the board (not a board viewer). */
-function canEditBoard(ctx: ServiceContext, boardRole: string | null): boolean {
+export function canEditBoard(ctx: ServiceContext, boardRole: string | null): boolean {
   if (!hasPermission(ctx.roles, 'item:write')) return false;
   return isOrgAdmin(ctx) || ctx.userId === null || boardRole !== 'viewer';
 }
 
 const LIST_LIMIT = 500;
 
-function ownsBoardSql(ctx: ServiceContext): SQL {
+export function ownsBoardSql(ctx: ServiceContext): SQL {
   if (isOrgAdmin(ctx) || ctx.userId === null) return sql`true`;
   const userId = ctx.userId;
   return or(
@@ -53,7 +53,7 @@ function ownsBoardSql(ctx: ServiceContext): SQL {
   ) as SQL;
 }
 
-async function deleters(ctx: ServiceContext, boardIds: readonly string[], action: string) {
+export async function deleters(ctx: ServiceContext, boardIds: readonly string[], action: string) {
   if (boardIds.length === 0) return [] as { boardId: string | null; before: unknown; name: string | null; id: string | null }[];
   return ctx.db
     .select({ boardId: activityLog.boardId, before: activityLog.before, name: user.name, id: user.id })
@@ -64,7 +64,7 @@ async function deleters(ctx: ServiceContext, boardIds: readonly string[], action
     .limit(2000);
 }
 
-function person(id: string | null, name: string | null) {
+export function person(id: string | null, name: string | null) {
   return id && name ? { id, name } : null;
 }
 
@@ -363,7 +363,7 @@ async function restoreOne(ctx: ServiceContext, type: TrashType, id: string): Pro
   else await changeItemLifecycle(ctx, id, 'restore');
 }
 
-async function runEach(
+export async function runEach(
   ctx: ServiceContext,
   input: TrashEntriesInput,
   op: (ctx: ServiceContext, type: TrashType, id: string) => Promise<void>,

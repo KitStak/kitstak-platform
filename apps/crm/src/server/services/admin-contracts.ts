@@ -364,6 +364,26 @@ export interface TrashResultDto {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Archive: archived boards, groups and items (restore puts them back where they were)
+// ---------------------------------------------------------------------------------------------
+
+export interface ArchiveEntryDto {
+  readonly type: TrashType;
+  readonly id: string;
+  readonly name: string;
+  readonly boardId: string;
+  readonly boardName: string;
+  readonly groupName: string | null;
+  readonly workspaceName: string | null;
+  readonly itemCount: number | null;
+  readonly archivedAt: string;
+  readonly archivedBy: { readonly id: string; readonly name: string } | null;
+  /** Whether the caller may restore it (board owners for boards, board editors otherwise). */
+  readonly canRestore: boolean;
+}
+
+
+// ---------------------------------------------------------------------------------------------
 // Profile & preferences (per member, stored in org metadata under `kitstak.profiles`)
 // ---------------------------------------------------------------------------------------------
 

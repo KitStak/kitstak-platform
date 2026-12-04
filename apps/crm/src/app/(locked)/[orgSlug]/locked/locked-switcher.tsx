@@ -25,7 +25,6 @@ export function LockedSwitcher({
       current="crm"
       urls={URLS}
       planBadges={badges}
-      addHref={(app) => `${URLS.portal}/billing/plan?add=${app}&from=crm`}
       billingOnly={billingOnly}
     />
   );

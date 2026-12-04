@@ -135,7 +135,10 @@ export interface TrashFilters {
   readonly boardId: string | 'all';
 }
 
-export function filterTrash(entries: readonly TrashEntryDto[], filters: TrashFilters): TrashEntryDto[] {
+/** The fields the trash and archive lists share, so both filter the same way. */
+export type ShelfEntry = Pick<TrashEntryDto, 'type' | 'name' | 'boardId' | 'boardName' | 'groupName'>;
+
+export function filterTrash<T extends ShelfEntry>(entries: readonly T[], filters: TrashFilters): T[] {
   const q = filters.q.trim().toLowerCase();
   return entries.filter((entry) => {
     if (filters.type !== 'all' && entry.type !== filters.type) return false;
@@ -149,7 +152,7 @@ export function filterTrash(entries: readonly TrashEntryDto[], filters: TrashFil
   });
 }
 
-export function trashBoards(entries: readonly TrashEntryDto[]): { id: string; name: string }[] {
+export function trashBoards(entries: readonly ShelfEntry[]): { id: string; name: string }[] {
   const seen = new Map<string, string>();
   for (const entry of entries) if (!seen.has(entry.boardId)) seen.set(entry.boardId, entry.boardName);
   return [...seen.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));

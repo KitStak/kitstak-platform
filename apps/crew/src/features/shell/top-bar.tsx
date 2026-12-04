@@ -49,7 +49,7 @@ function HelpMenu() {
  * right search, org switcher, the primary Today button, notifications, help, apps, theme and account.
  */
 export function TopBar() {
-  const { appUrls, modules, planBadges, addHrefs, crewRole, can, linkedPersonId, unreadNotices } = useShell();
+  const { appUrls, modules, planBadges, crewRole, can, linkedPersonId, unreadNotices } = useShell();
   const mod = useModKey();
   const openPalette = useShellStore((state) => state.openPalette);
   const hasRole = crewRole !== 'none';
@@ -115,7 +115,7 @@ export function TopBar() {
             <HelpMenu />
           </span>
         </nav>
-        <CrewAppSwitcher appUrls={appUrls} modules={modules} planBadges={planBadges} addHrefs={addHrefs} />
+        <CrewAppSwitcher appUrls={appUrls} modules={modules} planBadges={planBadges} />
         <ThemeToggle className="hidden sm:inline-flex" />
         <UserMenu />
       </div>

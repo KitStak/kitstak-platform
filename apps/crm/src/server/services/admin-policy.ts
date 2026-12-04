@@ -369,6 +369,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'crm.pipeline_settings_updated': 'Updated pipeline settings',
   'form.publish_changed': 'Changed form publishing',
   'trash.restored': 'Restored from trash',
+  'archive.restored': 'Restored from the archive',
   'trash.purged': 'Permanently deleted from trash',
   'trash.retention_purged': 'Trash auto-emptied after 30 days',
   'profile.updated': 'Updated their profile',

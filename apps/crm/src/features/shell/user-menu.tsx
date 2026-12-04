@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { billingLink } from '@kitstak/billing/links';
 import {
+  Archive,
   Building2,
   CreditCard,
   Keyboard,
@@ -178,6 +179,9 @@ export function UserMenu() {
             Members &amp; teams
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuItem icon={<Archive aria-hidden />} onSelect={() => router.push(routes.archive(org.slug))}>
+          Archive
+        </DropdownMenuItem>
         <DropdownMenuItem icon={<Trash2 aria-hidden />} onSelect={() => router.push(routes.trash(org.slug))}>
           Trash
         </DropdownMenuItem>

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config, proxy } from '@/proxy';
-import { buildContentSecurityPolicy, createNonce, NONCE_HEADER, PRINT_PAGE_CONTENT_SECURITY_POLICY } from './csp';
+import { buildContentSecurityPolicy, createNonce, portalConnectSources, NONCE_HEADER, PRINT_PAGE_CONTENT_SECURITY_POLICY } from './csp';
 
 const directives = (policy: string): Map<string, string[]> =>
   new Map(
@@ -36,6 +36,13 @@ describe('Content-Security-Policy builder', () => {
     expect(policy.get('script-src')).toContain("'unsafe-eval'");
     expect(policy.get('connect-src')).toEqual(["'self'", 'ws:', 'wss:']);
     expect(policy.has('upgrade-insecure-requests')).toBe(false);
+  });
+
+  it('lets the app switcher reach the Portal search, and nothing else', () => {
+    const policy = directives(buildContentSecurityPolicy('abc123', false, portalConnectSources('https://kitstak.app/')));
+    expect(policy.get('connect-src')).toEqual(["'self'", 'https://kitstak.app']);
+    expect(portalConnectSources('not a url')).toEqual([]);
+    expect(portalConnectSources(undefined)).toEqual(['http://localhost:3300']);
   });
 
   it('makes a new nonce every time', () => {

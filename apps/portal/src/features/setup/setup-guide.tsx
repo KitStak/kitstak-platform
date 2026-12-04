@@ -108,7 +108,7 @@ function StepRow({ step, index, isNext, justDone, canManage, pending, onSkip, on
   const ctaClass = cn(buttonVariants({ variant: isNext ? 'secondary' : 'ghost', size: isNext ? 'md' : 'sm' }), 'shrink-0', !isNext && 'max-sm:-ml-2.5');
   const cta = actionable && canShowCta ? (
     step.external ? (
-      <a href={step.href} target="_blank" rel="noopener" className={ctaClass}>
+      <a href={step.href} className={ctaClass}>
         {step.cta}
         <ArrowUpRight aria-hidden className="size-3.5" />
       </a>

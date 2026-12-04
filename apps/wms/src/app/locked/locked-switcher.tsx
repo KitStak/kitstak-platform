@@ -25,7 +25,6 @@ export function LockedSwitcher({
       current="wms"
       urls={URLS}
       planBadges={badges}
-      addHref={(app) => `${URLS.portal}/billing/plan?add=${app}&from=wms`}
       billingOnly={billingOnly}
     />
   );
