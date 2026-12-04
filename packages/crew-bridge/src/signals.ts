@@ -13,8 +13,14 @@ async function exists(db: BridgeExecutor, statement: SQL): Promise<boolean> {
   return row?.ok === true;
 }
 
-export async function getSetupSignals(db: BridgeExecutor, input: { readonly orgId: string }): Promise<CrewSetupSignals | null> {
+/**
+ * `pulseDb` reads the Pulse step (`pulse.time_punches`) when the caller's own handle cannot: Crew runs
+ * its reads as a plain role with no grant on the `pulse` schema, so it passes its sibling (owner) handle.
+ * Defaults to `db`.
+ */
+export async function getSetupSignals(db: BridgeExecutor, input: { readonly orgId: string; readonly pulseDb?: BridgeExecutor }): Promise<CrewSetupSignals | null> {
   const { orgId } = input;
+  const pulseDb = input.pulseDb ?? db;
   if (!isUuid(orgId)) return null;
   try {
     if (!(await crewAvailability(db)).installed) return null;
@@ -23,7 +29,7 @@ export async function getSetupSignals(db: BridgeExecutor, input: { readonly orgI
       tableExists(db, 'crew.kiosk_devices'),
       tableExists(db, 'crew.punches'),
       tableExists(db, 'crew.week_approvals'),
-      tableExists(db, 'pulse.time_punches'),
+      tableExists(pulseDb, 'pulse.time_punches'),
     ]);
     const people = await exists(db, sql`select 1 from crew.people where org_id = ${orgId} and deleted_at is null and is_sample = false`);
     const schedule = hasWeeks ? await exists(db, sql`select 1 from crew.schedule_weeks where org_id = ${orgId} and status = 'published' and is_sample = false`) : false;
@@ -31,7 +37,7 @@ export async function getSetupSignals(db: BridgeExecutor, input: { readonly orgI
       (hasKiosks && (await exists(db, sql`select 1 from crew.kiosk_devices where org_id = ${orgId} and deleted_at is null and revoked_at is null`))) ||
       (hasPunches && (await exists(db, sql`select 1 from crew.punches where org_id = ${orgId} and source = 'phone' and superseded_at is null`)));
     const approve = hasApprovals ? await exists(db, sql`select 1 from crew.week_approvals where org_id = ${orgId} and status = 'approved'`) : false;
-    const connect = hasPulse ? await exists(db, sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`) : null;
+    const connect = hasPulse ? await exists(pulseDb, sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`) : null;
     return { crew_people: people, crew_schedule: schedule, crew_kiosk: kiosk, crew_approve: approve, crew_connect: connect };
   } catch {
     return null;

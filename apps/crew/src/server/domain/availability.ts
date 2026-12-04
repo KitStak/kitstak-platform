@@ -116,8 +116,11 @@ export const setAvailability = scoped(async function setAvailability(ctx: Domain
   });
 });
 
-/** Per shift, the people it does not fit and why (for the pickers on the week grid). */
-export async function unavailableByShift(executor: Executor, orgId: string, siteId: string, shifts: readonly { readonly id: string; readonly workDate: string; readonly startAt: string | Date; readonly endAt: string | Date }[], personIds: readonly string[]): Promise<Record<string, Record<string, string>>> {
+/**
+ * Per shift, the people it does not fit and why (for the pickers on the week grid). Scoped to `orgId`
+ * (argument 1): the schedule page calls it directly, and the database guard refuses an unscoped read.
+ */
+export const unavailableByShift = scoped(async function unavailableByShift(executor: Executor, orgId: string, siteId: string, shifts: readonly { readonly id: string; readonly workDate: string; readonly startAt: string | Date; readonly endAt: string | Date }[], personIds: readonly string[]): Promise<Record<string, Record<string, string>>> {
   const found = await loadAvailability(executor, orgId, personIds);
   if (found.size === 0 || shifts.length === 0) return {};
   const timezone = await siteZone(executor, orgId, siteId);
@@ -130,4 +133,4 @@ export async function unavailableByShift(executor: Executor, orgId: string, site
     }
   }
   return out;
-}
+}, 1);

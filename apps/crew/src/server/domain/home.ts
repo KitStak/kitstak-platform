@@ -7,7 +7,8 @@
  */
 import 'server-only';
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
-import { getSetupSignals } from '@kitstak/crew-bridge';
+import { getSetupSignals, type BridgeExecutor } from '@kitstak/crew-bridge';
+import { siblingDb } from '@/server/integrations/sibling';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { publishedAssignments, publishedShifts, sites, timeDays } from '@/server/db/schema';
@@ -56,7 +57,7 @@ export interface HomeDto {
 
 export const readHome = scoped(async function readHome(ctx: DomainContext): Promise<HomeDto> {
   const access = await crewAccessFor(ctx);
-  const [boards, needsFix, signals, weeksToApprove, timeOffWaiting] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId }).catch(() => null), readWeeksToApprove(ctx), countTimeOffWaiting(ctx)]);
+  const [boards, needsFix, signals, weeksToApprove, timeOffWaiting] = await Promise.all([readTodayBoard(ctx), readNeedsFix(ctx, { limit: 6 }), getSetupSignals(db, { orgId: ctx.orgId, pulseDb: siblingDb as unknown as BridgeExecutor }).catch(() => null), readWeeksToApprove(ctx), countTimeOffWaiting(ctx)]);
   const attendanceWeek = canCrew(access.role, 'attendance:read') ? await readAttendance(ctx, {}).then((dto) => ({ late: dto.totals.late, earlyOut: dto.totals.early_out, noShow: dto.totals.no_call_no_show, calledOut: dto.totals.called_out })).catch(() => null) : null;
   const certsEnding = await countCertsEnding(ctx).catch(() => null);
   const planGaps = await readHomePlan(ctx).catch(() => null);

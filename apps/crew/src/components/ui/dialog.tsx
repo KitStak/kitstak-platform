@@ -216,7 +216,7 @@ export function DialogBody({ children, className }: { readonly children: ReactNo
 
 export function DialogFooter({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   return (
-    <div className={cn('flex items-center justify-end gap-2 border-t border-border-subtle px-6 py-4', className)}>
+    <div className={cn('flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle px-6 py-4', className)}>
       {children}
     </div>
   );
