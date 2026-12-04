@@ -9,7 +9,7 @@ import { seedPassword } from './support/env';
 const CREW_ONLY_OWNER = 'owner@crew-only.example';
 
 async function signInWithForm(page: import('./support/test').Page, email: string): Promise<void> {
-  await page.goto('/login');
+  await page.goto('/login?local=1');
   await page.getByLabel('Work email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(seedPassword());
   await page.getByRole('button', { name: 'Sign in' }).click();
