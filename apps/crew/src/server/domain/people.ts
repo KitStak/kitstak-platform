@@ -16,6 +16,7 @@ import { conflict, invalid, notFound } from '@/server/errors';
 import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew, type CrewAction } from '@/lib/permissions';
 import { isRealDate } from '@/lib/dates';
+import { MAX_ANNUAL_SALARY_CENTS, salaryToHourlyCents } from '@/lib/money';
 import { LANGUAGES, PAY_TYPES, PERSON_KINDS, PERSON_STATUSES, type Language, type PayType, type PersonKind, type PersonStatus } from '@/lib/csv/people';
 import { accessDenied, crewAccessFor, type CrewAccess } from './access';
 import { assertVersion, cleanText, inTx, isUuid, todayInZone, type DomainContext } from './_shared';
@@ -199,7 +200,7 @@ async function loadPay(executor: Executor, orgId: string, personId: string): Pro
   return {
     payType: pay?.payType ?? 'hourly',
     overtimeExempt: pay?.overtimeExempt ?? false,
-    wages: wages.map((wage) => ({ id: wage.id, effectiveFrom: wage.effectiveFrom, wageCents: wage.wageCents, note: wage.note, sentToPulseAt: wage.sentToPulseAt })),
+    wages: wages.map((wage) => ({ id: wage.id, effectiveFrom: wage.effectiveFrom, wageCents: wage.wageCents, annualSalaryCents: wage.annualSalaryCents, note: wage.note, sentToPulseAt: wage.sentToPulseAt })),
   };
 }
 
@@ -324,6 +325,8 @@ export interface PayInput {
   readonly overtimeExempt?: boolean;
   /** A wage in force from today (in the home site's zone), or from `wageFrom` when given. */
   readonly wageCents?: number | null;
+  /** A yearly salary instead of a wage per hour (never both); stored with its hourly equivalent. */
+  readonly annualSalaryCents?: number | null;
   /** The date the wage starts, when it is not today (an import sets the start date). */
   readonly wageFrom?: string;
 }
@@ -506,19 +509,33 @@ async function writePay(tx: Transaction, ctx: DomainContext, personId: string, h
     await tx.insert(personPay).values({ orgId: ctx.orgId, personId, ...set }).onConflictDoUpdate({ target: [personPay.orgId, personPay.personId], set: { ...set, updatedAt: new Date() } });
     await logActivity(tx, ctx, { verb: 'person.pay_changed', entityType: 'person_pay', entityId: personId, after: { payType: input.payType, overtimeExempt: input.overtimeExempt } });
   }
-  if (input.wageCents !== undefined && input.wageCents !== null) {
-    await setWageRow(tx, ctx, personId, input.wageFrom ?? (await siteToday(tx, ctx.orgId, homeSiteId)), input.wageCents, null);
+  const hasWage = input.wageCents !== undefined && input.wageCents !== null;
+  const hasSalary = input.annualSalaryCents !== undefined && input.annualSalaryCents !== null;
+  if (hasWage || hasSalary) {
+    const amount = wageFromInput(input);
+    await setWageRow(tx, ctx, personId, input.wageFrom ?? (await siteToday(tx, ctx.orgId, homeSiteId)), amount.wageCents, null, amount.annualSalaryCents);
   }
 }
 
-async function setWageRow(tx: Transaction, ctx: DomainContext, personId: string, effectiveFrom: string, wageCents: number, note: string | null): Promise<void> {
+async function setWageRow(tx: Transaction, ctx: DomainContext, personId: string, effectiveFrom: string, wageCents: number, note: string | null, annualSalaryCents: number | null = null): Promise<void> {
   if (!Number.isInteger(wageCents) || wageCents < 0 || wageCents > 1_000_000) throw invalid('That wage is outside what Crew can store.', { wageCents: 'Use dollars per hour, like 19.50.' });
   if (!isRealDate(effectiveFrom)) throw invalid('Pick the date the wage starts.', { effectiveFrom: 'Use a date like 2026-11-03.' });
   await tx
     .insert(personWages)
-    .values({ orgId: ctx.orgId, personId, effectiveFrom, wageCents, note, createdBy: ctx.actorKind === 'user' ? ctx.userId : null })
-    .onConflictDoUpdate({ target: [personWages.orgId, personWages.personId, personWages.effectiveFrom], set: { wageCents, note, updatedAt: new Date(), version: sql`${personWages.version} + 1` } });
-  await logActivity(tx, ctx, { verb: 'person.wage_set', entityType: 'person_wage', entityId: personId, after: { effectiveFrom, wageCents } });
+    .values({ orgId: ctx.orgId, personId, effectiveFrom, wageCents, annualSalaryCents, note, createdBy: ctx.actorKind === 'user' ? ctx.userId : null })
+    .onConflictDoUpdate({ target: [personWages.orgId, personWages.personId, personWages.effectiveFrom], set: { wageCents, annualSalaryCents, note, updatedAt: new Date(), version: sql`${personWages.version} + 1` } });
+  await logActivity(tx, ctx, { verb: 'person.wage_set', entityType: 'person_wage', entityId: personId, after: { effectiveFrom, wageCents, ...(annualSalaryCents === null ? {} : { annualSalaryCents }) } });
+}
+
+/** The hourly wage to store, from a wage per hour or a yearly salary (exactly one of them). */
+export function wageFromInput(input: { readonly wageCents?: number | null; readonly annualSalaryCents?: number | null }): { readonly wageCents: number; readonly annualSalaryCents: number | null } {
+  const hasWage = input.wageCents !== undefined && input.wageCents !== null;
+  const hasSalary = input.annualSalaryCents !== undefined && input.annualSalaryCents !== null;
+  if (hasWage === hasSalary) throw invalid('Give a wage per hour or a salary per year.', { wageCents: 'Type one amount.' });
+  if (hasWage) return { wageCents: input.wageCents as number, annualSalaryCents: null };
+  const annual = input.annualSalaryCents as number;
+  if (!Number.isInteger(annual) || annual < 0 || annual > MAX_ANNUAL_SALARY_CENTS) throw invalid('That salary is outside what Crew can store.', { annualSalaryCents: 'Use dollars per year, like 52000.' });
+  return { wageCents: salaryToHourlyCents(annual), annualSalaryCents: annual };
 }
 
 export interface WriteResult {
@@ -644,11 +661,12 @@ export const setPersonPay = scoped(async function setPersonPay(ctx: DomainContex
   });
 });
 
-export const setWage = scoped(async function setWage(ctx: DomainContext, personId: string, input: { readonly effectiveFrom: string; readonly wageCents: number; readonly note?: string | null }): Promise<void> {
+export const setWage = scoped(async function setWage(ctx: DomainContext, personId: string, input: { readonly effectiveFrom: string; readonly wageCents?: number | null; readonly annualSalaryCents?: number | null; readonly note?: string | null }): Promise<void> {
   const access = await requireAction(ctx, 'pay:manage');
+  const amount = wageFromInput(input);
   await inTx(async (tx) => {
     await managed(tx, ctx, access, personId);
-    await setWageRow(tx, ctx, personId, input.effectiveFrom, input.wageCents, cleanText(input.note));
+    await setWageRow(tx, ctx, personId, input.effectiveFrom, amount.wageCents, cleanText(input.note), amount.annualSalaryCents);
   });
 });
 
@@ -659,7 +677,7 @@ export const removeWage = scoped(async function removeWage(ctx: DomainContext, p
     const [gone] = await tx.delete(personWages).where(and(eq(personWages.orgId, ctx.orgId), eq(personWages.personId, personId), eq(personWages.id, wageId))).returning();
     if (!gone) throw notFound('That wage');
     if (gone.sentToPulseAt) throw conflict('This wage was already sent to Pulse. Change it in Pulse.');
-    await logActivity(tx, ctx, { verb: 'person.wage_removed', entityType: 'person_wage', entityId: personId, before: { effectiveFrom: gone.effectiveFrom, wageCents: gone.wageCents } });
+    await logActivity(tx, ctx, { verb: 'person.wage_removed', entityType: 'person_wage', entityId: personId, before: { effectiveFrom: gone.effectiveFrom, wageCents: gone.wageCents, ...(gone.annualSalaryCents === null ? {} : { annualSalaryCents: gone.annualSalaryCents }) } });
   });
 });
 

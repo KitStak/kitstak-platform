@@ -718,7 +718,7 @@ the formula guard both ways, CRLF and BOM on export, round trip safe streams. Fi
 
 | Stream (file) | Columns (`*` = needed) | Row match |
 |---|---|---|
-| **People** `people.csv` | `employee_number` (blank = make one when "Make numbers for temps" is on), `first_name*`, `last_name*`, `preferred_name`, `kind` (`employee`, `temp`, `seasonal`), `status`, `site_code`, `area_code`, `labor_class`, `agency` (vendor name, made if missing and the option is on), `agency_person_id`, `start_date`, `end_date`, `email`, `phone`, `language` (`en`, `es`), `lead_employee_number`, `badge`, `emergency_name`, `emergency_phone`, `pay_type`, `overtime_exempt`, `wage_per_hour` | `employee_number`, else `(agency, agency_person_id)`, else exact name plus agency (flagged "looks the same") |
+| **People** `people.csv` | `employee_number` (blank = make one when "Make numbers for temps" is on), `first_name*`, `last_name*`, `preferred_name`, `kind` (`employee`, `temp`, `seasonal`), `status`, `site_code`, `area_code`, `labor_class`, `agency` (vendor name, made if missing and the option is on), `agency_person_id`, `start_date`, `end_date`, `email`, `phone`, `language` (`en`, `es`), `lead_employee_number`, `badge`, `emergency_name`, `emergency_phone`, `pay_type`, `overtime_exempt`, `wage_per_hour`, `salary_per_year` (dollars a year; give it or `wage_per_hour`, not both) | `employee_number`, else `(agency, agency_person_id)`, else exact name plus agency (flagged "looks the same") |
 | **Certifications** `certifications.csv` | `employee_number*`, `certification_code*`, `earned_on`, `expires_on`, `note` | `(employee_number, certification_code, earned_on)` |
 | **Skills** `skills.csv` | `employee_number*`, `skill_kind`, `skill_name*`, `level*` (0 to 3) | `(employee_number, skill_kind, skill_name)` |
 | **Time off balances** `time_off_balances.csv` | `employee_number*`, `time_off_code*`, `balance_hours*`, `as_of*` | writes a `set` ledger row per person and type |
@@ -726,7 +726,7 @@ the formula guard both ways, CRLF and BOM on export, round trip safe streams. Fi
 | **Hours** `hours.csv` (export only) | 7.1 | |
 | **Punches** `punches.csv` (export only) | `punch_id`, `employee_number`, `name`, `site_code`, `work_date`, `kind`, `break_kind`, `punched_at` (site local, ISO with offset), `rounded_at`, `area_code`, `pulse_job_number`, `source`, `verified`, `flags`, `edited` (yes or no) | |
 
-Import rules special to Crew: `pay_type`, `overtime_exempt` and `wage_per_hour` need `pay:manage`, else those columns are refused with a
+Import rules special to Crew: `pay_type`, `overtime_exempt`, `wage_per_hour` and `salary_per_year` need `pay:manage`, else those columns are refused with a
 plain sentence; emergency columns need `person:private_read`. A new person never gets a PIN from a file: after commit the check step
 offers **Print PIN slips** (a print view with name, number and a random starting PIN per person, shown once) **(choice)**. Peak season
 target: 30 agency people from a file in under 2 minutes, from upload to printed slips.

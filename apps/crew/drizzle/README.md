@@ -99,4 +99,8 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   to after from), `until_date` (the last day the pattern holds, null for no end). Unique `(org, person, weekday)`;
   composite FK to the person, cascades. A person with no rows is free. The schedule warns and asks for a reason when
   someone is put on a shift outside these hours, and the one click fill skips them. RLS and crew_app grants. Safe to run
-  again. The next Crew migration is **0012**.
+  again.
+- **0012_crew_salary**. `person_wages.annual_salary_cents` (int, null, 0 to 1,000,000,000): the yearly amount when a
+  salaried person's wage was typed per year. `wage_cents` still holds the hourly equivalent (salary over 2080 hours,
+  rounded half away from zero, `salaryToHourlyCents` in `src/lib/money.ts`), so readers of `wage_cents` are unchanged.
+  No new table, so no new RLS or grants. Safe to run again. The next Crew migration is **0013**.

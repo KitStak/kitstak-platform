@@ -347,7 +347,7 @@ export function planRow(
 function valueText(key: PeopleColumnKey, values: PeopleRowValues): string {
   const value = values[key];
   if (value === undefined) return '';
-  if (key === 'wage_per_hour') return centsToDecimal(value as number);
+  if (key === 'wage_per_hour' || key === 'salary_per_year') return centsToDecimal(value as number);
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   return String(value);
 }
@@ -460,6 +460,16 @@ export const checkImport = scoped(async function checkImport(ctx: DomainContext,
 
 /* 4: commit ------------------------------------------------------------------------------------- */
 
+/** The wage row on `wageFrom` before an import changes it, so undo can put back both amounts. */
+async function previousWage(tx: Transaction, orgId: string, personId: string | null, wageFrom: string | null): Promise<{ readonly wagePrevCents: number | null; readonly wagePrevAnnualCents: number | null }> {
+  if (!wageFrom || !personId) return { wagePrevCents: null, wagePrevAnnualCents: null };
+  const [row] = await tx
+    .select({ cents: personWages.wageCents, annual: personWages.annualSalaryCents })
+    .from(personWages)
+    .where(and(eq(personWages.orgId, orgId), eq(personWages.personId, personId), eq(personWages.effectiveFrom, wageFrom)));
+  return { wagePrevCents: row?.cents ?? null, wagePrevAnnualCents: row?.annual ?? null };
+}
+
 interface RowBefore {
   readonly person: Record<string, unknown> | null;
   readonly private: Record<string, unknown> | null;
@@ -467,6 +477,8 @@ interface RowBefore {
   readonly wageFrom: string | null;
   /** The wage that was on that date before the import, put back by undo. */
   readonly wagePrevCents: number | null;
+  /** The yearly salary that was on that date before the import (null for an hourly wage), put back by undo. */
+  readonly wagePrevAnnualCents?: number | null;
   readonly vendorMade: string | null;
 }
 
@@ -542,22 +554,30 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
       let leadId: string | null | undefined;
       if (v.lead_employee_number) leadId = numberToId.get(lc(v.lead_employee_number)) ?? null;
       const wageChanged = v.wage_per_hour !== undefined && (!current || plan.changes.includes('wage_per_hour'));
+      const salaryChanged = v.salary_per_year !== undefined && (!current || plan.changes.includes('salary_per_year'));
       const siteToday = todayInZone([...lookups.sites.values()].find((entry) => entry.id === plan.siteId)?.timezone ?? 'UTC');
       // A new person's first wage starts on their start date (when it is in the past), so labor cost before today has a wage.
       const firstWageFrom = !current && v.start_date && v.start_date < siteToday ? v.start_date : null;
-      const wageFrom = wageChanged ? (firstWageFrom ?? siteToday) : null;
+      const wageFrom = wageChanged || salaryChanged ? (firstWageFrom ?? siteToday) : null;
       const before: RowBefore = {
         person: current ? { ...current, createdAt: undefined, updatedAt: undefined } : null,
         private: current ? ((await tx.select().from(personPrivate).where(and(eq(personPrivate.orgId, ctx.orgId), eq(personPrivate.personId, current.id))))[0] ?? null) : null,
         pay: current ? ((await tx.select().from(personPay).where(and(eq(personPay.orgId, ctx.orgId), eq(personPay.personId, current.id))))[0] ?? null) : null,
         wageFrom,
-        wagePrevCents: wageFrom && current ? ((await tx.select({ cents: personWages.wageCents }).from(personWages).where(and(eq(personWages.orgId, ctx.orgId), eq(personWages.personId, current.id), eq(personWages.effectiveFrom, wageFrom))))[0]?.cents ?? null) : null,
+        ...(await previousWage(tx, ctx.orgId, current?.id ?? null, wageFrom)),
         vendorMade,
       };
       const privateInput = v.emergency_name !== undefined || v.emergency_phone !== undefined ? { ...(v.emergency_name !== undefined ? { emergencyName: v.emergency_name } : {}), ...(v.emergency_phone !== undefined ? { emergencyPhone: v.emergency_phone } : {}) } : undefined;
       const payInput =
-        v.pay_type !== undefined || v.overtime_exempt !== undefined || wageChanged
-          ? { ...(v.pay_type !== undefined ? { payType: v.pay_type } : {}), ...(v.overtime_exempt !== undefined ? { overtimeExempt: v.overtime_exempt } : {}), ...(wageChanged ? { wageCents: v.wage_per_hour, ...(wageFrom ? { wageFrom } : {}) } : {}) }
+        v.pay_type !== undefined || v.overtime_exempt !== undefined || wageChanged || salaryChanged
+          ? {
+              // A salary makes the person salaried, as the Pay tab does, unless the file says otherwise.
+              ...(v.pay_type !== undefined ? { payType: v.pay_type } : salaryChanged ? { payType: 'salary' as const } : {}),
+              ...(v.overtime_exempt !== undefined ? { overtimeExempt: v.overtime_exempt } : {}),
+              ...(wageChanged ? { wageCents: v.wage_per_hour } : {}),
+              ...(salaryChanged ? { annualSalaryCents: v.salary_per_year } : {}),
+              ...(wageFrom ? { wageFrom } : {}),
+            }
           : undefined;
       const result = await writePerson(tx, ctx, current ? { id: current.id, version: current.version } : null, inputFrom(plan, current ?? null, leadId === null ? undefined : leadId, agencyId), {
         private: privateInput,
@@ -606,7 +626,7 @@ async function commitStreamBatch(tx: Transaction, ctx: DomainContext, access: Cr
 
 const PERSON_RESTORE_KEYS = ['number', 'firstName', 'lastName', 'preferredName', 'kind', 'status', 'homeSiteId', 'usualAreaId', 'laborClassId', 'leadPersonId', 'agencyVendorId', 'agencyRef', 'startDate', 'endDate', 'email', 'phone', 'language', 'badgeHash'] as const;
 
-const PAY_CHANGES: readonly PeopleColumnKey[] = ['pay_type', 'overtime_exempt', 'wage_per_hour'];
+const PAY_CHANGES: readonly PeopleColumnKey[] = ['pay_type', 'overtime_exempt', 'wage_per_hour', 'salary_per_year'];
 const PRIVATE_CHANGES: readonly PeopleColumnKey[] = ['emergency_name', 'emergency_phone'];
 
 type ImportRowRecord = typeof importRows.$inferSelect;
@@ -706,7 +726,7 @@ export const undoImport = scoped(async function undoImport(ctx: DomainContext, b
         if (before.wageFrom) {
           const at = and(eq(personWages.orgId, ctx.orgId), eq(personWages.personId, personId), eq(personWages.effectiveFrom, before.wageFrom));
           if (before.wagePrevCents === null || before.wagePrevCents === undefined) await tx.delete(personWages).where(at);
-          else await tx.update(personWages).set({ wageCents: before.wagePrevCents, updatedAt: new Date() }).where(at);
+          else await tx.update(personWages).set({ wageCents: before.wagePrevCents, annualSalaryCents: before.wagePrevAnnualCents ?? null, updatedAt: new Date() }).where(at);
         }
         restored += 1;
       }

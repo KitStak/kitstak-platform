@@ -7,7 +7,7 @@
  * supervisor never gets the pay columns) imports back with nothing changed.
  */
 import { cleanCell, parseBoolean, parseChoice, parseCode, parseDate, parseEmail, parseText, type Coerced } from './coerce';
-import { toScaled } from '../money';
+import { MAX_ANNUAL_SALARY_CENTS, toScaled } from '../money';
 import type { MappableColumn } from './headers';
 
 /** Who may bring a column in: anyone with `import:run`, `person:private_read`, or `pay:manage`. */
@@ -45,6 +45,7 @@ export const PEOPLE_COLUMN_KEYS = [
   'pay_type',
   'overtime_exempt',
   'wage_per_hour',
+  'salary_per_year',
 ] as const;
 export type PeopleColumnKey = (typeof PEOPLE_COLUMN_KEYS)[number];
 
@@ -90,7 +91,8 @@ export const PEOPLE_COLUMNS: readonly PeopleColumn[] = [
   col('emergency_phone', 'Emergency phone', 'Their phone. Needs a role that sees private details.', ['555-0199', ''], { right: 'private', aliases: ['emergency contact phone'] }),
   col('pay_type', 'Pay type', 'hourly or salary. Payroll only.', ['hourly', ''], { right: 'pay', aliases: ['pay basis'] }),
   col('overtime_exempt', 'Overtime exempt', 'yes or no. Payroll only.', ['no', ''], { right: 'pay', aliases: ['exempt', 'ot exempt'] }),
-  col('wage_per_hour', 'Wage per hour', 'Dollars per hour, like 19.50. Payroll only.', ['19.50', ''], { right: 'pay', aliases: ['wage', 'rate', 'hourly rate', 'pay rate'] }),
+  col('wage_per_hour', 'Wage per hour', 'Dollars per hour, like 19.50. Leave it empty for a salary. Payroll only.', ['19.50', ''], { right: 'pay', aliases: ['wage', 'rate', 'hourly rate', 'pay rate'] }),
+  col('salary_per_year', 'Salary per year', 'Dollars a year, like 52000, for a salaried person instead of a wage per hour. Payroll only.', ['', ''], { right: 'pay', aliases: ['salary', 'annual salary', 'yearly salary', 'annual pay'] }),
 ];
 
 export const PEOPLE_COLUMN_BY_KEY: Readonly<Record<PeopleColumnKey, PeopleColumn>> = Object.fromEntries(PEOPLE_COLUMNS.map((column) => [column.key, column])) as Record<PeopleColumnKey, PeopleColumn>;
@@ -126,6 +128,8 @@ export interface PeopleRowValues {
   overtime_exempt?: boolean;
   /** Whole cents. */
   wage_per_hour?: number;
+  /** Whole cents a year. */
+  salary_per_year?: number;
 }
 
 export interface CellIssue {
@@ -143,6 +147,14 @@ function readWage(text: string): Coerced<number> {
   if (!/^\d+(\.\d+)?$/.test(plain)) return { ok: false, message: `${text} is not a wage. Use dollars per hour, like 19.50.` };
   const cents = Number(toScaled(plain, 2));
   if (cents > 1_000_000) return { ok: false, message: `${text} is more than Crew can store as a wage per hour.` };
+  return { ok: true, value: cents };
+}
+
+function readSalary(text: string): Coerced<number> {
+  const plain = text.replace(/[$\s,]/g, '').replace(/\/(yr|year|y)$/i, '');
+  if (!/^\d+(\.\d+)?$/.test(plain)) return { ok: false, message: `${text} is not a salary. Use dollars a year, like 52000.` };
+  const cents = Number(toScaled(plain, 2));
+  if (cents > MAX_ANNUAL_SALARY_CENTS) return { ok: false, message: `${text} is more than Crew can store as a salary.` };
   return { ok: true, value: cents };
 }
 
@@ -170,6 +182,7 @@ const READERS: Readonly<Record<PeopleColumnKey, (text: string) => Coerced<string
   pay_type: (text) => parseChoice(text, PAY_TYPES, { salaried: 'salary', hour: 'hourly' }),
   overtime_exempt: (text) => parseBoolean(text),
   wage_per_hour: (text) => readWage(text),
+  salary_per_year: (text) => readSalary(text),
 };
 
 /**
@@ -199,6 +212,8 @@ export function readPeopleRow(cells: Readonly<Partial<Record<PeopleColumnKey, st
   }
   const typed = values as PeopleRowValues;
   if (typed.start_date && typed.end_date && typed.end_date < typed.start_date) issues.push({ column: 'end_date', level: 'error', message: 'The end date is before the start date.' });
+  if (typed.wage_per_hour !== undefined && typed.salary_per_year !== undefined) issues.push({ column: 'salary_per_year', level: 'error', message: 'Give a wage per hour or a salary per year, not both.' });
+  if (typed.pay_type === 'hourly' && typed.salary_per_year !== undefined) issues.push({ column: 'salary_per_year', level: 'error', message: 'An hourly person has a wage per hour. Set pay_type to salary or use wage_per_hour.' });
   if (typed.status === 'ended' && !typed.end_date) issues.push({ column: 'end_date', level: 'error', message: 'An ended person needs an end date.' });
   if (typed.kind && typed.kind !== 'temp' && typed.agency) issues.push({ column: 'kind', level: 'error', message: `Only temps come from an agency. Set kind to temp or clear the agency.` });
   return { values: typed, issues };

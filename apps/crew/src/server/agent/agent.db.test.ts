@@ -237,7 +237,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     expect(answers['imports.rows']!.data).toMatchObject({ total: 2 });
     const columns = (answers['imports.template']!.data as { key: string }[]).map((column) => column.key);
     expect(columns).toContain('employee_number');
-    for (const key of ['wage_per_hour', 'pay_type', 'overtime_exempt', 'emergency_name', 'emergency_phone', 'badge']) expect(columns).not.toContain(key);
+    for (const key of ['wage_per_hour', 'salary_per_year', 'pay_type', 'overtime_exempt', 'emergency_name', 'emergency_phone', 'badge']) expect(columns).not.toContain(key);
     expect(await events('read')).toEqual([]);
 
     // Nothing private, however much the owner may see on the person page.
@@ -457,7 +457,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
   });
 
   it('an import brings no pay, private details or badges, and makes no agencies', async () => {
-    for (const column of ['wage_per_hour', 'pay_type', 'overtime_exempt', 'emergency_name', 'emergency_phone', 'badge']) {
+    for (const column of ['wage_per_hour', 'salary_per_year', 'pay_type', 'overtime_exempt', 'emergency_name', 'emergency_phone', 'badge']) {
       expect((await call('write', 'imports.create', { headers: ['f', 'l', 'x'], columns: ['first_name', 'last_name', column] })).error?.message, column).toMatch(/cannot import pay/);
     }
     expect((await call('write', 'imports.create', { headers: ['f', 'l'], columns: ['first_name', 'last_name'], options: { makeAgencies: true } })).status).toBe(422);
