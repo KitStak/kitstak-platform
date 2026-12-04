@@ -55,7 +55,9 @@ export function readCookie(request: NextRequest | Request, name: string): string
 /**
  * The request's full session resolution for server components (memoised per request via
  * React `cache`) — including why it failed (`no_warehouse` + setup offers for the
- * warehouse-setup page). Never throws for auth failures.
+ * warehouse-setup page). Never throws for auth failures. Rethrows when the session could not be
+ * checked at all (database trouble): a sign in page there would look like a random sign out, so
+ * the error boundary answers instead and the person can try again, still signed in.
  */
 export const getSessionResolution = cache(async (): Promise<SessionResolution> => {
   // `headers()` stays outside the try: during prerendering Next signals dynamic usage
@@ -68,7 +70,7 @@ export const getSessionResolution = cache(async (): Promise<SessionResolution> =
     return await resolveSession(await getPlatformDb(), requestHeaders);
   } catch (error: unknown) {
     log.error('getSessionUser failed', { component: 'auth', err: error });
-    return { ok: false, reason: 'unauthenticated' };
+    throw error;
   }
 });
 
