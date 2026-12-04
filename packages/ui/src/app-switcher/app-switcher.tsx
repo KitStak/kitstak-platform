@@ -1,152 +1,87 @@
 'use client';
 /**
- * Shared cross-app launcher menu (BLUEPRINT.md §6): a module-grid trigger in each app's top bar
- * opening a popover that lists Portal / CRM / WMS / Projects / Pulse / Crew / Ledger. Purely presentational: origins and
- * entitlement flags arrive as props (no data fetching here), and styling uses tokens.css custom
- * properties exclusively so the menu inherits the host app's light/dark theme. Keyboard and
- * focus behavior (aria-haspopup/expanded, Escape, focus return) come from the Radix popover.
+ * Shared cross-app launcher (BLUEPRINT.md §6): the module-grid button in each app's top bar opens a
+ * window in the middle of the screen that works like the Portal home page. A search box sits on
+ * top; under it are the apps this person can open, as icon tiles. Typing lists the matching apps and
+ * the organization's own records (the Portal search), and Enter opens the highlighted row. Every app
+ * and record opens in this tab.
+ *
+ * Apps the plan does not hold are not shown at all, and nothing here talks about plans: Billing in
+ * the Portal is where apps are added. Styling uses tokens.css custom properties only, so the window
+ * takes the host app's light or dark theme. Focus trap, Escape and focus return come from the Radix
+ * dialog.
  */
 import * as React from 'react';
-import { Popover as PopoverPrimitive } from 'radix-ui';
+import { Dialog as DialogPrimitive } from 'radix-ui';
 import { AppIcon } from '../app-icon';
 import { HandoffScreen, useHandoff } from '../handoff';
-import { APP_SWITCHER_BADGE_LABELS, type AppSwitcherPlanBadge } from './labels';
+import {
+  SWITCHER_APP_LABEL,
+  cleanQuery,
+  matchApps,
+  resultHref,
+  switcherApps,
+  type AppSwitcherAccess,
+  type AppSwitcherAppId,
+  type SwitcherApp,
+} from './model';
+import { useSwitcherSearch } from './use-switcher-search';
 import './app-switcher.css';
 
-/** Icon box in a row. The supplied artwork carries its own padding, so it fills the tile. */
-const MARK_SIZE = 32;
+export {
+  canOpenApp,
+  switcherApps,
+  type AppSwitcherAppId,
+  type AppSwitcherBilledAppId,
+  type AppSwitcherEntitled,
+  type AppSwitcherPlanBadge,
+  type AppSwitcherUrls,
+  type SwitcherApp,
+} from './model';
 
-/**
- * The apps a plan can hold. Plan badges and "add to plan" links exist for each of them. Crew and
- * Ledger joined on 2026-12-02, when they launched as paid modules.
- */
-export type AppSwitcherBilledAppId = 'portal' | 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
-/** Every app the switcher can list. Today every app is billed (the Portal holds the plan itself). */
-export type AppSwitcherAppId = AppSwitcherBilledAppId;
+export type AppSwitcherProps = AppSwitcherAccess;
 
-export interface AppSwitcherUrls {
-  readonly portal: string;
-  readonly crm: string;
-  readonly wms: string;
-  /** KitStak Projects origin. Omitted → the Projects row is hidden (app not deployed for this host). */
-  readonly projects?: string;
-  /** KitStak Pulse origin. Omitted → the Pulse row is hidden (app not deployed for this host). */
-  readonly pulse?: string;
-  /** KitStak Crew origin (NEXT_PUBLIC_CREW_URL). Omitted → the Crew row is hidden. */
-  readonly crew?: string;
-  /** KitStak Ledger origin (NEXT_PUBLIC_LEDGER_URL). Omitted → the Ledger row is hidden. */
-  readonly ledger?: string;
-}
-
-/**
- * Per-module unlock state. Omit the prop entirely to show every product app unlocked; an
- * omitted `projects`, `pulse`, `crew` or `ledger` flag counts as unlocked so hosts that predate
- * those apps keep working.
- */
-export interface AppSwitcherEntitled {
-  readonly crm: boolean;
-  readonly wms: boolean;
-  readonly projects?: boolean;
-  readonly pulse?: boolean;
-  readonly crew?: boolean;
-  readonly ledger?: boolean;
-}
-
-export interface AppSwitcherProps {
-  readonly current: AppSwitcherAppId;
-  readonly urls: AppSwitcherUrls;
-  readonly entitled?: AppSwitcherEntitled;
-  /**
-   * Apps this org cannot use on any plan (for example WMS outside the platform org). Their rows
-   * read "Not in your plan" with a lock and open Portal billing, whatever `entitled` says.
-   */
-  readonly notInPlan?: readonly AppSwitcherAppId[];
-  /**
-   * Plan state per app, from `AppPlanView.badges` in `@kitstak/billing`. When an app has a badge
-   * the badge decides the row: its words show next to the name, and "Not in your plan" turns the
-   * row into a link to the plan picker with that app turned on. Apps with no badge keep the
-   * `entitled` and `notInPlan` behavior, so old callers work unchanged.
-   */
-  readonly planBadges?: Partial<Record<AppSwitcherBilledAppId, AppSwitcherPlanBadge>>;
-  /** Link for a row that is not in the plan. Default `${urls.portal}/billing/plan?add=<app>`. */
-  readonly addHref?: (app: AppSwitcherBilledAppId) => string;
-  /**
-   * True for a person who only manages billing (the bookkeeper). They have no seat in any app, so
-   * the app rows are plain text that says so, not links to a screen they cannot open. The Portal
-   * row stays a link.
-   */
-  readonly billingOnly?: boolean;
-}
-
-/** The second line of an app row for a person who only manages billing. */
+/** The line a person who only manages billing reads under the Home tile. */
 export const APP_SWITCHER_BILLING_ONLY = 'Billing only. Ask an owner for access.';
 
-export interface AppSwitcherRowState {
-  /** The row does not open the app: it opens the Portal instead. */
-  readonly locked: boolean;
+/** Rows the list under the box shows, as on the Portal home page. */
+const MAX_ROWS = 10;
+const TILE_ICON = 40;
+const ROW_ICON = 20;
+
+/** A row in the list while typing: an app, or a record the Portal search found. */
+interface Row {
+  readonly key: string;
+  readonly app: AppSwitcherAppId;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly where: string;
   readonly href: string;
-  /** Badge next to the name, or null. */
-  readonly badge: AppSwitcherPlanBadge | null;
-  /** Second line of a locked row with no badge (old callers). null: show the app's descriptor. */
-  readonly lockedLabel: string | null;
-  /** Title of the handoff screen while the browser leaves this app. */
+  readonly current: boolean;
   readonly handoffTitle: string;
-  /** Screen reader words for the icon at the end of a locked row. */
-  readonly lockedHint: string;
 }
 
-/** Where a row goes and what it says. Pure, so the rules are unit tested without a DOM. */
-export function appSwitcherRow(
-  app: { readonly id: AppSwitcherAppId; readonly name: string },
-  props: Pick<AppSwitcherProps, 'current' | 'urls' | 'entitled' | 'notInPlan' | 'planBadges' | 'addHref'>,
-): AppSwitcherRowState {
-  const portal = props.urls.portal.replace(/\/+$/, '');
-  const own = props.urls[app.id] ?? '/';
-  const isCurrent = app.id === props.current;
-  const billedId = app.id !== 'portal' ? app.id : null;
-  const badge = billedId === null ? null : (props.planBadges?.[billedId] ?? null);
-
-  if (badge !== null && billedId !== null) {
-    if (badge === 'not_in_plan' && !isCurrent) {
-      return {
-        locked: true,
-        href: props.addHref ? props.addHref(billedId) : `${portal}/billing/plan?add=${billedId}`,
-        badge,
-        lockedLabel: null,
-        handoffTitle: 'Opening your plan',
-        lockedHint: 'Not in your plan. Opens the plan picker.',
-      };
-    }
-    return { locked: false, href: own, badge, lockedLabel: null, handoffTitle: `Opening ${app.name}`, lockedHint: '' };
-  }
-
-  const unavailable = !isCurrent && (props.notInPlan?.includes(app.id) ?? false);
-  const locked = unavailable || !isUnlocked(app.id, props.entitled);
+function appRow(app: SwitcherApp): Row {
   return {
-    locked,
-    href: locked ? `${portal}/billing` : own,
-    badge: null,
-    lockedLabel: locked ? (unavailable ? 'Not in your plan' : 'Locked. Unlock it in Portal billing') : null,
-    handoffTitle: locked ? 'Opening Portal billing' : `Opening ${app.name}`,
-    lockedHint: 'Locked, opens billing',
+    key: `app:${app.id}`,
+    app: app.id,
+    title: app.name,
+    subtitle: app.descriptor,
+    where: 'App',
+    href: app.href,
+    current: app.current,
+    handoffTitle: `Opening ${app.name}`,
   };
 }
 
-interface AppMeta {
-  readonly id: AppSwitcherAppId;
-  readonly name: string;
-  readonly descriptor: string;
+function optionId(listId: string, index: number): string {
+  return `${listId}-option-${index}`;
 }
 
-const APPS: readonly AppMeta[] = [
-  { id: 'portal', name: 'KitStak Portal', descriptor: 'Launcher, billing and organization' },
-  { id: 'crm', name: 'KitStak CRM', descriptor: 'Pipelines, boards and automations' },
-  { id: 'wms', name: 'KitStak WMS', descriptor: 'Receiving, inventory and shipping' },
-  { id: 'projects', name: 'KitStak Projects', descriptor: 'Projects, programs and tasks' },
-  { id: 'pulse', name: 'KitStak Pulse', descriptor: 'Profit by job, client and service' },
-  { id: 'crew', name: 'KitStak Crew', descriptor: 'People, shifts and the time clock' },
-  { id: 'ledger', name: 'KitStak Ledger', descriptor: 'Invoices, bills and month end close' },
-];
+/** A plain left click: the browser opens other clicks (new tab, new window) its own way. */
+function isPlainClick(event: React.MouseEvent): boolean {
+  return !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
+}
 
 function GridIcon() {
   return (
@@ -158,198 +93,287 @@ function GridIcon() {
   );
 }
 
-function CheckIcon() {
+function SearchIcon() {
   return (
-    <svg
-      aria-hidden
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m3 8.5 3.2 3.2L13 4.5" />
+    <svg aria-hidden width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <circle cx="8.75" cy="8.75" r="5.75" />
+      <path d="m13.25 13.25 4 4" />
     </svg>
   );
 }
 
-function LockIcon() {
+function EnterIcon() {
   return (
-    <svg
-      aria-hidden
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="7" width="10" height="7" rx="1.5" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12.5 3.5v4a2 2 0 0 1-2 2h-7" />
+      <path d="m6 6.5-3 3 3 3" />
     </svg>
   );
 }
 
-function PlusIcon() {
-  return (
-    <svg
-      aria-hidden
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    >
-      <path d="M8 3.5v9M3.5 8h9" />
-    </svg>
-  );
+interface TileProps {
+  readonly app: SwitcherApp;
+  readonly onOpen: (event: React.MouseEvent<HTMLAnchorElement>, title: string, current: boolean) => void;
 }
 
-function isUnlocked(id: AppSwitcherAppId, entitled: AppSwitcherEntitled | undefined): boolean {
-  if (id === 'portal' || entitled === undefined) return true;
-  return entitled[id] ?? true;
-}
-
-function appUrl(id: AppSwitcherAppId, urls: AppSwitcherUrls): string | undefined {
-  return urls[id];
-}
-
-/** An app a billing only person cannot open: the name and why, with no link and no press. */
-function NoSeatRow({ app }: { readonly app: AppMeta }) {
-  return (
-    <li>
-      <div className="ks-appswitcher-row" data-locked="" data-no-seat="" data-testid={`app-switcher-${app.id}`}>
-        <span className="ks-appswitcher-mark">
-          <AppIcon app={app.id} size={MARK_SIZE} />
-        </span>
-        <span className="ks-appswitcher-text">
-          <span className="ks-appswitcher-title">
-            <span className="ks-appswitcher-name">{app.name}</span>
-          </span>
-          <span className="ks-appswitcher-desc">{APP_SWITCHER_BILLING_ONLY}</span>
-        </span>
-        <span className="ks-appswitcher-end">
-          <LockIcon />
-        </span>
-      </div>
-    </li>
-  );
-}
-
-function AppRow({
-  app,
-  current,
-  row,
-  onNavigate,
-}: {
-  readonly app: AppMeta;
-  readonly current: boolean;
-  readonly row: AppSwitcherRowState;
-  readonly onNavigate: (event: React.MouseEvent<HTMLAnchorElement>) => void;
-}) {
+/** One app: its round icon and short name, as on the Portal home page. */
+function AppTile({ app, onOpen }: TileProps) {
   return (
     <li>
       <a
-        href={row.href}
-        aria-current={current ? 'true' : undefined}
-        data-locked={row.locked ? '' : undefined}
+        href={app.href}
+        aria-current={app.current ? 'true' : undefined}
         data-testid={`app-switcher-${app.id}`}
-        className="ks-appswitcher-row"
-        onClick={onNavigate}
+        className="ks-appswitcher-tile"
+        onClick={(event) => onOpen(event, `Opening ${app.name}`, app.current)}
       >
-        <span className="ks-appswitcher-mark">
-          <AppIcon app={app.id} size={MARK_SIZE} />
+        <span className="ks-appswitcher-well">
+          <AppIcon app={app.id} size={TILE_ICON} />
         </span>
-        <span className="ks-appswitcher-text">
-          <span className="ks-appswitcher-title">
-            <span className="ks-appswitcher-name">{app.name}</span>
-            {row.badge ? (
-              <span className="ks-appswitcher-badge" data-badge={row.badge} data-testid={`app-switcher-badge-${app.id}`}>
-                {APP_SWITCHER_BADGE_LABELS[row.badge]}
-              </span>
-            ) : null}
-          </span>
-          <span className="ks-appswitcher-desc">{row.lockedLabel ?? app.descriptor}</span>
+        <span className="ks-appswitcher-label">{app.label}</span>
+        <span className="ks-appswitcher-sr">
+          {app.name}. {app.descriptor}.{app.current ? ' Current app.' : ''}
         </span>
-        {current ? (
-          <span className="ks-appswitcher-end">
-            <CheckIcon />
-            <span className="ks-appswitcher-sr">Current app</span>
-          </span>
-        ) : row.locked ? (
-          <span className="ks-appswitcher-end">
-            {row.badge ? <PlusIcon /> : <LockIcon />}
-            <span className="ks-appswitcher-sr">{row.lockedHint}</span>
-          </span>
-        ) : null}
       </a>
     </li>
   );
 }
 
-/** Module-grid button + popover listing Portal / CRM / WMS / Projects / Pulse / Crew / Ledger with entitlement-aware rows. */
-export function AppSwitcher({ current, urls, entitled, notInPlan, planBadges, addHref, billingOnly = false }: AppSwitcherProps) {
+interface ResultsProps {
+  readonly listId: string;
+  readonly rows: readonly Row[];
+  readonly active: number;
+  readonly note: string | null;
+  readonly noteTone: 'muted' | 'danger';
+  readonly onHover: (index: number) => void;
+  readonly onOpen: (event: React.MouseEvent<HTMLAnchorElement>, title: string, current: boolean) => void;
+}
+
+/** The list while typing. The input keeps the focus (combobox pattern); arrows move `active`. */
+function Results({ listId, rows, active, note, noteTone, onHover, onOpen }: ResultsProps) {
+  return (
+    <div className="ks-appswitcher-results" data-testid="app-switcher-results">
+      {rows.length > 0 ? (
+        <ul id={listId} role="listbox" aria-label="Search results" className="ks-appswitcher-list">
+          {rows.map((row, index) => (
+            <li key={row.key} role="presentation">
+              <a
+                id={optionId(listId, index)}
+                role="option"
+                aria-selected={index === active}
+                href={row.href}
+                tabIndex={-1}
+                data-testid="app-switcher-result"
+                data-app={row.app}
+                className="ks-appswitcher-row"
+                onMouseMove={() => onHover(index)}
+                onClick={(event) => onOpen(event, row.handoffTitle, row.current)}
+              >
+                <span className="ks-appswitcher-mark">
+                  <AppIcon app={row.app} size={ROW_ICON} />
+                </span>
+                <span className="ks-appswitcher-text">
+                  <span className="ks-appswitcher-name">{row.title}</span>
+                  {row.subtitle ? <span className="ks-appswitcher-desc">{row.subtitle}</span> : null}
+                </span>
+                <span className="ks-appswitcher-where">{row.where}</span>
+                <span aria-hidden className="ks-appswitcher-enter">
+                  <EnterIcon />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {note ? (
+        <p className="ks-appswitcher-note" data-tone={noteTone} data-testid="app-switcher-note">
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The note under the rows: what the search is doing, or why there is nothing. */
+function searchNote(typed: string, rowCount: number, status: 'idle' | 'loading' | 'done' | 'error', error: string | null): string | null {
+  if (status === 'error') return error;
+  if (rowCount > 0) return null;
+  if (status === 'idle') return typed.length < 3 ? 'Keep typing to search your records.' : null;
+  if (status === 'loading') return 'Searching…';
+  return `Nothing matches “${typed}”.`;
+}
+
+/** Module-grid button that opens the KitStak apps window. */
+export function AppSwitcher(props: AppSwitcherProps) {
+  const { urls, billingOnly = false } = props;
   const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const [activeKey, setActiveKey] = React.useState<string | null>(null);
   const [handoff, startHandoff] = useHandoff();
   const [handoffTitle, setHandoffTitle] = React.useState('');
+  const listId = React.useId();
+  const inputId = React.useId();
+
+  const apps = switcherApps(props);
+  const typed = cleanQuery(query);
+  const searching = typed.length > 0;
+  const search = useSwitcherSearch(urls.portal, query, open && !billingOnly);
+  const records: readonly Row[] = searching
+    ? search.results.map(
+        (result): Row => ({
+          key: `${result.app}:${result.kind}:${result.id}`,
+          app: result.app,
+          title: result.title,
+          subtitle: result.subtitle,
+          where: SWITCHER_APP_LABEL[result.app],
+          href: resultHref(result.href, urls.portal),
+          current: false,
+          handoffTitle: `Opening ${SWITCHER_APP_LABEL[result.app]}`,
+        }),
+      )
+    : [];
+  const rows: readonly Row[] = searching ? [...matchApps(apps, typed).map(appRow), ...records].slice(0, MAX_ROWS) : [];
+  const active = Math.max(
+    rows.findIndex((row) => row.key === activeKey),
+    0,
+  );
+  const note = searching ? searchNote(typed, rows.length, search.status, search.error) : null;
+
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setQuery('');
+      setActiveKey(null);
+    }
+  };
+
+  /** Leaves for another app in this tab, with the KitStak handoff screen until it paints. */
+  const navigate = (href: string, title: string, stays: boolean) => {
+    onOpenChange(false);
+    if (stays) return;
+    setHandoffTitle(title);
+    startHandoff();
+    window.location.assign(href);
+  };
+
+  const onOpen = (event: React.MouseEvent<HTMLAnchorElement>, title: string, isCurrent: boolean) => {
+    if (!isPlainClick(event)) return;
+    event.preventDefault();
+    navigate(event.currentTarget.href, title, isCurrent && !searching);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape' && query !== '') {
+      // Esc with text typed clears it; the next Esc closes the window.
+      event.preventDefault();
+      event.stopPropagation();
+      setQuery('');
+      setActiveKey(null);
+      return;
+    }
+    if (rows.length === 0) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveKey(rows[(active + 1) % rows.length]?.key ?? null);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveKey(rows[(active - 1 + rows.length) % rows.length]?.key ?? null);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const row = rows[active];
+      if (row) navigate(row.href, row.handoffTitle, false);
+    }
+  };
+
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
-      <PopoverPrimitive.Trigger
-        type="button"
-        aria-label="Switch app"
-        data-testid="app-switcher"
-        className="ks-appswitcher-trigger"
-      >
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Trigger type="button" aria-label="Switch app" data-testid="app-switcher" className="ks-appswitcher-trigger">
         <GridIcon />
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          align="end"
-          sideOffset={6}
-          collisionPadding={8}
-          aria-label="KitStak apps"
+      </DialogPrimitive.Trigger>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="ks-appswitcher-overlay" />
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
           data-testid="app-switcher-menu"
           className="ks-appswitcher-menu"
+          onOpenAutoFocus={(event) => {
+            // The search box takes the cursor, as on the Portal home page. A billing only person has no box.
+            if (billingOnly) return;
+            event.preventDefault();
+            document.getElementById(inputId)?.focus();
+          }}
         >
-          <p className="ks-appswitcher-heading">KitStak apps</p>
-          <ul className="ks-appswitcher-list">
-            {APPS.map((app) => {
-              const href = appUrl(app.id, urls);
-              // The current app always lists itself; another app with no configured origin is hidden.
-              if (href === undefined && app.id !== current) return null;
-              if (billingOnly && app.id !== 'portal') return <NoSeatRow key={app.id} app={app} />;
-              const found = appSwitcherRow(app, { current, urls, entitled, notInPlan, planBadges, addHref });
-              // A billing only person has one place in the Portal: Billing.
-              const row = billingOnly && app.id === 'portal' ? { ...found, href: `${urls.portal.replace(/\/+$/, '')}/billing` } : found;
-              return (
-                <AppRow
-                  key={app.id}
-                  app={app}
-                  current={app.id === current}
-                  row={row}
-                  onNavigate={(event) => {
-                    setOpen(false);
-                    // Plain left click that leaves this app: show the KitStak handoff screen until
-                    // the next app paints. New-tab clicks and the current app skip it.
-                    const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
-                    if (app.id === current || newTab) return;
-                    setHandoffTitle(billingOnly ? 'Opening Billing' : row.handoffTitle);
-                    startHandoff();
-                  }}
-                />
-              );
-            })}
-          </ul>
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
+          <DialogPrimitive.Title className="ks-appswitcher-sr">KitStak apps</DialogPrimitive.Title>
+          {billingOnly ? null : (
+            <form role="search" className="ks-appswitcher-search" onSubmit={(event) => event.preventDefault()}>
+              <label htmlFor={inputId} className="ks-appswitcher-sr">
+                Search apps and records
+              </label>
+              <span className="ks-appswitcher-search-icon">
+                <SearchIcon />
+              </span>
+              <input
+                id={inputId}
+                type="search"
+                role="combobox"
+                value={query}
+                placeholder="Search apps, customers, orders, jobs…"
+                autoComplete="off"
+                spellCheck={false}
+                aria-expanded={searching && rows.length > 0}
+                aria-controls={searching && rows.length > 0 ? listId : undefined}
+                aria-autocomplete="list"
+                aria-activedescendant={searching && rows.length > 0 ? optionId(listId, active) : undefined}
+                data-testid="app-switcher-search"
+                className="ks-appswitcher-input"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveKey(null);
+                }}
+                onKeyDown={onKeyDown}
+              />
+            </form>
+          )}
+
+          {searching ? (
+            <Results
+              listId={listId}
+              rows={rows}
+              active={active}
+              note={note}
+              noteTone={search.status === 'error' ? 'danger' : 'muted'}
+              onHover={(index) => setActiveKey(rows[index]?.key ?? null)}
+              onOpen={onOpen}
+            />
+          ) : (
+            <section aria-label="Your apps" className="ks-appswitcher-apps">
+              <ul className="ks-appswitcher-grid" data-testid="app-switcher-apps">
+                {apps.map((app) => (
+                  <AppTile key={app.id} app={app} onOpen={onOpen} />
+                ))}
+              </ul>
+              {billingOnly ? (
+                <p className="ks-appswitcher-note" data-testid="app-switcher-billing-only">
+                  {APP_SWITCHER_BILLING_ONLY}
+                </p>
+              ) : null}
+            </section>
+          )}
+
+          <p aria-hidden className="ks-appswitcher-keys">
+            <span>
+              <kbd>↑</kbd> <kbd>↓</kbd> to move
+            </span>
+            <span>
+              <kbd>Enter</kbd> to open
+            </span>
+            <span>
+              <kbd>Esc</kbd> to close
+            </span>
+          </p>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
       {handoff ? <HandoffScreen title={handoffTitle} detail="Taking you there with the same account" /> : null}
-    </PopoverPrimitive.Root>
+    </DialogPrimitive.Root>
   );
 }

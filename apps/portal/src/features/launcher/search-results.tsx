@@ -1,6 +1,6 @@
 'use client';
 import type { MouseEvent } from 'react';
-import { ArrowUpRight, CornerDownLeft, MessageCircleQuestion } from 'lucide-react';
+import { CornerDownLeft, MessageCircleQuestion } from 'lucide-react';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { cn } from '@/components/ui';
 import { APP_LABEL, whereLabel } from '@/lib/search/labels';
@@ -8,8 +8,8 @@ import type { SearchResult } from '@/lib/search/types';
 
 export { APP_LABEL };
 
-/** A row in another app opens a new tab. A Portal page opens here. */
-export function opensNewTab(result: SearchResult): boolean {
+/** A row in another app leaves the Portal (in the same tab). A Portal page opens in the Portal. */
+export function leavesPortal(result: SearchResult): boolean {
   return result.app !== 'portal';
 }
 
@@ -61,7 +61,6 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
       >
         {results.map((result, index) => {
           const active = index === activeIndex;
-          const newTab = opensNewTab(result);
           const section = sections.find((candidate) => candidate.start === index);
           return (
             <li key={`${result.app}:${result.kind}:${result.id}:${result.href}`} role="presentation">
@@ -78,8 +77,6 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
                 role="option"
                 aria-selected={active}
                 href={result.href}
-                target={newTab ? '_blank' : undefined}
-                rel={newTab ? 'noopener' : undefined}
                 // The input keeps the focus; a row is reached with the arrow keys or the pointer.
                 tabIndex={-1}
                 data-testid="search-result"
@@ -102,9 +99,8 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
                 </span>
                 <span className="hidden shrink-0 text-xs text-fg-muted sm:block">{whereLabel(result)}</span>
                 <span aria-hidden className={cn('flex size-5 shrink-0 items-center justify-center text-icon', active ? 'opacity-100' : 'opacity-0')}>
-                  {newTab ? <ArrowUpRight className="size-4" /> : <CornerDownLeft className="size-4" />}
+                  <CornerDownLeft className="size-4" />
                 </span>
-                {newTab ? <span className="sr-only">(opens in a new tab)</span> : null}
               </a>
             </li>
           );

@@ -7,6 +7,15 @@ type HeaderEntry = { key: string; value: string };
 
 const isDev = process.env.NODE_ENV !== "production";
 
+/** The Portal origin: the shared app switcher asks the Portal search from every page. */
+function portalOrigin(): string {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_PORTAL_URL ?? "http://localhost:3300").origin;
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Content Security Policy — dev/prod aware.
  * Dev requires 'unsafe-eval' for React Fast Refresh; production does not get it.
@@ -19,7 +28,7 @@ const cspDirectives = (frameAncestors: string): string => [
   "font-src 'self' data:",
   "frame-src 'self' blob:",
   // http://127.0.0.1:9101 = the workstation's Direct Print agent (header Printers popover).
-  "connect-src 'self' http://127.0.0.1:9101",
+  `connect-src 'self' http://127.0.0.1:9101${portalOrigin() ? ` ${portalOrigin()}` : ""}`,
   `frame-ancestors ${frameAncestors}`,
   "base-uri 'self'",
   "object-src 'none'",

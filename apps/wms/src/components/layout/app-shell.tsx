@@ -202,7 +202,6 @@ function TopBar({
             urls={APP_URLS}
             entitled={entitledApps}
             planBadges={plan?.badges}
-            addHref={plan ? (app) => (app === 'portal' ? `${APP_URLS.portal}/billing/plan` : plan.addHrefs[app]) : undefined}
           />
           <UserMenu />
         </div>

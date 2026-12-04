@@ -212,7 +212,6 @@ export function TopBar() {
           entitled={apps?.entitled}
           notInPlan={apps?.notInPlan}
           planBadges={apps?.planBadges}
-          addHref={apps?.addHrefs ? (app) => (app === 'portal' ? undefined : apps.addHrefs?.[app]) ?? `${apps.urls.portal}/billing/plan?add=${app}` : undefined}
         />
         <UserMenu />
       </div>

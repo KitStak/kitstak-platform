@@ -14,11 +14,11 @@ import type { ShellContextValue } from './shell-context';
 
 export interface LockedFrameProps {
   readonly lock: PlanLockView;
-  readonly context: Pick<ShellContextValue, 'org' | 'appUrls' | 'modules' | 'planBadges' | 'addHrefs'>;
+  readonly context: Pick<ShellContextValue, 'org' | 'appUrls' | 'modules' | 'planBadges'>;
 }
 
 export function LockedFrame({ lock, context }: LockedFrameProps) {
-  const { org, appUrls, modules, planBadges, addHrefs } = context;
+  const { org, appUrls, modules, planBadges } = context;
   return (
     <PlanLockFrame
       logo={
@@ -27,7 +27,7 @@ export function LockedFrame({ lock, context }: LockedFrameProps) {
         </Link>
       }
       orgName={org.name}
-      switcher={<CrewAppSwitcher appUrls={appUrls} modules={modules} planBadges={planBadges} addHrefs={addHrefs} />}
+      switcher={<CrewAppSwitcher appUrls={appUrls} modules={modules} planBadges={planBadges} />}
     >
       <PlanLockScreen app="crew" lock={lock} />
     </PlanLockFrame>

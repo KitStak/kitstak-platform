@@ -10,14 +10,26 @@ export function createNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export function buildContentSecurityPolicy(nonce: string, isDev: boolean): string {
+/**
+ * The Portal origin, for `connect-src`: the shared app switcher (`@kitstak/ui/app-switcher`) asks
+ * the Portal search from this page. Same default as NEXT_PUBLIC_PORTAL_URL in the env schema.
+ */
+export function portalConnectSources(url: string | undefined = process.env.NEXT_PUBLIC_PORTAL_URL): readonly string[] {
+  try {
+    return [new URL(url ?? 'http://localhost:3300').origin];
+  } catch {
+    return [];
+  }
+}
+
+export function buildContentSecurityPolicy(nonce: string, isDev: boolean, connectSources: readonly string[] = []): string {
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])],
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'blob:', 'data:', 'https:'],
     'font-src': ["'self'", 'data:'],
-    'connect-src': ["'self'", ...(isDev ? ['ws:', 'wss:'] : [])],
+    'connect-src': ["'self'", ...connectSources, ...(isDev ? ['ws:', 'wss:'] : [])],
     'media-src': ["'self'", 'blob:'],
     'worker-src': ["'self'", 'blob:'],
     'frame-src': ["'none'"],

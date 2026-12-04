@@ -18,7 +18,7 @@ import { CompletionGhost, acceptsCompletion } from './completion-ghost';
 import { clearSearchHistory, reportSearch } from './search-log';
 import { SearchHint } from './search-hint';
 import { focusOpensPanel, watchUserIntent, type UserIntent } from './search-intent';
-import { APP_LABEL, SearchResults, opensNewTab, optionId } from './search-results';
+import { APP_LABEL, SearchResults, leavesPortal, optionId } from './search-results';
 import { browserToday, useAsk } from './use-ask';
 import { useRecordSearch } from './use-record-search';
 import { useRecent } from './use-recent';
@@ -88,13 +88,11 @@ function IconWell({ icon, dot }: { readonly icon: AppIconId | 'add'; readonly do
   );
 }
 
-/** One app: its icon and short name. Opens the app in a new tab. */
+/** One app: its icon and short name. Opens the app in this tab. */
 function AppTile({ app }: { readonly app: LauncherApp }) {
   return (
     <a
       href={app.href}
-      target="_blank"
-      rel="noopener"
       data-testid={`tile-${app.module}`}
       title={app.stat ?? undefined}
       className={TILE_CLASS}
@@ -102,7 +100,7 @@ function AppTile({ app }: { readonly app: LauncherApp }) {
       <IconWell icon={app.module} dot={app.planNote?.tone} />
       <span className="w-full truncate text-sm font-medium text-fg">{shortName(app.name)}</span>
       <span className="sr-only">
-        {app.name}. {app.tagline}.{app.stat ? <span data-testid={`tile-stat-${app.module}`}> {app.stat}.</span> : null} (opens in a new tab)
+        {app.name}. {app.tagline}.{app.stat ? <span data-testid={`tile-stat-${app.module}`}> {app.stat}.</span> : null}
       </span>
     </a>
   );
@@ -296,7 +294,9 @@ export function AppLauncher({
       if (!shownAlready) ask.ask(typed);
       return;
     }
-    if (opensNewTab(result)) window.open(withThemeParam(result.href), '_blank', 'noopener');
+    // A row in another app leaves the Portal in this tab. Programmatic navigation skips the theme
+    // handoff click listener, so the theme is added by hand.
+    if (leavesPortal(result)) window.location.assign(withThemeParam(result.href));
     else router.push(result.href);
   };
 

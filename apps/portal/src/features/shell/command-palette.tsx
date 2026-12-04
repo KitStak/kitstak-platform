@@ -179,7 +179,7 @@ export function CommandPalette({
     (url: string) => {
       close();
       // Programmatic navigation bypasses the ThemeHandoff click listener; append by hand.
-      window.open(withThemeParam(url), '_blank', 'noopener');
+      window.location.assign(withThemeParam(url));
     },
     [close],
   );

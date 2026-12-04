@@ -9,6 +9,7 @@ import { toastError, useOrgId } from '@/lib/hooks';
 import { queryKeys } from '@/lib/query-keys';
 import { ORG_HEADER } from '@/server/http/envelope';
 import type {
+  ArchiveEntryDto,
   AdminAuditEntryDto,
   AdminAuditQuery,
   AdminSessionDto,
@@ -44,6 +45,7 @@ export const adminKeys = {
   usage: (orgId: string) => ['org', orgId, 'admin', 'usage'] as const,
   profile: (orgId: string) => ['org', orgId, 'profile'] as const,
   trash: (orgId: string) => ['org', orgId, 'trash'] as const,
+  archive: (orgId: string) => ['org', orgId, 'archive'] as const,
 };
 
 type Write = 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -453,6 +455,45 @@ export function useTrashAction(kind: 'restore' | 'purge') {
     onError: (error, _input, context) => {
       if (context?.saved) queryClient.setQueryData(key, context.saved);
       toastError(error, kind === 'restore' ? 'Could not restore' : 'Could not delete permanently');
+    },
+    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: key }), invalidateBoards(queryClient, orgId)]),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Archive
+// ---------------------------------------------------------------------------------------------
+
+export function useArchive() {
+  const orgId = useOrgId();
+  return useQuery({ queryKey: adminKeys.archive(orgId), queryFn: () => call<ArchiveEntryDto[]>(orgId, '/archive') });
+}
+
+/** Restore archived entries: the rows leave the list at once and come back if the server refuses them. */
+export function useRestoreFromArchive() {
+  const orgId = useOrgId();
+  const queryClient = useQueryClient();
+  const key = adminKeys.archive(orgId);
+  return useMutation({
+    mutationFn: (input: TrashEntriesInput) => call<TrashResultDto>(orgId, '/archive/restore', 'POST', input),
+    onMutate: async (input) => {
+      const saved = await freeze<ArchiveEntryDto[]>(queryClient, key);
+      const ids = new Set(input.entries.map((entry) => `${entry.type}:${entry.id}`));
+      if (saved) queryClient.setQueryData(key, saved.filter((entry) => !ids.has(`${entry.type}:${entry.id}`)));
+      return { saved };
+    },
+    onSuccess: (result, _input, context) => {
+      if (result.failed.length > 0 && context?.saved) {
+        const failed = new Set(result.failed.map((entry) => `${entry.type}:${entry.id}`));
+        queryClient.setQueryData<ArchiveEntryDto[]>(key, (list) => [
+          ...(list ?? []),
+          ...(context.saved ?? []).filter((entry) => failed.has(`${entry.type}:${entry.id}`)),
+        ]);
+      }
+    },
+    onError: (error, _input, context) => {
+      if (context?.saved) queryClient.setQueryData(key, context.saved);
+      toastError(error, 'Could not restore');
     },
     onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: key }), invalidateBoards(queryClient, orgId)]),
   });

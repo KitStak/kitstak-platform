@@ -73,12 +73,9 @@ function EvidenceLine({ row }: { readonly row: AskEvidenceRow }) {
         {row.href ? (
           <a
             href={withThemeParam(row.href)}
-            target="_blank"
-            rel="noopener"
             className="block truncate font-medium text-fg underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             {row.title}
-            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
           <span className="block truncate text-fg-secondary">{row.title}</span>
@@ -175,10 +172,9 @@ function ProfitCard({ answer, logId, state, onAsk }: { readonly answer: ProfitAn
       <EvidenceTable answer={answer} />
 
       <div className="mt-6 flex flex-wrap items-center gap-2.5">
-        <a href={withThemeParam(answer.openHref)} target="_blank" rel="noopener" data-testid="ask-open" className={ACTION_CLASS}>
+        <a href={withThemeParam(answer.openHref)} data-testid="ask-open" className={ACTION_CLASS}>
           {answer.openLabel}
           <ArrowUpRight aria-hidden className="size-4 text-icon" />
-          <span className="sr-only">(opens in a new tab)</span>
         </a>
         <button type="button" onClick={() => setPeriodOpen(true)} className={ACTION_CLASS}>
           Change date range

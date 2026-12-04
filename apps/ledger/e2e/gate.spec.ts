@@ -67,7 +67,7 @@ test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock scr
     const lockMenu = await openSwitcher(ledger);
     if (lockMenu) {
       await expect(lockMenu.getByTestId('app-switcher-crm')).toBeVisible();
-      await expect(lockMenu.getByTestId('app-switcher-crm')).not.toHaveAttribute('data-locked', '');
+      await expect(lockMenu.getByTestId('app-switcher-crm')).toHaveAttribute('href', /^http/);
       await ledger.keyboard.press('Escape');
     }
 
@@ -97,7 +97,7 @@ test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock scr
     const portalMenu = await openSwitcher(portal);
     if (portalMenu) {
       await expect(portalMenu.getByTestId('app-switcher-crm')).toBeVisible();
-      await expect(portalMenu.getByTestId('app-switcher-ledger')).toHaveAttribute('data-locked', '');
+      await expect(portalMenu.getByTestId('app-switcher-ledger')).toHaveCount(0);
       await portal.keyboard.press('Escape');
     }
 
@@ -111,7 +111,7 @@ test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock scr
     await expect(openItem).not.toContainText('Locked');
     await control.close();
 
-    // CRM: the switcher lists Ledger as a locked row that leads to Portal billing, never to Ledger;
+    // CRM: the switcher leaves Ledger out (an app not in the plan is not shown at all);
     // no Money tab on an account and no link into Ledger.
     const crm = await maya.newPage();
     await crm.goto(`${CRM_URL}/northwind-robotics`);
@@ -121,10 +121,9 @@ test('flow 13: northwind-robotics, without Ledger in its plan, sees the lock scr
     const crmMenu = await openSwitcher(crm);
     if (crmMenu) {
       await expect(crmMenu.getByTestId('app-switcher-crm')).toBeVisible();
-      const ledgerRow = crmMenu.getByTestId('app-switcher-ledger');
-      await expect(ledgerRow).toHaveAttribute('data-locked', '');
-      await expect(ledgerRow).not.toHaveAttribute('href', new RegExp(`^${GATE_URL}`));
-      await shot(crm, info, 'crm-switcher-ledger-locked');
+      await expect(crmMenu.getByTestId('app-switcher-ledger')).toHaveCount(0);
+      await expect(crmMenu.locator(`a[href^="${GATE_URL}"]`)).toHaveCount(0);
+      await shot(crm, info, 'crm-switcher-no-ledger');
       await crm.keyboard.press('Escape');
     }
     await expect(crm.getByRole('tab', { name: 'Money' })).toHaveCount(0);
@@ -233,15 +232,14 @@ test('flow 14: ledger-only loads every page with no console errors and no siblin
       await expectNoSiblingUi(page, page.url());
     }
 
-    // The switcher offers no sibling app: each is absent or shown locked.
+    // The switcher offers no sibling app: apps not in the plan are left out.
     const menu = await openSwitcher(page);
     if (menu) {
       await expect(menu.getByTestId('app-switcher-ledger')).toBeVisible();
       for (const sibling of SIBLINGS) {
-        const row = menu.getByTestId(`app-switcher-${sibling}`);
-        if ((await row.count()) > 0) await expect(row, `${sibling} is offered`).toHaveAttribute('data-locked', '');
+        await expect(menu.getByTestId(`app-switcher-${sibling}`), `${sibling} is offered`).toHaveCount(0);
       }
-      await shot(page, info, 'switcher-siblings-locked');
+      await shot(page, info, 'switcher-siblings-hidden');
       await page.keyboard.press('Escape');
     }
     expect(errors, 'console errors').toEqual([]);
