@@ -6,17 +6,18 @@
  * a lead sees their crew only; a supervisor their sites. No pay or private field.
  */
 import 'server-only';
-import { and, asc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { areas, people, publishedAssignments, publishedShifts, punches, sites, timeDays } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import { EXCEPTION_LABELS, isBlocking } from '@/lib/time/card';
-import { formatClock, weekStartOf } from '@/lib/time/zone';
+import { formatClock, wallClock, weekStartOf } from '@/lib/time/zone';
+import { canOverrideToday, todayFixFor, type TodayFix, type TodayInPunch, type TodayRowKind } from '@/lib/time/today-fix';
 import { requireCrew } from './access';
 import { calledOutOn } from './attendance';
 import { approvedTimeOffBetween } from './time-off-days';
-import { canCrew } from '@/lib/permissions';
+import { canCrew, type CrewRole } from '@/lib/permissions';
 import { todayInZone, type DomainContext } from './_shared';
 import { clockStatuses } from './kiosk-public';
 import { personName } from './schedule-dto';
@@ -41,6 +42,8 @@ export interface TodayPerson {
   readonly missed: boolean;
   /** Out today: the time off type or "Called out" for supervisors and up, "Out" for a lead or a viewer. */
   readonly outText: string | null;
+  /** The manager override this reader may open from the row (add or correct a clock in), or null. */
+  readonly fix: TodayFix | null;
 }
 
 export interface TodayArea {
@@ -66,6 +69,10 @@ export interface TodaySite {
   readonly out: readonly TodayPerson[];
   /** The reader may mark someone as called out here. */
   readonly canCallOut: boolean;
+  /** The reader may override times here (add or correct a clock in). */
+  readonly canEditTime: boolean;
+  /** The site's areas, for the area picker of a clock in. */
+  readonly areaOptions: readonly { readonly id: string; readonly name: string }[];
 }
 
 interface SiteRow {
@@ -75,7 +82,31 @@ interface SiteRow {
   readonly weekStart: number;
 }
 
-async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: string | null) => boolean, ctx: DomainContext, now: Date, sight: { readonly reasons: boolean; readonly callOut: boolean }): Promise<TodaySite> {
+/** The live clock in that started each open run, so a manager can correct it from the board. */
+async function liveClockIns(orgId: string, personIds: readonly string[], statuses: ReadonlyMap<string, { readonly workDate: string | null }>, timezone: string): Promise<Map<string, TodayInPunch>> {
+  const found = new Map<string, TodayInPunch>();
+  if (personIds.length === 0) return found;
+  const rows = await db
+    .select({ id: punches.id, personId: punches.personId, punchedAt: punches.punchedAt, workDate: punches.workDate, areaId: punches.areaId })
+    .from(punches)
+    .where(and(eq(punches.orgId, orgId), inArray(punches.personId, [...personIds]), eq(punches.kind, 'in'), isNull(punches.supersededAt), gte(punches.punchedAt, new Date(Date.now() - 4 * 86_400_000))))
+    .orderBy(desc(punches.punchedAt));
+  for (const row of rows) {
+    if (found.has(row.personId) || statuses.get(row.personId)?.workDate !== row.workDate) continue;
+    const wall = wallClock(row.punchedAt, timezone);
+    found.set(row.personId, {
+      id: row.id,
+      workDate: row.workDate,
+      clock24: `${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`,
+      time: formatClock(row.punchedAt, timezone),
+      areaId: row.areaId,
+      nextDay: wall.date > row.workDate,
+    });
+  }
+  return found;
+}
+
+async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: string | null) => boolean, ctx: DomainContext, now: Date, sight: { readonly reasons: boolean; readonly callOut: boolean; readonly role: CrewRole; readonly readerPersonId: string | null }): Promise<TodaySite> {
   const today = todayInZone(site.timezone, now);
   const { rules } = await rulesInForce(db, ctx.orgId, site.id, weekStartOf(today, site.weekStart));
   const shiftRows = await db
@@ -102,6 +133,15 @@ async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: st
     return null;
   };
   const out: TodayPerson[] = [];
+  const canEditTime = canOverrideToday(sight.role);
+  const hereIds = ids.filter((id) => (statuses.get(id)?.state ?? 'off') !== 'off');
+  const inPunches = canEditTime ? await liveClockIns(ctx.orgId, hereIds, statuses, site.timezone) : new Map<string, TodayInPunch>();
+  const wall = wallClock(now, site.timezone);
+  const nowClock24 = `${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`;
+  const withFix = (entry: TodayPerson, kind: TodayRowKind): TodayPerson => ({
+    ...entry,
+    fix: todayFixFor({ role: sight.role, readerPersonId: sight.readerPersonId, personId: entry.personId, kind, today, nowClock24, inPunch: inPunches.get(entry.personId) ?? null }),
+  });
   const areaRows = await db.select({ id: areas.id, name: areas.name, color: areas.color }).from(areas).where(and(eq(areas.orgId, ctx.orgId), eq(areas.siteId, site.id), isNull(areas.deletedAt))).orderBy(asc(areas.position), asc(areas.name));
 
   const groups = new Map<string, { here: TodayPerson[]; notHere: TodayPerson[]; done: TodayPerson[] }>();
@@ -136,16 +176,18 @@ async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: st
       doneText: state === 'off' && day?.lastOut ? formatClock(day.lastOut, site.timezone) : null,
       missed: Boolean(shift && state === 'off' && !day?.firstIn && shift.endAt.getTime() <= now.getTime()),
       outText: shift ? outOf(person.id) : null,
+      fix: null,
     };
     if (shift) scheduled += 1;
     if (state !== 'off') {
-      group(status?.areaId ?? shift?.areaId ?? person.usualAreaId).here.push(entry);
-      if (!shift) noShift.push(entry);
+      const here = withFix(entry, 'here');
+      group(status?.areaId ?? shift?.areaId ?? person.usualAreaId).here.push(here);
+      if (!shift) noShift.push(here);
     } else if (day?.lastOut) group(shift?.areaId ?? person.usualAreaId).done.push(entry);
     else if (shift && entry.outText) out.push({ ...entry, lateMinutes: null, missed: false });
     else if (shift) {
       if (lateMinutes !== null) late += 1;
-      group(shift.areaId ?? person.usualAreaId).notHere.push(entry);
+      group(shift.areaId ?? person.usualAreaId).notHere.push(withFix(entry, 'notHere'));
     }
   }
   const byName = (a: TodayPerson, b: TodayPerson) => a.name.localeCompare(b.name);
@@ -177,6 +219,8 @@ async function boardFor(site: SiteRow, visible: (personId: string, shiftLead: st
     noShift: noShift.sort(byName),
     out: out.sort(byName),
     canCallOut: sight.callOut,
+    canEditTime,
+    areaOptions: canEditTime ? areaRows.map((area) => ({ id: area.id, name: area.name })) : [],
   };
 }
 
@@ -194,7 +238,7 @@ export const readTodayBoard = scoped(async function readTodayBoard(ctx: DomainCo
   }
   const visible = (personId: string, shiftLead: string | null) => crew === null || crew.has(personId) || (access.linkedPersonId !== null && shiftLead === access.linkedPersonId);
   const now = new Date();
-  const sight = { reasons: canCrew(access.role, 'attendance:read'), callOut: canCrew(access.role, 'attendance:edit') };
+  const sight = { reasons: canCrew(access.role, 'attendance:read'), callOut: canCrew(access.role, 'attendance:edit'), role: access.role, readerPersonId: access.linkedPersonId };
   return Promise.all(wanted.map((site) => boardFor(site, visible, ctx, now, sight)));
 });
 

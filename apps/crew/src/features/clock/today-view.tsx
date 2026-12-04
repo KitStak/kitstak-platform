@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlarmClock, CalendarOff, Coffee, DoorOpen, HardHat, PhoneOff, RefreshCw, UserX } from 'lucide-react';
+import { AlarmClock, CalendarOff, Clock, Coffee, DoorOpen, HardHat, PhoneOff, RefreshCw, UserX } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
 import { Teach } from '@/components/crew/teach';
 import { ButtonLink } from '@/components/crew/button-link';
@@ -17,10 +17,21 @@ import { CalledOutDialog } from '@/features/attendance/event-bits';
 import { cn } from '@/components/ui/cn';
 import type { TodayPerson, TodaySite } from '@/server/domain/today-board';
 import { routes } from '@/lib/routes';
+import { FixDialog, type FixTarget } from '@/features/time/fix-dialog';
+import { PUNCH_LABELS } from '@/lib/time/edits';
 
 const REFRESH_MS = 30_000;
 
-function PersonRow({ person, kind, canOpen, onCallOut }: { readonly person: TodayPerson; readonly kind: 'here' | 'notHere' | 'done' | 'out'; readonly canOpen: boolean; readonly onCallOut?: (person: TodayPerson) => void }) {
+/** The fix dialog target for a row's "Edit time" (src/lib/time/today-fix.ts picks add or change). */
+function fixTargetOf(person: TodayPerson): FixTarget | null {
+  const fix = person.fix;
+  if (!fix) return null;
+  if (fix.action === 'add') return { personId: person.personId, personName: person.name, workDate: fix.workDate, action: 'add', addKind: 'in', suggestedTime: fix.suggestedTime, exception: null };
+  const punch = fix.punch;
+  return { personId: person.personId, personName: person.name, workDate: fix.workDate, action: 'change', reasonCode: 'wrong_time', punch: { id: punch.id, kind: 'in', breakKind: null, label: PUNCH_LABELS.in ?? 'Clock in', time: punch.time, clock24: punch.clock24, areaId: punch.areaId, nextDay: punch.nextDay } };
+}
+
+function PersonRow({ person, kind, canOpen, onCallOut, onEditTime }: { readonly person: TodayPerson; readonly kind: 'here' | 'notHere' | 'done' | 'out'; readonly canOpen: boolean; readonly onCallOut?: (person: TodayPerson) => void; readonly onEditTime?: (person: TodayPerson) => void }) {
   const late = kind === 'notHere' && person.lateMinutes !== null;
   const line =
     kind === 'here'
@@ -58,6 +69,11 @@ function PersonRow({ person, kind, canOpen, onCallOut }: { readonly person: Toda
       Called out
     </Button>
   ) : null;
+  const editTime = person.fix && onEditTime ? (
+    <Button size="xs" variant="ghost" className="shrink-0" leadingIcon={<Clock aria-hidden />} onClick={() => onEditTime(person)} data-testid="today-edit-time" aria-label={`${person.fix.action === 'add' ? 'Clock in' : 'Edit the clock in of'} ${person.name}`}>
+      {person.fix.action === 'add' ? 'Clock in' : 'Edit time'}
+    </Button>
+  ) : null;
   return (
     <li className="flex items-center gap-1">
       <div className="min-w-0 flex-1">
@@ -71,6 +87,7 @@ function PersonRow({ person, kind, canOpen, onCallOut }: { readonly person: Toda
         </div>
       )}
       </div>
+      {editTime}
       {callOut}
     </li>
   );
@@ -91,6 +108,8 @@ function Stat({ label, value, tone = 'neutral', icon }: { readonly label: string
 export function TodayView({ sites, canOpenCards, canMakeKiosk }: { readonly sites: readonly TodaySite[]; readonly canOpenCards: boolean; readonly canMakeKiosk: boolean }) {
   const router = useRouter();
   const [calling, setCalling] = useState<{ person: TodayPerson; date: string } | null>(null);
+  const [editing, setEditing] = useState<FixTarget | null>(null);
+  const editTime = (person: TodayPerson) => setEditing(fixTargetOf(person));
   const pathname = usePathname();
   const params = useSearchParams();
   const wanted = params.get('site');
@@ -189,13 +208,13 @@ export function TodayView({ sites, canOpenCards, canMakeKiosk }: { readonly site
                   {area.here.length > 0 ? (
                     <div>
                       <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">Clocked in</p>
-                      <ul>{area.here.map((person) => <PersonRow key={person.personId} person={person} kind="here" canOpen={canOpenCards} />)}</ul>
+                      <ul>{area.here.map((person) => <PersonRow key={person.personId} person={person} kind="here" canOpen={canOpenCards} onEditTime={editTime} />)}</ul>
                     </div>
                   ) : null}
                   {area.notHere.length > 0 ? (
                     <div>
                       <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">Scheduled, not here yet</p>
-                      <ul>{area.notHere.map((person) => <PersonRow key={person.personId} person={person} kind="notHere" canOpen={canOpenCards} onCallOut={site.canCallOut ? (item) => setCalling({ person: item, date: site.today }) : undefined} />)}</ul>
+                      <ul>{area.notHere.map((person) => <PersonRow key={person.personId} person={person} kind="notHere" canOpen={canOpenCards} onEditTime={editTime} onCallOut={site.canCallOut ? (item) => setCalling({ person: item, date: site.today }) : undefined} />)}</ul>
                     </div>
                   ) : null}
                   {area.done.length > 0 ? (
@@ -221,9 +240,10 @@ export function TodayView({ sites, canOpenCards, canMakeKiosk }: { readonly site
       {site.noShift.length > 0 ? (
         <Panel title={`Here with no shift (${site.noShift.length})`}>
           <p className="mb-2 text-sm text-fg-secondary">These people clocked in but are not on the published schedule today. Their time cards will say so.</p>
-          <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{site.noShift.map((person) => <PersonRow key={person.personId} person={person} kind="here" canOpen={canOpenCards} />)}</ul>
+          <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{site.noShift.map((person) => <PersonRow key={person.personId} person={person} kind="here" canOpen={canOpenCards} onEditTime={editTime} />)}</ul>
         </Panel>
       ) : null}
+      {editing ? <FixDialog target={editing} areas={site.areaOptions} onClose={() => { setEditing(null); router.refresh(); }} /> : null}
       {calling ? <CalledOutDialog today={calling.date} date={calling.date} personId={calling.person.personId} personName={calling.person.name} onClose={() => setCalling(null)} /> : null}
     </div>
   );

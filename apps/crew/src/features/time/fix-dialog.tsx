@@ -26,6 +26,8 @@ export interface FixTarget {
   /** A time to start from (`HH:MM`), like the shift end. */
   readonly suggestedTime?: string | null;
   readonly addKind?: FixPunchKind | null;
+  /** A reason to preselect, when the caller knows better than the exception (the today board). */
+  readonly reasonCode?: EditReasonCode | null;
 }
 
 const KIND_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
@@ -52,7 +54,7 @@ function FixForm({ target, areas, onClose }: { readonly target: FixTarget; reado
   const [time, setTime] = useState(() => (startPunch ? startPunch.clock24 : (target.suggestedTime ?? '')));
   const [nextDay, setNextDay] = useState(() => startPunch?.nextDay ?? false);
   const [areaId, setAreaId] = useState(() => startPunch?.areaId ?? '');
-  const [reasonCode, setReasonCode] = useState<EditReasonCode>(() => (target.action === 'void' ? 'duplicate' : suggestedReason(target.exception, startKind)));
+  const [reasonCode, setReasonCode] = useState<EditReasonCode>(() => (target.reasonCode ?? (target.action === 'void' ? 'duplicate' : suggestedReason(target.exception, startKind))));
   const [reason, setReason] = useState('');
 
   const isVoid = target.action === 'void';
