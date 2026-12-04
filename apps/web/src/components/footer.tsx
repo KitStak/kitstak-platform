@@ -1,100 +1,147 @@
 import Link from 'next/link';
 import { Logo } from './logo';
-import { PLANNED_NAV, PRODUCT_NAV } from './nav/nav-data';
-import { ANNOUNCED_APP_IDS, HELP_LABEL, LINKS, PULSE_IS_LIVE, ROUTES, START_LABEL, isAppLive, startFreeHref, startLink } from './site-links';
+import { MEGA_MENUS, SIGN_IN_APPS } from './nav/menus';
+import type { MegaMenu, MenuLink } from './nav/menus';
+import { ROUTES, START_LABEL, WALKTHROUGH_LABEL, startFreeHref } from './site-links';
 import styles from './footer.module.css';
 
-const APP_NAME = { crew: 'KitStak Crew', ledger: 'KitStak Ledger' } as const;
-
-interface FooterLink {
-  readonly href: string;
-  readonly label: string;
-  readonly external?: boolean;
+interface FooterColumn {
+  readonly title: string;
+  readonly links: readonly MenuLink[];
 }
 
-const COLUMNS: readonly { readonly title: string; readonly links: readonly FooterLink[] }[] = [
+function menu(id: string): MegaMenu | undefined {
+  return MEGA_MENUS.find((m) => m.id === id);
+}
+
+/** A rail menu's items as plain links, leaving out the ones named in `skip`. */
+function railLinks(id: string, skip: readonly string[] = []): readonly MenuLink[] {
+  const m = menu(id);
+  if (!m || m.kind !== 'rail') return [];
+  return m.rail
+    .filter((item) => !skip.includes(item.id))
+    .map(({ href, label, external }) => ({ href, label, external }));
+}
+
+/** A columns menu's links, all groups in order. */
+function groupLinks(id: string): readonly MenuLink[] {
+  const m = menu(id);
+  if (!m || m.kind !== 'columns') return [];
+  return m.groups.flatMap((group) =>
+    group.links.map(({ href, label, external }) => ({ href, label, external })),
+  );
+}
+
+/** The footer columns, built from the same menus as the header so the two never disagree. */
+export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
     title: 'Products',
     links: [
-      ...PRODUCT_NAV.map((p) => ({ href: p.href, label: p.name })),
-      ...PLANNED_NAV.map((p) => ({ href: p.href, label: `${p.name} (${p.status ?? 'Coming soon'})` })),
+      ...railLinks('products', ['stack']),
       { href: ROUTES.products, label: 'Compare products' },
       { href: ROUTES.bundle, label: 'Bundle and save' },
       { href: ROUTES.pricing, label: 'Pricing' },
     ],
   },
-  {
-    title: 'Get started',
-    links: [
-      { href: startFreeHref(), label: START_LABEL, external: true },
-      { href: ROUTES.getStarted, label: HELP_LABEL },
-      { href: startFreeHref('wms', 'product'), label: 'Start with the WMS', external: true },
-      { href: startFreeHref('crm', 'product'), label: 'Start with the CRM', external: true },
-      { href: startFreeHref('projects', 'product'), label: 'Start with Projects', external: true },
-      ...(PULSE_IS_LIVE ? [{ href: startFreeHref('pulse', 'product'), label: 'Start with Pulse', external: true }] : []),
-      ...ANNOUNCED_APP_IDS.filter(isAppLive).map((id) => ({ ...startLink(id), external: true })),
-      { href: ROUTES.demo, label: 'Book a walkthrough' },
-    ],
-  },
+  { title: 'Solutions', links: railLinks('solutions', ['teams']) },
+  { title: 'Resources', links: groupLinks('resources') },
   {
     title: 'Company',
     links: [
       { href: ROUTES.platform, label: 'Platform' },
-      { href: ROUTES.team1, label: 'Customer story: Team 1' },
-      { href: ROUTES.docs, label: 'Docs' },
-      { href: ROUTES.articles, label: 'Articles' },
-      { href: ROUTES.founder, label: 'Talk to the founder' },
-      { href: ROUTES.contact, label: 'Contact' },
-      { href: ROUTES.security, label: 'Security' },
-      { href: ROUTES.terms, label: 'Terms' },
-      { href: ROUTES.privacy, label: 'Privacy' },
+      { href: ROUTES.customers, label: 'Customers' },
+      ...groupLinks('customers').filter((link) => link.href !== ROUTES.customers),
+      { href: ROUTES.demo, label: WALKTHROUGH_LABEL },
     ],
   },
   {
     title: 'Sign in',
-    links: [
-      { href: LINKS.portal, label: 'Portal', external: true },
-      { href: LINKS.wms, label: 'KitStak WMS', external: true },
-      { href: LINKS.crm, label: 'KitStak CRM', external: true },
-      { href: LINKS.projects, label: 'KitStak Projects', external: true },
-      ...(PULSE_IS_LIVE ? [{ href: LINKS.pulse, label: 'KitStak Pulse', external: true }] : []),
-      // Crew and Ledger get a sign in link while their go-live switch is on.
-      ...ANNOUNCED_APP_IDS.filter(isAppLive).map((id) => ({ href: LINKS[id], label: APP_NAME[id], external: true })),
-    ],
+    links: SIGN_IN_APPS.map((app) => ({ href: app.href, label: app.label, external: true })),
   },
 ];
+
+const LEGAL: readonly MenuLink[] = [
+  { href: ROUTES.terms, label: 'Terms' },
+  { href: ROUTES.privacy, label: 'Privacy' },
+  { href: ROUTES.security, label: 'Security' },
+  { href: ROUTES.contact, label: 'Contact' },
+];
+
+function FooterLink({ link, className }: { readonly link: MenuLink; readonly className?: string }) {
+  if (link.external || /^https?:\/\//.test(link.href)) {
+    return (
+      <a href={link.href} className={className}>
+        {link.label}
+      </a>
+    );
+  }
+  return (
+    <Link href={link.href} className={className}>
+      {link.label}
+    </Link>
+  );
+}
 
 export function Footer() {
   return (
     <footer className={styles.footer}>
+      <div className={styles.band}>
+        <div className={`container ${styles.bandInner}`}>
+          <div>
+            <p className={styles.bandTitle}>Run the whole business on one stack.</p>
+            <p className={styles.bandBody}>
+              Start with one app, add the rest when you are ready. 14 days free, no card.
+            </p>
+          </div>
+          <div className={styles.bandActions}>
+            <a href={startFreeHref()} className="btn btn-primary">
+              {START_LABEL}{' '}
+              <span className="btn-arrow" aria-hidden>
+                →
+              </span>
+            </a>
+            <Link href={ROUTES.demo} className={`btn ${styles.ghost}`}>
+              {WALKTHROUGH_LABEL}
+            </Link>
+          </div>
+        </div>
+      </div>
+
       <div className={`container ${styles.inner}`}>
         <div className={styles.brand}>
-          <Link href={ROUTES.home} aria-label="KitStak home">
-            <Logo height={22} />
+          <Link href={ROUTES.home} aria-label="KitStak home" className={styles.logo}>
+            <Logo height={22} tone="inverse" />
           </Link>
           <p className={styles.tag}>CRM, WMS, Projects, Pulse, Crew and Ledger on one stack.</p>
-          <a href={startFreeHref()} className={`btn btn-primary ${styles.cta}`}>
-            {START_LABEL} <span className="btn-arrow" aria-hidden>→</span>
-          </a>
+          <p className={styles.motto}>Sell it. Stock it. Ship it.</p>
         </div>
         <nav aria-label="Footer" className={styles.cols}>
-          {COLUMNS.map((col) => (
-          <div key={col.title} className={styles.col}>
-            <h2 className={styles.colTitle}>{col.title}</h2>
-            <ul>
-              {col.links.map((link) => (
-                <li key={link.label}>
-                  {link.external ? <a href={link.href}>{link.label}</a> : <Link href={link.href}>{link.label}</Link>}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {FOOTER_COLUMNS.map((col) => (
+            <div key={col.title} className={styles.col}>
+              <h2 className={styles.colTitle}>{col.title}</h2>
+              <ul role="list">
+                {col.links.map((link) => (
+                  <li key={link.href + link.label}>
+                    <FooterLink link={link} />
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </nav>
       </div>
-      <div className={`container ${styles.base}`}>
-        <span>© {new Date().getFullYear()} KitStak</span>
-        <span>Sell it. Stock it. Ship it.</span>
+
+      <div className={styles.base}>
+        <div className={`container ${styles.baseInner}`}>
+          <span>© {new Date().getFullYear()} KitStak</span>
+          <ul className={styles.legal} role="list">
+            {LEGAL.map((link) => (
+              <li key={link.href}>
+                <FooterLink link={link} />
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </footer>
   );

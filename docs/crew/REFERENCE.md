@@ -169,10 +169,12 @@ calculator, wizard, sign-up links, search data and llms.txt all follow one switc
 - Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
 - The app lives at `crew.kitstak.app` (`NEXT_PUBLIC_CREW_URL`, local port 3800).
 
-**Screenshots (pending, not a blocker).**
+**Screenshots (all but the kiosk).**
 
-The owner chose to ship without real screenshots while the app is polished. Every slot in
-`apps/web/src/components/crew/crew-shots.ts` still shows its placeholder frame. To add one:
+Six of the seven slots in `apps/web/src/components/crew/crew-shots.ts` show real screens of the
+running app with the demo data (2026-12-04): schedule, people, shift templates, today, skills and
+time. The kiosk slot still shows its placeholder frame, since the kiosk opens from a per-device link.
+To add it:
 
 - Fill the slot: `file` (`/crew/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
 - Capture a real screen of the running app with demo data, light theme, 1440 wide at 2x, cropped and

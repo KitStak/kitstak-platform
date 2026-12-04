@@ -28,6 +28,7 @@ import { BundleBand, Faq, FounderBand } from '@/components/product/cta';
 import { IntegrationWall } from '@/components/product/integrations';
 import { PriceBand } from '@/components/product/price-band';
 import { ProductHero } from '@/components/product/product-hero';
+import { ShotBand } from '@/components/product/shot-band';
 import { SubNav } from '@/components/product/sub-nav';
 import { ROUTES, startFreeHref } from '@/components/site-links';
 
@@ -63,6 +64,7 @@ export default function CrmPage() {
           facts={HERO_FACTS}
         />
         <SubNav current="crm" sections={SECTIONS} cta={{ href: startFreeHref('crm', 'product'), label: 'Start with the CRM' }} />
+        <ShotBand app="crm" product="KitStak CRM" title="Every deal, owner and forecast on one board." />
 
         <Chapter
           id="boards"

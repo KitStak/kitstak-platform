@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { AppIcon } from '../app-icon';
 import type { AppId } from '../app-icon';
 import { MEGA_MENUS } from '../nav/menus';
+import { BrowserShot } from '../shot/browser-shot';
 import type { RailItem } from '../nav/menus';
 import styles from './app-tour.module.css';
 
@@ -132,26 +133,7 @@ export function AppTour() {
             </div>
           </div>
 
-          {image ? (
-            <figure className={styles.shot}>
-              <div className={styles.chrome} aria-hidden>
-                <span />
-                <span />
-                <span />
-                <span className={styles.url}>{app.id}.kitstak.app</span>
-              </div>
-              <img
-                src={image.src}
-                alt={image.alt}
-                width={image.width}
-                height={image.height}
-                decoding="async"
-              />
-              <figcaption>
-                <strong>{image.caption}.</strong> A real {app.label} screen with sample data.
-              </figcaption>
-            </figure>
-          ) : null}
+          {image ? <BrowserShot image={image} host={`${app.id}.kitstak.app`} product={app.label} /> : null}
         </div>
       </div>
     </section>
