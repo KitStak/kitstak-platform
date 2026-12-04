@@ -9,6 +9,7 @@ import { Hero } from '@/components/hero/hero';
 import { LicensingSection } from '@/components/licensing/licensing-section';
 import { PageEffects } from '@/components/page-effects';
 import { ComingSoon } from '@/components/products/coming-soon';
+import { AppTour } from '@/components/tour/app-tour';
 import { PulseHomeSection } from '@/components/pulse/pulse-section-home';
 import { WmsSection } from '@/components/wms/wms-section';
 
@@ -22,6 +23,7 @@ export default function HomePage() {
       <Header />
       <main id="main">
         <Hero />
+        <AppTour />
         <FlowSection />
         <WmsSection />
         <CrmSection />

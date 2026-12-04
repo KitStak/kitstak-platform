@@ -363,5 +363,7 @@ export function applyPrefill(base: StakAnswers, params: URLSearchParams): StakAn
       warehouses === null ? base.warehouses : clampInt(Number(warehouses), MAX_WAREHOUSES, base.warehouses),
     people: people === null ? base.people : clampInt(Number(people), MAX_PEOPLE, base.people),
     billing: intervalFrom(billing) ?? base.billing,
+    // The Solutions menu opens the wizard with the business already picked (`?business=3pl`).
+    businessType: oneOf(BUSINESS_TYPES, params.get('business')) ?? base.businessType,
   };
 }
