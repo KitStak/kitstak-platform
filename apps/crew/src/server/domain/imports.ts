@@ -181,6 +181,8 @@ export type RowAction = 'create' | 'update' | 'unchanged' | 'lookalike' | 'error
 
 interface Lookups {
   readonly defaultSiteId: string;
+  /** The labor class a new person gets when the file leaves the column blank. */
+  readonly defaultClassId: string | null;
   readonly sites: Map<string, { id: string; timezone: string }>;
   readonly areas: Map<string, string>;
   readonly classes: Map<string, string>;
@@ -218,6 +220,7 @@ async function loadLookups(executor: Executor, orgId: string): Promise<Lookups> 
   }
   return {
     defaultSiteId: defaultSite.id,
+    defaultClassId: classRows.find((row) => row.isDefault)?.id ?? null,
     sites: new Map(siteRows.map((site) => [lc(site.code), { id: site.id, timezone: site.timezone }])),
     areas: new Map(areaRows.map((area) => [`${area.siteId}|${lc(area.code)}`, area.id])),
     classes,
@@ -310,7 +313,8 @@ export function planRow(
     areaId = lookups.areas.get(`${siteId}|${lc(values.area_code)}`) ?? null;
     if (!areaId) issues.push(err('area_code', `There is no area ${values.area_code} at that site.`));
   }
-  let classId: string | null = null;
+  // A new person with no labor class gets the default one, like the default site.
+  let classId: string | null = match ? null : lookups.defaultClassId;
   if (values.labor_class) {
     classId = lookups.classes.get(lc(values.labor_class)) ?? null;
     if (!classId) issues.push(err('labor_class', `There is no labor class ${values.labor_class}. Add it in Settings first.`));
@@ -478,7 +482,7 @@ function inputFrom(plan: RowPlan, current: typeof people.$inferSelect | null, le
     status: v.status ?? (current ? (current.status as 'active') : 'active'),
     homeSiteId: plan.siteId,
     usualAreaId: v.area_code !== undefined ? plan.areaId : current && plan.siteId === current.homeSiteId ? current.usualAreaId : null,
-    laborClassId: v.labor_class !== undefined ? plan.classId : (current?.laborClassId ?? null),
+    laborClassId: v.labor_class !== undefined || !current ? plan.classId : current.laborClassId,
     leadPersonId: leadId === undefined ? (current?.leadPersonId ?? null) : leadId,
     agencyVendorId: v.agency !== undefined ? agencyId : (current?.agencyVendorId ?? null),
     agencyRef: keep(v.agency_person_id, current?.agencyRef ?? null),
@@ -538,7 +542,10 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
       let leadId: string | null | undefined;
       if (v.lead_employee_number) leadId = numberToId.get(lc(v.lead_employee_number)) ?? null;
       const wageChanged = v.wage_per_hour !== undefined && (!current || plan.changes.includes('wage_per_hour'));
-      const wageFrom = wageChanged ? todayInZone([...lookups.sites.values()].find((entry) => entry.id === plan.siteId)?.timezone ?? 'UTC') : null;
+      const siteToday = todayInZone([...lookups.sites.values()].find((entry) => entry.id === plan.siteId)?.timezone ?? 'UTC');
+      // A new person's first wage starts on their start date (when it is in the past), so labor cost before today has a wage.
+      const firstWageFrom = !current && v.start_date && v.start_date < siteToday ? v.start_date : null;
+      const wageFrom = wageChanged ? (firstWageFrom ?? siteToday) : null;
       const before: RowBefore = {
         person: current ? { ...current, createdAt: undefined, updatedAt: undefined } : null,
         private: current ? ((await tx.select().from(personPrivate).where(and(eq(personPrivate.orgId, ctx.orgId), eq(personPrivate.personId, current.id))))[0] ?? null) : null,
@@ -550,7 +557,7 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
       const privateInput = v.emergency_name !== undefined || v.emergency_phone !== undefined ? { ...(v.emergency_name !== undefined ? { emergencyName: v.emergency_name } : {}), ...(v.emergency_phone !== undefined ? { emergencyPhone: v.emergency_phone } : {}) } : undefined;
       const payInput =
         v.pay_type !== undefined || v.overtime_exempt !== undefined || wageChanged
-          ? { ...(v.pay_type !== undefined ? { payType: v.pay_type } : {}), ...(v.overtime_exempt !== undefined ? { overtimeExempt: v.overtime_exempt } : {}), ...(wageChanged ? { wageCents: v.wage_per_hour } : {}) }
+          ? { ...(v.pay_type !== undefined ? { payType: v.pay_type } : {}), ...(v.overtime_exempt !== undefined ? { overtimeExempt: v.overtime_exempt } : {}), ...(wageChanged ? { wageCents: v.wage_per_hour, ...(wageFrom ? { wageFrom } : {}) } : {}) }
           : undefined;
       const result = await writePerson(tx, ctx, current ? { id: current.id, version: current.version } : null, inputFrom(plan, current ?? null, leadId === null ? undefined : leadId, agencyId), {
         private: privateInput,

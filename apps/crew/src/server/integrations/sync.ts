@@ -4,13 +4,14 @@
  * on a page load when the last run is older than 10 minutes, and on the cron tick. Running twice
  * changes nothing. An app that is not connected is skipped quietly: Crew works fully on its own.
  *
- *  - Pulse: Crew sites link to Pulse sites (same warehouse, then same code); Pulse labor classes are
- *    mirrored into `crew.labor_classes` (`source = 'pulse'`), Crew's own rows mapped by code first.
+ *  - Pulse: Crew sites link to Pulse sites (same warehouse, then same code, then same name, then the
+ *    only one of each); Pulse labor classes are mirrored into `crew.labor_classes` (`source = 'pulse'`),
+ *    Crew's own rows mapped by code, then by name, so a class is never listed twice.
  *    A mirrored class whose Pulse class is gone is archived here.
  *  - Projects: each planned build in the plan window becomes a plan input (`pm_build:<task id>`) on its
  *    build date, at the Crew site of its Pulse job, else the default site. A finished build drops out.
  *    A build in the past that is not finished keeps its date and shows "Behind".
- *  - WMS: Crew sites link to warehouses by code; people link to WMS users by email; open work orders,
+ *  - WMS: Crew sites link to warehouses by code, then name, then the only one of each; people link to WMS users by email; open work orders,
  *    expected receipts and orders due to ship become plan inputs at the linked site. Late work lands on
  *    today, because it still has to be done.
  *  - CRM: won deals starting in the next 120 days become new work coming (`plan_signals`). The people
@@ -20,13 +21,14 @@ import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { laborClasses, people, planInputs, planSignals, sites } from '@/server/db/schema';
+import { laborClasses, people, planInputs, planSignals, settings, sites } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import { inTx, rows, todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
 import { readPlannedBuilds, readPulseSetup, readWmsSetup, readWmsWork, readWonDeals } from './readers';
 import { siblingRows, siblingStates, SIBLING_APPS, type SiblingApp } from './sibling';
+import { pickSiteLink } from './site-link';
 
 /** How far the plan reads ahead and back (matches the Plan page). */
 export const SYNC_DAYS_AHEAD = 14;
@@ -62,6 +64,7 @@ const actor = (ctx: DomainContext): string | null => (ctx.actorKind === 'user' ?
 interface SiteRow {
   readonly id: string;
   readonly code: string;
+  readonly name: string;
   readonly timezone: string;
   readonly isDefault: boolean;
   readonly pulseSiteId: string | null;
@@ -70,7 +73,7 @@ interface SiteRow {
 
 async function liveSites(executor: Executor, orgId: string): Promise<SiteRow[]> {
   return executor
-    .select({ id: sites.id, code: sites.code, timezone: sites.timezone, isDefault: sites.isDefault, pulseSiteId: sites.pulseSiteId, wmsWarehouseId: sites.wmsWarehouseId })
+    .select({ id: sites.id, code: sites.code, name: sites.name, timezone: sites.timezone, isDefault: sites.isDefault, pulseSiteId: sites.pulseSiteId, wmsWarehouseId: sites.wmsWarehouseId })
     .from(sites)
     .where(and(eq(sites.orgId, orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)));
 }
@@ -162,12 +165,13 @@ async function syncPulse(ctx: DomainContext, tally: SyncTally): Promise<void> {
   if (!setup.available) throw new Error('Pulse could not be read just now.');
   await inTx(async (tx) => {
     const list = await liveSites(tx, ctx.orgId);
-    const taken = new Set(list.map((row) => row.pulseSiteId).filter(Boolean));
+    const taken = new Set(list.map((row) => row.pulseSiteId).filter((id): id is string => Boolean(id)));
+    const unlinked = list.filter((row) => !row.pulseSiteId).length;
     for (const site of list) {
       if (site.pulseSiteId) continue;
       const match =
-        (site.wmsWarehouseId ? setup.sites.find((row) => row.wmsWarehouseId === site.wmsWarehouseId) : undefined) ??
-        setup.sites.find((row) => row.code.toLowerCase() === site.code.toLowerCase());
+        (site.wmsWarehouseId ? setup.sites.find((row) => row.wmsWarehouseId === site.wmsWarehouseId && !taken.has(row.id)) : undefined) ??
+        pickSiteLink(site, setup.sites, taken, unlinked);
       if (!match || taken.has(match.id)) continue;
       taken.add(match.id);
       await tx.update(sites).set({ pulseSiteId: match.id, updatedAt: new Date() }).where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, site.id)));
@@ -180,7 +184,8 @@ async function syncPulse(ctx: DomainContext, tally: SyncTally): Promise<void> {
     for (const pulse of live) {
       const mine =
         classes.find((row) => row.pulseLaborClassId === pulse.id) ??
-        classes.find((row) => row.pulseLaborClassId === null && row.code.toLowerCase() === pulse.code.toLowerCase());
+        classes.find((row) => row.pulseLaborClassId === null && row.code.toLowerCase() === pulse.code.toLowerCase()) ??
+        classes.find((row) => row.pulseLaborClassId === null && row.deletedAt === null && row.name.trim().toLowerCase() === pulse.name.trim().toLowerCase());
       const kind = pulse.kind === 'temp_agency' ? 'temp_agency' : 'employee';
       if (!mine) {
         await tx.insert(laborClasses).values({ orgId: ctx.orgId, code: pulse.code, name: pulse.name, kind, pulseLaborClassId: pulse.id, source: 'pulse', sourceRef: `pulse_class:${pulse.id}`, createdBy: actor(ctx), updatedBy: actor(ctx) });
@@ -194,12 +199,39 @@ async function syncPulse(ctx: DomainContext, tally: SyncTally): Promise<void> {
         .where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, mine.id)));
       tally.updated += 1;
     }
+    tally.updated += await mergeSameNameClasses(tx, ctx);
     const orphans = classes.filter((row) => row.source === 'pulse' && row.archivedAt === null && (!row.pulseLaborClassId || !liveIds.has(row.pulseLaborClassId)));
     for (const row of orphans) {
       await tx.update(laborClasses).set({ archivedAt: new Date(), updatedAt: new Date() }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, row.id)));
       tally.removed += 1;
     }
   });
+}
+
+/**
+ * A Crew-made class with the same name as a class Pulse already mirrors is folded into the Pulse one:
+ * its people, the plan's temp class and the default flag move over, then the Crew copy is archived.
+ * Returns how many classes were folded.
+ */
+async function mergeSameNameClasses(tx: Executor, ctx: DomainContext): Promise<number> {
+  const open = await tx
+    .select()
+    .from(laborClasses)
+    .where(and(eq(laborClasses.orgId, ctx.orgId), isNull(laborClasses.deletedAt), isNull(laborClasses.archivedAt)));
+  const key = (name: string): string => name.trim().toLowerCase();
+  const pulseByName = new Map(open.filter((row) => row.pulseLaborClassId !== null).map((row) => [key(row.name), row]));
+  let folded = 0;
+  for (const own of open.filter((row) => row.pulseLaborClassId === null)) {
+    const target = pulseByName.get(key(own.name));
+    if (!target) continue;
+    await tx.update(people).set({ laborClassId: target.id, updatedAt: new Date() }).where(and(eq(people.orgId, ctx.orgId), eq(people.laborClassId, own.id)));
+    await tx.update(settings).set({ planTempClassId: target.id }).where(and(eq(settings.orgId, ctx.orgId), eq(settings.planTempClassId, own.id)));
+    await tx.update(laborClasses).set({ archivedAt: new Date(), isDefault: false, updatedAt: new Date() }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, own.id)));
+    if (own.isDefault) await tx.update(laborClasses).set({ isDefault: true, updatedAt: new Date() }).where(and(eq(laborClasses.orgId, ctx.orgId), eq(laborClasses.id, target.id)));
+    await logActivity(tx, ctx, { verb: 'labor_class.merged', entityType: 'labor_class', entityId: own.id, after: { into: target.id }, meta: { via: 'pulse' } });
+    folded += 1;
+  }
+  return folded;
 }
 
 /* Projects -------------------------------------------------------------------------------------- */
@@ -255,10 +287,11 @@ async function syncWms(ctx: DomainContext, tally: SyncTally): Promise<void> {
   if (!setup.available) throw new Error('WMS could not be read just now.');
   await inTx(async (tx) => {
     const list = await liveSites(tx, ctx.orgId);
-    const taken = new Set(list.map((row) => row.wmsWarehouseId).filter(Boolean));
+    const taken = new Set(list.map((row) => row.wmsWarehouseId).filter((id): id is string => Boolean(id)));
+    const unlinked = list.filter((row) => !row.wmsWarehouseId).length;
     for (const site of list) {
       if (site.wmsWarehouseId) continue;
-      const match = setup.warehouses.find((row) => row.code.toLowerCase() === site.code.toLowerCase());
+      const match = pickSiteLink(site, setup.warehouses, taken, unlinked);
       if (!match || taken.has(match.id)) continue;
       taken.add(match.id);
       await tx.update(sites).set({ wmsWarehouseId: match.id, updatedAt: new Date() }).where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, site.id)));

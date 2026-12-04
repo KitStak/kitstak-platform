@@ -5,6 +5,7 @@ import { Page, Panel } from '@/components/layout/page';
 import { Teach } from '@/components/crew/teach';
 import { Badge } from '@/components/ui';
 import { getPerson, personFormOptions } from '@/server/domain/people';
+import { listSites } from '@/server/domain/settings';
 import { isDomainError } from '@/server/errors';
 import { pageFor } from '@/server/page';
 import { routes } from '@/lib/routes';
@@ -70,6 +71,8 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
   const schedule = current === 'schedule' && can('schedule:read') ? await readPersonSchedule(ctx, person.id) : null;
   // When they can work: shown to whoever may change it (their supervisor and up, or the person).
   const availability = current === 'schedule' ? await readAvailability(ctx, person.id).catch(() => null) : null;
+  // Activity times read in the person's home site zone; the server itself runs in UTC.
+  const activityZone = current === 'activity' ? (await listSites(ctx.orgId)).find((site) => site.id === person.homeSiteId)?.timezone : undefined;
   const card = current === 'time' && access.role !== 'viewer' ? await readTimeCard(ctx, person.id, week ?? null).catch(() => null) : null;
   const attendance = current === 'attendance' && can('attendance:read') ? await readPersonAttendance(ctx, person.id) : null;
   const timeOff = current === 'time-off' ? await readPersonTimeOff(ctx, person.id).catch(() => null) : null;
@@ -147,7 +150,7 @@ export async function PersonPage({ personId, tab, week }: { readonly personId: s
       ) : current === 'pay' ? (
         <PersonPay person={person} canManage={can('pay:manage')} />
       ) : current === 'activity' ? (
-        <PersonActivity entries={detail.activity} />
+        <PersonActivity entries={detail.activity} timeZone={activityZone} />
       ) : (
         <div className="flex flex-col gap-4">
           {manage && options ? (

@@ -497,6 +497,8 @@ export function PlanView({ data, day: dayParam }: { readonly data: PlanPageDto; 
     return { pace: found.pace, words: PACE_SOURCE_WORDS[found.source].toLowerCase() };
   };
   const anyWork = data.days.some((entry) => entry.hasWork);
+  // Days whose hours leave rows out because they have no pace: the plan cannot vouch for them.
+  const unpacedDays = data.days.filter((entry) => entry.hasWork && entry.calc.missingPace.length > 0).length;
 
   return (
     <div className="flex flex-col gap-4" data-testid="plan-view">
@@ -511,8 +513,12 @@ export function PlanView({ data, day: dayParam }: { readonly data: PlanPageDto; 
         <p className="text-sm text-fg-secondary" data-testid="plan-summary" aria-live="polite">
           {!anyWork
             ? 'No work planned in the next 14 days yet.'
-            : totals.days === 0
-              ? 'Every planned day in the next 14 has enough people.'
+            : !data.shift
+              ? 'The plan cannot count people until this site has a default shift.'
+              : totals.days === 0 && unpacedDays > 0
+                ? `No day is short yet, but ${unpacedDays} ${unpacedDays === 1 ? 'day has' : 'days have'} work without a pace, so ${unpacedDays === 1 ? 'it is' : 'they are'} not counted.`
+                : totals.days === 0
+                  ? 'Every planned day in the next 14 has enough people.'
               : `${totals.days} ${totals.days === 1 ? 'day is' : 'days are'} short, ${totals.people} ${totals.people === 1 ? 'person' : 'people'} in all${data.can.pay && totals.cost > 0 ? `, about ${formatCents(totals.cost)} in temps` : ''}.`}
         </p>
       </div>
