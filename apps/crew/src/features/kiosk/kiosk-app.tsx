@@ -13,7 +13,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Camera,
   Check,
   CloudOff,
   Coffee,
@@ -854,7 +853,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
                 setEntry('');
               }}
             >
-              <Camera aria-hidden className="mr-2 inline size-5" />
+              <ScanLine aria-hidden className="mr-2 inline size-5" />
               {t.scanBadge}
             </button>
           ) : null}

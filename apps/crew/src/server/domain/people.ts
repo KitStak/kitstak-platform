@@ -322,8 +322,10 @@ export interface PrivateInput {
 export interface PayInput {
   readonly payType?: PayType;
   readonly overtimeExempt?: boolean;
-  /** A wage in force from today (in the home site's zone). */
+  /** A wage in force from today (in the home site's zone), or from `wageFrom` when given. */
   readonly wageCents?: number | null;
+  /** The date the wage starts, when it is not today (an import sets the start date). */
+  readonly wageFrom?: string;
 }
 
 export interface WriteOptions {
@@ -505,7 +507,7 @@ async function writePay(tx: Transaction, ctx: DomainContext, personId: string, h
     await logActivity(tx, ctx, { verb: 'person.pay_changed', entityType: 'person_pay', entityId: personId, after: { payType: input.payType, overtimeExempt: input.overtimeExempt } });
   }
   if (input.wageCents !== undefined && input.wageCents !== null) {
-    await setWageRow(tx, ctx, personId, await siteToday(tx, ctx.orgId, homeSiteId), input.wageCents, null);
+    await setWageRow(tx, ctx, personId, input.wageFrom ?? (await siteToday(tx, ctx.orgId, homeSiteId)), input.wageCents, null);
   }
 }
 

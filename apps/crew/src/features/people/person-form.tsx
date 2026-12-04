@@ -62,7 +62,8 @@ function initialState(person: PersonDto | null, options: PersonFormOptions): For
     status: (person?.status as Status) ?? 'active',
     homeSiteId: person?.homeSiteId ?? defaultSite,
     usualAreaId: person?.usualAreaId ?? null,
-    laborClassId: person?.laborClassId ?? options.laborClasses.find((row) => row.isDefault)?.value ?? null,
+    // Only a new person starts on the default class; an existing person shows what is saved, even none.
+    laborClassId: person ? person.laborClassId : (options.laborClasses.find((row) => row.isDefault)?.value ?? null),
     leadPersonId: person?.leadPersonId ?? null,
     agencyVendorId: person?.agencyVendorId ?? null,
     agencyRef: person?.agencyRef ?? '',

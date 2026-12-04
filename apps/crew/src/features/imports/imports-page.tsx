@@ -9,6 +9,7 @@ import { getImportBatch, listImportBatches } from '@/server/domain/imports';
 import { isDomainError } from '@/server/errors';
 import { pageFor } from '@/server/page';
 import { formatWhen } from '@/lib/dates';
+import { listSites } from '@/server/domain/settings';
 import { routes } from '@/lib/routes';
 import { ImportBatchView } from './import-batch';
 import { DiscardImport } from './discard-import';
@@ -30,6 +31,8 @@ export async function ImportsPage() {
   if (locked) return null;
   if (!can('import:run')) return <BlockedPage title="Import" role={access.role} />;
   const batches = await listImportBatches(ctx);
+  // The server runs in UTC: show times in the default site's zone.
+  const zone = (await listSites(ctx.orgId))[0]?.timezone;
   return (
     <Page
       title="Import"
@@ -106,7 +109,7 @@ export async function ImportsPage() {
                     <TableCell numeric>{batch.counts.update}</TableCell>
                     <TableCell numeric>{batch.counts.error}</TableCell>
                     <TableCell className="text-fg-secondary">
-                      {batch.createdByName} · {formatWhen(batch.createdAt)}
+                      {batch.createdByName} · {formatWhen(batch.createdAt, zone)}
                     </TableCell>
                     <TableCell>
                       {batch.status === 'stopped' ? (

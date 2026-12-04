@@ -45,7 +45,7 @@ function changed(entry: ActivityDto): string | null {
 }
 
 /** The Activity tab: every change, with who made it and when. */
-export function PersonActivity({ entries }: { readonly entries: readonly ActivityDto[] }) {
+export function PersonActivity({ entries, timeZone }: { readonly entries: readonly ActivityDto[]; readonly timeZone?: string }) {
   return (
     <Panel title="Activity">
       {entries.length === 0 ? (
@@ -61,7 +61,7 @@ export function PersonActivity({ entries }: { readonly entries: readonly Activit
                 </p>
               </div>
               <time className="text-xs text-fg-muted tabular-nums" dateTime={entry.createdAt}>
-                {formatWhen(entry.createdAt)}
+                {formatWhen(entry.createdAt, timeZone)}
               </time>
             </li>
           ))}
