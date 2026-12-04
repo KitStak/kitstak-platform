@@ -124,4 +124,16 @@ describe('runSearch', () => {
     expect(out.results).toEqual([]);
     expect(out.failed).toEqual(['pulse']);
   });
+
+  test('puts a record the person opens often ahead of an equal match', async () => {
+    const out = await runSearch({
+      ctx,
+      entitled: ['pulse'],
+      portalGates: new Set(),
+      sources: sourcesOf({ pulse: async () => [row('pulse', 'Mahco East'), row('pulse', 'Mahco West')] }),
+      picks: [{ href: row('pulse', 'Mahco West').href, kind: row('pulse', 'Mahco West').kind, pickCount: 4, lastPickedAt: new Date() }],
+    });
+
+    expect(out.results.map((r) => r.title)).toEqual(['Mahco West', 'Mahco East']);
+  });
 });

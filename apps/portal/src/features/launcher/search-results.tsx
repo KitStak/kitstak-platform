@@ -3,43 +3,10 @@ import type { MouseEvent } from 'react';
 import { ArrowUpRight, CornerDownLeft, MessageCircleQuestion } from 'lucide-react';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { cn } from '@/components/ui';
-import type { SearchApp, SearchKind, SearchResult } from '@/lib/search/types';
+import { APP_LABEL, whereLabel } from '@/lib/search/labels';
+import type { SearchResult } from '@/lib/search/types';
 
-export const APP_LABEL: Readonly<Record<SearchApp, string>> = {
-  portal: 'Portal',
-  crm: 'CRM',
-  wms: 'WMS',
-  projects: 'Projects',
-  pulse: 'Pulse',
-  crew: 'Crew',
-  ledger: 'Ledger',
-};
-
-const KIND_LABEL: Readonly<Record<SearchKind, string>> = {
-  app: 'App',
-  page: 'Page',
-  question: 'Answer',
-  customer: 'Customer',
-  vendor: 'Vendor',
-  person: 'Person',
-  job: 'Job',
-  order: 'Order',
-  product: 'Product',
-  kit: 'Kit',
-  work_order: 'Work order',
-  invoice: 'Invoice',
-  bill: 'Bill',
-  project: 'Project',
-  task: 'Task',
-  board: 'Board',
-  item: 'Item',
-};
-
-/** "Pulse › Job". An app row is just "App": its title already names it. */
-function whereLabel(result: SearchResult): string {
-  if (result.kind === 'app' || result.kind === 'question') return KIND_LABEL[result.kind];
-  return `${APP_LABEL[result.app]} › ${KIND_LABEL[result.kind]}`;
-}
+export { APP_LABEL };
 
 /** A row in another app opens a new tab. A Portal page opens here. */
 export function opensNewTab(result: SearchResult): boolean {
@@ -50,10 +17,20 @@ export function optionId(listId: string, index: number): string {
   return `${listId}-option-${index}`;
 }
 
+export interface ResultSection {
+  /** Index of the first row under this label. */
+  readonly start: number;
+  readonly heading: string;
+}
+
 export interface SearchResultsProps {
   readonly listId: string;
   readonly results: readonly SearchResult[];
   readonly activeIndex: number;
+  /** Small labels inside the list, each above the row at `start`: "Recent", "Suggested" in the empty box. */
+  readonly sections?: readonly ResultSection[];
+  /** Set in the empty box: a quiet button under the rows that deletes what the search remembers. */
+  readonly onClearHistory?: () => void;
   /** One sentence under the rows, or in their place: "Searching", "Nothing matches", an error. */
   readonly note: string | null;
   readonly noteTone: 'muted' | 'danger';
@@ -67,7 +44,7 @@ export interface SearchResultsProps {
  * The list under the home page search box. The input keeps the keyboard focus the whole time
  * (the combobox pattern): arrow keys move `activeIndex`, and this list only shows which row that is.
  */
-export function SearchResults({ listId, results, activeIndex, note, noteTone, announce, onHover, onPick }: SearchResultsProps) {
+export function SearchResults({ listId, results, activeIndex, sections = [], onClearHistory, note, noteTone, announce, onHover, onPick }: SearchResultsProps) {
   return (
     <div
       data-testid="search-panel"
@@ -76,12 +53,26 @@ export function SearchResults({ listId, results, activeIndex, note, noteTone, an
       onMouseDown={(event) => event.preventDefault()}
       className="absolute top-full right-0 left-0 z-20 mt-2 overflow-hidden rounded-3xl border border-border-default bg-panel text-left shadow-lg"
     >
-      <ul id={listId} role="listbox" aria-label="Search results" className={cn('max-h-[min(60vh,440px)] overflow-y-auto', results.length > 0 && 'p-2')}>
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label={sections.length > 0 ? sections.map((section) => section.heading).join(' and ') : 'Search results'}
+        className={cn('max-h-[min(60vh,440px)] overflow-y-auto', results.length > 0 && 'p-2')}
+      >
         {results.map((result, index) => {
           const active = index === activeIndex;
           const newTab = opensNewTab(result);
+          const section = sections.find((candidate) => candidate.start === index);
           return (
             <li key={`${result.app}:${result.kind}:${result.id}:${result.href}`} role="presentation">
+              {section ? (
+                <p
+                  data-testid="search-section"
+                  className={cn('px-3 pb-1 text-xs font-medium tracking-wide text-fg-muted uppercase', index === 0 ? 'pt-1' : 'mt-1 border-t border-border-subtle pt-3')}
+                >
+                  {section.heading}
+                </p>
+              ) : null}
               <a
                 id={optionId(listId, index)}
                 role="option"
@@ -119,6 +110,18 @@ export function SearchResults({ listId, results, activeIndex, note, noteTone, an
           );
         })}
       </ul>
+      {onClearHistory ? (
+        <div className="flex justify-end border-t border-border-subtle px-3 py-1.5">
+          <button
+            type="button"
+            data-testid="clear-search-history"
+            onClick={onClearHistory}
+            className="rounded-full px-3 py-1.5 text-xs text-fg-muted transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-coarse:min-h-11"
+          >
+            Clear search history
+          </button>
+        </div>
+      ) : null}
       <p role="status" aria-live="polite" className="sr-only">
         {announce}
       </p>

@@ -2,22 +2,25 @@
 import { useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, SearchX } from 'lucide-react';
 import { AppIcon, type AppIconId } from '@kitstak/ui/app-icon';
 import { LogoMark } from '@kitstak/ui/logo';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { filterApps, type SearchableApp } from '@/lib/app-search';
 import { looksLikeQuestion, parseQuestion } from '@/lib/ask/parse';
+import { completionTail } from '@/lib/search/completion';
 import { normalizeQuery, recordQuery } from '@/lib/search/query';
 import { rankResults } from '@/lib/search/rank';
 import type { SearchResult } from '@/lib/search/types';
 import { cn } from '@/components/ui';
 import { AskAnswer } from './ask-answer';
-import { reportSearch } from './search-log';
+import { CompletionGhost, acceptsCompletion } from './completion-ghost';
+import { clearSearchHistory, reportSearch } from './search-log';
 import { SearchHint } from './search-hint';
 import { APP_LABEL, SearchResults, opensNewTab, optionId } from './search-results';
 import { browserToday, useAsk } from './use-ask';
 import { useRecordSearch } from './use-record-search';
+import { useRecent } from './use-recent';
 
 /**
  * One quiet line about the plan state of an app: days left in a free trial, a payment that is past
@@ -104,6 +107,49 @@ function AppTile({ app }: { readonly app: LauncherApp }) {
   );
 }
 
+interface NoMatchProps {
+  readonly query: string;
+  /** Records matched even though no app did: the list is one click away. */
+  readonly recordsFound: boolean;
+  readonly onShowResults: () => void;
+  readonly onClear: () => void;
+}
+
+const LINK_BUTTON = cn(
+  'rounded-full px-3 py-1.5 text-sm font-medium text-fg-secondary',
+  'transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-fg',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+);
+
+/** What shows in place of the tiles when nothing typed matches an app. */
+function NoMatch({ query, recordsFound, onShowResults, onClear }: NoMatchProps) {
+  return (
+    <div role="status" data-testid="launcher-no-match" className="mt-12 flex max-w-[420px] flex-col items-center text-center">
+      <span aria-hidden className="flex size-12 items-center justify-center rounded-full border border-border-subtle bg-panel shadow-sm">
+        <SearchX className="size-5 text-icon" />
+      </span>
+      <p className="mt-4 text-md font-medium text-fg">
+        {recordsFound ? 'No apps match' : 'Nothing matches'} <span className="break-all">“{query}”</span>
+      </p>
+      <p className="mt-1 text-sm text-balance text-fg-muted">
+        {recordsFound
+          ? 'Some of your records do. Open the list to see them.'
+          : 'Try a customer, order or project name, or ask a question like “profit last month”.'}
+      </p>
+      <div className="mt-4 flex gap-1">
+        {recordsFound ? (
+          <button type="button" onClick={onShowResults} className={LINK_BUTTON}>
+            Show results
+          </button>
+        ) : null}
+        <button type="button" onClick={onClear} className={LINK_BUTTON}>
+          Clear search
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** "KitStak CRM" reads as "CRM" under its icon: the KitStak lettering is already above. */
 function shortName(name: string): string {
   return name.replace(/^KitStak\s+/, '');
@@ -166,10 +212,15 @@ export function AppLauncher({
   const notes = apps.filter((app) => app.planNote !== null);
 
   const search = useRecordSearch(query);
+  /** The grey rest of a past search that what is typed is the start of. Tab or → takes it. */
+  const tail = completionTail(query, search.completion);
   const cleanQuery = normalizeQuery(query);
   const ask = useAsk();
+  const { recent, suggested, forget } = useRecent(panelOpen && !searching);
+  const remembered = useMemo(() => [...recent, ...suggested], [recent, suggested]);
   const rows = useMemo(() => {
-    if (cleanQuery === null) return [];
+    // Nothing typed: what the person opened lately. A letter or two: nothing yet.
+    if (cleanQuery === null) return searching ? [] : remembered;
     // Rows of an earlier answer stay only while they still match what is typed now.
     const found = rankResults([...apps.map(appRow), ...search.results], cleanQuery, MAX_ROWS);
     // A question the rules know goes first, so Enter asks it. Text that only reads like a question
@@ -177,11 +228,15 @@ export function AppLauncher({
     if (parseQuestion(typed, browserToday()) !== null) return [askRow(typed), ...found.slice(0, MAX_ROWS - 1)];
     if (looksLikeQuestion(typed)) return [...found.slice(0, MAX_ROWS - 1), askRow(typed)];
     return found;
-  }, [apps, cleanQuery, search.results, typed]);
+  }, [apps, cleanQuery, remembered, search.results, searching, typed]);
   /** Rows that are records, pages or apps: what the search itself found. */
   const foundCount = rows.filter((row) => row.kind !== 'question').length;
   const answered = search.status === 'done' && search.answeredQuery === recordQuery(query);
-  const showPanel = panelOpen && searching;
+  const showPanel = panelOpen && (searching || remembered.length > 0);
+  const homeSections = [
+    ...(recent.length > 0 ? [{ start: 0, heading: 'Recent' }] : []),
+    ...(suggested.length > 0 ? [{ start: recent.length, heading: 'Suggested' }] : []),
+  ];
   const active = Math.max(
     rows.findIndex((row) => row.href === activeHref),
     0,
@@ -207,9 +262,20 @@ export function AppLauncher({
   };
 
   const logPick = (result: SearchResult, index: number) => {
+    const picked = { app: result.app, kind: result.kind, position: index, href: result.href, title: result.title, subtitle: result.subtitle };
+    if (!searching) {
+      // Opened from the Recent or Suggested list: counts for the ranking, and is no search to log.
+      reportSearch({ recent: true, picked });
+      return;
+    }
     if (cleanQuery === null) return;
     loggedQuery.current = cleanQuery;
-    reportSearch({ q: cleanQuery, count: foundCount, picked: { app: result.app, kind: result.kind, position: index } });
+    reportSearch({ q: cleanQuery, count: foundCount, picked });
+  };
+
+  const clearHistory = () => {
+    forget();
+    void clearSearchHistory();
   };
 
   const open = (result: SearchResult, index: number) => {
@@ -238,7 +304,8 @@ export function AppLauncher({
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const row = rows[active];
-    if (searching && row) open(row, active);
+    // In the empty box Enter opens nothing until a row was chosen with the arrow keys or the pointer.
+    if (row && (searching || activeHref !== null)) open(row, active);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -248,16 +315,25 @@ export function AppLauncher({
       clear();
       return;
     }
-    if (!showPanel || rows.length === 0) {
-      if (event.key === 'ArrowDown' && searching) setPanelOpen(true);
+    if (tail !== '' && acceptsCompletion(event)) {
+      event.preventDefault();
+      setQuery(query + tail);
+      setActiveHref(null);
+      setPanelOpen(true);
       return;
     }
+    if (!showPanel || rows.length === 0) {
+      if (event.key === 'ArrowDown') setPanelOpen(true);
+      return;
+    }
+    // In the empty box no row is chosen until an arrow is pressed: the first ↓ picks the top row, ↑ the last.
+    const current = searching || activeHref !== null ? active : -1;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((active + 1) % rows.length);
+      setActiveIndex((current + 1) % rows.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIndex((active - 1 + rows.length) % rows.length);
+      setActiveIndex(current < 0 ? rows.length - 1 : (current - 1 + rows.length) % rows.length);
     }
   };
 
@@ -307,7 +383,7 @@ export function AppLauncher({
           role="combobox"
           aria-expanded={showPanel}
           aria-controls={showPanel ? listId : undefined}
-          aria-autocomplete="list"
+          aria-autocomplete={tail !== '' ? 'both' : 'list'}
           aria-activedescendant={showPanel && rows.length > 0 ? optionId(listId, active) : undefined}
           data-testid="launcher-search"
           onChange={(event) => {
@@ -328,13 +404,15 @@ export function AppLauncher({
             'focus-visible:border-border-strong focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
           )}
         />
+        {tail !== '' ? <CompletionGhost typed={query} tail={tail} /> : null}
         <SearchHint hints={searchHints} hidden={query.length > 0} />
         {showPanel ? (
           <SearchResults
             listId={listId}
             results={rows}
-            activeIndex={active}
-            note={note}
+            activeIndex={searching || activeHref !== null ? active : -1}
+            {...(searching ? {} : { sections: homeSections, onClearHistory: clearHistory })}
+            note={searching ? note : null}
             noteTone={search.status === 'error' ? 'danger' : 'muted'}
             announce={rows.length === 0 ? '' : rows.length === 1 ? '1 result' : `${rows.length} results`}
             onHover={setActiveIndex}
@@ -364,7 +442,7 @@ export function AppLauncher({
         </nav>
       ) : null}
 
-      <section aria-label="Your apps" className="mt-14 flex w-full max-w-[820px] flex-wrap justify-center gap-x-2 gap-y-4">
+      <section aria-label="Your apps" hidden={shown.length === 0 && !(shortcut && !searching)} className="mt-14 flex w-full max-w-[820px] flex-wrap justify-center gap-x-2 gap-y-4">
         {shown.map((app) => (
           <AppTile key={app.module} app={app} />
         ))}
@@ -378,9 +456,18 @@ export function AppLauncher({
 
 
       {searching && shown.length === 0 && !showPanel && ask.state.status === 'idle' ? (
-        <p role="status" className="mt-2 text-md text-fg-secondary">
-          No apps match “{query.trim()}”.
-        </p>
+        <NoMatch
+          query={typed}
+          recordsFound={answered && foundCount > 0}
+          onShowResults={() => {
+            setPanelOpen(true);
+            inputRef.current?.focus();
+          }}
+          onClear={() => {
+            clear();
+            inputRef.current?.focus();
+          }}
+        />
       ) : null}
 
       {notes.length > 0 ? (

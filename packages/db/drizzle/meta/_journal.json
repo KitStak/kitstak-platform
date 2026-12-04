@@ -141,6 +141,20 @@
       "when": 1796083200000,
       "tag": "0017_core_ask_log",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796169600000,
+      "tag": "0018_core_search_pick",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796256000000,
+      "tag": "0019_core_search_shortcut",
+      "breakpoints": true
     }
   ]
 }

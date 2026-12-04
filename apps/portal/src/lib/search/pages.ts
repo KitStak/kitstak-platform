@@ -120,6 +120,7 @@ const PORTAL_PAGES: readonly AppPage[] = [
   { app: 'portal', title: 'Invite a teammate', path: '/settings/organization', keywords: ['add user', 'member'], gates: ['invite'] },
   { app: 'portal', title: 'API tokens', path: '/settings/api-tokens', keywords: ['keys', 'integrations', 'mcp'] },
   { app: 'portal', title: 'Your account', path: '/settings/account', keywords: ['profile', 'password', 'email'] },
+  { app: 'portal', title: 'Search history', path: '/settings/search', keywords: ['recent', 'clear', 'privacy'] },
 ];
 
 export const APP_PAGES: readonly AppPage[] = [
