@@ -3,6 +3,7 @@ import 'server-only';
 import { z } from 'zod';
 import { createPerson, updatePerson } from '@/server/domain/people';
 import { LANGUAGES, PAY_TYPES, PERSON_KINDS, PERSON_STATUSES } from '@/lib/csv/people';
+import { MAX_ANNUAL_SALARY_CENTS } from '@/lib/money';
 import { operation } from './_operation';
 
 const text = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -45,6 +46,7 @@ const paySchema = z.object({
   payType: z.enum(PAY_TYPES).optional(),
   overtimeExempt: z.boolean().optional(),
   wageCents: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  annualSalaryCents: z.number().int().min(0).max(MAX_ANNUAL_SALARY_CENTS).nullable().optional(),
 });
 
 export const createPersonOperation = operation(z.object({ person: personSchema, private: privateSchema.optional(), pay: paySchema.optional() }), (data, ctx) =>

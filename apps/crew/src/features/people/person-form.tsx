@@ -14,7 +14,7 @@ import { createPersonAction, updatePersonAction } from '@/server/actions/people'
 import type { PersonDto } from '@/server/domain/people-dto';
 import type { PersonFormOptions } from '@/server/domain/people';
 import { routes } from '@/lib/routes';
-import { centsToDecimal } from '@/lib/money';
+import { MAX_ANNUAL_SALARY_CENTS, centsToDecimal, formatCents, salaryToHourlyCents } from '@/lib/money';
 import { dollarsToCents, KIND_LABELS, LANGUAGE_LABELS, OptionalSelect, STATUS_LABELS, useRun } from './bits';
 import { PinSlipsButton } from './pin-slips';
 
@@ -123,12 +123,13 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
     };
     const privatePart = canSeePrivate ? { emergencyName: form.emergencyName || null, emergencyPhone: form.emergencyPhone || null, emergencyRelation: form.emergencyRelation || null } : undefined;
     if (isNew) {
-      const wageCents = form.wage.trim() ? dollarsToCents(form.wage) : null;
-      if (form.wage.trim() && wageCents === null) {
+      const amountCents = payAmountCents(form);
+      if (form.wage.trim() && amountCents === null) {
         set('wage', form.wage);
         return;
       }
-      const result = await run('save', () => createPersonAction({ person: { ...base, badge: form.badge || null }, private: privatePart, pay: canManagePay ? { payType: form.payType, overtimeExempt: form.overtimeExempt, wageCents } : undefined }), { success: 'Person added', failure: 'Could not add this person' });
+      const amount = form.payType === 'salary' ? { annualSalaryCents: amountCents } : { wageCents: amountCents };
+      const result = await run('save', () => createPersonAction({ person: { ...base, badge: form.badge || null }, private: privatePart, pay: canManagePay ? { payType: form.payType, overtimeExempt: form.overtimeExempt, ...amount } : undefined }), { success: 'Person added', failure: 'Could not add this person' });
       if (result) setMade({ id: result.id, number: result.number });
     } else {
       await run('save', () => updatePersonAction({ personId: person.id, version: person.version, person: base, private: privatePart }), { success: 'Saved', failure: 'Could not save' });
@@ -261,11 +262,9 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
         <Panel title="Pay">
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Pay type">
-              {({ inputId }) => <Select id={inputId} value={form.payType} onValueChange={(value) => set('payType', value as 'hourly' | 'salary')} options={[{ value: 'hourly', label: 'Hourly' }, { value: 'salary', label: 'Salary' }]} />}
+              {({ inputId }) => <Select id={inputId} value={form.payType} onValueChange={(value) => setForm((current) => ({ ...current, payType: value as 'hourly' | 'salary', wage: '' }))} options={[{ value: 'hourly', label: 'Hourly' }, { value: 'salary', label: 'Salary' }]} />}
             </Field>
-            <Field label="Wage per hour" hint="Used for Crew estimates when Pulse is not set up." error={form.wage.trim() && dollarsToCents(form.wage) === null ? 'Use dollars, like 19.50.' : (fields.wageCents ?? null)}>
-              {({ inputId, invalid }) => <Input id={inputId} invalid={invalid} inputMode="decimal" placeholder="19.50" value={form.wage} onChange={(event) => set('wage', event.target.value)} data-testid="person-wage" />}
-            </Field>
+            <PayAmountField form={form} error={fields.annualSalaryCents ?? fields.wageCents ?? null} onChange={(value) => set('wage', value)} />
             <div className="flex items-end pb-1.5">
               <Checkbox label="Overtime exempt" checked={form.overtimeExempt} onCheckedChange={(on) => set('overtimeExempt', on === true)} />
             </div>
@@ -278,5 +277,30 @@ export function PersonForm({ person, options, canSeePrivate, canManagePay }: { r
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The typed amount in cents (a wage per hour, or a yearly salary for a salaried person), or null when blank or not money. */
+function payAmountCents(form: Pick<FormState, 'payType' | 'wage'>): number | null {
+  if (!form.wage.trim()) return null;
+  const cents = dollarsToCents(form.wage);
+  if (cents === null) return null;
+  return cents <= (form.payType === 'salary' ? MAX_ANNUAL_SALARY_CENTS : 1_000_000) ? cents : null;
+}
+
+/** "Wage per hour" for hourly people, "Salary per year" (with its hourly equivalent) for salaried ones. */
+function PayAmountField({ form, error, onChange }: { readonly form: Pick<FormState, 'payType' | 'wage'>; readonly error: string | null; readonly onChange: (value: string) => void }) {
+  const salaried = form.payType === 'salary';
+  const cents = payAmountCents(form);
+  const bad = form.wage.trim() !== '' && cents === null;
+  const hint = salaried
+    ? cents !== null
+      ? `${formatCents(salaryToHourlyCents(cents))} per hour for Crew estimates.`
+      : 'Crew turns it into a wage per hour over 2,080 hours.'
+    : 'Used for Crew estimates when Pulse is not set up.';
+  return (
+    <Field label={salaried ? 'Salary per year' : 'Wage per hour'} hint={hint} error={bad ? (salaried ? 'Use dollars a year, like 52,000.' : 'Use dollars, like 19.50.') : error}>
+      {({ inputId, invalid }) => <Input id={inputId} invalid={invalid} inputMode="decimal" placeholder={salaried ? '52,000' : '19.50'} value={form.wage} onChange={(event) => onChange(event.target.value)} data-testid="person-wage" />}
+    </Field>
   );
 }

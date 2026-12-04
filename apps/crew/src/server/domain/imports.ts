@@ -347,7 +347,7 @@ export function planRow(
 function valueText(key: PeopleColumnKey, values: PeopleRowValues): string {
   const value = values[key];
   if (value === undefined) return '';
-  if (key === 'wage_per_hour') return centsToDecimal(value as number);
+  if (key === 'wage_per_hour' || key === 'salary_per_year') return centsToDecimal(value as number);
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   return String(value);
 }
@@ -554,10 +554,11 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
       let leadId: string | null | undefined;
       if (v.lead_employee_number) leadId = numberToId.get(lc(v.lead_employee_number)) ?? null;
       const wageChanged = v.wage_per_hour !== undefined && (!current || plan.changes.includes('wage_per_hour'));
+      const salaryChanged = v.salary_per_year !== undefined && (!current || plan.changes.includes('salary_per_year'));
       const siteToday = todayInZone([...lookups.sites.values()].find((entry) => entry.id === plan.siteId)?.timezone ?? 'UTC');
       // A new person's first wage starts on their start date (when it is in the past), so labor cost before today has a wage.
       const firstWageFrom = !current && v.start_date && v.start_date < siteToday ? v.start_date : null;
-      const wageFrom = wageChanged ? (firstWageFrom ?? siteToday) : null;
+      const wageFrom = wageChanged || salaryChanged ? (firstWageFrom ?? siteToday) : null;
       const before: RowBefore = {
         person: current ? { ...current, createdAt: undefined, updatedAt: undefined } : null,
         private: current ? ((await tx.select().from(personPrivate).where(and(eq(personPrivate.orgId, ctx.orgId), eq(personPrivate.personId, current.id))))[0] ?? null) : null,
@@ -568,8 +569,15 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
       };
       const privateInput = v.emergency_name !== undefined || v.emergency_phone !== undefined ? { ...(v.emergency_name !== undefined ? { emergencyName: v.emergency_name } : {}), ...(v.emergency_phone !== undefined ? { emergencyPhone: v.emergency_phone } : {}) } : undefined;
       const payInput =
-        v.pay_type !== undefined || v.overtime_exempt !== undefined || wageChanged
-          ? { ...(v.pay_type !== undefined ? { payType: v.pay_type } : {}), ...(v.overtime_exempt !== undefined ? { overtimeExempt: v.overtime_exempt } : {}), ...(wageChanged ? { wageCents: v.wage_per_hour, ...(wageFrom ? { wageFrom } : {}) } : {}) }
+        v.pay_type !== undefined || v.overtime_exempt !== undefined || wageChanged || salaryChanged
+          ? {
+              // A salary makes the person salaried, as the Pay tab does, unless the file says otherwise.
+              ...(v.pay_type !== undefined ? { payType: v.pay_type } : salaryChanged ? { payType: 'salary' as const } : {}),
+              ...(v.overtime_exempt !== undefined ? { overtimeExempt: v.overtime_exempt } : {}),
+              ...(wageChanged ? { wageCents: v.wage_per_hour } : {}),
+              ...(salaryChanged ? { annualSalaryCents: v.salary_per_year } : {}),
+              ...(wageFrom ? { wageFrom } : {}),
+            }
           : undefined;
       const result = await writePerson(tx, ctx, current ? { id: current.id, version: current.version } : null, inputFrom(plan, current ?? null, leadId === null ? undefined : leadId, agencyId), {
         private: privateInput,
@@ -618,7 +626,7 @@ async function commitStreamBatch(tx: Transaction, ctx: DomainContext, access: Cr
 
 const PERSON_RESTORE_KEYS = ['number', 'firstName', 'lastName', 'preferredName', 'kind', 'status', 'homeSiteId', 'usualAreaId', 'laborClassId', 'leadPersonId', 'agencyVendorId', 'agencyRef', 'startDate', 'endDate', 'email', 'phone', 'language', 'badgeHash'] as const;
 
-const PAY_CHANGES: readonly PeopleColumnKey[] = ['pay_type', 'overtime_exempt', 'wage_per_hour'];
+const PAY_CHANGES: readonly PeopleColumnKey[] = ['pay_type', 'overtime_exempt', 'wage_per_hour', 'salary_per_year'];
 const PRIVATE_CHANGES: readonly PeopleColumnKey[] = ['emergency_name', 'emergency_phone'];
 
 type ImportRowRecord = typeof importRows.$inferSelect;

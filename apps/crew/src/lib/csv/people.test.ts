@@ -38,6 +38,17 @@ describe('readPeopleRow', () => {
     expect(noPrivate.issues.map((issue) => issue.column)).toEqual(['emergency_phone']);
   });
 
+  it('reads a salary per year, and refuses a wage and a salary on one row', () => {
+    expect(readPeopleRow({ first_name: 'A', last_name: 'B', pay_type: 'Salary', salary_per_year: '$52,000' }, ALL_RIGHTS).values).toMatchObject({ pay_type: 'salary', salary_per_year: 5_200_000 });
+    expect(readPeopleRow({ first_name: 'A', last_name: 'B', salary_per_year: '63183.39/yr' }, ALL_RIGHTS).values.salary_per_year).toBe(6_318_339);
+    expect(readPeopleRow({ first_name: 'A', last_name: 'B', salary_per_year: '52k' }, ALL_RIGHTS).issues.map((issue) => issue.column)).toEqual(['salary_per_year']);
+    expect(readPeopleRow({ first_name: 'A', last_name: 'B', salary_per_year: '10000001' }, ALL_RIGHTS).issues.map((issue) => issue.column)).toEqual(['salary_per_year']);
+    const both = readPeopleRow({ first_name: 'A', last_name: 'B', wage_per_hour: '25', salary_per_year: '52000' }, ALL_RIGHTS);
+    expect(both.issues).toEqual([{ column: 'salary_per_year', level: 'error', message: 'Give a wage per hour or a salary per year, not both.' }]);
+    expect(readPeopleRow({ first_name: 'A', last_name: 'B', pay_type: 'hourly', salary_per_year: '52000' }, ALL_RIGHTS).issues.map((issue) => issue.column)).toEqual(['salary_per_year']);
+    expect(readPeopleRow({ first_name: 'A', last_name: 'B', salary_per_year: '52000' }, SUPERVISOR).issues.map((issue) => issue.column)).toEqual(['salary_per_year']);
+  });
+
   it('only temps come from an agency', () => {
     const { issues } = readPeopleRow({ first_name: 'A', last_name: 'B', kind: 'employee', agency: 'Brightway' }, ALL_RIGHTS);
     expect(issues.map((issue) => issue.column)).toEqual(['kind']);

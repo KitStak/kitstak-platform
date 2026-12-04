@@ -325,6 +325,8 @@ export interface PayInput {
   readonly overtimeExempt?: boolean;
   /** A wage in force from today (in the home site's zone), or from `wageFrom` when given. */
   readonly wageCents?: number | null;
+  /** A yearly salary instead of a wage per hour (never both); stored with its hourly equivalent. */
+  readonly annualSalaryCents?: number | null;
   /** The date the wage starts, when it is not today (an import sets the start date). */
   readonly wageFrom?: string;
 }
@@ -507,8 +509,11 @@ async function writePay(tx: Transaction, ctx: DomainContext, personId: string, h
     await tx.insert(personPay).values({ orgId: ctx.orgId, personId, ...set }).onConflictDoUpdate({ target: [personPay.orgId, personPay.personId], set: { ...set, updatedAt: new Date() } });
     await logActivity(tx, ctx, { verb: 'person.pay_changed', entityType: 'person_pay', entityId: personId, after: { payType: input.payType, overtimeExempt: input.overtimeExempt } });
   }
-  if (input.wageCents !== undefined && input.wageCents !== null) {
-    await setWageRow(tx, ctx, personId, input.wageFrom ?? (await siteToday(tx, ctx.orgId, homeSiteId)), input.wageCents, null);
+  const hasWage = input.wageCents !== undefined && input.wageCents !== null;
+  const hasSalary = input.annualSalaryCents !== undefined && input.annualSalaryCents !== null;
+  if (hasWage || hasSalary) {
+    const amount = wageFromInput(input);
+    await setWageRow(tx, ctx, personId, input.wageFrom ?? (await siteToday(tx, ctx.orgId, homeSiteId)), amount.wageCents, null, amount.annualSalaryCents);
   }
 }
 

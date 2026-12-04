@@ -191,11 +191,16 @@ export function toPersonListItem(row: PersonRecord, sight: Sight): PersonListIte
   };
 }
 
+/** The wage row in force on `onDate` (the latest dated on or before it), or null. */
+export function wageRowOn<T extends Pick<WageRecord, 'effectiveFrom'>>(wages: readonly T[], onDate: string): T | null {
+  let best: T | null = null;
+  for (const wage of wages) if (wage.effectiveFrom <= onDate && (!best || wage.effectiveFrom > best.effectiveFrom)) best = wage;
+  return best;
+}
+
 /** The wage in force on `onDate` (the latest dated on or before it), or null. */
 export function wageOn(wages: readonly Pick<WageRecord, 'effectiveFrom' | 'wageCents'>[], onDate: string): number | null {
-  let best: Pick<WageRecord, 'effectiveFrom' | 'wageCents'> | null = null;
-  for (const wage of wages) if (wage.effectiveFrom <= onDate && (!best || wage.effectiveFrom > best.effectiveFrom)) best = wage;
-  return best?.wageCents ?? null;
+  return wageRowOn(wages, onDate)?.wageCents ?? null;
 }
 
 export function toPersonDto(row: PersonRecord, extra: { readonly private: PrivateRecord | null; readonly pay: PayRecord | null; readonly today: string; readonly now?: Date }, sight: Sight): PersonDto {
@@ -243,7 +248,7 @@ export const PRIVATE_KEYS: ReadonlySet<string> = new Set([
   'emergency_name', 'emergency_phone', 'emergency_relation', 'home_address', 'private_notes',
 ]);
 /** Keys that hold pay anywhere in an activity row. */
-export const PAY_KEYS: ReadonlySet<string> = new Set(['payType', 'overtimeExempt', 'wageCents', 'wages', 'wage', 'pay_type', 'overtime_exempt', 'wage_per_hour', 'wage_cents', 'annualSalaryCents', 'annual_salary_cents']);
+export const PAY_KEYS: ReadonlySet<string> = new Set(['payType', 'overtimeExempt', 'wageCents', 'wages', 'wage', 'pay_type', 'overtime_exempt', 'wage_per_hour', 'wage_cents', 'annualSalaryCents', 'annual_salary_cents', 'salary_per_year']);
 /** Entity types that are pay or private as a whole. */
 const PAY_ENTITIES: ReadonlySet<string> = new Set(['person_pay', 'person_wage']);
 const PRIVATE_ENTITIES: ReadonlySet<string> = new Set(['person_private']);
