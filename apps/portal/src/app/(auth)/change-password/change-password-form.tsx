@@ -15,32 +15,37 @@ import {
   authErrorMessage,
   passwordFieldError,
 } from '../_components/form-parts';
+import { changePasswordCopy, type ChangePasswordCopy, type ChangePasswordMode } from './mode';
 import { passwordIssue } from '@/features/signup/password-rules';
 
-const schema = z
-  .object({
-    currentPassword: z.string().min(1, 'Enter the password you were given.'),
-    newPassword: z
-      .string()
-      .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters.`)
-      .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters.`),
-    confirmPassword: z.string(),
-  })
-  .refine((value) => value.newPassword !== value.currentPassword, {
-    path: ['newPassword'],
-    message: 'Choose a password that is different from the one you were given.',
-  })
-  .refine((value) => value.newPassword === value.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'The two passwords do not match.',
-  });
+const schemaFor = (copy: ChangePasswordCopy) =>
+  z
+    .object({
+      currentPassword: z.string().min(1, copy.currentMissing),
+      newPassword: z
+        .string()
+        .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters.`)
+        .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters.`),
+      confirmPassword: z.string(),
+    })
+    .refine((value) => value.newPassword !== value.currentPassword, {
+      path: ['newPassword'],
+      message: copy.sameAsCurrent,
+    })
+    .refine((value) => value.newPassword === value.confirmPassword, {
+      path: ['confirmPassword'],
+      message: 'The two passwords do not match.',
+    });
 
 type FieldName = 'currentPassword' | 'newPassword' | 'confirmPassword';
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 /** Friendly copy for the change-password errors the shared auth layer returns. */
-function changeErrorMessage(error: { readonly code?: string; readonly message?: string; readonly status?: number }): string {
-  if (error.code === 'INVALID_PASSWORD') return 'That is not the password you were given. Check it and try again.';
+function changeErrorMessage(
+  error: { readonly code?: string; readonly message?: string; readonly status?: number },
+  copy: ChangePasswordCopy,
+): string {
+  if (error.code === 'INVALID_PASSWORD') return copy.wrongCurrent;
   // A password change allows 5 tries a minute, so the wait is 1 minute.
   return authErrorMessage(error, 1);
 }
@@ -48,12 +53,16 @@ function changeErrorMessage(error: { readonly code?: string; readonly message?: 
 export function ChangePasswordForm({
   email,
   returnTo,
+  mode = 'forced',
 }: {
   readonly email: string;
+  /** `forced`: an administrator-set password; `voluntary`: the person chose to change it (./mode.ts). */
+  readonly mode?: ChangePasswordMode;
   /** Already validated on the server: a portal path or a sibling KitStak app URL. */
   readonly returnTo: string;
 }) {
   const router = useRouter();
+  const copy = changePasswordCopy(mode);
   const [values, setValues] = useState<Record<FieldName, string>>({
     currentPassword: '',
     newPassword: '',
@@ -63,17 +72,20 @@ export function ChangePasswordForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const setField = (field: FieldName, value: string) => setValues((current) => ({ ...current, [field]: value }));
+  const setField = (field: FieldName, value: string) =>
+    setValues((current) => ({ ...current, [field]: value }));
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    const parsed = schema.safeParse(values);
+    const parsed = schemaFor(copy).safeParse(values);
     // The same rules the server checks, said here first: every missing rule at once, the email
     // name, and a password that is too easy to guess.
     const issue = passwordIssue(values.newPassword, { email });
     if (!parsed.success || issue) {
-      const flat: Partial<Record<FieldName, string[]>> = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors;
+      const flat: Partial<Record<FieldName, string[]>> = parsed.success
+        ? {}
+        : z.flattenError(parsed.error).fieldErrors;
       setFieldErrors({
         currentPassword: flat.currentPassword?.[0],
         newPassword: issue ?? flat.newPassword?.[0],
@@ -91,7 +103,7 @@ export function ChangePasswordForm({
         revokeOtherSessions: true,
       });
       if (result.error) {
-        setError(changeErrorMessage(result.error));
+        setError(changeErrorMessage(result.error, copy));
         setPending(false);
         return;
       }
@@ -115,17 +127,24 @@ export function ChangePasswordForm({
   return (
     <>
       <AuthHeading
-        title="Choose a new password"
+        title={copy.title}
         subtitle={
-          <>
-            Your account <EmailText email={email} className="font-semibold text-fg" /> was set up with a temporary
-            password. Replace it with one only you know to continue.
-          </>
+          mode === 'forced' ? (
+            <>
+              Your account <EmailText email={email} className="font-semibold text-fg" /> was set up with a
+              temporary password. Replace it with one only you know to continue.
+            </>
+          ) : (
+            <>
+              For <EmailText email={email} className="font-semibold text-fg" />. You stay signed in here;
+              every other device is signed out.
+            </>
+          )
         }
       />
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
         {error ? <FormAlert>{error}</FormAlert> : null}
-        <Field label="Temporary password" error={fieldErrors.currentPassword}>
+        <Field label={copy.currentLabel} error={fieldErrors.currentPassword}>
           {({ inputId, describedBy, invalid }) => (
             <PasswordInput
               id={inputId}
@@ -181,7 +200,7 @@ export function ChangePasswordForm({
           )}
         </Field>
         <Button type="submit" size="lg" fullWidth loading={pending}>
-          Save and continue
+          {copy.submit}
         </Button>
       </form>
       <p className="mt-8 text-center text-base text-fg-secondary">
