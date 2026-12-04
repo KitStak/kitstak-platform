@@ -1,6 +1,7 @@
 import {
   ArrowDownUp,
   Bell,
+  Building2,
   Calculator,
   CircleDollarSign,
   ClipboardPen,
@@ -29,6 +30,7 @@ export const NAV_ICONS: Readonly<Record<NavId, LucideIcon>> = {
   'target-pace': Gauge,
   calculator: Calculator,
   goals: Target,
+  overhead: Building2,
   import: ArrowDownUp,
   settings: Settings2,
 };

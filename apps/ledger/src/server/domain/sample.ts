@@ -234,6 +234,7 @@ async function clearSampleRows(ctx: DomainContext, options: { readonly quiet?: b
       sql`delete from ledger.payments where org_id = ${org}::uuid and is_sample`,
       sql`delete from ledger.invoices where org_id = ${org}::uuid and is_sample`,
       sql`delete from ledger.recurring_invoices where org_id = ${org}::uuid and is_sample`,
+      sql`delete from ledger.recurring_bills where org_id = ${org}::uuid and is_sample`,
       sql`delete from ledger.bill_payments where org_id = ${org}::uuid and is_sample`,
       sql`delete from ledger.bills where org_id = ${org}::uuid and is_sample`,
       sql`delete from ledger.expenses where org_id = ${org}::uuid and is_sample`,

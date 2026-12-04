@@ -199,6 +199,26 @@ export interface PulseOrgSummary {
 
 export type PulseOrgSummaryResult = PulseOrgSummary | PulseUnavailable;
 
+/**
+ * The company cost categories, in the order every app shows them (docs/integration/OVERHEAD.md
+ * O1). The same list as `COMPANY_COST_CATEGORIES` of `@kitstak/ledger-bridge` and of Pulse.
+ */
+export const PULSE_COMPANY_COST_CATEGORIES = ['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other'] as const;
+
+/** Company costs (overhead) over a date range, for the Portal (`getOverheadSummary`). */
+export interface PulseOverheadSummary {
+  readonly available: true;
+  readonly moneyHidden: boolean;
+  readonly from: string;
+  readonly to: string;
+  /** Every company cost dated in the range, whatever its source. Null when money is hidden. */
+  readonly totalCents: number | null;
+  /** All six company categories in order, zeros included. A company cost of another kind counts in `other`. */
+  readonly byCategory: readonly { readonly category: string; readonly cents: number | null }[];
+  /** The Pulse Overhead page. */
+  readonly path: string;
+}
+
 export const BRIDGE_EVENT_KINDS = ['wms_work_order_changed', 'crm_deal_stage_changed', 'pm_time_logged', 'pm_program_changed', 'ledger_doc_changed'] as const;
 export type BridgeEventKind = (typeof BRIDGE_EVENT_KINDS)[number];
 

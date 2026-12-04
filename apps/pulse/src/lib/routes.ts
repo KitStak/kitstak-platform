@@ -105,6 +105,8 @@ export const routes = {
   targetPace: () => '/target-pace',
   calculator: (opts?: { job?: string; scenario?: string }) => withQuery('/calculator', { job: opts?.job, scenario: opts?.scenario }),
   goals: () => '/goals',
+  /** The Overhead page. With a month (`2026-10`) it opens on that month's company costs. */
+  overhead: (month?: string) => withQuery('/overhead', { month: month ? month.slice(0, 7) : undefined }),
   alerts: () => '/alerts',
   alertRules: () => '/alerts/rules',
   reports: () => '/reports',

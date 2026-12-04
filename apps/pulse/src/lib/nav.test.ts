@@ -10,7 +10,7 @@ const entry = (id: string) => {
 describe('navigation', () => {
   it('has eight main items and one More group', () => {
     expect(NAV.filter((item) => item.group === 'main').map((item) => item.label)).toEqual(['Home', 'Jobs', 'Programs', 'Log work', 'Profit', 'Labor', 'Alerts', 'Reports']);
-    expect(NAV.filter((item) => item.group === 'more').map((item) => item.label)).toEqual(['Target pace', 'Calculator', 'Goals', 'Import and export', 'Settings']);
+    expect(NAV.filter((item) => item.group === 'more').map((item) => item.label)).toEqual(['Target pace', 'Calculator', 'Goals', 'Overhead', 'Import and export', 'Settings']);
   });
 
   it('matches paths on a boundary', () => {

@@ -5,16 +5,16 @@
  */
 import { DEFAULT_PERIOD_WORDS, parsePeriod, type Day, type Period } from './period';
 
-/** The kinds of question the box can answer. One for now. */
-export type AskIntent = 'pulse.profit';
+/** The kinds of question the box can answer. */
+export type AskIntent = 'pulse.profit' | 'overhead';
 
-/** The number a profit question asks for. */
-export type AskFocus = 'profit' | 'margin';
+/** The number a question asks for. An overhead question asks for the overhead of the whole company. */
+export type AskFocus = 'profit' | 'margin' | 'overhead';
 
 export interface ParsedQuestion {
   readonly intent: AskIntent;
   readonly focus: AskFocus;
-  /** The name the question is about, lower case. Empty when it names nobody: the whole company. */
+  /** The name the question is about, lower case. Empty when it names nobody: the whole company. Always empty for overhead. */
   readonly entityText: string;
   readonly period: Period;
   /** False when the question named no period and got the default one. */
@@ -33,6 +33,12 @@ const PROFIT_TRIGGER = new RegExp(
     ['profitability', 'profitable', 'profits?', 'margins?', '(?:make|made|making|earn|earned) money', '(?:make|made|earn|earned)(?= (?:on|from|off) )'].join('|') +
     ')(?![\\w-])',
 );
+
+/**
+ * The words that make a question one about overhead: what it costs to keep the doors open. Read
+ * before the profit words, so "overhead" is never taken for a customer's name.
+ */
+const OVERHEAD_TRIGGER = /(?<![\w-])(?:overheads?|(?:fixed|company|running) (?:costs?|expenses?))(?![\w-])/;
 
 /** Words of the question itself, dropped from the ends of what stands before the trigger. */
 const QUESTION_WORDS = new Set(
@@ -74,6 +80,10 @@ export function parseQuestion(raw: unknown, today: Day): ParsedQuestion | null {
   const found = parsePeriod(text, today);
   const rest = found ? found.rest : text;
 
+  const period = (found ?? parsePeriod(DEFAULT_PERIOD_WORDS, today)!).period;
+  // Overhead is the whole company's: any other words are only how the question was put.
+  if (OVERHEAD_TRIGGER.test(rest)) return { intent: 'overhead', focus: 'overhead', entityText: '', period, periodNamed: found !== null };
+
   const trigger = PROFIT_TRIGGER.exec(rest);
   if (!trigger) return null;
   const before = trimWords(words(rest.slice(0, trigger.index)), QUESTION_WORDS, new Set<string>());
@@ -83,7 +93,7 @@ export function parseQuestion(raw: unknown, today: Day): ParsedQuestion | null {
     intent: 'pulse.profit',
     focus: trigger[0].startsWith('margin') ? 'margin' : 'profit',
     entityText: [...before, ...after].join(' '),
-    period: (found ?? parsePeriod(DEFAULT_PERIOD_WORDS, today)!).period,
+    period,
     periodNamed: found !== null,
   };
 }

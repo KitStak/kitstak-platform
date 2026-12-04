@@ -77,6 +77,8 @@ export const qk = {
   profitFacts: (params?: Params) => ['profit', 'facts', params ?? {}] as const,
   companyBridge: (params?: Params) => ['profit', 'bridge', params ?? {}] as const,
   laborSummary: (params?: Params) => ['profit', 'labor', params ?? {}] as const,
+  /** Under `profit`, so a cost write (which refreshes `profitRoot`) refreshes the Overhead page too. */
+  overhead: (params?: Params) => ['profit', 'overhead', params ?? {}] as const,
 
   periods: () => ['periods'] as const,
   closeChecklist: (month: string) => ['periods', 'checklist', month] as const,

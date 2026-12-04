@@ -7,6 +7,7 @@
  *   Links         ledgerUrls(base)
  *
  *   Money         getCustomerBalance(s), listOpenInvoices, getInvoiceForSource, getMoneyTiles, getAttentionCount
+ *   Overhead      getOverheadSummary (Portal: what it costs to keep the doors open, by company cost category)
  *   Setup         getSetupSignals (Portal guide)
  *   Pulse         feedForPulse, ledgerHasSentInvoices
  *   Events        emitLedgerEvent (siblings tell Ledger a source changed)
@@ -28,7 +29,7 @@ export {
 export { rightsFor, roleHas, usesSeat, LEDGER_SEATS } from './rights';
 export { ledgerUrls, type LedgerUrls, type InvoiceSource } from './urls';
 export { rowsOf, type BridgeExecutor } from './executor';
-export { getCustomerBalance, getCustomerBalances, listOpenInvoices, getInvoiceForSource, getMoneyTiles, getAttentionCount, getSetupSignals, getPastDueCustomers, customersForCrmItems } from './reads';
+export { getCustomerBalance, getCustomerBalances, listOpenInvoices, getInvoiceForSource, getMoneyTiles, getAttentionCount, getSetupSignals, getPastDueCustomers, customersForCrmItems, getOverheadSummary } from './reads';
 export { feedForPulse, ledgerHasSentInvoices, COMPANY_COST_CATEGORIES } from './pulse-feed';
 export { emitLedgerEvent, type LedgerEventInput } from './events';
 export * from './types';

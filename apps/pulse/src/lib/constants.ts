@@ -161,6 +161,15 @@ export const COST_CATEGORY_LABELS: Readonly<Record<CostCategory, string>> = {
   other: 'Other',
 };
 
+/**
+ * The company cost categories: the overhead an hourly rate is meant to cover (docs/integration/OVERHEAD.md O1).
+ * The same list, in the same order, as `COMPANY_COST_CATEGORIES` of `@kitstak/ledger-bridge`
+ * (`overhead-model.test.ts` checks they match), so Pulse and Ledger total overhead the same way.
+ */
+export const COMPANY_COST_CATEGORIES = ['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other'] as const satisfies readonly CostCategory[];
+export type CompanyCostCategory = (typeof COMPANY_COST_CATEGORIES)[number];
+export const isCompanyCostCategory = (value: unknown): value is CompanyCostCategory => typeof value === 'string' && (COMPANY_COST_CATEGORIES as readonly string[]).includes(value);
+
 /** Revenue kinds a person may type. `fixed_true_up` is written by the system only. */
 export const REVENUE_KINDS = ['invoice', 'fee', 'adjustment', 'credit'] as const;
 export type RevenueKind = (typeof REVENUE_KINDS)[number];

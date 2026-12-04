@@ -21,6 +21,8 @@ export const routes = {
   bills: () => '/bills',
   newBill: () => '/bills/new',
   payBills: () => '/bills/pay',
+  recurringBills: () => '/bills/recurring',
+  recurringBill: (id: string) => `/bills/recurring/${encodeURIComponent(id)}`,
   vendors: (archived?: boolean) => (archived ? '/vendors?show=archived' : '/vendors'),
   vendor: (id: string) => `/vendors/${encodeURIComponent(id)}`,
   expenses: (tab?: string) => (tab ? `/expenses?tab=${encodeURIComponent(tab)}` : '/expenses'),

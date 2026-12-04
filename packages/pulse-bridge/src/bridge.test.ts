@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseOrgRole, pulseRoleFromWmsUser, resolveAccess } from './access';
 import { formatCents, formatMarginBp, statusTone } from './format';
-import { lastDays, thisMonth } from './read';
+import { getOverheadSummary, lastDays, thisMonth } from './read';
+import type { BridgeExecutor } from './executor';
 import { PULSE_STATUSES, PULSE_STATUS_LABELS } from './types';
 import { pulseUrls } from './urls';
 
@@ -104,5 +105,19 @@ describe('date ranges', () => {
   });
   it('this month starts on the first', () => {
     expect(thisMonth(now)).toEqual({ from: '2026-11-01', to: '2026-11-18' });
+  });
+});
+
+describe('getOverheadSummary', () => {
+  const who = { orgId: '0f8fad5b-d9cb-469f-a165-70867728950e', userId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' };
+
+  it('fails soft when the database errors', async () => {
+    const broken = { execute: () => Promise.reject(new Error('down')) } as unknown as BridgeExecutor;
+    expect(await getOverheadSummary(broken, who, { from: '2026-01-01', to: '2026-01-31' })).toEqual({ available: false, reason: 'not_installed' });
+  });
+
+  it('refuses ids that are not ids', async () => {
+    const unused = { execute: () => Promise.reject(new Error('not called')) } as unknown as BridgeExecutor;
+    expect(await getOverheadSummary(unused, { orgId: 'x', userId: who.userId }, { from: '2026-01-01', to: '2026-01-31' })).toEqual({ available: false, reason: 'no_access' });
   });
 });

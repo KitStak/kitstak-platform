@@ -145,6 +145,7 @@ const WIPE_ORDER = [
   'time_punches',
   'material_usage',
   'cost_entries',
+  'recurring_costs',
   'revenue_entries',
   'vas_entries',
   'standards',

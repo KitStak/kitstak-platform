@@ -27,6 +27,7 @@ only, peer dependency `drizzle-orm` only, plain JSON results. Modelled on `@kits
 | `pulseAvailability(db)` | `{ installed, events }`, cached for a minute |
 | `resolvePulseAccess(db, who)` | `{ role, seesMoney, seesWages, canLog, canManageJobs, source }` |
 | `getOrgSummary(db, who, { from, to }?)` | open jobs, at risk, losing, revenue, cost, profit, margin (default: this month so far) |
+| `getOverheadSummary(db, who, { from, to })` | company costs (overhead) dated in the range, total and all six company categories in order, `path: '/overhead'` (a bad range falls back to this month) |
 | `getJobsForRecord(db, who, { type, id })` | the jobs tied to a CRM deal or account, a work order, a shipment order, a warehouse client, a shared customer or a project, worst health first, with totals |
 | `getJobSummaries(db, who, { type, ids })` | the worst job of each record, for list columns, in one query |
 | `getClientProfit(db, who, ref, options?)` | a client's profit for a date range (default 30 days), found by Pulse client id, `core.customers` id or CRM account item id, plus open jobs and an optional month trend |

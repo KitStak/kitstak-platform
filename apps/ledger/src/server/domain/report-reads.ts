@@ -22,9 +22,10 @@ type Csv = { readonly fileName: string; readonly csv: string };
 
 const LINE_LIMIT = 5000;
 
-async function logExport(ctx: DomainContext, report: string, meta: Record<string, unknown>): Promise<void> {
+/** Writes the `export.run` activity row every report CSV leaves behind. */
+export const logExport = scoped(async function logExport(ctx: DomainContext, report: string, meta: Record<string, unknown>): Promise<void> {
   await db.transaction((tx) => logActivity(tx, ctx, { verb: 'export.run', entityType: 'report', meta: { report, ...meta } }));
-}
+});
 
 function yearOf(value: string | null | undefined, today: string): number {
   const fallback = Number(today.slice(0, 4));

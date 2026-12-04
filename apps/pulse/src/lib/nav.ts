@@ -20,6 +20,7 @@ export type NavId =
   | 'target-pace'
   | 'calculator'
   | 'goals'
+  | 'overhead'
   | 'import'
   | 'settings';
 
@@ -170,6 +171,17 @@ export const NAV: readonly NavEntry[] = [
     keywords: ['targets', 'scorecard', 'margin goal'],
     chord: 'O',
     hiddenFor: ['supervisor'],
+  },
+  {
+    id: 'overhead',
+    group: 'more',
+    label: 'Overhead',
+    description: 'What it costs to keep the doors open each month, and how much your hourly rate covers.',
+    href: routes.overhead(),
+    prefixes: ['/overhead'],
+    keywords: ['overhead', 'rent', 'utilities', 'fixed costs', 'company costs', 'repeating', 'salaried', 'insurance'],
+    hiddenFor: ['supervisor'],
+    money: true,
   },
   {
     id: 'import',

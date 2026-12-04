@@ -9,6 +9,7 @@ const THING: Readonly<Record<string, string>> = {
   alert_rule: 'alert rule',
   client: 'client',
   cost: 'cost',
+  repeating_cost: 'repeating cost',
   day: 'day',
   device: 'device link',
   device_link: 'device link',

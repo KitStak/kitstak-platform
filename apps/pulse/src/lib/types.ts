@@ -918,6 +918,122 @@ export interface CompanyBridgeDTO {
   readonly moneyHidden: boolean;
 }
 
+/* ---------------------------------------------------------------- overhead (docs/integration/OVERHEAD.md) */
+
+/** Where company cost rows came from: typed in, imported from a file, made by a repeating cost, sent by Ledger, or another app. */
+export type OverheadSourceKind = 'typed' | 'imported' | 'repeating' | 'ledger' | 'other';
+export type OverheadSourceCounts = Readonly<Record<OverheadSourceKind, number>>;
+
+/** One category in one month: company costs and how many rows they came from. */
+export interface OverheadCellDTO {
+  readonly cents: MoneyCents;
+  readonly rows: number;
+}
+
+/** One calendar month of the Overhead page. */
+export interface OverheadMonthDTO {
+  /** First day of the month, `YYYY-MM-01`. */
+  readonly month: string;
+  readonly from: string;
+  readonly to: string;
+  /** True for the month today is in (not over yet). */
+  readonly isCurrent: boolean;
+  /** True when the month is closed. */
+  readonly locked: boolean;
+  /** One cell per company category. Company costs typed under another kind (supplies, freight) count in `other`. */
+  readonly cells: Readonly<Record<CompanyCostCategoryKey, OverheadCellDTO>>;
+  /** Every company cost dated in the month. */
+  readonly totalCents: MoneyCents;
+  /** Rows by where they came from. */
+  readonly sources: OverheadSourceCounts;
+  /** The whole month on the rule of `getCompanyBridge`: true when the month's company costs are above zero. */
+  readonly hasCompanyCosts: boolean;
+  readonly companyCostCents: MoneyCents;
+  /** Overhead the hourly rates covered on the days of the month. */
+  readonly overheadAbsorbedCents: MoneyCents;
+  /** "Overhead your hourly rate did not cover": company costs less what the rates covered. Null when the month has no company costs. */
+  readonly overheadGapCents: MoneyCents;
+  readonly directHours: DecimalString;
+  readonly indirectHours: DecimalString;
+  readonly indirectCents: MoneyCents;
+}
+
+export interface OverheadCategoryDTO {
+  readonly category: CompanyCostCategoryKey;
+  /** All months on the page. */
+  readonly totalCents: MoneyCents;
+  /** The average of the last 3 full months (rounded to the cent). */
+  readonly averageCents: MoneyCents;
+  /** Rows by where they came from, all months on the page. */
+  readonly sources: OverheadSourceCounts;
+}
+
+/** A month and category with a cost typed in Pulse and one sent by Ledger: the same bill may count twice. */
+export interface OverheadDuplicateDTO {
+  readonly month: string;
+  readonly category: CompanyCostCategoryKey;
+  readonly typedCents: MoneyCents;
+  readonly ledgerCents: MoneyCents;
+  readonly typedRows: number;
+  readonly ledgerRows: number;
+}
+
+/** A repeating company cost (`pulse.recurring_costs`). */
+export interface RecurringCostDTO {
+  readonly id: string;
+  readonly siteId: string | null;
+  readonly category: CompanyCostCategoryKey;
+  readonly amountCents: MoneyCents;
+  readonly vendor: string | null;
+  readonly note: string | null;
+  /** 1 to 28, or null for the last day of the month. */
+  readonly dayOfMonth: number | null;
+  readonly startsOn: string;
+  readonly endsOn: string | null;
+  readonly active: boolean;
+  readonly version: number;
+  /** The latest month it made a cost for (`YYYY-MM-01`), or null. */
+  readonly lastMadeMonth: string | null;
+  /** The next day it makes a cost; null when paused or ended. A day before today means "on the next check". */
+  readonly nextRunDate: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly moneyHidden: boolean;
+}
+
+export interface OverheadDTO {
+  readonly today: string;
+  /** This month first, then the 12 full months before it (newest first). */
+  readonly months: readonly OverheadMonthDTO[];
+  /** The full months the average uses, newest first. */
+  readonly averageMonths: readonly string[];
+  /** One row per company category, in `COMPANY_COST_CATEGORIES` order. */
+  readonly categories: readonly OverheadCategoryDTO[];
+  readonly totalCents: MoneyCents;
+  readonly averageCents: MoneyCents;
+  /** True when any company cost is dated in the months on the page. */
+  readonly hasCompanyCosts: boolean;
+  readonly overheadPerHour: {
+    /** Overhead per hour in today's rate of the default labor class, or the workspace default. Null when no rate is set. */
+    readonly currentCents: MoneyCents;
+    readonly className: string | null;
+    readonly source: 'class' | 'default' | 'none';
+    /** `suggestOverheadPerHour` over the last 3 full months. Null without company costs or direct hours. */
+    readonly suggestedCents: MoneyCents;
+    readonly basisCompanyCostCents: MoneyCents;
+    readonly basisDirectHours: DecimalString;
+  };
+  readonly duplicates: readonly OverheadDuplicateDTO[];
+  /** KitStak Ledger is connected: its recurring bills make the repeating costs, and Pulse makes none. */
+  readonly ledgerConnected: boolean;
+  readonly recurring: readonly RecurringCostDTO[];
+  readonly moneyHidden: boolean;
+}
+
+/** The company cost categories (`COMPANY_COST_CATEGORIES` in constants.ts). */
+export type CompanyCostCategoryKey = 'rent' | 'utilities' | 'equipment' | 'salaried_staff' | 'insurance' | 'other';
+
+
 export interface TrendPointDTO {
   readonly bucket: string;
   readonly revenueCents: MoneyCents;

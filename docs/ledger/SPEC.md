@@ -526,6 +526,21 @@ with unit `hour`). Ledger reads Crew's approved hours for that agency and week t
 billed 412.00, Crew 396.00, at $19.75: 16.00 hours, `divRound(1600 x 1975, 100) = 31600` ($316.00) more than Crew recorded. Flagged when
 `abs(diffHours) > settings.agency_hours_tolerance` (default 0.50). No Crew: the section reads "Connect Crew to check agency hours" and nothing else changes.
 
+#### 4.7.4 Recurring bills
+
+`/bills/recurring` and `/bills/recurring/[id]` (`new` for a new one; reading needs `ap:read` or `bill:enter`, changing needs `bill:enter`): bills that come on a
+schedule, like rent or insurance. A template has a vendor, a name, the cadence controls of recurring invoices (4.5.9: weekly on a weekday, monthly on a day or
+the last day, quarterly on a month of the quarter), a first run on or after (at most 92 days back), an optional stop after, terms, a note and lines
+(description, account, amount; no bank, card, receivable, payable, revenue or equity account; a total above zero). The list shows the next run date, each run
+and what a run comes to in a month (weekly 52 twelfths, quarterly a third).
+
+The cron tick (and **Make due bills now**) runs `makeDueRecurringBills(ctx, today)`: one transaction per template, locked; each due run (catch up capped at 12)
+becomes a **draft** bill through `createBillInTx` with `draftOnly: true`, dated the run date, `source = 'recurring'`, `source_ref = rbill:<templateId>:<runDate>`.
+A run whose `source_ref` already exists, even on a deleted bill, is counted as made and skipped, so a retry or a second tick never makes a second bill and a
+person's delete is respected. A run dated in a closed month (or Before Ledger) is skipped and counted (`TickResult.recurringBillsClosedMonth`). A template that
+fails (an archived vendor or account) is logged and counted as a failure; the others still run. Nothing on this path approves, posts or sends email: a person
+checks the draft and approves it like any bill. Bills link to their template through the `source_ref` prefix only (no column on `ledger.bills`).
+
 ### 4.8 Expenses
 
 `ledger.expenses`: `kind` (`card` or `reimbursement`), `spent_on`, `submitted_by` (the person), `paid_from_account_id` (card or bank for `card`; null for
@@ -631,8 +646,16 @@ Every journal entry points at its document and its activity row, so each number 
 `/reports/[slug]`, each with filters in the URL, print view and CSV: Profit and loss (month, quarter, year, compare), Balance sheet (as of a date; current year
 earnings computed, prior years shown in Retained earnings), Trial balance, General ledger detail, AR aging summary and detail, AP aging summary and detail,
 Customer statement (per customer, PDF), Sales tax collected (by rate and month), Vendor totals for 1099 (vendors with `vendor_profiles.tracks_1099`, payments by
-calendar year), Cash in and out, Earned vs billed (with Pulse), Unmatched bank lines, Close pack (the month's snapshot), Audit log. Ledger produces the reports;
-filing stays with the shop's accountant.
+calendar year), Cash in and out, Earned vs billed (with Pulse), Overhead, Unmatched bank lines, Close pack (the month's snapshot), Audit log. Ledger produces the
+reports; filing stays with the shop's accountant.
+
+**Overhead** (`/reports/overhead?through=YYYY-MM`, `money:read`; `overhead.csv` needs `export:run` and writes `export.run`): the company cost categories (rent,
+utilities, equipment, salaried staff, insurance, other) as rows and 13 months as columns, newest first (the month it runs through, default this month, and the
+12 before it), with a total and a 3 month average of the newest months that have ended. Amounts are every posted `journal_lines` row on an **expense** account
+whose `pulse_cost_category` is in that list, debit minus credit, grouped by `period_month` like the P&L (so a month equals the P&L lines for those accounts),
+sample entries left out. Bills, expenses, journal entries and payroll runs all count. Under it the same grid per account, the active recurring bills (4.7.4) with
+their next run date and monthly amount, and a "How we got this" note listing the accounts that count and how to put an account in a category (Settings, Chart of
+accounts).
 
 ## 5. Data model (`ledger` schema)
 
@@ -1131,6 +1154,7 @@ Pulse's `emitBridgeEvent('ledger_doc_changed')`, so the change shows in Pulse on
 | Credit note line | the same, negative | |
 | Approved bill line or expense line tagged to a job or a client, on an account with a `pulse_cost_category` | `pulse.cost_entries`, scope job or client, that category | labor accounts have no category and are never sent: Pulse costs labor from hours, so wages or agency bills would count twice |
 | Approved bill or expense line with no tag, on an account with a category in the company list (rent, utilities, equipment, salaried staff, insurance, other) | `pulse.cost_entries`, scope company | Pulse lists a Things to fix item when a hand typed company cost has the same month and category ("Rent for November is typed in Pulse and also came from Ledger") |
+| Posted payroll journal line (`journal_entries.source_type = 'payroll'`, not sample, not reversed, not a reversal) on an expense account with a category in the company list | `pulse.cost_entries`, scope company, `source_ref = ledger:journal-line:<lineId>`, date = entry date, amount = debit minus credit, label = the line memo | office salaries reach Pulse from the payroll import; floor wages have no category and stay out. Reversing the run removes its rows in open months |
 
 **Billed from one place.** Once Ledger sends its first invoice for an org, Pulse sets `settings.billed_source = 'ledger'`: WMS bill rows stop coming in as
 billed memo, and WMS billed rows in open months are soft deleted, so a WMS bill and its Ledger invoice are never both counted. Closed months keep what they had.

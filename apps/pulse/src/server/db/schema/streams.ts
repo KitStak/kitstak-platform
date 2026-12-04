@@ -1,5 +1,5 @@
 /** 5.3 Data streams (dated, closed months refuse writes) and the rollup tables. */
-import { boolean, date, integer, numeric, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, date, integer, numeric, smallint, text, uuid } from 'drizzle-orm/pg-core';
 import { base, cents, heads, hrs, id, orgId, price, pulseSchema, qty, stream } from './_shared';
 
 const laborStamps = () => ({
@@ -123,6 +123,27 @@ export const costEntries = pulseSchema.table('cost_entries', {
   reference: text('reference'),
   note: text('note'),
   ...stream(),
+});
+
+/**
+ * Repeating company costs (migration 0019, docs/integration/OVERHEAD.md): a template the tick turns
+ * into one company cost a month (`source = 'system'`, `source_ref = repeat:<id>:<YYYY-MM>`).
+ */
+export const recurringCosts = pulseSchema.table('recurring_costs', {
+  ...base(),
+  siteId: uuid('site_id'),
+  category: text('category').notNull(),
+  amountCents: cents('amount_cents').notNull(),
+  vendor: text('vendor'),
+  note: text('note'),
+  /** 1 to 28, or null for the last day of the month. */
+  dayOfMonth: smallint('day_of_month'),
+  startsOn: date('starts_on').notNull(),
+  endsOn: date('ends_on'),
+  active: boolean('active').notNull().default(true),
+  version: integer('version').notNull().default(1),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by'),
 });
 
 export const revenueEntries = pulseSchema.table('revenue_entries', {

@@ -306,7 +306,17 @@ function MonthEntries({ month, today, moneyHidden }: { readonly month: CloseMont
         {month.status === 'closed' ? <p className="text-sm text-fg-secondary">{month.label} is closed, so these rows are locked. Reopen the month to change one.</p> : null}
         {tabs.map((item) => (
           <TabsContent key={item.id} value={item.id} tabIndex={-1} className="focus-visible:outline-none">
-            {item.id === 'company' ? <CostLedger scope="company" today={day} from={from} to={to} title="Company costs" /> : null}
+            {item.id === 'company' ? (
+              <>
+                <p className="mb-2 text-sm text-fg-secondary">
+                  Rent, utilities and other costs of running the company.{' '}
+                  <Link href={routes.overhead(month.periodMonth)} className="rounded-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-testid="close-overhead-link">
+                    See every month on the Overhead page
+                  </Link>
+                </p>
+                <CostLedger scope="company" today={day} from={from} to={to} title="Company costs" />
+              </>
+            ) : null}
             {item.id === 'costs' ? <CostLedger scope="all" today={day} from={from} to={to} title="Other costs, every job and client" /> : null}
             {item.id === 'parts' ? <MaterialLedger today={day} from={from} to={to} /> : null}
             {item.id === 'money' ? <RevenueLedger today={day} from={from} to={to} /> : null}
@@ -436,7 +446,13 @@ function MonthHeader({ month, detail, board, onClose, onReopen }: { readonly mon
               <ul className="mt-1 flex flex-col text-sm">
                 {steps.map((step) => (
                   <li key={step.key} className="flex items-baseline justify-between gap-3 border-b border-border-subtle py-1.5" data-testid={`close-bridge-${step.key}`}>
-                    <span className="min-w-0 text-fg-secondary">{step.label}</span>
+                    {step.key === 'overhead_gap' ? (
+                      <Link href={routes.overhead(month.periodMonth)} className="min-w-0 rounded-sm text-fg-secondary underline-offset-2 hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-testid="close-bridge-overhead-link">
+                        {step.label}
+                      </Link>
+                    ) : (
+                      <span className="min-w-0 text-fg-secondary">{step.label}</span>
+                    )}
                     <span className={cn('shrink-0 font-medium tabular-nums', step.adds ? 'text-success-text' : 'text-fg')}>
                       <span className="font-normal text-fg-muted">{step.adds ? 'plus ' : 'less '}</span>
                       {formatMoney(Math.abs(step.cents))}

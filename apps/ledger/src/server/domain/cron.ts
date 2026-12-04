@@ -5,7 +5,8 @@
  *   cleanup (daily)           import raw rows after the 7 day undo window, read notifications
  *                             after 90 days, sync runs after 30 days, processed bridge events
  *                             after 7 days (failed after 30).
- *           Recurring invoice drafts due today in each org's time zone (4.5.9), program invoices
+ *           Recurring invoice drafts due today in each org's time zone (4.5.9), recurring bill
+ *           drafts due today (4.7.4: drafts only, never approved, posted or emailed), program invoices
  *           for each program's last finished period (9.5, counted with the recurring drafts), and invoice
  *           emails still queued for Resend (a retry; the outbox in local dev is never sent).
  *           Promises to pay that came due (kept or missed, 4.6.3), then payment reminders at 09:00
@@ -23,6 +24,7 @@ import { todayInZone } from '@/lib/dates';
 import { deliverQueuedInvoiceEmails } from './invoice-email';
 import { deliverQueuedEstimateEmails } from './estimate-mail';
 import { makeDueRecurringDrafts } from './recurring';
+import { makeDueRecurringBills } from './recurring-bills';
 import { draftDueProgramInvoices } from './program-invoices';
 import { takeInWmsBills } from './wms-bills';
 import { checkPromises } from './collections';
@@ -38,6 +40,10 @@ export interface TickResult {
   readonly rolesRemoved: number;
   readonly recurringDrafts: number;
   readonly recurringClosedMonth: number;
+  /** Draft bills made by recurring bills (never approved or posted by the tick). */
+  readonly recurringBills: number;
+  /** Recurring bill runs dated in a closed month, skipped. */
+  readonly recurringBillsClosedMonth: number;
   /** Invoice drafts made or redrawn from warehouse bills. */
   readonly wmsDrafts: number;
   readonly emailsTried: number;
@@ -79,6 +85,8 @@ export async function runTick(): Promise<TickResult> {
         rolesRemoved: 0,
         recurringDrafts: 0,
         recurringClosedMonth: 0,
+        recurringBills: 0,
+        recurringBillsClosedMonth: 0,
         wmsDrafts: 0,
         emailsTried: 0,
         promisesKept: 0,
@@ -106,6 +114,8 @@ export async function runTick(): Promise<TickResult> {
     );
     let recurringDrafts = 0;
     let recurringClosedMonth = 0;
+    let recurringBills = 0;
+    let recurringBillsClosedMonth = 0;
     let wmsDrafts = 0;
     let emailsTried = 0;
     let failures = 0;
@@ -119,6 +129,14 @@ export async function runTick(): Promise<TickResult> {
         recurringDrafts += run.made;
         recurringClosedMonth += run.closedMonth;
         failures += run.failed;
+        // Its own guard: a recurring bill problem never holds up the steps after it.
+        const billRun = await makeDueRecurringBills(ctx, todayInZone(org.timezone)).catch((error: unknown) => {
+          console.error('[ledger] recurring bills step failed', { orgId: org.id, error: error instanceof Error ? error.message : String(error) });
+          return null;
+        });
+        recurringBills += billRun?.made ?? 0;
+        recurringBillsClosedMonth += billRun?.closedMonth ?? 0;
+        failures += billRun ? billRun.failed : 1;
         const programs = await draftDueProgramInvoices(ctx, todayInZone(org.timezone));
         recurringDrafts += programs.made;
         failures += programs.failed;
@@ -159,6 +177,8 @@ export async function runTick(): Promise<TickResult> {
       rolesRemoved: count(removed),
       recurringDrafts,
       recurringClosedMonth,
+      recurringBills,
+      recurringBillsClosedMonth,
       wmsDrafts,
       emailsTried,
       promisesKept,

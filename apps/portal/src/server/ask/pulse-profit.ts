@@ -185,7 +185,7 @@ export async function answerPulseProfit(ctx: AskContext, question: ProfitQuestio
     ok: true,
     status: 'answer',
     answer: {
-      intent: question.parsed.intent,
+      intent: 'pulse.profit',
       focus: question.parsed.focus,
       subject,
       period,
