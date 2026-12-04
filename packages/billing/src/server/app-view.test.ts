@@ -3,6 +3,7 @@
  * hooks, signup intents and the billing profile. Against the local dev Postgres (docs/billing/DEV.md);
  * skipped when it is not reachable.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type EntitlementsDb, grantModule } from '@kitstak/entitlements';
 import { completeTestCheckout } from '../gateway/test';
@@ -237,12 +238,15 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     });
 
     const expiresAt = new Date(Date.now() + 7 * DAY);
+    // The outbox dedupe key is unique across all orgs. A fixed id here collided with the row of an
+    // earlier run that never reached its cleanup, so the insert did nothing and this org saw no email.
+    const inviteId = `inv_${randomUUID()}`;
     await options.sendInvitationEmail!({
-      id: 'inv_123',
+      id: inviteId,
       role: 'member',
       email: 'New.Person@kitstak-test.example',
       organization,
-      invitation: { id: 'inv_123', organizationId: seatOrg.orgId, email: 'new.person@kitstak-test.example', role: 'member', status: 'pending', inviterId: owner.id, expiresAt, createdAt: new Date() },
+      invitation: { id: inviteId, organizationId: seatOrg.orgId, email: 'new.person@kitstak-test.example', role: 'member', status: 'pending', inviterId: owner.id, expiresAt, createdAt: new Date() },
       inviter: { id: 'm0', organizationId: seatOrg.orgId, userId: owner.id, role: 'owner', createdAt: new Date(), user: ownerUser },
     } as never);
     // Review round 4: the invite email goes out at once, not with the one minute job. The row is
@@ -253,14 +257,14 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
       {
         to_email: 'new.person@kitstak-test.example',
         template: 'invitation',
-        dedupe_key: 'invite:inv_123',
+        dedupe_key: `invite:${inviteId}`,
         status: 'sent',
         sent: true,
-        payload: { orgName: seatOrg.name, portalUrl: TEST_PORTAL_URL, orgId: seatOrg.orgId, inviterName: 'Maya Chen', acceptUrl: `${TEST_PORTAL_URL}/invite/inv_123`, expiresAt: expiresAt.toISOString() },
+        payload: { orgName: seatOrg.name, portalUrl: TEST_PORTAL_URL, orgId: seatOrg.orgId, inviterName: 'Maya Chen', acceptUrl: `${TEST_PORTAL_URL}/invite/${inviteId}`, expiresAt: expiresAt.toISOString() },
       },
     ]);
-    await expect(inviteEmailStatus(db, 'inv_123')).resolves.toBe('sent');
-    await expect(inviteEmailStatus(db, 'inv_none')).resolves.toBe('none');
+    await expect(inviteEmailStatus(db, inviteId)).resolves.toBe('sent');
+    await expect(inviteEmailStatus(db, `${inviteId}_none`)).resolves.toBe('none');
   });
 
   it('signup intents: one open intent per person, merged, read back clean, then closed', async () => {
