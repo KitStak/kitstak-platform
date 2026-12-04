@@ -460,6 +460,16 @@ export const checkImport = scoped(async function checkImport(ctx: DomainContext,
 
 /* 4: commit ------------------------------------------------------------------------------------- */
 
+/** The wage row on `wageFrom` before an import changes it, so undo can put back both amounts. */
+async function previousWage(tx: Transaction, orgId: string, personId: string | null, wageFrom: string | null): Promise<{ readonly wagePrevCents: number | null; readonly wagePrevAnnualCents: number | null }> {
+  if (!wageFrom || !personId) return { wagePrevCents: null, wagePrevAnnualCents: null };
+  const [row] = await tx
+    .select({ cents: personWages.wageCents, annual: personWages.annualSalaryCents })
+    .from(personWages)
+    .where(and(eq(personWages.orgId, orgId), eq(personWages.personId, personId), eq(personWages.effectiveFrom, wageFrom)));
+  return { wagePrevCents: row?.cents ?? null, wagePrevAnnualCents: row?.annual ?? null };
+}
+
 interface RowBefore {
   readonly person: Record<string, unknown> | null;
   readonly private: Record<string, unknown> | null;
@@ -467,6 +477,8 @@ interface RowBefore {
   readonly wageFrom: string | null;
   /** The wage that was on that date before the import, put back by undo. */
   readonly wagePrevCents: number | null;
+  /** The yearly salary that was on that date before the import (null for an hourly wage), put back by undo. */
+  readonly wagePrevAnnualCents?: number | null;
   readonly vendorMade: string | null;
 }
 
@@ -551,7 +563,7 @@ export const commitImport = scoped(async function commitImport(ctx: DomainContex
         private: current ? ((await tx.select().from(personPrivate).where(and(eq(personPrivate.orgId, ctx.orgId), eq(personPrivate.personId, current.id))))[0] ?? null) : null,
         pay: current ? ((await tx.select().from(personPay).where(and(eq(personPay.orgId, ctx.orgId), eq(personPay.personId, current.id))))[0] ?? null) : null,
         wageFrom,
-        wagePrevCents: wageFrom && current ? ((await tx.select({ cents: personWages.wageCents }).from(personWages).where(and(eq(personWages.orgId, ctx.orgId), eq(personWages.personId, current.id), eq(personWages.effectiveFrom, wageFrom))))[0]?.cents ?? null) : null,
+        ...(await previousWage(tx, ctx.orgId, current?.id ?? null, wageFrom)),
         vendorMade,
       };
       const privateInput = v.emergency_name !== undefined || v.emergency_phone !== undefined ? { ...(v.emergency_name !== undefined ? { emergencyName: v.emergency_name } : {}), ...(v.emergency_phone !== undefined ? { emergencyPhone: v.emergency_phone } : {}) } : undefined;
@@ -706,7 +718,7 @@ export const undoImport = scoped(async function undoImport(ctx: DomainContext, b
         if (before.wageFrom) {
           const at = and(eq(personWages.orgId, ctx.orgId), eq(personWages.personId, personId), eq(personWages.effectiveFrom, before.wageFrom));
           if (before.wagePrevCents === null || before.wagePrevCents === undefined) await tx.delete(personWages).where(at);
-          else await tx.update(personWages).set({ wageCents: before.wagePrevCents, updatedAt: new Date() }).where(at);
+          else await tx.update(personWages).set({ wageCents: before.wagePrevCents, annualSalaryCents: before.wagePrevAnnualCents ?? null, updatedAt: new Date() }).where(at);
         }
         restored += 1;
       }

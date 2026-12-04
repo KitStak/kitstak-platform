@@ -11,13 +11,13 @@ import { mapHeaders } from '@/lib/csv/headers';
 import { toCsv } from '@/lib/csv/write';
 import { PEOPLE_COLUMNS } from '@/lib/csv/people';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
-import type { DomainContext } from './_shared';
+import { todayInZone, type DomainContext } from './_shared';
 import { acceptSubmissions, archiveAgency, createAgency, createAgencyLink, getAgency, rejectSubmissions, revokeAgencyLink } from './agencies';
 import { readPublicLink, submitAgencyRows } from './agency-public';
 import { exportPeopleCsv } from './exports';
 import { addImportRows, checkImport, commitImport, createImportBatch, getImportBatch, undoImport } from './imports';
 import { archiveLaborClass, createLaborClass } from './labor-classes';
-import { createPerson, getPerson, issuePinSlips, listPeople, setBadge, updatePerson } from './people';
+import { createPerson, getPerson, issuePinSlips, listPeople, setBadge, setPersonPay, setWage, updatePerson } from './people';
 import { verifyPin } from './pins';
 import { setMemberRole } from './roles';
 import { ensureSetup } from './settings';
@@ -130,6 +130,24 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
       await expect(createPerson(supervisor, { number: '2002', firstName: 'No', lastName: 'Way', homeSiteId: otherSite })).rejects.toMatchObject({ code: 'FORBIDDEN' });
       await expect(createPerson(supervisor, { firstName: 'A', lastName: 'B' }, { pay: { wageCents: 2000 } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
       await expect(createPerson(lead, { number: '2003', firstName: 'Lead', lastName: 'Write' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    });
+  });
+
+  describe('salaried pay (SPEC 5.2)', () => {
+    it('takes a salary per year, keeps its hourly equivalent, and refuses both or neither amount', async () => {
+      const salaried = await createPerson(owner, { number: '3001', firstName: 'Sal', lastName: 'Aried', homeSiteId: mainSite });
+      await setPersonPay(owner, salaried.id, { payType: 'salary', overtimeExempt: true });
+      await setWage(payroll, salaried.id, { effectiveFrom: '2026-01-01', annualSalaryCents: 5_200_000 });
+      const { person } = await getPerson(owner, salaried.id);
+      expect(person).toMatchObject({ payType: 'salary', overtimeExempt: true, wageCents: 2500 });
+      expect(person.wages).toEqual([expect.objectContaining({ effectiveFrom: '2026-01-01', wageCents: 2500, annualSalaryCents: 5_200_000 })]);
+      // Typing a wage per hour on the same date clears the salary.
+      await setWage(owner, salaried.id, { effectiveFrom: '2026-01-01', wageCents: 2600 });
+      expect((await getPerson(owner, salaried.id)).person.wages).toEqual([expect.objectContaining({ wageCents: 2600, annualSalaryCents: null })]);
+      await expect(setWage(owner, salaried.id, { effectiveFrom: '2026-02-01', wageCents: 2600, annualSalaryCents: 5_200_000 })).rejects.toMatchObject({ code: 'VALIDATION' });
+      await expect(setWage(owner, salaried.id, { effectiveFrom: '2026-02-01' })).rejects.toMatchObject({ code: 'VALIDATION' });
+      await expect(setWage(supervisor, salaried.id, { effectiveFrom: '2026-02-01', annualSalaryCents: 5_200_000 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      expect(JSON.stringify((await getPerson(supervisor, salaried.id)).person)).not.toMatch(/5200000|52,000/);
     });
   });
 
@@ -262,6 +280,17 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
       expect((await getPerson(payroll, crewPersonId)).person).toMatchObject({ wageCents: 2100, preferredName: 'Mari', phone: '555-0101' });
       await undoImport(payroll, id);
       expect((await getPerson(payroll, crewPersonId)).person.wageCents).toBe(1950);
+    });
+
+    it('undo puts back a yearly salary that an imported wage per hour replaced', async () => {
+      const sam = await createPerson(owner, { number: '4001', firstName: 'Sam', lastName: 'Salary', homeSiteId: mainSite });
+      await setPersonPay(owner, sam.id, { payType: 'salary' });
+      await setWage(payroll, sam.id, { effectiveFrom: todayInZone('America/New_York'), annualSalaryCents: 5_200_000 });
+      const { id } = await importCsv(payroll, toCsv(['employee_number', 'first_name', 'last_name', 'wage_per_hour'], [['4001', 'Sam', 'Salary', '30.00']]));
+      await commitImport(payroll, id);
+      expect((await getPerson(payroll, sam.id)).person.wages).toEqual([expect.objectContaining({ wageCents: 3000, annualSalaryCents: null })]);
+      await undoImport(payroll, id);
+      expect((await getPerson(payroll, sam.id)).person.wages).toEqual([expect.objectContaining({ wageCents: 2500, annualSalaryCents: 5_200_000 })]);
     });
 
     it('round trips: an export imported back is all "unchanged", for payroll and for a supervisor', async () => {

@@ -12,6 +12,7 @@ import {
   setWage,
 } from '@/server/domain/people';
 import { PAY_TYPES, PERSON_STATUSES } from '@/lib/csv/people';
+import { MAX_ANNUAL_SALARY_CENTS } from '@/lib/money';
 import { createPersonOperation, privateSchema, updatePersonOperation } from '@/server/operations/people';
 import { findPeople } from '@/server/domain/people-search';
 import { createMyPerson, linkMeToPerson } from '@/server/domain/link-me';
@@ -38,7 +39,15 @@ export async function setPersonPayAction(input: z.input<typeof payOnlySchema>) {
   return runAction(payOnlySchema, input, (data, ctx) => setPersonPay(ctx, data.personId, { payType: data.payType, overtimeExempt: data.overtimeExempt }));
 }
 
-const wageSchema = z.object({ personId: id, effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), wageCents: z.number().int().min(0).max(1_000_000), note: text(200) });
+const wageSchema = z
+  .object({
+    personId: id,
+    effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    wageCents: z.number().int().min(0).max(1_000_000).optional(),
+    annualSalaryCents: z.number().int().min(0).max(MAX_ANNUAL_SALARY_CENTS).optional(),
+    note: text(200),
+  })
+  .refine((v) => (v.wageCents === undefined) !== (v.annualSalaryCents === undefined), { message: 'Give a wage per hour or a salary per year.', path: ['wageCents'] });
 export async function setWageAction(input: z.input<typeof wageSchema>) {
   return runAction(wageSchema, input, (data, ctx) => setWage(ctx, data.personId, data));
 }

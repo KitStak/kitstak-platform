@@ -72,3 +72,14 @@ export function formatCents(cents: number | bigint): string {
   const grouped = (whole ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${negative ? '-' : ''}$${grouped}.${frac ?? '00'}`;
 }
+
+/** Paid hours in a salaried year (40 hours times 52 weeks), used to turn a salary into a wage per hour. */
+export const SALARY_HOURS_PER_YEAR = 2080;
+/** The most a yearly salary may be, in cents ($10,000,000), as `crew.person_wages` allows. */
+export const MAX_ANNUAL_SALARY_CENTS = 1_000_000_000;
+
+/** A yearly salary in cents as its wage per hour in cents (over 2080 hours), rounded half away from zero. */
+export function salaryToHourlyCents(annualCents: number): number {
+  if (!Number.isInteger(annualCents) || annualCents < 0) throw new RangeError('A salary must be whole cents, 0 or more');
+  return Number(divRound(BigInt(annualCents), BigInt(SALARY_HOURS_PER_YEAR)));
+}

@@ -47,7 +47,7 @@ const RECORD: PersonRecord = {
   updatedAt: NOW,
 };
 const PRIVATE = { emergencyName: 'Ana Lopez', emergencyPhone: '555-0199', emergencyRelation: 'Sister', homeAddress: { city: 'Mesquite' }, privateNotes: 'Bus rider' };
-const PAY = { payType: 'hourly', overtimeExempt: false, wages: [{ id: 'w1', effectiveFrom: '2026-11-01', wageCents: 1950, note: null, sentToPulseAt: null }] };
+const PAY = { payType: 'hourly', overtimeExempt: false, wages: [{ id: 'w1', effectiveFrom: '2026-11-01', wageCents: 1950, annualSalaryCents: null, note: null, sentToPulseAt: null }] };
 
 const sightFor = (role: CrewRole): Sight => {
   const access = resolveRole({ explicit: { role, siteIds: null }, orgRole: 'member', defaultMemberRole: 'none' });
@@ -121,5 +121,12 @@ describe('the DTO walk for every role (SPEC 3.3)', () => {
     expect(person.wageCents).toBe(1950);
     expect(wageOn([{ effectiveFrom: '2026-11-01', wageCents: 1950 }, { effectiveFrom: '2026-12-01', wageCents: 2050 }], '2026-11-30')).toBe(1950);
     expect(wageOn([{ effectiveFrom: '2026-12-01', wageCents: 2050 }], '2026-11-30')).toBeNull();
+  });
+});
+
+describe('salary keys', () => {
+  it('treats a yearly salary as pay in activity and import cells', () => {
+    expect(PAY_KEYS.has('annualSalaryCents')).toBe(true);
+    expect(PAY_KEYS.has('annual_salary_cents')).toBe(true);
   });
 });

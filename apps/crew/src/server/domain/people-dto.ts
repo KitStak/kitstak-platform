@@ -63,6 +63,8 @@ export interface WageRecord {
   readonly id: string;
   readonly effectiveFrom: string;
   readonly wageCents: number;
+  /** Set when the wage was typed as a yearly salary; `wageCents` is then its hourly equivalent. */
+  readonly annualSalaryCents: number | null;
   readonly note: string | null;
   readonly sentToPulseAt: Date | null;
 }
@@ -77,6 +79,7 @@ export interface WageDto {
   readonly id: string;
   readonly effectiveFrom: string;
   readonly wageCents: number;
+  readonly annualSalaryCents: number | null;
   readonly note: string | null;
   readonly sentToPulseAt: string | null;
 }
@@ -227,7 +230,7 @@ export function toPersonDto(row: PersonRecord, extra: { readonly private: Privat
     payType: sight.canSeePay ? (pay?.payType ?? 'hourly') : null,
     overtimeExempt: sight.canSeePay ? (pay?.overtimeExempt ?? false) : null,
     wageCents: sight.canSeePay ? wageOn(pay?.wages ?? [], extra.today) : null,
-    wages: sight.canSeePay ? (pay?.wages ?? []).map((wage) => ({ id: wage.id, effectiveFrom: wage.effectiveFrom, wageCents: wage.wageCents, note: wage.note, sentToPulseAt: wage.sentToPulseAt?.toISOString() ?? null })) : null,
+    wages: sight.canSeePay ? (pay?.wages ?? []).map((wage) => ({ id: wage.id, effectiveFrom: wage.effectiveFrom, wageCents: wage.wageCents, annualSalaryCents: wage.annualSalaryCents, note: wage.note, sentToPulseAt: wage.sentToPulseAt?.toISOString() ?? null })) : null,
     payHidden: !sight.canSeePay,
   };
 }
@@ -240,7 +243,7 @@ export const PRIVATE_KEYS: ReadonlySet<string> = new Set([
   'emergency_name', 'emergency_phone', 'emergency_relation', 'home_address', 'private_notes',
 ]);
 /** Keys that hold pay anywhere in an activity row. */
-export const PAY_KEYS: ReadonlySet<string> = new Set(['payType', 'overtimeExempt', 'wageCents', 'wages', 'wage', 'pay_type', 'overtime_exempt', 'wage_per_hour', 'wage_cents']);
+export const PAY_KEYS: ReadonlySet<string> = new Set(['payType', 'overtimeExempt', 'wageCents', 'wages', 'wage', 'pay_type', 'overtime_exempt', 'wage_per_hour', 'wage_cents', 'annualSalaryCents', 'annual_salary_cents']);
 /** Entity types that are pay or private as a whole. */
 const PAY_ENTITIES: ReadonlySet<string> = new Set(['person_pay', 'person_wage']);
 const PRIVATE_ENTITIES: ReadonlySet<string> = new Set(['person_private']);

@@ -72,6 +72,8 @@ export const personWages = crewSchema.table('person_wages', {
   personId: uuid('person_id').notNull(),
   effectiveFrom: date('effective_from').notNull(),
   wageCents: integer('wage_cents').notNull(),
+  /** The yearly amount when the wage was typed as a salary; `wageCents` then holds its hourly equivalent. */
+  annualSalaryCents: integer('annual_salary_cents'),
   note: text('note'),
   sentToPulseAt: tstz('sent_to_pulse_at'),
   version: version(),
