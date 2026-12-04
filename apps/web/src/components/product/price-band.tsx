@@ -3,7 +3,6 @@ import {
   BUNDLE_OFF,
   MORE_SEATS_ACTION,
   PLANNED_PRICE_NOTE,
-  TRIAL_LINE,
   YEARLY_OFF,
   includedSeatsLabel,
   listPrice,
@@ -48,12 +47,11 @@ export function PriceBand({ product, included }: PriceBandProps) {
     <section id="pricing" className={`section ${styles.band}`} aria-labelledby="pricing-heading">
       <div className={`container ${styles.grid}`}>
         <div>
-          <h2 id="pricing-heading" className="h2" data-reveal>
-            One price. Everything in it.
+          <h2 id="pricing-heading" className="h2">
+            Pricing
           </h2>
-          <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-            You get the whole product, not a starter tier. And it costs less when you run it alongside the
-            others.
+          <p className="lead">
+            One price for the product. It costs less when you run it with another KitStak app.
           </p>
           <ul className={styles.included}>
             {included.map((item, i) => (
@@ -90,27 +88,17 @@ export function PriceBand({ product, included }: PriceBandProps) {
           {isOpen && isProductId(product) ? (
             <a
               href={trialUrl({ products: [product], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, 'product')}
-              className="btn btn-primary btn-lg btn-block"
+              className="btn btn-primary btn-block"
             >
-              {START_LABEL}{' '}
-              <span className="btn-arrow" aria-hidden>
-                →
-              </span>
+              {START_LABEL}
             </a>
           ) : (
-            <Link href={walkthrough.href} className="btn btn-primary btn-lg btn-block">
-              {walkthrough.label}{' '}
-              <span className="btn-arrow" aria-hidden>
-                →
-              </span>
+            <Link href={walkthrough.href} className="btn btn-primary btn-block">
+              {walkthrough.label}
             </Link>
           )}
-          {isOpen ? <p className={styles.trust}>{TRIAL_LINE}</p> : null}
-          <Link href={isProductId(product) && !isPlanned ? pricingHref(product) : ROUTES.pricingPlanned} className={`text-link ${styles.calc}`}>
-            {isPlanned ? 'See all prices' : 'Price your stack'}{' '}
-            <span className="btn-arrow" aria-hidden>
-              →
-            </span>
+          <Link href={isProductId(product) && !isPlanned ? pricingHref(product) : ROUTES.pricingPlanned} className={styles.calc}>
+            {isPlanned ? 'Pricing' : 'View pricing'}
           </Link>
         </div>
       </div>

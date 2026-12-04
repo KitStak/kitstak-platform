@@ -1,65 +1,191 @@
 .hero {
-  /* Navy brand surface in light, charcoal brand surface in dark (shared tokens). */
   position: relative;
-  background: var(--surface-brand);
-  color: var(--brand-cream);
-  padding: calc(72px + clamp(64px, 9vw, 136px)) 0 clamp(88px, 10vw, 152px);
+  background: #ffffff;
+  color: var(--text-primary);
+  padding: 168px 0 0;
+  text-align: center;
   overflow: hidden;
-  isolation: isolate;
 }
-/*
- * Wave texture. The image is near black, so `screen` lets only its lighter wave lines show and the
- * brand surface keeps its own colour in both themes.
- */
 .hero::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: url('/hero/hero-texture.webp') right bottom / cover no-repeat;
-  mix-blend-mode: screen;
   pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgb(31 95 191 / 0.09), transparent 46%),
+    radial-gradient(ellipse at 100% 0%, rgb(200 16 46 / 0.07), transparent 40%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
 }
-.inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: clamp(40px, 6vw, 96px);
-  align-items: center;
+.hero > * {
+  position: relative;
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wave {
+  order: -1;
+  height: 200px;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  /* Feather the photo crop. The ribbon itself stays opaque. */
+  mask-image:
+    linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 48px), transparent),
+    linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 12px), transparent);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 48px), transparent),
+    linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 12px), transparent);
+  -webkit-mask-composite: source-in;
+}
+.wave picture,
+.wave img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 200px;
+  object-fit: cover;
+  object-position: 82% 42%;
+}
+.copy {
+  max-width: 760px;
+  margin: 0 auto;
 }
 .title {
-  font-size: clamp(40px, 5.2vw, 80px);
-  letter-spacing: -0.04em;
-  line-height: 1;
-  font-weight: 800;
-  max-width: 15ch;
+  font-size: 56px;
+  line-height: 64px;
+  letter-spacing: -1px;
+  font-weight: 600;
   text-wrap: balance;
 }
-.accent {
-  color: var(--brand-red);
-  white-space: nowrap;
+.rule {
+  display: block;
+  width: 560px;
+  max-width: 100%;
+  height: 3px;
+  margin: 16px auto 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #c8102e 0%, #f0a0ab 38%, #a8c4f3 62%, #1f5fbf 100%);
 }
 .lead {
-  margin-top: 32px;
+  margin: 16px auto 0;
   font-size: var(--type-lead);
-  line-height: 1.6;
-  max-width: 44ch;
-  color: rgb(244 241 233 / 0.78);
+  line-height: var(--type-lead-line);
+  max-width: 640px;
+  color: var(--text-secondary);
 }
 .actions {
-  margin-top: 40px;
+  margin-top: 28px;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
 }
 .note {
-  margin-top: 14px;
-  font-size: 14px;
-  line-height: 1.5;
-  font-weight: 500;
-  color: rgb(244 241 233 / 0.78);
+  margin-top: 12px;
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
+  color: var(--text-secondary);
 }
-@media (max-width: 900px) {
-  .inner {
-    grid-template-columns: 1fr;
+.shot {
+  margin: 56px auto 0;
+  max-width: 1040px;
+}
+.frame {
+  position: relative;
+  max-height: 360px;
+  background: #ffffff;
+  border: 1px solid #e5e5e0;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 0 8px 28px rgb(10 22 40 / 0.08);
+  overflow: hidden;
+  text-align: left;
+}
+.frame img {
+  width: 100%;
+  height: auto;
+}
+.frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 160px;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0), #ffffff 78%);
+  pointer-events: none;
+}
+@media (min-width: 800px) {
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 32%);
+    gap: 24px;
+    align-items: center;
+  }
+  .wave {
+    order: 0;
+    height: auto;
+    overflow: visible;
+  }
+  .wave picture,
+  .wave img {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    object-position: center;
+  }
+  .copy {
+    max-width: none;
+    margin: 0;
+    text-align: left;
+  }
+  .rule {
+    width: min(560px, 100%);
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .lead {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .actions {
+    justify-content: flex-start;
+  }
+}
+@media (min-width: 1024px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 42%);
+    gap: 40px;
+  }
+}
+@media (max-width: 640px) {
+  .hero {
+    padding-top: 128px;
+  }
+  .title {
+    font-size: 36px;
+    line-height: 44px;
+  }
+  .rule {
+    width: 300px;
+  }
+  .lead {
+    max-width: none;
+  }
+  .shot {
+    margin-top: 48px;
+  }
+  .frame {
+    max-height: 200px;
+  }
+  .frame::after {
+    height: 88px;
+  }
+  .actions :global(.btn) {
+    width: 100%;
   }
 }

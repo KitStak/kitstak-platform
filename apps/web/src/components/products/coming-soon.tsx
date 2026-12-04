@@ -23,7 +23,7 @@ const CARDS: readonly PlannedCard[] = [
   {
     id: 'crew',
     name: 'KitStak Crew',
-    title: 'For the people.',
+    title: 'Schedules, time clock and labor planning',
     body: 'Schedule the floor, clock people in at the door, and see how many people tomorrow needs.',
     points: [
       'Everyone on the floor, temps included',
@@ -38,7 +38,7 @@ const CARDS: readonly PlannedCard[] = [
   {
     id: 'ledger',
     name: 'KitStak Ledger',
-    title: 'For the money.',
+    title: 'Invoices, bills and month-end close',
     body: 'Turn WMS bill lines into invoices, collect what you are owed, pay your bills and close the month once.',
     points: [
       'Invoices from WMS bill lines and Pulse',

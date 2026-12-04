@@ -226,6 +226,9 @@ const LAYOUT_NUMBERS: ReadonlySet<string> = new Set([
   'components/pulse/pulse-shots.ts',
   'components/contact/contact-form.tsx',
   'lib/og-image.tsx',
+  // The home sample images are named for their pixel width.
+  'components/hero/hero.tsx',
+  'components/home/home-sections.tsx',
 ]);
 
 describe('no price is written on the site', () => {

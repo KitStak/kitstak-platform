@@ -2,12 +2,20 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: var(--z-header);
-  color: var(--brand-cream);
-  border-bottom: 1px solid transparent;
-  transition:
-    background-color var(--duration-slower) var(--ease-out),
-    border-color var(--duration-slower) var(--ease-out),
-    color var(--duration-slower) var(--ease-out);
+  background: #ffffff;
+  color: var(--text-primary);
+  border-bottom: 0;
+}
+.header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  height: 4px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #c8102e 0 50%, #1f5fbf 50% 100%);
 }
 .header[data-tinted] {
   background: var(--surface-brand);
@@ -97,6 +105,7 @@
   transform: rotate(180deg);
 }
 .menuWrap {
+  position: relative;
   display: flex;
   align-items: center;
   height: var(--header-h);
@@ -108,10 +117,39 @@
   gap: 8px;
 }
 .cta {
-  height: 40px;
-  padding: 0 16px;
-  font-size: var(--type-base);
+  height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
   white-space: nowrap;
+}
+.resources {
+  position: relative;
+}
+.resourcePanel {
+  position: absolute;
+  top: calc(100% - 8px);
+  left: 0;
+  z-index: 2;
+  min-width: 180px;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid #e5e5e0;
+  border-radius: 8px;
+  display: none;
+}
+.resources:hover .resourcePanel,
+.resources:focus-within .resourcePanel {
+  display: grid;
+}
+.resourcePanel a {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.resourcePanel a:hover {
+  background: #f7f7f5;
+  color: var(--brand-red);
 }
 
 .burger {
@@ -145,9 +183,15 @@
   transform: translateY(-4px) rotate(-45deg);
 }
 
+@media (max-width: 1080px) {
+  .demo {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   .nav,
-  .signIn {
+  .signIn,
+  .demo {
     display: none;
   }
   .burger {

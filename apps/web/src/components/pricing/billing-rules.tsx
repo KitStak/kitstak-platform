@@ -7,17 +7,12 @@ export function BillingRules() {
     <section id="how-billing-works" className={`section ${styles.rulesBand}`} aria-labelledby="rules-heading">
       <div className="container">
         <h2 id="rules-heading" className="h2" data-reveal>
-          How billing works.
+          Billing terms
         </h2>
-        <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-          Four rules. No surprises on your bill.
-        </p>
+        <p className="lead">How the trial, mid-cycle changes and cancellation work.</p>
         <ol className={styles.rules}>
-          {BILLING_RULES.map((rule, i) => (
-            <li key={rule.title} data-reveal style={{ '--reveal-delay': 80 * i } as React.CSSProperties}>
-              <span className={`numeral ${styles.ruleIndex}`} aria-hidden>
-                {i + 1}
-              </span>
+          {BILLING_RULES.map((rule) => (
+            <li key={rule.title}>
               <h3 className={styles.ruleTitle}>{rule.title}</h3>
               {rule.lines.map((line) => (
                 <p key={line} className={styles.ruleLine}>

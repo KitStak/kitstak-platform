@@ -24,7 +24,7 @@ const CORE_NAV: readonly ProductNav[] = [
     href: ROUTES.wms,
     name: 'KitStak WMS',
     tag: 'WMS',
-    blurb: 'Receiving, inventory and shipping, from the dock to the door.',
+    blurb: 'Inventory management for stock, orders and fulfillment.',
     status: availabilityLabel('wms'),
     links: [
       { href: `${ROUTES.wms}#inbound`, label: 'Receiving and putaway' },
@@ -38,7 +38,7 @@ const CORE_NAV: readonly ProductNav[] = [
     href: ROUTES.crm,
     name: 'KitStak CRM',
     tag: 'CRM',
-    blurb: 'Accounts, pipelines and follow-ups on boards your team shapes.',
+    blurb: 'Accounts, deals and follow-ups.',
     status: availabilityLabel('crm'),
     links: [
       { href: `${ROUTES.crm}#boards`, label: 'Boards and views' },
@@ -52,7 +52,7 @@ const CORE_NAV: readonly ProductNav[] = [
     href: ROUTES.projects,
     name: 'KitStak Projects',
     tag: 'Projects',
-    blurb: 'Plans, tasks and timelines tied to the deals and orders they are for.',
+    blurb: 'Tasks and timelines for client work.',
     status: availabilityLabel('projects'),
     links: [
       { href: `${ROUTES.projects}#tasks`, label: 'Tasks and quick add' },
@@ -66,7 +66,7 @@ const CORE_NAV: readonly ProductNav[] = [
     href: ROUTES.pulse,
     name: 'KitStak Pulse',
     tag: 'Pulse',
-    blurb: 'Profit by job, client and extra service, so you know which jobs make money.',
+    blurb: 'Profit by job, client and service.',
     status: availabilityLabel('pulse'),
     links: [
       { href: `${ROUTES.pulse}#profit`, label: 'Profit by job and client' },
@@ -96,7 +96,7 @@ const ANNOUNCED_NAV: readonly ProductNav[] = [
     href: ROUTES.crew,
     name: 'KitStak Crew',
     tag: 'Crew',
-    blurb: 'Shifts, a time clock and the labor plan for the floor.',
+    blurb: 'Schedules, time clock and labor planning for the floor.',
     status: crewStatus,
     links: liveLinks(crewStatus, [
       { href: `${ROUTES.crew}#shifts`, label: 'Shifts and schedule' },
@@ -110,7 +110,7 @@ const ANNOUNCED_NAV: readonly ProductNav[] = [
     href: ROUTES.ledger,
     name: 'KitStak Ledger',
     tag: 'Ledger',
-    blurb: 'Invoices, collections, bills and one month-end close.',
+    blurb: 'Invoices, collections, bills and month-end close.',
     status: ledgerStatus,
     links: liveLinks(ledgerStatus, [
       { href: `${ROUTES.ledger}#invoices`, label: 'Invoices' },
@@ -130,14 +130,16 @@ export const PRODUCT_NAV: readonly ProductNav[] = [
 /** Crew or Ledger while it is "Coming soon". Empty now that both are live. */
 export const PLANNED_NAV: readonly ProductNav[] = ANNOUNCED_NAV.filter((product) => product.status !== null);
 
-/** Top-level header links (the Products menu is rendered separately, before these). */
+/** Top-level header links. Products and Resources are menus rendered beside these. */
 export const PRIMARY_NAV: readonly NavLink[] = [
-  { href: ROUTES.platform, label: 'Platform' },
   { href: ROUTES.customers, label: 'Customers' },
+  { href: ROUTES.pricing, label: 'Pricing' },
+];
+
+/** Docs and articles, grouped under Resources. */
+export const RESOURCES_NAV: readonly NavLink[] = [
   { href: ROUTES.docs, label: 'Docs' },
   { href: ROUTES.articles, label: 'Articles' },
-  { href: ROUTES.pricing, label: 'Pricing' },
-  { href: ROUTES.contact, label: 'Contact' },
 ];
 
 /** Routes that light up the Products menu trigger. */

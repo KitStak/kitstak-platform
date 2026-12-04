@@ -84,7 +84,7 @@ describe.each(ANNOUNCED_APP_IDS)('%s go-live switch', (app) => {
     expect(PRODUCT_NAV.some((product) => product.id === app)).toBe(live);
     expect(PLANNED_NAV.some((product) => product.id === app)).toBe(!live);
     if (live) {
-      expect(startLink(app).label).toBe(`Start with ${app === 'crew' ? 'Crew' : 'Ledger'}`);
+      expect(startLink(app).label).toBe('Start free trial');
       expect(STARTABLE_STACK).toContain(app);
     } else {
       expect(startLink(app)).toEqual({ href: notifyHref(app), label: NOTIFY_LABEL });

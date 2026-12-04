@@ -4,7 +4,6 @@ import styles from '@/components/articles/articles.module.css';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { JsonLd } from '@/components/json-ld';
-import { PageEffects } from '@/components/page-effects';
 import { DISCLOSURE, SECURITY_GROUPS } from '@/components/security/security-content';
 import sec from '@/components/security/security.module.css';
 import { CONTACT, ROUTES } from '@/components/site-links';
@@ -14,7 +13,7 @@ const DESCRIPTION =
   'How KitStak protects your accounts, your data and your payments: hashed passwords, lockout, organization scoping, Stripe for cards, TLS and responsible disclosure.';
 
 export const metadata: Metadata = {
-  title: 'Security at KitStak - how we protect your data',
+  title: 'Security - KitStak',
   description: DESCRIPTION,
   alternates: { canonical: ROUTES.security },
   openGraph: { title: 'Security at KitStak', description: DESCRIPTION, url: ROUTES.security },
@@ -23,19 +22,17 @@ export const metadata: Metadata = {
 export default function SecurityPage() {
   return (
     <>
-      <PageEffects />
       <Header />
       <main id="main">
         <JsonLd data={breadcrumbLd([{ name: 'Security', path: ROUTES.security }])} />
         <section className={styles.hero} aria-labelledby="security-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Security</p>
             <h1 id="security-heading" className={styles.heroTitle}>
-              Your orders, stock and customers, kept safe.
+              Security
             </h1>
             <p className={styles.heroLead}>
-              KitStak holds the records your business runs on. Here is how we protect them, in plain words.
-              Everything on this page is how the apps work today.
+              KitStak holds the records a warehouse runs on. This page describes how accounts, data and payments
+              are protected today.
             </p>
             <p className={styles.meta}>
               {SECURITY_GROUPS.map((group) => (
@@ -78,12 +75,9 @@ export default function SecurityPage() {
               </div>
               <div className={sec.actions}>
                 <a href={`mailto:${CONTACT.email}?subject=Security`} className="btn btn-primary">
-                  Report a problem{' '}
-                  <span className="btn-arrow" aria-hidden>
-                    →
-                  </span>
+                  Report a vulnerability
                 </a>
-                <a href="/.well-known/security.txt" className="btn btn-ghost-inverse">
+                <a href="/.well-known/security.txt" className="btn btn-ghost">
                   security.txt
                 </a>
               </div>
@@ -91,7 +85,7 @@ export default function SecurityPage() {
             <p style={{ color: 'var(--text-secondary)' }}>
               More detail on what we collect and why is in the{' '}
               <Link href={ROUTES.privacy}>privacy policy</Link>. A question this page does not answer?{' '}
-              <Link href={ROUTES.contact}>Talk to us</Link>.
+              <Link href={ROUTES.contact}>Contact</Link>.
             </p>
           </div>
         </section>

@@ -19,8 +19,9 @@
   line-height: 1.1;
 }
 .count {
-  font-size: 56px;
-  color: var(--brand-red);
+  font-size: inherit;
+  color: inherit;
+  font-weight: 600;
 }
 .groupNote {
   margin-top: 12px;
@@ -44,15 +45,9 @@
   background: var(--surface-panel);
   font-weight: var(--weight-semibold);
   font-size: var(--type-md);
-  transition:
-    border-color var(--duration-normal) var(--ease-out),
-    transform var(--duration-slow) var(--ease-site),
-    box-shadow var(--duration-slow) var(--ease-out);
 }
 .names li:hover {
   border-color: var(--border-strong);
-  transform: translateY(-2px);
-  box-shadow: var(--elevation-md);
 }
 @media (max-width: 800px) {
   .group {

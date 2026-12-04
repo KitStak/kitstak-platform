@@ -3,64 +3,58 @@ import { JsonLd } from '@/components/json-ld';
 import { breadcrumbLd } from '@/lib/seo';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { ClosingSection } from '@/components/closing/closing-section';
 import { ContactForm } from '@/components/contact/contact-form';
 import styles from '@/components/contact/contact.module.css';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
-import { PageEffects } from '@/components/page-effects';
-import { ROUTES, START_LABEL, startFreeHref } from '@/components/site-links';
-import { StakMark } from '@/components/stak-mark';
+import { DEMO_LABEL, PRICING_LINK_LABEL, ROUTES, START_LABEL, startFreeHref } from '@/components/site-links';
 
 export const metadata: Metadata = {
-  title: 'Contact KitStak - talk to the founder',
-  description: 'Talk to the founder, book a walkthrough of the CRM, the WMS, Projects or Pulse, or ask about pricing and bundles.',
+  title: 'Book a demo - KitStak',
+  description: 'Book a demo of KitStak WMS, CRM, Projects or Pulse, or ask about pricing.',
   alternates: { canonical: '/contact' },
 };
 
 const PATHS = [
   {
-    title: 'Set it up yourself',
-    body: 'Four fields, then pick your apps. No call needed.',
+    title: 'Start a trial',
+    body: 'Create an account and pick the apps.',
     href: startFreeHref(),
     label: START_LABEL,
   },
   {
-    title: 'See what it costs',
-    body: 'Price any of the six apps, or a bundle, for your team.',
+    title: 'Pricing',
+    body: 'See the price for any of the six apps, or a mix.',
     href: ROUTES.pricing,
-    label: 'Price your stack',
+    label: PRICING_LINK_LABEL,
   },
   {
-    title: 'Read up first',
-    body: 'Every feature of every product, chapter by chapter.',
-    href: ROUTES.products,
-    label: 'Compare products',
+    title: 'Documentation',
+    body: 'Read the guides before the call.',
+    href: ROUTES.docs,
+    label: 'Documentation',
   },
 ] as const;
 
 export default function ContactPage() {
   return (
     <>
-      <PageEffects />
       <Header />
       <main id="main">
         <JsonLd data={breadcrumbLd([{ name: 'Contact', path: '/contact' }])} />
         <section id="top" className={styles.hero} aria-labelledby="contact-heading">
           <div className={`container ${styles.heroInner}`}>
             <div className={styles.heroCopy}>
-              <StakMark lit="both" size={48} />
               <h1 id="contact-heading" className={styles.title}>
-                Talk to the founder.
+                {DEMO_LABEL}
               </h1>
               <p className={styles.lead}>
-                Skip the sales team. Ask your question and get an answer from the person responsible for every product,
-                start to finish.
+                Tell us about the warehouse, the clients and the billing, and we will show KitStak against that work.
               </p>
               <ul className={styles.promises}>
-                <li>Twenty minutes, your operation, no slides</li>
-                <li>A straight answer on whether it fits</li>
-                <li>A setup plan you can follow on your own</li>
+                <li>A call about your operation</li>
+                <li>A look at whether the products fit</li>
+                <li>A setup plan you can follow after the call</li>
               </ul>
             </div>
             <div className={styles.formCard}>
@@ -74,7 +68,7 @@ export default function ContactPage() {
         <section className="section" aria-labelledby="paths-heading">
           <div className="container">
             <h2 id="paths-heading" className="h2" data-reveal>
-              Or skip the call.
+              Other ways to reach us
             </h2>
             <ul className={styles.paths}>
               {PATHS.map((path, i) => (
@@ -82,14 +76,13 @@ export default function ContactPage() {
                   <h3>{path.title}</h3>
                   <p>{path.body}</p>
                   <Link href={path.href} className="text-link">
-                    {path.label} <span className="btn-arrow" aria-hidden>→</span>
+                    {path.label}
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
         </section>
-        <ClosingSection />
       </main>
       <Footer />
     </>

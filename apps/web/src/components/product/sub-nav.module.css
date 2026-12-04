@@ -2,52 +2,64 @@
   position: sticky;
   top: var(--header-h);
   z-index: var(--z-sticky);
-  background: var(--surface-app);
-  border-bottom: 1px solid var(--border-subtle);
-  transition: box-shadow var(--duration-slow) var(--ease-out);
-}
-.bar[data-stuck] {
-  box-shadow: var(--elevation-sticky);
+  background: #ffffff;
+  border-bottom: 1px solid #e5e5e0;
 }
 .inner {
   display: flex;
-  align-items: center;
-  gap: 20px;
-  height: var(--subnav-h);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  height: auto;
+  padding-top: 8px;
 }
-
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
 .switch {
   display: flex;
-  flex: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 3px;
-  border-radius: var(--radius-md);
-  background: var(--surface-selected);
+  border-radius: 8px;
+  background: #f7f7f5;
+}
+.switch::-webkit-scrollbar {
+  display: none;
 }
 .switch a {
+  flex: none;
   padding: 5px 12px;
-  border-radius: var(--radius-sm);
-  font-size: var(--type-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--text-muted);
-  transition:
-    color var(--duration-normal) var(--ease-out),
-    background-color var(--duration-normal) var(--ease-out);
+  border-radius: 8px;
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
-.switch a:hover {
-  color: var(--text-primary);
-}
+.switch a:hover,
 .switch a[aria-current='page'] {
-  background: var(--surface-panel);
+  background: #ffffff;
   color: var(--text-primary);
-  box-shadow: var(--elevation-xs), 0 0 0 1px var(--segment-ring);
 }
-
+.cta {
+  flex: none;
+  font-size: var(--type-small);
+  line-height: var(--type-small-line);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .sections {
-  flex: 1;
   min-width: 0;
 }
 .sections ul {
-  /* Positioned so each link's offsetLeft is measured from this scroll track. */
   position: relative;
   display: flex;
   gap: 2px;
@@ -56,9 +68,6 @@
   list-style: none;
   overflow-x: auto;
   scrollbar-width: none;
-  /* Soft edges so a link scrolled half out of view fades instead of being cut. */
-  padding: 0 12px;
-  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
 }
 .sections ul::-webkit-scrollbar {
   display: none;
@@ -67,12 +76,11 @@
   position: relative;
   display: block;
   padding: 0 12px;
-  line-height: var(--subnav-h);
-  font-size: var(--type-base);
-  font-weight: var(--weight-medium);
-  color: var(--text-muted);
+  line-height: 44px;
+  font-size: var(--type-small);
+  font-weight: 600;
+  color: var(--text-secondary);
   white-space: nowrap;
-  transition: color var(--duration-normal) var(--ease-out);
 }
 .sections a::after {
   content: '';
@@ -81,10 +89,9 @@
   right: 12px;
   bottom: 0;
   height: 2px;
-  background: var(--primary);
+  background: var(--brand-red);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform var(--duration-slower) var(--ease-site);
 }
 .sections a:hover,
 .sections a[aria-current='location'] {
@@ -93,80 +100,8 @@
 .sections a[aria-current='location']::after {
   transform: scaleX(1);
 }
-.sections a:focus-visible {
-  outline-offset: -3px;
-}
-
-.cta {
-  flex: none;
-  display: inline-flex;
-  gap: 8px;
-  padding: 6px 0;
-  font-size: var(--type-base);
-  font-weight: var(--weight-semibold);
-  opacity: 0;
-  transform: translateY(6px);
-  pointer-events: none;
-  transition:
-    opacity var(--duration-slow) var(--ease-out),
-    transform var(--duration-slower) var(--ease-site);
-}
-.cta span {
-  color: var(--brand-red);
-  transition: transform var(--duration-slow) var(--ease-site);
-}
-.cta:hover span {
-  transform: translateX(4px);
-}
-/* The header carries the action until this bar sticks; then the bar's own takes over. */
-.bar[data-stuck] .cta {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-.cta:focus-visible {
-  opacity: 1;
-  transform: none;
-}
-
 @media (max-width: 720px) {
   .cta {
     display: none;
-  }
-  .inner {
-    gap: 12px;
-  }
-}
-/*
- * Phones: five product pills leave no room for the section links on one row. The switch gets its
- * own row, and that row slides under the header once the bar sticks, so only the section links
- * stay pinned.
- */
-@media (max-width: 560px) {
-  .bar {
-    --switch-row: 44px;
-    top: calc(var(--header-h) - var(--switch-row));
-  }
-  .inner {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    height: auto;
-  }
-  .switch {
-    height: 32px;
-    margin: 6px 0;
-  }
-  .switch a {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    padding: 0 6px;
-  }
-  .sections ul {
-    margin: 0 -12px;
-  }
-  .sections a {
-    line-height: 44px;
   }
 }

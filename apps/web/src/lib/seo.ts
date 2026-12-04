@@ -43,9 +43,9 @@ export function organizationLd(): Thing {
     url: SITE_URL,
     logo: absoluteUrl('/brand/kitstak-icon-512.png'),
     email: CONTACT.email,
-    slogan: 'Sell it. Stock it. Ship it.',
+    slogan: 'Your everyday business suite.',
     description:
-      'KitStak is one platform for a CRM, a WMS, Projects, Pulse, Crew and Ledger, on one database and one sign-in.',
+      'Customers and sales, projects, inventory, job profit, people and finances in one system, for growing businesses.',
     contactPoint: [
       { '@type': 'ContactPoint', contactType: 'sales', email: CONTACT.email, url: absoluteUrl('/contact') },
       {
@@ -91,7 +91,7 @@ const APP_FACTS: Readonly<Record<SiteProductId, AppFacts>> = {
     path: '/wms',
     category: 'BusinessApplication',
     description:
-      'Warehouse management from the dock to the door: receiving, locations, counts, pick, pack, ship, returns and 3PL client billing.',
+      'Inventory management for stock, orders and fulfillment: receiving, locations, counts, pick, pack, ship and returns.',
   },
   projects: {
     name: 'KitStak Projects',
@@ -110,14 +110,14 @@ const APP_FACTS: Readonly<Record<SiteProductId, AppFacts>> = {
     path: '/crew',
     category: 'BusinessApplication',
     description:
-      'People, shifts, a time clock, attendance, skills and labor planning for kitting, 3PL and contract packaging floors.',
+      'Schedules, time clock and labor planning for the floor.',
   },
   ledger: {
     name: 'KitStak Ledger',
     path: '/ledger',
     category: 'BusinessApplication',
     description:
-      'Invoices, collections, vendor bills, expenses, bank reconciliation and month-end close for kitting, 3PL and contract packaging shops.',
+      'Invoices, collections, bills and month-end close.',
   },
 };
 

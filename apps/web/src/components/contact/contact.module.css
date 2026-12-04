@@ -1,8 +1,7 @@
 .hero {
-  --stak-lower: #8f122c;
-  background: var(--surface-brand);
-  color: var(--brand-cream);
-  padding: calc(var(--header-h) + clamp(40px, 6vw, 88px)) 0 clamp(64px, 8vw, 112px);
+  background: #ffffff;
+  color: var(--text-primary);
+  padding: 112px 0 64px;
 }
 .heroInner {
   display: grid;
@@ -16,11 +15,11 @@
   animation: rise 900ms var(--ease-site) both;
 }
 .title {
-  margin-top: 28px;
-  font-size: clamp(40px, 5.4vw, 76px);
-  letter-spacing: -0.045em;
-  line-height: 0.96;
-  font-weight: 800;
+  margin-top: 0;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
+  letter-spacing: -1px;
+  font-weight: 600;
   text-wrap: balance;
 }
 .lead {
@@ -47,8 +46,8 @@
   border-radius: var(--radius-xl);
   background: var(--surface-panel);
   color: var(--text-primary);
-  box-shadow: var(--elevation-modal);
-  animation: rise 1000ms 150ms var(--ease-site) both;
+  border: 1px solid #e5e5e0;
+  box-shadow: none;
 }
 .formFallback {
   min-height: 560px;

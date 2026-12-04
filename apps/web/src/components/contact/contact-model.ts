@@ -15,18 +15,18 @@ import type { SiteProductId } from '../site-links';
 const ALL_TOPICS = [
   {
     id: 'founder',
-    label: 'Talk to the founder',
-    note: 'Twenty minutes on a call about your operation and whether KitStak fits it.',
-    prompt: 'What should the founder know before the call? Include a few times that work.',
-    action: 'Request a call',
-    subject: 'Talk to the founder',
+    label: 'Book a demo',
+    note: 'A call about your warehouse, clients and billing, and whether KitStak fits.',
+    prompt: 'What should we know before the call? Include a few times that work.',
+    action: 'Book a demo',
+    subject: 'Book a demo',
   },
   {
     id: 'demo',
-    label: 'Book a walkthrough',
-    note: 'A guided tour of any app or the whole stack, using an operation like yours.',
+    label: 'See a product',
+    note: 'A look at any of the six apps, using an operation like yours.',
     prompt: 'Which product do you want to see, and what does your operation look like?',
-    action: 'Request a walkthrough',
+    action: 'Book a demo',
     subject: 'Walkthrough request',
   },
   {

@@ -19,7 +19,6 @@ import {
   FAQ,
   FAQ_TITLE,
   HERO,
-  HERO_FACTS,
   LOG_FEATURES,
   META,
   PLAN_FEATURES,
@@ -123,15 +122,13 @@ export default function PulsePage() {
         <ProductHero
           product={HERO.product}
           app="pulse"
-          lines={HERO.lines}
+          title={HERO.title}
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
           visual={<PulseHeroVisual />}
           badge={availabilityLabel('pulse') ?? undefined}
           layout="stacked"
-          facts={HERO_FACTS}
-          phoneFacts={2}
         />
         <SubNav current="pulse" sections={SECTIONS} cta={PRIMARY} />
 

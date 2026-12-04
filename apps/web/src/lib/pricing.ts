@@ -57,8 +57,11 @@ export const BUNDLE_OFF = percentLabel(CATALOG.bundlePercentOff);
 export const YEARLY_OFF = percentLabel(CATALOG.yearlyPercentOff);
 /** 14: days in the free trial. */
 export const TRIAL_DAYS = CATALOG.trialDays;
-/** The line that sits under every start button. */
+/** Older phrase still read by a few billing sentences. Heroes use HERO_TRIAL_NOTE, once per page. */
 export const TRIAL_LINE = `${TRIAL_DAYS} days free. No card needed.`;
+
+/** The one trial line under a page's primary button. */
+export const HERO_TRIAL_NOTE = `${TRIAL_DAYS}-day free trial. No credit card.`;
 
 /** Any app with a page on the site: one you can buy, or Crew and Ledger, which you cannot buy yet. */
 export type PricedProductId = ProductId | PlannedProductId;

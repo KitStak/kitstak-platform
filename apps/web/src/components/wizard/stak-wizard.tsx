@@ -134,7 +134,7 @@ export function StakWizard() {
           </ol>
           <div className={styles.topLinks}>
             <Link href={ROUTES.founder} className={styles.help}>
-              Talk to the founder
+              Book a demo
             </Link>
             <Link href={ROUTES.products} className={styles.exit} aria-label="Exit setup">
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>

@@ -514,7 +514,7 @@ export const ARTICLES: readonly Article[] = [
       },
       {
         type: 'p',
-        text: 'Thinking about a move to [KitStak CRM](/crm)? [Talk to the founder](/contact?topic=founder) about your boards before you start. It is the same founder who ran this one.',
+        text: 'Thinking about a move to [KitStak CRM](/crm)? [Book a demo](/contact?topic=demo) and we can look at your boards before you start.',
       },
     ],
     cta: {

@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { LINKS, ROUTES, START_LABEL, startFreeHref } from '../site-links';
+import { DEMO_LABEL, LINKS, ROUTES, START_LABEL, startFreeHref } from '../site-links';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
-import { PLANNED_NAV, PRIMARY_NAV, PRODUCT_NAV, isCurrentPath } from './nav-data';
+import { PLANNED_NAV, PRIMARY_NAV, PRODUCT_NAV, RESOURCES_NAV, isCurrentPath } from './nav-data';
 
 /** The drawer lists the live apps, then the ones coming soon, in one list. */
 const DRAWER_PRODUCTS = [...PRODUCT_NAV, ...PLANNED_NAV];
@@ -88,8 +88,8 @@ export function MobileMenu({ id, isOpen, pathname, onClose }: MobileMenuProps) {
             >
               <StakMark lit="both" size={40} />
               <span>
-                <span className={styles.productName}>The whole stack</span>
-                <span className={styles.blurb}>Compare the products and see what you save.</span>
+                <span className={styles.productName}>All products</span>
+                <span className={styles.blurb}>Compare the products and how they fit together.</span>
               </span>
             </Link>
           </li>
@@ -107,20 +107,26 @@ export function MobileMenu({ id, isOpen, pathname, onClose }: MobileMenuProps) {
               </Link>
             </li>
           ))}
-          <li style={{ '--i': PRIMARY_NAV.length + DRAWER_PRODUCTS.length + 1 } as React.CSSProperties}>
-            <Link href={ROUTES.founder} onClick={onClose}>
-              Talk to the founder
-            </Link>
-          </li>
+          {RESOURCES_NAV.map((item, i) => (
+            <li key={item.href} style={{ '--i': i + PRIMARY_NAV.length + DRAWER_PRODUCTS.length + 1 } as React.CSSProperties}>
+              <Link
+                href={item.href}
+                aria-current={isCurrentPath(pathname, item.href) ? 'page' : undefined}
+                onClick={onClose}
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
         </ul>
 
         <div className={styles.actions}>
           <a href={startFreeHref()} className="btn btn-primary">
-            {START_LABEL}{' '}
-            <span className="btn-arrow" aria-hidden>
-              →
-            </span>
+            {START_LABEL}
           </a>
+          <Link href={ROUTES.demo} className="btn btn-ghost" onClick={onClose}>
+            {DEMO_LABEL}
+          </Link>
           <a href={LINKS.portal} className="btn btn-ghost">
             Sign in
           </a>

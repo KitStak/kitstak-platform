@@ -1,9 +1,8 @@
 /* ------------------------------------------------------------ Hero (navy) */
 .hero {
-  background: var(--surface-brand);
-  color: var(--brand-cream);
-  /* Extra room at the bottom: the price cards rise into the navy. */
-  padding: calc(var(--header-h) + clamp(32px, 4vw, 56px)) 0 clamp(120px, 12vw, 160px);
+  background: #ffffff;
+  color: var(--text-primary);
+  padding: 112px 0 48px;
 }
 .heroInner {
   display: grid;
@@ -15,28 +14,18 @@
   color: var(--on-brand-muted);
 }
 .heroTitle {
-  margin-top: 12px;
-  font-size: clamp(38px, 5vw, 72px);
-  letter-spacing: -0.045em;
-  line-height: 1;
-  font-weight: 800;
+  font-size: var(--type-h1);
+  line-height: var(--type-h1-line);
+  letter-spacing: -1px;
+  font-weight: 600;
   text-wrap: balance;
 }
-.heroTitle span {
-  display: block;
-  animation: rise 900ms var(--ease-site) both;
-}
-.heroTitle span:last-child {
-  color: var(--brand-red);
-  animation-delay: 110ms;
-}
 .heroLead {
-  margin-top: 24px;
-  font-size: var(--type-lead);
-  line-height: 1.6;
+  margin-top: 16px;
+  font-size: 18px;
+  line-height: 28px;
   max-width: 60ch;
-  color: var(--on-brand-muted);
-  animation: rise 900ms 220ms var(--ease-site) both;
+  color: var(--text-secondary);
 }
 .heroToggle {
   margin-top: 28px;

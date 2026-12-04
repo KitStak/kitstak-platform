@@ -18,14 +18,17 @@ interface ProductHeroProps {
   /** Product tag shown beside the mark, e.g. "KitStak WMS". */
   readonly product: string;
   readonly app: AppId;
-  /** Headline, one short line per entry. The last line is set in KitStak Red. */
-  readonly lines: readonly string[];
+  /** One sentence-case heading. Preferred on marketing pages. */
+  readonly title?: string;
+  /** Kept for Crew and Ledger, which still pass a line list. Rendered without a red last line. */
+  readonly lines?: readonly string[];
   readonly lead: string;
   readonly primary: HeroAction;
   readonly secondary: HeroAction;
   readonly visual: React.ReactNode;
-  readonly facts: readonly HeroFact[];
-  /** Optional short status shown beside the breadcrumb (e.g. "New"). */
+  /** Accepted so existing pages compile. The stat strip is not rendered. */
+  readonly facts?: readonly HeroFact[];
+  /** Status beside the product name, such as "Coming soon" on Crew and Ledger. */
   readonly badge?: string;
   /**
    * `stacked` puts the visual under the copy at the full width of the page. For a wide picture, such
@@ -42,6 +45,7 @@ const CRUMB_ICON_SIZE = 30;
 export function ProductHero({
   product,
   app,
+  title,
   lines,
   lead,
   primary,
@@ -50,8 +54,8 @@ export function ProductHero({
   facts,
   badge,
   layout = 'split',
-  phoneFacts,
 }: ProductHeroProps) {
+  const heading = title ?? lines?.join(' ') ?? product;
   return (
     <section id="top" className={styles.hero} aria-labelledby="hero-heading">
       <div className={`container ${styles.inner}`} data-layout={layout}>
@@ -66,39 +70,31 @@ export function ProductHero({
             {badge ? <span className={styles.badge}>{badge}</span> : null}
           </nav>
           <h1 id="hero-heading" className={styles.title}>
-            {lines.map((line) => (
-              <span key={line} className={styles.line}>
-                {line}
-              </span>
-            ))}
+            {heading}
           </h1>
           <div className={styles.pitch}>
             <p className={styles.lead}>{lead}</p>
             <div className={styles.actions}>
-              <Link href={primary.href} className="btn btn-primary btn-lg">
-                {primary.label}{' '}
-                <span className="btn-arrow" aria-hidden>
-                  →
-                </span>
+              <Link href={primary.href} className="btn btn-primary">
+                {primary.label}
               </Link>
-              <Link href={secondary.href} className="btn btn-ghost-inverse btn-lg">
+              <Link href={secondary.href} className="btn btn-ghost">
                 {secondary.label}
               </Link>
             </div>
           </div>
+          {facts && facts.length > 0 ? (
+            <dl className={styles.facts}>
+              {facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt className={styles.factValue}>{fact.value}</dt>
+                  <dd className={styles.factLabel}>{fact.label}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
         </div>
         <div className={styles.visual}>{visual}</div>
-      </div>
-
-      <div className={`container ${styles.factsWrap}`}>
-        <dl className={styles.facts} data-phone-facts={phoneFacts}>
-          {facts.map((fact, i) => (
-            <div key={fact.label} style={{ '--i': i } as React.CSSProperties}>
-              <dt className={`numeral ${styles.factValue}`}>{fact.value}</dt>
-              <dd className={styles.factLabel}>{fact.label}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
     </section>
   );

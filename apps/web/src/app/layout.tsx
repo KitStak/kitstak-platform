@@ -35,13 +35,13 @@ export const metadata: Metadata = {
   alternates: {
     types: { 'application/rss+xml': [{ url: '/articles/feed.xml', title: 'KitStak articles' }] },
   },
-  title: 'KitStak - CRM, WMS, Projects, Pulse, Crew and Ledger on one stack',
+  title: 'KitStak - your everyday business suite',
   description: PULSE_IS_LIVE
-    ? 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Crew runs the floor and Ledger runs the money. Use one app or any mix.'
-    : 'KitStak runs your customers, your warehouse and your projects on one database and one sign-in. Pulse shows the profit on every job. Use the CRM, the WMS, Projects or any mix. Pulse is coming soon.',
+    ? 'Customers and sales, projects, inventory, job profit, people and finances in one system, for growing businesses.'
+    : 'Customers and sales, projects, inventory, job profit, people and finances in one system, for growing businesses. Pulse is coming soon.',
   openGraph: {
     title: 'KitStak',
-    description: 'CRM, WMS, Projects, Pulse, Crew and Ledger on one stack.',
+    description: 'Your everyday business suite.',
     url: 'https://kitstak.com',
     siteName: 'KitStak',
     type: 'website',
@@ -51,15 +51,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f1e9' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0e10' },
-  ],
+  themeColor: '#ffffff',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${bebas.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      // Shared tokens follow the OS dark theme unless this is set. The marketing site stays light.
+      data-theme="light"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${bebas.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Static string: marks JS as available before first paint so scroll reveals do not flash. */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />

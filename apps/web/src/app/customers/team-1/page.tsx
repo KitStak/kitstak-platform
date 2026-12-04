@@ -6,7 +6,6 @@ import {
   FLOOR,
   FLOOR_JOBS,
   MOVE_STEPS,
-  STATS,
   TEAM1,
   TODAY,
 } from '@/components/customers/team1-content';
@@ -14,11 +13,10 @@ import styles from '@/components/customers/customers.module.css';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { JsonLd } from '@/components/json-ld';
-import { PageEffects } from '@/components/page-effects';
 import { ROUTES, START_LABEL, startFreeHref } from '@/components/site-links';
 import { absoluteUrl, breadcrumbLd } from '@/lib/seo';
 
-const TITLE = 'How Team 1 moved its CRM off monday.com in one day';
+const TITLE = 'How Team 1 moved its CRM and warehouse onto KitStak';
 const DESCRIPTION =
   'Team 1 moved 28 boards and 210 items off monday.com in one day and put seven people on one sign-in. KitStak WMS was built on its floor.';
 
@@ -47,7 +45,6 @@ function initials(name: string): string {
 export default function Team1Page() {
   return (
     <>
-      <PageEffects />
       <Header />
       <main id="main">
         <JsonLd
@@ -75,12 +72,11 @@ export default function Team1Page() {
               <Link href={ROUTES.customers}>Customers</Link> / {TEAM1.name}
             </p>
             <h1 id="story-heading" className={styles.title}>
-              Two tools, one person in between. Now one stack.
+              How Team 1 moved its CRM and warehouse onto KitStak
             </h1>
             <p className={styles.lead}>
-              Team 1 ran its clients in monday.com and its warehouse in Logiwa. Nothing connected them except
-              the people who had to copy between them. On {MOVED}, Team 1 moved its CRM onto KitStak in a
-              single day.
+              Team 1 ran its clients in monday.com and its warehouse in Logiwa. The two systems were joined by
+              hand. On {MOVED}, Team 1 moved its CRM onto KitStak in one day.
             </p>
             <p className={styles.facts}>
               <span>
@@ -96,14 +92,6 @@ export default function Team1Page() {
                 <strong>Runs</strong> KitStak CRM
               </span>
             </p>
-            <dl className={styles.stats}>
-              {STATS.map((stat) => (
-                <div key={stat.label} className={`${styles.stat} ${styles.statPair}`}>
-                  <dt className={styles.statLabel}>{stat.label}</dt>
-                  <dd className={styles.statValue}>{stat.value}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
         </section>
 
@@ -131,11 +119,10 @@ export default function Team1Page() {
           <div className={`container ${styles.split}`}>
             <div data-reveal>
               <h2 id="before-heading" className={styles.sectionTitle}>
-                Before: good tools, no bridge.
+                Before KitStak
               </h2>
               <p className={styles.sectionLead}>
-                Both tools did their job. The cost was in the gap between them, and it was paid in copying and
-                in questions nobody could answer quickly.
+                Both tools did their job. The cost was the copying between them.
               </p>
             </div>
             <ul className={styles.beforeList} data-reveal>
@@ -150,7 +137,7 @@ export default function Team1Page() {
           <div className={`container ${styles.split}`}>
             <div data-reveal>
               <h2 id="move-heading" className={styles.sectionTitle}>
-                The move, step by step.
+                The migration
               </h2>
               <p className={styles.sectionLead}>
                 28 boards and 210 items, with their groups, subitems, people, dates and statuses. Done in one
@@ -158,10 +145,7 @@ export default function Team1Page() {
               </p>
               <p className={styles.sectionLead}>
                 <Link href="/articles/moving-off-monday-com" className="text-link">
-                  The full migration checklist{' '}
-                  <span className="btn-arrow" aria-hidden>
-                    →
-                  </span>
+                  The migration checklist
                 </Link>
               </p>
             </div>
@@ -182,7 +166,7 @@ export default function Team1Page() {
           <div className={`container ${styles.split}`}>
             <div data-reveal>
               <h2 id="floor-heading" className={styles.sectionTitle}>
-                A warehouse app built on a real floor.
+                Running the warehouse on KitStak WMS
               </h2>
               <p className={styles.sectionLead}>
                 KitStak WMS was built against Team 1’s own floor, so it speaks the floor’s language. The codes
@@ -208,7 +192,7 @@ export default function Team1Page() {
         <section className="section" aria-labelledby="today-heading">
           <div className="container">
             <h2 id="today-heading" className={styles.sectionTitle} data-reveal>
-              Team 1 today.
+              Results
             </h2>
             <ul className={styles.today} style={{ marginTop: 40 }}>
               {TODAY.map((item) => (
@@ -219,19 +203,16 @@ export default function Team1Page() {
               ))}
             </ul>
             <p style={{ marginTop: 48, display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-              <a href={startFreeHref()} className="btn btn-primary btn-lg">
-                {START_LABEL}{' '}
-                <span className="btn-arrow" aria-hidden>
-                  →
-                </span>
+              <a href={startFreeHref()} className="btn btn-primary">
+                {START_LABEL}
               </a>
-              <Link href={ROUTES.founder} className="btn btn-ghost btn-lg">
-                Plan your move with the founder
+              <Link href={ROUTES.demo} className="btn btn-ghost">
+                Book a demo
               </Link>
             </p>
           </div>
         </section>
-        <ClosingSection />
+        <ClosingSection title="Try KitStak free for 14 days" />
       </main>
       <Footer />
     </>

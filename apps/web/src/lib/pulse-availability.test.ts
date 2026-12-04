@@ -190,12 +190,12 @@ describe.skipIf(!PULSE_IS_LIVE)('once Pulse is open', () => {
     expect(getStartedHref('pulse')).toBe('/get-started?stack=pulse');
     expect(getStartedHref(FULL_STACK)).toBe('/get-started?stack=crm,wms,projects,pulse,crew,ledger');
     // A product's own start button takes the short road: straight to portal sign-up with that app on.
-    expect(startLink('pulse')).toEqual({ href: startFreeHref('pulse', 'product'), label: 'Start with Pulse' });
+    expect(startLink('pulse')).toEqual({ href: startFreeHref('pulse', 'product'), label: 'Start free trial' });
     expect(startFreeHref('pulse', 'product')).toBe(`${LINKS.portal}/signup?products=pulse&seats=1&warehouses=1&people=1&billing=monthly&src=product`);
     expect(STARTABLE_STACK).toEqual(FULL_STACK);
     expect(availabilityLabel('pulse')).toBeNull();
-    expect(SURFACES['products cards']).toContain('Start with Pulse');
-    // No live app is ever labelled "Coming soon".
+    expect(SURFACES['products cards']).toContain('Start free trial');
+    // No live app is labelled "Coming soon".
     expect(PRODUCT_NAV.every((product) => product.status === null)).toBe(true);
     expect(Object.values(SURFACES).join('')).not.toMatch(/Pulse[^<.]{0,60}coming soon/i);
     expect(CLOSING.note).not.toMatch(/coming soon/i);

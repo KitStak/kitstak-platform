@@ -82,13 +82,20 @@ export function SubNav({ current, sections, cta }: SubNavProps) {
   return (
     <div ref={barRef} className={styles.bar} data-subnav data-stuck={isStuck || undefined}>
       <div className={`container ${styles.inner}`}>
-        <nav aria-label="Switch product" className={styles.switch}>
-          {SWITCH.map((item) => (
-            <Link key={item.id} href={item.href} aria-current={item.id === current ? 'page' : undefined}>
-              {item.label}
+        <div className={styles.switchRow}>
+          <nav aria-label="Switch product" className={styles.switch}>
+            {SWITCH.map((item) => (
+              <Link key={item.id} href={item.href} aria-current={item.id === current ? 'page' : undefined}>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          {cta ? (
+            <Link href={cta.href} className={styles.cta}>
+              {cta.label}
             </Link>
-          ))}
-        </nav>
+          ) : null}
+        </div>
         <nav aria-label="On this page" className={styles.sections}>
           <ul ref={trackRef}>
             {sections.map((section) => (
@@ -100,11 +107,6 @@ export function SubNav({ current, sections, cta }: SubNavProps) {
             ))}
           </ul>
         </nav>
-        {cta ? (
-          <Link href={cta.href} className={styles.cta}>
-            {cta.label} <span aria-hidden>→</span>
-          </Link>
-        ) : null}
       </div>
     </div>
   );

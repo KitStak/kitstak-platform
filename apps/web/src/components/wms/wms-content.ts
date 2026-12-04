@@ -32,13 +32,14 @@ export const CARRIERS: readonly string[] = [
 ];
 
 export const SECTIONS: readonly SubNavSection[] = [
-  { id: 'inbound', label: 'Inbound' },
+  { id: 'inbound', label: 'Receiving' },
+  { id: 'clients', label: 'Client billing' },
   { id: 'inventory', label: 'Inventory' },
-  { id: 'outbound', label: 'Outbound' },
-  { id: 'returns', label: 'Returns' },
-  { id: 'clients', label: 'Clients' },
-  { id: 'control', label: 'Control' },
-  { id: 'integrations', label: 'Integrations' },
+  { id: 'outbound', label: 'Picking and shipping' },
+  { id: 'returns', label: 'Returns and kitting' },
+  { id: 'control', label: 'Rules and audit' },
+  { id: 'integrations', label: 'Channels' },
+  { id: 'together', label: 'KitStak CRM' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'faq', label: 'FAQ' },
 ];
@@ -130,7 +131,7 @@ export const INTEGRATIONS: readonly IntegrationGroup[] = [
 ];
 
 export const PRICE_INCLUDED: readonly string[] = [
-  'Every warehouse feature on this page',
+  'The warehouse features on this page',
   'Your whole floor team',
   'All channel and carrier connections',
   'Client billing, if you run a 3PL',

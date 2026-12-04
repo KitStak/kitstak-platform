@@ -9,10 +9,10 @@
   scroll-margin-top: calc(var(--header-h) + 24px);
 }
 .groupTitle {
-  font-size: clamp(26px, 2.8vw, 36px);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  font-weight: 800;
+  font-size: var(--type-h2);
+  line-height: var(--type-h2-line);
+  letter-spacing: -0.02em;
+  font-weight: 600;
 }
 .groupLead {
   margin-top: 12px;
@@ -34,7 +34,7 @@
   background: var(--surface-raised);
 }
 .pointName {
-  font-weight: 700;
+  font-weight: 600;
 }
 .pointNote {
   margin-top: 6px;
@@ -48,15 +48,16 @@
   gap: 32px;
   align-items: center;
   padding: clamp(28px, 4vw, 48px);
-  border-radius: var(--radius-2xl);
-  background: var(--surface-brand);
-  color: var(--brand-cream);
+  border-radius: 8px;
+  background: #f7f7f5;
+  color: var(--text-primary);
+  border: 1px solid #e5e5e0;
 }
 .disclosure h2 {
-  font-size: clamp(26px, 3vw, 40px);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  font-weight: 800;
+  font-size: var(--type-h2);
+  line-height: var(--type-h2-line);
+  letter-spacing: -0.02em;
+  font-weight: 600;
 }
 .disclosure p {
   margin-top: 12px;

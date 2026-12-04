@@ -128,20 +128,21 @@ export function usd(cents: number, withCents = true): string {
 /* Metadata and hero */
 
 export const META = {
-  title: 'KitStak Pulse - know which jobs make money',
+  title: 'KitStak Pulse - job profitability',
   description:
-    'Profit by job, job type, client and extra service for kitting, 3PL and contract packaging shops. Log units and hours each day. See which jobs are at risk or losing money, and why.',
+    'Profit by job, job type, client and extra service. Log units and hours each day. See which jobs are at risk or losing money, and why.',
   socialTitle: 'KitStak Pulse',
-  socialDescription: 'Know which jobs make money. Profit by job, job type, client and extra service.',
+  socialDescription: 'Job profitability by job, client and service.',
   url: 'https://kitstak.com/pulse',
 } as const;
 
 export const HERO = {
   product: 'KitStak Pulse',
-  lines: ['Know which', 'jobs make', 'money.'],
-  lead: 'For kitting, 3PL and contract packaging shops. Log units and hours each day. Pulse shows the profit on every job, job type, client and extra service. It tells you which open jobs are losing money, and why.',
-  startLabel: 'Start with Pulse',
-  walkthroughLabel: 'Book a walkthrough',
+  title: 'Job profitability by job, client and service',
+  lines: ['Job profitability by job, client and service'],
+  lead: 'Log units and hours each day. Pulse shows profit by job, job type, client and extra service, and which open jobs are losing money.',
+  startLabel: 'Start free trial',
+  walkthroughLabel: 'Book a demo',
   /** Jumps to the worked job. It is the second button while the app is not open yet. */
   mathLabel: 'See a worked job',
 } as const;
@@ -194,63 +195,63 @@ export const CHAPTERS = {
     id: 'problem',
     index: '01',
     label: 'The problem',
-    title: 'Busy is not the same as profitable.',
-    lead: 'You finish the work and send the bill. Weeks later, or never, you learn which jobs paid. By then the job is done and the price is set.',
+    title: 'Why a monthly P&L hides losing jobs',
+    lead: 'You finish the work and send the bill. The monthly statement arrives later, after the price is already set. Profit by job shows which work paid.',
   },
   answer: {
     id: 'answer',
     index: '02',
     label: 'The math',
-    title: 'Revenue. Cost. Profit.',
+    title: 'How profit is calculated',
     lead: 'Revenue is the money a job earns. Cost is what the work took. Profit is what is left. You log units, people and hours. Pulse does the sums and shows them.',
   },
   profit: {
     id: 'profit',
     index: '03',
     label: 'Profit',
-    title: 'Profit, any way you cut it.',
+    title: 'Profit by job, client and service',
     lead: 'See revenue, cost, profit and margin by job, client, job type and extra service. Or by site, month, week and day.',
   },
   risk: {
     id: 'risk',
     index: '04',
     label: 'At risk',
-    title: 'Catch it before it ends.',
+    title: 'Jobs at risk',
     lead: 'Pulse works out where each open job is heading, from your recent pace and the plan. Ongoing work is judged on its last 30 days. Each job gets one of five statuses, with the reason in a sentence.',
   },
   proof: {
     id: 'proof',
     index: '05',
     label: 'How we got this',
-    title: 'Every number shows its work.',
-    lead: 'Open any money figure, margin or status. Pulse says in words how it got the number, shows each step with your figures, and links to what is behind it.',
+    title: 'How a figure is calculated',
+    lead: 'Open a money figure, margin or status. Pulse says how it got the number, shows each step with your figures, and links to the entries behind it.',
   },
   log: {
     id: 'log',
     index: '06',
     label: 'Log work',
-    title: 'The whole day on one screen.',
-    lead: 'Log work lists every active job for the day. Type the units, the people and the hours. A floor lead can do the whole day at the end of a shift.',
+    title: 'Daily work log',
+    lead: 'Log work lists the active jobs for the day. Type the units, the people and the hours. A floor lead can enter the day at the end of a shift.',
   },
   plan: {
     id: 'plan',
     index: '07',
     label: 'Quote vs actual',
-    title: 'See where the gap came from.',
+    title: 'Quote vs. actual',
     lead: 'The quote is what you told the client. Actual is what happened. Pulse puts them side by side and splits the gap by cause. You can add your own budget and compare with that too.',
   },
   costs: {
     id: 'costs',
     index: '08',
     label: 'Real cost of an hour',
-    title: 'What an hour really costs.',
+    title: 'Labor cost per hour',
     lead: 'The real cost of an hour is the wage, plus payroll taxes and benefits, plus overhead for each hour. Pulse builds that rate with you for each labor class, such as packer or line lead.',
   },
   csv: {
     id: 'csv',
     index: '09',
     label: 'CSV import and export',
-    title: 'Your data in. Your data out.',
+    title: 'Import and export',
     lead: `Pulse reads and writes CSV for ${CSV_STREAMS.length} kinds of data, each with its own template. You do it yourself.`,
   },
 } as const satisfies Readonly<Record<string, ChapterCopy>>;
@@ -448,10 +449,10 @@ export const MATH_EXPLAIN = {
 /* Bundle, pricing, FAQ, closing */
 
 export const BUNDLE = {
-  title: 'On its own. Or on the stack.',
-  body: 'Pulse does not need any other KitStak app. Add the CRM, the WMS or Projects and Pulse pulls in what they know. They show Pulse numbers on their own screens. Pulse never changes your CRM or WMS data.',
-  primaryLabel: 'Build the bundle',
-  startLabel: 'Start with Pulse alone',
+  title: 'Use alone or with other KitStak apps',
+  body: 'Pulse does not need another KitStak app. Add the CRM, the WMS or Projects and Pulse can read what they already hold. Those apps can show Pulse numbers. Pulse does not change CRM or WMS records.',
+  primaryLabel: 'Start free trial',
+  startLabel: 'Book a demo',
   /** The second button while Pulse is coming soon. The setup wizard it opens leaves Pulse out. */
   othersLabel: 'Set up the other apps today',
 } as const;
@@ -465,7 +466,7 @@ export const PRICE_INCLUDED: readonly string[] = [
   'Links to the CRM, the WMS and Projects when you run them',
 ];
 
-export const FAQ_TITLE = 'Straight answers.';
+export const FAQ_TITLE = 'Frequently asked questions';
 
 export const FAQ: readonly FaqItem[] = [
   {
@@ -520,7 +521,7 @@ export const FAQ: readonly FaqItem[] = [
 ];
 
 export const CLOSING = {
-  title: 'Know which jobs pay.',
+  title: 'Try KitStak free for 14 days',
   note: PULSE_IS_LIVE
     ? 'Runs on its own, or alongside the CRM, the WMS and Projects with one sign-in.'
     : 'Coming soon. Book a walkthrough and we will show you Pulse on sample data.',

@@ -7,7 +7,6 @@ import {
   MAX_PEOPLE,
   MAX_SEATS,
   MAX_WAREHOUSES,
-  TRIAL_LINE,
   formatMoney,
   isBundle,
   listPrice,
@@ -19,7 +18,7 @@ import {
 import { CALCULATOR_START, selectionFromSearch } from '@/lib/calculator';
 import type { CalculatorSource } from '@/lib/calculator';
 import type { PlanSelection } from '@/lib/pricing';
-import { trialUrl, wizardHref } from '@/lib/stak';
+import { trialUrl } from '@/lib/stak';
 import {
   PRODUCT_IDS,
   ROUTES,
@@ -30,7 +29,8 @@ import {
   toggleProduct,
   walkthroughHref,
   START_LABEL,
-  HELP_LABEL,
+  DEMO_LABEL,
+  PRICING_LINK_LABEL,
 } from '../site-links';
 import type { ProductId } from '../site-links';
 import { BillingToggle, QuoteSummary, StakVisual, Stepper, perPeriod } from './stak-parts';
@@ -82,7 +82,7 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
     <div className={styles.calc} data-testid="plan-picker">
       <div className={styles.controls}>
         <fieldset className={styles.field}>
-          <legend>1. Pick your apps</legend>
+          <legend>Apps</legend>
           <div className={styles.switches}>
             {PRODUCT_IDS.map((id) => {
               const price = priceOf(id);
@@ -125,7 +125,7 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
         </fieldset>
 
         <fieldset className={styles.field}>
-          <legend>2. Set your size</legend>
+          <legend>Team size</legend>
           <div className={styles.sizes}>
             <div className={styles.size} data-off={!usesSeats || undefined} inert={!usesSeats}>
               <span>
@@ -180,7 +180,7 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
         </fieldset>
 
         <fieldset className={styles.field}>
-          <legend>3. Pick how to pay</legend>
+          <legend>Billing period</legend>
           <BillingToggle value={interval} onChange={(next) => set({ interval: next })} />
           <p className={styles.payNote}>You can switch between monthly and yearly later.</p>
         </fieldset>
@@ -193,7 +193,6 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
             ) : (
               <>
                 <strong>{formatMoney(result.totalCents)}</strong> {perPeriod(interval)}
-                <span>{TRIAL_LINE}</span>
               </>
             )}
           </p>
@@ -227,31 +226,24 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
           </>
         ) : (
           <>
-            <a href={startHref} className="btn btn-primary btn-lg btn-block" data-testid="plan-submit">
-              {startLabel}{' '}
-              <span className="btn-arrow" aria-hidden>
-                →
-              </span>
+            <a href={startHref} className="btn btn-primary btn-block" data-testid="plan-submit">
+              {startLabel}
             </a>
-            {canStart ? <p className={styles.trust}>{TRIAL_LINE}</p> : null}
           </>
         )}
         {waiting.length > 0 ? (
           <p className={styles.waiting}>
             {canStart
               ? `${joinNames(waiting)} is not open yet. This button starts the rest of your plan today.`
-              : `${joinNames(waiting)} is not open yet. Book a walkthrough and we will show it to you.`}
+              : `${joinNames(waiting)} is not open yet. Book a demo and we will show it to you.`}
           </p>
         ) : null}
         <div className={styles.more}>
-          <Link
-            href={isEmpty ? ROUTES.getStarted : wizardHref({ stack, seats, warehouses, people, billing: interval })}
-            className={styles.talk}
-          >
-            {HELP_LABEL}
+          <Link href={ROUTES.demo} className={styles.talk}>
+            {DEMO_LABEL}
           </Link>
-          <Link href={ROUTES.founder} className={styles.talk}>
-            Talk to the founder
+          <Link href={ROUTES.pricing} className={styles.talk}>
+            {PRICING_LINK_LABEL}
           </Link>
         </div>
       </div>

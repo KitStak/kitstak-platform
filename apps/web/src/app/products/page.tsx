@@ -6,8 +6,7 @@ import { ClosingSection } from '@/components/closing/closing-section';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { AccountLink } from '@/components/mock/account-link';
-import { PageEffects } from '@/components/page-effects';
-import { Faq, FounderBand } from '@/components/product/cta';
+import { Faq } from '@/components/product/cta';
 import type { FaqItem } from '@/components/product/cta';
 import { SubNav } from '@/components/product/sub-nav';
 import type { SubNavSection } from '@/components/product/sub-nav';
@@ -25,13 +24,13 @@ const PLANNED_PRICES =
 import styles from './products.module.css';
 
 export const metadata: Metadata = {
-  title: 'KitStak products - CRM, WMS, Projects, Pulse, Crew and Ledger, stacked to save',
+  title: 'KitStak products',
   description:
-    'Compare KitStak CRM, WMS, Projects, Pulse, Crew and Ledger, see what you get when you run them together, and price your stack.',
+    'Compare KitStak CRM, WMS, Projects, Pulse, Crew and Ledger, and see the price for each one.',
   alternates: { canonical: '/products' },
   openGraph: {
     title: 'KitStak products',
-    description: 'A CRM, a WMS, Projects, Pulse, Crew and Ledger on one stack.',
+    description: 'CRM, inventory, projects, job profit, people and finances.',
     url: 'https://kitstak.com/products',
     siteName: 'KitStak',
     type: 'website',
@@ -41,7 +40,7 @@ export const metadata: Metadata = {
 const SECTIONS: readonly SubNavSection[] = [
   { id: 'lineup', label: 'Products' },
   ...(COMING_SOON_APPS.length > 0 ? [{ id: 'coming-soon', label: 'Coming soon' }] : []),
-  { id: 'together', label: 'Better stacked' },
+  { id: 'together', label: 'Together' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'start', label: 'Getting started' },
   { id: 'faq', label: 'FAQ' },
@@ -88,7 +87,6 @@ const FAQ: readonly FaqItem[] = [
 export default function ProductsPage() {
   return (
     <>
-      <PageEffects />
       <Header />
       <main id="main">
         <JsonLd data={breadcrumbLd([{ name: 'Products', path: '/products' }])} />
@@ -106,7 +104,7 @@ export default function ProductsPage() {
           <span id="bundle" className={styles.anchor} />
           <div className="container">
             <h2 id="pricing-heading" className="h2" data-reveal>
-              Bundle and save.
+              Pricing
             </h2>
             <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
               Switch the apps on, set the size of your team, and see the price. Then start your free trial
@@ -123,11 +121,7 @@ export default function ProductsPage() {
 
         <StartSteps />
         <Faq items={FAQ} />
-        <FounderBand
-          title="Rather be walked through it?"
-          body="Book twenty minutes with the founder. Bring your current tools and your questions, and leave with a setup plan and a straight answer on fit."
-        />
-        <ClosingSection />
+        <ClosingSection title="Try KitStak free for 14 days" />
       </main>
       <Footer />
     </>

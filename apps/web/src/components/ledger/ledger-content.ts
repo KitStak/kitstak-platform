@@ -16,19 +16,19 @@ import type { SubNavSection } from '../product/sub-nav';
 const IS_LIVE = isAppLive('ledger');
 
 export const META = {
-  title: IS_LIVE ? 'KitStak Ledger - invoices, collections, bills and month-end close' : 'KitStak Ledger - invoices, collections, bills and month-end close (coming soon)',
+  title: IS_LIVE ? 'KitStak Ledger - invoices, bills and month-end close' : 'KitStak Ledger - invoices, bills and month-end close (coming soon)',
   description: IS_LIVE
-    ? 'KitStak Ledger: invoices from your WMS bill lines, collections, vendor bills, expenses, bank reconciliation and one month-end close.'
-    : 'KitStak Ledger is coming soon: invoices from your WMS bill lines, collections, vendor bills, expenses, bank reconciliation and one month-end close.',
-  socialTitle: 'KitStak Ledger. Bill it. Pay it. Close it.',
-  socialDescription: IS_LIVE ? 'The money app for kitting, 3PL and contract packaging shops, on the same stack as the WMS and Pulse.' : 'The money app for kitting, 3PL and contract packaging shops, on the same stack as the WMS and Pulse. Coming soon.',
+    ? 'Invoices, collections, vendor bills, expenses, bank reconciliation and one month-end close, in the same system as your orders and job profit.'
+    : 'KitStak Ledger is coming soon. Invoices, collections, vendor bills, expenses, bank reconciliation and one month-end close.',
+  socialTitle: 'KitStak Ledger',
+  socialDescription: IS_LIVE ? 'Invoices, collections, bills and month-end close.' : 'Invoices, collections, bills and month-end close. Coming soon.',
   url: 'https://kitstak.com/ledger',
 } as const;
 
 export const HERO = {
   product: 'KitStak Ledger',
-  lines: ['Bill it.', 'Pay it.', 'Close it.'],
-  lead: 'Ledger is the money app for kitting, 3PL and contract packaging shops. Your WMS bill lines become real invoices, invoices get paid, payments land in the bank, and the month closes once for every app.',
+  lines: ['Ledger for invoices, bills and month-end close'],
+  lead: 'Invoices, collections, vendor bills, expenses, bank reconciliation and one month-end close, in the same system as your orders and job profit.',
   howLabel: 'See how it works',
 } as const;
 
@@ -46,7 +46,7 @@ export const SECTIONS: readonly SubNavSection[] = [
   { id: 'expenses', label: 'Expenses' },
   { id: 'bank', label: 'Bank' },
   { id: 'close', label: 'Close' },
-  { id: 'stack', label: 'On the stack' },
+  { id: 'stack', label: 'Other apps' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'faq', label: 'FAQ' },
 ];
@@ -56,56 +56,56 @@ export const CHAPTERS = {
     id: 'problem',
     index: '01',
     label: 'The problem',
-    title: 'You know what you earned. The money is somewhere else.',
+    title: 'Bills, invoices and the books',
     lead: 'The WMS builds the bill lines and Pulse knows the profit. Then someone retypes it all into an accounting tool. Ledger closes that loop.',
   },
   invoices: {
     id: 'invoices',
     index: '02',
     label: 'Invoices',
-    title: 'The bill lines are already written. Send them.',
+    title: 'Invoices',
     lead: 'Draft an invoice straight from approved WMS bill lines, from Pulse work not billed yet, from a program’s price card, or by hand. Then send it as a PDF by email.',
   },
   collections: {
     id: 'collections',
     index: '03',
     label: 'Collections',
-    title: 'Know who owes you, and since when.',
+    title: 'Collections',
     lead: 'Aging by bucket, reminders on a schedule, promises to pay with a date, and disputes on a single line, so one wrong charge does not hold up the whole invoice.',
   },
   bills: {
     id: 'bills',
     index: '04',
     label: 'Bills',
-    title: 'Boxes, film, freight, temps. Approve, then pay.',
+    title: 'Vendor bills',
     lead: 'Vendor bills from suppliers, carriers, temp agencies, rent and utilities, each approved, scheduled and recorded. A temp agency bill is checked against the hours Crew recorded.',
   },
   expenses: {
     id: 'expenses',
     index: '05',
     label: 'Expenses',
-    title: 'A receipt photo, a category, and the job it was for.',
+    title: 'Expenses',
     lead: 'Card spend and reimbursements come in with a photo of the receipt. Tag one to a job or a client and it counts as cost in Pulse.',
   },
   bank: {
     id: 'bank',
     index: '06',
     label: 'Bank',
-    title: 'Every deposit matched to the invoice it paid.',
+    title: 'Bank reconciliation',
     lead: 'Bank and card feeds come in. Ledger matches payments and deposits to invoices and bills, and flags what does not match.',
   },
   close: {
     id: 'close',
     index: '07',
     label: 'Month-end close',
-    title: 'Close the month once. For every app.',
+    title: 'Month-end close',
     lead: 'A close checklist, accruals for work done and not billed yet, and a lock on the month. When you run Pulse too, the Ledger close runs the Pulse checks and locks both in one step.',
   },
   stack: {
     id: 'stack',
     index: '08',
-    label: 'On the stack',
-    title: 'Earned in Pulse. Billed and collected in Ledger.',
+    label: 'Other apps',
+    title: 'Orders and job profit beside the books',
     lead: 'Pulse keeps profit on earned revenue, and invoices never change it. Ledger is where billed and collected live. The two sit side by side, and the gap is the accrual.',
   },
 } as const;
@@ -133,7 +133,6 @@ export const COLLECTION_FEATURES: readonly Feature[] = [
   { name: 'Promise to pay', note: 'Record the date a customer promised, and see when it passes.' },
   { name: 'Disputes on a line', note: 'Hold one line. The rest of the invoice stays due.' },
   { name: 'Partial payments and write offs', note: 'Applied to the right invoice and line.' },
-  { name: 'Pay links', note: 'Card and ACH links through your own Stripe account. When they arrive is still being decided.' },
 ];
 
 export const BILL_FEATURES: readonly Feature[] = [
@@ -181,7 +180,7 @@ export const PRICE_INCLUDED: readonly string[] = [
   'An audit trail on every posted entry',
 ];
 
-export const FAQ_TITLE = 'Before you ask.';
+export const FAQ_TITLE = 'Frequently asked questions';
 
 export const FAQ: readonly FaqItem[] = [
   IS_LIVE
@@ -197,7 +196,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     question: 'Does Ledger replace QuickBooks or Xero?',
     answer:
-      'Not at first. Ledger handles invoices, collections, bills and expenses. Syncing entries to the accounting tool you already use is the plan, and which tool comes first is still being decided.',
+      'Ledger handles invoices, collections, bills and expenses. It does not replace the accounting tool you already use.',
   },
   {
     question: 'Is this how KitStak bills me?',
@@ -227,8 +226,6 @@ export const FAQ: readonly FaqItem[] = [
 ];
 
 export const CLOSING = {
-  title: 'The last bar is the money.',
-  note: IS_LIVE
-    ? `${TRIAL_LINE} Ledger runs on its own, or alongside the WMS, Pulse and the CRM with one sign-in.`
-    : 'Ledger is coming soon. It will run on its own, or alongside the WMS, Pulse and the CRM with one sign-in.',
+  title: 'Try KitStak free for 14 days',
+  note: IS_LIVE ? '' : 'Ledger is coming soon.',
 } as const;

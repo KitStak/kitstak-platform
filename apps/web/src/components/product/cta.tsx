@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { BUNDLE_OFF } from '@/lib/pricing';
 import { faqLd } from '@/lib/seo';
 import { JsonLd } from '../json-ld';
-import { ROUTES, getStartedHref } from '../site-links';
+import { ROUTES, START_LABEL, getStartedHref } from '../site-links';
 import { StakMark } from '../stak-mark';
 import styles from './cta.module.css';
 
@@ -29,7 +29,7 @@ export function BundleBand({ from, title, body, points, visual }: BundleBandProp
         <div>
           <p className={styles.saving} data-reveal>
             <StakMark lit="both" size={28} />
-            Save {BUNDLE_OFF} when you run both
+            Save {BUNDLE_OFF} with both apps
           </p>
           <h2 id="together-heading" className={`h2 ${styles.bundleTitle}`} data-reveal>
             {title}
@@ -46,11 +46,11 @@ export function BundleBand({ from, title, body, points, visual }: BundleBandProp
             ))}
           </ul>
           <div className={styles.actions} data-reveal>
-            <Link href={getStartedHref(['crm', 'wms'])} className="btn btn-primary btn-lg">
-              Build the bundle <span className="btn-arrow" aria-hidden>→</span>
+            <Link href={getStartedHref(['crm', 'wms'])} className="btn btn-primary">
+              {START_LABEL}
             </Link>
-            <Link href={other.href} className="btn btn-ghost-inverse btn-lg">
-              See {other.name}
+            <Link href={other.href} className="btn btn-ghost">
+              {other.name}
             </Link>
           </div>
         </div>
@@ -116,7 +116,7 @@ interface FaqProps {
   readonly title?: string;
 }
 
-export function Faq({ items, title = 'Questions, answered.' }: FaqProps) {
+export function Faq({ items, title = 'Frequently asked questions' }: FaqProps) {
   return (
     <section id="faq" className={`section ${styles.faq}`} aria-labelledby="faq-heading">
       <JsonLd data={faqLd(items)} />
@@ -125,11 +125,8 @@ export function Faq({ items, title = 'Questions, answered.' }: FaqProps) {
           <h2 id="faq-heading" className="h2" data-reveal>
             {title}
           </h2>
-          <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-            Something else on your mind?{' '}
-            <Link href={ROUTES.contact} className="text-link">
-              Ask us
-            </Link>
+          <p className="lead">
+            <Link href={ROUTES.contact}>Contact us</Link> if you need another answer.
           </p>
         </div>
         <div className={styles.faqList}>

@@ -11,7 +11,7 @@ export function GET(): Response {
     [
       'KitStak WMS',
       '/wms',
-      'Warehouse management: receiving, locations, counts, pick, pack, ship, returns and 3PL client billing.',
+      'Inventory management: receiving, locations, counts, pick, pack, ship and returns.',
     ],
     ['KitStak CRM', '/crm', 'Accounts, pipelines, boards, automations and dashboards.'],
     ['KitStak Projects', '/projects', 'Plans, tasks and timelines linked to CRM deals and WMS orders.'],
@@ -35,12 +35,12 @@ export function GET(): Response {
     ],
     ['Docs', '/docs', 'Step by step guides for every feature in every app.'],
     ['Security', '/security', 'How KitStak protects accounts, data and payments.'],
-    ['Contact', '/contact', 'Talk to the founder or book a walkthrough.'],
+    ['Contact', '/contact', 'Book a demo.'],
   ];
   const lines = [
     '# KitStak',
     '',
-    `> KitStak runs a CRM, a WMS, Projects, Pulse, Crew and Ledger on one database and one sign-in. Use one app or any mix.${comingSoonSentence()} Built for warehouses, 3PLs and operations teams.`,
+    `> Your everyday business suite. Customers and sales, projects, inventory, job profit, people and finances in one system.${comingSoonSentence()}`,
     '',
     '## Products and company',
     '',
