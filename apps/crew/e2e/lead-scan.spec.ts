@@ -10,7 +10,7 @@ const PAGES = ['/', '/schedule', '/people', '/time', '/time-off', '/skills'];
 const PRIVATE = /\$\s?\d|Pay rate|Hourly rate|Wage|Labor cost|Payroll id/i;
 
 test('lead: no money and no pay labels on any page', async ({ page }, testInfo) => {
-  await page.goto('/login');
+  await page.goto('/login?local=1');
   await page.getByLabel('Work email').fill(LEAD_EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(seedPassword());
   await page.getByRole('button', { name: 'Sign in' }).click();

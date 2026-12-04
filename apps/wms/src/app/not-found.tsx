@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { Compass } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { BrandLogo } from '@/components/layout/brand-logo';
@@ -48,7 +49,12 @@ function BrandFrame({ children }: { readonly children?: React.ReactNode }) {
 
 /** Reads the session (runtime data), so it renders inside Suspense; the 404 status is set by routing. */
 async function ShellOrFrame() {
-  const shell = await loadShellProps();
+  const shell = await loadShellProps().catch((error: unknown) => {
+    // Redirects and dynamic-render signals pass through; a session check that could not reach
+    // the database falls back to the plain branded frame (a 404 is still the right answer).
+    unstable_rethrow(error);
+    return null;
+  });
   if (!shell) {
     return (
       <BrandFrame>

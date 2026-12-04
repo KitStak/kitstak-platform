@@ -188,6 +188,16 @@ describe('getSetupSignals (SPEC 9)', () => {
     expect(await getSetupSignals(db, { orgId: ORG })).toEqual({ crew_people: true, crew_schedule: true, crew_kiosk: true, crew_approve: false, crew_connect: true });
   });
 
+  it('reads the Pulse step through pulseDb when one is given, never through the caller handle', async () => {
+    const crewLog: string[] = [];
+    const pulseLog: string[] = [];
+    const crew = fakeDb([...present(['crew.people']), [/select exists/, () => [{ ok: true }]]], crewLog);
+    const pulse = fakeDb([...present(['pulse.time_punches']), [/from pulse\.time_punches/, () => [{ ok: true }]]], pulseLog);
+    expect((await getSetupSignals(crew, { orgId: ORG, pulseDb: pulse }))?.crew_connect).toBe(true);
+    expect(crewLog.some((text) => /pulse/.test(text))).toBe(false);
+    expect(pulseLog.some((text) => /from pulse\.time_punches/.test(text))).toBe(true);
+  });
+
   it('counts a published week only when it is not sample data (Phase 2)', async () => {
     const log: string[] = [];
     const db = fakeDb([...present(['crew.people', 'crew.schedule_weeks']), [/select exists/, () => [{ ok: true }]]], log);

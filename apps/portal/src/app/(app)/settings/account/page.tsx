@@ -35,7 +35,9 @@ export default async function AccountPage({
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6" data-testid="account-page">
       <header>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-fg">My account</h1>
-        <p className="mt-1 text-md text-fg-secondary">Your name, your email and how you sign in. One account works in every KitStak app.</p>
+        <p className="mt-1 text-md text-fg-secondary">
+          Your name, your email and how you sign in. One account works in every KitStak app.
+        </p>
       </header>
 
       {passwordRemoved ? (
@@ -50,8 +52,9 @@ export default async function AccountPage({
             ) : undefined
           }
         >
-          You are signed in. Your old password no longer works: this email was never verified before today, so we removed
-          that password to keep your account safe. Set a new one below, or keep signing in with a code.
+          You are signed in. Your old password no longer works: this email was never verified before today, so
+          we removed that password to keep your account safe. Set a new one below, or keep signing in with a
+          code.
         </Notice>
       ) : null}
 
@@ -64,9 +67,16 @@ export default async function AccountPage({
 
       <Card className="p-5 sm:p-6">
         <Eyebrow>Email</Eyebrow>
-        <p className="mt-3 flex flex-wrap items-center gap-2 text-md font-medium text-fg" data-testid="account-email">
+        <p
+          className="mt-3 flex flex-wrap items-center gap-2 text-md font-medium text-fg"
+          data-testid="account-email"
+        >
           <span className="min-w-0 [overflow-wrap:anywhere]">{facts.email}</span>
-          {facts.emailVerified ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Not verified</Badge>}
+          {facts.emailVerified ? (
+            <Badge tone="success">Verified</Badge>
+          ) : (
+            <Badge tone="warning">Not verified</Badge>
+          )}
         </p>
         <p className="mt-1 text-sm text-fg-secondary">
           {facts.emailVerified
@@ -75,7 +85,12 @@ export default async function AccountPage({
         </p>
         {facts.emailVerified ? null : (
           <div className="mt-4">
-            <LinkButton href="/verify-email?next=/settings/account" variant="secondary" size="lg" data-testid="account-verify">
+            <LinkButton
+              href="/verify-email?next=/settings/account"
+              variant="secondary"
+              size="lg"
+              data-testid="account-verify"
+            >
               Verify my email
             </LinkButton>
           </div>
@@ -88,10 +103,16 @@ export default async function AccountPage({
           <div className="mt-3" data-testid="account-has-password">
             <p className="text-md font-medium text-fg">You have a password.</p>
             <p className="mt-1 text-sm text-fg-secondary">
-              To change it, we email you a 6 digit code first. Every other device is signed out when you save the new one.
+              To change it, enter your current password and a new one. You stay signed in here; every other
+              device is signed out.
             </p>
             <div className="mt-4">
-              <LinkButton href="/forgot-password" variant="secondary" size="lg" data-testid="account-change-password">
+              <LinkButton
+                href="/change-password?next=%2Fsettings%2Faccount"
+                variant="secondary"
+                size="lg"
+                data-testid="account-change-password"
+              >
                 Change my password
               </LinkButton>
             </div>
@@ -100,8 +121,9 @@ export default async function AccountPage({
           <div className="mt-3" data-testid="account-no-password">
             <p className="text-md font-medium text-fg">You have no password.</p>
             <p className="mt-1 text-sm text-fg-secondary">
-              You sign in with a 6 digit code we email you{providers.length > 0 ? `, or with ${providers.join(' or ')}` : ''}. That keeps
-              working. A password is one more way in, if you want one.
+              You sign in with a 6 digit code we email you
+              {providers.length > 0 ? `, or with ${providers.join(' or ')}` : ''}. That keeps working. A
+              password is one more way in, if you want one.
             </p>
             <div className="mt-4">
               <SetPasswordForm email={facts.email} />
@@ -114,7 +136,8 @@ export default async function AccountPage({
         <Eyebrow>Ways to sign in</Eyebrow>
         <ul className="mt-3 flex flex-col gap-2 text-sm text-fg-secondary" data-testid="account-sign-in-ways">
           <li>
-            <span className="font-medium text-fg">A code by email.</span> Always there. Pick &quot;Email me a code instead&quot; on the sign in page.
+            <span className="font-medium text-fg">A code by email.</span> Always there. Pick &quot;Email me a
+            code instead&quot; on the sign in page.
           </li>
           <li>
             <span className="font-medium text-fg">A password.</span> {facts.hasPassword ? 'Set.' : 'Not set.'}
