@@ -15,6 +15,7 @@ import type { DomainContext } from '../_shared';
 import type { ProgramWizardPayload } from '@/lib/program-types';
 
 const ready = await databaseReady(['pm.projects', 'pm.builds', 'pm.program_variants', 'pm.program_settings', 'core.record_links']);
+const PULSE_JOB_NAME = 'DUDE kits';
 
 /** Kit SKUs and the variant keys stored without hyphens. */
 const KITS: readonly (readonly [string, string])[] = [
@@ -81,6 +82,7 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
   let owner: DomainContext;
   let programs: typeof import('./index');
   let programId = '';
+  let pulse = false;
   const variant: Record<string, string> = {};
 
   beforeAll(async () => {
@@ -91,6 +93,20 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     await org.query(`insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', '[]'::jsonb)`, [org.orgId]);
     const accountId = randomUUID();
     const jobId = randomUUID();
+    // With Pulse installed, a link to a job that does not exist reads as dangling, so the job must be
+    // real. Without Pulse the link keeps its cached title. Either way the overview shows J-26137.
+    pulse = (await org.query<{ ok: boolean }>(`select to_regclass('pulse.jobs') is not null and to_regclass('pulse.job_types') is not null as ok`))[0]?.ok === true;
+    if (pulse) {
+      const [site, client, type] = [randomUUID(), randomUUID(), randomUUID()];
+      await org.query(`insert into pulse.sites (id, org_id, code, name, timezone) values ($1, $2, 'DUDE', 'Main', 'America/Chicago')`, [site, org.orgId]);
+      await org.query(`insert into pulse.clients (id, org_id, code, name) values ($1, $2, 'DUDE', 'DUDE account')`, [client, org.orgId]);
+      await org.query(`insert into pulse.job_types (id, org_id, code, name) values ($1, $2, 'KIT', 'Kitting')`, [type, org.orgId]);
+      await org.query(
+        `insert into pulse.jobs (id, org_id, number, name, client_id, job_type_id, site_id, kind, status, pricing_model, unit_label)
+         values ($1, $2, 'J-26137', $3, $4, $5, $6, 'ongoing', 'active', 'per_unit', 'kits')`,
+        [jobId, org.orgId, PULSE_JOB_NAME, client, type, site],
+      );
+    }
     await programs.createProgram(owner, payload(owner.userId, accountId));
     programId = (await org.query<{ id: string }>(`select id from pm.projects where org_id = $1 and key = 'DUDE'`, [org.orgId]))[0]!.id;
     await org.query(`update pm.projects set created_at = '2026-11-25 18:14:00+00' where id = $1`, [programId]);
@@ -168,7 +184,8 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
   it('loads the program overview as JSON, including the CRM account and Pulse job', async () => {
     const detail = await programs.getProgramDetail(owner, 'DUDE');
     expect(detail.customer?.kind).toBe('crm_account');
-    expect(detail.links.pulseJob?.title).toBe('J-26137');
+    expect(detail.links.pulseJob?.dangling).toBe(false);
+    expect(detail.links.pulseJob?.title).toBe(pulse ? `J-26137 ${PULSE_JOB_NAME}` : 'J-26137');
     expect(() => JSON.stringify(detail)).not.toThrow();
     const variants = await programs.listVariants(owner, 'DUDE', { includeRetired: true });
     expect(variants.every((row) => row.wmsProduct === null)).toBe(true);

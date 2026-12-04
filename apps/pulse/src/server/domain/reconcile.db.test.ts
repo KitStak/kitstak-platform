@@ -26,6 +26,7 @@ import {
   rateFor,
   serviceAmount,
   sharedGap,
+  spreadCompanyCosts,
   spreadSharedCost,
   standardMaterial,
   sumFacts,
@@ -399,7 +400,30 @@ describe.skipIf(!ready)('SQL rollups equal the pure profit library (seeded org)'
       [org.orgId],
     );
     const gap = sharedGap({ rule: settings.shared_cost_rule, indirectCents: day!.indirect, missingCents: day!.missing, sharedAppliedCents: day!.applied });
-    const pure = companyBridge({ workProfitCents: revenue - cost, sharedGapCents: gap, missingCents: day!.missing, companyCostCents: day!.company, overheadAbsorbedCents: day!.overhead, rule: settings.shared_cost_rule });
+    // Company costs are monthly (4.9): only months with company costs count in the overhead step, and
+    // a month without them trusts the hourly rates, so its absorbed overhead is left out too. The
+    // seed's ten work days cross a month end in the first days of a month (rent is on the first day),
+    // so the sums must go month by month, as `spreadCompanyCosts` does, not over every day at once.
+    const months = await org.query<{ month: string; cost: string; absorbed: string }>(
+      `select to_char(date_trunc('month', work_date), 'YYYY-MM-DD') as month, coalesce(sum(company_cost_cents), 0)::text as cost, coalesce(sum(overhead_absorbed_cents), 0)::text as absorbed
+         from pulse.company_days where org_id = $1 group by 1`,
+      [org.orgId],
+    );
+    const spread = spreadCompanyCosts(
+      months.map((row) => ({ month: row.month, monthCostCents: row.cost, overheadAbsorbedCents: row.absorbed })),
+      '0001-01-01',
+      '9999-12-31',
+    );
+    expect(spread.companyCostCents).toBe(big(day!.company));
+    const pure = companyBridge({
+      workProfitCents: revenue - cost,
+      sharedGapCents: gap,
+      missingCents: day!.missing,
+      companyCostCents: spread.companyCostCents,
+      overheadAbsorbedCents: spread.overheadAbsorbedCents,
+      countsOverhead: spread.countsOverhead,
+      rule: settings.shared_cost_rule,
+    });
     const dto = await getCompanyBridge(owner, { from: '0001-01-01', to: '9999-12-31' });
     expect(dto.workProfitCents).toBe(Number(pure.workProfitCents));
     expect(dto.sharedGapCents).toBe(Number(pure.sharedGapCents));
