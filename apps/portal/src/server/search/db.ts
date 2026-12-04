@@ -69,13 +69,20 @@ function oneAtATime(tx: KitstakPgTransaction): KitstakPgTransaction {
  * at a time, however many it has to run.
  */
 export function timeLimited(db: KitstakPgDatabase, source: SearchSource): SearchSource {
-  return (ctx) =>
-    db.transaction(
-      async (tx) => {
-        // A constant, not a typed value: SET takes no bound parameters.
-        await tx.execute(sql.raw(`set local statement_timeout = ${SEARCH_STATEMENT_TIMEOUT_MS}`));
-        return source({ ...ctx, db: oneAtATime(tx) });
-      },
-      { accessMode: 'read only' },
-    );
+  return (ctx) => limitedRead(db, (tx) => source({ ...ctx, db: tx }));
+}
+
+/**
+ * Runs `read` on one connection in a transaction that only reads and cancels a statement after
+ * `SEARCH_STATEMENT_TIMEOUT_MS`. The search uses it for each app, the question box for each answer.
+ */
+export function limitedRead<T>(db: KitstakPgDatabase, read: (tx: KitstakPgTransaction) => Promise<T>): Promise<T> {
+  return db.transaction(
+    async (tx) => {
+      // A constant, not a typed value: SET takes no bound parameters.
+      await tx.execute(sql.raw(`set local statement_timeout = ${SEARCH_STATEMENT_TIMEOUT_MS}`));
+      return read(oneAtATime(tx));
+    },
+    { accessMode: 'read only' },
+  );
 }

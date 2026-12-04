@@ -10,6 +10,8 @@ export type SearchApp = Module | 'portal';
 export type SearchKind =
   | 'app'
   | 'page'
+  /** The row that asks what is typed as a question. The box adds it; no app returns one. */
+  | 'question'
   | 'customer'
   | 'vendor'
   | 'person'
