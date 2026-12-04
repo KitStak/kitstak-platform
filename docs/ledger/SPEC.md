@@ -1167,8 +1167,8 @@ in tabs show invoice numbers as links; the close screen changes per 4.11. A job 
 - **Crew**: Ledger reads approved hours per agency and week (4.7.3). Crew's `crew_hours_approved` event refreshes the check on open agency bills for that week.
   Agencies are `core.vendors` rows with kind `temp_agency`, so Crew and Ledger name the same company. Ledger books the payroll journal that comes back from the
   payroll provider (7.1); Crew exports hours, Ledger never runs payroll.
-- **Portal**: launcher tile "KitStak Ledger", tagline "Bill it. Pay it. Close it.", icon `AppIcon app="ledger"`, stats from `getMoneyTiles`; home tiles **Money
-  owed to you** and **Bills due**, each hidden without its right; setup steps (10); command palette entries; and after launch the billing copy. Before launch
+- **Portal**: launcher tile "KitStak Ledger", tagline "Bill it. Pay it. Close it.", icon `AppIcon app="ledger"`, stats from `getMoneyTiles` (each side hidden
+  without its right; no money cards on the home page, owner decision 2026-12-04); setup steps (10); command palette entries; and after launch the billing copy. Before launch
   everything here is behind `previewAccess('ledger', ...)`.
 - **App switcher** (`packages/ui/src/app-switcher`): `AppSwitcherAppId` gains `ledger`, `urls.ledger`, `entitled.ledger`, `badges.ledger`, row
   `{ id: 'ledger', name: 'KitStak Ledger', descriptor: 'Invoices, bills and month close' }`. `AppIcon` already has `ledger`.

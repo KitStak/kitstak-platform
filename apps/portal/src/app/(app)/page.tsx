@@ -17,7 +17,6 @@ import {
   AppLauncher,
   type LauncherAction,
   type LauncherApp,
-  type LauncherMoneyTile,
   type LauncherPlanNote,
   type LauncherShortcut,
 } from '@/features/launcher/app-launcher';
@@ -28,7 +27,7 @@ import { firstNameOf, pickGreeting } from '@/lib/greetings';
 import { buildSearchHints } from '@/lib/search-hints';
 import { getSearchHintNames } from '@/server/search-hints';
 import { crewTileTagline } from '@/lib/crew-tile';
-import { ledgerTileStat, moneyHomeTiles, type LedgerTileCounts } from '@/lib/ledger-tile';
+import { ledgerTileStat, type LedgerTileCounts } from '@/lib/ledger-tile';
 
 export const metadata: Metadata = { title: 'Apps' };
 
@@ -75,7 +74,7 @@ async function crewTagline(orgId: string): Promise<string | null> {
 /**
  * The Ledger numbers for this person (docs/ledger/SPEC.md 9.7), read with their own Ledger rights,
  * so a side they may not see is never shown. null when they cannot be read (Ledger not installed
- * here, or an error): the Ledger tile still opens, with no money cards.
+ * here, or an error): the Ledger tile still opens, with no numbers.
  */
 async function ledgerCounts(orgId: string, userId: string): Promise<LedgerTileCounts | null> {
   const tiles = await getMoneyTiles(db as unknown as LedgerBridgeExecutor, { orgId, userId });
@@ -222,15 +221,6 @@ export default async function LauncherPage() {
       planNote: planNoteFor(state),
     }));
 
-  // The Ledger money cards under the app row: each opens its Ledger page.
-  const ledgerBase = env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, '');
-  const money: readonly LauncherMoneyTile[] = moneyHomeTiles(ledger).map((tile) => ({
-    key: tile.key,
-    label: tile.label,
-    value: tile.value,
-    caption: tile.caption,
-    href: `${ledgerBase}${tile.path}`,
-  }));
 
   // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
   const canInvite = activeOrg.role === 'owner' || activeOrg.role === 'admin';
@@ -270,7 +260,6 @@ export default async function LauncherPage() {
       apps={apps}
       actions={actions}
       shortcut={shortcut}
-      money={money}
     />
   );
 }
