@@ -1,5 +1,5 @@
 'use client';
-import { useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Search, SearchX } from 'lucide-react';
@@ -17,6 +17,7 @@ import { AskAnswer } from './ask-answer';
 import { CompletionGhost, acceptsCompletion } from './completion-ghost';
 import { clearSearchHistory, reportSearch } from './search-log';
 import { SearchHint } from './search-hint';
+import { focusOpensPanel, watchUserIntent, type UserIntent } from './search-intent';
 import { APP_LABEL, SearchResults, opensNewTab, optionId } from './search-results';
 import { browserToday, useAsk } from './use-ask';
 import { useRecordSearch } from './use-record-search';
@@ -206,6 +207,13 @@ export function AppLauncher({
   const listId = useId();
   /** The last answered query already written to the search log, so it is written once. */
   const loggedQuery = useRef<string | null>(null);
+  /** Set once the page is up: a press after that tells a real focus from the load's autofocus. */
+  const intent = useRef<UserIntent | null>(null);
+  useEffect(() => {
+    const watcher = watchUserIntent(window);
+    intent.current = watcher;
+    return watcher.stop;
+  }, []);
   const shown = filterApps(apps, query);
   const typed = query.trim();
   const searching = typed.length > 0;
@@ -370,7 +378,17 @@ export function AppLauncher({
         )}
       </p>
 
-      <form role="search" onSubmit={onSubmit} onFocus={() => setPanelOpen(true)} onBlur={onBlur} className="relative z-10 mt-10 w-full max-w-[760px]">
+      <form
+        role="search"
+        onSubmit={onSubmit}
+        // The box takes the cursor on load; that focus alone keeps the list closed. A click, a tap or
+        // Tab into the box opens it, and so does typing or ↓.
+        onFocus={() => {
+          if (focusOpensPanel(intent.current)) setPanelOpen(true);
+        }}
+        onBlur={onBlur}
+        className="relative z-10 mt-10 w-full max-w-[760px]"
+      >
         <label htmlFor={searchId} className="sr-only">
           Search apps and records
         </label>
@@ -393,15 +411,18 @@ export function AppLauncher({
             setPanelOpen(true);
           }}
           onKeyDown={onKeyDown}
+          // The box already has the cursor after load, so a click into it brings no focus event.
+          onPointerDown={() => setPanelOpen(true)}
           // The rotating hint below stands in for a placeholder.
           placeholder=""
           autoComplete="off"
           // The page is the search box: it takes the cursor as soon as it loads.
           autoFocus
           className={cn(
-            'h-14 w-full rounded-full border border-border-input bg-panel pr-6 pl-14 text-md text-fg shadow-sm placeholder:text-fg-muted',
-            'transition-shadow duration-[var(--duration-fast)] hover:border-border-input-hover hover:shadow-md',
-            'focus-visible:border-border-strong focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+            'h-14 w-full rounded-full border border-border-default bg-panel pr-6 pl-14 text-md text-fg shadow-xs placeholder:text-fg-muted',
+            'transition-[border-color,box-shadow] duration-[var(--duration-fast)] hover:border-border-input-hover',
+            // A quiet ring: a neutral border and a faint wash of the accent, not the full focus outline.
+            'focus-visible:border-border-input-hover focus-visible:ring-4 focus-visible:ring-focus/15 focus-visible:outline-none',
           )}
         />
         {tail !== '' ? <CompletionGhost typed={query} tail={tail} /> : null}

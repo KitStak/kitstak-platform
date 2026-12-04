@@ -51,7 +51,7 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
       // The input keeps the focus when the panel is pressed anywhere (padding, scrollbar, a row), so
       // the panel does not close under the pointer before the click lands. Safari needs this for rows.
       onMouseDown={(event) => event.preventDefault()}
-      className="absolute top-full right-0 left-0 z-20 mt-2 overflow-hidden rounded-3xl border border-border-default bg-panel text-left shadow-lg"
+      className="absolute top-full right-0 left-0 z-20 mt-2 overflow-hidden rounded-3xl border border-border-subtle bg-panel text-left shadow-md"
     >
       <ul
         id={listId}
@@ -68,7 +68,7 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
               {section ? (
                 <p
                   data-testid="search-section"
-                  className={cn('px-3 pb-1 text-xs font-medium tracking-wide text-fg-muted uppercase', index === 0 ? 'pt-1' : 'mt-1 border-t border-border-subtle pt-3')}
+                  className={cn('px-3 pb-1 text-2xs tracking-wider text-fg-muted/80 uppercase', index === 0 ? 'pt-1' : 'mt-1 border-t border-border-subtle pt-3')}
                 >
                   {section.heading}
                 </p>
@@ -111,12 +111,12 @@ export function SearchResults({ listId, results, activeIndex, sections = [], onC
         })}
       </ul>
       {onClearHistory ? (
-        <div className="flex justify-end border-t border-border-subtle px-3 py-1.5">
+        <div className="flex justify-end px-2 pb-1.5">
           <button
             type="button"
             data-testid="clear-search-history"
             onClick={onClearHistory}
-            className="rounded-full px-3 py-1.5 text-xs text-fg-muted transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-coarse:min-h-11"
+            className="rounded-full px-2.5 py-1 text-2xs text-fg-muted/80 transition-colors hover:bg-hover hover:text-fg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-coarse:min-h-11"
           >
             Clear search history
           </button>
