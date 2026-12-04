@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm';
 import { ledgerAvailability } from './availability';
 import { resolveLedgerAccess } from './access';
 import { isUuid, list, query, queryOne, toCount, type BridgeExecutor } from './executor';
+import { COMPANY_COST_CATEGORIES } from './pulse-feed';
 import type {
   CrmItemCustomers,
   CustomerBalance,
@@ -22,6 +23,7 @@ import type {
   LedgerAccess,
   LedgerAttention,
   LedgerMoneyTiles,
+  LedgerOverheadSummary,
   LedgerReader,
   LedgerSetupSignals,
   LedgerUnavailable,
@@ -273,6 +275,66 @@ export async function getMoneyTiles(db: BridgeExecutor, who: LedgerReader): Prom
       billsDueSoonCount: ap ? toCount(row?.bills_due_count) : null,
       billsPastDueCents: money(ap, row?.bills_past),
       billsPastDueCount: ap ? toCount(row?.bills_past_count) : null,
+    };
+  } catch {
+    return unavailable('error');
+  }
+}
+
+const ISO_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** The longest range the overhead summary answers: a little over three years. */
+const OVERHEAD_MAX_DAYS = 1200;
+
+/** True for a real calendar day `YYYY-MM-DD` (no 2026-02-30). */
+function isDay(value: string): boolean {
+  if (!ISO_DAY.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * Overhead over a date range (inclusive, on the journal entry date): posted expense net on expense accounts whose
+ * Pulse cost category is a company one, by category, sample entries left out. A bad or reversed range, or one longer
+ * than about three years, answers unavailable. Amounts need `money:read`; without it they are null.
+ */
+export async function getOverheadSummary(
+  db: BridgeExecutor,
+  who: LedgerReader,
+  range: { readonly from: string; readonly to: string },
+): Promise<LedgerOverheadSummary | LedgerUnavailable> {
+  if (!isDay(range.from) || !isDay(range.to) || range.from > range.to) return unavailable('error');
+  if ((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 > OVERHEAD_MAX_DAYS) return unavailable('error');
+  try {
+    const opened = await open(db, who);
+    if (!('access' in opened)) return opened;
+    const shown = opened.access.rights.includes('money:read');
+    const amounts = new Map<string, number>();
+    if (shown) {
+      const categories = sql.join(
+        COMPANY_COST_CATEGORIES.map((category) => sql`${category}`),
+        sql`, `,
+      );
+      const rows = await query<{ category: string; cents: string }>(
+        db,
+        sql`select a.pulse_cost_category as category, sum(l.debit_cents - l.credit_cents)::text as cents
+              from ledger.journal_lines l
+              join ledger.journal_entries e on e.org_id = l.org_id and e.id = l.entry_id
+              join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
+             where l.org_id = ${who.orgId}::uuid and not e.is_sample and a.type = 'expense' and a.pulse_cost_category in (${categories})
+               and l.entry_date between ${range.from}::date and ${range.to}::date
+             group by a.pulse_cost_category`,
+      );
+      for (const row of rows) amounts.set(row.category, Number(row.cents));
+    }
+    const byCategory = COMPANY_COST_CATEGORIES.map((category) => ({ category, cents: shown ? (amounts.get(category) ?? 0) : null }));
+    return {
+      available: true,
+      moneyHidden: !shown,
+      from: range.from,
+      to: range.to,
+      totalCents: shown ? byCategory.reduce((sum, row) => sum + (row.cents ?? 0), 0) : null,
+      byCategory,
+      path: '/reports/overhead',
     };
   } catch {
     return unavailable('error');

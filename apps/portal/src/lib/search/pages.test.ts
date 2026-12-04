@@ -18,7 +18,7 @@ describe('pagesFor', () => {
 
   test('any one gate of several is enough', () => {
     const titles = pagesFor('ledger', new Set(['bill:approve']), (path) => path).map((page) => page.title);
-    expect(titles).toEqual(['Bills']);
+    expect(titles).toEqual(['Bills', 'Recurring bills']);
   });
 
   test('builds the address with the given function and marks the row as a page', () => {

@@ -15,6 +15,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { NO_ACCESS, resolvePulseAccess } from './access';
 import { isUuid, list, pulseAvailability, query, queryOne, toCount, toInt, type BridgeExecutor } from './executor';
 import {
+  PULSE_COMPANY_COST_CATEGORIES,
   PULSE_JOB_STATUS_LABELS,
   PULSE_STATUS_LABELS,
   isPulseStatus,
@@ -26,6 +27,7 @@ import {
   type PulseJobsResult,
   type PulseMonthPoint,
   type PulseOrgSummaryResult,
+  type PulseOverheadSummary,
   type PulsePeriodProfit,
   type PulseReader,
   type PulseRecordType,
@@ -445,6 +447,35 @@ export async function getOrgSummary(db: BridgeExecutor, who: PulseReader, range?
       profitCents: period.profitCents,
       marginBp: period.marginBp,
     };
+  } catch {
+    return NOT_INSTALLED;
+  }
+}
+
+/**
+ * Company costs (overhead) dated in a range (default: this month), by company category, for the
+ * Portal's "What was our overhead last month?". Sums `pulse.cost_entries` of scope `company`, every
+ * source (typed, imported, repeating and sent by Ledger), so it agrees with the Pulse Overhead page.
+ */
+export async function getOverheadSummary(db: BridgeExecutor, who: PulseReader, range: { readonly from: string; readonly to: string }): Promise<PulseOverheadSummary | PulseUnavailable> {
+  try {
+    const gated = await gate(db, who);
+    if ('available' in gated) return gated;
+    const shown = gated.access.seesMoney;
+    const clean = cleanRange(range, thisMonth());
+    const rows = await query<{ category: string; cents: unknown }>(
+      db,
+      sql`select case when c.category in ${list(PULSE_COMPANY_COST_CATEGORIES)} then c.category else 'other' end as category,
+                 coalesce(sum(c.amount_cents), 0)::bigint as cents
+            from pulse.cost_entries c
+           where c.org_id = ${who.orgId}::uuid and c.scope = 'company' and c.deleted_at is null
+             and c.cost_date between ${clean.from}::date and ${clean.to}::date
+           group by 1`,
+    );
+    const amounts = new Map(rows.map((row) => [row.category, toInt(row.cents) ?? 0]));
+    const byCategory = PULSE_COMPANY_COST_CATEGORIES.map((category) => ({ category, cents: shown ? (amounts.get(category) ?? 0) : null }));
+    const total = byCategory.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+    return { available: true, moneyHidden: !shown, from: clean.from, to: clean.to, totalCents: shown ? total : null, byCategory, path: '/overhead' };
   } catch {
     return NOT_INSTALLED;
   }

@@ -8,6 +8,7 @@ import { ArAgingReport, CustomerStatementReport } from '@/features/reports/colle
 import { ApAgingReport } from '@/features/reports/ap-aging-report';
 import { UnmatchedBankReport } from '@/features/reports/bank-reports';
 import { BalanceSheetPage, ClosePackPage, ProfitAndLossPage } from '@/features/reports/financial-reports';
+import { OverheadReportPage } from '@/features/reports/overhead-report';
 import { AuditLogPage, CashPage, EarnedVsBilledPage, GeneralLedgerPage, SalesTaxPage, Vendor1099Page } from '@/features/reports/more-reports';
 
 export const metadata: Metadata = { title: 'Report' };
@@ -33,6 +34,7 @@ export default async function RoutePage({ params, searchParams }: { readonly par
   if (slug === 'sales-tax') return <SalesTaxPage page={page} query={flat} />;
   if (slug === 'vendor-1099') return <Vendor1099Page page={page} query={flat} />;
   if (slug === 'cash') return <CashPage page={page} query={flat} />;
+  if (slug === 'overhead') return <OverheadReportPage page={page} query={flat} />;
   if (slug === 'earned-vs-billed') return <EarnedVsBilledPage page={page} query={flat} />;
   if (slug === 'audit-log') return <AuditLogPage page={page} query={flat} />;
   notFound();

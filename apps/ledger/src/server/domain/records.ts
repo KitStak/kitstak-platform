@@ -11,7 +11,7 @@ import type { LedgerRight } from '@/lib/permissions';
 import { ledgerAccessFor } from './access';
 import { isUuid, type DomainContext } from './_shared';
 
-export const RECORD_KINDS = ['invoice', 'estimate', 'recurring', 'customer', 'payment', 'bill', 'vendor', 'expense', 'bank_account', 'journal', 'import'] as const;
+export const RECORD_KINDS = ['invoice', 'estimate', 'recurring', 'recurring_bill', 'customer', 'payment', 'bill', 'vendor', 'expense', 'bank_account', 'journal', 'import'] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
 export interface RecordSummary {
@@ -39,6 +39,8 @@ function lookup(kind: RecordKind, orgId: string, ref: string): SQL {
       return sql`select id, coalesce(number, 'Entry') as label, source_type as status from ledger.journal_entries where org_id = ${orgId}::uuid and ${byId ? sql`id = ${ref}::uuid` : sql`lower(number) = lower(${ref})`} limit 1`;
     case 'recurring':
       return byId ? sql`select id, name as label, case when active then 'active' else 'paused' end as status from ledger.recurring_invoices where org_id = ${orgId}::uuid and id = ${ref}::uuid` : sql`select null where false`;
+    case 'recurring_bill':
+      return byId ? sql`select id, name as label, case when active then 'active' else 'paused' end as status from ledger.recurring_bills where org_id = ${orgId}::uuid and id = ${ref}::uuid` : sql`select null where false`;
     case 'bank_account':
       return byId ? sql`select id, name as label, kind as status from ledger.bank_accounts where org_id = ${orgId}::uuid and id = ${ref}::uuid and archived_at is null` : sql`select null where false`;
     case 'import':
@@ -55,6 +57,7 @@ const READ_RIGHTS: Readonly<Record<RecordKind, readonly LedgerRight[]>> = {
   invoice: ['money:read'],
   estimate: ['money:read'],
   recurring: ['money:read'],
+  recurring_bill: ['ap:read', 'bill:enter'],
   customer: ['money:read'],
   payment: ['money:read'],
   journal: ['money:read'],

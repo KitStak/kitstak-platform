@@ -140,6 +140,23 @@ export interface InvoiceForSource {
   readonly path: string;
 }
 
+/**
+ * What it cost to keep the doors open over a date range (Portal overhead answer, docs/integration/OVERHEAD.md 4):
+ * posted expense net (debit minus credit) on expense accounts in a company cost category, by entry date, sample
+ * entries left out; the same lines as `/reports/overhead`. `byCategory` lists every company category in order,
+ * zeros included. Amounts are null, and `moneyHidden` true, without `money:read`.
+ */
+export interface LedgerOverheadSummary {
+  readonly available: true;
+  readonly moneyHidden: boolean;
+  readonly from: string;
+  readonly to: string;
+  readonly totalCents: number | null;
+  readonly byCategory: readonly { readonly category: string; readonly cents: number | null }[];
+  /** The Ledger report to open: `/reports/overhead`. */
+  readonly path: string;
+}
+
 /** Portal home tiles. AR fields follow `money:read`, AP fields follow `ap:read`. */
 export interface LedgerMoneyTiles {
   readonly available: true;
@@ -193,10 +210,10 @@ export interface LedgerSetupSignals {
   readonly booksConnected: boolean;
 }
 
-/** One row of the Pulse feed (SPEC 9.4): revenue from invoice lines, cost from bill and expense lines. */
+/** One row of the Pulse feed (SPEC 9.4): revenue from invoice lines, cost from bill, expense and posted payroll lines. */
 export interface PulseFeedRow {
   readonly kind: 'revenue' | 'cost';
-  /** `ledger:line:<id>`, stable for the life of the line. */
+  /** `ledger:line:<id>` for a document line, `ledger:journal-line:<id>` for a payroll journal line; stable for the life of the line. */
   readonly ref: string;
   readonly jobId: string | null;
   readonly clientCustomerId: string | null;

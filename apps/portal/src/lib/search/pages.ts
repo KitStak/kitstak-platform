@@ -25,6 +25,7 @@ const PULSE_PAGES: readonly AppPage[] = [
   { app: 'pulse', title: 'Log work', path: '/log', keywords: ['daily log', 'units', 'hours', 'production'], gates: ['log'] },
   { app: 'pulse', title: 'Profit', path: '/profit', keywords: ['margin', 'profitability', 'money'], gates: ['money'] },
   { app: 'pulse', title: 'Profit by client', path: '/profit?by=client', keywords: ['margin', 'customers'], gates: ['money'] },
+  { app: 'pulse', title: 'Overhead', path: '/overhead', keywords: ['fixed costs', 'company costs', 'rent', 'repeating costs'], gates: ['money'] },
   { app: 'pulse', title: 'Labor', path: '/labor', keywords: ['hours', 'crew', 'productivity'] },
   { app: 'pulse', title: 'Alerts', path: '/alerts', keywords: ['warnings', 'notifications'] },
   { app: 'pulse', title: 'Reports', path: '/reports', gates: ['office'] },
@@ -40,6 +41,7 @@ const LEDGER_PAGES: readonly AppPage[] = [
   { app: 'ledger', title: 'Invoices', path: '/invoices', keywords: ['billing', 'receivables', 'ar'], gates: ['money:read'] },
   { app: 'ledger', title: 'Collections', path: '/collections', keywords: ['overdue', 'past due', 'owed'], gates: ['money:read'] },
   { app: 'ledger', title: 'Bills', path: '/bills', keywords: ['payables', 'ap', 'vendors'], gates: ['ap:queue', 'bill:approve'] },
+  { app: 'ledger', title: 'Recurring bills', path: '/bills/recurring', keywords: ['rent', 'repeating bills', 'monthly'], gates: ['ap:queue', 'bill:approve'] },
   { app: 'ledger', title: 'Expenses', path: '/expenses', keywords: ['receipts', 'reimburse'], gates: ['expense:submit', 'expense:approve', 'ap:read'] },
   { app: 'ledger', title: 'Bank', path: '/bank', keywords: ['reconcile', 'accounts'], gates: ['money:read'] },
   { app: 'ledger', title: 'Close', path: '/close', keywords: ['month end', 'period'], gates: ['money:read'] },
@@ -48,6 +50,7 @@ const LEDGER_PAGES: readonly AppPage[] = [
   { app: 'ledger', title: 'Payments', path: '/payments', keywords: ['received', 'deposits'], gates: ['money:read'] },
   { app: 'ledger', title: 'Journal', path: '/journal', keywords: ['entries', 'general ledger'], gates: ['money:read'] },
   { app: 'ledger', title: 'Reports', path: '/reports', keywords: ['aging', 'profit and loss', 'balance sheet'], gates: ['money:read'] },
+  { app: 'ledger', title: 'Overhead report', path: '/reports/overhead', keywords: ['fixed costs', 'company costs', 'rent', 'salaries'], gates: ['money:read'] },
   { app: 'ledger', title: 'Import and export', path: '/import', keywords: ['spreadsheet', 'csv'], gates: ['import:run', 'export:run'] },
   { app: 'ledger', title: 'Settings', path: '/settings', gates: ['money:read'] },
 ];

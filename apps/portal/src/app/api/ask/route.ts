@@ -90,6 +90,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const plan = await getOrgPlan(activeOrg.id);
     const hasPulse = plan.modules.some((state) => state.module === 'pulse' && state.entitled);
+    const hasLedger = plan.modules.some((state) => state.module === 'ledger' && state.entitled);
     const { outcome, intent } = await limitedRead(getSearchDb(), (tx) =>
       answerQuestion({
         db: tx,
@@ -97,7 +98,9 @@ export async function POST(request: Request): Promise<Response> {
         userId: session.user.id,
         request: asked,
         hasPulse,
+        hasLedger,
         pulseUrl: env.NEXT_PUBLIC_PULSE_URL.replace(/\/+$/, ''),
+        ledgerUrl: env.NEXT_PUBLIC_LEDGER_URL.replace(/\/+$/, ''),
       }),
     );
     const logId = await writeLog({ ...log, intent, status: outcome.status });

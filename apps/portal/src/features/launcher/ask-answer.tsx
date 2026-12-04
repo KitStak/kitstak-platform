@@ -1,30 +1,21 @@
 'use client';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowUpRight, ThumbsDown, ThumbsUp, UserRound, X } from 'lucide-react';
+import { ArrowUpRight, UserRound, X } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { formatPeriod, type Period } from '@/lib/ask/period';
 import { marginText, moneyText } from '@/lib/ask/sentence';
 import type { AskChoice, AskEvidenceRow, ProfitAnswer } from '@/lib/ask/types';
 import { cn } from '@/components/ui';
 import { AskPeriodChip, CHIP_CLASS } from './ask-period-chip';
-import { sendAskFeedback, type AskChanges, type AskState } from './use-ask';
+import { ACTION_CLASS, Thumbs, tone } from './ask-parts';
+import { OverheadCard } from './overhead-card';
+import type { AskChanges, AskState } from './use-ask';
 
 export interface AskAnswerProps {
   readonly state: AskState;
   readonly onAsk: (question: string, changes?: AskChanges) => void;
   /** Also what Esc in the box does. */
   readonly onClose: () => void;
-}
-
-const ACTION_CLASS = cn(
-  'inline-flex h-9 items-center gap-1.5 rounded-full border border-border-default bg-panel px-4 text-sm font-medium text-fg',
-  'transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:bg-hover',
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-coarse:h-11',
-);
-
-/** Red for a loss, the plain text colour otherwise: colour says only what the minus sign already says. */
-function tone(cents: number): string {
-  return cents < 0 ? 'text-danger-text' : 'text-fg';
 }
 
 function Stat({ label, value, className }: { readonly label: string; readonly value: string; readonly className?: string }) {
@@ -98,34 +89,6 @@ function EvidenceLine({ row }: { readonly row: AskEvidenceRow }) {
       <td className={cn('px-3 py-2.5 text-right tabular-nums', tone(row.profitCents))}>{moneyText(row.profitCents)}</td>
       <td className={cn('py-2.5 pl-3 text-right tabular-nums', tone(row.profitCents))}>{marginText(row.marginBp)}</td>
     </tr>
-  );
-}
-
-/** Thumbs under an answer. One press, then a word of thanks in its place. */
-function Thumbs({ logId }: { readonly logId: string }) {
-  const [sent, setSent] = useState<boolean | null>(null);
-  const send = (helpful: boolean) => {
-    setSent(helpful);
-    sendAskFeedback(logId, helpful);
-  };
-  if (sent !== null) {
-    return (
-      <span role="status" className="text-xs text-fg-muted">
-        {sent ? 'Thanks.' : 'Thanks. This one is noted for a fix.'}
-      </span>
-    );
-  }
-  const button = 'flex size-8 items-center justify-center rounded-full text-icon transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:size-11';
-  return (
-    <span className="flex items-center gap-1">
-      <span className="mr-1 text-xs text-fg-muted">Right answer?</span>
-      <button type="button" aria-label="Yes, this answer is right" data-testid="ask-thumb-up" onClick={() => send(true)} className={button}>
-        <ThumbsUp aria-hidden className="size-4" />
-      </button>
-      <button type="button" aria-label="No, this answer is wrong" data-testid="ask-thumb-down" onClick={() => send(false)} className={button}>
-        <ThumbsDown aria-hidden className="size-4" />
-      </button>
-    </span>
   );
 }
 
@@ -272,7 +235,11 @@ function body({ state, onAsk }: AskAnswerProps): ReactNode {
   if (!response.ok) return <Message title={response.error} />;
   switch (response.status) {
     case 'answer':
-      return <ProfitCard answer={response.answer} logId={response.logId} state={state} onAsk={onAsk} />;
+      return response.answer.intent === 'overhead' ? (
+        <OverheadCard answer={response.answer} logId={response.logId} state={state} onAsk={onAsk} />
+      ) : (
+        <ProfitCard answer={response.answer} logId={response.logId} state={state} onAsk={onAsk} />
+      );
     case 'ambiguous':
       return (
         <Message title="Did you mean">
@@ -293,7 +260,7 @@ function body({ state, onAsk }: AskAnswerProps): ReactNode {
     case 'unknown':
       return (
         <Message title="The box cannot answer that one yet.">
-          <p className="mt-1 text-sm text-fg-secondary">It is noted, so it can be taught. Today it answers profit and margin questions, like these:</p>
+          <p className="mt-1 text-sm text-fg-secondary">It is noted, so it can be taught. Today it answers profit, margin and overhead questions, like these:</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {response.examples.map((example) => (
               <button key={example} type="button" onClick={() => onAsk(example)} className={ACTION_CLASS}>

@@ -26,7 +26,7 @@ export interface AskSubject {
 }
 
 export interface ProfitAnswer {
-  readonly intent: AskIntent;
+  readonly intent: Extract<AskIntent, 'pulse.profit'>;
   /** Which number the question asked for. It is the big one on the card. */
   readonly focus: AskFocus;
   /** null: the whole company. */
@@ -50,6 +50,33 @@ export interface ProfitAnswer {
   readonly openLabel: string;
 }
 
+/** One company cost category of an overhead answer: rent, salaried staff, and so on. */
+export interface OverheadLine {
+  readonly category: string;
+  readonly label: string;
+  readonly cents: number;
+}
+
+/** Overhead of the whole company over a period, from Pulse when the organization has it, else from Ledger. */
+export interface OverheadAnswer {
+  readonly intent: Extract<AskIntent, 'overhead'>;
+  /** The app the numbers come from. */
+  readonly source: 'pulse' | 'ledger';
+  readonly period: Period;
+  /** False when the question named no period and got the default one. */
+  readonly periodNamed: boolean;
+  readonly totalCents: number;
+  /** Every category, biggest first, zeros last. */
+  readonly lines: readonly OverheadLine[];
+  /** The answer as one sentence, written from a fixed template. */
+  readonly sentence: string;
+  /** The Overhead page of the app the numbers come from. */
+  readonly openHref: string;
+  readonly openLabel: string;
+}
+
+export type AskAnswerBody = ProfitAnswer | OverheadAnswer;
+
 export interface AskChoice {
   readonly id: string;
   readonly name: string;
@@ -57,7 +84,7 @@ export interface AskChoice {
 }
 
 export type AskResponse =
-  | { readonly ok: true; readonly status: 'answer'; readonly logId: string | null; readonly answer: ProfitAnswer }
+  | { readonly ok: true; readonly status: 'answer'; readonly logId: string | null; readonly answer: AskAnswerBody }
   /** More than one customer fits the name: "Did you mean". */
   | { readonly ok: true; readonly status: 'ambiguous'; readonly logId: string | null; readonly entityText: string; readonly period: Period; readonly choices: readonly AskChoice[] }
   | { readonly ok: true; readonly status: 'not_found'; readonly logId: string | null; readonly entityText: string; readonly period: Period }
@@ -70,7 +97,7 @@ export type AskResponse =
 export type AskStatus = Extract<AskResponse, { ok: true }>['status'];
 
 /** Shown when a question is not one the box knows. Each is a question it answers today. */
-export const ASK_EXAMPLES: readonly string[] = ['Profit last month', 'Margin this quarter', 'Profit this year'];
+export const ASK_EXAMPLES: readonly string[] = ['Profit last month', 'Margin this quarter', 'Overhead last month'];
 
 /** An answer before the endpoint adds the id of its log row. */
 export type AskOutcome = AskResponse extends infer R ? (R extends { readonly ok: true } ? Omit<R, 'logId'> : never) : never;

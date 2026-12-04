@@ -87,7 +87,7 @@ export const NAV: readonly NavEntry[] = [
     description: 'Bills from vendors: approve them and pay them.',
     href: routes.bills(),
     prefixes: ['/bills'],
-    keywords: ['bills to pay', 'vendor bill', 'approve', 'pay run'],
+    keywords: ['bills to pay', 'vendor bill', 'approve', 'pay run', 'recurring bill', 'rent'],
     chord: 'B',
     needs: ['ap:queue', 'bill:approve'],
     badge: 'billsWaiting',

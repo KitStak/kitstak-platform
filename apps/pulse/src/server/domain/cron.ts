@@ -1,7 +1,8 @@
 /**
  * Scheduled work (SPEC section 1): the 15 minute tick and the daily cleanup. Each org runs in
  * its own try and catch, so one bad org never blocks the rest. The tick here covers the day
- * rollover (date based status rules) and alerts; sibling sync and bridge events plug in beside it.
+ * rollover (date based status rules), repeating company costs and alerts; sibling sync and bridge
+ * events plug in beside it.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -11,6 +12,7 @@ import { orgHasPulseModule } from '@/server/entitlements';
 import { rows, type DomainContext } from './_shared';
 import { evaluateAlerts } from './alerts';
 import { recomputeJobs } from './job-stats';
+import { runDueRecurringCosts, type RecurringRunTally } from './overhead';
 
 /** Acts for an org as "KitStak" (a system actor, treated as the workspace owner). */
 export const systemContext = scoped(async function systemContext(orgId: string): Promise<DomainContext | null> {
@@ -33,7 +35,7 @@ export async function orgsUsingPulse(): Promise<string[]> {
  * One org's tick: rebuilds the numbers of open jobs so the date based rules (nothing logged for
  * days, due soon, finish after the due date) follow the calendar, then checks the alert rules.
  */
-export const tickOrg = scoped(async function tickOrg(orgId: string): Promise<{ jobs: number; alerts: { created: number; updated: number; resolved: number } } | null> {
+export const tickOrg = scoped(async function tickOrg(orgId: string): Promise<{ jobs: number; alerts: { created: number; updated: number; resolved: number }; repeatingCosts: RecurringRunTally } | null> {
   if (!(await orgHasPulseModule(orgId))) return null;
   const ctx = await systemContext(orgId);
   if (!ctx) return null;
@@ -41,16 +43,23 @@ export const tickOrg = scoped(async function tickOrg(orgId: string): Promise<{ j
   // Sibling sync first (bridge events, then any connected app that is stale), so the rollups below see it. Never throws.
   const { syncIfStale } = await import('./sync');
   await syncIfStale(ctx, 'cron');
+  // Repeating company costs due by today (docs/integration/OVERHEAD.md). None while Ledger is connected.
+  // Its own guard: a repeating cost problem never holds up job numbers and alerts.
+  const repeatingCosts = await runDueRecurringCosts(ctx).catch((error: unknown): RecurringRunTally => {
+    console.error('[pulse] repeating costs failed', { orgId, error: error instanceof Error ? error.message : String(error) });
+    return { made: 0, skippedClosed: 0, refused: 1, ledgerConnected: false };
+  });
   if (jobs.length > 0) await db.transaction((tx) => recomputeJobs(tx, ctx, jobs.map((job) => job.id)));
-  return { jobs: jobs.length, alerts: await evaluateAlerts(ctx) };
+  return { jobs: jobs.length, alerts: await evaluateAlerts(ctx), repeatingCosts };
 });
 
 /** The 15 minute tick over every org, inside a time budget. */
-export async function runTick(budgetMs = 240_000): Promise<{ orgs: number; jobs: number; alertsCreated: number; failed: number }> {
+export async function runTick(budgetMs = 240_000): Promise<{ orgs: number; jobs: number; alertsCreated: number; repeatingCostsMade: number; failed: number }> {
   const started = Date.now();
   let orgs = 0;
   let jobs = 0;
   let alertsCreated = 0;
+  let repeatingCostsMade = 0;
   let failed = 0;
   for (const orgId of await orgsUsingPulse()) {
     if (Date.now() - started > budgetMs) break;
@@ -60,12 +69,13 @@ export async function runTick(budgetMs = 240_000): Promise<{ orgs: number; jobs:
       orgs += 1;
       jobs += result.jobs;
       alertsCreated += result.alerts.created;
+      repeatingCostsMade += result.repeatingCosts.made;
     } catch (error) {
       failed += 1;
       console.error('[pulse] tick failed', { orgId, error });
     }
   }
-  return { orgs, jobs, alertsCreated, failed };
+  return { orgs, jobs, alertsCreated, repeatingCostsMade, failed };
 }
 
 /** Daily retention (SPEC 5.4): old import row bodies, report builds, read notifications, sync runs, bridge events, activity past 7 years. */

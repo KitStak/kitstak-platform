@@ -75,7 +75,7 @@ export interface SaveOptions {
   readonly submit?: { readonly approverId: string | null } | null;
   readonly isSample?: boolean;
   /** Where a bill came from (`source`), for imports and the seed. */
-  readonly source?: 'manual' | 'csv' | 'sample' | 'wms' | 'crew';
+  readonly source?: 'manual' | 'csv' | 'sample' | 'wms' | 'crew' | 'recurring';
   /** The row key of an import (`bills.csv` bill_ref) and its batch. */
   readonly sourceRef?: string | null;
   readonly importBatchId?: string | null;

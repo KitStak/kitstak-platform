@@ -1,6 +1,6 @@
 import 'server-only';
 import Link from 'next/link';
-import { Plus, Wallet } from 'lucide-react';
+import { Plus, Repeat, Wallet } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
@@ -68,6 +68,11 @@ export async function BillsPage({ tab: rawTab, q: rawQ, vendor }: { readonly tab
       {canPay ? (
         <ButtonLink href={routes.payBills()} variant="secondary" icon={<Wallet aria-hidden className="size-4" />} testId="pay-bills">
           Pay bills
+        </ButtonLink>
+      ) : null}
+      {canEnter || seesAll ? (
+        <ButtonLink href={routes.recurringBills()} variant="secondary" icon={<Repeat aria-hidden className="size-4" />} testId="recurring-bills">
+          Recurring
         </ButtonLink>
       ) : null}
       {canEnter ? (

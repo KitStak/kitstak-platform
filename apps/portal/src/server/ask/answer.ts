@@ -11,6 +11,7 @@ import type { Day } from '@/lib/ask/period';
 import type { AskRequest } from '@/lib/ask/request';
 import { todayInZone } from '@/lib/ask/resolve';
 import { ASK_EXAMPLES, type AskOutcome } from '@/lib/ask/types';
+import { answerOverhead } from './overhead';
 import { answerPulseProfit } from './pulse-profit';
 
 export interface AnswerInput {
@@ -21,7 +22,10 @@ export interface AnswerInput {
   readonly request: AskRequest;
   /** Whether the organization's plan has Pulse. Without it no Pulse table is read. */
   readonly hasPulse: boolean;
+  /** Whether the organization's plan has Ledger. Without it no Ledger table is read. */
+  readonly hasLedger: boolean;
   readonly pulseUrl: string;
+  readonly ledgerUrl: string;
   readonly now?: Date;
 }
 
@@ -51,6 +55,11 @@ async function orgToday(input: AnswerInput): Promise<Day> {
 export async function answerQuestion(input: AnswerInput): Promise<Answered> {
   const parsed = parseQuestion(input.request.question, await orgToday(input));
   if (parsed === null) return { intent: null, outcome: { ok: true, status: 'unknown', examples: ASK_EXAMPLES } };
+  if (parsed.intent === 'overhead') {
+    const { db, orgId, userId, hasPulse, hasLedger, pulseUrl, ledgerUrl } = input;
+    const outcome = await answerOverhead({ db, orgId, userId, hasPulse, hasLedger, pulseUrl, ledgerUrl }, { parsed, period: input.request.period });
+    return { intent: parsed.intent, outcome };
+  }
   if (!input.hasPulse) return { intent: parsed.intent, outcome: { ok: true, status: 'no_access', message: NO_PULSE_PLAN } };
   const outcome = await answerPulseProfit(
     { db: input.db, orgId: input.orgId, userId: input.userId, pulseUrl: input.pulseUrl },

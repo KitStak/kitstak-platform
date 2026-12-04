@@ -17,10 +17,12 @@ import {
   getJobSummaries,
   getJobsForRecord,
   getOrgSummary,
+  getOverheadSummary,
   getSetupSignals,
   listJobsNeedingAttention,
   resolvePulseAccess,
   rowsOf,
+  thisMonth,
   type BridgeExecutor,
   type PulseJobSummary,
 } from './index';
@@ -146,6 +148,7 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
           await getJobsForRecord(executor, who(), { type: seed!.linkType as 'crm_deal', id: seed!.linkId }),
           await getClientProfit(executor, who(), { pulseClientId: seed!.clientId }, { trendMonths: 6, longDays: 365 }),
           await getOrgSummary(executor, who()),
+          await getOverheadSummary(executor, who(), { from: '2026-01-01', to: '2026-12-31' }),
           await listJobsNeedingAttention(executor, who(), { limit: 10 }),
         ];
         for (const result of results) {
@@ -171,6 +174,43 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
     if (!summary.available) throw new Error('bridge not available');
     expect(summary.totalJobs).toBeGreaterThanOrEqual(summary.openJobs);
     expect(summary.profitCents).toBe((summary.revenueCents ?? 0) - (summary.costCents ?? 0));
+  });
+
+  it('overhead is every company cost in the range, by category in order, other kinds in Other', async () => {
+    await drizzle(pool)
+      .transaction(async (tx) => {
+        const executor = tx as unknown as BridgeExecutor;
+        const range = { from: '2001-03-01', to: '2001-03-31' };
+        const before = await getOverheadSummary(executor, who(), range);
+        if (!before.available) throw new Error('bridge not available');
+        expect(before.byCategory.map((row) => row.category)).toEqual(['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other']);
+        expect(before.path).toBe('/overhead');
+        const add = (category: string, cents: number, date: string, scope = 'company', source = 'manual') =>
+          tx.execute(sql`insert into pulse.cost_entries (org_id, scope, client_id, site_id, cost_date, category, amount_cents, source, source_ref)
+                         values (${seed!.orgId}::uuid, ${scope}, ${scope === 'client' ? seed!.clientId : null}::uuid,
+                                 (select s.id from pulse.sites s where s.org_id = ${seed!.orgId}::uuid order by s.is_default desc limit 1), ${date}::date, ${category}, ${cents}, ${source}, ${source === 'manual' ? null : `bridge-test:${category}:${date}`})`);
+        await add('rent', 250000, '2001-03-01');
+        await add('rent', 1000, '2001-03-31', 'company', 'ledger');
+        await add('supplies', 700, '2001-03-15');
+        await add('insurance', 9000, '2001-04-01');
+        await add('freight', 5000, '2001-03-10', 'client');
+        const after = await getOverheadSummary(executor, who(), range);
+        if (!after.available) throw new Error('bridge not available');
+        const delta = (category: string) => (after.byCategory.find((row) => row.category === category)?.cents ?? 0) - (before.byCategory.find((row) => row.category === category)?.cents ?? 0);
+        expect(delta('rent')).toBe(251000);
+        expect(delta('other')).toBe(700);
+        expect(delta('insurance')).toBe(0);
+        expect((after.totalCents ?? 0) - (before.totalCents ?? 0)).toBe(251700);
+        expect(after.totalCents).toBe(after.byCategory.reduce((sum, row) => sum + (row.cents ?? 0), 0));
+        // A range that makes no sense falls back to this month, like the other reads.
+        const fallback = await getOverheadSummary(executor, who(), { from: 'nope', to: '2001-03-31' });
+        expect(fallback).toMatchObject({ available: true, from: thisMonth().from });
+        throw new Rollback();
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Rollback)) throw error;
+      });
+    expect(await getOverheadSummary(db, { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' }, { from: '2026-01-01', to: '2026-01-31' })).toEqual({ available: false, reason: 'no_access' });
   });
 
   it('a burst of events for one record collapses into one waiting row', async () => {

@@ -38,6 +38,7 @@ import type {
   MeResponse,
   MemberRoleDTO,
   NotificationDTO,
+  OverheadDTO,
   OrgPerson,
   PaceSuggestionDTO,
   Page,
@@ -278,6 +279,12 @@ export const useProfitFacts = (params: ProfitParams & { kinds?: readonly FactKin
 export const useCompanyBridge = (params: { from?: string | null; to?: string | null; siteId?: string | null; spread?: 'calendar' | 'work_days' | null } = {}, opts?: Opts<CompanyBridgeDTO>) => {
   const query = { from: params.from, to: params.to, site: params.siteId, spread: params.spread };
   return useQuery({ queryKey: qk.companyBridge(query), queryFn: get<CompanyBridgeDTO>('company-bridge', query), staleTime: SHORT, placeholderData: keepPreviousData, ...opts });
+};
+
+/** The Overhead page: company costs by category and month, what the hourly rates covered, and repeating costs. */
+export const useOverhead = (params: { months?: number } = {}, opts?: Opts<OverheadDTO>) => {
+  const query = { months: params.months };
+  return useQuery({ queryKey: qk.overhead(query), queryFn: get<OverheadDTO>('overhead', query), staleTime: SHORT, placeholderData: keepPreviousData, ...opts });
 };
 
 /** The Labor page: by class, by reason, by day, with the bridge numbers. */

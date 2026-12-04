@@ -327,6 +327,19 @@ WMS pulled rows snapshot the unit cost at first sync (8.3) so history does not m
 
 Amounts can be negative (a vendor credit).
 
+**Overhead page and repeating company costs** (docs/integration/OVERHEAD.md). `/overhead` shows the company costs of the last 12 full months
+and this month by company category, with a total and a 3 month average (the last 3 full months). A company cost typed under a kind that is not
+in the company list counts under Other there. Per month it shows what the hourly rates covered and the "Overhead your hourly rate did not cover"
+(the whole month rule of the company profit bridge, 4.9), the overhead per hour in today's default rate against the suggested one (company costs
+of the last 3 full months over their hours on jobs), and time not on a job. It flags a month and category with both a typed and a Ledger cost.
+A salaried person's pay counts in one place only: as a company cost, or in a labor class, never both.
+
+A **repeating cost** (`pulse.recurring_costs`) is a company cost that comes back every month: category, amount, vendor, note, day of the month
+(1 to 28, or the last day), first and last day, site optional. The 15 minute tick makes one company cost per month on its day, as source
+`system` with `source_ref = repeat:<id>:<YYYY-MM>`: never dated after today, never in a closed month (skipped and counted), never twice for a
+month (a deleted one is not made again), at most 12 months per tick. Pause stops it; start again catches up. While KitStak Ledger is connected,
+Ledger's recurring bills make these costs instead: Pulse makes none and refuses a new or changed one (pause still works).
+
 ### 4.8 Revenue: earned is the only profit basis
 
 Profit, margin, projection and risk always use **earned** revenue: what the work done is worth at the agreed price. Invoices never change profit.
@@ -1027,7 +1040,7 @@ Shell: one top bar, no sidebar (the same pattern as the WMS), and the page uses 
 the navigation, search, the org switcher, the primary button **Log work** (not drawn on the Log work pages), alerts, help, the app switcher, the theme toggle and the
 account menu. The navigation has seven links and one menu, no more:
 Home · Jobs (badge: at risk + losing count) · Log work · Profit · Labor · Alerts (badge: open) · Reports · **More** (Target pace, Calculator, Goals,
-Import and export, Settings). If the bar is too narrow for all seven links, the last ones move into More. Below 1024px the links fold
+Overhead, Import and export, Settings). If the bar is too narrow for all seven links, the last ones move into More. Below 1024px the links fold
 into a menu button that opens a sheet from the left. Clients, job types, extra services, sites and months are tabs inside Profit, not
 navigation items.
 Supervisors land on Log work, not Home, and see: Log work, Jobs, Labor (Time tab only), Alerts, and More with Target pace and Import and export.
@@ -1056,6 +1069,7 @@ lives in the URL query string on every list, chart and report, so any view can b
 | `/target-pace` | Units per person per hour targets by job type, client and service with effective dates; "Suggest from history" (median of the last 20 evidence days, shows the spread, one click to accept); pace vs target table and chart by job, labor class and day. |
 | `/calculator` | Quote calculator and what if. Inputs: client, job type, units, who buys the parts and material cost per unit, units per person per hour (prefilled from the target pace and from similar past jobs), crew mix by labor class, setup hours, added services, other costs, target margin. Outputs live: cost per unit split, price per unit for the target margin after all costs (`price = cost / (1 - target)`), lowest price worth taking (cost before shared costs), margin at a typed price, break even price, a sensitivity grid (pace plus or minus 20% by price), and a "What happened last time" panel (actual pace and margin of similar jobs). Save a scenario, "Create a job from this" (becomes the quote), or open any real job in what if mode to test a new price, pace, crew or rate against its projected profit. |
 | `/goals` | Goals vs actual for the org, each site, client, job type and service: margin, profit, revenue, units per person per hour, labor as % of revenue, cost per unit (against should cost when a plan exists), share of paid time spent on jobs. Green, amber, red, trend, and a goal editor. |
+| `/overhead` **Overhead** | Needs the money right; hidden from supervisors. Company costs by category and month (the last 12 full months and this month) with a total and a 3 month average; pick a month to see and change its company costs below. Tiles: the average month, the total, overhead per hour now against the suggested one with a link to Labor, Rates. **Did your hourly rate cover it?** per month: company costs, what the rates covered, "Overhead your hourly rate did not cover". **Time not on a job** per month: hours on jobs, hours not on a job, share, cost. **Repeating costs**: list, add, change, pause, start again; with Ledger connected a note says Ledger's recurring bills do this and add is hidden. **Things to fix**: a month and category with a typed cost and a Ledger cost. Empty state that teaches, and "How we got this" with the rules in words. `GET /api/v1/overhead`. Month close links here from its Company costs tab and its overhead step. |
 | `/alerts`, `/alerts/rules` | Inbox of alerts (open, snoozed, resolved), each with what happened, the money impact, the next step, a link to the job, snooze, assign, dismiss, "Create a task in Projects" when Projects is licensed (the task text has no money). Rules tab: plain sentence rules ("Tell me when a job's margin is heading under 15%") with thresholds, scope, who gets told, on or off. Each person gets one daily digest notification when something needs them; the count also shows in the Portal home panel and as a badge on the Pulse row of the app switcher in every app. |
 | `/reports`, `/reports/[slug]` | Report library, each with filters, a chart, a table, print view, CSV export and **Build on a schedule**: Profit by job, Profit by client, Profit by job type, Extra services, Profit by site, Monthly profit and loss (with the company profit bridge), Plan vs actual, Quote vs actual, Open jobs at risk, Why profit changed, Pace vs target, Labor summary, Paid time not on any job, Material and scrap, Cost to serve, **Ready to bill**, Daily production log, Month close pack, Audit log. Scheduled tab: schedules and past builds. A build tells its recipients in Pulse with a download link (CSV, and an HTML page to print or paste). Pulse does not send email. |
 | `/import`, `/import/new`, `/import/[batchId]` | Import center: one card per stream with its template download, last import and row counts. Flow: 1 Upload (drag a file or paste rows), 2 Match columns (auto matched by header aliases, remembered presets, sample values shown), 3 Check (counts for new, changed, unchanged, look the same, skipped, errors; a preview table with every problem in plain words on the exact cell; choose "all or nothing" or "skip bad rows"), 4 Done (result, error report CSV, link to the new rows, Undo for 7 days). History of batches. |

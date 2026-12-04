@@ -115,7 +115,7 @@ describe('answerPulseProfit', () => {
         openHref: `https://pulse.test/profit?by=job&client=${MAHCO}&from=2026-07-01&to=2026-09-30`,
       },
     });
-    if (outcome.status !== 'answer') throw new Error('expected an answer');
+    if (outcome.status !== 'answer' || outcome.answer.intent !== 'pulse.profit') throw new Error('expected a profit answer');
     expect(outcome.answer.rows).toEqual([
       { id: JOB, title: 'J-1042 Holiday kits', subtitle: 'Active', href: 'https://pulse.test/jobs/J-1042', revenueCents: 4_000_000, costCents: 3_000_000, profitCents: 1_000_000, marginBp: 2500 },
       { id: 'none', title: 'Not tied to a job', subtitle: null, href: null, revenueCents: 500_000, costCents: 266_000, profitCents: 234_000, marginBp: 4680 },

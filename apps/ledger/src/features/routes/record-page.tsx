@@ -15,6 +15,7 @@ const WORDS: Readonly<Record<RecordKind, { readonly noun: string; readonly back:
   recurring: { noun: 'Recurring invoice', back: '/invoices/recurring', empty: 'The template lines and the drafts it made show here.' },
   customer: { noun: 'Customer', back: '/customers', empty: 'Open invoices, payments, credits and statements for this customer show here once you invoice them.' },
   payment: { noun: 'Payment', back: '/payments', empty: 'The invoices this payment pays show here.' },
+  recurring_bill: { noun: 'Recurring bill', back: '/bills/recurring', empty: 'The template lines and the draft bills it made show here.' },
   bill: { noun: 'Bill', back: '/bills', empty: 'Lines, the photo of the bill, approval and payments show here.' },
   vendor: { noun: 'Vendor', back: '/vendors', empty: 'Open bills, payments and totals by year for this vendor show here once they bill you.' },
   expense: { noun: 'Expense', back: '/expenses', empty: 'The receipt, the lines and the approval show here.' },

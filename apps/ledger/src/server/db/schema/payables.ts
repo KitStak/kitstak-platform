@@ -1,5 +1,5 @@
 /** 5.4 Money you owe and 5.5 expenses: bills, vendor credits, bill payments, expenses. */
-import { numeric, boolean, date, integer, jsonb, text, uuid } from 'drizzle-orm/pg-core';
+import { numeric, boolean, date, integer, jsonb, smallint, text, uuid } from 'drizzle-orm/pg-core';
 import type { BillStatus, ExpenseStatus } from '@/lib/ledger-enums';
 import { base, cents, deletedAt, hrs, ledgerSchema, posting, price, qty, src, tstz, version } from './_shared';
 
@@ -53,6 +53,36 @@ export const billLines = ledgerSchema.table('bill_lines', {
   pulseJobId: uuid('pulse_job_id'),
   wmsPoCode: text('wms_po_code'),
   wmsPoLineId: uuid('wms_po_line_id'),
+});
+
+/** 0016: a bill that repeats (rent, software, insurance). Each run makes a draft bill for a person to approve. */
+export const recurringBills = ledgerSchema.table('recurring_bills', {
+  ...base(),
+  vendorId: uuid('vendor_id').notNull(),
+  name: text('name').notNull(),
+  cadence: text('cadence').$type<'weekly' | 'monthly' | 'quarterly'>().notNull(),
+  weekday: smallint('weekday'),
+  dayOfMonth: smallint('day_of_month'),
+  lastDay: boolean('last_day').notNull().default(false),
+  monthOfQuarter: smallint('month_of_quarter'),
+  nextRunDate: date('next_run_date').notNull(),
+  endDate: date('end_date'),
+  termsId: uuid('terms_id'),
+  memo: text('memo'),
+  active: boolean('active').notNull().default(true),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by'),
+  isSample: boolean('is_sample').notNull().default(false),
+  ...version(),
+});
+
+export const recurringBillLines = ledgerSchema.table('recurring_bill_lines', {
+  ...base(),
+  recurringBillId: uuid('recurring_bill_id').notNull(),
+  position: integer('position').notNull().default(0),
+  description: text('description').notNull().default(''),
+  accountId: uuid('account_id').notNull(),
+  amountCents: cents('amount_cents').notNull(),
 });
 
 export const billPayments = ledgerSchema.table('bill_payments', {

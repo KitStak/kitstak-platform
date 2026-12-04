@@ -2,7 +2,7 @@
  * @kitstak/pulse-bridge: how Portal, CRM, WMS and Projects read KitStak Pulse through the
  * shared database.
  *
- *   Reads    getOrgSummary · getJobsForRecord · getJobSummaries · getClientProfit ·
+ *   Reads    getOrgSummary · getOverheadSummary · getJobsForRecord · getJobSummaries · getClientProfit ·
  *            listJobsNeedingAttention · getAttentionCount · getSetupSignals
  *   Access   resolvePulseAccess (the one rule for "who is this person in Pulse")
  *   Crew     listLaborClasses · getLoadedRate · getTargetPace · listFloorJobs · getIndirectShare (docs/crew/SPEC.md 8.2)
@@ -17,7 +17,7 @@
  */
 export { pulseAvailability, resetAvailabilityCache, rowsOf, type BridgeExecutor, type PulseAvailability } from './executor';
 export { resolvePulseAccess, resolveAccess, pulseRoleFromWmsUser, pulseRoleFromOrgRole, parseOrgRole, isPulseRole, type AccessInputs, type OrgRole } from './access';
-export { getOrgSummary, getJobsForRecord, getJobSummaries, getClientProfit, listJobsNeedingAttention, getAttentionCount, getSetupSignals, lastDays, thisMonth } from './read';
+export { getOrgSummary, getOverheadSummary, getJobsForRecord, getJobSummaries, getClientProfit, listJobsNeedingAttention, getAttentionCount, getSetupSignals, lastDays, thisMonth } from './read';
 export { emitBridgeEvent } from './events';
 export { getIndirectShare, getLoadedRate, getTargetPace, listFloorJobs, listLaborClasses, type PulseFloorJob, type PulseIndirectShare, type PulseLaborClassRef, type PulseLoadedRate, type PulseTargetPace } from './crew';
 export { pulseUrls, type PulseUrls, type NewJobFromDeal } from './urls';

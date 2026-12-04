@@ -13,6 +13,7 @@
     { "idx": 15, "version": "7", "when": 1795996800000, "tag": "0015_program_builds", "breakpoints": true },
     { "idx": 16, "version": "7", "when": 1796083200000, "tag": "0016_program_tracker", "breakpoints": true },
     { "idx": 17, "version": "7", "when": 1796169600000, "tag": "0017_crew_hours", "breakpoints": true },
-    { "idx": 18, "version": "7", "when": 1796688000000, "tag": "0018_ledger_feed", "breakpoints": true }
+    { "idx": 18, "version": "7", "when": 1796688000000, "tag": "0018_ledger_feed", "breakpoints": true },
+    { "idx": 19, "version": "7", "when": 1796774400000, "tag": "0019_overhead", "breakpoints": true }
   ]
 }

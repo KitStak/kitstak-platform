@@ -19,6 +19,7 @@ import {
   getCustomerBalance,
   getCustomerBalances,
   getMoneyTiles,
+  getOverheadSummary,
   getSetupSignals,
   listOpenInvoices,
   resetLedgerAvailability,
@@ -133,6 +134,51 @@ describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () =>
     for (const row of rows) expect(refs.has(`ledger:line:${row.id}`)).toBe(false);
     expect(feed!.filter((row) => row.kind === 'cost').every((row) => row.category !== null)).toBe(true);
     await expect(feedForPulse(db, seed!.orgId, { from: 'yesterday', to: '2100-12-31' })).resolves.toBeNull();
+  });
+
+  it('the Pulse feed carries posted payroll lines on company category accounts only', async () => {
+    const feed = await feedForPulse(db, seed!.orgId, { from: '2000-01-01', to: '2100-12-31' });
+    const { rows } = await pool.query<{ id: string; amount: string }>(
+      `select l.id, (l.debit_cents - l.credit_cents)::text as amount
+         from ledger.journal_lines l join ledger.journal_entries e on e.id = l.entry_id join ledger.accounts a on a.id = l.account_id
+        where l.org_id = $1 and e.source_type = 'payroll' and not e.is_sample and e.reverses_entry_id is null
+          and not exists (select 1 from ledger.journal_entries r where r.reverses_entry_id = e.id)
+          and a.type = 'expense' and a.pulse_cost_category in ('rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other')
+          and l.debit_cents <> l.credit_cents`,
+      [seed!.orgId],
+    );
+    const payroll = feed!.filter((row) => row.ref.startsWith('ledger:journal-line:'));
+    expect(payroll.map((row) => row.ref).sort()).toEqual(rows.map((row) => `ledger:journal-line:${row.id}`).sort());
+    for (const row of payroll) expect(row).toMatchObject({ kind: 'cost', scope: 'company', jobId: null, clientCustomerId: null });
+  });
+
+  it('the overhead summary adds up company category expense lines, and hides amounts without money:read', async () => {
+    // About three years back to a month ahead: the longest range the summary answers.
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const range = { from: day(-1150), to: day(30) };
+    const { rows } = await pool.query<{ category: string; cents: string }>(
+      `select a.pulse_cost_category as category, sum(l.debit_cents - l.credit_cents)::text as cents
+         from ledger.journal_lines l join ledger.journal_entries e on e.id = l.entry_id join ledger.accounts a on a.id = l.account_id
+        where l.org_id = $1 and not e.is_sample and a.type = 'expense'
+          and a.pulse_cost_category in ('rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other')
+          and l.entry_date between $2::date and $3::date
+        group by a.pulse_cost_category`,
+      [seed!.orgId, range.from, range.to],
+    );
+    const expected = new Map(rows.map((row) => [row.category, Number(row.cents)]));
+    const owner = await getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, range);
+    expect(owner).toMatchObject({ available: true, moneyHidden: false, path: '/reports/overhead', from: range.from, to: range.to });
+    if (!owner.available) return;
+    expect(owner.byCategory.map((row) => row.category)).toEqual(['rent', 'utilities', 'equipment', 'salaried_staff', 'insurance', 'other']);
+    for (const row of owner.byCategory) expect(row.cents).toBe(expected.get(row.category) ?? 0);
+    expect(owner.totalCents).toBe([...expected.values()].reduce((sum, cents) => sum + cents, 0));
+    const submitter = await getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.submitter }, range);
+    expect(submitter).toMatchObject({ available: true, moneyHidden: true, totalCents: null });
+    expect(submitter.available && submitter.byCategory.every((row) => row.cents === null)).toBe(true);
+    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, { from: '2026-12-31', to: '2026-01-01' })).resolves.toEqual({ available: false, reason: 'error' });
+    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, { from: 'last month', to: '2026-01-01' })).resolves.toEqual({ available: false, reason: 'error' });
+    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: seed!.owner }, { from: '2000-01-01', to: '2100-12-31' })).resolves.toEqual({ available: false, reason: 'error' });
+    await expect(getOverheadSummary(db, { orgId: seed!.orgId, userId: '00000000-0000-4000-8000-000000000000' }, range)).resolves.toEqual({ available: false, reason: 'no_access' });
   });
 
   it('events fold into one pending row and roll back with the caller', async () => {
