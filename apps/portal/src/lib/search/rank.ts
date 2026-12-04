@@ -82,7 +82,7 @@ export function rankResults(results: readonly SearchResult[], query: string, lim
     const score = scoreMatch(result, query);
     if (score === 0) continue;
     seen.add(result.href);
-    scored.push({ result, score });
+    scored.push({ result, score: score + (result.boost ?? 0) });
   }
   const sorted = scored.toSorted(
     (a, b) =>

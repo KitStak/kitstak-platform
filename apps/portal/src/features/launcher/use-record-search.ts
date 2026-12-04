@@ -18,9 +18,11 @@ export interface RecordSearch {
   readonly error: string | null;
   /** Apps that could not be searched for this answer. */
   readonly failed: readonly SearchApp[];
+  /** What the box may complete the answered query to, from past searches. */
+  readonly completion: string | null;
 }
 
-const IDLE: RecordSearch = { status: 'idle', results: [], answeredQuery: null, error: null, failed: [] };
+const IDLE: RecordSearch = { status: 'idle', results: [], answeredQuery: null, error: null, failed: [], completion: null };
 
 /** The last answer the server gave, and the query it was for. */
 interface Answer {
@@ -28,6 +30,7 @@ interface Answer {
   readonly results: readonly SearchResult[];
   readonly error: string | null;
   readonly failed: readonly SearchApp[];
+  readonly completion: string | null;
 }
 function isSearchResponse(value: unknown): value is SearchResponse {
   if (typeof value !== 'object' || value === null) return false;
@@ -59,15 +62,15 @@ export function useRecordSearch(rawQuery: string): RecordSearch {
           if (!isSearchResponse(body)) throw new Error('The search answer was not in the expected shape.');
           setAnswer(
             body.ok
-              ? { query, results: body.results, error: null, failed: body.failed ?? [] }
-              : { query, results: [], error: body.error ?? SEARCH_FAILED, failed: [] },
+              ? { query, results: body.results, error: null, failed: body.failed ?? [], completion: typeof body.completion === 'string' ? body.completion : null }
+              : { query, results: [], error: body.error ?? SEARCH_FAILED, failed: [], completion: null },
           );
         })
         .catch((error: unknown) => {
           // A newer keystroke took over: its own request reports.
           if (controller.signal.aborted) return;
           console.error('[portal] search request failed', error);
-          setAnswer({ query, results: [], error: SEARCH_FAILED, failed: [] });
+          setAnswer({ query, results: [], error: SEARCH_FAILED, failed: [], completion: null });
         });
     }, DEBOUNCE_MS);
     return () => {
@@ -78,7 +81,10 @@ export function useRecordSearch(rawQuery: string): RecordSearch {
 
   if (query === null) return IDLE;
   // Still waiting for this query: the rows of the last answer stay up so the list does not flash.
-  if (answer === null || answer.query !== query) return { status: 'loading', results: answer?.results ?? [], answeredQuery: answer?.query ?? null, error: null, failed: [] };
-  if (answer.error !== null) return { status: 'error', results: [], answeredQuery: query, error: answer.error, failed: [] };
-  return { status: 'done', results: answer.results, answeredQuery: query, error: null, failed: answer.failed };
+  // The last completion stays up while the next answer loads, as long as the box still continues it.
+  if (answer === null || answer.query !== query) {
+    return { status: 'loading', results: answer?.results ?? [], answeredQuery: answer?.query ?? null, error: null, failed: [], completion: answer?.completion ?? null };
+  }
+  if (answer.error !== null) return { status: 'error', results: [], answeredQuery: query, error: answer.error, failed: [], completion: null };
+  return { status: 'done', results: answer.results, answeredQuery: query, error: null, failed: answer.failed, completion: answer.completion };
 }

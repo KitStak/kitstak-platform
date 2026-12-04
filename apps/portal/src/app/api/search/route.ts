@@ -9,17 +9,18 @@
  * It only reads, and the answer is JSON a page on another site cannot read, so there is no CSRF
  * token here. Nothing is cached.
  */
-import type { Module } from '@kitstak/entitlements';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { recordQuery } from '@/lib/search/query';
 import type { SearchResponse } from '@/lib/search/types';
 import { getBillingContext } from '@/server/billing/context';
 import { db } from '@/server/db';
 import { getOrgPlan } from '@/server/entitlements';
-import { env } from '@/server/env';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
+import { appUrls } from '@/server/search/app-urls';
+import { loadCompletion } from '@/server/search/completions';
 import { errorTag } from '@/server/search/context';
 import { getSearchDb, timeLimited } from '@/server/search/db';
+import { loadPickStats, loadShortcuts } from '@/server/search/picks';
 import { runSearch } from '@/server/search/run';
 import { getSessionFromHeaders } from '@/server/session';
 
@@ -37,18 +38,6 @@ const MAX_BODY_BYTES = 2_000;
 
 function answer(body: SearchResponse, status: number): Response {
   return Response.json(body, { status, headers: NO_STORE });
-}
-
-function appUrls(): Record<Module, string> {
-  const clean = (url: string): string => url.replace(/\/+$/, '');
-  return {
-    crm: clean(env.NEXT_PUBLIC_CRM_URL),
-    wms: clean(env.NEXT_PUBLIC_WMS_URL),
-    projects: clean(env.NEXT_PUBLIC_PROJECTS_URL),
-    pulse: clean(env.NEXT_PUBLIC_PULSE_URL),
-    crew: clean(env.NEXT_PUBLIC_CREW_URL),
-    ledger: clean(env.NEXT_PUBLIC_LEDGER_URL),
-  };
 }
 
 /** Only the box's own JSON request is read. A plain form posted from another site is not. */
@@ -94,7 +83,23 @@ export async function POST(request: Request): Promise<Response> {
     // No organization, or a person who only manages billing: there are no apps to search.
     if (!activeOrg || activeOrg.role === 'billing') return answer({ ok: true, results: [] }, 200);
 
-    const [plan, billing] = await Promise.all([getOrgPlan(activeOrg.id), getBillingContext()]);
+    const [plan, billing, picks, shortcuts, completion] = await Promise.all([
+      getOrgPlan(activeOrg.id),
+      getBillingContext(),
+      // What the person opens is a nicety: without it the search still ranks by the text.
+      loadPickStats(db, activeOrg.id, session.user.id).catch((error: unknown) => {
+        console.error(`[portal] could not read search picks: ${errorTag(error)}`);
+        return [];
+      }),
+      loadShortcuts(db, activeOrg.id, session.user.id, query).catch((error: unknown) => {
+        console.error(`[portal] could not read search shortcuts: ${errorTag(error)}`);
+        return new Set<string>();
+      }),
+      loadCompletion(db, activeOrg.id, session.user.id, query).catch((error: unknown) => {
+        console.error(`[portal] could not read search completions: ${errorTag(error)}`);
+        return null;
+      }),
+    ]);
     const isAdmin = activeOrg.role === 'owner' || activeOrg.role === 'admin';
     const portalGates = new Set<string>([...(billing?.access.canView ? ['billing'] : []), ...(isAdmin ? ['invite'] : [])]);
 
@@ -113,11 +118,13 @@ export async function POST(request: Request): Promise<Response> {
       },
       entitled: plan.modules.filter((state) => state.entitled).map((state) => state.module),
       portalGates,
+      picks,
+      shortcuts,
       wrap: (source) => timeLimited(searchDb, source),
       // The typed text is left out of the log on purpose: it is often a customer's name.
       onSourceError: (app, error) => console.error(`[portal] search failed for ${app}: ${errorTag(error)}`),
     });
-    return answer(failed.length > 0 ? { ok: true, results, failed } : { ok: true, results }, 200);
+    return answer({ ok: true, results, ...(failed.length > 0 ? { failed } : {}), ...(completion !== null ? { completion } : {}) }, 200);
   } catch (error: unknown) {
     console.error(`[portal] search failed: ${errorTag(error)}`);
     return answer({ ok: false, results: [], error: 'Search is not working right now. Try again in a moment.' }, 500);

@@ -38,6 +38,8 @@ export interface SearchResult {
   readonly href: string;
   /** Extra words a row answers to ("margin" for the Profit page). Never shown. */
   readonly keywords?: readonly string[];
+  /** Added to the text match score for what this person opens often (affinity.ts). Never shown. */
+  readonly boost?: number;
 }
 
 /** What the search endpoint answers with. */
@@ -48,4 +50,11 @@ export interface SearchResponse {
   readonly failed?: readonly SearchApp[];
   /** Set when `ok` is false: one plain sentence for the person. */
   readonly error?: string;
+  /** What the box may complete the typed text to, from past searches. Starts with the typed text. */
+  readonly completion?: string;
+}
+
+/** What `/api/search/recent` answers for the empty box: `results` is "Recent", then "Suggested". */
+export interface HomeListsResponse extends SearchResponse {
+  readonly suggested?: readonly SearchResult[];
 }
