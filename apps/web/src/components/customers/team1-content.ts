@@ -92,8 +92,8 @@ export const FLOOR_JOBS: readonly string[] = [
 
 export const TODAY: readonly StoryStep[] = [
   {
-    title: 'One record per client',
-    body: 'The client, its boards and its work sit in one database. Projects can link a task to the CRM deal or the WMS order it is for.',
+    title: 'Each client kept together',
+    body: 'The client, its boards and its work are kept together. Projects can link a task to the CRM deal or the WMS order it is for.',
   },
   {
     title: 'One sign-in',

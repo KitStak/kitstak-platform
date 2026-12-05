@@ -88,9 +88,9 @@ export function Footer() {
       <div className={styles.band}>
         <div className={`container ${styles.bandInner}`}>
           <div>
-            <p className={styles.bandTitle}>Run the whole business on one stack.</p>
+            <p className={styles.bandTitle}>Try any app free for 14 days.</p>
             <p className={styles.bandBody}>
-              Start with one app, add the rest when you are ready. 14 days free, no card.
+              No card needed. Start with one app and add more when you need them.
             </p>
           </div>
           <div className={styles.bandActions}>

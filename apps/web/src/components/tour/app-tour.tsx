@@ -57,7 +57,7 @@ export function AppTour() {
             The apps
           </p>
           <h2 id="apps-heading" className="h2" data-reveal>
-            Six apps. One stack. See them working.
+            The six apps, with a real screen of each.
           </h2>
           <p className="lead" data-reveal style={{ '--reveal-delay': 120 } as React.CSSProperties}>
             Start with the one you need and add the rest when you are ready. Every screen below is the real

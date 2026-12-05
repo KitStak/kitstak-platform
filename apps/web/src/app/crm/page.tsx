@@ -80,7 +80,7 @@ export default function CrmPage() {
           id="sales"
           index="02"
           label="Sales"
-          title="A pipeline you can read at a glance."
+          title="A pipeline anyone on the team can read."
           lead="The CRM suite gives sales its own pages on top of the boards: a pipeline with a forecast, a page for every account, and a clean path from lead to deal."
           features={SALES_FEATURES}
           visual={<PipelineView />}
@@ -115,7 +115,7 @@ export default function CrmPage() {
           index="05"
           label="Inbox and My Work"
           title="Nothing falls through."
-          lead="The conversation lives on the item, and everything that needs you finds you in one place."
+          lead="The conversation lives on the item, and everything that needs you shows up on one list."
           features={WORK_FEATURES}
           visual={<UpdateThread />}
         />

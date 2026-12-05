@@ -41,7 +41,7 @@ const PLANS: Readonly<Record<string, Plan>> = {
   },
   'crm,wms': {
     title: 'CRM and WMS',
-    body: 'Sales and the warehouse work from the same records. A won deal can become an order without anyone retyping it.',
+    body: 'Sales and the warehouse work from the same customers and orders. A won deal can become an order without anyone retyping it.',
     included: [...SHARED, 'Deals flow into orders', 'Inventory visible on the account'],
   },
   'crm,projects': {
@@ -77,7 +77,7 @@ const SIBLING_NAME: Readonly<Record<Sibling, string>> = { crm: 'CRM', wms: 'WMS'
 
 const PULSE_ALONE: Plan = {
   title: 'Pulse on its own',
-  body: 'See what each job earned and what it really cost. Type your numbers or bring them in by CSV. Add the CRM, the WMS or Projects later and they link up.',
+  body: 'See what each job earned and what it cost. Type your numbers or bring them in by CSV. Add the CRM, the WMS or Projects later and they link up.',
   included: [
     'One sign-in across apps',
     'One admin portal and billing',
@@ -124,7 +124,7 @@ function pulsePlan(siblings: readonly Sibling[]): Plan {
   return {
     title: isWhole ? 'The whole stack' : `${siblings.map((id) => SIBLING_NAME[id]).join(', ')} and Pulse`,
     body: `${isWhole ? 'Sales, the warehouse, the work between them and the profit on every job, with one sign-in. ' : ''}Pulse pulls in ${pulls}, and shows job profit on the screens your team already uses.`,
-    included: [...base.included, 'Jobs in Pulse linked to their source records', 'Job profit shown in every app'],
+    included: [...base.included, 'Jobs in Pulse linked to the deal, order or project they came from', 'Job profit shown in every app'],
   };
 }
 

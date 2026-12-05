@@ -95,8 +95,8 @@ const LINK_NOTES: Readonly<Record<string, string>> = {
   [`${ROUTES.wms}#clients`]: 'Bill 3PL clients for every touch.',
   [`${ROUTES.crm}#boards`]: 'Pipelines and lists shaped by your team.',
   [`${ROUTES.crm}#automations`]: 'Follow-ups that run themselves.',
-  [`${ROUTES.crm}#dashboards`]: 'Forecast, funnel and activity at a glance.',
-  [`${ROUTES.crm}#work`]: 'Everything waiting on you, in one place.',
+  [`${ROUTES.crm}#dashboards`]: 'Forecast, funnel and activity charts.',
+  [`${ROUTES.crm}#work`]: 'Everything waiting on you, on one list.',
   [`${ROUTES.projects}#tasks`]: 'Type a line, get a task with a date and owner.',
   [`${ROUTES.projects}#views`]: 'The same work as a board, a timeline or a load.',
   [`${ROUTES.projects}#automations`]: 'Rules that move work along for you.',
@@ -144,8 +144,8 @@ function startFor(id: AppId): MenuLink {
 const PRODUCT_RAIL: readonly RailItem[] = [
   {
     id: 'stack',
-    label: 'The KitStak platform',
-    note: 'Every app on one database',
+    label: 'All of KitStak',
+    note: 'Every app, one sign-in',
     icon: 'stack',
     href: ROUTES.products,
     overview: {
@@ -155,7 +155,7 @@ const PRODUCT_RAIL: readonly RailItem[] = [
     },
     groups: [
       {
-        heading: 'The platform',
+        heading: 'How it fits',
         links: [
           {
             href: ROUTES.platform,
@@ -229,7 +229,7 @@ const SOLUTION_RAIL: readonly RailItem[] = [
     href: solutionHref('3pl', ['wms', 'pulse', 'ledger']),
     overview: {
       title: 'Bill every client for every touch',
-      body: 'Run many clients on one floor, charge for storage, picks and extra services, and see which clients actually make money.',
+      body: 'Run many clients on one floor, charge for storage, picks and extra services, and see which clients make money.',
       cta: 'Set up a 3PL stack',
     },
     groups: [
@@ -353,7 +353,7 @@ const SOLUTION_RAIL: readonly RailItem[] = [
   {
     id: 'services',
     label: 'Project and service teams',
-    note: 'You deliver work, not just boxes',
+    note: 'You deliver services and projects',
     icon: 'projects',
     href: solutionHref('other', ['crm', 'projects', 'pulse']),
     overview: {
@@ -401,7 +401,7 @@ const SOLUTION_RAIL: readonly RailItem[] = [
     icon: null,
     href: ROUTES.products,
     overview: {
-      title: 'Every team on the same records',
+      title: 'Every team on the same numbers',
       body: 'Each team gets the app built for its work, and every app reads the same customers, orders and jobs.',
       cta: 'Compare all products',
     },
@@ -436,7 +436,7 @@ const SOLUTION_RAIL: readonly RailItem[] = [
 /** The article the Resources menu features. src/components/nav/menus.test.ts checks it exists. */
 export const FEATURED_ARTICLE = {
   slug: 'one-stack-vs-many-tools',
-  title: 'One stack or five tools: what disconnected ops software really costs',
+  title: 'One stack or five tools: the cost of disconnected software',
 } as const;
 
 export const MEGA_MENUS: readonly MegaMenu[] = [

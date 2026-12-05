@@ -76,7 +76,7 @@ export const HERO_FACTS: readonly HeroFact[] = [
 ];
 
 export const BOARD_FEATURES: readonly Feature[] = [
-  { name: 'Eight views, one set of records', note: `${BOARD_VIEWS.join(', ')}. Switch the view; the items stay put.` },
+  { name: 'Eight views of the same deals', note: `${BOARD_VIEWS.join(', ')}. Switch the view; the items stay put.` },
   { name: 'Groups and subitems', note: 'Break a board into stages or quarters, and a deal into its tasks.' },
   { name: 'Connected boards', note: 'Link a deal to its account and mirror the fields you need across.' },
   { name: 'Formulas and rollups', note: 'Progress, formula and mirror columns do the arithmetic for you.' },
@@ -88,8 +88,8 @@ export const SALES_FEATURES: readonly Feature[] = [
   { name: 'Pipeline', note: 'A funnel by stage and a forecast, built from your deals board.' },
   { name: 'Leads', note: 'Qualify a lead, then convert it into a deal in one step.' },
   { name: 'Accounts and contacts', note: 'A 360° page for each one: deals, people, activity and files.' },
-  { name: 'Activities', note: 'Log calls, meetings and follow-ups against the record they belong to.' },
-  { name: 'Duplicates', note: 'Find records that are the same customer and merge them.' },
+  { name: 'Activities', note: 'Log calls, meetings and follow-ups against the deal or contact they belong to.' },
+  { name: 'Duplicates', note: 'Find entries that are the same customer and merge them.' },
   { name: 'Renewals and onboarding', note: 'Boards for what happens after the deal is won.' },
 ];
 
@@ -169,7 +169,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     question: 'Does it sync our email?',
     answer:
-      'Not today. The CRM keeps the record of the relationship: deals, activities, updates and files. Notifications reach people in the app, and webhooks can pass events to the tools you already use.',
+      'Not today. The CRM keeps the history of the relationship: deals, activities, updates and files. Notifications reach people in the app, and webhooks can pass events to the tools you already use.',
   },
   {
     question: 'How does it connect to other tools?',

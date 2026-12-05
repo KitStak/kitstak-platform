@@ -35,7 +35,7 @@ export const SECURITY_GROUPS: readonly SecurityGroup[] = [
       },
       {
         name: 'Rate limits',
-        note: 'Sign-in and sign-up are rate limited, and the counters live in the database, not in one server.',
+        note: 'Sign-in and sign-up are rate limited, and the limits hold across every server.',
       },
       {
         name: 'Safe sessions',
@@ -131,7 +131,7 @@ export const SECURITY_GROUPS: readonly SecurityGroup[] = [
     lead: 'Built on providers that run some of the largest apps on the web.',
     points: [
       { name: 'Vercel', note: 'Hosts the apps and this site.' },
-      { name: 'Supabase', note: 'Runs the managed Postgres database and file storage.' },
+      { name: 'Supabase', note: 'Stores your data and files.' },
       { name: 'Stripe', note: 'Processes card payments.' },
     ],
   },

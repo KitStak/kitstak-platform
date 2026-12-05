@@ -127,7 +127,7 @@ export default function WmsPage() {
           id="control"
           index="06"
           label="Control"
-          title="Rules you can test. Records you can trust."
+          title="Rules you can test. Counts you can trust."
           lead="Automate the decisions your leads make every morning, try a rule against a real order before it goes live, and see who changed what."
         >
           <TileGrid tiles={CONTROL_TILES} />
@@ -147,7 +147,7 @@ export default function WmsPage() {
         <BundleBand
           from="wms"
           title="Put the warehouse on the account."
-          body="Add KitStak CRM and your sales team sees what the floor sees. The customer you ship for is the same record they sell to."
+          body="Add KitStak CRM and your sales team sees what the floor sees. The customer you ship for is the same customer they sell to."
           points={[
             'On-hand units and open shipment orders on the CRM account page',
             'One customer list shared by both apps, never re-keyed',

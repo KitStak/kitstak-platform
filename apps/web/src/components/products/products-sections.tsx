@@ -156,7 +156,7 @@ const CARDS: readonly ProductCard[] = [
     id: 'pulse',
     name: 'KitStak Pulse',
     title: 'For the bottom line.',
-    body: 'What each job earned and what it really cost, so you know which jobs make money and which do not.',
+    body: 'What each job earned and what it cost, so you know which jobs make money and which do not.',
     // Every point is a screen or rule in docs/pulse/SPEC.md.
     points: [
       'Profit by job, job type, client and extra service',
@@ -491,7 +491,7 @@ export function Compare({ visual }: { readonly visual: React.ReactNode }) {
               Better stacked.
             </h2>
             <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-              Every app reads the same customer record. Link a CRM account to the customer your warehouse
+              Every app sees the same customer. Link a CRM account to the customer your warehouse
               ships for, and sales can see what is on the shelf. Add Projects, and the work for that customer
               points at the deal and the order it is about. Add Pulse, and you can turn a won deal or a work
               order into a job, then see its profit as the work is logged. Add Crew, and approved hours go to

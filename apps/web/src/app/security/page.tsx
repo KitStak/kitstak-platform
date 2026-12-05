@@ -34,7 +34,7 @@ export default function SecurityPage() {
               Your orders, stock and customers, kept safe.
             </h1>
             <p className={styles.heroLead}>
-              KitStak holds the records your business runs on. Here is how we protect them, in plain words.
+              KitStak holds the information your business runs on. Here is how we protect them, in plain words.
               Everything on this page is how the apps work today.
             </p>
             <p className={styles.meta}>

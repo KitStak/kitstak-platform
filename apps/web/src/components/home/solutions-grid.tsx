@@ -20,7 +20,7 @@ export function SolutionsGrid() {
               Solutions
             </p>
             <h2 id="solutions-heading" className="h2" data-reveal>
-              Built for the way you run.
+              Find the apps for your kind of business.
             </h2>
           </div>
           <p className="lead" data-reveal style={{ '--reveal-delay': 120 } as React.CSSProperties}>

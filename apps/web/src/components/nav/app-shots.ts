@@ -27,7 +27,7 @@ export const APP_SHOTS: Readonly<Record<AppId | 'portal', ShotImage | null>> = {
     width: 1600,
     height: 1000,
     alt: "The KitStak WMS dashboard: progress for today's shift, open orders by status and age, and open orders by channel, client, carrier and country.",
-    caption: 'The floor at a glance',
+    caption: "Today's shift and open orders",
   },
   crm: {
     src: '/shots/crm.webp',

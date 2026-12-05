@@ -66,7 +66,7 @@ const FAQ: readonly FaqItem[] = [
     answer: `Yes. Each product is licensed on its own. When you add a second one, your organization, your team and your customer list are already there, and the bundle price applies to every product from then on.${PULSE_SOON}`,
   },
   {
-    question: 'What do the products actually share?',
+    question: 'What do the products share?',
     answer:
       'One sign-in, one launcher, one organization with its members, and one customer list. A CRM account can be linked to the customer your warehouse ships for, which puts on-hand stock and open shipment orders on the account page. A Projects task can be linked to a CRM deal or account, a customer, or a WMS order, work order, receipt or count, and shows where that record stands now. Pulse uses the same sign-in. It pulls in won deals from the CRM, work orders and finished kits from the WMS, and logged time from Projects. Each one keeps a link back to its source. Crew and Ledger use the same sign-in. Crew sends approved hours to Pulse. Ledger turns WMS bill lines into invoices for the same customers.',
   },
@@ -98,7 +98,7 @@ export default function ProductsPage() {
         <ComingSoon />
         <Compare
           visual={
-            <AccountLink caption="One customer record, shown here in the CRM and the WMS. Projects and Pulse link to it too. Sample data." />
+            <AccountLink caption="One customer, shown here in the CRM and the WMS. Projects and Pulse link to it too. Sample data." />
           }
         />
 

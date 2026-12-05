@@ -17,7 +17,7 @@ export function ShotBand({ app, product, title }: ShotBandProps) {
     <section className={styles.band} aria-labelledby={`${app}-screen-heading`}>
       <div className="container">
         <div className={styles.head}>
-          <p className={styles.eyebrow}>The real app</p>
+          <p className={styles.eyebrow}>Screenshot</p>
           <h2 id={`${app}-screen-heading`} className={styles.title}>
             {title}
           </h2>

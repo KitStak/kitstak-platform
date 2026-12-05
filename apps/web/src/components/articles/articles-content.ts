@@ -139,7 +139,7 @@ export const ARTICLES: readonly Article[] = [
     title: '3PL billing: how to charge for storage, picks and extra services',
     description:
       'A plain guide to 3PL pricing: storage by daily, peak or average quantity, pick and pack fees, minimums, tiers and the extra work you forget to bill.',
-    ogLine: 'Bill for the work you actually do.',
+    ogLine: 'Bill for every piece of work you do.',
     category: '3PL',
     published: '2026-11-25',
     updated: '2026-11-25',
@@ -202,7 +202,7 @@ export const ARTICLES: readonly Article[] = [
       { type: 'h2', text: 'Bill from the work, not from memory' },
       {
         type: 'p',
-        text: 'The best 3PL bill is built from the same records your floor already makes. When a receipt, a pick, a return or a work order is scanned, the charge should be counted then, not rebuilt at month end from a spreadsheet. That is how small jobs stop slipping through.',
+        text: 'The best 3PL bill is built from the same scans your floor already makes. When a receipt, a pick, a return or a work order is scanned, the charge should be counted then, not rebuilt at month end from a spreadsheet. That is how small jobs stop slipping through.',
       },
       {
         type: 'ol',
@@ -240,7 +240,7 @@ export const ARTICLES: readonly Article[] = [
         type: 'p',
         text: 'Your accountant tells you whether the month made money. That is useful, and it is not enough. A good month can be three great jobs paying for two bad ones. If you never see the bad ones, you quote them again next month at the same price.',
       },
-      { type: 'h2', text: 'What a job really costs' },
+      { type: 'h2', text: 'What a job costs' },
       {
         type: 'p',
         text: 'Revenue is the easy half. It is on the invoice. Cost is spread across your floor, your time sheets and your supplier bills. To see profit by job, every cost needs a home:',
@@ -262,7 +262,7 @@ export const ARTICLES: readonly Article[] = [
       { type: 'h2', text: 'Quote vs actual' },
       {
         type: 'p',
-        text: 'Every job starts as a guess. The quote says how many units, how many hours and what it will cost. Comparing the quote to what really happened, line by line, tells you two things: which jobs went wrong, and which of your quoting habits are wrong every time.',
+        text: 'Every job starts as a guess. The quote says how many units, how many hours and what it will cost. Comparing the quote to what happened, line by line, tells you two things: which jobs went wrong, and which of your quoting habits are wrong every time.',
       },
       {
         type: 'p',
@@ -362,7 +362,7 @@ export const ARTICLES: readonly Article[] = [
       },
       {
         type: 'callout',
-        title: 'Find the cause, not just the number',
+        title: 'Find the cause behind the number',
         text: 'If the same location is wrong twice, look at how stock gets there. Most errors start at receiving or putaway, not at the shelf.',
       },
       { type: 'h2', text: 'When a full inventory still makes sense' },
@@ -384,7 +384,7 @@ export const ARTICLES: readonly Article[] = [
   },
   {
     slug: 'one-stack-vs-many-tools',
-    title: 'One stack or five tools: what disconnected ops software really costs',
+    title: 'One stack or five tools: the cost of disconnected software',
     description:
       'A CRM here, a WMS there, projects in a third app. The real cost of disconnected tools is the copying, the missed handoffs and the questions nobody can answer.',
     ogLine: 'One stack beats five logins.',
@@ -415,14 +415,14 @@ export const ARTICLES: readonly Article[] = [
       { type: 'h2', text: 'What "one stack" should mean' },
       {
         type: 'p',
-        text: 'Plenty of vendors sell a suite. Check that it is really one system and not four products with a shared logo:',
+        text: 'Plenty of vendors sell a suite. Check that it is one system and not four products with a shared logo:',
       },
       {
         type: 'ol',
         items: [
           '**One sign-in** for every app, with one set of users and roles.',
-          '**One database,** so a client is the same record in sales, the warehouse and projects.',
-          '**Links between records,** so a task can point at the deal or the order it is for.',
+          '**One customer list,** so a client is the same client in sales, the warehouse and projects.',
+          '**Links between apps,** so a task can point at the deal or the order it is for.',
           '**Buy only what you use.** You should not pay for the warehouse app if you do not have a warehouse.',
         ],
       },
@@ -433,7 +433,7 @@ export const ARTICLES: readonly Article[] = [
       },
       {
         type: 'p',
-        text: 'KitStak runs the [CRM](/crm), the [WMS](/wms), [Projects](/projects), [Pulse](/pulse), [Crew](/crew) and [Ledger](/ledger) on one database and one sign-in. Use one, two or all six. Two or more take the bundle discount, shown on [pricing](/pricing).',
+        text: 'KitStak runs the [CRM](/crm), the [WMS](/wms), [Projects](/projects), [Pulse](/pulse), [Crew](/crew) and [Ledger](/ledger) with one sign-in. Use one, two or all six. Two or more take the bundle discount, shown on [pricing](/pricing).',
       },
     ],
     cta: {

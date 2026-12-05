@@ -45,7 +45,7 @@ export function organizationLd(): Thing {
     email: CONTACT.email,
     slogan: 'Sell it. Stock it. Ship it.',
     description:
-      'KitStak is one platform for a CRM, a WMS, Projects, Pulse, Crew and Ledger, on one database and one sign-in.',
+      'KitStak is a CRM, a WMS, Projects, Pulse, Crew and Ledger, with one sign-in.',
     contactPoint: [
       { '@type': 'ContactPoint', contactType: 'sales', email: CONTACT.email, url: absoluteUrl('/contact') },
       {

@@ -243,7 +243,7 @@ export const CHAPTERS = {
     id: 'costs',
     index: '08',
     label: 'Real cost of an hour',
-    title: 'What an hour really costs.',
+    title: 'What an hour costs.',
     lead: 'The real cost of an hour is the wage, plus payroll taxes and benefits, plus overhead for each hour. Pulse builds that rate with you for each labor class, such as packer or line lead.',
   },
   csv: {
@@ -276,7 +276,7 @@ export const PROBLEM_TILES: readonly Feature[] = [
 export const ANSWER_FEATURES: readonly Feature[] = [
   {
     name: 'Four kinds of cost',
-    note: 'Labor at what an hour really costs. Materials you pay for. Other costs like freight. And time not on a job, such as meetings and cleanup.',
+    note: 'Labor at what an hour costs. Materials you pay for. Other costs like freight. And time not on a job, such as meetings and cleanup.',
   },
   {
     name: 'Same day numbers',
@@ -349,7 +349,7 @@ export const PLAN_FEATURES: readonly Feature[] = [
 export const COST_FEATURES: readonly Feature[] = [
   {
     name: 'See it before you save',
-    note: 'Change the rate, then type the wage and what you pay on top. Pulse shows what one hour really costs, what an overtime hour costs, and how many logged entries the new rate changes.',
+    note: 'Change the rate, then type the wage and what you pay on top. Pulse shows what one hour costs, what an overtime hour costs, and how many logged entries the new rate changes.',
   },
   {
     name: 'Raises start on a date',

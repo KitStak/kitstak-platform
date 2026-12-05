@@ -20,7 +20,7 @@ export function ResourcesRow() {
               Resources
             </p>
             <h2 id="resources-heading" className="h2" data-reveal>
-              Learn the trade.
+              Guides for warehouses, 3PLs and job shops.
             </h2>
           </div>
           <div className={styles.headLinks} data-reveal>
