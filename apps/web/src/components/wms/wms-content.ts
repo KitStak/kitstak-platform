@@ -66,7 +66,7 @@ export const INVENTORY_FEATURES: readonly Feature[] = [
   { name: 'Lot and expiry control', note: 'Allocate first-expired, first-in or last-in, per your rules.' },
   { name: 'Transfers', note: 'Move by location, by license plate or by product.' },
   { name: 'Replenishment', note: 'Tasks raised from minimum levels before a pick face runs dry.' },
-  { name: 'Available to promise', note: 'What you can sell right now, not just what is on the shelf.' },
+  { name: 'Available to promise', note: 'What you can sell right now, after what is already promised.' },
   { name: 'Snapshots and aging', note: 'A daily inventory snapshot and a report of what is not moving.' },
 ];
 
@@ -108,7 +108,7 @@ export const CONTROL_TILES: readonly Feature[] = [
   { name: 'Workflows', note: 'When an order matches, block it, set the carrier service, add a tag or notify someone.' },
   { name: 'Test against an order', note: 'Run a workflow or allocation rule against real data. Nothing is saved.' },
   { name: 'Roles and restrictions', note: 'Permission groups by job, including hiding carrier cost from a role.' },
-  { name: 'Audit and change logs', note: 'Field-level history on records, and an audit log of who did what.' },
+  { name: 'Audit and change logs', note: 'A history of every change, and a log of who did what.' },
   { name: 'Reports', note: 'Shortage, aging, location utilization, serial history and more, to Excel or CSV.' },
   { name: 'Scheduled reports', note: 'Send a report by email every day or every week.' },
   { name: 'Labor analytics', note: 'Tasks per associate, receiving performance and productivity dashboards.' },

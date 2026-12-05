@@ -11,6 +11,7 @@ import { BundleBand, Faq, FounderBand } from '@/components/product/cta';
 import { IntegrationWall } from '@/components/product/integrations';
 import { PriceBand } from '@/components/product/price-band';
 import { ProductHero } from '@/components/product/product-hero';
+import { ShotBand } from '@/components/product/shot-band';
 import { SubNav } from '@/components/product/sub-nav';
 import { ROUTES, startFreeHref } from '@/components/site-links';
 import { BillStatement } from '@/components/wms/bill-statement';
@@ -65,6 +66,7 @@ export default function WmsPage() {
           facts={HERO_FACTS}
         />
         <SubNav current="wms" sections={SECTIONS} cta={{ href: startFreeHref('wms', 'product'), label: 'Start with the WMS' }} />
+        <ShotBand app="wms" product="KitStak WMS" title="Today's shift and every open order, on one screen." />
 
         <Chapter
           id="inbound"
@@ -125,7 +127,7 @@ export default function WmsPage() {
           id="control"
           index="06"
           label="Control"
-          title="Rules you can test. Records you can trust."
+          title="Rules you can test. Counts you can trust."
           lead="Automate the decisions your leads make every morning, try a rule against a real order before it goes live, and see who changed what."
         >
           <TileGrid tiles={CONTROL_TILES} />
@@ -145,7 +147,7 @@ export default function WmsPage() {
         <BundleBand
           from="wms"
           title="Put the warehouse on the account."
-          body="Add KitStak CRM and your sales team sees what the floor sees. The customer you ship for is the same record they sell to."
+          body="Add KitStak CRM and your sales team sees what the floor sees. The customer you ship for is the same customer they sell to."
           points={[
             'On-hand units and open shipment orders on the CRM account page',
             'One customer list shared by both apps, never re-keyed',

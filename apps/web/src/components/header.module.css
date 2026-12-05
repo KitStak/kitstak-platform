@@ -1,28 +1,20 @@
+/*
+ * Two bars: the thin utility bar (news, contact, docs, sign in) and the main bar (logo, the mega
+ * menu triggers, the calls to action). Together they are --header-h tall; on small screens the
+ * utility bar is hidden and its links move into the drawer.
+ */
 .header {
   position: fixed;
   inset: 0 0 auto;
   z-index: var(--z-header);
   color: var(--brand-cream);
-  border-bottom: 1px solid transparent;
-  transition:
-    background-color var(--duration-slower) var(--ease-out),
-    border-color var(--duration-slower) var(--ease-out),
-    color var(--duration-slower) var(--ease-out);
 }
-.header[data-tinted] {
-  background: var(--surface-brand);
-  border-bottom-color: var(--on-brand-rule);
-}
-.header[data-solid] {
-  background: var(--surface-app);
-  border-bottom-color: var(--border-subtle);
-  color: var(--text-primary);
-}
+
 .skip {
   position: absolute;
   left: 16px;
   top: 12px;
-  z-index: 2;
+  z-index: 4;
   padding: 12px 16px;
   border-radius: var(--radius-md);
   background: var(--primary);
@@ -34,60 +26,188 @@
 .skip:focus-visible {
   transform: none;
 }
+
+/* ---------- Utility bar ---------- */
+.utility {
+  position: relative;
+  z-index: 3;
+  height: var(--utility-h);
+  background: rgb(8 12 24 / 0.32);
+  border-bottom: 1px solid var(--on-brand-rule);
+  color: var(--brand-cream);
+  font-size: var(--type-sm);
+  transition: background-color var(--duration-slower) var(--ease-out);
+}
+.header[data-tinted] .utility,
+.header[data-solid] .utility {
+  background: var(--surface-brand);
+}
+.utilityInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 100%;
+}
+.news {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--on-brand-muted);
+  transition: color var(--duration-normal) var(--ease-out);
+}
+.news:hover {
+  color: var(--brand-cream);
+}
+.newsTag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-size: var(--type-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.newsText {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.newsArrow {
+  transition: transform var(--duration-slow) var(--ease-site);
+}
+.news:hover .newsArrow {
+  transform: translateX(3px);
+}
+.utilityNav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 100%;
+}
+.utilityLink {
+  font-weight: var(--weight-medium);
+  opacity: 0.86;
+  white-space: nowrap;
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+.utilityLink:hover {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.utilityNav > * + * {
+  position: relative;
+}
+.utilityNav > * + *::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  height: 12px;
+  width: 1px;
+  margin-top: -6px;
+  background: var(--on-brand-rule);
+}
+
+/* ---------- Main bar ---------- */
+.bar {
+  position: relative;
+  z-index: 2;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color var(--duration-slower) var(--ease-out),
+    border-color var(--duration-slower) var(--ease-out),
+    color var(--duration-slower) var(--ease-out);
+}
+.header[data-tinted] .bar {
+  background: var(--surface-brand);
+  border-bottom-color: var(--on-brand-rule);
+}
+.header[data-solid] .bar {
+  background: var(--surface-app);
+  border-bottom-color: var(--border-subtle);
+  color: var(--text-primary);
+}
 .inner {
   display: flex;
   align-items: center;
-  gap: 32px;
-  height: var(--header-h);
+  gap: 24px;
+  height: var(--bar-h);
 }
 .brand {
   display: flex;
   align-items: center;
+  flex: none;
+}
+
+/* The triggers and the panels share one hover zone, so moving from a trigger into its panel keeps it open. */
+.zone {
+  display: flex;
+  align-self: stretch;
 }
 .nav {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 16px;
+  align-self: stretch;
+  margin-left: 12px;
 }
-.link,
-.signIn {
+.navList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+}
+.navList > li {
+  display: flex;
+}
+.link {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 7px;
+  padding: 0 14px;
   border: 0;
   background: none;
   cursor: pointer;
-  font-size: var(--type-base);
-  font-weight: var(--weight-medium);
-  opacity: 0.8;
+  font-size: var(--type-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.005em;
+  opacity: 0.86;
   transition: opacity var(--duration-normal) var(--ease-out);
 }
+/* The red bar under an open or current item sits on the bar's bottom edge, like a tab. */
 .link::after {
   content: '';
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 2px;
-  height: 2px;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
   background: var(--primary);
   transform: scaleX(0);
-  transform-origin: left;
+  transform-origin: center;
   transition: transform var(--duration-slower) var(--ease-site);
 }
 .link:hover,
-.signIn:hover,
 .link[aria-expanded='true'],
 .link[aria-current='page'],
 .link[data-current] {
   opacity: 1;
 }
-.link:hover::after,
 .link[aria-expanded='true']::after,
 .link[aria-current='page']::after,
 .link[data-current]::after {
+  transform: scaleX(1);
+}
+.link:hover::after {
+  transform: scaleX(0.6);
+}
+.link[aria-expanded='true']:hover::after {
   transform: scaleX(1);
 }
 .caret {
@@ -96,20 +216,39 @@
 .link[aria-expanded='true'] .caret {
   transform: rotate(180deg);
 }
-.menuWrap {
-  display: flex;
-  align-items: center;
-  height: var(--header-h);
+.panels {
+  /* Positioned by each panel (absolute, under the header). */
+  display: contents;
 }
+
 .actions {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.cta {
+.walkthrough {
+  display: inline-flex;
+  align-items: center;
   height: 40px;
   padding: 0 16px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  font-size: var(--type-base);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  opacity: 0.9;
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    background-color var(--duration-normal) var(--ease-out);
+}
+.walkthrough:hover {
+  opacity: 1;
+  background: rgb(127 127 127 / 0.12);
+}
+.cta {
+  height: 40px;
+  padding: 0 18px;
   font-size: var(--type-base);
   white-space: nowrap;
 }
@@ -145,9 +284,46 @@
   transform: translateY(-4px) rotate(-45deg);
 }
 
+/* Dims the page under an open mega menu. A press on it closes the menu. */
+.scrim {
+  position: fixed;
+  inset: var(--header-h) 0 0;
+  z-index: 1;
+  background: rgb(8 12 24 / 0.42);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    visibility 0s linear var(--duration-slow);
+}
+.header[data-menu-open] .scrim {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+@media (max-width: 1240px) {
+  .walkthrough {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .link {
+    padding: 0 10px;
+    font-size: var(--type-base);
+  }
+  .link::after {
+    left: 10px;
+    right: 10px;
+  }
+  .nav {
+    margin-left: 0;
+  }
+}
 @media (max-width: 900px) {
-  .nav,
-  .signIn {
+  .utility,
+  .zone,
+  .scrim {
     display: none;
   }
   .burger {

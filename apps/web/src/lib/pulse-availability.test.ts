@@ -13,7 +13,8 @@ import { metadata as getStartedMetadata } from '@/app/get-started/page';
 import { Footer } from '@/components/footer';
 import { MobileMenu } from '@/components/nav/mobile-menu';
 import { PRODUCT_NAV } from '@/components/nav/nav-data';
-import { ProductsMenu } from '@/components/nav/products-menu';
+import { MegaPanel } from '@/components/nav/mega-panel';
+import { MEGA_MENUS } from '@/components/nav/menus';
 import { PriceBand } from '@/components/product/price-band';
 import { Lineup, StackHero, StartSteps } from '@/components/products/products-sections';
 import { CLOSING, FAQ } from '@/components/pulse/pulse-content';
@@ -50,7 +51,14 @@ const SURFACES: Readonly<Record<string, string>> = {
   'pulse price band': renderToStaticMarkup(createElement(PriceBand, { product: 'pulse', included: [] })),
   'pulse bundle band': renderToStaticMarkup(createElement(PulseBundleSection, { visual: null })),
   'products menu': renderToStaticMarkup(
-    createElement(ProductsMenu, { id: 'menu', isOpen: true, pathname: '/', onNavigate: noop }),
+    createElement(MegaPanel, {
+      id: 'menu',
+      labelledBy: 'trigger',
+      menu: MEGA_MENUS.find((menu) => menu.id === 'products')!,
+      isOpen: true,
+      pathname: '/pulse',
+      onNavigate: noop,
+    }),
   ),
   'mobile drawer': renderToStaticMarkup(
     createElement(MobileMenu, { id: 'drawer', isOpen: true, pathname: '/', onClose: noop }),

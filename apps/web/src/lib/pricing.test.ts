@@ -224,6 +224,7 @@ const LAYOUT_NUMBERS: ReadonlySet<string> = new Set([
   'components/pulse/pulse-visual-data.ts',
   'components/logo.tsx',
   'components/pulse/pulse-shots.ts',
+  'components/nav/app-shots.ts',
   'components/contact/contact-form.tsx',
   'lib/og-image.tsx',
 ]);

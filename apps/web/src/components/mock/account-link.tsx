@@ -18,7 +18,7 @@ interface AccountLinkProps {
  * customer the warehouse ships for, and shows open shipment orders and on-hand units.
  */
 export function AccountLink({
-  caption = 'One customer record, shared by both apps. Sample data.',
+  caption = 'One customer, shared by both apps. Sample data.',
 }: AccountLinkProps) {
   return (
     <div className={mock.panel} data-lifted>

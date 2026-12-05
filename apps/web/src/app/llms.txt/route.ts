@@ -40,7 +40,7 @@ export function GET(): Response {
   const lines = [
     '# KitStak',
     '',
-    `> KitStak runs a CRM, a WMS, Projects, Pulse, Crew and Ledger on one database and one sign-in. Use one app or any mix.${comingSoonSentence()} Built for warehouses, 3PLs and operations teams.`,
+    `> KitStak runs a CRM, a WMS, Projects, Pulse, Crew and Ledger with one sign-in. Use one app or any mix.${comingSoonSentence()} Built for warehouses, 3PLs and operations teams.`,
     '',
     '## Products and company',
     '',

@@ -1,0 +1,374 @@
+/* One mega menu panel: full width under the main bar, light surface in every header state. */
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  background: var(--surface-app);
+  color: var(--text-primary);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: 0 24px 48px -16px rgb(13 14 16 / 0.28);
+  max-height: calc(100vh - var(--header-h) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-slow) var(--ease-site),
+    visibility 0s linear var(--duration-slow);
+}
+.panel[data-open] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.body {
+  padding-top: 28px;
+  padding-bottom: 28px;
+}
+
+/* ---------- Rail menus (Products, Solutions) ---------- */
+.rail {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 32px;
+  min-height: 380px;
+}
+.railCol {
+  padding-right: 24px;
+  border-right: 1px solid var(--border-subtle);
+}
+.railHeading,
+.groupHeading,
+.featureEyebrow {
+  margin: 0 0 12px;
+  font-size: var(--type-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.railList {
+  list-style: none;
+  margin: 0 -12px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.railItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 12px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.railItem::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--primary);
+  transform: scaleY(0);
+  transition: transform var(--duration-slow) var(--ease-site);
+}
+.railItem:hover,
+.railItem[data-active] {
+  background: var(--surface-hover);
+}
+.railItem[data-active]::before {
+  transform: scaleY(1);
+}
+.railText {
+  display: grid;
+  min-width: 0;
+}
+.railLabel {
+  font-size: var(--type-base);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
+.railItem[data-active] .railLabel {
+  color: var(--primary-text);
+}
+.railNote {
+  font-size: var(--type-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.railChev {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-slow) var(--ease-site);
+}
+.railItem[data-active] .railChev {
+  opacity: 1;
+  transform: none;
+}
+.railDot {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(var(--brand-navy), var(--brand-navy)) center 11px / 14px 3px no-repeat,
+    linear-gradient(var(--primary), var(--primary)) center 18px / 14px 3px no-repeat,
+    var(--surface-sunken);
+}
+
+.pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px;
+  animation: pane-in var(--duration-slow) var(--ease-site);
+}
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+.paneMain {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+.overview {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.overviewTitle {
+  font-size: var(--type-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.overviewBody {
+  margin-top: 8px;
+  max-width: 56ch;
+  color: var(--text-secondary);
+  font-size: var(--type-base);
+  line-height: 1.55;
+}
+.overviewCta,
+.featureCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: var(--type-base);
+  font-weight: var(--weight-semibold);
+  color: var(--primary-text);
+}
+.overviewCta:hover,
+.featureCta:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 32px;
+}
+.groups[data-count='1'] .groupList {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.groups[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- Link groups (both kinds) ---------- */
+.group {
+  min-width: 0;
+}
+.groupList {
+  list-style: none;
+  margin: 0 -10px;
+  padding: 0;
+  display: grid;
+  gap: 2px 16px;
+}
+.groupLink {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.groupLink:hover,
+.groupLink[aria-current='page'] {
+  background: var(--surface-hover);
+}
+.groupLabel {
+  font-size: var(--type-base);
+  font-weight: var(--weight-semibold);
+}
+.groupLink:hover .groupLabel {
+  color: var(--primary-text);
+}
+.groupNote {
+  font-size: var(--type-sm);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* ---------- Columns menus (Customers, Resources) ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 40px;
+}
+.columnGroups {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 32px;
+}
+.columnGroups > .group + .group {
+  padding-left: 32px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+/* ---------- Feature card ---------- */
+.feature {
+  align-self: start;
+  padding: 20px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-brand);
+  color: var(--brand-cream);
+}
+.feature .featureEyebrow {
+  color: var(--on-brand-muted);
+}
+.featureShot {
+  display: block;
+  margin: -8px -8px 16px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface-app);
+  box-shadow: 0 0 0 1px var(--on-brand-rule);
+}
+.featureShot img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: left top;
+  transition: transform var(--duration-slower) var(--ease-site);
+}
+.feature:hover .featureShot img {
+  transform: scale(1.02);
+}
+.featureTitle {
+  font-size: var(--type-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.featureBody {
+  margin-top: 8px;
+  font-size: var(--type-sm);
+  color: var(--on-brand-muted);
+  line-height: 1.5;
+}
+.feature .featureCta {
+  color: var(--brand-cream);
+}
+.fineprint {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--on-brand-rule);
+  font-size: var(--type-xs);
+  color: var(--on-brand-muted);
+  line-height: 1.45;
+}
+
+/* ---------- Footer strip ---------- */
+.footer {
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--border-subtle);
+}
+.footerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 52px;
+}
+.footerLinks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+.footerLink,
+.footerStart {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--type-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+}
+.footerLink:hover {
+  color: var(--text-primary);
+}
+.footerStart {
+  color: var(--primary-text);
+  white-space: nowrap;
+}
+.footerStart:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chev {
+  font-size: 16px;
+  line-height: 1;
+  transition: transform var(--duration-slow) var(--ease-site);
+}
+.footerLink:hover .chev,
+.footerStart:hover .chev {
+  transform: translateX(3px);
+}
+
+@media (max-width: 1180px) {
+  .rail {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 24px;
+  }
+  .pane,
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 24px;
+  }
+  .groups[data-count='1'] .groupList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .pane,
+  .railItem::before,
+  .featureShot img {
+    transition: none;
+    animation: none;
+  }
+}

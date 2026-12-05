@@ -13,10 +13,10 @@ export function FlowSection() {
       <div className="container">
         <div className={styles.intro}>
           <h2 id="flow-heading" className="h2" data-reveal>
-            One record. Both sides.
+            One customer, seen by sales and the warehouse.
           </h2>
           <p className="lead" data-reveal style={{ '--reveal-delay': 120 } as React.CSSProperties}>
-            Customers, items and addresses live once, in a shared core. Sales sees the relationship, the warehouse sees
+            Customers, items and addresses are entered once and shared. Sales sees the relationship, the warehouse sees
             the inventory, and nobody re-keys an order.
           </p>
         </div>
@@ -37,7 +37,7 @@ export function FlowSection() {
 
         <div className={styles.board} role="tabpanel" aria-label={record.name} data-reveal>
           <div className={styles.colHead}>KitStak CRM</div>
-          <div className={styles.colHeadCore}>Shared core</div>
+          <div className={styles.colHeadCore}>Shared</div>
           <div className={`${styles.colHead} ${styles.colHeadEnd}`}>KitStak WMS</div>
 
           {record.fields.map((field, i) => {

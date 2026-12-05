@@ -1,0 +1,104 @@
+.wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 0 0 4px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: var(--type-sm);
+  font-weight: var(--weight-semibold);
+  opacity: 0.86;
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  opacity: 1;
+}
+.caret {
+  transition: transform var(--duration-slow) var(--ease-site);
+}
+.trigger[aria-expanded='true'] .caret {
+  transform: rotate(180deg);
+}
+.panel {
+  position: absolute;
+  right: -12px;
+  top: calc(100% + 4px);
+  z-index: 3;
+  width: 260px;
+  padding: 14px 10px 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-app);
+  color: var(--text-primary);
+  box-shadow: var(--elevation-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-slow) var(--ease-site),
+    visibility 0s linear var(--duration-slow);
+}
+/* A bridge over the gap under the button, so the pointer can reach the panel. */
+.panel::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+.panel[data-open] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+.heading {
+  padding: 0 8px 8px;
+  font-size: var(--type-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  font-size: var(--type-base);
+  font-weight: var(--weight-medium);
+}
+.item:hover {
+  background: var(--surface-hover);
+}
+.item[data-primary] {
+  font-weight: var(--weight-semibold);
+  margin-bottom: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.note {
+  padding: 10px 8px 0;
+  font-size: var(--type-xs);
+  color: var(--text-muted);
+}

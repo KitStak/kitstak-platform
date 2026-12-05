@@ -9,6 +9,7 @@ import { Chapter, TileGrid } from '@/components/product/chapter';
 import { Faq } from '@/components/product/cta';
 import { PriceBand } from '@/components/product/price-band';
 import { ProductHero } from '@/components/product/product-hero';
+import { ShotBand } from '@/components/product/shot-band';
 import { SubNav } from '@/components/product/sub-nav';
 import { ProjectViews } from '@/components/projects/project-views';
 import {
@@ -62,6 +63,7 @@ export default function ProjectsPage() {
           facts={HERO_FACTS}
         />
         <SubNav current="projects" sections={SECTIONS} cta={{ href: START, label: 'Start with Projects' }} />
+        <ShotBand app="projects" product="KitStak Projects" title="Every task, owner and due date on one board." />
 
         <Chapter
           id="tasks"

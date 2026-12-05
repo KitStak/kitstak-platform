@@ -367,7 +367,7 @@ export function CostRatesVisual() {
 
         <div className={styles.rateLayout}>
           <div className={styles.rateTotal}>
-            <span className={mock.sub}>One hour of a packer really costs</span>
+            <span className={mock.sub}>One hour of a packer costs</span>
             <span className={`numeral ${styles.rateValue}`}>{moneyCents(REAL_HOUR)}</span>
             <span className={styles.rateAside}>An overtime hour costs {moneyCents(OVERTIME_HOUR)}</span>
           </div>
