@@ -2,7 +2,7 @@
  * Role strings from `core.member.role`: a comma list, and a `deactivated:` prefix means no access at
  * all (the CRM marks removed members that way).
  */
-import { BILLING_ONLY_ROLE } from '@kitstak/auth/access-control';
+import { BILLING_ONLY_ROLE, WAREHOUSE_ONLY_ROLE, isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { CATALOG } from '../catalog';
 
 export const DEACTIVATED_PREFIX = 'deactivated:';
@@ -50,3 +50,11 @@ export function isBillingOnlyRole(role: string | null | undefined): boolean {
   const parts = roleParts(role);
   return parts.length > 0 && parts.every((part) => part === BILLING_ONLY_ROLE);
 }
+
+/**
+ * The role of floor staff who sign in to the WMS and Crew only ("Warehouse only"). Defined next to
+ * the role itself in @kitstak/auth. `CATALOG.freeRoles` lists it, so it uses no seat: a member
+ * whose role string is `warehouse` (or `warehouse,billing`) is not counted, and moving them to
+ * `member` needs a seat like any free role does (`usesSeat`).
+ */
+export { WAREHOUSE_ONLY_ROLE, isWarehouseOnlyRole };
