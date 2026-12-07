@@ -65,8 +65,9 @@ describe('the test gateway invoice PDF', () => {
     const order = [
       'List price',
       '$1,574.00',
-      'Bundle discount (20% off every app but WMS)',
+      'Bundle discount (20% off',
       '-$49.00',
+      'every app but WMS)',
       'Subtotal',
       '$1,525.00',
       'Promo code TEST10 (10% off)',

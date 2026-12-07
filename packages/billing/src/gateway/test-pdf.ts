@@ -211,9 +211,14 @@ export function renderInvoicePdf(input: InvoicePdfInput): Uint8Array {
   y -= 22;
   const row = (label: string, cents: number, options?: { bold?: boolean; color?: Rgb; size?: number }) => {
     const font: Font = options?.bold ? 'F2' : 'F1';
-    const [first = ''] = wrap(label, RIGHT - MID - 70, 10.5, 1);
+    // A long label (the bundle line names the app at full price) takes a second line, never a cut.
+    const [first = '', second] = wrap(label, RIGHT - MID - 70, 10.5, 2);
     text(first, MID, y, { font, size: options?.size ?? 10.5, color: options?.bold ? INK : BODY });
     money(cents, y, { font, size: options?.size ?? 10.5, color: options?.color ?? INK });
+    if (second) {
+      y -= 13;
+      text(second, MID, y, { font, size: options?.size ?? 10.5, color: options?.bold ? INK : BODY });
+    }
     y -= 17;
   };
   const thin = () => {
