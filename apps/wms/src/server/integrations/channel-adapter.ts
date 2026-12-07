@@ -53,6 +53,12 @@ export interface ChannelOrder {
   readonly cancelledAt?: string | null;
   /** The store's cancel reason code, e.g. Shopify "customer" or "fraud". */
   readonly cancelReason?: string | null;
+  /**
+   * Set when the store changed what the order costs without changing any quantity (for example a
+   * discount added in a Shopify order edit): the item subtotal at checkout and now, in store
+   * currency. Adapters that cannot tell leave it unset.
+   */
+  readonly priceEdit?: { readonly from: number; readonly to: number } | null;
   readonly raw: unknown;
 }
 

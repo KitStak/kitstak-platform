@@ -80,6 +80,8 @@ function shopifyOrder(
     email: 'buyer@example.com',
     total_price: total.toFixed(2),
     current_total_price: current.toFixed(2),
+    subtotal_price: total.toFixed(2),
+    current_subtotal_price: current.toFixed(2),
     line_items: items,
     shipping_address: {
       first_name: 'Jane',
@@ -339,6 +341,8 @@ describe('F-48: Shopify order edits', () => {
       .where(and(eq(schema.changeLog.parentEntityId, o.id), eq(schema.changeLog.field, 'quantity')));
     expect(qtyLog.some((r) => r.fromValue === '3' && r.toValue === '2')).toBe(true);
 
+    expect((await notesOf(o.id)).some((n) => /price changed/.test(n))).toBe(false);
+
     // Nothing changed on the store since: the next run leaves the order alone.
     const again = await download(method.id);
     expect(again.success + again.error).toBe(0);
@@ -387,5 +391,47 @@ describe('F-48: Shopify order edits', () => {
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatch(/^Hold reason: Shopify order #1016 was edited/);
     expect(notes[0]).toContain('MLT-WIDGET-01 3 to 2');
+  });
+
+  it('flags a price-only edit (discount added) once, without holding or changing the order', async () => {
+    const { method } = await shopifyStore();
+    feed = [shopifyOrder(5017, '#1017', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 3, price: 48 }])];
+    await download(method.id);
+    const first = await orderByNumber('#1017');
+
+    feed = [
+      shopifyOrder(5017, '#1017', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 3, price: 48 }], {
+        current_subtotal_price: '120.00',
+        current_total_price: '120.00',
+        updated_at: '2026-12-05T18:40:00-06:00',
+      }),
+    ];
+    const run = await download(method.id);
+    expect(run.error).toBe(0);
+    await download(method.id);
+
+    const { o, lines } = await orderByNumber('#1017');
+    expect(o.status).toBe('Open');
+    expect(o.version).toBe(first.o.version);
+    expect(lines.map((l) => l.quantity)).toEqual([3]);
+    expect(o.salesPrice).toBe(144);
+    const notes = (await notesOf(o.id)).filter((n) => /price changed/.test(n));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain('Shopify order #1017 price changed: item subtotal 144.00 to 120.00');
+    const alerts = await w.db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, 'integration.store_order_changed'));
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.title).toContain(o.code);
+
+    // A second, different price change is flagged again.
+    feed = [
+      shopifyOrder(5017, '#1017', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 3, price: 48 }], {
+        current_subtotal_price: '100.00',
+      }),
+    ];
+    await download(method.id);
+    expect((await notesOf(o.id)).filter((n) => /price changed/.test(n))).toHaveLength(2);
   });
 });

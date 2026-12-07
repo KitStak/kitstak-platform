@@ -8,6 +8,8 @@
  *    when it can no longer be held (picking started, packed, shipped).
  *  - Line quantities edited on the store: an unallocated order gets the new lines and totals. An
  *    allocated or later order is held or flagged for review instead of shipping the old lines.
+ *  - Price changed with no quantity change (a discount added): noted and flagged to admins; the
+ *    order keeps moving because what ships is the same.
  * Every outcome is idempotent: a change that was already applied or flagged is not repeated.
  */
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -182,7 +184,7 @@ async function applyEdits(
     );
   if (lines.some((l) => l.shippedQuantity > 0 || l.kitProductId)) return [];
   const changes = await lineChanges(tx, input, lines);
-  if (changes.length === 0) return [];
+  if (changes.length === 0) return await notePriceEdit(tx, input, live);
   const { order: o, storeLabel } = input;
   const summary = `${storeLabel} order ${o.number} was edited: ${changes
     .map((ch) => `${ch.sku} ${ch.from} to ${ch.to}`)
@@ -216,6 +218,41 @@ async function applyEdits(
   }
   return out;
 }
+
+/**
+ * Price-only edit (same quantities, new item subtotal, e.g. a discount added): what ships does not
+ * change, so the order keeps moving. It gets a note and a change log entry, and admins are alerted
+ * so invoices or customs values can be checked. Once per change.
+ */
+async function notePriceEdit(
+  tx: AppDb,
+  input: SyncInput,
+  live: readonly OrderRow[],
+): Promise<StoreChangeOutcome[]> {
+  const edit = input.order.priceEdit;
+  if (!edit) return [];
+  const { order: o, storeLabel } = input;
+  const summary = `${storeLabel} order ${o.number} price changed: item subtotal ${money(edit.from)} to ${money(edit.to)}`;
+  const out: StoreChangeOutcome[] = [];
+  for (const order of live) {
+    if (await alreadyNoted(tx, order.id, summary)) continue;
+    const detail = `${summary}. Quantities did not change, so KitStak did not change the order. Check prices on invoices or customs forms.`;
+    await logOrderComment(tx, input.ctx, {
+      orderId: order.id,
+      code: order.code,
+      field: 'storeEdit',
+      label: 'Store Edit',
+      value: summary,
+      message: detail,
+    });
+    await addNote(tx, input.ctx, order.id, detail);
+    await alert(tx, order, `${order.code}: ${storeLabel} order price changed`, detail);
+    out.push({ orderCode: order.code, action: 'flagged', detail });
+  }
+  return out;
+}
+
+const money = (n: number): string => n.toFixed(2);
 
 /** Store open quantity vs WMS quantity per product. SKUs that were never imported are ignored. */
 async function lineChanges(

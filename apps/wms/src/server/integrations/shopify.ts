@@ -89,6 +89,22 @@ async function resolveOrderId(domain: string, token: string, ref: string): Promi
   return match ? String(match.id) : null;
 }
 
+/**
+ * A price-only edit: no line quantity changed since checkout, yet the item subtotal did (a discount
+ * added or removed in an order edit). Once any quantity changed, subtotal moves with it and a price
+ * change can no longer be told apart, so quantity edits are left to the line comparison.
+ */
+function priceEdit(o: Record<string, unknown>): { from: number; to: number } | null {
+  if (o.subtotal_price == null || o.current_subtotal_price == null) return null;
+  const sameQty = arr(o.line_items)
+    .map(rec)
+    .every((l) => num(l.current_quantity, num(l.quantity)) === num(l.quantity));
+  if (!sameQty) return null;
+  const from = Math.round(num(o.subtotal_price) * 100) / 100;
+  const to = Math.round(num(o.current_subtotal_price) * 100) / 100;
+  return from === to ? null : { from, to };
+}
+
 function toOrder(o: Record<string, unknown>): ChannelOrder {
   const ship = rec(o.shipping_address);
   const lines = arr(o.line_items)
@@ -143,6 +159,7 @@ function toOrder(o: Record<string, unknown>): ChannelOrder {
     isGift: false,
     cancelledAt: strOrNull(o.cancelled_at),
     cancelReason: strOrNull(o.cancel_reason),
+    priceEdit: priceEdit(o),
     raw: o,
   };
 }
