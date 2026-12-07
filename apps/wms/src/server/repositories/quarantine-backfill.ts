@@ -5,7 +5,7 @@
  * received before that fix and holds them the same way.
  *
  * A unit counts when its Return receipt (not cancelled, no damage reason) was a Quarantine receive
- * (receipt note "Quarantine · <RMA>", or a legacy note on a line whose disposition is Quarantine)
+ * (receipt note "Quarantine · <RMA>", which every Quarantine receive has written)
  * and it is still in the bucket the receipt created: same station location, status Stock, no
  * damage reason. The bucket may hold other units too (e.g. a Restock received to the station), so
  * the quarantined count is what the receipts put there, minus what has since been given a damage
@@ -86,19 +86,10 @@ export async function findUnheldQuarantine(db: AppDb): Promise<QuarantineBackfil
         string_agg(DISTINCT coalesce(ro.rma_code, '?'), ', ') AS rmas
       FROM receipts r
       JOIN inventory_transactions t ON t.id = r.inventory_transaction_id
-      LEFT JOIN return_order_lines rol ON rol.id = r.return_order_line_id
       LEFT JOIN return_orders ro ON ro.id = r.return_order_id
       WHERE r.type = 'Return' AND r.cancelled_at IS NULL AND r.damage_reason IS NULL
         AND t.to_inventory_id IS NOT NULL
-        AND (
-          r.note LIKE 'Quarantine · %'
-          OR (
-            rol.disposition = 'Quarantine'
-            AND coalesce(r.note, '') NOT LIKE 'Restock · %'
-            AND coalesce(r.note, '') NOT LIKE 'Damaged · %'
-            AND coalesce(r.note, '') NOT LIKE 'Dispose · %'
-          )
-        )
+        AND r.note LIKE 'Quarantine · %'
       GROUP BY t.to_inventory_id, r.location_id
     ),
     held AS (
