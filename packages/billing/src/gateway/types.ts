@@ -32,7 +32,10 @@ export interface GatewayItem {
   readonly priceId: string;
   readonly product: ProductId;
   readonly quantity: number;
+  /** Average per unit (amount / quantity, rounded). For display; a tiered price is not unit x quantity. */
   readonly unitCents: number;
+  /** What this item charges per period. Sum these for the recurring total. */
+  readonly amountCents: number;
 }
 
 /**

@@ -25,7 +25,8 @@ import {
   quantityFor,
   seatLimitFor,
   toStack,
-  unitCents,
+  lineCents,
+  startingPriceLabel,
 } from './catalog';
 import { billingLink } from './links';
 import { type Quote, quote } from './quote';
@@ -872,8 +873,18 @@ export function planNoticeFor(state: PlanState, context: NoticeContext): PlanNot
 
 /* ===== lock screen ===== */
 
-function priceWords(product: ProductId, interval: BillingInterval, bundle: boolean): string {
-  return `${formatMoney(unitCents(product, interval, bundle), { trimZeroCents: true })} ${priceTermsLabel(product, interval)}`;
+/**
+ * '$100 each month for 12 users', '$1,329 per warehouse each month'. A tiered app is priced for the
+ * count in the plan, since its price is not per unit.
+ */
+function priceWords(product: ProductId, selection: PlanSelection, interval: BillingInterval, bundle: boolean): string {
+  const pricing = CATALOG.products[product];
+  if (pricing.model !== 'tiered') {
+    return `${formatMoney(lineCents(product, 1, interval, bundle), { trimZeroCents: true })} ${priceTermsLabel(product, interval)}`;
+  }
+  const count = quantityFor(product, selection);
+  const amount = formatMoney(lineCents(product, count, interval, bundle), { trimZeroCents: true });
+  return `${amount} ${priceTermsLabel(product, interval)} for ${count} ${count === 1 ? pricing.unit : pricing.unitPlural}`;
 }
 
 /** Only for a module whose access is 'locked'. */
@@ -917,7 +928,7 @@ export function planLockFor(state: PlanState, context: NoticeContext & { module:
       kind: 'trial_available',
       title: `${name} is not in your plan yet`,
       body: `Try it free for ${trialDaysFor([module])} days. No card needed.`,
-      priceLine: `After that, ${name} is ${priceWords(module, 'monthly', false)}.`,
+      priceLine: `After that, ${name} is ${startingPriceLabel(module).toLowerCase()}.`,
       primary: { label: 'Start free trial', href: addHref },
     };
   }
@@ -929,8 +940,8 @@ export function planLockFor(state: PlanState, context: NoticeContext & { module:
       title: `${name} is not in your trial yet`,
       body: `Add it now. It is free until ${formatDayShort(state.trial.endsAt, timeZone)}.`,
       priceLine: bundleAfter
-        ? `After your trial, ${name} is ${priceWords(module, interval, true)} with your bundle discount.`
-        : `After your trial, ${name} is ${priceWords(module, interval, false)}.`,
+        ? `After your trial, ${name} is ${priceWords(module, afterSelection, interval, true)} with your bundle discount.`
+        : `After your trial, ${name} is ${priceWords(module, afterSelection, interval, false)}.`,
       primary: { label: `Add ${name} to my trial`, href: addHref },
     };
   }
@@ -945,7 +956,7 @@ export function planLockFor(state: PlanState, context: NoticeContext & { module:
     ...base,
     kind: 'not_in_plan',
     title: `${name} is not in your plan yet`,
-    body: `Add ${name} for ${priceWords(module, interval, bundleAfter)}.`,
+    body: `Add ${name} for ${priceWords(module, afterSelection, interval, bundleAfter)}.`,
     priceLine,
     primary: { label: `Add ${name} to my plan`, href: addHref },
   };

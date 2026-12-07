@@ -22,7 +22,7 @@ import {
   type ProductId,
   productListLabel,
   quantityFor,
-  unitCents,
+  lineCents,
 } from './catalog';
 import type { ProrationDirection } from './proration';
 
@@ -90,6 +90,11 @@ function planName(interval: BillingInterval): string {
 interface KeptApp {
   readonly product: ProductId;
   readonly name: string;
+  /**
+   * The app's price before and after, both at the new count, so they differ only when the rate moved
+   * (bundle started or ended, or the billing period changed). Per warehouse for the WMS, the whole
+   * line for a tiered app.
+   */
   readonly oldUnitCents: number;
   readonly newUnitCents: number;
   readonly sameQuantity: boolean;
@@ -105,6 +110,12 @@ interface PlanDiff {
   readonly repriced: KeptApp | null;
 }
 
+/** Per warehouse for a per unit app, the whole line at the plan's count for a tiered one. */
+function rateCents(product: ProductId, selection: PlanSelection, interval: BillingInterval, bundle: boolean): number {
+  const count = CATALOG.products[product].model === 'tiered' ? quantityFor(product, selection) : 1;
+  return lineCents(product, count, interval, bundle);
+}
+
 function planDiff(before: PlanSelection, after: PlanSelection): PlanDiff {
   const removed = PRODUCT_IDS.filter((id) => before.products.includes(id) && !after.products.includes(id));
   const added = PRODUCT_IDS.filter((id) => after.products.includes(id) && !before.products.includes(id));
@@ -113,8 +124,8 @@ function planDiff(before: PlanSelection, after: PlanSelection): PlanDiff {
   const kept = PRODUCT_IDS.filter((id) => before.products.includes(id) && after.products.includes(id)).map((product) => ({
     product,
     name: CATALOG.products[product].shortName,
-    oldUnitCents: unitCents(product, before.interval, isBundledLine(product, before)),
-    newUnitCents: unitCents(product, after.interval, isBundledLine(product, after)),
+    oldUnitCents: rateCents(product, after, before.interval, isBundledLine(product, before)),
+    newUnitCents: rateCents(product, after, after.interval, isBundledLine(product, after)),
     sameQuantity: quantityFor(product, before) === quantityFor(product, after),
   }));
   const bundleEnds = bundleBefore && !bundleAfter;
@@ -130,14 +141,14 @@ function planDiff(before: PlanSelection, after: PlanSelection): PlanDiff {
   };
 }
 
-/** '$29 per user', '$279.20 per warehouse', '$4 per person', '$23.20 per month' for a flat price. */
+/** '$1,063.20 per warehouse', or '$39.20 per month' for a tiered app (its whole line). */
 function unitPriceWords(product: ProductId, interval: BillingInterval, cents: number): string {
   const pricing = CATALOG.products[product];
-  const each = pricing.quantityFrom === 'flat' ? (interval === 'yearly' ? 'per year' : 'per month') : `per ${pricing.unit}`;
+  const each = pricing.model === 'per_unit' ? `per ${pricing.unit}` : interval === 'yearly' ? 'per year' : 'per month';
   return `${formatMoney(cents, { trimZeroCents: true })} ${each}`;
 }
 
-/** 'from $23.20 to $29 per user'. */
+/** 'from $39.20 to $49 per month'. */
 function repriceWords(app: KeptApp, interval: BillingInterval): string {
   return `from ${formatMoney(app.oldUnitCents, { trimZeroCents: true })} to ${unitPriceWords(app.product, interval, app.newUnitCents)}`;
 }

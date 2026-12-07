@@ -7,7 +7,8 @@
  *  - Lazy client, SDK default API version (no `apiVersion`), two network retries.
  *  - Prices are found by lookup key only, never by name. The old tier products are never matched.
  *  - Discounts live inside the prices (bundle prices, yearly prices). No coupon is ever applied here,
- *    so the Checkout promo code slot stays free and the total is plain unit amount x quantity.
+ *    so the Checkout promo code slot stays free. Prices are graduated tiers (catalog `priceSteps`), so a
+ *    line's amount is read from the catalog with `lineCents`, never as unit amount x quantity.
  *  - Period dates are read from the subscription items when the subscription has none at the top
  *    level (newer API versions moved them). The invoice's subscription id is read the same way.
  *  - One card per plan: reading a subscription makes the customer's default card (set by the Billing
@@ -15,6 +16,7 @@
  */
 import Stripe from 'stripe';
 import {
+  CATALOG,
   type BillingInterval,
   type PlanSelection,
   type PriceKey,
@@ -27,7 +29,7 @@ import {
   parsePriceKey,
   priceKey,
   quantityFor,
-  unitCents,
+  lineCents,
 } from '../catalog';
 import { addInterval } from '../dates';
 import type { PaymentMethodSummary } from '../plan-state';
@@ -360,13 +362,17 @@ function toSubscription(subscription: unknown, facts: UpcomingFacts | null = nul
     const key = priceKeyOf(price);
     const parsed = key ? parsePriceKey(key) : null;
     if (!key || !parsed) continue;
+    const quantity = num(item.quantity) ?? 1;
+    // `stripe:setup check` keeps Stripe's steps equal to the catalog's, so the catalog is the amount.
+    const amountCents = lineCents(parsed.product, quantity, parsed.interval, parsed.bundle);
     items.push({
       id: str(item.id) ?? '',
       priceKey: key,
       priceId: str(price.id) ?? '',
       product: parsed.product,
-      quantity: num(item.quantity) ?? 1,
-      unitCents: num(price.unit_amount) ?? unitCents(parsed.product, parsed.interval, parsed.bundle),
+      quantity,
+      unitCents: quantity > 0 ? Math.round(amountCents / quantity) : amountCents,
+      amountCents,
     });
   }
 
@@ -666,7 +672,7 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     const change = changeFromPreview(upcoming, waiting);
     const total = change.totalCents;
     const dueToday = change.dueTodayCents;
-    const oldRecurring = current.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
+    const oldRecurring = current.items.reduce((sum, item) => sum + item.amountCents, 0);
     const newRecurring = quote(selection).totalCents;
     const intervalChanged = selection.interval !== current.interval;
     const trialing = current.status === 'trialing' && current.trialEnd !== null;
@@ -778,14 +784,23 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
         const item = loose(raw);
         const price = loose(item.price);
         const product = idOf(price.product);
-        const unitAmount = num(price.unit_amount);
-        if (!product || unitAmount === null) throw new Error('A plan item has no price to bill.');
+        const key = priceKeyOf(price);
+        const parsed = key ? parsePriceKey(key) : null;
+        if (!product || !parsed) throw new Error('A plan item has no price to bill.');
+        // A tiered price has no unit amount: bill the line amount once, and name the count.
+        const quantity = num(item.quantity) ?? 1;
+        const pricing = CATALOG.products[parsed.product];
         // Bound to this draft, so a line can never slip onto another invoice.
         await stripe().invoiceItems.create({
           customer: current.customerId,
           invoice: draft.id,
-          quantity: num(item.quantity) ?? 1,
-          price_data: { currency: str(price.currency) ?? 'usd', product, unit_amount: unitAmount },
+          quantity: 1,
+          description: `${pricing.name} (${quantity} ${quantity === 1 ? pricing.unit : pricing.unitPlural})`,
+          price_data: {
+            currency: str(price.currency) ?? 'usd',
+            product,
+            unit_amount: lineCents(parsed.product, quantity, parsed.interval, parsed.bundle),
+          },
           period: { start: unix(start), end: unix(end) },
         });
       }

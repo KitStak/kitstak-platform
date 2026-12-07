@@ -34,32 +34,19 @@ const MIN_TRIAL_AHEAD_MS = 48 * HOUR_MS + 5 * 60 * 1000;
 
 /**
  * The plan cannot be smaller than what is in use. Returns the plain sentence, or null when it fits.
- * Seats matter when a per user app, Pulse or Ledger is in the stack; warehouses when WMS is; people when Crew is.
+ * Seats matter when an app priced per user is in the stack; warehouses when WMS is; people when Crew is.
  */
 export function belowUsageMessage(selection: PlanSelection, state: PlanState): string | null {
-  const seatsMatter = selection.products.some(
-    (id) => CATALOG.products[id].quantityFrom === 'seats' || CATALOG.products[id].includedSeats !== null,
-  );
   const perUser = selection.products.some((id) => CATALOG.products[id].quantityFrom === 'seats');
   const used = state.usage.seatsUsed;
   // An open invite holds a seat, so it counts toward the lowest number the plan can have.
   const invites = state.usage.pendingInvites;
   const floor = used + invites;
   const people = `${used} ${used === 1 ? 'person' : 'people'}`;
-  if (seatsMatter && perUser && selection.seats < floor) {
+  if (perUser && selection.seats < floor) {
     if (invites === 0) return `You have ${used} people. Pick ${used} seats or more.`;
     const open = `${invites} open ${invites === 1 ? 'invite' : 'invites'}`;
     return `You have ${people} and ${open}. Each open invite holds a seat. Pick ${floor} seats or more, or cancel an invite first.`;
-  }
-  if (seatsMatter && !perUser) {
-    // Pulse and Ledger are flat and cover the same number of seats. Name the ones in the stack.
-    const flat = selection.products.filter((id) => CATALOG.products[id].includedSeats !== null);
-    const included = Math.min(...flat.map((id) => CATALOG.products[id].includedSeats ?? 0));
-    const covers = `${productListLabel(flat)} ${flat.length === 1 ? 'covers' : 'cover'} up to ${included} seats`;
-    if (used > included) return `${covers} and you have ${used} people. For a bigger team, talk to us.`;
-    if (floor > included) {
-      return `${covers}. You have ${people} and open invites for more. Cancel an invite first, or talk to us for a bigger team.`;
-    }
   }
   const warehouses = state.usage.warehousesUsed ?? 0;
   if (selection.products.includes('wms') && selection.warehouses < warehouses) {

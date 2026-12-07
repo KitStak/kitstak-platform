@@ -80,6 +80,10 @@ function toPrice(price: Stripe.Price): RemotePrice {
     currency: price.currency,
     unit_amount: price.unit_amount,
     billing_scheme: price.billing_scheme,
+    tiers_mode: price.tiers_mode ?? null,
+    tiers: price.tiers
+      ? price.tiers.map((tier) => ({ up_to: tier.up_to ?? 'inf', flat_amount: tier.flat_amount ?? 0, unit_amount: tier.unit_amount ?? 0 }))
+      : null,
     tax_behavior: price.tax_behavior,
     recurring: price.recurring
       ? { interval: price.recurring.interval, interval_count: price.recurring.interval_count, usage_type: price.recurring.usage_type }
@@ -166,7 +170,7 @@ function adapt(stripe: Stripe): SetupClient {
       );
     },
     async listPricesByLookupKeys(keys) {
-      const page = await stripe.prices.list({ lookup_keys: [...keys], limit: 100 });
+      const page = await stripe.prices.list({ lookup_keys: [...keys], limit: 100, expand: ['data.tiers'] });
       return page.data.map(toPrice);
     },
     async createPrice(spec, options) {
@@ -174,8 +178,13 @@ function adapt(stripe: Stripe): SetupClient {
         await stripe.prices.create({
           product: spec.product,
           currency: spec.currency,
-          unit_amount: spec.unit_amount,
-          billing_scheme: spec.billing_scheme,
+          ...(spec.tiers
+            ? {
+                billing_scheme: 'tiered' as const,
+                tiers_mode: 'graduated' as const,
+                tiers: spec.tiers.map((tier) => ({ up_to: tier.up_to, flat_amount: tier.flat_amount, unit_amount: tier.unit_amount })),
+              }
+            : { billing_scheme: 'per_unit' as const, unit_amount: spec.unit_amount ?? 0 }),
           tax_behavior: spec.tax_behavior,
           recurring: { ...spec.recurring },
           lookup_key: spec.lookup_key,

@@ -54,8 +54,7 @@ export async function canStartTrial(
 
 function seatsFor(product: Stack[number], selection: PlanSelection): number | null {
   const pricing = CATALOG.products[product];
-  if (pricing.quantityFrom === 'seats') return selection.seats;
-  return pricing.includedSeats;
+  return pricing.quantityFrom === 'seats' ? selection.seats : null;
 }
 
 /**

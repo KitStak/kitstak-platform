@@ -137,7 +137,7 @@ interface Pricing {
 async function pricingFor(gateway: BillingGateway, row: BillingSubscription, selection: PlanSelection, now: Date): Promise<Pricing | null> {
   const subscription = await gateway.getSubscription(row.gatewaySubscriptionId);
   if (!subscription || !isLiveSubscriptionStatus(subscription.status)) return null;
-  const oldRecurringCents = subscription.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
+  const oldRecurringCents = subscription.items.reduce((sum, item) => sum + item.amountCents, 0);
   const direction = prorationDirection({
     oldRecurringCents,
     newRecurringCents: quote(selection).totalCents,
@@ -211,7 +211,7 @@ export async function previewPlanChange(
       // the bundle discount that started or ended) instead of "what you add".
       before: state.selection,
       after: selection,
-      beforeRecurringCents: pricing.subscription.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0),
+      beforeRecurringCents: pricing.subscription.items.reduce((sum, item) => sum + item.amountCents, 0),
       afterRecurringCents: preview.newRecurringCents,
     });
     return billingOk({ ...preview, daysLeft, ...words, ...extra });

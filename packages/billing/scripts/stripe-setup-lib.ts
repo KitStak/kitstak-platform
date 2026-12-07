@@ -4,7 +4,8 @@
  *
  * What it knows:
  *  - `buildStripeSpec()` turns the one pricing catalog into what Stripe must hold: 6 products with
- *    fixed ids, 24 prices found by lookup key, and one Billing Portal configuration.
+ *    fixed ids, 24 prices found by lookup key, and one Billing Portal configuration. A tiered app's
+ *    prices are graduated tiers (catalog `priceSteps`), the WMS's are per unit.
  *  - `checkStripe()` reads the account and says `ok`, `missing` or `differs` for each of them.
  *  - `applyStripe()` creates what is missing and fixes labels. It never changes an amount in place:
  *    a price with a wrong amount is replaced by a new price (the lookup key moves to it and the old
@@ -19,7 +20,7 @@ import {
   allPriceKeys,
   formatMoney,
   parsePriceKey,
-  priceKeyCents,
+  priceKeySteps,
   priceTermsLabel,
   type PriceKey,
   type ProductId,
@@ -44,12 +45,24 @@ export interface ProductSpec {
   readonly metadata: Readonly<Record<string, string>>;
 }
 
+/** One graduated tier as Stripe takes it. */
+export interface PriceTierSpec {
+  readonly up_to: number | 'inf';
+  readonly flat_amount: number;
+  readonly unit_amount: number;
+}
+
 export interface PriceSpec {
   readonly lookup_key: PriceKey;
   readonly product: string;
   readonly currency: 'usd';
-  readonly unit_amount: number;
-  readonly billing_scheme: 'per_unit';
+  /** Set for a per unit price (WMS). null for a tiered one. */
+  readonly unit_amount: number | null;
+  readonly billing_scheme: 'per_unit' | 'tiered';
+  /** 'graduated' for a tiered price, null for a per unit one. */
+  readonly tiers_mode: 'graduated' | null;
+  /** The graduated tiers, last one open ('inf'). null for a per unit price. */
+  readonly tiers: readonly PriceTierSpec[] | null;
   readonly tax_behavior: 'exclusive';
   readonly recurring: { readonly interval: 'month' | 'year'; readonly interval_count: 1; readonly usage_type: 'licensed' };
   readonly nickname: string;
@@ -106,12 +119,18 @@ export function buildStripeSpec(options?: { portalReturnUrl?: string }): StripeS
   const prices: PriceSpec[] = allPriceKeys().map((key) => {
     const parsed = parsePriceKey(key);
     if (!parsed) throw new Error(`Unknown price key: ${key}`);
+    const steps = priceKeySteps(key);
+    const tiered = CATALOG.products[parsed.product].model === 'tiered';
     return {
       lookup_key: key,
       product: stripeProductId(parsed.product),
       currency: CATALOG.currency,
-      unit_amount: priceKeyCents(key),
-      billing_scheme: 'per_unit',
+      unit_amount: tiered ? null : (steps[0]?.unitCents ?? 0),
+      billing_scheme: tiered ? 'tiered' : 'per_unit',
+      tiers_mode: tiered ? 'graduated' : null,
+      tiers: tiered
+        ? steps.map((step) => ({ up_to: step.upTo ?? 'inf', flat_amount: step.flatCents, unit_amount: step.unitCents }))
+        : null,
       tax_behavior: 'exclusive',
       recurring: { interval: parsed.interval === 'yearly' ? 'year' : 'month', interval_count: 1, usage_type: 'licensed' },
       nickname: priceNickname(key),
@@ -163,6 +182,9 @@ export interface RemotePrice {
   readonly currency: string;
   readonly unit_amount: number | null;
   readonly billing_scheme: string;
+  readonly tiers_mode: string | null;
+  /** Read with `expand: ['data.tiers']`. null or empty for a per unit price. */
+  readonly tiers: readonly PriceTierSpec[] | null;
   readonly tax_behavior: string | null;
   readonly recurring: { readonly interval: string; readonly interval_count: number; readonly usage_type: string } | null;
   readonly lookup_key: string | null;
@@ -247,10 +269,33 @@ function compareMetadata(differences: string[], remote: Readonly<Record<string, 
   for (const [key, value] of Object.entries(wanted)) compare(differences, `metadata.${key}`, remote[key], value);
 }
 
+/** The tiers in one short line: '1-5: $49 flat, 6-13: $6 each, ...'. */
+export function tiersWords(tiers: readonly PriceTierSpec[] | null): string {
+  if (!tiers || tiers.length === 0) return 'none';
+  let from = 1;
+  return tiers
+    .map((tier) => {
+      const range = tier.up_to === 'inf' ? `${from}+` : from === tier.up_to ? `${from}` : `${from}-${tier.up_to}`;
+      if (tier.up_to !== 'inf') from = tier.up_to + 1;
+      const parts = [
+        ...(tier.flat_amount ? [`${formatMoney(tier.flat_amount, { trimZeroCents: true })} flat`] : []),
+        ...(tier.unit_amount || !tier.flat_amount ? [`${formatMoney(tier.unit_amount, { trimZeroCents: true })} each`] : []),
+      ];
+      return `${range}: ${parts.join(' + ')}`;
+    })
+    .join(', ');
+}
+
 function priceWords(spec: PriceSpec): string {
   const parsed = parsePriceKey(spec.lookup_key);
-  if (!parsed) return formatMoney(spec.unit_amount);
-  return `${formatMoney(spec.unit_amount)} ${priceTermsLabel(parsed.product, parsed.interval)}${parsed.bundle ? ', bundle price' : ''}`;
+  const amount = spec.unit_amount !== null ? formatMoney(spec.unit_amount) : `tiers ${tiersWords(spec.tiers)}`;
+  if (!parsed) return amount;
+  return `${amount} ${priceTermsLabel(parsed.product, parsed.interval)}${parsed.bundle ? ', bundle price' : ''}`;
+}
+
+/** Tiers as one comparable string; a per unit price (no tiers) is 'none'. */
+function tiersKey(tiers: readonly PriceTierSpec[] | null): string {
+  return tiersWords(tiers && tiers.length > 0 ? tiers : null);
 }
 
 function checkProduct(spec: ProductSpec, remote: RemoteProduct | null): SetupLine {
@@ -288,6 +333,8 @@ function checkPrice(spec: PriceSpec, found: readonly RemotePrice[]): SetupLine {
   compare(fixed, 'unit_amount', remote.unit_amount, spec.unit_amount);
   compare(fixed, 'currency', remote.currency, spec.currency);
   compare(fixed, 'billing_scheme', remote.billing_scheme, spec.billing_scheme);
+  compare(fixed, 'tiers_mode', remote.tiers_mode ?? null, spec.tiers_mode);
+  compare(fixed, 'tiers', tiersKey(remote.tiers), tiersKey(spec.tiers));
   compare(fixed, 'tax_behavior', remote.tax_behavior, spec.tax_behavior);
   compare(fixed, 'recurring.interval', remote.recurring?.interval, spec.recurring.interval);
   compare(fixed, 'recurring.interval_count', remote.recurring?.interval_count, spec.recurring.interval_count);

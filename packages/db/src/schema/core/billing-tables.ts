@@ -82,7 +82,10 @@ export interface BillingSubscriptionItemJson {
   product: string;
   priceKey: string;
   quantity: number;
+  /** Average per unit, for display. */
   unitCents: number;
+  /** What the item charges per period. Missing on rows written before tiered pricing (2026-12-07): then unitCents x quantity. */
+  amountCents?: number;
   gatewayItemId: string;
 }
 

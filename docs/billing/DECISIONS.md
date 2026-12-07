@@ -79,3 +79,38 @@ cheaper than Logiwa, which it was modeled on) and set these rules:
 - **Later, not now.** WMS volume tiers (by orders per month) once the WMS is stable, a price per
   extra seat for Pulse and Ledger, and seats counted per app. The old Starter, Professional and
   Enterprise prices in Stripe are to be archived (no subscription uses them).
+
+## 7. Tiered pricing (owner, 2026-12-07)
+
+The owner replaced the per user prices with tiers the same day as section 6. Section 6 still holds
+for the bundle rule, the WMS trial and warehouse staff; its Crew minimum and its "later" list are
+replaced by this section.
+
+- **Tiers.** Every app priced by count has three tiers and a price per unit past a tier:
+
+  | App | Starter | Team | Business | Each extra |
+  |---|---|---|---|---|
+  | CRM | 5 users, $49 | 15 users, $100 | 35 users, $200 | $6 per user |
+  | Projects | 5 users, $49 | 15 users, $100 | 35 users, $200 | $6 per user |
+  | Pulse | 5 users, $179 | 15 users, $250 | 35 users, $375 | $9 per user |
+  | Ledger | 5 users, $179 | 15 users, $250 | 35 users, $375 | $9 per user |
+  | Crew | 10 people, $35 | 50 people, $150 | 150 people, $300 | $3 per person |
+
+  The owner proposed Projects at $250 for 35 and Pulse and Ledger topping out at 30 users; they were
+  aligned to the other apps (35 users, Projects $200) so every per user app has the same ladder.
+- **Always the cheapest.** A count pays the cheapest of "tier price + extra units x unit price" over
+  the three tiers (`tierFit`), so adding one person never jumps the bill and a team is moved up a
+  tier as soon as that is cheaper. Above Business the unit price keeps adding. Above 100 users (or
+  500 Crew people) the screens add "Talk to us"; self serve still works up to the old maximums.
+- **Pulse and Ledger are per user.** No longer a flat price for 5 seats. They use the plan's seat
+  count like the CRM.
+- **WMS.** Still $1,329 per warehouse. Each warehouse includes 10,000 shipped orders a month, pooled
+  across the org's warehouses. Every started block of 10,000 more is $500, added to the next bill and
+  never discounted. The owner gets an email at 80% of the allowance.
+- **Stripe.** A tiered app's 4 prices (monthly, yearly, each with a bundle twin) are graduated tier
+  prices. `listPriceSteps` turns the tiers into the steps Stripe bills, and `stripe:setup check`
+  compares them step by step, so Stripe and the quote cannot differ. The yearly (15% off) and bundle
+  (20% off) prices scale every step; every step is whole dollars, so every amount is whole cents.
+- **Reference team.** 5 users, 1 warehouse, 10 people, every app, monthly: $1,820 list, $1,721.80
+  with the bundle (the WMS is the anchor).
+- **CRM Starter.** The recommendation was $99 for 5 users; the owner's $49 stands until they change it.

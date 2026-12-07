@@ -205,6 +205,7 @@ export async function applySubscriptionSnapshot(
     priceKey: item.priceKey,
     quantity: item.quantity,
     unitCents: item.unitCents,
+    amountCents: item.amountCents,
     gatewayItemId: item.id,
   }));
   const seatItem = sub.items.find((item) => seatProducts().includes(item.product));
@@ -213,7 +214,7 @@ export async function applySubscriptionSnapshot(
   const seats = seatItem?.quantity ?? samePrev?.seats ?? cart.seats;
   const warehouses = warehouseItem?.quantity ?? samePrev?.warehouses ?? cart.warehouses;
   const people = peopleItem?.quantity ?? samePrev?.people ?? cart.people;
-  const recurringCents = sub.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
+  const recurringCents = sub.items.reduce((sum, item) => sum + item.amountCents, 0);
 
   // Pause: not a status. It is the two dates being set. The start is kept from the first time the
   // pause was seen (the end of the paid period back then), because periods keep rolling while paused.
@@ -330,11 +331,9 @@ export async function applySubscriptionSnapshot(
     periodEnd = sub.currentPeriodEnd;
   }
   const writer = db as unknown as EntitlementsDb;
-  const perUserInPlan = seatItem !== undefined;
   for (const item of sub.items) {
     const pricing = CATALOG.products[item.product];
-    const seatCount =
-      pricing.quantityFrom === 'seats' ? item.quantity : pricing.includedSeats !== null ? (perUserInPlan ? seats : pricing.includedSeats) : null;
+    const seatCount = pricing.quantityFrom === 'seats' ? item.quantity : null;
     await setEntitlement(writer, {
       orgId,
       module: item.product,

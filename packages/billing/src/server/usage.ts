@@ -151,21 +151,24 @@ export async function checkSeatAvailable(
     ...(input.ignoreInviteEmail ? { ignoreInviteEmail: input.ignoreInviteEmail } : {}),
   });
   if (used + pendingInvites + Math.max(0, input.adding) <= limit) return { ok: true };
-  // `pulseOnly`: no per user app, so a flat app (Pulse, Ledger or both) sets the limit. Name kept for callers.
-  const pulseOnly = !plan.selection.products.some((id) => CATALOG.products[id].quantityFrom === 'seats');
-  const flat = plan.selection.products.filter((id) => CATALOG.products[id].includedSeats !== null);
-  const message = pulseOnly
-    ? `${productListLabel(flat)} ${flat.length === 1 ? 'covers' : 'cover'} up to ${limit} seats. For a bigger team, talk to us.`
-    : `All ${limit} ${limit === 1 ? 'seat is' : 'seats are'} in use. Add a seat in Billing, then invite again.`;
-  return { ok: false, code: 'seat_limit', message, limit, used, pulseOnly };
+  // Every app that limits seats is priced per user now (Pulse and Ledger too, 2026-12-07), so a seat can
+  // always be added in Billing. `pulseOnly` stays false for callers written for the old flat price.
+  const message = `All ${limit} ${limit === 1 ? 'seat is' : 'seats are'} in use. Add a seat in Billing, then invite again.`;
+  return { ok: false, code: 'seat_limit', message, limit, used, pulseOnly: false };
 }
 
 /**
- * What one more unit adds to each bill: the whole plan priced after minus before. With the bundle
- * rule the largest app pays its full price, so this is not always the unit price of the app.
+ * What one more unit adds to each bill: the whole plan priced after minus before. With tiers and the
+ * bundle rule this is not the unit price of the app, and it can be $0 (the tier already covers it).
  */
 function addOneCents(selection: PlanSelection, change: Partial<Pick<PlanSelection, 'warehouses' | 'people'>>): number {
   return quote({ ...selection, ...change }).totalCents - quote(selection).totalCents;
+}
+
+/** 'Add one more for $3.00 more per month.' or, when the tier covers it, 'Add one more in Billing at no extra cost.' */
+function addOneWords(cents: number, interval: PlanSelection['interval']): string {
+  if (cents <= 0) return 'Add one more in Billing at no extra cost.';
+  return `Add one more for ${formatMoney(cents)} more per ${interval === 'yearly' ? 'year' : 'month'}.`;
 }
 
 /** May `adding` more warehouses be created? Always yes with no paid plan and when WMS is not paid for. */
@@ -179,8 +182,7 @@ export async function checkWarehouseAvailable(
   const used = (await countWarehouses(db, input.orgId)) ?? 0;
   if (used + Math.max(0, input.adding) <= paid) return { ok: true };
   const unit = addOneCents(plan.selection, { warehouses: plan.selection.warehouses + 1 });
-  const period = plan.selection.interval === 'yearly' ? 'year' : 'month';
-  const message = `Your plan covers ${paid} ${paid === 1 ? 'warehouse' : 'warehouses'}. Add one more for ${formatMoney(unit)} more per ${period}.`;
+  const message = `Your plan covers ${paid} ${paid === 1 ? 'warehouse' : 'warehouses'}. ${addOneWords(unit, plan.selection.interval)}`;
   return { ok: false, code: 'warehouse_limit', message, paid, used };
 }
 
@@ -194,12 +196,10 @@ export async function checkPeopleAvailable(
 ): Promise<{ ok: true } | { ok: false; code: 'people_limit'; message: string; paid: number; used: number }> {
   const plan = await livePlan(db, input.orgId);
   if (!plan || !plan.hasCrew) return { ok: true };
-  // Crew charges for at least 5 people, so a plan with fewer on the floor still covers 5.
   const paid = quantityFor('crew', plan.selection);
   const used = (await countPeopleOnFloor(db, input.orgId)) ?? 0;
   if (used + Math.max(0, input.adding) <= paid) return { ok: true };
   const unit = addOneCents(plan.selection, { people: paid + 1 });
-  const period = plan.selection.interval === 'yearly' ? 'year' : 'month';
-  const message = `Your plan covers ${paid} ${paid === 1 ? 'person' : 'people'}. Add one more for ${formatMoney(unit)} more per ${period}.`;
+  const message = `Your plan covers ${paid} ${paid === 1 ? 'person' : 'people'}. ${addOneWords(unit, plan.selection.interval)}`;
   return { ok: false, code: 'people_limit', message, paid, used };
 }

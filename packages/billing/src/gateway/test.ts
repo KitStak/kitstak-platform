@@ -27,7 +27,7 @@ import {
   priceKey,
   type ProductId,
   quantityFor,
-  unitCents,
+  lineCents,
 } from '../catalog';
 import { addInterval } from '../dates';
 import { type BillingResult, billingError, billingOk } from '../errors';
@@ -160,7 +160,15 @@ interface ItemDoc {
   product: ProductId;
   priceKey: PriceKey;
   quantity: number;
+  /** Average per unit, for display only. Docs written before tiered pricing have only this. */
   unitCents: number;
+  /** What the line charges per period. Missing on docs written before tiered pricing (then unit x quantity). */
+  amountCents?: number;
+}
+
+/** What an item charges per period. */
+function amountOf(item: ItemDoc): number {
+  return item.amountCents ?? item.unitCents * item.quantity;
 }
 
 interface SubscriptionDoc {
@@ -413,18 +421,21 @@ function parseEvent(rawBody: string): GatewayEvent {
 function itemsFor(selection: PlanSelection): ItemDoc[] {
   return selection.products.map((product) => {
     const bundled = isBundledLine(product, selection);
+    const quantity = quantityFor(product, selection);
+    const amountCents = lineCents(product, quantity, selection.interval, bundled);
     return {
       id: newId('si_test_'),
       product,
       priceKey: priceKey(product, selection.interval, bundled),
-      quantity: quantityFor(product, selection),
-      unitCents: unitCents(product, selection.interval, bundled),
+      quantity,
+      unitCents: Math.round(amountCents / quantity),
+      amountCents,
     };
   });
 }
 
 function recurringOf(items: readonly ItemDoc[]): number {
-  return items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
+  return items.reduce((sum, item) => sum + amountOf(item), 0);
 }
 
 function lineLabel(item: ItemDoc): string {
@@ -441,6 +452,7 @@ function toGatewayItem(item: ItemDoc): GatewayItem {
     product: item.product,
     quantity: item.quantity,
     unitCents: item.unitCents,
+    amountCents: amountOf(item),
   };
 }
 
@@ -680,7 +692,7 @@ function periodLines(items: readonly ItemDoc[]): GatewayInvoiceLine[] {
     product: item.product,
     quantity: item.quantity,
     unitCents: item.unitCents,
-    amountCents: item.unitCents * item.quantity,
+    amountCents: amountOf(item),
     proration: false,
   }));
 }
@@ -716,8 +728,8 @@ function daysLeftWords(from: Date, to: Date): string {
 }
 
 /**
- * The proration rule, the same one Stripe uses: `round(unit x quantity change x seconds left /
- * seconds in period)`. An increase is due now. A decrease becomes credit on the next bill.
+ * The proration rule, the same one Stripe uses: `round(line amount change x seconds left / seconds in
+ * period)`. An increase is due now. A decrease becomes credit on the next bill.
  */
 function changeMath(
   sub: SubscriptionDoc,
@@ -761,7 +773,7 @@ function changeMath(
     if (intervalChanged) {
       // A new billing period starts today. The unused part of the old one comes back as credit.
       for (const old of sub.items) {
-        push(`${lineLabel(old)}: ${unusedWords}`, old.product, old.quantity, old.unitCents, -prorated(old.unitCents * old.quantity));
+        push(`${lineLabel(old)}: ${unusedWords}`, old.product, old.quantity, old.unitCents, -prorated(amountOf(old)));
       }
       for (const item of newItems) {
         lines.push({
@@ -769,7 +781,7 @@ function changeMath(
           product: item.product,
           quantity: item.quantity,
           unitCents: item.unitCents,
-          amountCents: item.unitCents * item.quantity,
+          amountCents: amountOf(item),
           proration: false,
         });
       }
@@ -782,26 +794,29 @@ function changeMath(
         const old = sub.items.find((item) => item.product === product);
         const next = newItems.find((item) => item.product === product);
         const pricing = CATALOG.products[product];
-        if (old && next && old.unitCents === next.unitCents) {
+        if (old && next && old.priceKey === next.priceKey) {
+          // Same price, new count. A tiered price is not unit x count, so the change is the
+          // difference of the two line amounts.
           const diff = next.quantity - old.quantity;
-          if (diff !== 0) {
+          const change = amountOf(next) - amountOf(old);
+          if (diff !== 0 && change !== 0) {
             const what = plural(Math.abs(diff), pricing.unit, pricing.unitPlural);
             push(
               diff > 0 ? `${pricing.name}: ${what} more for ${leftWords}` : `${pricing.name}: ${what} fewer, ${unusedWords}`,
               product,
               Math.abs(diff),
-              next.unitCents,
-              prorated(next.unitCents * diff),
+              Math.round(Math.abs(change) / Math.abs(diff)),
+              prorated(change),
             );
           }
         } else {
           // An app that stays and changes price (the bundle discount started or ended): both lines
           // name their price, so "See the math" shows why there are two lines for one app.
           const repriced = old !== undefined && next !== undefined;
-          const at = (item: ItemDoc) =>
-            repriced ? ` at ${formatMoney(item.unitCents)}${pricing.quantityFrom === 'flat' ? '' : ` per ${pricing.unit}`}` : '';
-          if (old) push(`${lineLabel(old)}${at(old)}: ${unusedWords}`, product, old.quantity, old.unitCents, -prorated(old.unitCents * old.quantity));
-          if (next) push(`${lineLabel(next)}${at(next)} for ${leftWords}`, product, next.quantity, next.unitCents, prorated(next.unitCents * next.quantity));
+          const per = normalized.interval === 'yearly' ? 'a year' : 'a month';
+          const at = (item: ItemDoc) => (repriced ? ` at ${formatMoney(amountOf(item))} ${per}` : '');
+          if (old) push(`${lineLabel(old)}${at(old)}: ${unusedWords}`, product, old.quantity, old.unitCents, -prorated(amountOf(old)));
+          if (next) push(`${lineLabel(next)}${at(next)} for ${leftWords}`, product, next.quantity, next.unitCents, prorated(amountOf(next)));
         }
       }
     }
