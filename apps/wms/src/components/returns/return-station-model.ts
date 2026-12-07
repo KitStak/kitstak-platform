@@ -337,7 +337,7 @@ export function dispositionHint(
     case 'Damaged':
       return `Received as damaged stock into ${targetCode ?? stationCode ?? 'the target'} (not allocatable).`;
     case 'Quarantine':
-      return `Held at the station ${stationCode ?? ''} for inspection.`.replace('  ', ' ');
+      return `Held at ${stationCode ? `the station ${stationCode}` : 'the station'} for inspection (not allocatable until released).`;
     case 'Dispose':
       return 'Received, then written off with an inventory adjustment.';
   }
