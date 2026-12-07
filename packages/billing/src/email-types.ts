@@ -19,7 +19,8 @@ export type EmailTemplateId =
   | 'cancel_scheduled'
   | 'paused'
   | 'plan_ended'
-  | 'app_request';
+  | 'app_request'
+  | 'wms_orders_warning';
 
 export const EMAIL_TEMPLATE_IDS: readonly EmailTemplateId[] = [
   'verify_email',
@@ -37,6 +38,7 @@ export const EMAIL_TEMPLATE_IDS: readonly EmailTemplateId[] = [
   'paused',
   'plan_ended',
   'app_request',
+  'wms_orders_warning',
 ];
 
 interface Base {
@@ -129,5 +131,20 @@ export interface EmailPayloads {
     readonly amountCents?: number | null;
     /** How many times the card was tried. */
     readonly attempts?: number | null;
+  };
+  /**
+   * The WMS has shipped 80% or more of the orders the plan includes this month (UTC). Sent once a
+   * month. `month` is 'YYYY-MM'. The block numbers come from `CATALOG.wmsOrders`, so the email says
+   * what the catalog charges.
+   */
+  wms_orders_warning: Base & {
+    readonly month: string;
+    readonly orders: number;
+    readonly includedOrders: number;
+    readonly warehouses: number;
+    readonly blockOrders: number;
+    readonly blockCents: number;
+    /** The moment the orders were counted. */
+    readonly asOf: string;
   };
 }

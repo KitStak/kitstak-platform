@@ -17,6 +17,7 @@ export const TEMPLATE_LABELS: Readonly<Record<EmailTemplateId, string>> = {
   paused: 'Pause set',
   plan_ended: 'Plan ended',
   app_request: 'Ask for an app',
+  wms_orders_warning: 'WMS orders at 80%',
 };
 
 export function templateLabel(template: string): string {

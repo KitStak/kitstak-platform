@@ -1217,6 +1217,29 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
         payload: event as unknown as Record<string, unknown>,
       };
     },
+
+    async addUsageCharge({ customerId, subscriptionId, amountCents, description, idempotencyKey, orgId }) {
+      const amount = Math.round(amountCents);
+      if (!Number.isInteger(amount) || amount <= 0) throw new Error('A usage charge needs a positive amount.');
+      if (idempotencyKey.trim() === '') throw new Error('A usage charge needs an idempotency key.');
+      // A pending invoice item tied to the subscription: Stripe puts it on that subscription's next
+      // invoice. `discountable: false` keeps a promo code off it. The idempotency key makes a rerun
+      // within Stripe's 24 hours return this same item; the billing_usage_months row covers later.
+      const item = await stripe().invoiceItems.create(
+        {
+          customer: customerId,
+          subscription: subscriptionId,
+          amount,
+          currency: 'usd',
+          description,
+          discountable: false,
+          metadata: { kitstak_usage: idempotencyKey, ...(orgId ? { kitstak_org_id: orgId } : {}) },
+        },
+        { idempotencyKey },
+      );
+      if (!item.id) throw new Error('Stripe returned an invoice item with no id.');
+      return { id: item.id };
+    },
   };
 
   return gateway;

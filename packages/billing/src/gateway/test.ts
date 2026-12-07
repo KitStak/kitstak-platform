@@ -197,6 +197,27 @@ interface SubscriptionDoc {
   failNextPayment: boolean;
   promoCode: string | null;
   createdAt: string;
+  /** One off charges for the next bill (the WMS orders over the allowance). Missing on older docs. */
+  usageCharges?: UsageChargeDoc[];
+}
+
+/** A charge `addUsageCharge` put on the next bill. `invoiceId` is set once a bill carried it. */
+interface UsageChargeDoc {
+  id: string;
+  idempotencyKey: string;
+  description: string;
+  amountCents: number;
+  addedAt: string;
+  invoiceId: string | null;
+}
+
+/** Usage charges that wait for the next bill. */
+function pendingUsage(doc: Pick<SubscriptionDoc, 'usageCharges'>): UsageChargeDoc[] {
+  return (doc.usageCharges ?? []).filter((charge) => charge.invoiceId === null);
+}
+
+function usageLine(charge: UsageChargeDoc): GatewayInvoiceLine {
+  return { description: charge.description, product: null, quantity: 1, unitCents: charge.amountCents, amountCents: charge.amountCents, proration: false };
 }
 
 interface InvoiceDoc {
@@ -343,16 +364,23 @@ interface BillMath {
  * One bill: the lines, then the promo code, then credit. Invoices, the "next charge" on billing home
  * and the summary on the test checkout page all come from this one function, so they cannot differ.
  */
-function billMath(subtotalCents: number, promoCode: string | null, creditCents: number): BillMath {
+function billMath(subtotalCents: number, promoCode: string | null, creditCents: number, undiscountedCents = 0): BillMath {
   let discountCents = 0;
   let discountLabel: string | null = null;
   if (promoCode === TEST_PROMO_CODE && subtotalCents > 0) {
     discountCents = Math.round((subtotalCents * TEST_PROMO_PERCENT) / 100);
     discountLabel = promoLabel(TEST_PROMO_CODE);
   }
-  const afterDiscount = subtotalCents - discountCents;
+  // Usage charges (`undiscountedCents`) are never discounted. Credit pays for them like any line.
+  const afterDiscount = subtotalCents + undiscountedCents - discountCents;
   const creditUsedCents = creditCents > 0 && afterDiscount > 0 ? Math.min(creditCents, afterDiscount) : 0;
-  return { subtotalCents, discountCents, discountLabel, creditUsedCents, totalCents: afterDiscount - creditUsedCents };
+  return {
+    subtotalCents: subtotalCents + undiscountedCents,
+    discountCents,
+    discountLabel,
+    creditUsedCents,
+    totalCents: afterDiscount - creditUsedCents,
+  };
 }
 
 /* ===== signing ===== */
@@ -470,7 +498,8 @@ function cardSummary(card: PaymentMethodDoc | null): PaymentMethodSummary | null
 function upcomingOf(doc: SubscriptionDoc, creditCents: number): GatewaySubscription['upcoming'] {
   const billable = doc.status === 'trialing' || doc.status === 'active' || doc.status === 'past_due';
   if (!billable || doc.cancelAtPeriodEnd || doc.pauseResumesAt) return null;
-  const bill = billMath(recurringOf(doc.items), doc.promoCode, creditCents);
+  const usageCents = pendingUsage(doc).reduce((sum, charge) => sum + charge.amountCents, 0);
+  const bill = billMath(recurringOf(doc.items), doc.promoCode, creditCents, usageCents);
   return {
     amountDueCents: bill.totalCents,
     discountCents: bill.discountCents,
@@ -623,13 +652,22 @@ async function draftInvoice(
     issuedAt: Date;
     usePromo: boolean;
     useCredit: boolean;
+    /** Lines no promo code touches: usage charges. */
+    undiscountedLines?: GatewayInvoiceLine[];
   },
 ): Promise<{ invoice: InvoiceDoc; customer: CustomerDoc; creditUsed: number; promoUsed: boolean }> {
   const customer = await load<CustomerDoc>(ctx.db, sub.customerId, 'customer');
   if (!customer) throw new Error('Test customer is missing.');
-  const lines = [...input.lines];
+  const undiscounted = input.undiscountedLines ?? [];
+  const lines = [...input.lines, ...undiscounted];
   const subtotal = lines.reduce((sum, line) => sum + line.amountCents, 0);
-  const bill = billMath(subtotal, input.usePromo ? sub.promoCode : null, input.useCredit ? creditOf(customer, sub) : 0);
+  const undiscountedCents = undiscounted.reduce((sum, line) => sum + line.amountCents, 0);
+  const bill = billMath(
+    subtotal - undiscountedCents,
+    input.usePromo ? sub.promoCode : null,
+    input.useCredit ? creditOf(customer, sub) : 0,
+    undiscountedCents,
+  );
   const discount = bill.discountCents;
   const promoUsed = discount > 0;
   if (bill.discountLabel) {
@@ -1233,6 +1271,29 @@ export function createTestGateway(input: {
       verifyTestSignature(rawBody, signatureHeader, ctx.webhookSecret, ctx.now());
       return parseEvent(rawBody);
     },
+
+    async addUsageCharge({ customerId, subscriptionId, amountCents, description, idempotencyKey }) {
+      const amount = Math.round(amountCents);
+      if (!Number.isInteger(amount) || amount <= 0) throw new Error('A usage charge needs a positive amount.');
+      if (idempotencyKey.trim() === '') throw new Error('A usage charge needs an idempotency key.');
+      const sub = await requireSubscription(subscriptionId);
+      if (sub.customerId !== customerId) throw new Error('Test subscription belongs to another customer.');
+      const charges = sub.usageCharges ?? [];
+      // Same key, same charge: the test gateway never forgets a key (Stripe keeps one for 24 hours).
+      const known = charges.find((charge) => charge.idempotencyKey === idempotencyKey);
+      if (known) return { id: known.id };
+      const charge: UsageChargeDoc = {
+        id: newId('ii_test_'),
+        idempotencyKey,
+        description,
+        amountCents: amount,
+        addedAt: iso(ctx.now()),
+        invoiceId: null,
+      };
+      sub.usageCharges = [...charges, charge];
+      await save(db, 'subscription', sub.orgId, sub);
+      return { id: charge.id };
+    },
   };
 
   return gateway;
@@ -1251,6 +1312,9 @@ async function billPeriod(
   const end = addInterval(start, sub.interval);
   // The first bill of a plan: at checkout, or the first charge when the free trial ends.
   const firstBill = reason === 'subscription_create' || sub.trialEnd !== null;
+  // Usage charges added since the last bill ride on this one, as their own lines (like Stripe's
+  // pending invoice items on a subscription).
+  const usage = pendingUsage(sub);
   const drafted = await draftInvoice(ctx, sub, {
     reason,
     lines: periodLines(sub.items),
@@ -1259,9 +1323,11 @@ async function billPeriod(
     issuedAt: start,
     usePromo: true,
     useCredit: true,
+    undiscountedLines: usage.map(usageLine),
   });
   const { invoice } = drafted;
   invoice.firstBill = firstBill;
+  for (const charge of usage) charge.invoiceId = invoice.id;
   sub.currentPeriodStart = iso(start);
   sub.currentPeriodEnd = iso(end);
   sub.trialEnd = null;

@@ -11,7 +11,7 @@ import type { PaymentMethodSummary } from '../plan-state';
  * gateway object across hot reloads; the portal rebuilds it when this number moved, so new code never
  * calls a method an old object does not have.
  */
-export const GATEWAY_CONTRACT_VERSION = 5;
+export const GATEWAY_CONTRACT_VERSION = 6;
 
 export type GatewayKind = 'stripe' | 'test';
 export type GatewaySubscriptionStatus = 'incomplete' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled';
@@ -238,6 +238,20 @@ export interface BillingGateway {
   getInvoicePdf(id: string): Promise<GatewayInvoicePdf>;
   /** Throws WebhookSignatureError on a bad or missing signature. Never returns an unverified event. */
   verifyWebhook(rawBody: string, signatureHeader: string | null): GatewayEvent;
+  /**
+   * Adds a one off charge to the next bill of this subscription (the WMS orders over the monthly
+   * allowance). Never charged at once and never discounted: no promo code or bundle price touches it.
+   * The same `idempotencyKey` makes the charge once, however often it is sent. Returns the gateway's
+   * id of the charge (a Stripe invoice item).
+   */
+  addUsageCharge(input: {
+    customerId: string;
+    subscriptionId: string;
+    amountCents: number;
+    description: string;
+    idempotencyKey: string;
+    orgId?: string;
+  }): Promise<{ id: string }>;
 }
 
 export class WebhookSignatureError extends Error {
