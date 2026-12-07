@@ -7,6 +7,7 @@ import {
   TRIAL_LINE,
   YEARLY_OFF,
   includedSeatsLabel,
+  minimumLabel,
   monthlyTerms,
   priceOf,
   unitPerMonth,
@@ -49,6 +50,7 @@ interface PriceCardProps {
 function PriceCard({ product, interval }: PriceCardProps) {
   const price = priceOf(product);
   const seats = includedSeatsLabel(product);
+  const minimum = minimumLabel(product);
   const isOpen = isAppLive(product);
   const walkthrough = startLink(product);
   const availability = availabilityLabel(product);
@@ -67,6 +69,7 @@ function PriceCard({ product, interval }: PriceCardProps) {
         <span className={styles.cardTerms}>
           {monthlyTerms(product)}
           {seats ? `. ${seats}.` : ''}
+          {minimum ? `. ${minimum}.` : ''}
         </span>
       </p>
       <p className={styles.cardYearly}>{yearlyLine(product, interval)}</p>

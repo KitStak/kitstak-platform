@@ -5,6 +5,11 @@ This is what we are building: one signup, one free trial, one bill, for every Ki
 and who owns which files. `research/COMPETITORS.md` is the bar we are scored against.
 `research/CODEMAP.md` is the map of the code as it was before this work. `DEV.md` is how to run it.
 
+**Prices changed on 2026-12-07** (DECISIONS.md section 6): new list prices, a bundle discount on every app
+but the largest, a 5 person Crew minimum and a 30 day trial with the WMS. Dollar amounts in the worked
+examples below are from the November catalog and show how each screen reads, not today's prices. The
+catalog (`packages/billing/src/catalog.ts`) and CONTRACTS.md section 4 hold the current numbers.
+
 ## 0. Rules for every screen and every word
 
 1. **Copy.** Plain words. Short sentences, 20 words at most. An 8th grader must understand every screen. No

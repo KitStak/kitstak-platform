@@ -16,6 +16,7 @@ import {
   CATALOG,
   formatMoney,
   isBundle,
+  isBundledLine,
   type PlanSelection,
   PRODUCT_IDS,
   type ProductId,
@@ -112,8 +113,8 @@ function planDiff(before: PlanSelection, after: PlanSelection): PlanDiff {
   const kept = PRODUCT_IDS.filter((id) => before.products.includes(id) && after.products.includes(id)).map((product) => ({
     product,
     name: CATALOG.products[product].shortName,
-    oldUnitCents: unitCents(product, before.interval, bundleBefore),
-    newUnitCents: unitCents(product, after.interval, bundleAfter),
+    oldUnitCents: unitCents(product, before.interval, isBundledLine(product, before)),
+    newUnitCents: unitCents(product, after.interval, isBundledLine(product, after)),
     sameQuantity: quantityFor(product, before) === quantityFor(product, after),
   }));
   const bundleEnds = bundleBefore && !bundleAfter;

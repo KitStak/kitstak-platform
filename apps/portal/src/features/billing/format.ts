@@ -16,6 +16,8 @@ import {
   type BillingInterval,
   type PlanSelection,
   type ProductId,
+  isBundledLine,
+  trialDaysFor,
 } from '@kitstak/billing/catalog';
 import { quote } from '@kitstak/billing/quote';
 import type { PaymentMethodSummary, PlanState } from '@kitstak/billing/plan-state';
@@ -259,14 +261,16 @@ export function addMonthsUtc(date: Date, months: number): Date {
  */
 export function addAppPriceNote(state: PlanState, product: ProductId): string {
   const period = perPeriod(state.selection.interval);
-  if (state.phase === 'none' && state.trialEligible) return `Free for ${CATALOG.trialDays} days. No card needed.`;
+  if (state.phase === 'none' && state.trialEligible) return `Free for ${trialDaysFor([product])} days. No card needed.`;
   const lead = state.phase === 'trial' ? 'Free during your trial. Then adds' : 'Adds';
   const bundle = addingStartsBundle(state.selection, product) ? ' with the bundle discount' : '';
   // Crew is priced per person on the floor, and the plan does not know how many yet: name the unit price.
   if (CATALOG.products[product].quantityFrom === 'people') {
     const withIt = toStack([...state.selection.products, product]);
-    const unit = unitCents(product, state.selection.interval, isBundle(withIt));
-    return `${lead} ${formatMoney(unit)} ${priceTermsLabel(product, state.selection.interval)}${bundle}.`;
+    const pricing = CATALOG.products[product];
+    const unit = unitCents(product, state.selection.interval, isBundledLine(product, { ...state.selection, products: withIt }));
+    const floor = pricing.minQuantity > 1 ? `, ${pricing.minQuantity} ${pricing.unitPlural} minimum` : '';
+    return `${lead} ${formatMoney(unit)} ${priceTermsLabel(product, state.selection.interval)}${floor}${bundle}.`;
   }
   const delta = addAppDeltaCents(state.selection, product);
   if (delta < 0) return `Adds the bundle discount. You pay ${formatMoney(-delta)} less ${period}.`;

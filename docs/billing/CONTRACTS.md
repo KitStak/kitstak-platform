@@ -166,10 +166,16 @@ becomes a re-export of it (web lane). Unit amounts in cents:
 
 | Product | Charged per | `monthly` | `monthlyBundle` | `yearly` | `yearlyBundle` |
 |:-|:-|:-|:-|:-|:-|
-| `crm` KitStak CRM | user | 2900 | 2320 | 29580 | 23664 |
-| `projects` KitStak Projects | user (same count as CRM) | 1200 | 960 | 12240 | 9792 |
-| `wms` KitStak WMS | warehouse | 34900 | 27920 | 355980 | 284784 |
-| `pulse` KitStak Pulse | organization, up to 5 seats | 2900 | 2320 | 29580 | 23664 |
+| `crm` KitStak CRM | user | 4900 | 3920 | 49980 | 39984 |
+| `projects` KitStak Projects | user (same count as CRM) | 2200 | 1760 | 22440 | 17952 |
+| `wms` KitStak WMS | warehouse | 132900 | 106320 | 1355580 | 1084464 |
+| `pulse` KitStak Pulse | organization, up to 5 seats | 16900 | 13520 | 172380 | 137904 |
+| `crew` KitStak Crew | person on the floor, 5 minimum (`minQuantity`) | 700 | 560 | 7140 | 5712 |
+| `ledger` KitStak Ledger | organization, up to 5 seats | 16900 | 13520 | 172380 | 137904 |
+
+Prices of 2026-12-07 (DECISIONS.md section 6). Which column a line uses: the list column for a plan
+with one app, and for the anchor of a bundle (`bundleAnchor`: the largest monthly list line); the
+bundle column for every other app in a bundle (`isBundledLine`).
 
 How the four columns relate (a catalog test asserts each line, so a bad edit fails the build):
 
@@ -311,15 +317,21 @@ Reference carts. Foundation unit tests and the lifecycle parity test both assert
 
 | # | Cart | Interval | `totalCents` | Shown as |
 |:-|:-|:-|:-|:-|
-| 1 | Pulse | monthly | 2900 | $29.00 per month |
-| 2 | CRM 5 seats | monthly | 14500 | $145.00 per month |
-| 3 | CRM 5 seats, WMS 1 warehouse | monthly | 39520 | $395.20 per month (list $494.00, bundle saves $98.80) |
-| 4 | CRM 5 seats, WMS 1 warehouse | yearly | 403104 | $4,031.04 per year, $335.92 per month (yearly saves $889.20, bundle saves $1,007.76) |
-| 5 | Pulse, CRM 1 seat | yearly | 47328 | $473.28 per year, $39.44 per month |
-| 6 | CRM and Projects 10 seats, WMS 2, Pulse | monthly | 90960 | $909.60 per month (list $1,137.00) |
-| 7 | same as 6 | yearly | 927792 | $9,277.92 per year, $773.16 per month |
-| 8 | Projects 3 seats | yearly | 36720 | $367.20 per year, $30.60 per month |
-| 9 | WMS 3 warehouses | monthly | 104700 | $1,047.00 per month |
+| 1 | Pulse | monthly | 16900 | $169.00 per month |
+| 2 | CRM 5 seats | monthly | 24500 | $245.00 per month |
+| 3 | CRM 5 seats, WMS 1 warehouse | monthly | 152500 | $1,525.00 per month (list $1,574.00, bundle saves $49.00; WMS is the anchor) |
+| 4 | CRM 5 seats, WMS 1 warehouse | yearly | 1555500 | $15,555.00 per year, $1,296.25 per month (yearly saves $2,833.20, bundle saves $499.80) |
+| 5 | Pulse, CRM 1 seat | yearly | 212364 | $2,123.64 per year, $176.97 per month (Pulse is the anchor) |
+| 6 | CRM and Projects 10 seats, WMS 2, Pulse | monthly | 336120 | $3,361.20 per month (list $3,537.00) |
+| 7 | same as 6 | yearly | 3428424 | $34,284.24 per year, $2,857.02 per month |
+| 8 | Projects 3 seats | yearly | 67320 | $673.20 per year, $56.10 per month |
+| 9 | WMS 3 warehouses | monthly | 398700 | $3,987.00 per month |
+| 10 | Crew 25 people | monthly | 17500 | $175.00 per month |
+| 11 | Ledger | monthly | 16900 | $169.00 per month |
+| 12 | WMS 1, Crew 25 people, Ledger | yearly | 1636284 | $16,362.84 per year, $1,363.57 per month |
+| 13 | Crew 2 people | monthly | 3500 | $35.00 per month (5 people minimum) |
+| 14 | WMS 1, Crew 1 person | monthly | 135700 | $1,357.00 per month (more than the WMS alone) |
+| 15 | every app, 5 seats, 1 warehouse, 10 people | monthly | 193940 | $1,939.40 per month (the owner's reference team) |
 
 ### 4.4 `errors.ts`
 
@@ -375,10 +387,10 @@ Enterprise), which stay untouched. Code never matches a product by name.
 
 | Product `id` | `name` | `unit_label` | `tax_code` | `metadata` |
 |:-|:-|:-|:-|:-|
-| `kitstak_crm` | KitStak CRM | user | `txcd_10103001` | `kitstak_module=crm`, `kitstak_catalog=2026-11` |
-| `kitstak_wms` | KitStak WMS | warehouse | `txcd_10103001` | `kitstak_module=wms`, `kitstak_catalog=2026-11` |
-| `kitstak_projects` | KitStak Projects | user | `txcd_10103001` | `kitstak_module=projects`, `kitstak_catalog=2026-11` |
-| `kitstak_pulse` | KitStak Pulse | (none) | `txcd_10103001` | `kitstak_module=pulse`, `kitstak_catalog=2026-11` |
+| `kitstak_crm` | KitStak CRM | user | `txcd_10103001` | `kitstak_module=crm`, `kitstak_catalog=2026-12` |
+| `kitstak_wms` | KitStak WMS | warehouse | `txcd_10103001` | `kitstak_module=wms`, `kitstak_catalog=2026-12` |
+| `kitstak_projects` | KitStak Projects | user | `txcd_10103001` | `kitstak_module=projects`, `kitstak_catalog=2026-12` |
+| `kitstak_pulse` | KitStak Pulse | (none) | `txcd_10103001` | `kitstak_module=pulse`, `kitstak_catalog=2026-12` |
 
 `txcd_10103001` is "Software as a Service (SaaS), Business Use" in the Stripe tax code list (checked in the
 Stripe docs on 2026-11-23). `description` is the catalog `tagline`.
@@ -387,36 +399,37 @@ Stripe docs on 2026-11-23). `description` is the catalog `tagline`.
 
 All prices: `currency=usd`, `billing_scheme=per_unit`, `recurring.usage_type=licensed`,
 `tax_behavior=exclusive`, `metadata.kitstak_module`, `metadata.kitstak_interval`, `metadata.kitstak_bundle`
-(`true` or `false`), `metadata.kitstak_catalog=2026-11`. `recurring.interval` is `month` or `year` with
+(`true` or `false`), `metadata.kitstak_catalog=2026-12`. `recurring.interval` is `month` or `year` with
 `interval_count=1`. Code finds prices by `lookup_key` only.
 
 | `lookup_key` | Product | Interval | `unit_amount` |
 |:-|:-|:-|:-|
-| `kitstak_crm_monthly` | `kitstak_crm` | month | 2900 |
-| `kitstak_crm_monthly_bundle` | `kitstak_crm` | month | 2320 |
-| `kitstak_crm_yearly` | `kitstak_crm` | year | 29580 |
-| `kitstak_crm_yearly_bundle` | `kitstak_crm` | year | 23664 |
-| `kitstak_projects_monthly` | `kitstak_projects` | month | 1200 |
-| `kitstak_projects_monthly_bundle` | `kitstak_projects` | month | 960 |
-| `kitstak_projects_yearly` | `kitstak_projects` | year | 12240 |
-| `kitstak_projects_yearly_bundle` | `kitstak_projects` | year | 9792 |
-| `kitstak_wms_monthly` | `kitstak_wms` | month | 34900 |
-| `kitstak_wms_monthly_bundle` | `kitstak_wms` | month | 27920 |
-| `kitstak_wms_yearly` | `kitstak_wms` | year | 355980 |
-| `kitstak_wms_yearly_bundle` | `kitstak_wms` | year | 284784 |
-| `kitstak_pulse_monthly` | `kitstak_pulse` | month | 2900 |
-| `kitstak_pulse_monthly_bundle` | `kitstak_pulse` | month | 2320 |
-| `kitstak_pulse_yearly` | `kitstak_pulse` | year | 29580 |
-| `kitstak_pulse_yearly_bundle` | `kitstak_pulse` | year | 23664 |
+| `kitstak_crm_monthly` | `kitstak_crm` | month | 4900 |
+| `kitstak_crm_monthly_bundle` | `kitstak_crm` | month | 3920 |
+| `kitstak_crm_yearly` | `kitstak_crm` | year | 49980 |
+| `kitstak_crm_yearly_bundle` | `kitstak_crm` | year | 39984 |
+| `kitstak_projects_monthly` | `kitstak_projects` | month | 2200 |
+| `kitstak_projects_monthly_bundle` | `kitstak_projects` | month | 1760 |
+| `kitstak_projects_yearly` | `kitstak_projects` | year | 22440 |
+| `kitstak_projects_yearly_bundle` | `kitstak_projects` | year | 17952 |
+| `kitstak_wms_monthly` | `kitstak_wms` | month | 132900 |
+| `kitstak_wms_monthly_bundle` | `kitstak_wms` | month | 106320 |
+| `kitstak_wms_yearly` | `kitstak_wms` | year | 1355580 |
+| `kitstak_wms_yearly_bundle` | `kitstak_wms` | year | 1084464 |
+| `kitstak_pulse_monthly` | `kitstak_pulse` | month | 16900 |
+| `kitstak_pulse_monthly_bundle` | `kitstak_pulse` | month | 13520 |
+| `kitstak_pulse_yearly` | `kitstak_pulse` | year | 172380 |
+| `kitstak_pulse_yearly_bundle` | `kitstak_pulse` | year | 137904 |
 
 `nickname` is the product short name plus the words that apply, for example "CRM yearly bundle".
 
 ### 5.3 How the two discounts are modeled
 
 - **Yearly, 15% off:** baked into the yearly prices. No coupon.
-- **Bundle, 20% off with 2 or more products:** baked into the `_bundle` prices. No coupon. When a plan moves
-  between 1 product and 2 or more, every item on the subscription swaps between its list price and its bundle
-  price in the same update call. Stripe prorates the swap.
+- **Bundle, 20% off every product but the anchor, with 2 or more products:** baked into the `_bundle` prices.
+  No coupon. The anchor (the largest monthly list line, `bundleAnchor`) stays on its list price. When a plan
+  moves between 1 product and 2 or more, or the anchor changes, the items whose price changes swap between
+  their list price and their bundle price in the same update call. Stripe prorates the swap.
 
 Why prices and not a coupon. A Checkout Session takes at most one coupon or promotion code (Stripe docs, "Add
 discounts", checked 2026-11-23). A bundle coupon would use that slot, so a promo code could not be entered at

@@ -5,7 +5,7 @@
  * number in them is read from the one pricing catalog, so they cannot drift from sign-up or from an
  * invoice. The owner and counsel review this file before go-live (docs/billing/GO-LIVE.md).
  */
-import { BILLING_POLICY, BUNDLE_OFF, CATALOG, TRIAL_DAYS, YEARLY_OFF } from '@/lib/pricing';
+import { BILLING_POLICY, BUNDLE_RULE, CATALOG, TRIAL_DAYS, WMS_TRIAL_DAYS, YEARLY_OFF } from '@/lib/pricing';
 import type { LegalSection } from './legal-page';
 
 export const LEGAL_UPDATED = 'November 23, 2026';
@@ -26,7 +26,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
   {
     heading: 'Free trial',
     paragraphs: [
-      `A new organization can try the apps it picks free for ${TRIAL_DAYS} days. No card is needed to start, and nothing is charged during the trial.`,
+      `A new organization can try the apps it picks free for ${TRIAL_DAYS} days, or ${WMS_TRIAL_DAYS} days when the WMS is one of them. No card is needed to start, and nothing is charged during the trial.`,
       'When the trial ends with no plan, your apps become view only. Nothing is deleted. You can pick a plan at any time to keep working.',
     ],
   },
@@ -34,7 +34,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
     heading: 'Plans, prices and renewal',
     paragraphs: [
       'You pay for the apps you pick. Some apps are priced for each person on your team, the warehouse app is priced for each warehouse, and some have one flat price. The prices are the ones shown on the pricing page and on the review screen before you pay.',
-      `With two or more apps you save ${BUNDLE_OFF} on every app. Paying yearly saves ${YEARLY_OFF}. Both discounts show as their own lines before you pay and on every invoice.`,
+      `${BUNDLE_RULE} Paying yearly saves ${YEARLY_OFF}. Both discounts show as their own lines before you pay and on every invoice.`,
       'A plan renews by itself at the end of each month or year, at the price shown in Billing, until you cancel. We charge the card on file on the renewal day and email a receipt.',
     ],
   },

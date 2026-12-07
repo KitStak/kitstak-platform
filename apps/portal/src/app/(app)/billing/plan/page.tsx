@@ -17,7 +17,7 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 const HEADING: Readonly<Record<PlanPickerProps['mode'], { title: string; description: string }>> = {
-  trial: { title: 'Pick your apps', description: `Try them free for ${CATALOG.trialDays} days. No card needed.` },
+  trial: { title: 'Pick your apps', description: `Try them free for ${CATALOG.trialDays} days, or ${CATALOG.wmsTrialDays} days with the WMS. No card needed.` },
   trial_change: { title: 'Change your trial apps', description: 'Add or remove apps any time. Apps you add share the same trial end date.' },
   checkout: { title: 'Pick your plan', description: 'Choose your apps, seats and how often you pay. You enter your card on the next screen.' },
   change: { title: 'Change your plan', description: 'Changes start right away. You pay only for the days left, and you see the amount first.' },

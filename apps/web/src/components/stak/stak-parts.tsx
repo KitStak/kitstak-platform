@@ -134,7 +134,7 @@ export function QuoteSummary({ quote }: QuoteSummaryProps) {
       {saved ? (
         <p className={styles.saved}>{saved}</p>
       ) : quote.lines.length === 1 ? (
-        <p className={styles.saved}>Add a second app and save {BUNDLE_OFF} on both.</p>
+        <p className={styles.saved}>Add a second app and save {BUNDLE_OFF} on the smaller one.</p>
       ) : null}
       {quote.pulseSeatNote ? (
         <p className={styles.overSeats}>

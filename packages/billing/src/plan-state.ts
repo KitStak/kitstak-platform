@@ -13,7 +13,10 @@ import {
   formatDay,
   formatDayShort,
   formatMoney,
+  bundleAnchor,
   isBundle,
+  isBundledLine,
+  trialDaysFor,
   normalizeSelection,
   type PlanSelection,
   priceTermsLabel,
@@ -904,14 +907,16 @@ export function planLockFor(state: PlanState, context: NoticeContext & { module:
   const current = toStack(state.selection.products.filter((id) => id !== module));
   const after = toStack([...current, module]);
   const interval = state.selection.interval;
-  const bundleAfter = isBundle(after);
+  const afterSelection = { ...state.selection, products: after };
+  // With the bundle rule of 2026-12-07 only apps other than the largest get the discount.
+  const bundleAfter = isBundledLine(module, afterSelection);
 
   if (freeTrialOpen) {
     return {
       ...base,
       kind: 'trial_available',
       title: `${name} is not in your plan yet`,
-      body: `Try it free for ${CATALOG.trialDays} days. No card needed.`,
+      body: `Try it free for ${trialDaysFor([module])} days. No card needed.`,
       priceLine: `After that, ${name} is ${priceWords(module, 'monthly', false)}.`,
       primary: { label: 'Start free trial', href: addHref },
     };
@@ -932,9 +937,9 @@ export function planLockFor(state: PlanState, context: NoticeContext & { module:
 
   let priceLine: string | null = null;
   if (bundleAfter) {
-    priceLine = isBundle(current)
-      ? 'That price includes your bundle discount.'
-      : `That price includes the bundle discount. Your other app gets ${CATALOG.bundlePercentOff}% off too.`;
+    priceLine = 'That price includes your bundle discount.';
+  } else if (isBundle(after) && bundleAnchor(afterSelection) === module) {
+    priceLine = `${name} is your largest app, so it stays at its full price. Your other ${current.length === 1 ? 'app gets' : 'apps get'} ${CATALOG.bundlePercentOff}% off.`;
   }
   return {
     ...base,

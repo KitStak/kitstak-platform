@@ -21,6 +21,7 @@ import {
   type ProductId,
   allPriceKeys,
   isBundle,
+  isBundledLine,
   isProductId,
   normalizeSelection,
   parsePriceKey,
@@ -547,7 +548,6 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     subscription: Stripe.Subscription,
     selection: PlanSelection,
   ): Promise<{ id?: string; price?: string; quantity?: number; deleted?: boolean }[]> {
-    const bundle = isBundle(selection.products);
     const existing = new Map<ProductId, string>();
     const unknownItems: string[] = [];
     for (const item of subscription.items.data) {
@@ -558,7 +558,7 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
     }
     const out: { id?: string; price?: string; quantity?: number; deleted?: boolean }[] = [];
     for (const product of selection.products) {
-      const price = await priceIdFor(priceKey(product, selection.interval, bundle));
+      const price = await priceIdFor(priceKey(product, selection.interval, isBundledLine(product, selection)));
       const quantity = quantityFor(product, selection);
       const id = existing.get(product);
       out.push(id ? { id, price, quantity } : { price, quantity });
@@ -863,11 +863,10 @@ export function createStripeGateway(config: BillingConfig, deps?: { client?: Str
 
     async createCheckoutSession({ orgId, customerId, selection: rawSelection, trialEnd, successUrl, cancelUrl }) {
       const selection = normalizeSelection(rawSelection);
-      const bundle = isBundle(selection.products);
       const lineItems: { price: string; quantity: number }[] = [];
       for (const product of selection.products) {
         lineItems.push({
-          price: await priceIdFor(priceKey(product, selection.interval, bundle)),
+          price: await priceIdFor(priceKey(product, selection.interval, isBundledLine(product, selection))),
           quantity: quantityFor(product, selection),
         });
       }

@@ -6,6 +6,7 @@ import {
   TRIAL_LINE,
   YEARLY_OFF,
   includedSeatsLabel,
+  minimumLabel,
   listPrice,
   monthlyTerms,
   moreSeatsPrompt,
@@ -44,6 +45,7 @@ export function PriceBand({ product, included }: PriceBandProps) {
   const availability = availabilityLabel(product);
   const seats = includedSeatsLabel(product);
   const moreSeats = moreSeatsPrompt(product);
+  const minimum = minimumLabel(product);
   return (
     <section id="pricing" className={`section ${styles.band}`} aria-labelledby="pricing-heading">
       <div className={`container ${styles.grid}`}>
@@ -81,8 +83,9 @@ export function PriceBand({ product, included }: PriceBandProps) {
               {seats}. {moreSeats} <Link href={ROUTES.contact}>{MORE_SEATS_ACTION}</Link>
             </p>
           ) : null}
+          {minimum ? <p className={styles.seats}>{minimum}.</p> : null}
           <p className={styles.bundleLine}>
-            <strong>Save {BUNDLE_OFF}</strong> on every app when you have two or more. Save {YEARLY_OFF} more
+            <strong>Save {BUNDLE_OFF}</strong> on every app but your largest when you have two or more. Save {YEARLY_OFF} more
             when you pay yearly.
           </p>
           {/* A product whose app is not open yet gets a walkthrough, not a start button. */}

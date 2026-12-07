@@ -14,7 +14,9 @@ import {
   formatDay,
   formatDayShort,
   formatMoney,
+  bundleAnchor,
   isBundle,
+  isBundledLine,
   isProductId,
   normalizeSelection,
   parsePriceKey,
@@ -30,23 +32,26 @@ import {
   stackParam,
   toStack,
   toggleProduct,
+  trialDaysFor,
   unitCents,
 } from './catalog';
 
 describe('catalog prices', () => {
   it('holds the six agreed monthly list prices', () => {
-    expect(CATALOG.products.crm.cents.monthly).toBe(2900);
-    expect(CATALOG.products.projects.cents.monthly).toBe(1200);
-    expect(CATALOG.products.wms.cents.monthly).toBe(34900);
-    expect(CATALOG.products.pulse.cents.monthly).toBe(2900);
+    // The owner reset every price on 2026-12-07 (DECISIONS.md section 6).
+    expect(CATALOG.products.crm.cents.monthly).toBe(4900);
+    expect(CATALOG.products.projects.cents.monthly).toBe(2200);
+    expect(CATALOG.products.wms.cents.monthly).toBe(132900);
+    expect(CATALOG.products.pulse.cents.monthly).toBe(16900);
     expect(CATALOG.products.pulse.includedSeats).toBe(5);
-    // Crew and Ledger launched on 2026-12-02 at the prices the owner set on 2026-11-27.
-    expect(CATALOG.products.crew.cents.monthly).toBe(400);
+    expect(CATALOG.products.crew.cents.monthly).toBe(700);
+    expect(CATALOG.products.crew.minQuantity).toBe(5);
     expect(CATALOG.products.crew.quantityFrom).toBe('people');
     expect(CATALOG.products.crew.unit).toBe('person');
     expect(CATALOG.products.crew.max).toBe(1000);
     expect(CATALOG.products.crew.includedSeats).toBeNull();
-    expect(CATALOG.products.ledger.cents.monthly).toBe(4900);
+    expect(CATALOG.products.ledger.cents.monthly).toBe(16900);
+    for (const id of ['crm', 'wms', 'projects', 'pulse', 'ledger'] as const) expect(CATALOG.products[id].minQuantity).toBe(1);
     expect(CATALOG.products.ledger.quantityFrom).toBe('flat');
     expect(CATALOG.products.ledger.includedSeats).toBe(5);
     expect(PRICING_IS_PLACEHOLDER).toBe(false);
@@ -69,30 +74,30 @@ describe('catalog prices', () => {
 
   it('matches the Stripe mapping in CONTRACTS section 5.2', () => {
     const expected: Record<string, number> = {
-      kitstak_crm_monthly: 2900,
-      kitstak_crm_monthly_bundle: 2320,
-      kitstak_crm_yearly: 29580,
-      kitstak_crm_yearly_bundle: 23664,
-      kitstak_projects_monthly: 1200,
-      kitstak_projects_monthly_bundle: 960,
-      kitstak_projects_yearly: 12240,
-      kitstak_projects_yearly_bundle: 9792,
-      kitstak_wms_monthly: 34900,
-      kitstak_wms_monthly_bundle: 27920,
-      kitstak_wms_yearly: 355980,
-      kitstak_wms_yearly_bundle: 284784,
-      kitstak_pulse_monthly: 2900,
-      kitstak_pulse_monthly_bundle: 2320,
-      kitstak_pulse_yearly: 29580,
-      kitstak_pulse_yearly_bundle: 23664,
-      kitstak_crew_monthly: 400,
-      kitstak_crew_monthly_bundle: 320,
-      kitstak_crew_yearly: 4080,
-      kitstak_crew_yearly_bundle: 3264,
-      kitstak_ledger_monthly: 4900,
-      kitstak_ledger_monthly_bundle: 3920,
-      kitstak_ledger_yearly: 49980,
-      kitstak_ledger_yearly_bundle: 39984,
+      kitstak_crm_monthly: 4900,
+      kitstak_crm_monthly_bundle: 3920,
+      kitstak_crm_yearly: 49980,
+      kitstak_crm_yearly_bundle: 39984,
+      kitstak_projects_monthly: 2200,
+      kitstak_projects_monthly_bundle: 1760,
+      kitstak_projects_yearly: 22440,
+      kitstak_projects_yearly_bundle: 17952,
+      kitstak_wms_monthly: 132900,
+      kitstak_wms_monthly_bundle: 106320,
+      kitstak_wms_yearly: 1355580,
+      kitstak_wms_yearly_bundle: 1084464,
+      kitstak_pulse_monthly: 16900,
+      kitstak_pulse_monthly_bundle: 13520,
+      kitstak_pulse_yearly: 172380,
+      kitstak_pulse_yearly_bundle: 137904,
+      kitstak_crew_monthly: 700,
+      kitstak_crew_monthly_bundle: 560,
+      kitstak_crew_yearly: 7140,
+      kitstak_crew_yearly_bundle: 5712,
+      kitstak_ledger_monthly: 16900,
+      kitstak_ledger_monthly_bundle: 13520,
+      kitstak_ledger_yearly: 172380,
+      kitstak_ledger_yearly_bundle: 137904,
     };
     const keys = allPriceKeys();
     expect(keys).toHaveLength(24);
@@ -105,6 +110,8 @@ describe('catalog prices', () => {
     expect(CATALOG.graceDays).toBe(GRACE_DAYS);
     expect([...PRODUCT_IDS]).toEqual([...MODULES]);
     expect(CATALOG.trialDays).toBe(14);
+    expect(CATALOG.wmsTrialDays).toBe(30);
+    expect(CATALOG.freeRoles).toEqual(['guest', 'billing', 'warehouse']);
     expect(CATALOG.bundleMinProducts).toBe(2);
     expect(BILLING_INTERVALS).toEqual(['monthly', 'yearly']);
   });
@@ -205,16 +212,60 @@ describe('quantities, unit prices and seat limits', () => {
     const crew = { products: ['crew', 'ledger'], seats: 3, warehouses: 4, people: 42, interval: 'monthly' } as const;
     expect(quantityFor('crew', crew)).toBe(42);
     expect(quantityFor('ledger', crew)).toBe(1);
-    expect(unitCents('crew', 'monthly', false)).toBe(400);
-    expect(unitCents('crew', 'monthly', true)).toBe(320);
-    expect(unitCents('ledger', 'yearly', true)).toBe(39984);
+    expect(unitCents('crew', 'monthly', false)).toBe(700);
+    expect(unitCents('crew', 'monthly', true)).toBe(560);
+    expect(unitCents('ledger', 'yearly', true)).toBe(137904);
+  });
+
+  it('charges Crew for at least 5 people', () => {
+    const small = { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' } as const;
+    expect(quantityFor('crew', small)).toBe(5);
+    expect(quantityFor('crew', { ...small, people: 5 })).toBe(5);
+    expect(quantityFor('crew', { ...small, people: 6 })).toBe(6);
   });
 
   it('picks the unit price for the interval and the bundle', () => {
-    expect(unitCents('crm', 'monthly', false)).toBe(2900);
-    expect(unitCents('crm', 'monthly', true)).toBe(2320);
-    expect(unitCents('wms', 'yearly', false)).toBe(355980);
-    expect(unitCents('wms', 'yearly', true)).toBe(284784);
+    expect(unitCents('crm', 'monthly', false)).toBe(4900);
+    expect(unitCents('crm', 'monthly', true)).toBe(3920);
+    expect(unitCents('wms', 'yearly', false)).toBe(1355580);
+    expect(unitCents('wms', 'yearly', true)).toBe(1084464);
+  });
+});
+
+describe('bundle anchor and trial length', () => {
+  const base = { seats: 1, warehouses: 1, people: 1, interval: 'monthly' } as const;
+
+  it('has no anchor with one app', () => {
+    expect(bundleAnchor({ ...base, products: ['wms'] })).toBeNull();
+    expect(isBundledLine('wms', { ...base, products: ['wms'] })).toBe(false);
+  });
+
+  it('keeps the largest line at full price and discounts the rest', () => {
+    // WMS $1,329 is larger than Crew 5 x $7 = $35, so a small app never takes money off the WMS.
+    const plan = { ...base, products: ['wms', 'crew'] } as const;
+    expect(bundleAnchor(plan)).toBe('wms');
+    expect(isBundledLine('wms', plan)).toBe(false);
+    expect(isBundledLine('crew', plan)).toBe(true);
+    expect(isBundledLine('ledger', plan)).toBe(false);
+  });
+
+  it('moves the anchor when another line grows larger, whatever the billing period', () => {
+    // 27 CRM seats x $49 = $1,323 is under $1,329. 28 seats = $1,372 is over it.
+    const under = { ...base, products: ['crm', 'wms'], seats: 27 } as const;
+    expect(bundleAnchor(under)).toBe('wms');
+    expect(bundleAnchor({ ...under, seats: 28 })).toBe('crm');
+    expect(bundleAnchor({ ...under, seats: 28, interval: 'yearly' })).toBe('crm');
+  });
+
+  it('breaks a tie in PRODUCT_IDS order', () => {
+    // Pulse and Ledger are both $169 flat.
+    expect(bundleAnchor({ ...base, products: ['pulse', 'ledger'] })).toBe('pulse');
+  });
+
+  it('gives a WMS trial 30 days and any other trial 14', () => {
+    expect(trialDaysFor(['crm'])).toBe(14);
+    expect(trialDaysFor(['crm', 'wms'])).toBe(30);
+    expect(trialDaysFor([])).toBe(14);
   });
 
   it('seatLimitFor: per user app wins, Pulse alone is 5, WMS alone has no limit', () => {
