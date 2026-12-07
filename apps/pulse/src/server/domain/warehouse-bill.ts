@@ -54,3 +54,24 @@ export const releaseWarehouseBill = scoped(async function releaseWarehouseBill(
   await finishWrite(tx, ctx, touched);
   return removed.length + moved.length;
 }, 1);
+
+/**
+ * A job starts earning from the warehouse bill: the program fees on it (`pmf:` rows from Projects)
+ * leave its open months at once, so nothing is counted twice until the program sync runs (it books
+ * no fees on such a job, docs/programs/SPEC.md 6.1). Build lines stay for their units and labor;
+ * the caller's restamp sets their revenue to 0. Closed months keep what they showed.
+ */
+export const dropProgramFees = scoped(async function dropProgramFees(
+  tx: Executor,
+  ctx: DomainContext,
+  jobId: string,
+): Promise<number> {
+  const removed = await rows<{ id: string }>(
+    tx,
+    sql`UPDATE pulse.revenue_entries r SET deleted_at = now(), version = version + 1, updated_by = ${ctx.userId}, updated_at = now()
+         WHERE r.org_id = ${ctx.orgId} AND r.job_id = ${jobId} AND r.source = 'projects' AND r.source_ref LIKE 'pmf:%'
+           AND r.deleted_at IS NULL AND ${openMonth('r', 'revenue_date')}
+     RETURNING r.id`,
+  );
+  return removed.length;
+}, 1);

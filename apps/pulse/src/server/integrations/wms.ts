@@ -60,8 +60,19 @@ export interface WmsBilledLine {
   readonly clientId: string;
   readonly periodEnd: string;
   readonly operation: string;
+  /** The operation in a ref: lower case, words joined by `-` (`pick-pack`). */
+  readonly operationSlug: string;
   readonly amountCents: number;
   readonly approved: boolean;
+}
+
+/** What one bill charged for one work order, per kind of work: its detail lines added up. */
+export interface WmsBillWorkOrderLine {
+  readonly reportId: string;
+  readonly operation: string;
+  /** The work order code the lines name (`reference_number`), like `WO000501`. */
+  readonly code: string;
+  readonly amountCents: number;
 }
 
 /** One warehouse extra service (VAS) record, with the price the warehouse has for it. */
@@ -330,19 +341,52 @@ export const listBilledRevenue = scoped(async function listBilledRevenue(ctx: Do
            group by r.id, r.bill_number, r.client_id, r.period_end, l.operation_type, r.bill_status
            order by r.period_end, r.id, l.operation_type`,
     );
-    return found.map((row) => ({
-      ref: `wms:bill:${row.report_id}:${row.operation.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-      reportId: row.report_id,
-      billNumber: row.bill_number,
-      clientId: row.client_id,
-      periodEnd: row.period_end,
-      operation: row.operation,
-      amountCents: cents(row.amount_cents),
-      approved: row.approved === true,
-    }));
+    return found.map((row) => {
+      const operationSlug = row.operation.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      return {
+        ref: `wms:bill:${row.report_id}:${operationSlug}`,
+        reportId: row.report_id,
+        billNumber: row.bill_number,
+        clientId: row.client_id,
+        periodEnd: row.period_end,
+        operation: row.operation,
+        operationSlug,
+        amountCents: cents(row.amount_cents),
+        approved: row.approved === true,
+      };
+    });
   } catch (error) {
     logSoftFail(ctx.orgId, 'wms.listBilledRevenue', error);
     return [];
+  }
+});
+
+/**
+ * The detail lines of the given bills that name one of the given work orders (Work Order and VAS
+ * lines carry the work order code in `reference_number`), added up per bill, kind of work and
+ * work order. A warehouse bill job leaves these out when another Pulse job earns from that work
+ * order (SPEC 4.8), so the work is never counted twice. Answers null when the bill cannot be read,
+ * so the caller books nothing rather than too much.
+ */
+export const listBillWorkOrderLines = scoped(async function listBillWorkOrderLines(ctx: DomainContext, reportIds: readonly string[], codes: readonly string[]): Promise<WmsBillWorkOrderLine[] | null> {
+  const reports = cleanIds(reportIds);
+  const wanted = [...new Set(codes.map((code) => code.trim()).filter((code) => code.length > 0 && code.length <= 64))];
+  if (reports.length === 0 || wanted.length === 0) return [];
+  try {
+    const schema = await wmsReady(ctx);
+    if (!schema || !(await wmsTableExists(schema, 'billing_report_lines'))) return null;
+    const found = await rows<{ report_id: string; operation: string; code: string; amount_cents: string }>(
+      siblingDb,
+      sql`select l.report_id, l.operation_type as operation, l.reference_number as code, round(sum(l.adjusted_price)::numeric * 100)::bigint::text as amount_cents
+            from ${wmsTable(schema, 'billing_report_lines')} l
+           where l.is_detail = true and l.report_id in ${textList(reports)} and l.reference_number in ${textList(wanted)}
+           group by l.report_id, l.operation_type, l.reference_number
+           order by l.report_id, l.operation_type, l.reference_number`,
+    );
+    return found.map((row) => ({ reportId: row.report_id, operation: row.operation, code: row.code, amountCents: cents(row.amount_cents) }));
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'wms.listBillWorkOrderLines', error);
+    return null;
   }
 });
 

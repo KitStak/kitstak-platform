@@ -42,7 +42,7 @@ import { assertOpen, closedMonths, finishWrite, newTouched, restampFixedJob, res
 import { feedOf, jobDeleteRefused, jobFeed, jobPricesFromProgram, jobProgramMirrors, modelChangeRefused, programMirrorsByJob, workOrderRefused, type ProgramMirror } from './program-feed';
 import { generalJobTypeId, loadSettings } from './settings';
 import { attachProgramInTx } from './program-links';
-import { releaseWarehouseBill } from './warehouse-bill';
+import { dropProgramFees, releaseWarehouseBill } from './warehouse-bill';
 
 export type JobRow = typeof jobs.$inferSelect;
 type StatsRow = typeof jobStats.$inferSelect;
@@ -847,7 +847,10 @@ export const updateJob = scoped(async function updateJob(ctx: DomainContext, job
       throw conflict("This job earns from its client's warehouse bill. Let revenue come from this job's price first, then change the client.");
     await tx.update(jobs).set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(jobs.id, before.id));
     await logActivity(tx, ctx, { verb: 'job.updated', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId, ...change });
-    if (billJob && 'revenueSource' in change.after) await claimWarehouseBill(tx, ctx, before.id, values.clientId ?? before.clientId);
+    if (billJob && 'revenueSource' in change.after) {
+      await claimWarehouseBill(tx, ctx, before.id, values.clientId ?? before.clientId);
+      await dropProgramFees(tx, ctx, before.id);
+    }
     // Leaving the warehouse bill: its revenue rows go in open months (closed months keep them, 4.16).
     if ('revenueSource' in change.after && before.revenueSource === 'wms_bill') await releaseWarehouseBill(tx, ctx, before.id);
     if (RESTAMP_FIELDS.some((field) => field in change.after)) {

@@ -4,7 +4,7 @@
  * twice:
  *
  *  - Each pulled stream row carries a `source_ref` that names the thing it came from
- *    (`wms:built:<workOrderId>:<date>`, `wms:bill:<reportId>:<operation>`,
+ *    (`wms:built:<workOrderId>:<date>`, `wms:bill:<reportId>:<operation>`, `wms:billrev:<reportId>:<operation>`,
  *    `wms:vas:<recordId>`, `pm:<projectId>:<date>`). A run looks the ref up first and only adds
  *    what is missing.
  *  - Warehouse extra services and contract rates are in `wms-services.ts`.
@@ -26,12 +26,12 @@ import { orgModuleFlags } from '@/server/entitlements';
 import { integrationAvailability } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
-import { listBilledRevenue, listWorkOrders, workOrderBuildsByDay } from '@/server/integrations/wms';
+import { listBilledRevenue, listBillWorkOrderLines, listWorkOrders, workOrderBuildsByDay } from '@/server/integrations/wms';
 import { logSoftFail } from '@/server/integrations/log';
 import { isDomainError } from '@/server/errors';
 import type { LinkTargetType } from '@/lib/constants';
 import type { AppConnectionDTO, ConnectedAppsDTO, LinkedJobDTO, SiblingApp, SyncResultDTO, SyncRunDTO } from '@/features/integrations/types';
-import { inTx, monthStart, rows, type DomainContext } from './_shared';
+import { inTx, monthStart, rows, uuidArray, type DomainContext } from './_shared';
 import { requirePulse } from './access';
 import { logActivity } from './activity';
 import { deleteRevenue, saveRevenue } from './entries';
@@ -44,6 +44,7 @@ import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
 import { crewSyncIfStale } from './sync-crew';
 import { ledgerSyncIfStale } from './sync-ledger';
+import { BILL_REVENUE_PREFIX, billRevenueRef } from './warehouse-bill';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
 
 const SOURCES: readonly SiblingApp[] = ['crm', 'wms', 'projects'];
@@ -80,6 +81,7 @@ interface LinkRow {
   site_id: string;
   timezone: string;
   pricing_model: string;
+  revenue_source: string;
   default_labor_class_id: string | null;
   wms_shortage: boolean;
   target_type: LinkTargetType;
@@ -96,7 +98,7 @@ async function linkRows(ctx: DomainContext, types: readonly LinkTargetType[]): P
   return rows<LinkRow>(
     db,
     sql`SELECT l.id AS link_id, j.id AS job_id, j.number AS job_number, j.name AS job_name, j.status AS job_status, j.client_id, j.site_id, s.timezone,
-               j.pricing_model, j.default_labor_class_id, j.wms_shortage, l.target_type, l.target_id, l.imports_time,
+               j.pricing_model, j.revenue_source, j.default_labor_class_id, j.wms_shortage, l.target_type, l.target_id, l.imports_time,
                l.cached_title, l.cached_status, l.cached_url, l.meta, l.created_at::text AS created_at
           FROM pulse.job_links l
           JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
@@ -285,74 +287,16 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
     }
   }
 
-  // 4. Warehouse bills as "billed" memo rows per client, per bill and kind of work. Never profit.
-  //    Once billing comes from KitStak Ledger (`billed_source`), its invoices are the billed memo
-  //    instead and warehouse bills are left out, so nothing is counted twice (sync-ledger.ts).
-  if (settings.wmsSyncBilling && settings.billedSource !== 'ledger') {
-    const lines = await listBilledRevenue(ctx);
-    tally.counts.billLines = lines.length;
-    if (lines.length > 0) {
-      const clients = await rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`);
-      const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
-      const existing = await rows<{ id: string; source_ref: string; amount_cents: string; approved: boolean; revenue_date: string }>(
-        db,
-        sql`SELECT id, source_ref, amount_cents::text AS amount_cents, approved, revenue_date::text AS revenue_date FROM pulse.revenue_entries
-             WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref LIKE 'wms:bill:%' AND deleted_at IS NULL`,
-      );
-      const byRef = new Map(existing.map((row) => [row.source_ref, row]));
-      const seen = new Set<string>();
-      for (const line of lines) {
-        seen.add(line.ref);
-        const clientId = clientByCustomer.get(line.clientId);
-        if (!clientId) {
-          tally.skipped += 1;
-          continue;
-        }
-        const have = byRef.get(line.ref);
-        if (have && Number(have.amount_cents) === line.amountCents && have.approved === line.approved) continue;
-        if (closed.has(monthStart(line.periodEnd))) {
-          tally.skippedClosed += 1;
-          continue;
-        }
-        try {
-          await saveRevenue(ctx, {
-            id: have?.id ?? null,
-            clientId,
-            revenueDate: line.periodEnd,
-            kind: 'invoice',
-            description: `Warehouse bill${line.billNumber ? ` ${line.billNumber}` : ''}: ${line.operation}`,
-            amountCents: line.amountCents,
-            invoiceNumber: line.billNumber,
-            serviceLabel: line.operation,
-            approved: line.approved,
-            source: 'wms',
-            sourceRef: line.ref,
-          });
-          if (have) tally.updated += 1;
-          else tally.created += 1;
-        } catch (error) {
-          if (isClosedMonth(error)) tally.skippedClosed += 1;
-          else tally.skipped += 1;
-        }
-      }
-      // A bill the warehouse canceled or recalculated away is taken out again (open months only).
-      for (const row of existing) {
-        if (seen.has(row.source_ref) || closed.has(monthStart(row.revenue_date))) continue;
-        try {
-          await deleteRevenue(ctx, row.id);
-          tally.updated += 1;
-        } catch {
-          tally.skipped += 1;
-        }
-      }
-    }
-  }
+  // 4. Warehouse bills: "billed" memo rows per client, per bill and kind of work (never profit),
+  //    and the revenue of jobs that earn from their client's warehouse bill (SPEC 4.8).
+  await syncWarehouseBills(ctx, settings, closed, tally);
 
   // 5. The warehouse contract's work order rates set the price of each linked job, unless the
   //    workspace turned that off ("Let warehouse contract rates set job prices", Connected apps).
   try {
     const priced = settings.wmsContractPrices
-      ? await applyWmsContractPrices(ctx, links.filter((link) => orderById.has(link.target_id)))
+      ? // A job that earns from the warehouse bill has no price of its own to set (SPEC 4.8).
+        await applyWmsContractPrices(ctx, links.filter((link) => orderById.has(link.target_id) && link.revenue_source !== 'wms_bill'))
       : { updated: 0, skipped: 0, skippedClosed: 0, jobs: 0, notApplied: 0, typed: 0, warehouseBill: 0 };
     tally.updated += priced.updated;
     tally.skipped += priced.skipped;
@@ -384,6 +328,192 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
   } catch (error) {
     tally.skipped += 1;
     logSoftFail(ctx.orgId, 'sync.wmsServices', error);
+  }
+}
+
+interface BillRow {
+  id: string;
+  source_ref: string;
+  job_id: string | null;
+  client_id: string;
+  amount_cents: string;
+  approved: boolean;
+  revenue_date: string;
+}
+
+/** One warehouse bill row Pulse wants: a billed memo row (`invoice`) or a bill job's revenue (`fee`). */
+interface WantBillRow {
+  ref: string;
+  kind: 'invoice' | 'fee';
+  jobId: string | null;
+  clientId: string;
+  date: string;
+  description: string;
+  billNumber: string | null;
+  operation: string;
+  amountCents: number;
+  approved: boolean;
+}
+
+/**
+ * Step 4 of the warehouse sync. Never counts a bill twice:
+ *
+ *  - Memo rows (`kind = 'invoice'`, `wms:bill:<reportId>:<operation>`) are written per client
+ *    while warehouse bills are the billed source (`wms_sync_billing`, and billing does not come
+ *    from KitStak Ledger). They never count as profit.
+ *  - A warehouse client with a `wms_bill` job (SPEC 4.8): each summary line of its bills is also a
+ *    revenue row on that job (`kind = 'fee'`, `wms:billrev:<reportId>:<operation>`), approved and
+ *    draft alike; a draft row is "Not approved yet" and changes with the bill. Its memo rows sit on
+ *    the job, so billed and not billed yet are told per job, and they are written even when
+ *    `wms_sync_billing` is off (an approved line is billed), unless Ledger is the billed source.
+ *  - Work Order and VAS detail lines that name a work order another live Pulse job earns from (its
+ *    own price) are left out of the bill job's revenue, and their memo goes to that job
+ *    (`wms:bill:<reportId>:wo:<workOrderId>`), so that work earns once.
+ *  - A line in a closed month is counted as skipped. Rows a bill no longer has are removed, in open
+ *    months only, and only after the bills were read.
+ */
+async function syncWarehouseBills(ctx: DomainContext, settings: Awaited<ReturnType<typeof loadSettings>>, closed: ReadonlySet<string>, tally: Tally): Promise<void> {
+  const memoAll = settings.wmsSyncBilling && settings.billedSource !== 'ledger';
+  const memoBill = settings.billedSource !== 'ledger';
+  const billJobs = await rows<{ job_id: string; client_id: string; customer: string }>(
+    db,
+    sql`SELECT j.id AS job_id, j.client_id, l.target_id AS customer
+          FROM pulse.jobs j JOIN pulse.job_links l ON l.org_id = j.org_id AND l.job_id = j.id AND l.target_type = 'wms_client'
+         WHERE j.org_id = ${ctx.orgId} AND j.revenue_source = 'wms_bill' AND j.deleted_at IS NULL
+         ORDER BY j.created_at`,
+  );
+  tally.counts.billJobs = billJobs.length;
+  if (!memoAll && billJobs.length === 0) return;
+  const billByCustomer = new Map<string, { jobId: string; clientId: string }>();
+  for (const row of billJobs) if (!billByCustomer.has(row.customer)) billByCustomer.set(row.customer, { jobId: row.job_id, clientId: row.client_id });
+
+  const lines = await listBilledRevenue(ctx);
+  tally.counts.billLines = lines.length;
+  // An empty answer may be a failed read: nothing is removed on it.
+  if (lines.length === 0) return;
+
+  // Work orders of a bill client that another live job earns from with its own price.
+  const billClientIds = [...new Set(billJobs.map((row) => row.client_id))];
+  const woLinks =
+    billClientIds.length > 0
+      ? await rows<{ target_id: string; job_id: string }>(
+          db,
+          sql`SELECT l.target_id, l.job_id FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id
+               WHERE l.org_id = ${ctx.orgId} AND l.target_type = 'wms_work_order' AND j.deleted_at IS NULL AND j.revenue_source = 'pulse'
+                 AND j.client_id = ANY(${uuidArray(billClientIds)})
+               ORDER BY l.created_at`,
+        )
+      : [];
+  const jobByOrder = new Map<string, string>();
+  for (const link of woLinks) if (!jobByOrder.has(link.target_id)) jobByOrder.set(link.target_id, link.job_id);
+  const orders = jobByOrder.size > 0 ? await listWorkOrders(ctx, { ids: [...jobByOrder.keys()] }) : [];
+  const orderByCode = new Map(orders.filter((order) => jobByOrder.has(order.id)).map((order) => [order.code, order]));
+  const billReports = [...new Set(lines.filter((line) => billByCustomer.has(line.clientId)).map((line) => line.reportId))];
+  const detail = orderByCode.size > 0 ? await listBillWorkOrderLines(ctx, billReports, [...orderByCode.keys()]) : [];
+  // Without the detail lines (or the work orders: none found at all reads as a failed read) a bill
+  // job could count a work order twice, so its rows wait for a good read.
+  const billReadable = detail !== null && (jobByOrder.size === 0 || orders.length > 0);
+  if (!billReadable) tally.skipped += 1;
+  const detailByLine = new Map<string, { workOrderId: string; code: string; amountCents: number }[]>();
+  for (const item of detail ?? []) {
+    const order = orderByCode.get(item.code);
+    if (!order || item.amountCents === 0) continue;
+    const key = `${item.reportId}|${item.operation}`;
+    detailByLine.set(key, [...(detailByLine.get(key) ?? []), { workOrderId: order.id, code: order.code, amountCents: item.amountCents }]);
+  }
+
+  const clients = await rows<{ id: string; core_customer_id: string }>(db, sql`SELECT id, core_customer_id::text AS core_customer_id FROM pulse.clients WHERE org_id = ${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`);
+  const clientByCustomer = new Map(clients.map((client) => [client.core_customer_id, client.id]));
+  const want = new Map<string, WantBillRow>();
+  const billClients = new Set<string>();
+  for (const line of lines) {
+    const billCustomer = billByCustomer.has(line.clientId);
+    // A bill job's client waits for a good read of the detail lines: nothing of it is written now.
+    if (billCustomer && !billReadable) continue;
+    const bill = billByCustomer.get(line.clientId);
+    const clientId = bill?.clientId ?? clientByCustomer.get(line.clientId);
+    if (!clientId) {
+      tally.skipped += 1;
+      continue;
+    }
+    const words = `Warehouse bill${line.billNumber ? ` ${line.billNumber}` : ''}: ${line.operation}`;
+    const base = { clientId, date: line.periodEnd, billNumber: line.billNumber, operation: line.operation, approved: line.approved };
+    if (!bill) {
+      if (memoAll) want.set(line.ref, { ...base, ref: line.ref, kind: 'invoice', jobId: null, description: words, amountCents: line.amountCents });
+      continue;
+    }
+    billClients.add(clientId);
+    const excluded = detailByLine.get(`${line.reportId}|${line.operation}`) ?? [];
+    const rest = line.amountCents - excluded.reduce((sum, item) => sum + item.amountCents, 0);
+    const revenueRef = billRevenueRef(line.reportId, line.operationSlug);
+    want.set(revenueRef, { ...base, ref: revenueRef, kind: 'fee', jobId: bill.jobId, description: words, amountCents: rest });
+    if (!memoBill) continue;
+    want.set(line.ref, { ...base, ref: line.ref, kind: 'invoice', jobId: bill.jobId, description: words, amountCents: rest });
+    for (const item of excluded) {
+      const ref = `wms:bill:${line.reportId}:wo:${item.workOrderId}`;
+      const have = want.get(ref);
+      want.set(ref, {
+        ...base,
+        ref,
+        kind: 'invoice',
+        jobId: jobByOrder.get(item.workOrderId) ?? null,
+        description: `Warehouse bill${line.billNumber ? ` ${line.billNumber}` : ''}: work order ${item.code}`,
+        operation: 'Work Order',
+        amountCents: (have?.amountCents ?? 0) + item.amountCents,
+      });
+    }
+  }
+  tally.counts.billRevenueLines = [...want.values()].filter((row) => row.kind === 'fee').length;
+
+  const existing = await rows<BillRow>(
+    db,
+    sql`SELECT id, source_ref, job_id, client_id, amount_cents::text AS amount_cents, approved, revenue_date::text AS revenue_date FROM pulse.revenue_entries
+         WHERE org_id = ${ctx.orgId} AND source = 'wms' AND (source_ref LIKE 'wms:bill:%' OR source_ref LIKE ${`${BILL_REVENUE_PREFIX}%`}) AND deleted_at IS NULL`,
+  );
+  const byRef = new Map(existing.map((row) => [row.source_ref, row]));
+  for (const row of want.values()) {
+    const have = byRef.get(row.ref);
+    if (have && Number(have.amount_cents) === row.amountCents && have.approved === row.approved && have.job_id === row.jobId && have.client_id === row.clientId) continue;
+    if (closed.has(monthStart(row.date)) || (have && closed.has(monthStart(have.revenue_date)))) {
+      tally.skippedClosed += 1;
+      continue;
+    }
+    try {
+      await saveRevenue(ctx, {
+        id: have?.id ?? null,
+        jobId: row.jobId,
+        clientId: row.jobId ? null : row.clientId,
+        revenueDate: row.date,
+        kind: row.kind,
+        description: row.description,
+        amountCents: row.amountCents,
+        invoiceNumber: row.billNumber,
+        serviceLabel: row.operation,
+        approved: row.approved,
+        note: row.kind === 'fee' && !row.approved ? 'Not approved yet: a draft line of the warehouse bill. It changes with the bill.' : null,
+        source: 'wms',
+        sourceRef: row.ref,
+      });
+      if (have) tally.updated += 1;
+      else tally.created += 1;
+    } catch (error) {
+      if (isClosedMonth(error)) tally.skippedClosed += 1;
+      else tally.skipped += 1;
+    }
+  }
+  // A bill the warehouse canceled or recalculated away is taken out again (open months only). Memo
+  // rows go only where this run wrote memo rows: every client, or the bill job clients.
+  for (const row of existing) {
+    if (want.has(row.source_ref) || closed.has(monthStart(row.revenue_date))) continue;
+    const memo = !row.source_ref.startsWith(BILL_REVENUE_PREFIX);
+    if (memo && !(memoAll || (memoBill && billClients.has(row.client_id)))) continue;
+    if (!memo && !billReadable) continue;
+    try {
+      await deleteRevenue(ctx, row.id);
+      tally.updated += 1;
+    } catch {
+      tally.skipped += 1;
+    }
   }
 }
 
