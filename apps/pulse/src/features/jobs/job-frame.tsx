@@ -437,6 +437,7 @@ export function JobFrame({
           open
           onOpenChange={(open) => (open ? undefined : setEditing(false))}
           onSaved={refresh}
+          warehouseBill={shell.integrations.wms}
         />
       ) : null}
       <DeleteJobDialog actions={actions} />

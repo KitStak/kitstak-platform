@@ -41,8 +41,10 @@ import { apiGet, apiPath } from '@/lib/api-client';
 import {
   JOB_STATUS_LABELS,
   PRICING_MODEL_LABELS,
+  REVENUE_SOURCE_LABELS,
   type JobKindValue,
   type PricingModelValue,
+  type RevenueSourceValue,
 } from '@/lib/constants';
 import {
   formatHours,
@@ -99,6 +101,8 @@ interface FormState {
   readonly siteId: string;
   readonly ownerId: string;
   readonly pricingModel: PricingModelValue;
+  /** Where revenue comes from: this job's price, or its warehouse client's bill (SPEC 4.8). */
+  readonly revenueSource: RevenueSourceValue;
   readonly unitPrice: string;
   readonly fixedPrice: string;
   readonly billRate: string;
@@ -144,6 +148,8 @@ export interface NewJobWizardProps {
   readonly deals: readonly WonDealSource[];
   readonly workOrders: readonly WorkOrderSource[];
   readonly seesMoney: boolean;
+  /** The workspace has the warehouse app: a warehouse client's job may earn from its bill. */
+  readonly warehouseBill?: boolean;
   readonly defaults: {
     readonly targetMarginBp: number;
     readonly loadedRateCents: number | null;
@@ -198,6 +204,7 @@ export function NewJobWizard(props: NewJobWizardProps) {
     defaults,
     prefill,
     seesMoney,
+    warehouseBill = false,
   } = props;
   const router = useRouter();
   const formId = useId();
@@ -230,6 +237,7 @@ export function NewJobWizard(props: NewJobWizardProps) {
       ownerId: defaults.meId,
       // A deal value is the quote, not the price: the job keeps its job type's way of charging (F-08).
       pricingModel: program ? 'per_unit' : (general?.defaultPricingModel ?? 'per_unit'),
+      revenueSource: 'pulse',
       unitPrice: '',
       fixedPrice: '',
       billRate: '',
@@ -351,6 +359,10 @@ export function NewJobWizard(props: NewJobWizardProps) {
     Number(readDecimal(form.targetMargin, 2) ?? defaults.targetMarginBp / 100) * 100,
   );
   const matchedClient = clients.find((item) => item.name.toLowerCase() === form.client.trim().toLowerCase());
+  // A program job earns from its builds, so only a job without one can earn from the warehouse bill.
+  const showRevenueSource = warehouseBill && !form.program;
+  const warehouseClient = Boolean(matchedClient?.coreCustomerId);
+  const fromBill = showRevenueSource && form.revenueSource === 'wms_bill';
   const suggestion = useStandardSuggestion(
     {
       jobTypeId: form.jobTypeId || null,
@@ -469,6 +481,9 @@ export function NewJobWizard(props: NewJobWizardProps) {
       next.units = 'How many will you make?';
     if (form.startDate && form.dueDate && form.dueDate < form.startDate)
       next.dueDate = 'The due date is before the start date.';
+    if (upTo >= 1 && fromBill && !warehouseClient)
+      next.revenueSource =
+        "Only a warehouse client has a warehouse bill. Pick a client from the warehouse, or let revenue come from this job's price.";
     if (upTo >= 1) {
       const money = (key: keyof FormState, scale: number, message: string) => {
         const text = String(form[key] ?? '').trim();
@@ -543,11 +558,13 @@ export function NewJobWizard(props: NewJobWizardProps) {
       kind: form.kind,
       status: form.status,
       pricingModel: form.pricingModel,
+      revenueSource: fromBill ? 'wms_bill' : 'pulse',
       unitLabel: form.unitLabel.trim() || null,
       plannedUnits: units,
-      unitPrice: form.pricingModel === 'per_unit' ? readDecimal(form.unitPrice, 4) : null,
-      fixedPriceCents: form.pricingModel === 'fixed' ? readCents(form.fixedPrice) : null,
-      billRateCents: form.pricingModel === 'hourly' ? readCents(form.billRate) : null,
+      // A job that earns from the warehouse bill has no price of its own.
+      unitPrice: !fromBill && form.pricingModel === 'per_unit' ? readDecimal(form.unitPrice, 4) : null,
+      fixedPriceCents: !fromBill && form.pricingModel === 'fixed' ? readCents(form.fixedPrice) : null,
+      billRateCents: !fromBill && form.pricingModel === 'hourly' ? readCents(form.billRate) : null,
       materialMethod: 'standard',
       materialCostPerUnit: form.partsOwner === 'client' ? '0' : (readDecimal(form.materialPerUnit, 4) ?? '0'),
       partsOwner: form.partsOwner,
@@ -1073,21 +1090,65 @@ export function NewJobWizard(props: NewJobWizardProps) {
             ) : null}
             <Panel title="Price">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="How do you charge?" className="sm:col-span-2">
-                  {() => (
-                    <ToggleGroup
-                      label="How do you charge?"
-                      value={form.pricingModel}
-                      onValueChange={(value) => set('pricingModel', value)}
-                      options={[
-                        { value: 'per_unit', label: PRICING_MODEL_LABELS.per_unit },
-                        { value: 'fixed', label: PRICING_MODEL_LABELS.fixed },
-                        { value: 'hourly', label: PRICING_MODEL_LABELS.hourly },
-                      ]}
-                    />
-                  )}
-                </Field>
-                {form.pricingModel === 'per_unit' ? (
+                {showRevenueSource ? (
+                  <Field
+                    label="Revenue comes from"
+                    className="sm:col-span-2"
+                    error={errors.revenueSource}
+                    hint={
+                      warehouseClient
+                        ? 'Pick one, so revenue is never counted twice.'
+                        : 'The warehouse bill is for a client from the warehouse.'
+                    }
+                  >
+                    {() => (
+                      <ToggleGroup
+                        label="Revenue comes from"
+                        value={fromBill ? 'wms_bill' : 'pulse'}
+                        onValueChange={(value) => set('revenueSource', value)}
+                        options={[
+                          { value: 'pulse', label: REVENUE_SOURCE_LABELS.pulse },
+                          {
+                            value: 'wms_bill',
+                            label: REVENUE_SOURCE_LABELS.wms_bill,
+                            disabled: !warehouseClient,
+                          },
+                        ]}
+                      />
+                    )}
+                  </Field>
+                ) : null}
+                {fromBill ? (
+                  <div
+                    role="note"
+                    className="flex items-start gap-2 rounded-lg border border-border-subtle bg-sunken px-3 py-2.5 text-sm text-fg-secondary sm:col-span-2"
+                    data-testid="wizard-from-bill"
+                  >
+                    <Warehouse aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
+                    <p>
+                      Each line of {matchedClient?.name ?? 'the client'}&apos;s warehouse bill becomes revenue
+                      on this job when the warehouse syncs. Lines not approved yet count too, marked Not
+                      approved yet. The job has no price of its own.
+                    </p>
+                  </div>
+                ) : null}
+                {fromBill ? null : (
+                  <Field label="How do you charge?" className="sm:col-span-2">
+                    {() => (
+                      <ToggleGroup
+                        label="How do you charge?"
+                        value={form.pricingModel}
+                        onValueChange={(value) => set('pricingModel', value)}
+                        options={[
+                          { value: 'per_unit', label: PRICING_MODEL_LABELS.per_unit },
+                          { value: 'fixed', label: PRICING_MODEL_LABELS.fixed },
+                          { value: 'hourly', label: PRICING_MODEL_LABELS.hourly },
+                        ]}
+                      />
+                    )}
+                  </Field>
+                )}
+                {!fromBill && form.pricingModel === 'per_unit' ? (
                   <Field
                     label={priceLabel}
                     error={errors.unitPrice}
@@ -1112,7 +1173,7 @@ export function NewJobWizard(props: NewJobWizardProps) {
                     )}
                   </Field>
                 ) : null}
-                {form.pricingModel === 'fixed' ? (
+                {!fromBill && form.pricingModel === 'fixed' ? (
                   <Field
                     label={priceLabel}
                     error={errors.fixedPrice || errors.fixedPriceCents}
@@ -1133,7 +1194,7 @@ export function NewJobWizard(props: NewJobWizardProps) {
                     )}
                   </Field>
                 ) : null}
-                {form.pricingModel === 'hourly' ? (
+                {!fromBill && form.pricingModel === 'hourly' ? (
                   <Field
                     label={priceLabel}
                     error={errors.billRate || errors.billRateCents}
@@ -1619,17 +1680,19 @@ export function NewJobWizard(props: NewJobWizardProps) {
                 <ReviewItem
                   label="Price"
                   value={
-                    form.pricingModel === 'per_unit'
-                      ? readDecimal(form.unitPrice, 4)
-                        ? `${formatUnitPrice(readDecimal(form.unitPrice, 4))} a ${unit}`
-                        : 'No price yet'
-                      : form.pricingModel === 'fixed'
-                        ? readCents(form.fixedPrice) !== null
-                          ? `${formatMoney(readCents(form.fixedPrice))} for the whole job`
+                    fromBill
+                      ? `${REVENUE_SOURCE_LABELS.wms_bill}: revenue comes from ${matchedClient?.name ?? 'the client'}'s bill lines`
+                      : form.pricingModel === 'per_unit'
+                        ? readDecimal(form.unitPrice, 4)
+                          ? `${formatUnitPrice(readDecimal(form.unitPrice, 4))} a ${unit}`
                           : 'No price yet'
-                        : readCents(form.billRate) !== null
-                          ? `${formatMoney(readCents(form.billRate))} an hour`
-                          : 'No rate yet'
+                        : form.pricingModel === 'fixed'
+                          ? readCents(form.fixedPrice) !== null
+                            ? `${formatMoney(readCents(form.fixedPrice))} for the whole job`
+                            : 'No price yet'
+                          : readCents(form.billRate) !== null
+                            ? `${formatMoney(readCents(form.billRate))} an hour`
+                            : 'No rate yet'
                   }
                 />
                 <ReviewItem

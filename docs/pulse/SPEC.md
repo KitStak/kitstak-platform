@@ -379,8 +379,29 @@ it to accounting. The alert `unbilled_above` fires when a job's `not_billed_yet`
 
 Client level revenue with no cost behind it would flatter a client. The client page says so: "Includes $4,200 of revenue with no cost tracked: Storage."
 Warehouse bill lines for work Pulse does not cost (Receiving, Storage, Pick and Pack, Shipment) stay billed memo rows under "Warehouse billing, cost not
-tracked in Pulse" and are outside profit, unless an admin turns an operation type on in `settings.wms_billing_ops_in_profit`; then each approved line of
-that type is also booked as a client level `fee`.
+tracked in Pulse" and are outside profit, unless the client has a job that earns from the warehouse bill (below).
+
+**One revenue source per job** (fixes F-08). Every job earns from exactly one place, `jobs.revenue_source`:
+
+| `revenue_source` | Words on screen ("Revenue comes from") | What the job earns |
+|---|---|---|
+| `pulse` (default) | This job's price | its pricing model above, its services and typed revenue; for a program job, the Projects build lines (docs/programs/SPEC.md) |
+| `wms_bill` | The warehouse bill | only its warehouse client's bill lines, booked by the WMS sync (8.3) |
+
+- A `wms_bill` job belongs to a **warehouse client** (the client has a `core_customer_id`, which is the WMS client id). Saving one for any other client
+  is refused: "Only a warehouse client has a warehouse bill. Pick a client from the warehouse, or let revenue come from this job's price." The job gets a
+  `wms_client` link to its client when it has none. That link cannot be removed, and the client cannot change, while the job earns from the bill.
+- A warehouse client has **at most one live `wms_bill` job**, so a bill is never counted twice. A second one is refused with the number of the first.
+  The check runs under an advisory lock per client, because the client sits on the link and no index can hold the rule.
+- On a `wms_bill` job the job's own price earns nothing: `base_revenue_cents` is 0 on every open month entry, a fixed price stamps nothing and has no
+  true up, and the projection uses actual revenue as revenue at finish. The job never shows "No price set yet".
+- Switching the source is a restamp (4.17): open months change, closed months keep what they showed. Leaving the bill soft deletes the job's booked bill
+  lines in open months and moves its billed memo rows in open months back to the client.
+- The control shows in the new job form (step 2) and in Edit job only when the workspace has the warehouse app (and always on a `wms_bill` job, so it
+  can switch back). The job's Money in tab says where its revenue comes from.
+
+`settings.wms_billing_ops_in_profit` is **retired** (0020): it was stored and never read. Bill lines reach profit only through a `wms_bill` job. The
+column stays so a server on the old code can still read its settings row; nothing reads or writes it.
 
 ### 4.9 Cost, profit, margin and the company profit bridge
 
@@ -728,6 +749,7 @@ write there, stamp only updates included.
 | Job price row added or edited (`pulse.job_prices`: unit price, bill rate, material cost per unit, each with `effective_from`) | open production entries of the job dated on or after `effective_from`: base revenue and standard material | `effective_from` is moved up to the first open day, and the dialog says so |
 | `planned_units` or `fixed_price_cents` of a fixed job | every open entry of the job and the true up | the catch up lands in the first open entry or the true up |
 | `pricing_model` or `material_method` switched | every open entry of the job | closed months keep the old method's stamps; the job page notes the switch date |
+| `revenue_source` switched (4.8) | every open entry of the job and the true up; leaving `wms_bill` also removes the job's booked bill lines and moves its billed memo rows back to the client, in open months | closed months keep what they showed |
 | Parts owner changed on a client, job or item | open usage rows that inherit it | frozen |
 | Shared cost rule, percent or spread period | every open pool of the org | frozen |
 | Entry soft deleted and restored (undo) | same as insert | same |
@@ -795,7 +817,7 @@ fallback for the first site), `week_start smallint DEFAULT 1 CHECK (0..6)`, `fis
 `default_member_role text DEFAULT 'none' CHECK (IN ('manager','supervisor','viewer','none'))`, `job_number_prefix text DEFAULT 'J-'`,
 `job_seq int DEFAULT 1000`, `date_order text DEFAULT 'MDY' CHECK (IN ('MDY','DMY'))`, `wms_auto_create_jobs boolean DEFAULT true`,
 `wms_sync_materials boolean DEFAULT true`, `wms_sync_vas boolean DEFAULT true`, `wms_sync_billing boolean DEFAULT true`,
-`wms_billing_ops_in_profit text[] DEFAULT '{}'`, `crm_suggest_jobs boolean DEFAULT true`, `projects_time_import boolean DEFAULT true`,
+`wms_billing_ops_in_profit text[] DEFAULT '{}'` (retired by 0020, never read, 4.8), `crm_suggest_jobs boolean DEFAULT true`, `projects_time_import boolean DEFAULT true`,
 `recalc_started_at timestamptz`, `onboarding jsonb DEFAULT '{}'`, `sample_loaded_at timestamptz`.
 
 **`pulse.member_roles`**: `user_id uuid NOT NULL`, `role text CHECK (IN ('owner','admin','manager','supervisor','viewer','none'))`,
@@ -845,7 +867,7 @@ Unique live `(org_id, lower(sku))`; unique where not null `(org_id, wms_product_
 
 **`pulse.jobs`** (SD, STREAM, V): `number text NOT NULL`, `name text NOT NULL`, `client_id uuid NOT NULL`, `job_type_id uuid NOT NULL`,
 `site_id uuid NOT NULL`, `kind text DEFAULT 'one_time' CHECK (IN ('one_time','ongoing'))`, `status text DEFAULT 'planned' CHECK (IN
-('planned','active','on_hold','completed','cancelled'))`, `pricing_model text DEFAULT 'per_unit' CHECK (IN ('per_unit','fixed','hourly'))`,
+('planned','active','on_hold','completed','cancelled'))`, `pricing_model text DEFAULT 'per_unit' CHECK (IN ('per_unit','fixed','hourly'))`, `revenue_source text DEFAULT 'pulse' CHECK (IN ('pulse','wms_bill'))` (4.8),
 `unit_label text DEFAULT 'units'`, `planned_units numeric(14,3) DEFAULT 0`, `unit_price numeric(14,4)`, `fixed_price_cents bigint`, `bill_rate_cents int`,
 `material_method text DEFAULT 'standard' CHECK (IN ('standard','actual'))`, `material_cost_per_unit numeric(14,4) DEFAULT 0`,
 `parts_owner text CHECK (IN ('us','client'))` (null = inherit), `default_labor_class_id uuid`, `usual_crew jsonb` (`[{laborClassId, headcount}]`),

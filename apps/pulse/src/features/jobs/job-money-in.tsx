@@ -5,7 +5,7 @@
  * services with their own revenue, cost and margin.
  */
 import { useMemo, useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, Warehouse } from 'lucide-react';
 import {
   Button,
   IconButton,
@@ -26,7 +26,7 @@ import { ProgramPricePanel } from './job-program';
 import { RevenueLedger } from '@/features/revenue/revenue-ledger';
 import { ServiceLedger } from '@/features/revenue/service-ledger';
 import { useShell } from '@/features/shell/shell-context';
-import { PRICING_MODEL_LABELS } from '@/lib/constants';
+import { PRICING_MODEL_LABELS, REVENUE_SOURCE_LABELS } from '@/lib/constants';
 import { formatMoney, formatMoneyPerHour, formatUnitPrice } from '@/lib/format';
 import { hasTrend, worthACard } from '@/lib/noise';
 import { shortDate } from '@/lib/profit/calendar';
@@ -153,7 +153,24 @@ export function JobMoneyIn({ job, today, program = null }: JobTabProps) {
       </StatRow>
       ) : null}
 
-      {job.program ? (
+      {job.revenueSource === 'wms_bill' ? (
+        <Panel title="Revenue comes from">
+          <div className="flex items-start gap-2 text-sm text-fg-secondary" data-testid="revenue-from-bill">
+            <Warehouse aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
+            <div className="flex flex-col gap-1">
+              <p>
+                <span className="font-semibold text-fg">{REVENUE_SOURCE_LABELS.wms_bill}.</span> Each line of{' '}
+                {job.clientName}&apos;s warehouse bill is revenue on this job, booked when the warehouse syncs.
+              </p>
+              <p className="text-xs text-fg-muted">
+                Approved lines are billed too. Lines not approved yet count as revenue, marked Not approved yet,
+                and change with the bill until it is approved. This job&apos;s own price earns nothing, so nothing
+                is counted twice. Change it in Edit job.
+              </p>
+            </div>
+          </div>
+        </Panel>
+      ) : job.program ? (
         <ProgramPricePanel job={job} program={program} />
       ) : (
       <Panel

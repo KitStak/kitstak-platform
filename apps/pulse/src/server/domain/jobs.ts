@@ -23,6 +23,7 @@ import {
   type PartsOwnerValue,
   type PricingModelValue,
   type PulseStatus,
+  type RevenueSourceValue,
   type StreamSource,
 } from '@/lib/constants';
 import { NEXT_STEP_LABELS, riskHeadline, riskSentence, type NextStep, type RiskRule } from '@/lib/profit';
@@ -41,6 +42,7 @@ import { assertOpen, closedMonths, finishWrite, newTouched, restampFixedJob, res
 import { feedOf, jobDeleteRefused, jobFeed, jobPricesFromProgram, jobProgramMirrors, modelChangeRefused, programMirrorsByJob, workOrderRefused, type ProgramMirror } from './program-feed';
 import { generalJobTypeId, loadSettings } from './settings';
 import { attachProgramInTx } from './program-links';
+import { releaseWarehouseBill } from './warehouse-bill';
 
 export type JobRow = typeof jobs.$inferSelect;
 type StatsRow = typeof jobStats.$inferSelect;
@@ -72,6 +74,7 @@ export function toJobDTO(row: JoinedJob, access: Access): JobDTO {
     kind: job.kind as JobKindValue,
     status: job.status as JobStatusValue,
     pricingModel: job.pricingModel as PricingModelValue,
+    revenueSource: job.revenueSource as RevenueSourceValue,
     unitLabel: job.unitLabel,
     plannedUnits: job.plannedUnits,
     unitPrice: hideUnless(money, job.unitPrice),
@@ -436,15 +439,16 @@ async function detail(ctx: DomainContext, jobId: string, access: Access, executo
   const modules = links.length > 0 ? await linkModules(ctx) : { crm: false, wms: false, projects: false };
   const people = await getPeople(row.job.ownerId ? [row.job.ownerId] : [], executor);
   const plan = plans.budget ?? plans.quote;
-  const [inherited] = await rows<{ owner: string }>(
+  const [inherited] = await rows<{ owner: string; warehouse: boolean }>(
     executor,
-    sql`SELECT COALESCE(cl.parts_owner, s.default_parts_owner, 'us') AS owner
+    sql`SELECT COALESCE(cl.parts_owner, s.default_parts_owner, 'us') AS owner, cl.core_customer_id IS NOT NULL AS warehouse
           FROM pulse.clients cl LEFT JOIN pulse.settings s ON s.org_id = cl.org_id
          WHERE cl.org_id = ${ctx.orgId} AND cl.id = ${row.job.clientId}`,
   );
   return {
     ...toJobDTO(row, access),
     inheritedPartsOwner: inherited?.owner === 'client' ? 'client' : 'us',
+    warehouseClient: Boolean(inherited?.warehouse),
     stats: toJobStatsDTO(row.stats, access, row.job.unitLabel),
     planLaborHours: plan?.laborHours ?? null,
     prices: prices.map((price) => toPriceDTO(price, access)),
@@ -510,6 +514,8 @@ export interface JobInput {
   kind?: JobKindValue;
   status?: JobStatusValue;
   pricingModel?: PricingModelValue;
+  /** `wms_bill`: the job earns only its warehouse client's bill lines (SPEC 4.8). Needs a warehouse client. */
+  revenueSource?: RevenueSourceValue;
   unitLabel?: string | null;
   plannedUnits?: string;
   unitPrice?: string | null;
@@ -574,6 +580,34 @@ async function insertLinks(tx: Executor, ctx: DomainContext, jobId: string, link
   }
 }
 
+/** Said when a job is set to earn from the warehouse bill but its client is not a warehouse client. */
+export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT = 'Only a warehouse client has a warehouse bill. Pick a client from the warehouse, or let revenue come from this job\'s price.';
+
+/**
+ * Ties a job that earns from the warehouse bill to its warehouse client (SPEC 4.8): the job's
+ * client must be a warehouse client (its `core_customer_id` is the WMS client id), the job gets a
+ * `wms_client` link to it when it has none, and no other live job may earn from the same client's
+ * bill. The check holds an advisory lock per client for the rest of the transaction, because the
+ * client sits on the link, so no index can say "one per client".
+ */
+async function claimWarehouseBill(tx: Executor, ctx: DomainContext, jobId: string, clientId: string): Promise<void> {
+  const client = await getClientRow(ctx, clientId, tx, true);
+  const customer = client.coreCustomerId;
+  if (!customer) throw invalid(WMS_BILL_NEEDS_WAREHOUSE_CLIENT, { revenueSource: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`pulse:wms_bill:${ctx.orgId}:${customer}`}, 0))`);
+  const [other] = await rows<{ number: string }>(
+    tx,
+    sql`SELECT j.number FROM pulse.jobs j
+          JOIN pulse.job_links l ON l.org_id = j.org_id AND l.job_id = j.id AND l.target_type = 'wms_client' AND l.target_id = ${customer}
+         WHERE j.org_id = ${ctx.orgId} AND j.revenue_source = 'wms_bill' AND j.deleted_at IS NULL AND j.id <> ${jobId}
+         LIMIT 1`,
+  );
+  if (other) throw conflict(`${other.number} already takes its revenue from ${client.name}'s warehouse bill. A warehouse client has one such job, so the bill is never counted twice.`);
+  const linked = await rows<{ target_id: string }>(tx, sql`SELECT target_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${jobId} AND target_type = 'wms_client'`);
+  if (linked.some((link) => link.target_id !== customer)) throw conflict('This job is linked to another warehouse client. Remove that link first, so the job earns from one bill.');
+  if (linked.length === 0) await insertLinks(tx, ctx, jobId, [{ targetType: 'wms_client', targetId: customer, title: client.name, url: null }]);
+}
+
 async function ownerOrNull(tx: Executor, ctx: DomainContext, ownerId: string | null | undefined): Promise<string | null> {
   if (!ownerId) return null;
   const ok = await filterOrgMembers(ctx, [ownerId], tx);
@@ -607,6 +641,7 @@ export const insertJob = scoped(async function insertJob(tx: Executor, ctx: Doma
       kind: input.kind ?? 'one_time',
       status,
       pricingModel,
+      revenueSource: input.revenueSource ?? 'pulse',
       unitLabel: cleanText(input.unitLabel) ?? jobType.unitLabel,
       plannedUnits: input.plannedUnits ?? '0',
       unitPrice: input.unitPrice ?? null,
@@ -643,6 +678,7 @@ export const insertJob = scoped(async function insertJob(tx: Executor, ctx: Doma
   if (input.quote) await upsertPlan(tx, ctx, job.id, 'quote', input.quote);
   if (input.budget) await upsertPlan(tx, ctx, job.id, 'budget', input.budget);
   if (input.links && input.links.length > 0) await insertLinks(tx, ctx, job.id, input.links);
+  if (job.revenueSource === 'wms_bill') await claimWarehouseBill(tx, ctx, job.id, job.clientId);
   return job;
 }, 1);
 
@@ -739,7 +775,7 @@ export const quickAddJob = scoped(async function quickAddJob(
 export type JobPatch = Partial<Omit<JobInput, 'clientName' | 'createClient' | 'quote' | 'budget' | 'links' | 'status' | 'unitPrice' | 'billRateCents' | 'materialCostPerUnit' | 'source' | 'sourceRef' | 'isSample' | 'completedDate'>>;
 
 /** Fields whose change moves stamps on the job's open entries (SPEC 4.17). */
-const RESTAMP_FIELDS = ['plannedUnits', 'fixedPriceCents', 'pricingModel', 'materialMethod', 'partsOwner', 'siteId'] as const;
+const RESTAMP_FIELDS = ['plannedUnits', 'fixedPriceCents', 'pricingModel', 'revenueSource', 'materialMethod', 'partsOwner', 'siteId'] as const;
 
 async function touchWholeJob(tx: Executor, ctx: DomainContext, jobId: string): Promise<void> {
   const touched = newTouched();
@@ -777,6 +813,7 @@ export const updateJob = scoped(async function updateJob(ctx: DomainContext, job
       siteId: patch.siteId ?? undefined,
       kind: patch.kind,
       pricingModel: patch.pricingModel,
+      revenueSource: patch.revenueSource,
       unitLabel: patch.unitLabel === undefined ? undefined : (cleanText(patch.unitLabel) ?? 'units'),
       plannedUnits: patch.plannedUnits,
       fixedPriceCents: patch.fixedPriceCents === undefined ? undefined : patch.fixedPriceCents === null ? null : BigInt(patch.fixedPriceCents),
@@ -805,8 +842,14 @@ export const updateJob = scoped(async function updateJob(ctx: DomainContext, job
       const [used] = await rows<{ n: number }>(tx, sql`SELECT count(*)::int AS n FROM pulse.production_entries WHERE org_id = ${ctx.orgId} AND job_id = ${before.id} AND deleted_at IS NULL`);
       if ((used?.n ?? 0) > 0) throw conflict('This job already has work logged at its site. Copy the job to run it at another site.');
     }
+    const billJob = (values.revenueSource ?? before.revenueSource) === 'wms_bill';
+    if (billJob && 'clientId' in change.after && before.revenueSource === 'wms_bill')
+      throw conflict("This job earns from its client's warehouse bill. Let revenue come from this job's price first, then change the client.");
     await tx.update(jobs).set({ ...values, version: sql`version + 1`, updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(jobs.id, before.id));
     await logActivity(tx, ctx, { verb: 'job.updated', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId, ...change });
+    if (billJob && 'revenueSource' in change.after) await claimWarehouseBill(tx, ctx, before.id, values.clientId ?? before.clientId);
+    // Leaving the warehouse bill: its revenue rows go in open months (closed months keep them, 4.16).
+    if ('revenueSource' in change.after && before.revenueSource === 'wms_bill') await releaseWarehouseBill(tx, ctx, before.id);
     if (RESTAMP_FIELDS.some((field) => field in change.after)) {
       await restampProduction(tx, ctx.orgId, sql`src.job_id = ${before.id}`);
       await restampUsage(tx, ctx.orgId, sql`src.job_id = ${before.id}`);
@@ -1011,6 +1054,8 @@ export const restoreJob = scoped(async function restoreJob(ctx: DomainContext, j
     const taken = await rows(tx, sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND lower(number) = ${before.number.toLowerCase()} AND deleted_at IS NULL`);
     if (taken.length > 0) throw conflict(`Another job now uses the number ${before.number}. Change that number first.`);
     await restoreRow(tx, ctx.orgId, 'jobs', before.id, 'That job');
+    // A warehouse client earns through one job: a restored bill job must not be a second one.
+    if (before.revenueSource === 'wms_bill') await claimWarehouseBill(tx, ctx, before.id, before.clientId);
     await logActivity(tx, ctx, { verb: 'job.restored', entityType: 'job', entityId: before.id, jobId: before.id, clientId: before.clientId });
     await restampProduction(tx, ctx.orgId, sql`src.job_id = ${before.id}`);
     await restampFixedJob(tx, ctx, before.id);
@@ -1134,7 +1179,11 @@ export const addJobLink = scoped(async function addJobLink(ctx: DomainContext, j
 export const removeJobLink = scoped(async function removeJobLink(ctx: DomainContext, linkId: string): Promise<void> {
   await requirePulse(ctx, 'job:manage');
   await inTx(async (tx) => {
-    const [mirror] = isUuid(linkId) ? await tx.select({ targetType: jobLinks.targetType, meta: jobLinks.meta }).from(jobLinks).where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.id, linkId))) : [];
+    const [mirror] = isUuid(linkId) ? await tx.select({ targetType: jobLinks.targetType, meta: jobLinks.meta, jobId: jobLinks.jobId }).from(jobLinks).where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.id, linkId))) : [];
+    if (mirror?.targetType === 'wms_client') {
+      const [billJob] = await rows(tx, sql`SELECT 1 FROM pulse.jobs WHERE org_id = ${ctx.orgId} AND id = ${mirror.jobId} AND revenue_source = 'wms_bill'`);
+      if (billJob) throw conflict("This job earns from this client's warehouse bill. Let revenue come from this job's price first, then remove the link.");
+    }
     if (mirror && (mirror.targetType === 'pm_program' || mirror.targetType === 'pm_build')) {
       const key = typeof mirror.meta?.programKey === 'string' ? mirror.meta.programKey : typeof mirror.meta?.key === 'string' ? mirror.meta.key : null;
       throw conflict(`${key ?? 'This program'} bills to this job from Projects. Remove the link in Projects.`);

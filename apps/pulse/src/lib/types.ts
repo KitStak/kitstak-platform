@@ -81,6 +81,7 @@ import type {
   PlanOrigin,
   PricingModelValue,
   ProfitGroup,
+  RevenueSourceValue,
   PulseStatus,
   SavedViewPage,
   SharedCostRuleValue,
@@ -139,7 +140,6 @@ export interface SettingsDTO {
   readonly wmsSyncBilling: boolean;
   /** "Let warehouse contract rates set job prices" (Connected apps). On by default. */
   readonly wmsContractPrices: boolean;
-  readonly wmsBillingOpsInProfit: readonly string[];
   readonly crmSuggestJobs: boolean;
   readonly projectsTimeImport: boolean;
   readonly recalcStartedAt: string | null;
@@ -340,6 +340,8 @@ export interface JobDTO {
   readonly kind: JobKindValue;
   readonly status: JobStatusValue;
   readonly pricingModel: PricingModelValue;
+  /** Where the job's revenue comes from (SPEC 4.8): its own price, or the warehouse bill of its warehouse client. */
+  readonly revenueSource: RevenueSourceValue;
   readonly unitLabel: string;
   readonly plannedUnits: DecimalString;
   readonly unitPrice: DecimalString | null;
@@ -557,6 +559,8 @@ export interface JobDetailDTO extends JobListItemDTO {
    * setting, then the workspace default. The same order the cost stamp uses.
    */
   readonly inheritedPartsOwner?: PartsOwnerValue;
+  /** The client is a warehouse client (it has a WMS client id), so the job may earn from its warehouse bill. */
+  readonly warehouseClient?: boolean;
 }
 
 interface StreamRowBase {
