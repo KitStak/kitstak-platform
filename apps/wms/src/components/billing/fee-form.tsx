@@ -43,6 +43,7 @@ import {
   feeByOptions,
   feeSchema,
   isLookupChargeIf,
+  nextTierFrom,
   priceFormula,
   priceQuantity,
   type FeeInput,
@@ -389,8 +390,8 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
     const suggestedTo = (lastFrom <= 1 ? 0 : lastFrom) + 100;
     if (last && (last.toQty === null || last.toQty === undefined))
       form.setValue(`tiers.${values.length - 1}.toQty`, suggestedTo, { shouldDirty: true });
-    // "Up to / above" boundaries: the new charge starts where the previous one ends (works for decimal units too).
-    const from = last ? (last.toQty ?? suggestedTo) : 0;
+    // From and Up to are both inclusive: the new charge starts at the next unit, so no quantity sits in two charges.
+    const from = last ? nextTierFrom(Number(last.toQty ?? suggestedTo)) : 1;
     tiers.append({ fromQty: from, toQty: null, rate: last?.rate ?? 0 });
   };
   return (
@@ -466,7 +467,7 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
             <thead className="bg-surface-sunken text-2xs font-semibold text-secondary">
               <tr>
                 <th className="px-3 py-2 text-left">
-                  {mode === 'tierBase' ? `Total ${unit}s from` : `For each ${unit} from`}
+                  {mode === 'tierBase' ? `Total ${unit}s from (incl.)` : `For each ${unit} from (incl.)`}
                 </th>
                 <th className="px-3 py-2 text-left">Up to (incl.)</th>
                 <th className="px-3 py-2 text-left">Rate</th>
@@ -542,8 +543,9 @@ function Tiers({ form, unit }: { readonly form: UseFormReturn<F>; readonly unit:
             </tbody>
           </table>
           <p className="border-t border-border bg-surface-sunken/60 px-3 py-1.5 text-2xs text-faint">
-            Each charge starts where the previous one ends: 0 to 100 then 100 to 500 bills everything above
-            100 (including fractions such as 100.5) at the second rate.
+            Each charge starts at the next unit after the previous one ends: 1 to 99, then 100 to 499, then
+            500 and up. A border quantity such as 99 bills once, at the first rate; a fraction such as 99.5
+            bills at the second rate.
           </p>
         </div>
       )}
@@ -666,11 +668,17 @@ export function FeeForm({
 
   const submit = async (values: unknown) => {
     try {
-      await apiRequest(
+      const { data } = await apiRequest<{ warnings?: readonly string[] }>(
         fee ? `/api/billing/${contractId}/fees/${fee.id}` : `/api/billing/${contractId}/fees`,
         { method: fee ? 'PATCH' : 'POST', body: values },
       );
-      toast.success('Success', fee ? 'Fee updated.' : 'Fee added to the billing form.');
+      const saved = fee ? 'Fee updated.' : 'Fee added to the billing form.';
+      // Charge If gaps or double matches with the contract's other fees: saved, but worth fixing.
+      if (data?.warnings?.length)
+        toast.warning('Check the Charge If ranges', `${saved} ${data.warnings.join(' ')}`, {
+          duration: 15_000,
+        });
+      else toast.success('Success', saved);
       onDone();
     } catch (error) {
       applyServerFieldErrors(form, error);

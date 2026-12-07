@@ -19,6 +19,7 @@ import {
   BILLING_SEARCH_FIELDS,
   BILLING_SORT_FIELDS,
   chargeUnit,
+  conditionCoverageWarnings,
   conditionText,
   periodEnd,
   type ContractSave,
@@ -664,17 +665,15 @@ export async function duplicateContracts(
       )[0];
       const tiers = await inner.select().from(s.billingFeeTiers).where(eq(s.billingFeeTiers.feeId, feeId));
       if (tiers.length)
-        await inner
-          .insert(s.billingFeeTiers)
-          .values(
-            tiers.map((t) => ({
-              feeId: newFee.id,
-              fromQty: t.fromQty,
-              toQty: t.toQty,
-              rate: t.rate,
-              percentage: t.percentage,
-            })),
-          );
+        await inner.insert(s.billingFeeTiers).values(
+          tiers.map((t) => ({
+            feeId: newFee.id,
+            fromQty: t.fromQty,
+            toQty: t.toQty,
+            rate: t.rate,
+            percentage: t.percentage,
+          })),
+        );
     }
     await logCreate(inner, ctx, CONTRACT_ENTITY, copy.id, copy.name);
     createdRows.push(copy);
@@ -768,6 +767,33 @@ async function writeTiers(tx: AppDb, feeId: string, input: FeeSave): Promise<voi
     .values(input.tiers.map((t) => ({ feeId, fromQty: t.fromQty, toQty: t.toQty, rate: round(t.rate, 4) })));
 }
 
+/**
+ * Charge If gaps or double matches against the contract's other fees of the same family
+ * ("Weight < 40" next to "Weight > 40"). Warnings only: the fee still saves.
+ */
+async function coverageWarnings(
+  db: AppDb,
+  contractId: string,
+  input: FeeSave,
+  exceptFeeId?: string,
+): Promise<string[]> {
+  const others = (await db.select().from(f).where(eq(f.contractId, contractId))).filter(
+    (x) => x.id !== exceptFeeId,
+  );
+  return conditionCoverageWarnings(
+    { ...input, name: input.name.trim() },
+    others.map((x) => ({
+      name: x.name,
+      operationType: x.operationType,
+      calculationType: x.calculationType,
+      feeBy: x.feeBy,
+      chargeBy: x.chargeBy,
+      vasTypeId: x.vasTypeId,
+      conditions: splitOneTime(x.conditions).conditions,
+    })),
+  );
+}
+
 function lockedForFees(row: typeof c.$inferSelect): void {
   if (row.approvalStatus === 'Approved')
     throw new AppError('INVALID_STATE', 'Cancel the approval before changing fees');
@@ -779,7 +805,7 @@ export async function createFee(
   actor: Actor,
   contractId: string,
   input: FeeSave,
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string; warnings: string[] }> {
   const contract = await loadContract(tx, auth, contractId);
   lockedForFees(contract);
   await assertFeeName(tx, contractId, input.name.trim());
@@ -802,7 +828,7 @@ export async function createFee(
     to: feeSummary(input),
     message: `Fee ${row.name} is created. ${feeSummary(input)}`,
   });
-  return row;
+  return { ...row, warnings: await coverageWarnings(tx, contractId, input, row.id) };
 }
 
 async function loadFee(db: AppDb, contractId: string, feeId: string): Promise<typeof f.$inferSelect> {
@@ -852,7 +878,7 @@ export async function updateFee(
   contractId: string,
   feeId: string,
   input: FeeSave,
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string; warnings: string[] }> {
   const contract = await loadContract(tx, auth, contractId);
   lockedForFees(contract);
   const before = await loadFee(tx, contractId, feeId);
@@ -880,7 +906,11 @@ export async function updateFee(
       to: now,
       message: modifiedMessage(label, old, now),
     });
-  return { id: feeId, name: input.name.trim() };
+  return {
+    id: feeId,
+    name: input.name.trim(),
+    warnings: await coverageWarnings(tx, contractId, input, feeId),
+  };
 }
 
 export async function deleteFee(

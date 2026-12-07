@@ -515,11 +515,17 @@ export const feeSchema = z
 export type FeeInput = z.input<typeof feeSchema>;
 export type FeeSave = z.output<typeof feeSchema>;
 
+const qtyText = (n: number): string => String(Math.round(n * 10_000) / 10_000);
+
+/** Where the charge after one that ends at `prevTo` starts: the next whole unit (99 then 100). */
+export const nextTierFrom = (prevTo: number): number => Math.round((prevTo + 1) * 10_000) / 10_000;
+
 /**
- * Tiers are contiguous and only the last may be open-ended. Boundaries use the "up to / above"
- * form (Logiwa "1st to 100th / above 100"): a charge starts where the previous one ends
- * (0–100, 100–500 = units above 100 up to 500), which works for whole and fractional units
- * (volume, weight). The legacy whole-unit form (1–100, 101–500) is still accepted.
+ * Tiers never overlap and never leave a gap, and only the last may be open-ended. From and Up to
+ * are both inclusive (1 to 99, 100 to 499, 500 and up), so a border quantity such as 99 or 499
+ * belongs to exactly one charge. A charge must start after the previous Up to and no later than
+ * the next whole unit; a fraction between them (99.5) bills at the later charge's rate. The old
+ * "up to / above" form (1 to 99, then 99 to 499) is refused: it showed 99 in two charges.
  */
 export function validateTiers(
   tiers: readonly { readonly fromQty: number; readonly toQty: number | null; readonly rate: number }[],
@@ -529,18 +535,26 @@ export function validateTiers(
     const tier = tiers[i];
     if (!tier) continue;
     const prev = tiers[i - 1];
-    const continuous = Boolean(prev && prev.toQty !== null && tier.fromQty === prev.toQty);
-    if (tier.toQty !== null && (continuous ? tier.toQty <= tier.fromQty : tier.toQty < tier.fromQty))
-      return `Charge ${i + 1}: Up to must be greater than From`;
+    if (tier.toQty !== null && tier.toQty < tier.fromQty)
+      return `Charge ${i + 1}: Up to must be at least From`;
     if (tier.toQty === null && i < tiers.length - 1)
       return `Charge ${i + 1}: only the last charge can be open-ended`;
-    if (prev && prev.toQty !== null && tier.fromQty !== prev.toQty && tier.fromQty !== prev.toQty + 1)
-      return `Charge ${i + 1}: should start at ${prev.toQty} (where charge ${i} ends)`;
+    if (prev && prev.toQty !== null) {
+      const start = qtyText(nextTierFrom(prev.toQty));
+      if (tier.fromQty <= prev.toQty)
+        return `Charge ${i + 1} overlaps charge ${i}: ${qtyText(Math.max(tier.fromQty, Math.min(prev.toQty, tier.toQty ?? prev.toQty)))} would fall in both. Start charge ${i + 1} at ${start}`;
+      if (tier.fromQty > nextTierFrom(prev.toQty))
+        return `Charge ${i + 1} leaves a gap after charge ${i} ends at ${qtyText(prev.toQty)}. Start charge ${i + 1} at ${start}`;
+    }
   }
   return null;
 }
 
-/** Exclusive lower bound of tier `i`: the previous tier's Up to (both forms), or from − 1 for the first tier. */
+/**
+ * Exclusive lower bound of tier `i`: the previous tier's Up to, or from − 1 for the first tier.
+ * Each tier covers the half-open range (floor, Up to], so neighbouring tiers never share a
+ * quantity and never leave one out, whichever form the tiers were saved in.
+ */
 function tierFloor(
   sorted: readonly { readonly fromQty: number | null; readonly toQty: number | null }[],
   i: number,
@@ -548,6 +562,33 @@ function tierFloor(
   const prev = sorted[i - 1];
   if (prev && prev.toQty !== null) return prev.toQty;
   return Math.max(1, sorted[i]!.fromQty ?? 1) - 1;
+}
+
+/**
+ * First quantity tier `i` bills, for display. A rate card saved in the old overlapping form
+ * (1 to 99, then 99 to 499) reads 100 to 499 on the bill, which is what the engine charges.
+ */
+function tierStart(
+  sorted: readonly { readonly fromQty: number | null; readonly toQty: number | null }[],
+  i: number,
+): number {
+  const from = Math.max(1, sorted[i]!.fromQty ?? 1);
+  const prev = sorted[i - 1];
+  return prev && prev.toQty !== null && from <= prev.toQty ? nextTierFrom(prev.toQty) : from;
+}
+
+/** Index (in from-order) of the one tier whose half-open range (floor, Up to] holds `quantity`; -1 below the first. */
+export function tierIndexFor(
+  quantity: number,
+  tiers: readonly { readonly fromQty: number | null; readonly toQty: number | null }[],
+): number {
+  const sorted = [...tiers].sort((a, c) => (a.fromQty ?? 0) - (c.fromQty ?? 0));
+  if (sorted.length === 0 || quantity <= tierFloor(sorted, 0)) return -1;
+  const hit = sorted.findIndex(
+    (t, i) => quantity > tierFloor(sorted, i) && (t.toQty === null || quantity <= t.toQty),
+  );
+  // Past the last closed tier (no open-ended one): the last tier keeps the overflow, as before.
+  return hit === -1 ? sorted.length - 1 : hit;
 }
 
 export const FEE_DEFAULTS: FeeInput = {
@@ -663,7 +704,7 @@ export function tieredAmount(
     // Each tier covers (floor, Up to]; legacy whole-unit tiers (1–100, 101–500) get floor 100, so a
     // fractional 100.5 bills 0.5 in the second tier instead of falling in a gap.
     const floor = tierFloor(sorted, i);
-    const from = Math.max(1, tier.fromQty ?? 1);
+    const from = tierStart(sorted, i);
     const to = tier.toQty ?? Number.POSITIVE_INFINITY;
     const qty = Math.max(0, Math.round((Math.min(quantity, to) - floor) * 10_000) / 10_000);
     if (qty <= 0) continue;
@@ -745,12 +786,13 @@ export function priceQuantity(
     };
   }
   if (mode === 'tierBase') {
-    // The first tier whose Up to holds the total (tiers are contiguous, so a 100.5 between legacy 100 / 101 lands in the next one).
-    const hit = sorted.find((t) => t.toQty === null || quantity <= t.toQty) ?? sorted[sorted.length - 1]!;
+    // The one tier whose (floor, Up to] holds the total: 99 of 1 to 99 / 100 to 499 is the first, 99.5 the second.
+    const index = Math.max(0, tierIndexFor(quantity, sorted));
+    const hit = sorted[index]!;
     const amount = cents(quantity * hit.rate);
     return {
       total: amount,
-      parts: [{ fromQty: Math.max(1, hit.fromQty ?? 1), toQty: hit.toQty, quantity, rate: hit.rate, amount }],
+      parts: [{ fromQty: tierStart(sorted, index), toQty: hit.toQty, quantity, rate: hit.rate, amount }],
     };
   }
   return tieredAmount(quantity, sorted);
@@ -814,6 +856,136 @@ export function splitOneTime<C extends { readonly field: string }>(
     pricingMode: (PRICING_MODES as readonly unknown[]).includes(mode) ? (mode as PricingMode) : 'graduated',
     conditions: list.filter((c) => !isReserved(c.field)),
   };
+}
+
+/* ---------------- Charge If coverage across a fee family ---------------- */
+
+type CoverageCondition = { readonly field: string; readonly comparator: string; readonly value: unknown };
+
+/** The fields that make fees one family: they bill the same activity, split only by their Charge If. */
+export interface CoverageFee {
+  readonly name: string;
+  readonly operationType: string;
+  readonly calculationType?: string | null;
+  readonly feeBy: string;
+  readonly chargeBy: string;
+  readonly vasTypeId?: string | null;
+  readonly conditions: readonly CoverageCondition[];
+}
+
+interface NumRange {
+  readonly lo: number;
+  readonly loInc: boolean;
+  readonly hi: number;
+  readonly hiInc: boolean;
+}
+
+const RANGE_COMPARATORS: ReadonlySet<string> = new Set(['gt', 'gte', 'lt', 'lte', 'between']);
+const ALL_NUMBERS: NumRange = {
+  lo: Number.NEGATIVE_INFINITY,
+  loInc: false,
+  hi: Number.POSITIVE_INFINITY,
+  hiInc: false,
+};
+
+const finite = (v: unknown): number | null => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+function intersect(a: NumRange, b: NumRange): NumRange {
+  const lo = Math.max(a.lo, b.lo);
+  const hi = Math.min(a.hi, b.hi);
+  return {
+    lo,
+    loInc: (a.lo !== lo || a.loInc) && (b.lo !== lo || b.loInc),
+    hi,
+    hiInc: (a.hi !== hi || a.hiInc) && (b.hi !== hi || b.hiInc),
+  };
+}
+
+/** The numeric range a fee's threshold conditions select, when they all test one field; null otherwise. */
+function thresholdRange(conds: readonly CoverageCondition[]): { field: string; range: NumRange } | null {
+  const field = conds[0]?.field;
+  if (field === undefined || conds.some((c) => c.field !== field)) return null;
+  let range = ALL_NUMBERS;
+  for (const c of conds) {
+    const list: readonly unknown[] = Array.isArray(c.value) ? c.value : [c.value];
+    const v = finite(list[0]);
+    if (v === null) return null;
+    let next: NumRange;
+    if (c.comparator === 'between') {
+      const hi = finite(list[1]);
+      if (hi === null) return null;
+      next = { lo: v, loInc: true, hi, hiInc: true };
+    } else if (c.comparator === 'gt' || c.comparator === 'gte')
+      next = { ...ALL_NUMBERS, lo: v, loInc: c.comparator === 'gte' };
+    else next = { ...ALL_NUMBERS, hi: v, hiInc: c.comparator === 'lte' };
+    range = intersect(range, next);
+  }
+  return { field, range };
+}
+
+const canonicalCondition = (c: CoverageCondition): string =>
+  `${c.field}|${c.comparator}|${JSON.stringify(Array.isArray(c.value) ? c.value.map(String).sort() : c.value)}`;
+
+/**
+ * Warnings for fees of one family (same operation, calculation, Fee By, Charge By and VAS type)
+ * whose Charge If differs only in thresholds on one number field. "Weight < 40" next to
+ * "Weight > 40" bills a 40 lb case under neither fee; "<= 40" next to ">= 40" bills it twice.
+ * Only gaps between the family's lowest and highest ranges are reported, and only for the
+ * family `fee` belongs to. Fees whose other conditions differ are not compared (not detectable).
+ */
+export function conditionCoverageWarnings(fee: CoverageFee, siblings: readonly CoverageFee[]): string[] {
+  const keyOf = (x: CoverageFee): { key: string; field: string; range: NumRange } | null => {
+    const found = thresholdRange(x.conditions.filter((c) => RANGE_COMPARATORS.has(c.comparator)));
+    if (!found) return null;
+    const rest = x.conditions
+      .filter((c) => !RANGE_COMPARATORS.has(c.comparator))
+      .map(canonicalCondition)
+      .sort()
+      .join('&');
+    const family = [x.operationType, x.calculationType ?? '', x.feeBy, x.chargeBy, x.vasTypeId ?? ''];
+    return { key: `${family.join('|')}#${rest}#${found.field}`, ...found };
+  };
+  const own = keyOf(fee);
+  if (!own) return [];
+  const group: (NumRange & { name: string })[] = [];
+  for (const x of [fee, ...siblings]) {
+    const k = keyOf(x);
+    if (k?.key === own.key) group.push({ name: x.name, ...k.range });
+  }
+  group.sort((a, c) => a.lo - c.lo || Number(c.loInc) - Number(a.loInc));
+  if (group.length < 2) return [];
+  const label = CHARGE_IF_BY_KEY.get(own.field)?.label ?? own.field;
+  const out: string[] = [];
+  for (let i = 0; i < group.length; i += 1)
+    for (let j = i + 1; j < group.length; j += 1) {
+      const a = group[i]!;
+      const c = group[j]!;
+      const both = intersect(a, c);
+      if (both.lo < both.hi)
+        out.push(
+          `${label} from ${qtyText(both.lo)} to ${qtyText(both.hi)} matches both "${a.name}" and "${c.name}", so it is billed twice.`,
+        );
+      else if (both.lo === both.hi && both.loInc && both.hiInc)
+        out.push(
+          `${label} of exactly ${qtyText(both.lo)} matches both "${a.name}" and "${c.name}", so it is billed twice.`,
+        );
+    }
+  let reach = group[0]!;
+  for (const next of group.slice(1)) {
+    if (next.lo === reach.hi && !next.loInc && !reach.hiInc)
+      out.push(
+        `${label} of exactly ${qtyText(next.lo)} matches neither "${reach.name}" nor "${next.name}", so it is not billed.`,
+      );
+    else if (next.lo > reach.hi)
+      out.push(
+        `${label} between ${qtyText(reach.hi)} and ${qtyText(next.lo)} matches neither "${reach.name}" nor "${next.name}", so it is not billed.`,
+      );
+    if (next.hi > reach.hi || (next.hi === reach.hi && next.hiInc)) reach = next;
+  }
+  return out;
 }
 
 /* ---------------- Charge If value pickers ---------------- */
