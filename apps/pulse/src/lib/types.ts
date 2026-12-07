@@ -1752,6 +1752,35 @@ export interface JobProgramBlockDTO {
   readonly revenueCents: MoneyCents;
 }
 
+/** One shipped order of a job's warehouse client (read only, from the warehouse). */
+export interface JobShipmentDTO {
+  readonly orderId: string;
+  readonly orderCode: string;
+  readonly shippedOn: string | null;
+  readonly status: string;
+  readonly carrier: string | null;
+  readonly service: string | null;
+  readonly trackingNumber: string | null;
+  readonly units: DecimalString;
+  /** What the carrier charged the warehouse. Null when someone else pays for the shipping, there is no label, or money is hidden. */
+  readonly labelCents: MoneyCents;
+  /** The warehouse pays for the shipping (billed to the sender or prepaid), so the label cost is on the job. */
+  readonly paidByWarehouse: boolean;
+  /** The order in the warehouse app, or null when the workspace no longer has it. */
+  readonly url: string | null;
+}
+
+/** Recent shipments of a job's warehouse client (SPEC 8.3, fix F-65). */
+export interface JobShipmentsDTO {
+  /** False when the job has no warehouse client, or the warehouse cannot be read now. */
+  readonly available: boolean;
+  /** The job is tied to a warehouse client (`wms_client` link). */
+  readonly linked: boolean;
+  readonly clientName: string | null;
+  readonly rows: readonly JobShipmentDTO[];
+  readonly moneyHidden: boolean;
+}
+
 export interface JobProgramDTO {
   /** False when no program or build feeds this job, or Projects is not there. */
   readonly available: boolean;

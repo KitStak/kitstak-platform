@@ -28,6 +28,7 @@ import type {
   JobPlansDTO,
   JobPriceDTO,
   JobProgramDTO,
+  JobShipmentsDTO,
   ProgramToLinkDTO,
   JobTypeDTO,
   LaborClassDTO,
@@ -169,6 +170,9 @@ export const useJobPrices = (ref: string | null | undefined, opts?: Opts<JobPric
 /** A job's numbers per day, week or month over its whole life. */
 export const useJobDays = (ref: string | null | undefined, by: 'day' | 'week' | 'month' = 'day', opts?: Opts<ProfitResponse>) =>
   useQuery({ queryKey: qk.jobDays(ref ?? '', by), queryFn: get<ProfitResponse>(`jobs/${encodeURIComponent(ref ?? '')}/days`, { by }), enabled: Boolean(ref), staleTime: SHORT, ...opts });
+/** Recent shipments of the job's warehouse client, with tracking (read only). */
+export const useJobShipments = (ref: string | null | undefined, opts?: Opts<JobShipmentsDTO>) =>
+  useQuery({ queryKey: qk.jobShipments(ref ?? ''), queryFn: get<JobShipmentsDTO>(`jobs/${encodeURIComponent(ref ?? '')}/shipments`), enabled: Boolean(ref), staleTime: 60_000, ...opts });
 /** The KitStak program side of a job: Program card and By variant table. */
 export const useJobProgram = (ref: string | null | undefined, opts?: Opts<JobProgramDTO>) =>
   useQuery({ queryKey: qk.jobProgram(ref ?? ''), queryFn: get<JobProgramDTO>(`jobs/${encodeURIComponent(ref ?? '')}/program`), enabled: Boolean(ref), staleTime: 30_000, refetchInterval: 120_000, ...opts });

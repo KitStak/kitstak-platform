@@ -573,3 +573,139 @@ export const listContractPrices = scoped(async function listContractPrices(ctx: 
     return [];
   }
 });
+
+/** Outbound orders shipped for one warehouse client on one day (warehouse time zone). */
+export interface WmsShippedDay {
+  readonly clientId: string;
+  readonly workDate: string;
+  /** Units shipped: the items on the order's live shipping labels, else the order's total quantity. */
+  readonly units: string;
+  readonly orders: number;
+  /** What the carrier charged for the live shipping labels the warehouse paid for (`rate`, before any markup). */
+  readonly labelCents: number;
+  /** Orders whose shipping someone else paid for (recipient, third party, collect): no cost here. */
+  readonly ordersNotOurs: number;
+}
+
+/** One shipped package of a warehouse client, newest first, for the job page (read only). */
+export interface WmsShipment {
+  readonly orderId: string;
+  readonly orderCode: string;
+  readonly shippedOn: string | null;
+  readonly status: string;
+  readonly carrier: string | null;
+  readonly service: string | null;
+  readonly trackingNumber: string | null;
+  readonly units: string;
+  /** What the carrier charged the warehouse for the live shipping labels, or null when someone else pays for the shipping or there is no label. */
+  readonly labelCents: number | null;
+  /** The warehouse pays for the shipping (billing blank, Sender or Prepaid). */
+  readonly warehousePays: boolean;
+  readonly path: string;
+}
+
+const SHIPPED_STATUSES = ['Shipped', 'Partially Shipped', 'Delivered'] as const;
+/** Who pays for shipping (`shipping_charges_billing_type`): left blank means the sender. */
+const WAREHOUSE_PAYS = sql`(o.shipping_charges_billing_type is null or o.shipping_charges_billing_type in ('Sender', 'Prepaid'))`;
+
+/** The shipped orders of the given warehouse clients, as SQL over alias `o` with `work_date` in the warehouse zone. */
+async function shippedOrders(schema: string, clientIds: readonly string[], from: string | null): Promise<SQL | null> {
+  if (!(await wmsTableExists(schema, 'shipment_orders'))) return null;
+  const t = (name: string) => wmsTable(schema, name);
+  const zone = (await wmsTableExists(schema, 'warehouses')) ? sql`coalesce((select nullif(wh.timezone, '') from ${t('warehouses')} wh where wh.id = so.warehouse_id), 'UTC')` : sql`'UTC'`;
+  const since = from ? sql`and left(so.shipped_at, 10) >= ${from}` : sql``;
+  return sql`select so.id, so.code, so.client_id, so.status, so.carrier, so.shipping_service, so.tracking_number, so.total_quantity, so.shipping_charges_billing_type, so.shipped_at,
+                    case when so.shipped_at ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then ((so.shipped_at::timestamptz at time zone ${zone})::date)::text else left(so.shipped_at, 10) end as work_date
+               from ${t('shipment_orders')} so
+              where so.client_id in ${textList(clientIds)} and so.status in ${textList(SHIPPED_STATUSES)}
+                and so.shipped_at ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' and so.deleted_at is null and not so.is_merged ${since}`;
+}
+
+/** Per shipped order: units on its live shipping labels and what the carrier charged for them. */
+function labelTotals(schema: string, hasLabels: boolean, hasItems: boolean): SQL {
+  const t = (name: string) => wmsTable(schema, name);
+  if (!hasLabels) return sql`left join lateral (select null::numeric as items, null::numeric as rate_cents, null::text as tracking, null::text as carrier_code, null::text as service_name) l on true`;
+  const items = hasItems
+    ? sql`(select sum(si.quantity) from ${t('shipment_items')} si join ${t('shipments')} s2 on s2.id = si.shipment_id
+            where s2.order_id = o.id and s2.label_type = 'Shipping Label' and s2.label_status = 'Active')`
+    : sql`null::numeric`;
+  return sql`left join lateral (
+               select ${items} as items, sum(round(sh.rate::numeric * 100)) as rate_cents,
+                      min(sh.tracking_number) as tracking, min(sh.carrier_code) as carrier_code, min(sh.service_name) as service_name
+                 from ${t('shipments')} sh
+                where sh.order_id = o.id and sh.label_type = 'Shipping Label' and sh.label_status = 'Active'
+             ) l on true`;
+}
+
+/**
+ * Units shipped and carrier label cost per warehouse client per day (SPEC 8.3, fix F-65). An order
+ * counts on the day it shipped, in its warehouse's time zone, once it is Shipped, Partially Shipped
+ * or Delivered (merged and deleted orders are left out). Label cost is the carrier's `rate` of the
+ * live (not voided) shipping labels, only for orders the warehouse pays shipping for (billing type
+ * blank, Sender or Prepaid); the client's marked up price (`shipping_cost`) is what the bill charges
+ * and is never a cost. Return labels are left out. Answers null when the warehouse cannot be read.
+ */
+export const listShippedByDay = scoped(async function listShippedByDay(ctx: DomainContext, clientIds: readonly string[], from: string | null): Promise<WmsShippedDay[] | null> {
+  const ids = cleanIds(clientIds);
+  if (ids.length === 0) return [];
+  try {
+    const schema = await wmsSchemaFor(ctx);
+    if (!schema) return null;
+    const orders = await shippedOrders(schema, ids, from);
+    if (!orders) return null;
+    const hasLabels = await wmsTableExists(schema, 'shipments');
+    const hasItems = hasLabels && (await wmsTableExists(schema, 'shipment_items'));
+    const found = await rows<{ client_id: string; work_date: string; units: string; orders: number; label_cents: string; not_ours: number }>(
+      siblingDb,
+      sql`select o.client_id, o.work_date, round(sum(coalesce(l.items, o.total_quantity, 0))::numeric, 3)::text as units, count(*)::int as orders,
+                 coalesce(sum(case when ${WAREHOUSE_PAYS} then l.rate_cents else 0 end), 0)::bigint::text as label_cents,
+                 count(*) filter (where not ${WAREHOUSE_PAYS})::int as not_ours
+            from (${orders}) o ${labelTotals(schema, hasLabels, hasItems)}
+           group by o.client_id, o.work_date
+           order by o.client_id, o.work_date`,
+    );
+    return found.map((row) => ({ clientId: row.client_id, workDate: row.work_date, units: row.units, orders: row.orders, labelCents: Number(row.label_cents), ordersNotOurs: row.not_ours }));
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'wms.listShippedByDay', error);
+    return null;
+  }
+});
+
+/** The newest shipped orders of one warehouse client, with tracking (read only, newest first). Null when the warehouse cannot be read. */
+export const listRecentShipments = scoped(async function listRecentShipments(ctx: DomainContext, clientId: string, limit = 20): Promise<WmsShipment[] | null> {
+  const ids = cleanIds([clientId]);
+  if (ids.length === 0) return [];
+  try {
+    const schema = await wmsSchemaFor(ctx);
+    if (!schema) return null;
+    const orders = await shippedOrders(schema, ids, null);
+    if (!orders) return null;
+    const hasLabels = await wmsTableExists(schema, 'shipments');
+    const hasItems = hasLabels && (await wmsTableExists(schema, 'shipment_items'));
+    const found = await rows<{ id: string; code: string; work_date: string | null; status: string; carrier: string | null; service: string | null; tracking: string | null; units: string; rate_cents: string | null; ours: boolean }>(
+      siblingDb,
+      sql`select o.id, o.code, o.work_date, o.status, coalesce(l.carrier_code, o.carrier) as carrier, coalesce(l.service_name, o.shipping_service) as service,
+                 coalesce(o.tracking_number, l.tracking) as tracking, round(coalesce(l.items, o.total_quantity, 0)::numeric, 3)::text as units,
+                 l.rate_cents::bigint::text as rate_cents, ${WAREHOUSE_PAYS} as ours
+            from (${orders}) o ${labelTotals(schema, hasLabels, hasItems)}
+           order by o.shipped_at desc, o.code desc
+           limit ${Math.min(Math.max(limit, 1), 100)}`,
+    );
+    return found.map((row) => ({
+      orderId: row.id,
+      orderCode: row.code,
+      shippedOn: day(row.work_date),
+      status: row.status,
+      carrier: row.carrier,
+      service: row.service,
+      trackingNumber: row.tracking,
+      units: row.units,
+      labelCents: row.ours && row.rate_cents !== null ? Number(row.rate_cents) : null,
+      warehousePays: row.ours,
+      path: `/orders/${encodeURIComponent(row.id)}`,
+    }));
+  } catch (error) {
+    logSoftFail(ctx.orgId, 'wms.listRecentShipments', error);
+    return null;
+  }
+});

@@ -44,6 +44,7 @@ export const qk = {
   jobDays: (ref: string, by?: string) => ['jobs', 'one', ref, 'days', by ?? 'day'] as const,
   jobTaskCosts: (ref: string) => ['jobs', 'one', ref, 'task-costs'] as const,
   jobProgram: (ref: string) => ['jobs', 'one', ref, 'program'] as const,
+  jobShipments: (ref: string) => ['jobs', 'one', ref, 'shipments'] as const,
   programsToLink: (q: string, jobId: string) => ['programs', 'to-link', jobId, q] as const,
   /** The program tracker (PULSE_PROGRAMS_SPEC 4). Every program write invalidates `programsRoot()`. */
   programsRoot: () => ['programs'] as const,

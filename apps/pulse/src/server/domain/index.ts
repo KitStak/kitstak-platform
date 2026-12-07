@@ -18,6 +18,7 @@ export * from './plans';
 export * from './production';
 export * from './job-tasks';
 export * from './job-program';
+export * from './job-shipments';
 export { programCloseCheck, type ProgramCloseCheck, type ProgramSettleRow } from './periods';
 export { syncPrograms, EDGE_READ_FAILED } from './sync-programs';
 export { linkProgramToJob, listProgramsToLink, programForNewJob, programJobTaken } from './program-links';

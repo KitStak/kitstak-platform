@@ -5,7 +5,8 @@
  *
  *  - Each pulled stream row carries a `source_ref` that names the thing it came from
  *    (`wms:built:<workOrderId>:<date>`, `wms:bill:<reportId>:<operation>`, `wms:billrev:<reportId>:<operation>`,
- *    `wms:vas:<recordId>`, `pm:<projectId>:<date>`). A run looks the ref up first and only adds
+ *    `wms:vas:<recordId>`, `wms:shipped:<clientId>:<date>`, `wms:label:<clientId>:<date>`,
+ *    `pm:<projectId>:<date>`). A run looks the ref up first and only adds
  *    what is missing.
  *  - Warehouse extra services and contract rates are in `wms-services.ts`.
  *  - A day a person already typed is adopted (it gets the ref), not added a second time.
@@ -26,7 +27,7 @@ import { orgModuleFlags } from '@/server/entitlements';
 import { integrationAvailability } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
-import { listBilledRevenue, listBillWorkOrderLines, listWorkOrders, workOrderBuildsByDay } from '@/server/integrations/wms';
+import { listBilledRevenue, listBillWorkOrderLines, listShippedByDay, listWorkOrders, workOrderBuildsByDay } from '@/server/integrations/wms';
 import { logSoftFail } from '@/server/integrations/log';
 import { isDomainError } from '@/server/errors';
 import type { LinkTargetType } from '@/lib/constants';
@@ -34,7 +35,7 @@ import type { AppConnectionDTO, ConnectedAppsDTO, LinkedJobDTO, SiblingApp, Sync
 import { inTx, monthStart, rows, uuidArray, type DomainContext } from './_shared';
 import { requirePulse } from './access';
 import { logActivity } from './activity';
-import { deleteRevenue, saveRevenue } from './entries';
+import { deleteCost, deleteRevenue, saveCost, saveRevenue } from './entries';
 import { recomputeJobs } from './job-stats';
 import { setJobStatus } from './jobs';
 import { pullWmsUsage } from './ledger';
@@ -328,6 +329,150 @@ async function syncWms(ctx: DomainContext, tally: Tally): Promise<void> {
   } catch (error) {
     tally.skipped += 1;
     logSoftFail(ctx.orgId, 'sync.wmsServices', error);
+  }
+
+  // 7. Outbound orders shipped for each warehouse client with a job: units per day and label cost.
+  try {
+    await syncShipments(ctx, closed, tally);
+  } catch (error) {
+    tally.skipped += 1;
+    logSoftFail(ctx.orgId, 'sync.wmsShipments', error);
+  }
+}
+
+/** How far back the shipped orders are read on every sync. Older days sit in months that are usually closed. */
+const SHIPPED_DAYS_BACK = 120;
+
+/** Says the shipped units of this job and day come from the warehouse (`wms:shipped:<clientId>:<date>`). */
+const shippedRef = (customerId: string, date: string): string => `wms:shipped:${customerId}:${date}`;
+/** Says the carrier label cost of this job and day comes from the warehouse (`wms:label:<clientId>:<date>`). */
+const labelRef = (customerId: string, date: string): string => `wms:label:${customerId}:${date}`;
+
+/**
+ * Step 7 of the warehouse sync (SPEC 8.3, fix F-65): what the warehouse shipped for each warehouse
+ * client that has a job in Pulse (a `wms_client` link, any revenue source). One job per warehouse
+ * client takes it: the job that earns from the bill, else the job with the oldest link.
+ *
+ *  - Units shipped per day become a production row (`source = 'wms'`, `wms:shipped:<clientId>:<date>`,
+ *    hours to add), adopted from a row a person typed for that job and day like kit built rows. Left
+ *    out for a job whose units come from a work order or a program, so units are never counted twice.
+ *  - The carrier's charge for the labels the warehouse paid for becomes one job cost per day
+ *    (`freight`, `wms:label:<clientId>:<date>`). Shipping the recipient or a third party pays for is
+ *    not a cost here (`listShippedByDay`). A day whose cost went away is taken out again.
+ *  - Closed months are skipped and counted. Nothing is written or removed after a failed read.
+ */
+async function syncShipments(ctx: DomainContext, closed: ReadonlySet<string>, tally: Tally): Promise<void> {
+  const links = (await linkRows(ctx, ['wms_client'])).filter((link) => ['planned', 'active', 'on_hold'].includes(link.job_status));
+  if (links.length === 0) return;
+  const flags = await rows<{ id: string; program_job: boolean; work_order: boolean }>(
+    db,
+    sql`SELECT j.id, j.program_job, EXISTS (SELECT 1 FROM pulse.job_links w WHERE w.job_id = j.id AND w.target_type = 'wms_work_order') AS work_order
+          FROM pulse.jobs j WHERE j.org_id = ${ctx.orgId} AND j.id = ANY(${uuidArray([...new Set(links.map((link) => link.job_id))])})`,
+  );
+  const flagOf = new Map(flags.map((row) => [row.id, row]));
+  // One job per warehouse client: the bill job first, then the oldest link (links come oldest first).
+  const jobOf = new Map<string, LinkRow>();
+  for (const link of links) {
+    const have = jobOf.get(link.target_id);
+    if (!have || (have.revenue_source !== 'wms_bill' && link.revenue_source === 'wms_bill')) jobOf.set(link.target_id, link);
+  }
+  const from = new Date(Date.now() - SHIPPED_DAYS_BACK * 86_400_000).toISOString().slice(0, 10);
+  const days = await listShippedByDay(ctx, [...jobOf.keys()], from);
+  if (days === null) {
+    tally.skipped += 1;
+    return;
+  }
+  tally.counts.shippedDays = days.length;
+  const seenCost = new Set<string>();
+  for (const shipped of days) {
+    const link = jobOf.get(shipped.clientId);
+    if (!link) continue;
+    const isClosed = closed.has(monthStart(shipped.workDate));
+    const flag = flagOf.get(link.job_id);
+    // Units: never for a job that takes its units from a work order or a program.
+    if (Number(shipped.units) > 0 && !flag?.work_order && !(flag?.program_job && link.revenue_source !== 'wms_bill')) {
+      const ref = shippedRef(shipped.clientId, shipped.workDate);
+      try {
+        const existing = await entryByRef(ctx, ref);
+        if (isClosed) {
+          if (!existing || !sameNumber(existing.units_good, shipped.units)) tally.skippedClosed += 1;
+        } else if (existing) {
+          if (!sameNumber(existing.units_good, shipped.units) && existing.source === 'wms' && !lockedFields(existing).includes('unitsGood')) {
+            await updatePulledEntry(ctx, link, existing, { unitsGood: shipped.units });
+            tally.updated += 1;
+          }
+        } else {
+          const [typed] = await rows<EntryRow>(
+            db,
+            sql`SELECT ${ENTRY_COLUMNS} FROM pulse.production_entries e
+                 WHERE e.org_id = ${ctx.orgId} AND e.job_id = ${link.job_id} AND e.work_date = ${shipped.workDate}::date AND e.shift = 'day'
+                   AND e.source_ref IS NULL AND e.deleted_at IS NULL
+                 ORDER BY e.created_at LIMIT 1`,
+          );
+          if (typed) {
+            await updatePulledEntry(ctx, link, typed, { sourceRef: ref, adoptedFrom: 'wms', unitsGood: Number(typed.units_good) === 0 ? shipped.units : undefined });
+            tally.updated += 1;
+          } else {
+            await saveProductionEntry(ctx, { jobId: link.job_id, workDate: shipped.workDate, shift: 'day', laborClassId: link.default_labor_class_id, unitsGood: shipped.units, hours: '0', hoursConfirmed: false, note: 'Shipped from the warehouse. Add people and hours.', source: 'wms', sourceRef: ref });
+            tally.created += 1;
+          }
+        }
+      } catch (error) {
+        if (isClosedMonth(error)) tally.skippedClosed += 1;
+        else tally.skipped += 1;
+      }
+    }
+    // Carrier labels the warehouse paid for.
+    if (shipped.labelCents > 0) {
+      const ref = labelRef(shipped.clientId, shipped.workDate);
+      seenCost.add(ref);
+      const [have] = await rows<{ id: string; job_id: string | null; amount_cents: string; cost_date: string }>(
+        db,
+        sql`SELECT id, job_id, amount_cents::text AS amount_cents, cost_date::text AS cost_date FROM pulse.cost_entries
+             WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref = ${ref} AND deleted_at IS NULL LIMIT 1`,
+      );
+      if (have && Number(have.amount_cents) === shipped.labelCents && have.job_id === link.job_id) continue;
+      if (isClosed) {
+        tally.skippedClosed += 1;
+        continue;
+      }
+      try {
+        await saveCost(ctx, {
+          id: have?.id ?? null,
+          jobId: link.job_id,
+          costDate: shipped.workDate,
+          category: 'freight',
+          amountCents: shipped.labelCents,
+          vendor: 'Carrier labels',
+          reference: `${shipped.orders} ${shipped.orders === 1 ? 'order' : 'orders'} shipped`,
+          note: 'Carrier labels the warehouse paid for, from the warehouse. Shipping the recipient or a third party pays for is left out.',
+          source: 'wms',
+          sourceRef: ref,
+        });
+        if (have) tally.updated += 1;
+        else tally.created += 1;
+      } catch (error) {
+        if (isClosedMonth(error)) tally.skippedClosed += 1;
+        else tally.skipped += 1;
+      }
+    }
+  }
+  tally.counts.labelCostDays = seenCost.size;
+  // A label cost the warehouse no longer has (a voided label, a day read again) goes, in open months only.
+  const gone = await rows<{ id: string; source_ref: string; cost_date: string }>(
+    db,
+    sql`SELECT id, source_ref, cost_date::text AS cost_date FROM pulse.cost_entries
+         WHERE org_id = ${ctx.orgId} AND source = 'wms' AND source_ref LIKE 'wms:label:%' AND deleted_at IS NULL AND cost_date >= ${from}::date`,
+  );
+  for (const row of gone) {
+    // Only for the warehouse clients read now: a client with no open job keeps what it had.
+    if (seenCost.has(row.source_ref) || !jobOf.has(row.source_ref.split(':')[2] ?? '') || closed.has(monthStart(row.cost_date))) continue;
+    try {
+      await deleteCost(ctx, row.id);
+      tally.updated += 1;
+    } catch {
+      tally.skipped += 1;
+    }
   }
 }
 
