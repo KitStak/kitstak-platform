@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { PLANNED_PRICE_NOTE, priceInWords } from '@/lib/pricing';
+import { PLANNED_PRICE_NOTE, startingPrice } from '@/lib/pricing';
 import { AppIcon } from '../app-icon';
 import { COMING_SOON, ROUTES, isAppLive, startLink } from '../site-links';
 import type { AnnouncedAppId } from '../site-links';
@@ -93,7 +93,7 @@ export function ComingSoon({
                   <span className={styles.cardName}>{card.name}</span>
                   <span className={styles.cardSoon}>{COMING_SOON}</span>
                   <span className={styles.cardPrice} title={PLANNED_PRICE_NOTE}>
-                    {priceInWords(card.id)}
+                    {startingPrice(card.id)}
                   </span>
                 </header>
                 <h3 className={styles.cardTitle}>{card.title}</h3>

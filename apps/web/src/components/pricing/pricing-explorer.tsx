@@ -5,11 +5,14 @@ import { useEffect, useState } from 'react';
 import {
   PLANNED_PRICE_NOTE,
   TRIAL_LINE,
+  WMS_ORDERS_EXTRA,
+  WMS_ORDERS_INCLUDED,
   YEARLY_OFF,
-  includedSeatsLabel,
-  minimumLabel,
+  extraPrice,
+  isTiered,
   monthlyTerms,
   priceOf,
+  tierRows,
   unitPerMonth,
   unitPerYear,
 } from '@/lib/pricing';
@@ -37,9 +40,43 @@ import styles from './pricing.module.css';
 function yearlyLine(product: PricedProductId, interval: BillingInterval): string {
   const price = priceOf(product);
   if (interval === 'monthly') return `Save ${YEARLY_OFF} when you pay yearly.`;
-  return price.quantityFrom === 'flat'
-    ? `Paid yearly: ${unitPerYear(product)} each year.`
+  return isTiered(product)
+    ? `Paid yearly, shown by the month. Starter is ${unitPerYear(product)} a year.`
     : `Paid yearly: ${unitPerYear(product)} per ${price.unit} each year.`;
+}
+
+/**
+ * What the price covers: the three tiers and the price per extra unit, or for the WMS the orders
+ * each warehouse includes. Tier prices follow the monthly and yearly switch.
+ */
+function PriceDetails({ product, interval }: { readonly product: PricedProductId; readonly interval: BillingInterval }) {
+  const rows = tierRows(product, interval);
+  const extra = extraPrice(product);
+  if (rows.length === 0) {
+    return (
+      <ul className={styles.cardFacts} data-testid={`price-card-facts-${product}`}>
+        <li>{WMS_ORDERS_INCLUDED}.</li>
+        <li>{WMS_ORDERS_EXTRA}.</li>
+      </ul>
+    );
+  }
+  return (
+    <>
+      <table className={styles.tiers} data-testid={`price-card-tiers-${product}`}>
+        <caption className="visually-hidden">Tiers for {priceOf(product).shortName}, price a month</caption>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <th scope="row">{row.name}</th>
+              <td>{row.reach}</td>
+              <td className="numeral">{row.price}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {extra ? <p className={styles.cardExtra}>{extra} a month.</p> : null}
+    </>
+  );
 }
 
 interface PriceCardProps {
@@ -49,8 +86,6 @@ interface PriceCardProps {
 
 function PriceCard({ product, interval }: PriceCardProps) {
   const price = priceOf(product);
-  const seats = includedSeatsLabel(product);
-  const minimum = minimumLabel(product);
   const isOpen = isAppLive(product);
   const walkthrough = startLink(product);
   const availability = availabilityLabel(product);
@@ -63,15 +98,13 @@ function PriceCard({ product, interval }: PriceCardProps) {
       </header>
       <p className={styles.cardLine}>{price.tagline}</p>
       <p className={styles.cardPrice}>
+        {isTiered(product) ? <span className={styles.cardFrom}>From</span> : null}
         <span className={`numeral ${styles.cardFigure}`} data-testid={`price-card-figure-${product}`}>
           {unitPerMonth(product, interval)}
         </span>
-        <span className={styles.cardTerms}>
-          {monthlyTerms(product)}
-          {seats ? `. ${seats}.` : ''}
-          {minimum ? `. ${minimum}.` : ''}
-        </span>
+        <span className={styles.cardTerms}>{monthlyTerms(product)}</span>
       </p>
+      <PriceDetails product={product} interval={interval} />
       <p className={styles.cardYearly}>{yearlyLine(product, interval)}</p>
       {/* A product whose app is not open yet gets a walkthrough, not a start button. */}
       {isOpen ? (
@@ -100,7 +133,6 @@ function PriceCard({ product, interval }: PriceCardProps) {
  */
 function PlannedPriceCard({ product, interval }: { readonly product: PlannedProductId; readonly interval: BillingInterval }) {
   const price = priceOf(product);
-  const seats = includedSeatsLabel(product);
   const notify = startLink(product);
   return (
     <article className={styles.card} data-product={product} data-planned data-testid={`price-card-${product}`}>
@@ -111,14 +143,13 @@ function PlannedPriceCard({ product, interval }: { readonly product: PlannedProd
       </header>
       <p className={styles.cardLine}>{price.tagline}</p>
       <p className={styles.cardPrice}>
+        {isTiered(product) ? <span className={styles.cardFrom}>From</span> : null}
         <span className={`numeral ${styles.cardFigure}`} data-testid={`price-card-figure-${product}`}>
           {unitPerMonth(product, interval)}
         </span>
-        <span className={styles.cardTerms}>
-          {monthlyTerms(product)}
-          {seats ? `. ${seats}.` : ''}
-        </span>
+        <span className={styles.cardTerms}>{monthlyTerms(product)}</span>
       </p>
+      <PriceDetails product={product} interval={interval} />
       <p className={styles.cardYearly}>
         {yearlyLine(product, interval)} {PLANNED_PRICE_NOTE}
       </p>

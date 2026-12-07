@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
-import { BUNDLE_OFF, TRIAL_LENGTH, priceInWords } from '@/lib/pricing';
+import { BUNDLE_OFF, TRIAL_LENGTH, startingPrice } from '@/lib/pricing';
 import { ROUTES, availabilityLabel, comingSoonSentence, isAppLive, startLink, START_LABEL, HELP_LABEL, startFreeHref } from '../site-links';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
@@ -227,7 +227,7 @@ export function Lineup() {
                   <AppIcon app={card.id} size={56} />
                   <span className={styles.cardName}>{card.name}</span>
                   {availability ? <span className={styles.cardSoon}>{availability}</span> : null}
-                  <span className={styles.cardPrice}>{priceInWords(card.id)}</span>
+                  <span className={styles.cardPrice}>{startingPrice(card.id)}</span>
                 </header>
                 <h3 className={styles.cardTitle}>{card.title}</h3>
                 <p className={styles.cardBody}>{card.body}</p>

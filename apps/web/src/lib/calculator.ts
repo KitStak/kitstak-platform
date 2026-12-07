@@ -41,3 +41,35 @@ export function selectionFromSearch(search: string, base: PlanSelection): PlanSe
     interval,
   });
 }
+
+/**
+ * The counts a size slider stops on, up to `max`: every count to 50, then steps of 5 to 100, 10 to
+ * 200, 25 to 500 and 50 after that. Small teams can hit any number; 500 users is still one drag.
+ */
+export function sliderStops(max: number): readonly number[] {
+  const stops: number[] = [];
+  const bands: readonly (readonly [number, number])[] = [
+    [50, 1],
+    [100, 5],
+    [200, 10],
+    [500, 25],
+    [Number.POSITIVE_INFINITY, 50],
+  ];
+  let from = 0;
+  for (const [upTo, step] of bands) {
+    for (let value = from + step; value <= Math.min(upTo, max); value += step) stops.push(value);
+    if (upTo >= max) break;
+    from = upTo;
+  }
+  if (stops[stops.length - 1] !== max) stops.push(max);
+  return stops;
+}
+
+/** The slider position for a count: the last stop at or below it, so a typed 57 sits on 55. */
+export function stopIndexFor(value: number, stops: readonly number[]): number {
+  let index = 0;
+  for (let i = 0; i < stops.length; i += 1) {
+    if ((stops[i] ?? 0) <= value) index = i;
+  }
+  return index;
+}

@@ -10,13 +10,21 @@ import {
   BUNDLE_OFF,
   CATALOG,
   BUNDLE_RULE,
+  TALK_TO_US_PEOPLE,
+  TALK_TO_US_SEATS,
   TRIAL_DAYS,
+  WMS_ORDERS_EXTRA,
+  WMS_ORDERS_INCLUDED,
   WMS_TRIAL_DAYS,
   YEARLY_OFF,
-  includedSeatsLabel,
+  extraPrice,
+  formatMoney,
+  listPrice,
   midMonthSeatExample,
+  monthlyTerms,
   priceInWords,
   priceOf,
+  tiersInWords,
 } from '@/lib/pricing';
 
 export const HERO = {
@@ -32,7 +40,7 @@ export const PLANNED_LEAD = `${comingSoonNames()} ${COMING_SOON_APPS.length === 
 
 export const CALCULATOR = {
   title: 'Price your plan.',
-  lead: 'Switch apps on and set your size. This is the total you see at sign-up and on your invoice, to the cent.',
+  lead: 'Switch apps on and slide to your size. This is the total you see at sign-up and on your invoice, to the cent.',
 } as const;
 
 export interface BillingRule {
@@ -55,8 +63,8 @@ export const BILLING_RULES: readonly BillingRule[] = [
   {
     title: 'Changes start right away',
     lines: [
-      'Add or remove seats, warehouses, people or apps any time. You pay only for the days left.',
-      `Add 1 CRM seat halfway through the month and you pay ${seat.today} today, then ${seat.eachMonth} more each month.`,
+      'Add or remove users, warehouses, people or apps any time. You pay only for the days left.',
+      `Add 1 CRM user past your tier halfway through a month. You pay ${seat.today} today, then ${seat.eachMonth} more each month.`,
       'Remove something and the unused part becomes credit on your next bill.',
       'A day that has started counts as used. So you pay for today when you add, and credit is for the full days left.',
     ],
@@ -77,8 +85,8 @@ export const BILLING_RULES: readonly BillingRule[] = [
   },
 ];
 
-const pulseSeats = priceOf('pulse').includedSeats;
-const ledgerSeats = priceOf('ledger').includedSeats;
+/** "$6": what one user past a tier costs for an app. */
+const extraEach = (id: 'crm' | 'pulse') => formatMoney(priceOf(id).unitMonthlyCents, { trimZeroCents: true });
 
 export const PRICING_FAQ: readonly FaqItem[] = [
   {
@@ -92,6 +100,10 @@ export const PRICING_FAQ: readonly FaqItem[] = [
   {
     question: 'Can I change seats later?',
     answer: 'Yes. Any time. You pay only for the days left.',
+  },
+  {
+    question: 'How do the tiers work?',
+    answer: `Each app priced per user has Starter, Team and Business tiers. Every tier has every feature. A tier only sets how many people it covers. Past a tier, each extra user is ${extraEach('crm')} for the CRM and Projects, and ${extraEach('pulse')} for Pulse and Ledger. You always pay the cheapest way to cover your team.`,
   },
   {
     question: 'Can I cancel?',
@@ -115,19 +127,27 @@ export const PRICING_FAQ: readonly FaqItem[] = [
   },
   {
     question: 'How many people can use Pulse?',
-    answer: `${includedSeatsLabel('pulse')}. That is ${pulseSeats} people for one flat price. For a bigger team, talk to us.`,
+    answer: `As many as you need. Pulse is priced per user, like the CRM. ${tiersInWords('pulse')}`,
   },
   {
     question: 'How many people can use Ledger?',
-    answer: `${includedSeatsLabel('ledger')}. That is ${ledgerSeats} people for one flat price. For a bigger team, talk to us.`,
+    answer: `As many as you need. Ledger is priced per user, like Pulse. ${tiersInWords('ledger')}`,
   },
   {
     question: 'Who counts as a person in Crew?',
-    answer: `Everyone Crew schedules, temps included. ${priceInWords('crew')}, for at least ${priceOf('crew').minQuantity} people. They do not need a login.`,
+    answer: `Everyone Crew schedules, temps included. They do not need a login. Crew starts at ${listPrice('crew')} ${monthlyTerms('crew')}. Then ${extraPrice('crew')}.`,
+  },
+  {
+    question: 'How many orders does the WMS include?',
+    answer: `${WMS_ORDERS_INCLUDED}, pooled across your warehouses. Past that it is ${WMS_ORDERS_EXTRA}, added to your next bill.`,
+  },
+  {
+    question: 'Do you have a plan for a big team?',
+    answer: `The same prices work at any size. Above ${TALK_TO_US_SEATS} users or ${TALK_TO_US_PEOPLE} people on the floor, talk to us for help moving in. You can still start on your own.`,
   },
   ...COMING_SOON_APPS.map((id) => ({
     question: `When can I buy ${announcedName(id)}?`,
-    answer: `Not yet. It is planned at ${priceInWords(id)}${includedSeatsLabel(id) ? `, ${includedSeatsLabel(id)?.toLowerCase()}` : ''}. Ask to be told when it opens.`,
+    answer: `Not yet. It is planned ${priceInWords(id)}. Ask to be told when it opens.`,
   })),
   {
     question: 'Is sales tax included?',

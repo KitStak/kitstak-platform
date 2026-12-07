@@ -10,11 +10,13 @@ import {
   TRIAL_LINE,
   formatMoney,
   isBundle,
+  WMS_ORDERS_INCLUDED,
   listPrice,
   monthlyTerms,
   normalizeSelection,
   priceOf,
   quote,
+  tierNote,
 } from '@/lib/pricing';
 import { CALCULATOR_START, selectionFromSearch } from '@/lib/calculator';
 import type { CalculatorSource } from '@/lib/calculator';
@@ -33,7 +35,7 @@ import {
   HELP_LABEL,
 } from '../site-links';
 import type { ProductId } from '../site-links';
-import { BillingToggle, QuoteSummary, StakVisual, Stepper, perPeriod } from './stak-parts';
+import { BillingToggle, QuoteSummary, SizeSlider, StakVisual, Stepper, perPeriod } from './stak-parts';
 import styles from './bundle-calculator.module.css';
 
 function joinNames(names: readonly string[]): string {
@@ -57,18 +59,17 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
   const bundled = isBundle(stack);
   const set = (patch: Partial<PlanSelection>) => onChange(normalizeSelection({ ...selection, ...patch }));
 
-  // The seat count sets the price for the CRM and Projects, and the team limit for Pulse and Ledger.
-  const signsIn = (id: ProductId) => {
-    const price = priceOf(id);
-    return price.quantityFrom === 'seats' || (price.quantityFrom === 'flat' && price.includedSeats !== null);
-  };
-  const usesSeats = stack.some(signsIn);
-  const perUser = stack.filter((id) => priceOf(id).quantityFrom === 'seats').map((id) => START_NAME[id]);
-  const flatTeam = stack.filter((id) => signsIn(id) && priceOf(id).quantityFrom === 'flat').map((id) => START_NAME[id]);
+  // One user count prices every app priced per user: CRM, Projects, Pulse and Ledger.
+  const signsIn = (id: ProductId) => priceOf(id).quantityFrom === 'seats';
+  const perUser = stack.filter(signsIn);
+  const usesSeats = perUser.length > 0;
   const seatApps = PRODUCT_IDS.filter(signsIn).map((id) => START_NAME[id]);
   const usesWarehouses = stack.some((id) => priceOf(id).quantityFrom === 'warehouses');
   // Crew is priced per person on the floor, temps included, whether or not they sign in.
   const usesFloor = stack.some((id) => priceOf(id).quantityFrom === 'people');
+  // The tier each count lands on. Every app priced per user has the same tier sizes.
+  const seatTier = tierNote(perUser[0] ?? 'crm', seats);
+  const floorTier = tierNote('crew', people);
   // Apps priced here that cannot be set up yet. They are left out of the sign-up link.
   const startable = startableStack(stack);
   const waiting = stack.filter((id) => !startable.includes(id)).map((id) => START_NAME[id]);
@@ -129,22 +130,24 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
           <div className={styles.sizes}>
             <div className={styles.size} data-off={!usesSeats || undefined} inert={!usesSeats}>
               <span>
-                <span className={styles.sizeName}>People on your team</span>
+                <span className={styles.sizeName}>Users</span>
                 <span className={styles.sizeNote}>
-                  {perUser.length > 0
-                    ? `Everyone who signs in to ${joinNames(perUser)}`
-                    : flatTeam.length > 0
-                      ? `Everyone who signs in to ${joinNames(flatTeam)}`
-                      : `For ${joinNames(seatApps)}`}
+                  {usesSeats ? `Everyone who signs in to ${joinNames(perUser.map((id) => START_NAME[id]))}` : `For ${joinNames(seatApps)}`}
                 </span>
+                {usesSeats ? (
+                  <span className={styles.sizeTier} data-testid="plan-seats-tier">
+                    {seatTier}
+                  </span>
+                ) : null}
               </span>
               <Stepper
-                label="people"
+                label="users"
                 value={seats}
                 max={MAX_SEATS}
                 onChange={(next) => set({ seats: next })}
                 testId="plan-seats"
               />
+              <SizeSlider label="users" value={seats} max={MAX_SEATS} onChange={(next) => set({ seats: next })} testId="plan-seats-slider" />
             </div>
             <div className={styles.size} data-off={!usesWarehouses || undefined} inert={!usesWarehouses}>
               <span>
@@ -152,6 +155,7 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
                 <span className={styles.sizeNote}>
                   {usesWarehouses ? 'Buildings you keep stock in' : 'For the WMS'}
                 </span>
+                {usesWarehouses ? <span className={styles.sizeTier}>{WMS_ORDERS_INCLUDED}</span> : null}
               </span>
               <Stepper
                 label="warehouses"
@@ -160,6 +164,13 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
                 onChange={(next) => set({ warehouses: next })}
                 testId="plan-warehouses"
               />
+              <SizeSlider
+                label="warehouses"
+                value={warehouses}
+                max={MAX_WAREHOUSES}
+                onChange={(next) => set({ warehouses: next })}
+                testId="plan-warehouses-slider"
+              />
             </div>
             <div className={styles.size} data-off={!usesFloor || undefined} inert={!usesFloor}>
               <span>
@@ -167,6 +178,11 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
                 <span className={styles.sizeNote}>
                   {usesFloor ? 'Everyone Crew schedules, temps included' : 'For Crew'}
                 </span>
+                {usesFloor ? (
+                  <span className={styles.sizeTier} data-testid="plan-people-tier">
+                    {floorTier}
+                  </span>
+                ) : null}
               </span>
               <Stepper
                 label="people on the floor"
@@ -174,6 +190,13 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
                 max={MAX_PEOPLE}
                 onChange={(next) => set({ people: next })}
                 testId="plan-people"
+              />
+              <SizeSlider
+                label="people on the floor"
+                value={people}
+                max={MAX_PEOPLE}
+                onChange={(next) => set({ people: next })}
+                testId="plan-people-slider"
               />
             </div>
           </div>
