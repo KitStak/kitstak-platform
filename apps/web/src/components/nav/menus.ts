@@ -175,7 +175,7 @@ const PRODUCT_RAIL: readonly RailItem[] = [
             label: 'One sign-in',
             note: 'Switch apps without signing in again.',
           },
-          { href: ROUTES.pricing, label: 'Simple pricing', note: 'Per app, per seat, monthly or yearly.' },
+          { href: ROUTES.pricing, label: 'Simple pricing', note: 'Per app, by team size, monthly or yearly.' },
         ],
       },
     ],

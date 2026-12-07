@@ -55,6 +55,51 @@
   line-height: 1.35;
   color: var(--text-muted);
 }
+.from {
+  align-self: flex-start;
+  margin-top: 14px;
+  font-size: var(--type-base);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+}
+/* The three tiers: name, who it covers, price a month. */
+.tiers {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: var(--type-base);
+}
+.tiers th,
+.tiers td {
+  padding: 8px 0;
+  border-top: 1px solid var(--border-subtle);
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.tiers th {
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+.tiers td:last-child {
+  text-align: right;
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.facts {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-base);
+  color: var(--text-secondary);
+}
+.facts li {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
 .seats {
   margin-top: 12px;
   font-size: var(--type-sm);

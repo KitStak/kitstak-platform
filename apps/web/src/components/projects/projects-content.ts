@@ -156,7 +156,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     question: 'How is it priced?',
     answer:
-      'Per user, like the CRM. One user count covers both when you run them together, and stacking it with another product takes the bundle saving off each.',
+      'Per user, like the CRM, with Starter, Team and Business tiers. One user count covers both when you run them together. With two or more apps, every app but your largest gets the bundle saving.',
   },
   {
     question: 'Can we bring our own way of working?',

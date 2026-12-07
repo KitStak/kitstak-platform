@@ -1,16 +1,20 @@
 import Link from 'next/link';
 import {
   BUNDLE_OFF,
-  MORE_SEATS_ACTION,
   PLANNED_PRICE_NOTE,
+  TALK_TO_US_ACTION,
+  TALK_TO_US_PEOPLE,
+  TALK_TO_US_SEATS,
   TRIAL_LINE,
+  WMS_ORDERS_EXTRA,
+  WMS_ORDERS_INCLUDED,
   YEARLY_OFF,
-  includedSeatsLabel,
-  minimumLabel,
+  extraPrice,
+  isTiered,
   listPrice,
   monthlyTerms,
-  moreSeatsPrompt,
   priceOf,
+  tierRows,
 } from '@/lib/pricing';
 import type { PricedProductId } from '@/lib/pricing';
 import { trialUrl } from '@/lib/stak';
@@ -43,9 +47,10 @@ export function PriceBand({ product, included }: PriceBandProps) {
   const isPlanned = !isOpen && isAnnouncedApp(product);
   const walkthrough = startLink(product);
   const availability = availabilityLabel(product);
-  const seats = includedSeatsLabel(product);
-  const moreSeats = moreSeatsPrompt(product);
-  const minimum = minimumLabel(product);
+  const tiered = isTiered(product);
+  const tiers = tierRows(product);
+  const extra = extraPrice(product);
+  const bigTeam = price.quantityFrom === 'people' ? `${TALK_TO_US_PEOPLE} people` : `${TALK_TO_US_SEATS} users`;
   return (
     <section id="pricing" className={`section ${styles.band}`} aria-labelledby="pricing-heading">
       <div className={`container ${styles.grid}`}>
@@ -54,8 +59,9 @@ export function PriceBand({ product, included }: PriceBandProps) {
             One price. Everything in it.
           </h2>
           <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
-            You get the whole product, not a starter tier. And it costs less when you run it alongside the
-            others.
+            {tiered
+              ? 'Every tier gets the whole product. A tier only sets how many people it covers. It costs less when you run it alongside the others.'
+              : 'You get the whole product in every warehouse. And it costs less when you run it alongside the others.'}
           </p>
           <ul className={styles.included}>
             {included.map((item, i) => (
@@ -75,15 +81,34 @@ export function PriceBand({ product, included }: PriceBandProps) {
             {availability ? <span className={styles.soon}>{availability}</span> : null}
           </p>
           <p className={styles.amount}>
+            {tiered ? <span className={styles.from}>From</span> : null}
             <span className={`numeral ${styles.figure}`}>{listPrice(product)}</span>
             <span className={styles.per}>{monthlyTerms(product)}</span>
           </p>
-          {seats && moreSeats ? (
+          {tiers.length > 0 ? (
+            <table className={styles.tiers} data-testid="price-band-tiers">
+              <caption className="visually-hidden">Tiers for {price.shortName}, price a month</caption>
+              <tbody>
+                {tiers.map((row) => (
+                  <tr key={row.name}>
+                    <th scope="row">{row.name}</th>
+                    <td>{row.reach}</td>
+                    <td className="numeral">{row.price}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <ul className={styles.facts} data-testid="price-band-orders">
+              <li>{WMS_ORDERS_INCLUDED}, pooled across your warehouses.</li>
+              <li>{WMS_ORDERS_EXTRA}, added to your next bill.</li>
+            </ul>
+          )}
+          {extra ? (
             <p className={styles.seats}>
-              {seats}. {moreSeats} <Link href={ROUTES.contact}>{MORE_SEATS_ACTION}</Link>
+              {extra} a month. Over {bigTeam}? <Link href={ROUTES.contact}>{TALK_TO_US_ACTION}</Link>.
             </p>
           ) : null}
-          {minimum ? <p className={styles.seats}>{minimum}.</p> : null}
           <p className={styles.bundleLine}>
             <strong>Save {BUNDLE_OFF}</strong> on every app but your largest when you have two or more. Save {YEARLY_OFF} more
             when you pay yearly.

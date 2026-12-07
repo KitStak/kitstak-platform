@@ -106,10 +106,60 @@
   font-variant-numeric: tabular-nums;
 }
 .cardTerms {
-  min-height: 2.8em;
+  min-height: 1.4em;
   font-size: var(--type-base);
   line-height: 1.4;
   color: var(--text-secondary);
+}
+.cardFrom {
+  font-size: var(--type-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+  margin-bottom: -8px;
+}
+/* The three tiers: name, who it covers, price a month. */
+.tiers {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: var(--type-sm);
+}
+.tiers th,
+.tiers td {
+  padding: 7px 0;
+  border-top: 1px solid var(--border-subtle);
+  text-align: left;
+  font-weight: var(--weight-regular, 400);
+  color: var(--text-secondary);
+}
+.tiers th {
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+.tiers td:last-child {
+  text-align: right;
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cardExtra {
+  margin-top: 8px;
+  font-size: var(--type-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+}
+.cardFacts {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-sm);
+  color: var(--text-secondary);
+}
+.cardFacts li {
+  padding: 7px 0 0;
+  border-top: 1px solid var(--border-subtle);
 }
 .cardYearly {
   margin-top: 12px;

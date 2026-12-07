@@ -163,9 +163,10 @@
 }
 .size {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
   padding: 16px 0;
   border-bottom: 1px solid var(--border-default);
   transition: opacity var(--duration-slow) var(--ease-out);
@@ -181,6 +182,18 @@
   display: block;
   font-size: var(--type-sm);
   color: var(--text-muted);
+}
+/* The tier a count lands on, or what each warehouse includes. */
+.sizeTier {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--type-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+}
+/* The slider sits on its own line under the name and the stepper. */
+.size > input[type='range'] {
+  flex: 1 0 100%;
 }
 
 .result {

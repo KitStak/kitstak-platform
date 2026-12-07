@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import {
   BUNDLE_OFF,
-  MORE_SEATS_ACTION,
-  OVER_SEATS_ACTION,
+  TALK_TO_US_ACTION,
+  TALK_TO_US_NOTE,
+  TALK_TO_US_SELF_SERVE,
   YEARLY_OFF,
   formatMoney,
-  moreSeatsPrompt,
   quoteSummaryLines,
 } from '@/lib/pricing';
+import { sliderStops, stopIndexFor } from '@/lib/calculator';
 import type { BillingInterval, Quote } from '@/lib/pricing';
 import { PRODUCT_IDS, ROUTES } from '../site-links';
 import type { ProductId, SiteProductId, Stack } from '../site-links';
@@ -82,9 +83,6 @@ export function QuoteSummary({ quote }: QuoteSummaryProps) {
   }
   const rows = quoteSummaryLines(quote);
   const saved = savingsLine(quote);
-  const products = quote.lines.map((line) => line.product);
-  // A flat product covers a set number of seats. Above that there is no listed price.
-  const moreSeats = products.map(moreSeatsPrompt).find((prompt) => prompt !== null) ?? null;
   return (
     <div data-testid="quote-summary">
       <ul className={styles.lines}>
@@ -136,13 +134,10 @@ export function QuoteSummary({ quote }: QuoteSummaryProps) {
       ) : quote.lines.length === 1 ? (
         <p className={styles.saved}>Add a second app and save {BUNDLE_OFF} on the smaller one.</p>
       ) : null}
-      {quote.pulseSeatNote ? (
-        <p className={styles.overSeats}>
-          {quote.pulseSeatNote} For a bigger team, <Link href={ROUTES.contact}>{OVER_SEATS_ACTION}</Link>.
-        </p>
-      ) : moreSeats ? (
-        <p className={styles.fine}>
-          {moreSeats} <Link href={ROUTES.contact}>{MORE_SEATS_ACTION}</Link>
+      {/* A big team still buys here. The link is an offer of help, not a wall. */}
+      {quote.talkToUs ? (
+        <p className={styles.overSeats} data-testid="quote-talk-to-us">
+          {TALK_TO_US_NOTE} <Link href={ROUTES.contact}>{TALK_TO_US_ACTION}</Link>. {TALK_TO_US_SELF_SERVE}
         </p>
       ) : null}
     </div>
@@ -217,6 +212,40 @@ export function Stepper({ label, value, min = 1, max, onChange, testId }: Steppe
         <span aria-hidden>+</span>
       </button>
     </div>
+  );
+}
+
+interface SizeSliderProps {
+  /** What is counted, in lower case and plural: "users", "warehouses". */
+  readonly label: string;
+  readonly value: number;
+  readonly max: number;
+  readonly onChange: (value: number) => void;
+  /** For tests: the slider gets this id. */
+  readonly testId?: string;
+}
+
+/**
+ * A slider for a count, beside the stepper that sets it exactly. Small counts move one at a time and
+ * big ones in larger steps (see `sliderStops`), so 1 to 35 is easy to hit and 500 is still in reach.
+ */
+export function SizeSlider({ label, value, max, onChange, testId }: SizeSliderProps) {
+  const stops = sliderStops(max);
+  const index = stopIndexFor(value, stops);
+  return (
+    <input
+      type="range"
+      className={styles.slider}
+      min={0}
+      max={stops.length - 1}
+      step={1}
+      value={index}
+      aria-label={`Drag to set ${label}`}
+      aria-valuetext={`${value} ${label}`}
+      data-testid={testId}
+      onChange={(event) => onChange(stops[Number(event.target.value)] ?? value)}
+      style={{ '--fill': `${(index / Math.max(1, stops.length - 1)) * 100}%` } as React.CSSProperties}
+    />
   );
 }
 

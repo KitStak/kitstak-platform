@@ -6,12 +6,14 @@ import {
   MAX_PEOPLE,
   MAX_SEATS,
   MAX_WAREHOUSES,
-  MORE_SEATS_ACTION,
   TRIAL_LINE,
-  includedSeatsLabel,
-  moreSeatsPrompt,
-  priceInWords,
+  WMS_ORDERS_INCLUDED,
+  extraPrice,
+  listPrice,
+  monthlyTerms,
+  tierNote,
 } from '@/lib/pricing';
+import type { ProductId } from '@/lib/pricing';
 import {
   BUSINESS_TYPES,
   CRM_BOARDS,
@@ -268,17 +270,47 @@ export function BusinessStep({ answers, update }: StepProps) {
 
 /* ------------------------------------------------------------------ 3. Shape */
 
-/** One seat count for the apps priced per user: the CRM and Projects share a sign-in. */
+/**
+ * The price of an app in one line, from the catalog: "From $49 a month for up to 5 users. Then $6
+ * per extra user." The WMS: "$1,329 per warehouse a month. 10,000 orders a month included with each
+ * warehouse."
+ */
+function priceLine(product: ProductId): string {
+  const extra = extraPrice(product);
+  if (extra) return `From ${listPrice(product)} ${monthlyTerms(product)}. Then ${extra}.`;
+  return `${listPrice(product)} ${monthlyTerms(product)}. ${WMS_ORDERS_INCLUDED}.`;
+}
+
+/** "18 users: Team tier plus 3 extra users." The tier a count lands on, or nothing for the WMS. */
+function tierLine(product: ProductId, count: number, one: string, many: string): string {
+  const note = tierNote(product, count);
+  return note ? `${count} ${count === 1 ? one : many}: ${note}.` : '';
+}
+
+/** The apps priced per user, in the order the steps show them. They share one user count. */
+const PER_USER: readonly { readonly id: ProductId; readonly name: string; readonly has: (answers: StakAnswers) => boolean }[] = [
+  { id: 'crm', name: 'the CRM', has: hasCrm },
+  { id: 'projects', name: 'Projects', has: hasProjects },
+  { id: 'pulse', name: 'Pulse', has: hasPulse },
+  { id: 'ledger', name: 'Ledger', has: hasLedger },
+];
+
+/** True when this app's section is the first one priced per user, so it holds the one user count. */
+function holdsSeats(answers: StakAnswers, product: ProductId): boolean {
+  return PER_USER.find((app) => app.has(answers))?.id === product;
+}
+
+/** One user count for the apps priced per user: the CRM, Projects, Pulse and Ledger share a sign-in. */
 function SeatsQuantity({ answers, update }: StepProps) {
-  const apps = [hasCrm(answers) ? 'the CRM' : null, hasProjects(answers) ? 'Projects' : null].filter(
-    (app): app is string => app !== null,
-  );
-  const list = apps.join(' or ');
+  const apps = PER_USER.filter((app) => app.has(answers));
+  const list = apps.map((app) => app.name).join(' or ');
   return (
     <div className={styles.quantity}>
       <span>
         <span className={styles.quantityName}>How many people will use it?</span>
-        <span className={styles.tileNote}>Anyone who signs in to {list}.</span>
+        <span className={styles.tileNote}>
+          Anyone who signs in to {list}. {tierLine(apps[0]?.id ?? 'crm', answers.seats, 'user', 'users')}
+        </span>
       </span>
       <Stepper
         label="people"
@@ -310,6 +342,7 @@ export function ShapeStep({ answers, update }: StepProps) {
               onChange={(warehouses) => update({ warehouses })}
             />
           </div>
+          <p className={styles.reassure}>{priceLine('wms')}</p>
           <ChipGroup
             legend="What do you need working first?"
             hint="Pick any. It all comes included."
@@ -326,6 +359,7 @@ export function ShapeStep({ answers, update }: StepProps) {
             <AppIcon app="crm" size={38} /> Your CRM
           </h3>
           <SeatsQuantity answers={answers} update={update} />
+          <p className={styles.reassure}>{priceLine('crm')}</p>
           <ChipGroup
             legend="Which boards do you want on day one?"
             hint="Pick any. You can add the rest later."
@@ -341,7 +375,8 @@ export function ShapeStep({ answers, update }: StepProps) {
           <h3 className={styles.productHead}>
             <AppIcon app="projects" size={38} /> Your projects
           </h3>
-          {hasCrm(answers) ? null : <SeatsQuantity answers={answers} update={update} />}
+          {holdsSeats(answers, 'projects') ? <SeatsQuantity answers={answers} update={update} /> : null}
+          <p className={styles.reassure}>{priceLine('projects')}</p>
           <ChipGroup
             legend="Which templates should we start from?"
             hint="Pick any. Each one comes with its tasks, dates and rules."
@@ -357,10 +392,8 @@ export function ShapeStep({ answers, update }: StepProps) {
           <h3 className={styles.productHead}>
             <AppIcon app="pulse" size={38} /> Your jobs
           </h3>
-          <p className={styles.reassure}>
-            {priceInWords('pulse')}. {includedSeatsLabel('pulse')}. {moreSeatsPrompt('pulse')}{' '}
-            <Link href={ROUTES.contact}>{MORE_SEATS_ACTION}</Link>
-          </p>
+          {holdsSeats(answers, 'pulse') ? <SeatsQuantity answers={answers} update={update} /> : null}
+          <p className={styles.reassure}>{priceLine('pulse')}</p>
           <ChipGroup
             legend="What do you want to see first?"
             hint="Pick any. It all comes included."
@@ -388,7 +421,9 @@ export function ShapeStep({ answers, update }: StepProps) {
               onChange={(people) => update({ people })}
             />
           </div>
-          <p className={styles.reassure}>{priceInWords('crew')}. Add or remove people any time.</p>
+          <p className={styles.reassure}>
+            {priceLine('crew')} {tierLine('crew', answers.people, 'person', 'people')} Add or remove people any time.
+          </p>
         </section>
       ) : null}
 
@@ -397,10 +432,8 @@ export function ShapeStep({ answers, update }: StepProps) {
           <h3 className={styles.productHead}>
             <AppIcon app="ledger" size={38} /> Your books
           </h3>
-          <p className={styles.reassure}>
-            {priceInWords('ledger')}. {includedSeatsLabel('ledger')}. {moreSeatsPrompt('ledger')}{' '}
-            <Link href={ROUTES.contact}>{MORE_SEATS_ACTION}</Link>
-          </p>
+          {holdsSeats(answers, 'ledger') ? <SeatsQuantity answers={answers} update={update} /> : null}
+          <p className={styles.reassure}>{priceLine('ledger')}</p>
         </section>
       ) : null}
     </>
