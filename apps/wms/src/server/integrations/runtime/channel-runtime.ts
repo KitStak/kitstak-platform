@@ -45,6 +45,7 @@ import { etsyAdapter } from '../etsy';
 import { magentoAdapter } from '../magento';
 import { tiktokAdapter } from '../tiktok';
 import { forEachSeq, mapSeq, withWriteTx } from '@/server/db/sql';
+import { ordersForStoreOrder, syncStoreOrderChanges } from './order-sync';
 
 export type ChannelMethod = (typeof CHANNEL_METHODS)[number];
 export type MethodRow = typeof s.channelMethods.$inferSelect;
@@ -220,15 +221,13 @@ async function upsertMissing(db: AppDb, c: ChannelConnectionRow, o: ChannelOrder
   };
   if (existing) await db.update(m).set(values).where(eq(m.id, existing.id));
   else
-    await db
-      .insert(m)
-      .values({
-        connectionId: c.id,
-        orderCode: refOf(c, o),
-        channelOrderNumber: o.number,
-        orderDate: o.createdAt,
-        ...values,
-      });
+    await db.insert(m).values({
+      connectionId: c.id,
+      orderCode: refOf(c, o),
+      channelOrderNumber: o.number,
+      orderDate: o.createdAt,
+      ...values,
+    });
 }
 
 async function resolveMissing(db: AppDb, c: ChannelConnectionRow, number: string) {
@@ -392,6 +391,20 @@ async function downloadOrders(
   const ctx = systemCtx('Integration');
   const failedCodes: string[] = [];
   for (const o of orders) {
+    // Orders downloaded before: apply store cancellations and edits (F-47, F-48). This runs ahead
+    // of the payment-status filter, since a cancelled order is usually "refunded" or "voided".
+    if (adapter.reconcilesExistingOrders) {
+      const matches = await ordersForStoreOrder(db, c, o.number);
+      if (matches.length > 0) {
+        await reconcileOrder(db, ctx, c, o, matches, runId, counters);
+        continue;
+      }
+    }
+    // Never create an order the store has already cancelled; a stale missing-order row is moot.
+    if (o.cancelledAt) {
+      await resolveMissing(db, c, o.number);
+      continue;
+    }
     if (
       settings.paymentStatuses.length > 0 &&
       !settings.paymentStatuses.map((p) => p.toLowerCase()).includes(o.financialStatus.toLowerCase())
@@ -433,6 +446,49 @@ async function downloadOrders(
   }
   await alertRepeatedFailures(db, c, failedCodes);
   return counters;
+}
+
+/** One downloaded order changed on the store: applies the change and writes a run item per order touched. */
+async function reconcileOrder(
+  db: AppDb,
+  ctx: DomainCtx,
+  c: ChannelConnectionRow,
+  o: ChannelOrder,
+  matches: Awaited<ReturnType<typeof ordersForStoreOrder>>,
+  runId: string,
+  counters: RunCounters,
+): Promise<void> {
+  try {
+    const outcomes = await withWriteTx(
+      db,
+      async (tx) =>
+        await syncStoreOrderChanges(tx, {
+          ctx,
+          connection: c,
+          storeLabel: CHANNEL_OF[c.provider] ?? c.storeName,
+          order: o,
+          matches,
+        }),
+    );
+    for (const r of outcomes) {
+      counters.success++;
+      counters.total++;
+      await addItem(db, runId, {
+        success: true,
+        properties: { orderCode: r.orderCode, storeOrderNumber: o.number, storeChange: r.action },
+        storeOrderNumber: o.number,
+      });
+    }
+  } catch (error) {
+    counters.error++;
+    counters.total++;
+    await addItem(db, runId, {
+      success: false,
+      properties: { storeOrderNumber: o.number, channelOrderId: o.id, storeChange: 'failed' },
+      error: `Store change not applied: ${safeMessage(error)}`,
+      storeOrderNumber: o.number,
+    });
+  }
 }
 
 const IMPORT_ATTEMPTS = 3;

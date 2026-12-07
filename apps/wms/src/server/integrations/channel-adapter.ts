@@ -49,6 +49,16 @@ export interface ChannelOrder {
   readonly totalPrice: number;
   readonly note: string | null;
   readonly isGift: boolean;
+  /** Set when the store cancelled the order (ISO time). Adapters that cannot tell leave it unset. */
+  readonly cancelledAt?: string | null;
+  /** The store's cancel reason code, e.g. Shopify "customer" or "fraud". */
+  readonly cancelReason?: string | null;
+  /**
+   * Set when the store changed what the order costs without changing any quantity (for example a
+   * discount added in a Shopify order edit): the item subtotal at checkout and now, in store
+   * currency. Adapters that cannot tell leave it unset.
+   */
+  readonly priceEdit?: { readonly from: number; readonly to: number } | null;
   readonly raw: unknown;
 }
 
@@ -102,6 +112,12 @@ export interface ShipmentPush {
 
 export interface ChannelAdapter {
   readonly key: string;
+  /**
+   * The order feed returns every order changed since the last run (cancelled ones included) with
+   * current line quantities, so Download Orders applies store cancellations and edits to orders
+   * it already downloaded. Adapters without it only ever import new orders.
+   */
+  readonly reconcilesExistingOrders?: boolean;
   validate(ctx: Omit<AdapterContext, 'runNumber' | 'settings'>): Promise<ValidateResult>;
   fetchOrders(ctx: AdapterContext, since: string | null): Promise<readonly ChannelOrder[]>;
   /** Re-fetches specific orders (Retry Download). */
