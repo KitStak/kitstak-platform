@@ -19,7 +19,7 @@ export function dispositionTargets(
   return [
     { disposition: 'Restock', where: `Sellable stock in ${target}` },
     { disposition: 'Damaged', where: `Damaged stock in ${target} (damage reason required)` },
-    { disposition: 'Quarantine', where: `Held at ${station}` },
+    { disposition: 'Quarantine', where: `Held at ${station} (not allocatable until released)` },
     { disposition: 'Dispose', where: `Received at ${station}, then written off` },
   ];
 }

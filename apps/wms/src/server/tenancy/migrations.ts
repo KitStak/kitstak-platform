@@ -75,6 +75,26 @@ BEGIN
   END LOOP;
 END $$`;
 
+/**
+ * The global damage reason "Quarantined" (return station Quarantine receives carry it, so the
+ * units are held until the reason is cleared). Data, not DDL: added once to every warehouse that
+ * already has lookup values, unless a global "Quarantined" damage reason exists (an admin's own,
+ * active or not, is kept as is). An empty schema (a fresh database before its seed, the test
+ * template) gets nothing here: the seed and the starter seed add it from GLOBAL_LOOKUPS.
+ */
+const QUARANTINED_DAMAGE_REASON = `
+INSERT INTO __TENANT__.lookup_values (id, type, name, sort_order, is_active, created_at, updated_at)
+SELECT gen_random_uuid()::text, 'damage_reason', 'Quarantined',
+  (SELECT coalesce(max(sort_order), -1) + 1 FROM __TENANT__.lookup_values WHERE type = 'damage_reason'),
+  true, stamp.at, stamp.at
+FROM (SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at) stamp
+WHERE EXISTS (SELECT 1 FROM __TENANT__.lookup_values)
+  AND NOT EXISTS (
+    SELECT 1 FROM __TENANT__.lookup_values
+    WHERE type = 'damage_reason' AND name = 'Quarantined' AND client_id IS NULL AND warehouse_id IS NULL
+  )
+ON CONFLICT DO NOTHING`;
+
 /** Append-only. See the module comment. */
 export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
   { name: '0001_search_trgm_indexes', sql: SEARCH_TRGM_INDEXES },
@@ -83,6 +103,7 @@ export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
     name: '0002_wo_component_sources',
     sql: `ALTER TABLE __TENANT__.work_order_components ADD COLUMN IF NOT EXISTS sources jsonb NOT NULL DEFAULT '[]'::jsonb`,
   },
+  { name: '0003_damage_reason_quarantined', sql: QUARANTINED_DAMAGE_REASON },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

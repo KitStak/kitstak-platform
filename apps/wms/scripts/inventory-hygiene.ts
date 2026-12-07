@@ -8,7 +8,7 @@
  * impossible dates, empty unreferenced buckets) and exits 1 when any exist.
  * With --apply: repairs them through the ledger (Attributes Change rows) and prunes empty
  * buckets, then re-checks. It also adds the default adjustment / damage reasons (Found,
- * Import, Damaged) to databases seeded before they existed. Safe to run more than once.
+ * Import, Damaged, Quarantined) to databases seeded before they existed. Safe to run more than once.
  */
 import type { AppDb } from '../src/server/api/db';
 import { closeDb, configuredDatabaseKind, getDb } from '../src/server/db';
