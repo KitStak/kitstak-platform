@@ -14,6 +14,25 @@ export const BILLING_INTERVALS: readonly BillingInterval[] = ['monthly', 'yearly
 export type QuantitySource = 'seats' | 'warehouses' | 'people' | 'flat';
 export type UnitNoun = 'user' | 'warehouse' | 'person' | 'organization';
 
+/** The three tiers every app priced per user or per person offers (2026-12-07, DECISIONS.md section 7). */
+export type TierName = 'Starter' | 'Team' | 'Business';
+
+export interface PriceTier {
+  readonly name: TierName;
+  /** The most users (or people) the tier price covers. */
+  readonly upTo: number;
+  /** The list price for the whole tier, per month, in cents. */
+  readonly monthlyCents: number;
+}
+
+/**
+ * How a product is priced.
+ * 'tiered': a set price for up to N units, plus `unitMonthlyCents` for each unit past a tier, and the
+ *   customer always pays the cheapest way to cover their count (crm, projects, pulse, ledger, crew).
+ * 'per_unit': `unitMonthlyCents` x units (wms, per warehouse).
+ */
+export type PricingModel = 'tiered' | 'per_unit';
+
 export interface ProductPricing {
   readonly id: ProductId;
   /** 'KitStak CRM' */
@@ -25,19 +44,13 @@ export interface ProductPricing {
   readonly unit: UnitNoun;
   readonly unitPlural: string;
   readonly quantityFrom: QuantitySource;
-  /** Largest quantity a person can pick: crm 500, projects 500, wms 50, crew 1000, pulse and ledger 1. */
+  /** Largest quantity a person can pick: seats 500, wms 50, crew 1000. */
   readonly max: number;
-  /** Seats a flat price covers: pulse 5, ledger 5, others null. */
-  readonly includedSeats: number | null;
-  /** The fewest units a plan pays for: crew 5 (a $35 floor), every other app 1. */
-  readonly minQuantity: number;
-  /** Unit amounts in cents, per unit per period. These are what the gateway charges. */
-  readonly cents: {
-    readonly monthly: number;
-    readonly monthlyBundle: number;
-    readonly yearly: number;
-    readonly yearlyBundle: number;
-  };
+  readonly model: PricingModel;
+  /** Smallest first. Empty for a per unit product. */
+  readonly tiers: readonly PriceTier[];
+  /** List cents per month for one unit: past a tier for a tiered product, every unit for a per unit one. */
+  readonly unitMonthlyCents: number;
 }
 
 /**
@@ -61,7 +74,7 @@ export const BILLING_POLICY = {
 } as const;
 
 export const CATALOG: {
-  readonly version: '2026-12';
+  readonly version: '2026-12b';
   readonly currency: 'usd';
   readonly bundlePercentOff: 20;
   readonly yearlyPercentOff: 15;
@@ -80,9 +93,22 @@ export const CATALOG: {
    */
   readonly freeRoles: readonly ['guest', 'billing', 'warehouse'];
   readonly trialsPerUser: 1;
+  /** Above this many users, or people on the floor, the pricing screens add a "Talk to us" link. Self serve still works. */
+  readonly talkToUsAbove: { readonly seats: 100; readonly people: 500 };
+  /**
+   * WMS order allowance (2026-12-07). Each warehouse includes 10,000 shipped orders a month, pooled
+   * across the org's warehouses. Each started block of 10,000 more is $500, billed with the next
+   * bill, never discounted. The owner gets an email at 80% of the allowance.
+   */
+  readonly wmsOrders: {
+    readonly includedPerWarehouse: 10000;
+    readonly blockOrders: 10000;
+    readonly blockCents: 50000;
+    readonly warnAtPercent: 80;
+  };
   readonly products: Readonly<Record<ProductId, ProductPricing>>;
 } = {
-  version: '2026-12',
+  version: '2026-12b',
   currency: 'usd',
   bundlePercentOff: 20,
   yearlyPercentOff: 15,
@@ -94,6 +120,8 @@ export const CATALOG: {
   pauseMonths: [1, 2, 3],
   freeRoles: ['guest', 'billing', 'warehouse'],
   trialsPerUser: 1,
+  talkToUsAbove: { seats: 100, people: 500 },
+  wmsOrders: { includedPerWarehouse: 10000, blockOrders: 10000, blockCents: 50000, warnAtPercent: 80 },
   products: {
     crm: {
       id: 'crm',
@@ -104,9 +132,13 @@ export const CATALOG: {
       unitPlural: 'users',
       quantityFrom: 'seats',
       max: 500,
-      includedSeats: null,
-      minQuantity: 1,
-      cents: { monthly: 4900, monthlyBundle: 3920, yearly: 49980, yearlyBundle: 39984 },
+      model: 'tiered',
+      tiers: [
+        { name: 'Starter', upTo: 5, monthlyCents: 4900 },
+        { name: 'Team', upTo: 15, monthlyCents: 10000 },
+        { name: 'Business', upTo: 35, monthlyCents: 20000 },
+      ],
+      unitMonthlyCents: 600,
     },
     wms: {
       id: 'wms',
@@ -117,9 +149,9 @@ export const CATALOG: {
       unitPlural: 'warehouses',
       quantityFrom: 'warehouses',
       max: 50,
-      includedSeats: null,
-      minQuantity: 1,
-      cents: { monthly: 132900, monthlyBundle: 106320, yearly: 1355580, yearlyBundle: 1084464 },
+      model: 'per_unit',
+      tiers: [],
+      unitMonthlyCents: 132900,
     },
     projects: {
       id: 'projects',
@@ -130,22 +162,30 @@ export const CATALOG: {
       unitPlural: 'users',
       quantityFrom: 'seats',
       max: 500,
-      includedSeats: null,
-      minQuantity: 1,
-      cents: { monthly: 2200, monthlyBundle: 1760, yearly: 22440, yearlyBundle: 17952 },
+      model: 'tiered',
+      tiers: [
+        { name: 'Starter', upTo: 5, monthlyCents: 4900 },
+        { name: 'Team', upTo: 15, monthlyCents: 10000 },
+        { name: 'Business', upTo: 35, monthlyCents: 20000 },
+      ],
+      unitMonthlyCents: 600,
     },
     pulse: {
       id: 'pulse',
       name: 'KitStak Pulse',
       shortName: 'Pulse',
       tagline: 'See the profit on every job, client and month.',
-      unit: 'organization',
-      unitPlural: 'organizations',
-      quantityFrom: 'flat',
-      max: 1,
-      includedSeats: 5,
-      minQuantity: 1,
-      cents: { monthly: 16900, monthlyBundle: 13520, yearly: 172380, yearlyBundle: 137904 },
+      unit: 'user',
+      unitPlural: 'users',
+      quantityFrom: 'seats',
+      max: 500,
+      model: 'tiered',
+      tiers: [
+        { name: 'Starter', upTo: 5, monthlyCents: 17900 },
+        { name: 'Team', upTo: 15, monthlyCents: 25000 },
+        { name: 'Business', upTo: 35, monthlyCents: 37500 },
+      ],
+      unitMonthlyCents: 900,
     },
     crew: {
       id: 'crew',
@@ -156,22 +196,30 @@ export const CATALOG: {
       unitPlural: 'people',
       quantityFrom: 'people',
       max: 1000,
-      includedSeats: null,
-      minQuantity: 5,
-      cents: { monthly: 700, monthlyBundle: 560, yearly: 7140, yearlyBundle: 5712 },
+      model: 'tiered',
+      tiers: [
+        { name: 'Starter', upTo: 10, monthlyCents: 3500 },
+        { name: 'Team', upTo: 50, monthlyCents: 15000 },
+        { name: 'Business', upTo: 150, monthlyCents: 30000 },
+      ],
+      unitMonthlyCents: 300,
     },
     ledger: {
       id: 'ledger',
       name: 'KitStak Ledger',
       shortName: 'Ledger',
       tagline: 'Send invoices, collect what you are owed, pay bills and close the month.',
-      unit: 'organization',
-      unitPlural: 'organizations',
-      quantityFrom: 'flat',
-      max: 1,
-      includedSeats: 5,
-      minQuantity: 1,
-      cents: { monthly: 16900, monthlyBundle: 13520, yearly: 172380, yearlyBundle: 137904 },
+      unit: 'user',
+      unitPlural: 'users',
+      quantityFrom: 'seats',
+      max: 500,
+      model: 'tiered',
+      tiers: [
+        { name: 'Starter', upTo: 5, monthlyCents: 17900 },
+        { name: 'Team', upTo: 15, monthlyCents: 25000 },
+        { name: 'Business', upTo: 35, monthlyCents: 37500 },
+      ],
+      unitMonthlyCents: 900,
     },
   },
 };
@@ -192,14 +240,10 @@ export interface PlannedProductPricing {
   readonly unit: UnitNoun;
   readonly unitPlural: string;
   readonly quantityFrom: QuantitySource;
-  readonly includedSeats: number | null;
-  /** Same four columns and the same discounts as CATALOG.products, so the move into it is a copy. */
-  readonly cents: {
-    readonly monthly: number;
-    readonly monthlyBundle: number;
-    readonly yearly: number;
-    readonly yearlyBundle: number;
-  };
+  /** Same pricing fields as CATALOG.products, so the move into it is a copy. */
+  readonly model: PricingModel;
+  readonly tiers: readonly PriceTier[];
+  readonly unitMonthlyCents: number;
 }
 
 export const PLANNED_PRODUCTS: Readonly<Record<PlannedProductId, PlannedProductPricing>> = {};
@@ -213,6 +257,7 @@ export function plannedPriceTermsLabel(product: PlannedProductId, interval: Bill
   const period = interval === 'yearly' ? 'year' : 'month';
   const pricing: PlannedProductPricing = PLANNED_PRODUCTS[product];
   if (pricing.quantityFrom === 'flat') return `each ${period} for your whole team`;
+  if (pricing.model === 'tiered') return `each ${period}`;
   return `per ${pricing.unit} each ${period}`;
 }
 
@@ -311,13 +356,9 @@ export function normalizeSelection(input: unknown): PlanSelection {
   };
 }
 
-/**
- * Units charged for a product: seats, warehouses, people, or 1 for a flat price. Never below the
- * product's `minQuantity`, so Crew charges for at least 5 people.
- */
+/** Units a product is priced on: seats, warehouses, people, or 1 for a flat price. At least 1. */
 export function quantityFor(product: ProductId, selection: PlanSelection): number {
-  const pricing = CATALOG.products[product];
-  const source = pricing.quantityFrom;
+  const source = CATALOG.products[product].quantityFrom;
   const raw =
     source === 'seats'
       ? selection.seats
@@ -326,7 +367,131 @@ export function quantityFor(product: ProductId, selection: PlanSelection): numbe
         : source === 'people'
           ? selection.people
           : 1;
-  return Math.max(raw, pricing.minQuantity);
+  return Math.max(1, Math.round(raw));
+}
+
+/** How a tiered price covers a count: the tier it starts from and the units paid for past it. */
+export interface TierFit {
+  readonly tier: PriceTier;
+  /** Units paid at `unitMonthlyCents` on top of the tier. 0 when the tier covers everyone. */
+  readonly extraUnits: number;
+  /** tier price + extra units x unit price, per month, list. */
+  readonly monthlyCents: number;
+}
+
+/**
+ * The cheapest way to cover `quantity` units of a tiered product: some tier plus units past it. A tie
+ * goes to the bigger tier (more room, same money). null for a per unit product.
+ */
+export function tierFit(product: ProductId, quantity: number): TierFit | null {
+  const pricing = CATALOG.products[product];
+  if (pricing.model !== 'tiered') return null;
+  const count = Math.max(1, Math.round(quantity));
+  let best: TierFit | null = null;
+  for (const tier of pricing.tiers) {
+    const extraUnits = Math.max(0, count - tier.upTo);
+    const monthlyCents = tier.monthlyCents + extraUnits * pricing.unitMonthlyCents;
+    if (best === null || monthlyCents <= best.monthlyCents) best = { tier, extraUnits, monthlyCents };
+  }
+  return best;
+}
+
+/** The monthly list price for this many units, before any discount. */
+export function listMonthlyCents(product: ProductId, quantity: number): number {
+  const fit = tierFit(product, quantity);
+  if (fit) return fit.monthlyCents;
+  return CATALOG.products[product].unitMonthlyCents * Math.max(1, Math.round(quantity));
+}
+
+/**
+ * One step of a graduated price, the shape Stripe bills tiered prices in. Units 1 to `upTo` that fall in
+ * this step cost `unitCents` each, and the step adds `flatCents` once. `upTo` null: no upper end.
+ */
+export interface PriceStep {
+  readonly upTo: number | null;
+  readonly flatCents: number;
+  readonly unitCents: number;
+}
+
+/**
+ * The graduated steps for a product at list monthly prices. Summing them for any count gives exactly
+ * `listMonthlyCents`, so Stripe (which bills these steps) and the quote can never differ. A per unit
+ * product is one open step.
+ */
+export function listPriceSteps(product: ProductId): readonly PriceStep[] {
+  const pricing = CATALOG.products[product];
+  if (pricing.model !== 'tiered') return [{ upTo: null, flatCents: 0, unitCents: pricing.unitMonthlyCents }];
+  const top = pricing.tiers.reduce((most, tier) => Math.max(most, tier.upTo), 0);
+  const steps: { upTo: number; flatCents: number; unitCents: number }[] = [
+    { upTo: 1, flatCents: listMonthlyCents(product, 1), unitCents: 0 },
+  ];
+  for (let count = 2; count <= top + 1; count++) {
+    const step = listMonthlyCents(product, count) - listMonthlyCents(product, count - 1);
+    const last = steps[steps.length - 1]!;
+    if (last.unitCents === step) last.upTo = count;
+    else steps.push({ upTo: count, flatCents: 0, unitCents: step });
+  }
+  return steps.map((step, index) => ({ ...step, upTo: index === steps.length - 1 ? null : step.upTo }));
+}
+
+/**
+ * A list monthly amount moved to a billing period and bundle price: x12 less 15% for yearly, less 20%
+ * for a bundled line. Every list amount is whole dollars, so this is always a whole number of cents.
+ */
+export function periodCents(listMonthly: number, interval: BillingInterval, bundle: boolean): number {
+  const months = interval === 'yearly' ? 12 : 1;
+  const yearly = interval === 'yearly' ? 100 - CATALOG.yearlyPercentOff : 100;
+  const bundled = bundle ? 100 - CATALOG.bundlePercentOff : 100;
+  return Math.round((listMonthly * months * yearly * bundled) / 10000);
+}
+
+/** The graduated steps the gateway charges for one price key: list steps moved to its period and bundle price. */
+export function priceSteps(product: ProductId, interval: BillingInterval, bundle: boolean): readonly PriceStep[] {
+  return listPriceSteps(product).map((step) => ({
+    upTo: step.upTo,
+    flatCents: periodCents(step.flatCents, interval, bundle),
+    unitCents: periodCents(step.unitCents, interval, bundle),
+  }));
+}
+
+/** What a graduated set of steps charges for a count. */
+export function stepsAmount(steps: readonly PriceStep[], quantity: number): number {
+  const count = Math.max(0, Math.round(quantity));
+  let total = 0;
+  let from = 0;
+  for (const step of steps) {
+    if (count <= from) break;
+    const to = step.upTo === null ? count : Math.min(count, step.upTo);
+    total += step.flatCents + (to - from) * step.unitCents;
+    from = step.upTo ?? count;
+  }
+  return total;
+}
+
+/** What the gateway charges for one line for one period: this many units, this period, bundle price or not. */
+export function lineCents(product: ProductId, quantity: number, interval: BillingInterval, bundle: boolean): number {
+  return stepsAmount(priceSteps(product, interval, bundle), quantity);
+}
+
+/** Orders a month the WMS plan includes: 10,000 per warehouse, pooled. */
+export function wmsIncludedOrders(warehouses: number): number {
+  return CATALOG.wmsOrders.includedPerWarehouse * Math.max(1, Math.round(warehouses));
+}
+
+export interface WmsOverage {
+  readonly includedOrders: number;
+  readonly extraOrders: number;
+  /** Started blocks of 10,000 extra orders. */
+  readonly blocks: number;
+  readonly cents: number;
+}
+
+/** What a month of shipped orders costs past the allowance. Every started block of 10,000 is $500. */
+export function wmsOverage(orders: number, warehouses: number): WmsOverage {
+  const includedOrders = wmsIncludedOrders(warehouses);
+  const extraOrders = Math.max(0, Math.round(orders) - includedOrders);
+  const blocks = Math.ceil(extraOrders / CATALOG.wmsOrders.blockOrders);
+  return { includedOrders, extraOrders, blocks, cents: blocks * CATALOG.wmsOrders.blockCents };
 }
 
 /**
@@ -341,7 +506,7 @@ export function bundleAnchor(selection: PlanSelection): ProductId | null {
   let anchor: ProductId | null = null;
   let largest = -1;
   for (const product of stack) {
-    const amount = CATALOG.products[product].cents.monthly * quantityFor(product, selection);
+    const amount = listMonthlyCents(product, quantityFor(product, selection));
     if (amount > largest) {
       anchor = product;
       largest = amount;
@@ -356,21 +521,10 @@ export function isBundledLine(product: ProductId, selection: PlanSelection): boo
   return anchor !== null && anchor !== product && toStack(selection.products).includes(product);
 }
 
-/** What the gateway charges for one unit of a product for one period. */
-export function unitCents(product: ProductId, interval: BillingInterval, bundle: boolean): number {
-  const cents = CATALOG.products[product].cents;
-  if (interval === 'yearly') return bundle ? cents.yearlyBundle : cents.yearly;
-  return bundle ? cents.monthlyBundle : cents.monthly;
-}
-
-/** Seats the plan allows. Per user product in the stack: seats. Pulse or Ledger without one: 5. WMS or Crew only: null. */
+/** Seats the plan allows: the seat count when an app priced per user is in it, else null (WMS or Crew only). */
 export function seatLimitFor(selection: PlanSelection): number | null {
   const stack = toStack(selection.products);
   if (stack.some((id) => CATALOG.products[id].quantityFrom === 'seats')) return selection.seats;
-  for (const id of stack) {
-    const included = CATALOG.products[id].includedSeats;
-    if (included !== null) return included;
-  }
   return null;
 }
 
@@ -405,11 +559,11 @@ export function allPriceKeys(): readonly PriceKey[] {
   return keys;
 }
 
-/** The amount in cents a price key charges per unit, read from the catalog. */
-export function priceKeyCents(key: PriceKey): number {
+/** The graduated steps a price key charges, read from the catalog. */
+export function priceKeySteps(key: PriceKey): readonly PriceStep[] {
   const parsed = parsePriceKey(key);
   if (!parsed) throw new Error(`Unknown price key: ${key}`);
-  return unitCents(parsed.product, parsed.interval, parsed.bundle);
+  return priceSteps(parsed.product, parsed.interval, parsed.bundle);
 }
 
 function groupThousands(whole: number): string {
@@ -481,10 +635,32 @@ export function productListLabel(stack: Stack): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** 'per user each month', 'per warehouse each year', 'per person each month', 'each month for your whole team'. */
+/** 'per warehouse each year' for a per unit product, 'each month' for a tiered one (its price is for the tier). */
 export function priceTermsLabel(product: ProductId, interval: BillingInterval): string {
   const period = interval === 'yearly' ? 'year' : 'month';
   const pricing = CATALOG.products[product];
   if (pricing.quantityFrom === 'flat') return `each ${period} for your whole team`;
+  if (pricing.model === 'tiered') return `each ${period}`;
   return `per ${pricing.unit} each ${period}`;
+}
+
+/** 'Team: up to 15 users, $100 a month'. */
+export function tierLabel(product: ProductId, tier: PriceTier): string {
+  const pricing = CATALOG.products[product];
+  return `${tier.name}: up to ${tier.upTo} ${pricing.unitPlural}, ${formatMoney(tier.monthlyCents, { trimZeroCents: true })} a month`;
+}
+
+/** '$6 per extra user'. null for a per unit product. */
+export function extraUnitLabel(product: ProductId): string | null {
+  const pricing = CATALOG.products[product];
+  if (pricing.model !== 'tiered') return null;
+  return `${formatMoney(pricing.unitMonthlyCents, { trimZeroCents: true })} per extra ${pricing.unit}`;
+}
+
+/** 'From $49 a month' (the smallest tier) or '$1,329 per warehouse a month'. */
+export function startingPriceLabel(product: ProductId): string {
+  const pricing = CATALOG.products[product];
+  const first = pricing.tiers[0];
+  if (pricing.model === 'tiered' && first) return `From ${formatMoney(first.monthlyCents, { trimZeroCents: true })} a month`;
+  return `${formatMoney(pricing.unitMonthlyCents, { trimZeroCents: true })} per ${pricing.unit} a month`;
 }
