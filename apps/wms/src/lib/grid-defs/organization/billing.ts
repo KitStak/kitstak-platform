@@ -143,6 +143,8 @@ export interface ChargeIfField {
   readonly label: string;
   readonly group: ChargeIfGroup;
   readonly type: 'boolean' | 'text' | 'number';
+  /** Offered nowhere new: the billing engine loads no fact for it, so a condition on it never matches. */
+  readonly unused?: true;
 }
 
 const b = (group: ChargeIfGroup, key: string, label: string): ChargeIfField => ({
@@ -215,7 +217,9 @@ export const CHARGE_IF_FIELDS: readonly ChargeIfField[] = [
   t('Location', 'locationZone', 'Location Zone'),
   t('LP', 'lpType', 'LP Type'),
   n('LP', 'lpVolume', 'LP Volume'),
-  n('LP', 'lpWeight', 'LP Weight'),
+  // The engine loads no LP weight fact (and lp.weight has no settled unit), so a condition on it
+  // never matches. Hidden from the picker; saved conditions still load and read as not used.
+  { ...n('LP', 'lpWeight', 'LP Weight'), unused: true },
   b('Product', 'expiryTracking', 'Product - Expiration Date Tracking'),
   b('Product', 'isDigital', 'Product - Is Digital Product'),
   b('Product', 'isFoldable', 'Product - Is Foldable'),
@@ -327,10 +331,19 @@ export const CHARGE_IF_GROUPS_BY_OP: Readonly<Record<OperationType, readonly Cha
   Recurring: [],
 };
 
-/** The Charge If attributes that apply to an operation, grouped in display order. */
-export function chargeIfFieldsFor(operation: OperationType | null | undefined): readonly ChargeIfField[] {
+/**
+ * The Charge If attributes that apply to an operation, grouped in display order. Attributes the
+ * engine never loads (`unused`) are left out unless `includeUnused`, so the picker never offers
+ * them while fees already saved with one still validate.
+ */
+export function chargeIfFieldsFor(
+  operation: OperationType | null | undefined,
+  opts: { readonly includeUnused?: boolean } = {},
+): readonly ChargeIfField[] {
   if (!operation) return [];
-  return CHARGE_IF_GROUPS_BY_OP[operation].flatMap((g) => CHARGE_IF_FIELDS.filter((f) => f.group === g));
+  return CHARGE_IF_GROUPS_BY_OP[operation].flatMap((g) =>
+    CHARGE_IF_FIELDS.filter((f) => f.group === g && (opts.includeUnused || !f.unused)),
+  );
 }
 
 export const COMPARATOR_LABELS: Readonly<Record<(typeof RULE_COMPARATORS)[number], string>> = {
@@ -379,7 +392,8 @@ export function conditionText(c: {
   readonly comparator: string;
   readonly value: unknown;
 }): string {
-  const field = CHARGE_IF_BY_KEY.get(c.field)?.label ?? c.field;
+  const def = CHARGE_IF_BY_KEY.get(c.field);
+  const field = def ? (def.unused ? `${def.label} (not used by billing)` : def.label) : c.field;
   const cmp = COMPARATOR_LABELS[c.comparator as keyof typeof COMPARATOR_LABELS] ?? c.comparator;
   if (c.comparator === 'isEmpty' || c.comparator === 'isNotEmpty') return `${field} ${cmp.toLowerCase()}`;
   const value = Array.isArray(c.value)
@@ -501,7 +515,7 @@ export const feeSchema = z
       issue('chargeBy', 'Choose a Charge By for this Fee By');
     if (f.chargeOneTime && f.operationType !== 'Recurring')
       issue('chargeOneTime', 'Charge one time applies only to Recurring fees');
-    const allowed = new Set(chargeIfFieldsFor(f.operationType).map((x) => x.key));
+    const allowed = new Set(chargeIfFieldsFor(f.operationType, { includeUnused: true }).map((x) => x.key));
     f.conditions.forEach((c, i) => {
       if (!allowed.has(c.field))
         ctx.addIssue({
@@ -608,8 +622,9 @@ function tierFloor(
 }
 
 /**
- * First quantity tier `i` bills, for display. A rate card saved in the old overlapping form
- * (1 to 99, then 99 to 499) reads 100 to 499 on the bill, which is what the engine charges.
+ * First quantity tier `i` bills, for display: what the engine charges, whatever form the card was
+ * saved in. The old overlapping form (1 to 99, then 99 to 499) and a gapped card (1 to 99, then
+ * 150 to 499, whose 100 to 149 the engine bills in the second charge) both read 100 to 499.
  */
 function tierStart(
   sorted: readonly { readonly fromQty: number | null; readonly toQty: number | null }[],
@@ -617,7 +632,8 @@ function tierStart(
 ): number {
   const from = Math.max(1, sorted[i]!.fromQty ?? 1);
   const prev = sorted[i - 1];
-  return prev && prev.toQty !== null && from <= prev.toQty ? nextTierFrom(prev.toQty) : from;
+  if (!prev || prev.toQty === null) return from;
+  return tierBoundaryIssue(prev.toQty, from) ? nextTierFrom(prev.toQty) : from;
 }
 
 /** Index (in from-order) of the one tier whose half-open range (floor, Up to] holds `quantity`; -1 below the first. */

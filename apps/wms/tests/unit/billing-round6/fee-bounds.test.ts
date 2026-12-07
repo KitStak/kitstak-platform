@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AuthContext } from '@/server/auth/context';
 import {
   conditionCoverageWarnings,
+  conditionText,
+  chargeIfFieldsFor,
   contractSchema,
   FEE_DEFAULTS,
   feeSchema,
@@ -71,6 +73,47 @@ describe('F-05: tiers are contiguous and never overlap', () => {
     expect(priceQuantity(600, OVERLAPPING, 'graduated').total).toBe(
       priceQuantity(600, STORAGE, 'graduated').total,
     );
+  });
+
+  it('shows a saved gapped rate card as the ranges the engine bills', () => {
+    // 1-99 then 150-499: the engine bills 100-149 in the second charge, so the line reads 100 to 499.
+    const gapped = [
+      { fromQty: 1, toQty: 99, rate: 3 },
+      { fromQty: 150, toQty: 499, rate: 2 },
+    ];
+    expect(
+      priceQuantity(120, gapped, 'graduated').parts.map((p) => [p.fromQty, p.toQty, p.quantity]),
+    ).toEqual([
+      [1, 99, 99],
+      [100, 499, 21],
+    ]);
+    expect(priceQuantity(120, gapped, 'tierBase').parts[0]).toMatchObject({ fromQty: 100, toQty: 499 });
+    // A fractional start that meets the previous Up to keeps its own From.
+    const fractional = [
+      { fromQty: 1, toQty: 99, rate: 3 },
+      { fromQty: 99.5, toQty: 499, rate: 2 },
+    ];
+    expect(priceQuantity(200, fractional, 'graduated').parts[1]).toMatchObject({ fromQty: 99.5 });
+  });
+
+  it('never offers LP Weight, which billing does not load, but still reads and validates saved ones', () => {
+    for (const op of ['Receiving', 'Return', 'Storage'] as const) {
+      expect(chargeIfFieldsFor(op).map((f) => f.key)).not.toContain('lpWeight');
+      expect(chargeIfFieldsFor(op, { includeUnused: true }).map((f) => f.key)).toContain('lpWeight');
+    }
+    expect(conditionText({ field: 'lpWeight', comparator: 'gt', value: 10 })).toContain(
+      'LP Weight (not used by billing)',
+    );
+    const saved = feeSchema.safeParse({
+      ...FEE_DEFAULTS,
+      name: 'LP weight surcharge',
+      operationType: 'Receiving',
+      feeBy: 'Unit',
+      chargeBy: 'Each',
+      rate: 1,
+      conditions: [{ field: 'lpWeight', comparator: 'gt', value: 10 }],
+    });
+    expect(saved.success ? [] : saved.error.issues.filter((i) => i.path.includes('field'))).toEqual([]);
   });
 
   it('refuses tiers that overlap or leave a gap, and accepts 1-99 / 100-499 / 500+', () => {

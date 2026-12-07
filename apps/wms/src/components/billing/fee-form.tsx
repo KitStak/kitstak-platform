@@ -669,7 +669,7 @@ export function FeeForm({
     set('feeBy', fb.length === 1 ? fb[0] : '');
     const cb = fb.length === 1 ? chargeByOptions(next, fb[0]) : [];
     set('chargeBy', cb.length === 1 ? cb[0] : '');
-    const allowed = new Set(chargeIfFieldsFor(next).map((f) => f.key));
+    const allowed = new Set(chargeIfFieldsFor(next, { includeUnused: true }).map((f) => f.key));
     const kept = (form.getValues('conditions') ?? []).filter((c) => allowed.has(c.field));
     if (kept.length !== (form.getValues('conditions') ?? []).length) {
       set('conditions', kept);
