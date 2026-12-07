@@ -23,8 +23,17 @@ import {
   parseStack,
   percentLabel,
   priceKey,
-  priceKeyCents,
+  priceKeySteps,
+  priceSteps,
   priceTermsLabel,
+  listMonthlyCents,
+  listPriceSteps,
+  lineCents,
+  periodCents,
+  stepsAmount,
+  tierFit,
+  wmsIncludedOrders,
+  wmsOverage,
   MAX_PEOPLE,
   productListLabel,
   quantityFor,
@@ -33,77 +42,71 @@ import {
   toStack,
   toggleProduct,
   trialDaysFor,
-  unitCents,
 } from './catalog';
 
 describe('catalog prices', () => {
-  it('holds the six agreed monthly list prices', () => {
-    // The owner reset every price on 2026-12-07 (DECISIONS.md section 6).
-    expect(CATALOG.products.crm.cents.monthly).toBe(4900);
-    expect(CATALOG.products.projects.cents.monthly).toBe(2200);
-    expect(CATALOG.products.wms.cents.monthly).toBe(132900);
-    expect(CATALOG.products.pulse.cents.monthly).toBe(16900);
-    expect(CATALOG.products.pulse.includedSeats).toBe(5);
-    expect(CATALOG.products.crew.cents.monthly).toBe(700);
-    expect(CATALOG.products.crew.minQuantity).toBe(5);
+  it('holds the agreed tiers and extra unit prices', () => {
+    // The owner moved to tiers on 2026-12-07 (DECISIONS.md section 7).
+    const tiers = (id: (typeof PRODUCT_IDS)[number]) =>
+      CATALOG.products[id].tiers.map((tier) => [tier.name, tier.upTo, tier.monthlyCents]);
+    for (const id of ['crm', 'projects'] as const) {
+      expect(CATALOG.products[id].model).toBe('tiered');
+      expect(tiers(id)).toEqual([['Starter', 5, 4900], ['Team', 15, 10000], ['Business', 35, 20000]]);
+      expect(CATALOG.products[id].unitMonthlyCents).toBe(600);
+    }
+    for (const id of ['pulse', 'ledger'] as const) {
+      expect(CATALOG.products[id].model).toBe('tiered');
+      expect(CATALOG.products[id].quantityFrom).toBe('seats');
+      expect(CATALOG.products[id].unit).toBe('user');
+      expect(tiers(id)).toEqual([['Starter', 5, 17900], ['Team', 15, 25000], ['Business', 35, 37500]]);
+      expect(CATALOG.products[id].unitMonthlyCents).toBe(900);
+    }
+    expect(tiers('crew')).toEqual([['Starter', 10, 3500], ['Team', 50, 15000], ['Business', 150, 30000]]);
+    expect(CATALOG.products.crew.unitMonthlyCents).toBe(300);
     expect(CATALOG.products.crew.quantityFrom).toBe('people');
     expect(CATALOG.products.crew.unit).toBe('person');
     expect(CATALOG.products.crew.max).toBe(1000);
-    expect(CATALOG.products.crew.includedSeats).toBeNull();
-    expect(CATALOG.products.ledger.cents.monthly).toBe(16900);
-    for (const id of ['crm', 'wms', 'projects', 'pulse', 'ledger'] as const) expect(CATALOG.products[id].minQuantity).toBe(1);
-    expect(CATALOG.products.ledger.quantityFrom).toBe('flat');
-    expect(CATALOG.products.ledger.includedSeats).toBe(5);
+    expect(CATALOG.products.wms.model).toBe('per_unit');
+    expect(CATALOG.products.wms.tiers).toEqual([]);
+    expect(CATALOG.products.wms.unitMonthlyCents).toBe(132900);
+    expect(CATALOG.wmsOrders).toEqual({ includedPerWarehouse: 10000, blockOrders: 10000, blockCents: 50000, warnAtPercent: 80 });
+    expect(CATALOG.talkToUsAbove).toEqual({ seats: 100, people: 500 });
     expect(PRICING_IS_PLACEHOLDER).toBe(false);
   });
 
-  it.each(PRODUCT_IDS)('%s: the four columns relate exactly, so no screen ever rounds', (product) => {
-    const { monthly, monthlyBundle, yearly, yearlyBundle } = CATALOG.products[product].cents;
-    // 15% off for paying yearly.
-    expect(yearly * 100).toBe(monthly * 12 * (100 - CATALOG.yearlyPercentOff));
-    // 20% off with 2 or more products.
-    expect(monthlyBundle * 100).toBe(monthly * (100 - CATALOG.bundlePercentOff));
-    expect(yearlyBundle * 100).toBe(yearly * (100 - CATALOG.bundlePercentOff));
-    // Every derived amount, and the per month view of a yearly price, is a whole number of cents.
-    expect(monthly % 5).toBe(0);
-    expect(yearly % 60).toBe(0);
-    for (const cents of [monthly, monthlyBundle, yearly, yearlyBundle]) expect(Number.isInteger(cents)).toBe(true);
-    expect(Number.isInteger(yearly / 12)).toBe(true);
-    expect(Number.isInteger(yearlyBundle / 12)).toBe(true);
-  });
-
   it('matches the Stripe mapping in CONTRACTS section 5.2', () => {
-    const expected: Record<string, number> = {
-      kitstak_crm_monthly: 4900,
-      kitstak_crm_monthly_bundle: 3920,
-      kitstak_crm_yearly: 49980,
-      kitstak_crm_yearly_bundle: 39984,
-      kitstak_projects_monthly: 2200,
-      kitstak_projects_monthly_bundle: 1760,
-      kitstak_projects_yearly: 22440,
-      kitstak_projects_yearly_bundle: 17952,
-      kitstak_wms_monthly: 132900,
-      kitstak_wms_monthly_bundle: 106320,
-      kitstak_wms_yearly: 1355580,
-      kitstak_wms_yearly_bundle: 1084464,
-      kitstak_pulse_monthly: 16900,
-      kitstak_pulse_monthly_bundle: 13520,
-      kitstak_pulse_yearly: 172380,
-      kitstak_pulse_yearly_bundle: 137904,
-      kitstak_crew_monthly: 700,
-      kitstak_crew_monthly_bundle: 560,
-      kitstak_crew_yearly: 7140,
-      kitstak_crew_yearly_bundle: 5712,
-      kitstak_ledger_monthly: 16900,
-      kitstak_ledger_monthly_bundle: 13520,
-      kitstak_ledger_yearly: 172380,
-      kitstak_ledger_yearly_bundle: 137904,
-    };
     const keys = allPriceKeys();
     expect(keys).toHaveLength(24);
     expect(new Set(keys).size).toBe(24);
-    expect([...keys].sort()).toEqual(Object.keys(expected).sort());
-    for (const key of keys) expect(priceKeyCents(key)).toBe(expected[key]);
+    // WMS is per unit: one open step at the period price.
+    expect(priceKeySteps('kitstak_wms_monthly')).toEqual([{ upTo: null, flatCents: 0, unitCents: 132900 }]);
+    expect(priceKeySteps('kitstak_wms_monthly_bundle')).toEqual([{ upTo: null, flatCents: 0, unitCents: 106320 }]);
+    expect(priceKeySteps('kitstak_wms_yearly')).toEqual([{ upTo: null, flatCents: 0, unitCents: 1355580 }]);
+    expect(priceKeySteps('kitstak_wms_yearly_bundle')).toEqual([{ upTo: null, flatCents: 0, unitCents: 1084464 }]);
+    // CRM monthly list: $49 for up to 5, then $6 each with the steps that land on $100 and $200.
+    expect(priceKeySteps('kitstak_crm_monthly')).toEqual([
+      { upTo: 5, flatCents: 4900, unitCents: 0 },
+      { upTo: 13, flatCents: 0, unitCents: 600 },
+      { upTo: 14, flatCents: 0, unitCents: 300 },
+      { upTo: 15, flatCents: 0, unitCents: 0 },
+      { upTo: 31, flatCents: 0, unitCents: 600 },
+      { upTo: 32, flatCents: 0, unitCents: 400 },
+      { upTo: 35, flatCents: 0, unitCents: 0 },
+      { upTo: null, flatCents: 0, unitCents: 600 },
+    ]);
+    // The bundle and yearly steps are the list steps x 0.8 and x 10.2.
+    expect(priceKeySteps('kitstak_crm_monthly_bundle')[0]).toEqual({ upTo: 5, flatCents: 3920, unitCents: 0 });
+    expect(priceKeySteps('kitstak_crm_yearly')[0]).toEqual({ upTo: 5, flatCents: 49980, unitCents: 0 });
+    expect(priceKeySteps('kitstak_crm_yearly_bundle')[0]).toEqual({ upTo: 5, flatCents: 39984, unitCents: 0 });
+    expect(priceKeySteps('kitstak_crew_monthly')).toEqual([
+      { upTo: 10, flatCents: 3500, unitCents: 0 },
+      { upTo: 48, flatCents: 0, unitCents: 300 },
+      { upTo: 49, flatCents: 0, unitCents: 100 },
+      { upTo: 50, flatCents: 0, unitCents: 0 },
+      { upTo: 100, flatCents: 0, unitCents: 300 },
+      { upTo: 150, flatCents: 0, unitCents: 0 },
+      { upTo: null, flatCents: 0, unitCents: 300 },
+    ]);
   });
 
   it('keeps the catalog constants in step with the entitlements package', () => {
@@ -130,8 +133,9 @@ describe('planned products', () => {
   });
 
   it('words the price terms of the launched apps', () => {
-    expect(priceTermsLabel('crew', 'monthly')).toBe('per person each month');
-    expect(priceTermsLabel('ledger', 'yearly')).toBe('each year for your whole team');
+    expect(priceTermsLabel('crew', 'monthly')).toBe('each month');
+    expect(priceTermsLabel('ledger', 'yearly')).toBe('each year');
+    expect(priceTermsLabel('wms', 'monthly')).toBe('per warehouse each month');
   });
 });
 
@@ -198,37 +202,97 @@ describe('normalizeSelection', () => {
   });
 });
 
-describe('quantities, unit prices and seat limits', () => {
+describe('quantities and line amounts', () => {
   const selection = { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'monthly' } as const;
 
-  it('counts seats, warehouses and one flat unit', () => {
+  it('counts seats for every per user app, Pulse included, and warehouses for the WMS', () => {
     expect(quantityFor('crm', selection)).toBe(10);
     expect(quantityFor('projects', selection)).toBe(10);
     expect(quantityFor('wms', selection)).toBe(2);
-    expect(quantityFor('pulse', selection)).toBe(1);
+    expect(quantityFor('pulse', selection)).toBe(10);
   });
 
-  it('counts Crew by people on the floor and Ledger as one flat unit', () => {
+  it('counts Crew by people on the floor and Ledger by seats, with no Crew minimum', () => {
     const crew = { products: ['crew', 'ledger'], seats: 3, warehouses: 4, people: 42, interval: 'monthly' } as const;
     expect(quantityFor('crew', crew)).toBe(42);
-    expect(quantityFor('ledger', crew)).toBe(1);
-    expect(unitCents('crew', 'monthly', false)).toBe(700);
-    expect(unitCents('crew', 'monthly', true)).toBe(560);
-    expect(unitCents('ledger', 'yearly', true)).toBe(137904);
+    expect(quantityFor('ledger', crew)).toBe(3);
+    expect(quantityFor('crew', { ...crew, people: 2 })).toBe(2);
+    // 2 people still pay the Starter tier: $35 covers up to 10.
+    expect(lineCents('crew', 2, 'monthly', false)).toBe(3500);
   });
 
-  it('charges Crew for at least 5 people', () => {
-    const small = { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' } as const;
-    expect(quantityFor('crew', small)).toBe(5);
-    expect(quantityFor('crew', { ...small, people: 5 })).toBe(5);
-    expect(quantityFor('crew', { ...small, people: 6 })).toBe(6);
+  it('prices a line for the interval and the bundle', () => {
+    expect(lineCents('crm', 5, 'monthly', false)).toBe(4900);
+    expect(lineCents('crm', 5, 'monthly', true)).toBe(3920);
+    expect(lineCents('crm', 5, 'yearly', false)).toBe(49980);
+    expect(lineCents('crm', 5, 'yearly', true)).toBe(39984);
+    expect(lineCents('wms', 1, 'yearly', false)).toBe(1355580);
+    expect(lineCents('wms', 2, 'yearly', true)).toBe(2 * 1084464);
+    expect(lineCents('ledger', 3, 'yearly', true)).toBe(146064);
+  });
+});
+
+describe('tiers', () => {
+  it('tierFit picks the cheapest way to cover the count, a tie goes to the bigger tier', () => {
+    expect(tierFit('crm', 3)).toMatchObject({ tier: { name: 'Starter' }, extraUnits: 0, monthlyCents: 4900 });
+    expect(tierFit('crm', 8)).toMatchObject({ tier: { name: 'Starter' }, extraUnits: 3, monthlyCents: 6700 });
+    // 14 users: Starter + 9 = $103, Team = $100.
+    expect(tierFit('crm', 14)).toMatchObject({ tier: { name: 'Team' }, extraUnits: 0, monthlyCents: 10000 });
+    expect(tierFit('crm', 40)).toMatchObject({ tier: { name: 'Business' }, extraUnits: 5, monthlyCents: 23000 });
+    // Crew 100: Team + 50 x $3 = $300 ties with Business $300, and Business wins (more room).
+    expect(tierFit('crew', 100)).toMatchObject({ tier: { name: 'Business' }, extraUnits: 0, monthlyCents: 30000 });
+    expect(tierFit('wms', 3)).toBeNull();
   });
 
-  it('picks the unit price for the interval and the bundle', () => {
-    expect(unitCents('crm', 'monthly', false)).toBe(4900);
-    expect(unitCents('crm', 'monthly', true)).toBe(3920);
-    expect(unitCents('wms', 'yearly', false)).toBe(1355580);
-    expect(unitCents('wms', 'yearly', true)).toBe(1084464);
+  it('listMonthlyCents at every boundary', () => {
+    const at = (id: 'crm' | 'crew' | 'pulse', counts: number[]) => counts.map((count) => listMonthlyCents(id, count) / 100);
+    expect(at('crm', [5, 6, 13, 14, 15, 16, 31, 32, 35, 36, 50])).toEqual([49, 55, 97, 100, 100, 106, 196, 200, 200, 206, 290]);
+    expect(at('crew', [10, 11, 48, 49, 50, 99, 100, 150, 151])).toEqual([35, 38, 149, 150, 150, 297, 300, 300, 303]);
+    expect(at('pulse', [12, 13, 28, 29, 35, 36])).toEqual([242, 250, 367, 375, 375, 384]);
+    expect(listMonthlyCents('wms', 3)).toBe(3 * 132900);
+  });
+
+  it('never charges more for fewer units', () => {
+    for (const id of PRODUCT_IDS) {
+      for (let count = 2; count <= CATALOG.products[id].max; count++) {
+        expect(listMonthlyCents(id, count)).toBeGreaterThanOrEqual(listMonthlyCents(id, count - 1));
+      }
+    }
+  });
+
+  it.each(PRODUCT_IDS)('%s: the graduated steps are whole cents and bill exactly the tier math', (id) => {
+    const list = listPriceSteps(id);
+    expect(list[list.length - 1]?.upTo).toBeNull();
+    for (const interval of BILLING_INTERVALS) {
+      for (const bundle of [false, true]) {
+        const steps = priceSteps(id, interval, bundle);
+        for (const step of steps) {
+          expect(Number.isInteger(step.flatCents)).toBe(true);
+          expect(Number.isInteger(step.unitCents)).toBe(true);
+        }
+        for (let count = 1; count <= CATALOG.products[id].max; count++) {
+          const want = periodCents(listMonthlyCents(id, count), interval, bundle);
+          if (stepsAmount(steps, count) !== want) expect({ id, interval, bundle, count, got: stepsAmount(steps, count) }).toEqual({ id, interval, bundle, count, got: want });
+        }
+      }
+    }
+  });
+});
+
+describe('WMS order allowance', () => {
+  it('includes 10,000 orders per warehouse, pooled', () => {
+    expect(wmsIncludedOrders(1)).toBe(10000);
+    expect(wmsIncludedOrders(2)).toBe(20000);
+  });
+
+  it('charges $500 for every started block of 10,000 past the allowance', () => {
+    expect(wmsOverage(0, 1)).toEqual({ includedOrders: 10000, extraOrders: 0, blocks: 0, cents: 0 });
+    expect(wmsOverage(10000, 1)).toEqual({ includedOrders: 10000, extraOrders: 0, blocks: 0, cents: 0 });
+    expect(wmsOverage(10001, 1)).toEqual({ includedOrders: 10000, extraOrders: 1, blocks: 1, cents: 50000 });
+    expect(wmsOverage(30001, 1)).toEqual({ includedOrders: 10000, extraOrders: 20001, blocks: 3, cents: 150000 });
+    // Two warehouses pool 20,000.
+    expect(wmsOverage(25000, 2)).toEqual({ includedOrders: 20000, extraOrders: 5000, blocks: 1, cents: 50000 });
+    expect(wmsOverage(20000, 2).cents).toBe(0);
   });
 });
 
@@ -241,7 +305,7 @@ describe('bundle anchor and trial length', () => {
   });
 
   it('keeps the largest line at full price and discounts the rest', () => {
-    // WMS $1,329 is larger than Crew 5 x $7 = $35, so a small app never takes money off the WMS.
+    // WMS $1,329 is larger than Crew Starter $35, so a small app never takes money off the WMS.
     const plan = { ...base, products: ['wms', 'crew'] } as const;
     expect(bundleAnchor(plan)).toBe('wms');
     expect(isBundledLine('wms', plan)).toBe(false);
@@ -250,15 +314,15 @@ describe('bundle anchor and trial length', () => {
   });
 
   it('moves the anchor when another line grows larger, whatever the billing period', () => {
-    // 27 CRM seats x $49 = $1,323 is under $1,329. 28 seats = $1,372 is over it.
-    const under = { ...base, products: ['crm', 'wms'], seats: 27 } as const;
+    // 223 CRM seats = $200 + 188 x $6 = $1,328, under $1,329. 224 seats = $1,334 is over it.
+    const under = { ...base, products: ['crm', 'wms'], seats: 223 } as const;
     expect(bundleAnchor(under)).toBe('wms');
-    expect(bundleAnchor({ ...under, seats: 28 })).toBe('crm');
-    expect(bundleAnchor({ ...under, seats: 28, interval: 'yearly' })).toBe('crm');
+    expect(bundleAnchor({ ...under, seats: 224 })).toBe('crm');
+    expect(bundleAnchor({ ...under, seats: 224, interval: 'yearly' })).toBe('crm');
   });
 
   it('breaks a tie in PRODUCT_IDS order', () => {
-    // Pulse and Ledger are both $169 flat.
+    // Pulse and Ledger are both $179 for up to 5 users.
     expect(bundleAnchor({ ...base, products: ['pulse', 'ledger'] })).toBe('pulse');
   });
 
@@ -268,13 +332,13 @@ describe('bundle anchor and trial length', () => {
     expect(trialDaysFor([])).toBe(14);
   });
 
-  it('seatLimitFor: per user app wins, Pulse alone is 5, WMS alone has no limit', () => {
+  it('seatLimitFor: the seat count with any per user app, Pulse and Ledger included; WMS or Crew alone has no limit', () => {
     expect(seatLimitFor({ products: ['crm'], seats: 7, warehouses: 1, people: 1, interval: 'monthly' })).toBe(7);
     expect(seatLimitFor({ products: ['projects', 'pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' })).toBe(12);
-    expect(seatLimitFor({ products: ['pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
-    expect(seatLimitFor({ products: ['wms', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
+    expect(seatLimitFor({ products: ['pulse'], seats: 12, warehouses: 1, people: 1, interval: 'monthly' })).toBe(12);
+    expect(seatLimitFor({ products: ['wms', 'pulse'], seats: 2, warehouses: 1, people: 1, interval: 'monthly' })).toBe(2);
     expect(seatLimitFor({ products: ['wms'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBeNull();
-    expect(seatLimitFor({ products: ['ledger'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBe(5);
+    expect(seatLimitFor({ products: ['ledger'], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBe(9);
     expect(seatLimitFor({ products: ['crew'], seats: 9, warehouses: 1, people: 300, interval: 'monthly' })).toBeNull();
     expect(seatLimitFor({ products: ['crm', 'crew', 'ledger'], seats: 9, warehouses: 1, people: 300, interval: 'monthly' })).toBe(9);
     expect(seatLimitFor({ products: [], seats: 9, warehouses: 1, people: 1, interval: 'monthly' })).toBeNull();
