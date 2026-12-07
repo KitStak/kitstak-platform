@@ -55,12 +55,12 @@ describe.skipIf(!available)('entitlement backfill', () => {
     expect(state.phase).toBe('none');
   });
 
-  it('apply trial starts a 14 day trial of every app in the owner\'s name', async () => {
+  it('apply trial starts a 30 day trial of every app in the owner\'s name (the WMS is one of them)', async () => {
     const org = await newOrg(['member']);
     const rt = testRuntime(db, { now: () => new Date('2031-04-01T09:00:00.000Z') });
     const lines = await backfillTrial(rt, { onlyOrgIds: [org.orgId] });
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ outcome: 'trial_started', note: '14 day trial in the name of Maya Chen, ends 2031-04-15.' });
+    expect(lines[0]?.outcome).toBe('trial_started');
     expect(await rowsOf(org.orgId)).toEqual([
       { module: 'crew', status: 'trialing', source: 'trial' },
       { module: 'crm', status: 'trialing', source: 'trial' },
@@ -71,13 +71,17 @@ describe.skipIf(!available)('entitlement backfill', () => {
     ]);
     const state = await getPlanState(rt, org.orgId);
     expect(state.phase).toBe('trial');
-    expect(state.trial?.endsAt).toEqual(new Date('2031-04-15T09:00:00.000Z'));
+    // Every app includes the WMS, so the trial is 30 days: Apr 1 to May 1.
+    expect(state.trial?.endsAt).toEqual(new Date('2031-05-01T09:00:00.000Z'));
     expect(state.selection.seats).toBe(2);
     const welcome = (await pool.query(`select status from core.billing_emails where dedupe_key = $1`, [`welcome:${org.orgId}`])).rows;
     expect(welcome).toEqual([{ status: 'queued' }]);
     await pool.query(`update core.billing_emails set status = 'skipped' where dedupe_key = $1`, [`welcome:${org.orgId}`]);
 
     await expect(backfillTrial(rt, { onlyOrgIds: [org.orgId] })).resolves.toEqual([]);
+
+    // The note names the real length of the trial and its real end.
+    expect(lines[0]?.note).toBe('30 day trial in the name of Maya Chen, ends 2031-05-01.');
   });
 
   it('apply trial quiet holds back the welcome email, and the trial is still real', async () => {
