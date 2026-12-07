@@ -274,14 +274,15 @@ test.describe('review round 5: billing home', () => {
     const check = async (label: string): Promise<void> => {
       await openBilling(page);
       await expect(page.getByTestId('billing-plan-card'), `${label}: the Plan card`).toContainText('3 seats');
-      await expect(page.getByTestId('billing-cost'), `${label}: the Cost card`).toContainText('$87.00');
-      await expect(page.getByTestId('billing-cost')).not.toContainText('$58.00');
+      // 3 seats x $49 = $147, not the 2 x $49 = $98 of the saved cart.
+      await expect(page.getByTestId('billing-cost'), `${label}: the Cost card`).toContainText('$147.00');
+      await expect(page.getByTestId('billing-cost')).not.toContainText('$98.00');
       await expect(page.getByTestId('billing-usage-seats')).toContainText('3 people on your team');
     };
     await check('in the trial');
     await expect(page.getByTestId('billing-cost')).toContainText('This is your price after the free trial.');
 
-    // The trial ends. The reviewer's case: home said $58.00 and the picker $87.00.
+    // The trial ends. The reviewer's case: home said the 2 seat price and the picker the 3 seat price.
     await runTestTool(page, 'shift-trial-end');
     await page.reload();
     await expectPhase(page, 'trial_ended');
@@ -289,11 +290,11 @@ test.describe('review round 5: billing home', () => {
     await snap(page, 'billing-home-team');
 
     await page.goto('/billing/plan');
-    await expect(page.getByTestId('plan-picker')).toContainText('$87.00', { timeout: 90_000 });
-    // The review step holds the cart as it was saved, and asks for the same 3 seats. Never $58.00.
+    await expect(page.getByTestId('plan-picker')).toContainText('$147.00', { timeout: 90_000 });
+    // The review step holds the cart as it was saved, and asks for the same 3 seats. Never $98.00.
     await page.goto('/billing/checkout');
     await expect(page.locator('main')).toContainText('You have 3 people. Pick 3 seats or more.', { timeout: 90_000 });
-    await expect(page.locator('main')).not.toContainText('$58.00');
+    await expect(page.locator('main')).not.toContainText('$98.00');
 
     // The seat note under the invite form says what is true now: the trial is over.
     await page.goto('/settings/organization');

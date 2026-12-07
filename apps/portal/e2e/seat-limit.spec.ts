@@ -34,6 +34,7 @@ test.describe('nothing raises the bill without a yes', () => {
     expect(invoices[1]?.total_cents).toBe(dueToday);
     expect((await auditOf(orgId)).some((row) => row.action === 'plan.changed' && row.summary.includes('The plan is now 3 seats.'))).toBe(true);
     await page.goto('/billing');
-    await expect(page.getByTestId('billing-cost')).toContainText('$87.00 per month');
+    // 3 x $49 = $147.
+    await expect(page.getByTestId('billing-cost')).toContainText('$147.00 per month');
   });
 });

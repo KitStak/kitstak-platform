@@ -68,8 +68,9 @@ test.describe('a payment fails at renewal', () => {
 
     const invoices = await invoicesOf(orgId);
     expect(invoices.map((invoice) => [invoice.status, invoice.total_cents])).toEqual([
-      ['paid', 2900],
-      ['paid', 2900],
+      // Pulse alone, $169 flat.
+      ['paid', 16900],
+      ['paid', 16900],
     ]);
     // A receipt for each payment, and the story is in the activity log in plain words.
     await page.request.post('/api/billing/jobs/tick');

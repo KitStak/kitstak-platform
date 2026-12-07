@@ -114,7 +114,8 @@ test.describe('round 2: the words under the amounts, and the renewal test card',
 
     const invoices = await invoicesOf(orgId);
     expect(invoices.map((invoice) => [invoice.status, invoice.total_cents])).toEqual([
-      ['paid', 5800],
+      // CRM alone, 2 x $49 = $98.
+      ['paid', 9800],
       ['paid', dues[0]],
     ]);
     const audit = await auditOf(orgId);

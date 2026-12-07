@@ -80,8 +80,15 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
       const lock = page.getByTestId('plan-lock');
       await expect(lock).toContainText(`${APP_NAME[app]} is not in your trial yet`);
       await expect(lock).toContainText(`Add it now. It is free until ${endsOn}.`);
-      // The price after the trial, with the bundle discount that a second app turns on.
-      await expect(lock).toContainText(new RegExp(`After your trial, ${APP_NAME[app]} is \\$[\\d,.]+ .*with your bundle discount\\.`));
+      // The price after the trial. The bundle discount is for every app but the largest: Projects
+      // (2 x $22 = $44) is smaller than CRM (2 x $49 = $98) and gets it. Pulse ($169) and the WMS
+      // ($1,329) would be the largest app, so they keep their full price and the line does not promise a discount.
+      if (app === 'projects') {
+        await expect(lock).toContainText(new RegExp(`After your trial, ${APP_NAME[app]} is \\$[\\d,.]+ .*with your bundle discount\\.`));
+      } else {
+        await expect(lock).toContainText(new RegExp(`After your trial, ${APP_NAME[app]} is \\$[\\d,.]+ [^.]*\\.`));
+        await expect(lock).not.toContainText('with your bundle discount');
+      }
       const primary = page.getByTestId('plan-lock-primary');
       await expect(primary).toHaveText(`Add ${APP_NAME[app]} to my trial`);
       await expect(primary).toHaveAttribute('href', new RegExp(`/billing/plan\\?add=${app}`));
@@ -98,7 +105,7 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
       clicks += 1;
       await page.waitForURL(/\/billing\/plan\?add=/, { timeout: 90_000 });
       await expect(page.getByTestId(`plan-product-${firstLocked}`)).toHaveAttribute('aria-checked', 'true', { timeout: 90_000 });
-      // Both apps now show the bundle discount in the same summary.
+      // With a second app the summary shows the bundle discount (on whichever app is not the largest).
       await expect(page.getByTestId('quote-bundle-discount').first()).toBeVisible();
       await page.getByTestId('plan-submit').click();
       clicks += 1;

@@ -199,12 +199,13 @@ describe.skipIf(!available)('one plan per organization (two checkout sessions)',
     const [kept] = await testDocs(s.org.orgId, 'subscription');
     const [firstInvoice] = await testDocs(s.org.orgId, 'invoice');
     // What Stripe would hold after two pages were both paid: a second live subscription with its own paid invoice.
+    // The second one is for 500 seats: 500 x $49 = $24,500.00.
     const dupSub = `sub_test_dup_${Date.now().toString(36)}`;
     const dupInvoice = `in_test_dup_${Date.now().toString(36)}`;
     await pool.query(`insert into core.billing_test_objects (id, kind, org_id, data) values ($1, 'invoice', $2, $3)`, [
       dupInvoice,
       s.org.orgId,
-      JSON.stringify({ ...firstInvoice!.data, id: dupInvoice, subscriptionId: dupSub, number: 'TEST-0002', totalCents: 1450000, amountPaidCents: 1450000, subtotalCents: 1450000 }),
+      JSON.stringify({ ...firstInvoice!.data, id: dupInvoice, subscriptionId: dupSub, number: 'TEST-0002', totalCents: 2450000, amountPaidCents: 2450000, subtotalCents: 2450000 }),
     ]);
     await pool.query(`insert into core.billing_test_objects (id, kind, org_id, data) values ($1, 'subscription', $2, $3)`, [
       dupSub,
@@ -220,11 +221,11 @@ describe.skipIf(!available)('one plan per organization (two checkout sessions)',
     const after = await testDocs(s.org.orgId, 'subscription');
     expect(after.find((doc) => doc.id === dupSub)?.data.status).toBe('canceled');
     expect(after.find((doc) => doc.id === kept!.id)?.data.status).toBe('active');
-    expect((await testDocs(s.org.orgId, 'invoice')).find((doc) => doc.id === dupInvoice)?.data.refundedCents).toBe(1450000);
+    expect((await testDocs(s.org.orgId, 'invoice')).find((doc) => doc.id === dupInvoice)?.data.refundedCents).toBe(2450000);
     const stored = (await pool.query(`select refunded_cents, amount_paid_cents from core.billing_invoices where id = $1`, [dupInvoice])).rows[0];
-    expect(stored).toEqual({ refunded_cents: 1450000, amount_paid_cents: 1450000 });
+    expect(stored).toEqual({ refunded_cents: 2450000, amount_paid_cents: 2450000 });
     expect((await auditsOf(s.org.orgId)).find((entry) => entry.action === 'checkout.duplicate_refunded')?.summary).toBe(
-      'A second payment of $14,500.00 came in for a plan you already have. We canceled it and sent the money back.',
+      'A second payment of $24,500.00 came in for a plan you already have. We canceled it and sent the money back.',
     );
     // Entitlement seats did not flip to the newcomer.
     const seats = (await pool.query(`select seats from core.entitlements where org_id = $1 and module = 'crm'`, [s.org.orgId])).rows[0];
@@ -241,7 +242,7 @@ describe.skipIf(!available)('the server picks the proration date', () => {
     const s = await scene('2026-11-01T09:30:00.000Z');
     await pay(s, CRM(5));
 
-    // Paid minutes ago: one more seat costs the full $29.00, "for the 30 days left".
+    // Paid minutes ago: one more seat costs the full $49.00, "for the 30 days left".
     const amounts: number[] = [];
     for (const wait of [3 * MINUTE, 4 * MINUTE, 5 * HOUR, 18 * HOUR]) {
       s.advance(wait);
@@ -252,22 +253,23 @@ describe.skipIf(!available)('the server picks the proration date', () => {
       expect(preview.data.lines[0]?.description).toBe('KitStak CRM: 1 user more for the 30 days left in this period');
       expect(preview.data.prorationDate).toEqual(new Date('2026-11-01T09:30:00.000Z'));
     }
-    expect(amounts).toEqual([2900, 2900, 2900, 2900]);
+    expect(amounts).toEqual([4900, 4900, 4900, 4900]);
 
     // Half way through day 16: 15 days are left for a charge (the started day counts) ...
     s.clock.at = new Date('2026-11-16T21:30:00.000Z');
     const more = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM(6) });
-    expect(more).toMatchObject({ ok: true, data: { dueTodayCents: 1450, daysLeft: 15, proratedCents: 1450, creditAppliedCents: 0 } });
+    // $49 x 15/30 = $24.50.
+    expect(more).toMatchObject({ ok: true, data: { dueTodayCents: 2450, daysLeft: 15, proratedCents: 2450, creditAppliedCents: 0 } });
     // ... and 14 full days for a credit.
     const fewer = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM(4) });
-    expect(fewer).toMatchObject({ ok: true, data: { dueTodayCents: 0, creditCents: Math.round((2900 * 14) / 30), daysLeft: 14 } });
+    expect(fewer).toMatchObject({ ok: true, data: { dueTodayCents: 0, creditCents: Math.round((4900 * 14) / 30), daysLeft: 14 } });
   });
 
   it('adding seats and taking them off again, with a back dated date from the browser, never leaves more credit than was paid', async () => {
     const s = await scene('2026-11-01T00:00:00.000Z');
     await pay(s, CRM(1));
-    const planPrice = 2900;
-    const oneDay = Math.round((499 * 2900) / 30);
+    const planPrice = 4900;
+    const oneDay = Math.round((499 * 4900) / 30);
 
     for (let cycle = 1; cycle <= 5; cycle += 1) {
       s.advance(MINUTE);
@@ -340,12 +342,13 @@ describe.skipIf(!available)('credit and the real next charge', () => {
     s.advance(HOUR);
     const back = await change(s, CRM(3, 'monthly'));
 
-    // The yearly price is $887.40. 364 full days of it came back, less the $87.00 for the new month.
-    const yearlyCredit = Math.round((88740 * 364) / 365);
-    expect(back.preview.creditCents).toBe(yearlyCredit - 8700);
+    // The yearly price is 3 x $499.80 = $1,499.40. 364 full days of it came back, less the
+    // 3 x $49 = $147.00 for the new month.
+    const yearlyCredit = Math.round((149940 * 364) / 365);
+    expect(back.preview.creditCents).toBe(yearlyCredit - 14700);
     const state = back.state;
-    expect(state.creditCents).toBe(yearlyCredit - 8700);
-    expect(state.nextCharge).toMatchObject({ amountCents: 0, planCents: 8700, creditAppliedCents: 8700 });
+    expect(state.creditCents).toBe(yearlyCredit - 14700);
+    expect(state.nextCharge).toMatchObject({ amountCents: 0, planCents: 14700, creditAppliedCents: 14700 });
     expect((await auditsOf(s.org.orgId)).at(-1)?.summary).toContain('credit was added. It comes off the next bills.');
 
     // Renewal day: an invoice for $0.00, paid from credit, with an activity line that says so.
@@ -354,12 +357,12 @@ describe.skipIf(!available)('credit and the real next charge', () => {
     const renewal = (await listInvoices(db, { orgId: s.org.orgId }))[0]!;
     expect(renewal).toMatchObject({ totalCents: 0, status: 'paid' });
     const after = await getPlanState(s.rt, s.org.orgId);
-    expect(after.creditCents).toBe(yearlyCredit - 2 * 8700);
-    // The month after is still paid by credit, and the plan state says $0.00, not $87.00.
-    expect(after.nextCharge).toMatchObject({ amountCents: 0, planCents: 8700, creditAppliedCents: 8700 });
+    expect(after.creditCents).toBe(yearlyCredit - 2 * 14700);
+    // The month after is still paid by credit, and the plan state says $0.00, not $147.00.
+    expect(after.nextCharge).toMatchObject({ amountCents: 0, planCents: 14700, creditAppliedCents: 14700 });
     const used = (await auditsOf(s.org.orgId)).find((entry) => entry.action === 'payment.credit_used');
-    expect(used?.summary).toMatch(/^This bill was paid in full from your credit \(\$87\.00\)\. Nothing was charged\. \$[\d,]+\.\d\d credit is left\.$/);
-    expect((await pool.query(`select credit_applied_cents from core.billing_invoices where id = $1`, [renewal.id])).rows[0]).toEqual({ credit_applied_cents: 8700 });
+    expect(used?.summary).toMatch(/^This bill was paid in full from your credit \(\$147\.00\)\. Nothing was charged\. \$[\d,]+\.\d\d credit is left\.$/);
+    expect((await pool.query(`select credit_applied_cents from core.billing_invoices where id = $1`, [renewal.id])).rows[0]).toEqual({ credit_applied_cents: 14700 });
   });
 
   it('removing seats: the next charge is the plan price less the credit, to the cent of the next invoice', async () => {
@@ -368,9 +371,11 @@ describe.skipIf(!available)('credit and the real next charge', () => {
     s.advance(HOUR);
     const smaller = await change(s, { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
     const credit = smaller.preview.creditCents;
-    expect(credit).toBe(Math.round((3 * 2320 * 29) / 30));
+    // WMS $1,329 is the largest app, so the CRM is at its bundle price: 3 seats x $39.20 for 29 of 30 days.
+    expect(credit).toBe(Math.round((3 * 3920 * 29) / 30));
     expect(smaller.state.creditCents).toBe(credit);
-    expect(smaller.state.nextCharge).toMatchObject({ amountCents: 39520 - credit, planCents: 39520, creditAppliedCents: credit });
+    // The plan is now $1,329 + 5 x $39.20 = $1,525.00.
+    expect(smaller.state.nextCharge).toMatchObject({ amountCents: 152500 - credit, planCents: 152500, creditAppliedCents: credit });
 
     s.clock.at = new Date(smaller.state.nextCharge!.at.getTime() + MINUTE);
     await testRunDue(s.rt, { orgId: s.org.orgId });
@@ -378,7 +383,7 @@ describe.skipIf(!available)('credit and the real next charge', () => {
     expect(renewal.totalCents).toBe(smaller.state.nextCharge!.amountCents);
     const after = await getPlanState(s.rt, s.org.orgId);
     expect(after.creditCents).toBe(0);
-    expect(after.nextCharge).toMatchObject({ amountCents: 39520, creditAppliedCents: 0 });
+    expect(after.nextCharge).toMatchObject({ amountCents: 152500, creditAppliedCents: 0 });
   });
 
   it('credit stays on the account when the plan ends and comes off the first bill of a new plan', async () => {
@@ -397,9 +402,10 @@ describe.skipIf(!available)('credit and the real next charge', () => {
 
     const checkout = await openCheckout(s, CRM(2));
     const view = await getTestCheckout(db, checkout.sessionId, s.clock.at);
-    expect(view).toMatchObject({ creditAppliedCents: Math.min(credit, 5800), firstChargeCents: 5800 - Math.min(credit, 5800) });
+    // CRM for 2 is 2 x $49 = $98.00.
+    expect(view).toMatchObject({ creditAppliedCents: Math.min(credit, 9800), firstChargeCents: 9800 - Math.min(credit, 9800) });
     await completeTestCheckout(s.rt, { sessionId: checkout.sessionId, ...CARD });
-    expect((await listInvoices(db, { orgId: s.org.orgId }))[0]!.totalCents).toBe(5800 - Math.min(credit, 5800));
+    expect((await listInvoices(db, { orgId: s.org.orgId }))[0]!.totalCents).toBe(9800 - Math.min(credit, 9800));
   });
 });
 
@@ -411,36 +417,37 @@ describe.skipIf(!available)('a promo code', () => {
     const started = await startTrial(s.rt, { orgId: s.org.orgId, selection: CART, actor: s.actor });
     expect(started.ok).toBe(true);
     const checkout = await openCheckout(s, CART);
-    expect(await getTestCheckout(db, checkout.sessionId, s.clock.at)).toMatchObject({ promo: null, firstChargeCents: 39520, dueTodayCents: 0 });
+    // WMS $1,329 at its list price (the largest app) and CRM 5 x $39.20: $1,525.00. TEST10 takes $152.50 off.
+    expect(await getTestCheckout(db, checkout.sessionId, s.clock.at)).toMatchObject({ promo: null, firstChargeCents: 152500, dueTodayCents: 0 });
 
     await expect(applyTestPromo(s.rt, { sessionId: checkout.sessionId, promoCode: 'nope' })).resolves.toMatchObject({ ok: false, error: { code: 'invalid_input' } });
     const applied = await applyTestPromo(s.rt, { sessionId: checkout.sessionId, promoCode: ' test10 ' });
-    expect(applied).toEqual({ ok: true, data: { promo: { code: 'TEST10', label: 'Promo code TEST10 (10% off)', discountCents: 3952 }, firstChargeCents: 35568 } });
-    expect(await getTestCheckout(db, checkout.sessionId, s.clock.at)).toMatchObject({ firstChargeCents: 35568, dueTodayCents: 0 });
+    expect(applied).toEqual({ ok: true, data: { promo: { code: 'TEST10', label: 'Promo code TEST10 (10% off)', discountCents: 15250 }, firstChargeCents: 137250 } });
+    expect(await getTestCheckout(db, checkout.sessionId, s.clock.at)).toMatchObject({ firstChargeCents: 137250, dueTodayCents: 0 });
 
     // Paying with the box left empty still uses the code that was applied on the page.
     const paid = await completeTestCheckout(s.rt, { sessionId: checkout.sessionId, ...CARD });
     expect(paid.ok).toBe(true);
     const state = await getPlanState(s.rt, s.org.orgId);
-    expect(state.nextCharge).toMatchObject({ amountCents: 35568, planCents: 39520, discountCents: 3952, discountLabel: 'Promo code TEST10 (10% off)' });
+    expect(state.nextCharge).toMatchObject({ amountCents: 137250, planCents: 152500, discountCents: 15250, discountLabel: 'Promo code TEST10 (10% off)' });
     const mail = (await pool.query(`select payload from core.billing_emails where org_id = $1 and template = 'plan_started'`, [s.org.orgId])).rows[0];
-    expect(mail.payload).toMatchObject({ totalCents: 39520, firstChargeCents: 35568, dueTodayCents: 0 });
+    expect(mail.payload).toMatchObject({ totalCents: 152500, firstChargeCents: 137250, dueTodayCents: 0 });
 
     // The first invoice charges exactly the amount every screen showed.
     s.clock.at = new Date(state.nextCharge!.at.getTime() + MINUTE);
     await testRunDue(s.rt, { orgId: s.org.orgId });
     const first = (await listInvoices(db, { orgId: s.org.orgId }))[0]!;
-    expect(first.totalCents).toBe(35568);
+    expect(first.totalCents).toBe(137250);
     expect(first.totalCents).toBe(state.nextCharge!.amountCents);
     // The code was for the first charge only.
-    expect((await getPlanState(s.rt, s.org.orgId)).nextCharge).toMatchObject({ amountCents: 39520, discountCents: 0, discountLabel: null });
+    expect((await getPlanState(s.rt, s.org.orgId)).nextCharge).toMatchObject({ amountCents: 152500, discountCents: 0, discountLabel: null });
   });
 
   it('typed in the box at pay time works the same', async () => {
     const s = await scene();
     await startTrial(s.rt, { orgId: s.org.orgId, selection: CART, actor: s.actor });
     await pay(s, CART, 'TEST10');
-    expect((await getPlanState(s.rt, s.org.orgId)).nextCharge).toMatchObject({ amountCents: 35568, discountCents: 3952 });
+    expect((await getPlanState(s.rt, s.org.orgId)).nextCharge).toMatchObject({ amountCents: 137250, discountCents: 15250 });
   });
 });
 
