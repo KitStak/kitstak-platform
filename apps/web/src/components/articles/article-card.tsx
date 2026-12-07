@@ -13,7 +13,6 @@ export function ArticleCard({
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <Link href={`/articles/${article.slug}`} className={styles.card}>
-      <span className={styles.cardCategory}>{article.category}</span>
       <Heading className={styles.cardTitle}>{article.title}</Heading>
       <p className={styles.cardBody}>{article.description}</p>
       <span className={styles.cardMeta}>{readingMinutes(article)} min read</span>

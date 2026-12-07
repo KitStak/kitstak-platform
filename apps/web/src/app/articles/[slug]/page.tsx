@@ -82,9 +82,6 @@ export default async function ArticlePage({ params }: Props) {
         <article aria-labelledby="article-heading">
           <header className={styles.hero}>
             <div className="container">
-              <p className={styles.heroKicker}>
-                <Link href={ROUTES.articles}>Articles</Link> / {article.category}
-              </p>
               <h1 id="article-heading" className={styles.heroTitle}>
                 {article.title}
               </h1>

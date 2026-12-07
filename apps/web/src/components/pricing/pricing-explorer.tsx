@@ -148,7 +148,6 @@ export function PricingExplorer() {
     <>
       <section id="top" className={styles.hero} aria-labelledby="pricing-heading">
         <div className={`container ${styles.heroInner}`}>
-          <p className={styles.heroKicker}>{HERO.kicker}</p>
           <h1 id="pricing-heading" className={styles.heroTitle}>
             <span>{HERO.titleTop}</span> <span>{HERO.titleBottom}</span>
           </h1>

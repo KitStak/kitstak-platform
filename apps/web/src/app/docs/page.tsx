@@ -47,7 +47,6 @@ export default function DocsHome() {
         />
         <section className={styles.hero} aria-labelledby="docs-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Docs</p>
             <h1 id="docs-heading" className={styles.heroTitle}>
               How to do everything in KitStak.
             </h1>

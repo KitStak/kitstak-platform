@@ -53,9 +53,6 @@ export function AppTour() {
     <section id="apps" className={`section ${styles.section}`} aria-labelledby="apps-heading">
       <div className="container">
         <div className={styles.intro}>
-          <p className={styles.eyebrow} data-reveal>
-            The apps
-          </p>
           <h2 id="apps-heading" className="h2" data-reveal>
             The six apps, with a real screen of each.
           </h2>
@@ -102,10 +99,6 @@ export function AppTour() {
           tabIndex={0}
         >
           <div className={styles.copy}>
-            <div className={styles.name}>
-              <AppIcon app={app.icon} size={40} />
-              <span>{app.label}</span>
-            </div>
             <h3 className={styles.title}>{app.overview.title}</h3>
             <p className={styles.body}>{app.overview.body}</p>
             <ul className={styles.points} role="list">

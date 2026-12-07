@@ -16,9 +16,6 @@ export function SolutionsGrid() {
       <div className="container">
         <div className={styles.head}>
           <div>
-            <p className={styles.eyebrow} data-reveal>
-              Solutions
-            </p>
             <h2 id="solutions-heading" className="h2" data-reveal>
               Find the apps for your kind of business.
             </h2>

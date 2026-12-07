@@ -9,13 +9,7 @@
   display: grid;
   justify-items: start;
 }
-.heroKicker {
-  font-size: var(--type-base);
-  font-weight: var(--weight-semibold);
-  color: var(--on-brand-muted);
-}
 .heroTitle {
-  margin-top: 12px;
   font-size: clamp(38px, 5vw, 72px);
   letter-spacing: -0.045em;
   line-height: 1;

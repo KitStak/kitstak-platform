@@ -13,14 +13,6 @@
 .intro :global(.lead) {
   max-width: 58ch;
 }
-.eyebrow {
-  margin-bottom: 16px;
-  font-size: var(--type-sm);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--primary-text);
-}
 
 /* ---------- Tabs ---------- */
 .tabs {
@@ -81,15 +73,7 @@
     transform: translateY(8px);
   }
 }
-.name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: var(--weight-semibold);
-  color: var(--text-secondary);
-}
 .title {
-  margin-top: 16px;
   font-size: clamp(28px, 3vw, 40px);
   text-wrap: balance;
 }

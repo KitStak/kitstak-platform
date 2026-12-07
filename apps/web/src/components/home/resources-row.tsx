@@ -16,9 +16,6 @@ export function ResourcesRow() {
       <div className="container">
         <div className={styles.head}>
           <div>
-            <p className={styles.eyebrow} data-reveal>
-              Resources
-            </p>
             <h2 id="resources-heading" className="h2" data-reveal>
               Guides for warehouses, 3PLs and job shops.
             </h2>

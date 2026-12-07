@@ -54,49 +54,41 @@ export const SECTIONS: readonly SubNavSection[] = [
 export const CHAPTERS = {
   problem: {
     id: 'problem',
-    label: 'The problem',
     title: 'You know what you earned. The money is somewhere else.',
     lead: 'The WMS builds the bill lines and Pulse knows the profit. Then someone retypes it all into an accounting tool. Ledger closes that loop.',
   },
   invoices: {
     id: 'invoices',
-    label: 'Invoices',
     title: 'The bill lines are already written. Send them.',
     lead: 'Draft an invoice straight from approved WMS bill lines, from Pulse work not billed yet, from a program’s price card, or by hand. Then send it as a PDF by email.',
   },
   collections: {
     id: 'collections',
-    label: 'Collections',
     title: 'Know who owes you, and since when.',
     lead: 'Aging by bucket, reminders on a schedule, promises to pay with a date, and disputes on a single line, so one wrong charge does not hold up the whole invoice.',
   },
   bills: {
     id: 'bills',
-    label: 'Bills',
     title: 'Boxes, film, freight, temps. Approve, then pay.',
     lead: 'Vendor bills from suppliers, carriers, temp agencies, rent and utilities, each approved, scheduled and recorded. A temp agency bill is checked against the hours Crew recorded.',
   },
   expenses: {
     id: 'expenses',
-    label: 'Expenses',
     title: 'A receipt photo, a category, and the job it was for.',
     lead: 'Card spend and reimbursements come in with a photo of the receipt. Tag one to a job or a client and it counts as cost in Pulse.',
   },
   bank: {
     id: 'bank',
-    label: 'Bank',
     title: 'Every deposit matched to the invoice it paid.',
     lead: 'Bank and card feeds come in. Ledger matches payments and deposits to invoices and bills, and flags what does not match.',
   },
   close: {
     id: 'close',
-    label: 'Month-end close',
     title: 'Close the month once. For every app.',
     lead: 'A close checklist, accruals for work done and not billed yet, and a lock on the month. When you run Pulse too, the Ledger close runs the Pulse checks and locks both in one step.',
   },
   stack: {
     id: 'stack',
-    label: 'On the stack',
     title: 'Earned in Pulse. Billed and collected in Ledger.',
     lead: 'Pulse keeps profit on earned revenue, and invoices never change it. Ledger is where billed and collected live. The two sit side by side, and the gap is the accrual.',
   },
