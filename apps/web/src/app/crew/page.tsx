@@ -41,7 +41,7 @@ import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 const IS_LIVE = isAppLive('crew');
 const PRIMARY = startLink('crew');
 const SECONDARY = IS_LIVE
-  ? { href: `${LINKS.portal}/login`, label: 'Portal sign in' }
+  ? { href: `${LINKS.portal}/login`, label: 'Sign in' }
   : { href: `#${CHAPTERS.people.id}`, label: HERO.howLabel };
 
 export const metadata: Metadata = {

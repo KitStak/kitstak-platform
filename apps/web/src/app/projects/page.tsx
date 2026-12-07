@@ -62,7 +62,7 @@ export default function ProjectsPage() {
           lines={['Plan it.', 'Run it.', 'Land it.']}
           lead="Tasks, timelines and workload for the work that sits between a deal and a delivery, on the same stack as your CRM and your warehouse."
           primary={{ href: START, label: 'Start with Projects' }}
-          secondary={{ href: `${LINKS.portal}/login`, label: 'Portal sign in' }}
+          secondary={{ href: `${LINKS.portal}/login`, label: 'Sign in' }}
           visual={shot(PROJECTS_SHOTS.hero, true)}
           layout="stacked"
           facts={HERO_FACTS}

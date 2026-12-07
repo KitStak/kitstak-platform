@@ -566,6 +566,6 @@ export const UTILITY_LINKS: readonly MenuLink[] = [
 /** The one sign-in link on the site. Every app opens from the Portal after sign-in. */
 export const PORTAL_SIGN_IN: MenuLink = {
   href: `${LINKS.portal}/login`,
-  label: 'Portal sign in',
+  label: 'Sign in',
   external: true,
 };
