@@ -1,6 +1,6 @@
 # KitStak Master Fix List
 
-**As of Dec 1, 2026**, America/Chicago.
+**As of Dec 1, 2026**, America/Chicago. F-71 to F-75 added Dec 7, 2026.
 
 Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from the Glow Co. trial, the Nov 28 E2E, the noise audit, the PR #87 review plus live check, the live Shopify order-inflow test, and the Dec 1 cross-app check after linking. Verified fixes are removed. Status is a snapshot as of Dec 1, 2026, America/Chicago.
 
@@ -8,7 +8,7 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 ## What's still open
 
-**70 items are still open. 12 are P0:** they block a real program, bill the wrong amount, or can ship a cancelled or edited Shopify order.
+**73 items are still open, and 2 are fixed but need a retest. 12 are P0:** they block a real program, bill the wrong amount, or can ship a cancelled or edited Shopify order.
 
 PR #87 cleaned WMS list chrome, Pulse Home wording, and Projects setup copy. It did not fix kit allocation, billing dates, returns, pickups, fee rules, or the four-way revenue split. The live Shopify test on Dec 1 added 18 WMS items, including two P0s: cancellations and edits do not sync. The cross-app check after linking added 6 more, including a P0: WMS shipments still never reach Pulse or CRM. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
@@ -16,35 +16,36 @@ PR #87 cleaned WMS list chrome, Pulse Home wording, and Projects setup copy. It 
 
 | | Count |
 | --- | ---: |
-| Open items | 70 |
+| Items on the list | 75 |
 | P0 | 12 |
-| P1 | 34 |
-| P2 | 24 |
+| P1 | 37 |
+| P2 | 26 |
 
 | App | Count |
 | --- | ---: |
-| WMS | 47 |
+| WMS | 49 |
 | Pulse | 5 |
 | CRM | 4 |
-| Projects | 3 |
-| Suite | 11 |
+| Projects | 5 |
+| Suite | 12 |
 
 | Type | Count |
 | --- | ---: |
-| Bug | 30 |
+| Bug | 34 |
 | Missing | 14 |
 | Noise | 9 |
-| Money | 7 |
+| Money | 8 |
 | Misleading | 7 |
 | Infra | 3 |
 
 | Status | Count |
 | --- | ---: |
-| open | 67 |
+| open | 70 |
 | regression | 2 |
 | partly fixed | 1 |
+| needs retest | 2 |
 
-Eighteen items (F-47 to F-64) come from the live Shopify test, and six (F-65 to F-70) from the cross-app check after linking, both on Dec 1, 2026. Test data changed during the link-up: project BTGC is now linked to the WMS client, and Pulse job J-1004 was created from the CRM deal. Two items are regressions from PR #87 (F-10, F-30). One is partly fixed (F-31). Several E2E items are still listed as open and marked not re-verified since Nov 28, 2026.
+Eighteen items (F-47 to F-64) come from the live Shopify test, and six (F-65 to F-70) from the cross-app check after linking, both on Dec 1, 2026. Test data changed during the link-up: project BTGC is now linked to the WMS client, and Pulse job J-1004 was created from the CRM deal. Two items are regressions from PR #87 (F-10, F-30). One is partly fixed (F-31). Several E2E items are still listed as open and marked not re-verified since Nov 28, 2026. Five items (F-71 to F-75) come from the bug list check on Dec 7, 2026.
 
 Where money should live, from the trial: WMS owns the contract, the rate card, and the bill. Pulse owns internal labor and margin, with revenue fed from the WMS bill. Projects owns onboarding tasks, not revenue. CRM owns the relationship and a deal value labelled monthly or projected.
 
@@ -147,9 +148,31 @@ Trackable list:
 
 Full detail for F-65 through F-70 is in [Full list](#full-list).
 
+## Bug list check (Dec 7, 2026)
+
+Added from the KitStak bug list on Dec 7, 2026, after checking what merged since Dec 3. Three items are still open. Two are fixed in code and need a retest (F-72, F-75).
+
+| ID | Pri | App | Type | Status | Screen | What's wrong |
+| --- | --- | --- | --- | --- | --- | --- |
+| F-71 | P1 | Projects | Bug | open | Programs > DUDE task order | DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown. |
+| F-72 | P2 | Projects | Bug | needs retest | Programs > Quick add build | Quick add build dropped the WO from the build title (for example `build 817 DW-FP-18-10 WO1462 fri` gave `DW-FP-18-10 · Dec 4`), so builds had to be renamed by hand. PR #108 (merged Dec 3) reads the WO and puts it in the title. |
+| F-73 | P1 | Suite | Money | open | Programs > Pulse job J-26137 | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed. |
+| F-74 | P1 | WMS | Bug | open | Work orders > component picking | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant. |
+| F-75 | P2 | WMS | Bug | needs retest | Work orders > Print kit barcode | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO. |
+
+Trackable list:
+
+- [ ] **F-71** · P1 · Projects · Bug · open · Programs > DUDE task order: DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023).
+- [ ] **F-72** · P2 · Projects · Bug · needs retest · Programs > Quick add build: Quick add build dropped the WO from the build title, so builds had to be renamed by hand.
+- [ ] **F-73** · P1 · Suite · Money · open · Programs > Pulse job J-26137: Pulse still holds output from 19 cancelled builds, about 11,000 packs and $14,511.73 too high.
+- [ ] **F-74** · P1 · WMS · Bug · open · Work orders > component picking: Picking ignored the "DUDE fewest lots" allocation rule.
+- [ ] **F-75** · P2 · WMS · Bug · needs retest · Work orders > Print kit barcode: Label template choice is fixed; LOT, WO and QTY on a label printed from a built WO still need a check.
+
+Full detail for F-71 through F-75 is in [Full list](#full-list).
+
 ## Full list
 
-Every open item, F-01 through F-70, with priority, app, type, status, screen, repro, why it matters, suggested fix, and source notes.
+Every open item, F-01 through F-75, with priority, app, type, status, screen, repro, why it matters, suggested fix, and source notes.
 
 ### Scan table
 
@@ -225,6 +248,11 @@ Every open item, F-01 through F-70, with priority, app, type, status, screen, re
 | F-68 | P1 | Suite | Missing | open | WMS client / app links | Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects. After the Projects link, the WMS client shows only the Projects chip, with no CRM or Pulse link. Nothing notifies or prompts the user to link the apps after a Shopify connection or a Won deal. See also F-29 (create the client once). |
 | F-69 | P1 | Suite | Bug | open | CRM Home / Projects Home | At about 7 PM CT on Dec 1, 2026, the CRM and Projects home pages showed "Wednesday, December 2", which is the UTC date rather than America/Chicago. |
 | F-70 | P1 | Suite | Bug | open | WMS app switcher | The WMS app switcher sends WMS to http://localhost:3000 and CRM to crm-kitstakllc.vercel.app instead of the production domains (wms.kitstak.app and crm.kitstak.app). |
+| F-71 | P1 | Projects | Bug | open | Programs > DUDE task order | DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown. |
+| F-72 | P2 | Projects | Bug | needs retest | Programs > Quick add build | Quick add build dropped the WO from the build title (for example `build 817 DW-FP-18-10 WO1462 fri` gave `DW-FP-18-10 · Dec 4`), so builds had to be renamed by hand. PR #108 (merged Dec 3) reads the WO and puts it in the title. |
+| F-73 | P1 | Suite | Money | open | Programs > Pulse job J-26137 | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed. |
+| F-74 | P1 | WMS | Bug | open | Work orders > component picking | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant. |
+| F-75 | P2 | WMS | Bug | needs retest | Work orders > Print kit barcode | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO. |
 
 ### Fix table
 
@@ -300,6 +328,11 @@ Every open item, F-01 through F-70, with priority, app, type, status, screen, re
 | F-68 | P1 | Suite | Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects. After the Projects link, the WMS client shows only the Projects chip, with no CRM or Pulse link. Nothing notifies or prompts the user to link the apps after a Shopify connection or a Won deal. See also F-29 (create the client once). | Links are one-way or missing, so each app has to be wired by hand, and Shopify or Won events do not start that work. | Make links bidirectional and visible on the WMS client, and prompt to connect CRM, Projects, and Pulse after a Won deal or a new Shopify connection. | Cross-app check, Dec 1, 2026 |
 | F-69 | P1 | Suite | At about 7 PM CT on Dec 1, 2026, the CRM and Projects home pages showed "Wednesday, December 2", which is the UTC date rather than America/Chicago. | The home page date is a day ahead during evening hours in the user's timezone, the same class of evening date-boundary issue as F-02 in billing. | Show the date in the user's or warehouse timezone (America/Chicago), not UTC. | Cross-app check, Dec 1, 2026 |
 | F-70 | P1 | Suite | The WMS app switcher sends WMS to http://localhost:3000 and CRM to crm-kitstakllc.vercel.app instead of the production domains (wms.kitstak.app and crm.kitstak.app). | Users can land on a local URL that will not load, or on a Vercel preview host that does not share the production session cookie. | Point the app switcher at the production domains for each app. | Cross-app check, Dec 1, 2026 |
+| F-71 | P1 | Projects | DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown. | Any path that does not go through the PR #104 workaround still throws "invalid order key". Agent task create (`packages/pm-bridge/src/write.ts`) still calls `generateKeyBetween` directly, so it would fail in DUDE. | Rewrite the two keys to valid ones with a one-time data fix. Route pm-bridge task create through the same rank helpers. Find what wrote the z-prefixed keys. | Bug list #1, Dec 7, 2026; open with dev, not retested |
+| F-72 | P2 | Projects | Quick add build dropped the WO from the build title (for example `build 817 DW-FP-18-10 WO1462 fri` gave `DW-FP-18-10 · Dec 4`), so builds had to be renamed by hand. PR #108 (merged Dec 3) reads the WO and puts it in the title. | Builds without the WO cannot be matched to the WMS work order at a glance. | Retest on a test program, not DUDE, since retesting creates a real build. Builds made before the fix are not renamed. Only WO codes are recognized, not PO numbers. | Bug list #2, Dec 7, 2026; fix in PR #108, not retested |
+| F-73 | P1 | Suite | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed. | DUDE revenue and units in Pulse are overstated, so job margin is wrong. | Run a backfill that removes the `pmb:` lines of cancelled builds. The Pulse sync only touches open months, so closed months need a separate fix or a reopen. | Bug list #11, Dec 7, 2026; open with dev |
+| F-74 | P1 | WMS | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant. | Builds mix lots that should not be mixed, and remnants are pulled into a run instead of being kept whole. | Use the job type's allocation algorithm when choosing component stock for a work order. `candidateBuckets` in `apps/wms/src/server/repositories/work-orders-commands.ts` always sorts by expiry, received date and walking path (FEFO). Related: F-16. | Bug list #13, Dec 7, 2026; open with dev |
+| F-75 | P2 | WMS | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO. | Kit labels without the lot and WO cannot be traced. | Print from the Kit summary after Build kits with a saved template and check LOT, WO and QTY. Printing from Products leaves them blank by design, since there is no lot there. | Bug list #12, Dec 7, 2026; fix in PR #112 and PR #116, needs retest |
 
 ### Item details
 
@@ -1002,6 +1035,56 @@ Every open item, F-01 through F-70, with priority, app, type, status, screen, re
 - **Why it matters:** Users can land on a local URL that will not load, or on a Vercel preview host that does not share the production session cookie.
 - **Suggested fix:** Point the app switcher at the production domains for each app.
 - **Source / status notes:** Cross-app check, Dec 1, 2026
+
+### F-71: DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023)
+
+- [ ] **F-71** · **P1** · Projects · Bug · status: open
+
+- **Screen:** Programs > DUDE task order
+- **What's wrong / repro:** DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown.
+- **Why it matters:** Any path that does not go through the PR #104 workaround still throws "invalid order key". Agent task create (`packages/pm-bridge/src/write.ts`) still calls `generateKeyBetween` directly, so it would fail in DUDE.
+- **Suggested fix:** Rewrite the two keys to valid ones with a one-time data fix. Route pm-bridge task create through the same rank helpers. Find what wrote the z-prefixed keys.
+- **Source / status notes:** Bug list #1, Dec 7, 2026; open with dev, not retested
+
+### F-72: Quick add build dropped the WO from the build title, so builds had to be renamed by hand
+
+- [ ] **F-72** · **P2** · Projects · Bug · status: needs retest
+
+- **Screen:** Programs > Quick add build
+- **What's wrong / repro:** Quick add build dropped the WO from the build title (for example `build 817 DW-FP-18-10 WO1462 fri` gave `DW-FP-18-10 · Dec 4`), so builds had to be renamed by hand. PR #108 (merged Dec 3) reads the WO and puts it in the title.
+- **Why it matters:** Builds without the WO cannot be matched to the WMS work order at a glance.
+- **Suggested fix:** Retest on a test program, not DUDE, since retesting creates a real build. Builds made before the fix are not renamed. Only WO codes are recognized, not PO numbers.
+- **Source / status notes:** Bug list #2, Dec 7, 2026; fix in PR #108, not retested
+
+### F-73: Pulse still holds output from 19 cancelled builds, about 11,000 packs and $14,511.73 too high
+
+- [ ] **F-73** · **P1** · Suite · Money · status: open
+
+- **Screen:** Programs > Pulse job J-26137
+- **What's wrong / repro:** Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed.
+- **Why it matters:** DUDE revenue and units in Pulse are overstated, so job margin is wrong.
+- **Suggested fix:** Run a backfill that removes the `pmb:` lines of cancelled builds. The Pulse sync only touches open months, so closed months need a separate fix or a reopen.
+- **Source / status notes:** Bug list #11, Dec 7, 2026; open with dev
+
+### F-74: Picking ignored the "DUDE fewest lots" allocation rule
+
+- [ ] **F-74** · **P1** · WMS · Bug · status: open
+
+- **Screen:** Work orders > component picking
+- **What's wrong / repro:** Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant.
+- **Why it matters:** Builds mix lots that should not be mixed, and remnants are pulled into a run instead of being kept whole.
+- **Suggested fix:** Use the job type's allocation algorithm when choosing component stock for a work order. `candidateBuckets` in `apps/wms/src/server/repositories/work-orders-commands.ts` always sorts by expiry, received date and walking path (FEFO). Related: F-16.
+- **Source / status notes:** Bug list #13, Dec 7, 2026; open with dev
+
+### F-75: Label template choice is fixed; LOT, WO and QTY on a label printed from a built WO still need a check
+
+- [ ] **F-75** · **P2** · WMS · Bug · status: needs retest
+
+- **Screen:** Work orders > Print kit barcode
+- **What's wrong / repro:** The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO.
+- **Why it matters:** Kit labels without the lot and WO cannot be traced.
+- **Suggested fix:** Print from the Kit summary after Build kits with a saved template and check LOT, WO and QTY. Printing from Products leaves them blank by design, since there is no lot there.
+- **Source / status notes:** Bug list #12, Dec 7, 2026; fix in PR #112 and PR #116, needs retest
 
 ## Fixed in PR #87, and excluded
 
