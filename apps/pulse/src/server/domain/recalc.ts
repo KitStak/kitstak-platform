@@ -70,7 +70,7 @@ function liveJob(alias: string, jobOptional = false): SQL {
 }
 
 /** SQL: the row aliased `alias` is dated in an open month. */
-function openMonth(alias: string, dateColumn: string): SQL {
+export function openMonth(alias: string, dateColumn: string): SQL {
   return sql.raw(
     `NOT EXISTS (SELECT 1 FROM pulse.periods pp WHERE pp.org_id = ${alias}.org_id AND pp.status = 'closed' AND pp.period_month = date_trunc('month', ${alias}.${dateColumn})::date)`,
   );
@@ -94,10 +94,11 @@ export const restampProduction = scoped(async function restampProduction(executo
         round(src.hours * r.overhead_cents)::bigint AS overhead,
         (round((src.hours - src.overtime_hours) * r.wage_cents) + round(src.overtime_hours * r.wage_cents * r.mult))::bigint AS gross,
         (NOT r.found AND src.hours > 0) AS needs_rate,
-        CASE j.pricing_model
+        -- A job that earns from the warehouse bill gets no revenue from its own price (SPEC 4.8).
+        CASE WHEN j.revenue_source = 'wms_bill' THEN 0::bigint ELSE CASE j.pricing_model
           WHEN 'per_unit' THEN round(src.units_good * (CASE WHEN src.source = 'projects' AND src.source_ref LIKE 'pmb:%' THEN COALESCE(src.unit_price, 0) ELSE COALESCE(src.unit_price, pr.unit_price, 0) END) * 100)::bigint
           WHEN 'hourly' THEN round(src.hours * COALESCE(pr.bill_rate_cents, r.bill_rate_cents, 0))::bigint
-          ELSE src.base_revenue_cents END AS base_rev,
+          ELSE src.base_revenue_cents END END AS base_rev,
         CASE WHEN j.material_method = 'standard' THEN round((src.units_good + src.units_scrap) * COALESCE(src.material_cost_per_unit, pr.material_cost_per_unit, 0) * 100)::bigint ELSE 0 END AS std_mat,
         CASE WHEN j.material_method = 'standard' THEN round(src.units_scrap * COALESCE(src.material_cost_per_unit, pr.material_cost_per_unit, 0) * 100)::bigint ELSE 0 END AS std_scrap
       FROM pulse.production_entries src
@@ -179,14 +180,16 @@ export const restampUsage = scoped(async function restampUsage(executor: Executo
  * Does nothing for other pricing models.
  */
 export const restampFixedJob = scoped(async function restampFixedJob(executor: Executor, ctx: DomainContext, jobId: string): Promise<void> {
-  const [job] = await rows<{ pricing_model: string; status: string; completed_date: string | null; fixed_price_cents: string | null; client_id: string; site_id: string }>(
+  const [job] = await rows<{ pricing_model: string; revenue_source: string; status: string; completed_date: string | null; fixed_price_cents: string | null; client_id: string; site_id: string }>(
     executor,
-    sql`select pricing_model, status, to_char(completed_date, 'YYYY-MM-DD') as completed_date, fixed_price_cents, client_id, site_id
+    sql`select pricing_model, revenue_source, status, to_char(completed_date, 'YYYY-MM-DD') as completed_date, fixed_price_cents, client_id, site_id
           from pulse.jobs where org_id = ${ctx.orgId} and id = ${jobId}`,
   );
   if (!job) return;
   const trueUpRef = `fixed_true_up:${jobId}`;
-  if (job.pricing_model !== 'fixed') {
+  // A warehouse bill job earns nothing from a fixed price: no progress stamps (restampProduction
+  // sets them to 0 in open months) and no true up. Closed months keep what they had.
+  if (job.pricing_model !== 'fixed' || job.revenue_source === 'wms_bill') {
     await executor.execute(sql`
       DELETE FROM pulse.revenue_entries r WHERE r.org_id = ${ctx.orgId} AND r.source = 'system' AND r.source_ref = ${trueUpRef} AND ${openMonth('r', 'revenue_date')}`);
     return;

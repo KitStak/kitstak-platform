@@ -16,6 +16,7 @@ import {
   PLAN_LINE_UNITS,
   PLAN_ORIGINS,
   PRICING_MODEL_VALUES,
+  REVENUE_SOURCE_VALUES,
   REVENUE_KINDS,
   SAVED_VIEW_PAGES,
   SHARED_COST_RULE_VALUES,
@@ -67,6 +68,7 @@ export const color = z.string().max(24).nullable();
 export const jobStatus = z.enum(JOB_STATUS_VALUES);
 export const jobKind = z.enum(JOB_KIND_VALUES);
 export const pricingModel = z.enum(PRICING_MODEL_VALUES);
+export const revenueSource = z.enum(REVENUE_SOURCE_VALUES);
 export const materialMethod = z.enum(MATERIAL_METHOD_VALUES);
 export const partsOwner = z.enum(PARTS_OWNER_VALUES);
 export const laborClassKind = z.enum(LABOR_CLASS_KINDS);

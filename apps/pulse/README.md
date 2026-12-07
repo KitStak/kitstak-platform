@@ -38,6 +38,7 @@ starts reloading in a loop, restart it.
 | `typecheck` / `lint` / `test` | `tsc --noEmit`, ESLint (flat config, with the no dash copy rule), Vitest |
 | `db:migrate` | Applies `drizzle/*.sql` (journaled, advisory locked, own table `drizzle.__kitstak_pulse_migrations`) |
 | `db:seed` | Seeds demo data through the real domain layer (`src/server/db/seed`) |
+| `programs:cancelled-builds` | `<org-slug> [--apply] [--credit-closed]`: lists, then takes off, lines that still hold output of cancelled builds (fix list F-73). Dry run by default. Open months are fixed by the sync; closed months are never changed, and `--credit-closed` posts a matching credit per job and closed month in the current month (read the header of `src/server/db/cancelled-builds-cli.ts` first) |
 | `shot` | `node scripts/shot.mjs --base http://localhost:3505 / /jobs` saves light and dark screenshots |
 | `e2e` | Playwright checks against a running dev server (`E2E_BASE_URL`) |
 

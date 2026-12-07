@@ -64,6 +64,13 @@
       "when": 1795478400000,
       "tag": "0008_ledger_links",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795564800000,
+      "tag": "0009_repair_task_positions",
+      "breakpoints": true
     }
   ]
 }

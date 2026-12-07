@@ -97,11 +97,13 @@ export async function loadAllocationAlgorithm(
   return { id: algo.id, name: algo.name, rules: rules.length > 0 ? rules : [DEFAULT_ALLOCATION_RULE] };
 }
 
-interface Candidate {
+/** A free stock bucket with the location and LP facts allocation rules read. */
+export interface AllocationCandidate {
   readonly bucket: InventoryRow;
   readonly location: LocationRow;
   readonly lpNumber: string | null;
 }
+type Candidate = AllocationCandidate;
 
 async function candidates(
   tx: Tx,
@@ -152,6 +154,63 @@ interface LinePlan {
   readonly short: number;
 }
 
+/** What a rule plans stock for: a shipment order line or a work order component. */
+export type AllocationTarget = Pick<OrderLineRow, 'productId' | 'packType'>;
+
+export interface PlannedTake<C> {
+  readonly candidate: C;
+  readonly qty: number;
+}
+
+/**
+ * Applies one allocation rule to the candidate buckets of one product: inventory conditions
+ * filter, order-by ranks, pack-type preferences re-rank, then `need` is filled in ranking order
+ * (whole LPs only when the rule says so). `used` holds quantities already planned in this run
+ * and is updated. `ranked` is every eligible candidate in the rule's order. Shared by shipment order lines and work order components, so both honour the
+ * same algorithm.
+ */
+export async function planCandidates<C extends AllocationCandidate>(
+  tx: Tx,
+  target: AllocationTarget,
+  rule: AllocationRule,
+  candidates: readonly C[],
+  need: number,
+  used: Map<string, number>,
+): Promise<{ ranked: C[]; takes: PlannedTake<C>[]; short: number }> {
+  // Pack-type / full-LP preferences are line-dependent, so they are split from the bucket filters (M12).
+  const { conditions: filters, prefs } = splitAllocationPreferences(rule.inventoryConditions);
+  const eligible = candidates.filter((c) =>
+    evaluateConditions(filters, bucketFacts(c.bucket, c.location, c.lpNumber)),
+  );
+  const ranked = await rankByPackType(
+    tx,
+    target,
+    sortByClauses(eligible, rule.orderBy, (c) => bucketFacts(c.bucket, c.location, c.lpNumber)),
+    prefs,
+  );
+  const takes: PlannedTake<C>[] = [];
+  if (prefs.onlyAllocateFullLps) {
+    let taken = 0;
+    for (const s of await planFullLps(tx, target, ranked, need, used)) {
+      used.set(s.candidate.bucket.id, (used.get(s.candidate.bucket.id) ?? 0) + s.qty);
+      takes.push(s);
+      taken += s.qty;
+    }
+    return { ranked, takes, short: need - taken };
+  }
+  let left = need;
+  for (const c of ranked) {
+    if (left <= 0) break;
+    const free = c.bucket.onHand - c.bucket.allocated - (used.get(c.bucket.id) ?? 0);
+    if (free <= 0) continue;
+    const take = Math.min(free, left);
+    used.set(c.bucket.id, (used.get(c.bucket.id) ?? 0) + take);
+    takes.push({ candidate: c, qty: take });
+    left -= take;
+  }
+  return { ranked, takes, short: left };
+}
+
 async function planLine(
   tx: Tx,
   order: OrderRow,
@@ -161,38 +220,9 @@ async function planLine(
   exclude: readonly string[] = [],
 ): Promise<LinePlan> {
   const need = remainingNeed(line);
-  // Pack-type / full-LP preferences are line-dependent, so they are split from the bucket filters (M12).
-  const { conditions: filters, prefs } = splitAllocationPreferences(rule.inventoryConditions);
-  const eligible = (await candidates(tx, order, line, exclude)).filter((c) =>
-    evaluateConditions(filters, bucketFacts(c.bucket, c.location, c.lpNumber)),
-  );
-  const ranked = await rankByPackType(
-    tx,
-    line,
-    sortByClauses(eligible, rule.orderBy, (c) => bucketFacts(c.bucket, c.location, c.lpNumber)),
-    prefs,
-  );
-  const slices: PlannedSlice[] = [];
-  if (prefs.onlyAllocateFullLps) {
-    let taken = 0;
-    for (const s of await planFullLps(tx, line, ranked, need, used)) {
-      used.set(s.candidate.bucket.id, (used.get(s.candidate.bucket.id) ?? 0) + s.qty);
-      slices.push({ line, inventoryId: s.candidate.bucket.id, qty: s.qty });
-      taken += s.qty;
-    }
-    return { line, need, slices, short: need - taken };
-  }
-  let left = need;
-  for (const c of ranked) {
-    if (left <= 0) break;
-    const free = c.bucket.onHand - c.bucket.allocated - (used.get(c.bucket.id) ?? 0);
-    if (free <= 0) continue;
-    const take = Math.min(free, left);
-    used.set(c.bucket.id, (used.get(c.bucket.id) ?? 0) + take);
-    slices.push({ line, inventoryId: c.bucket.id, qty: take });
-    left -= take;
-  }
-  return { line, need, slices, short: left };
+  const plan = await planCandidates(tx, line, rule, await candidates(tx, order, line, exclude), need, used);
+  const slices = plan.takes.map((t) => ({ line, inventoryId: t.candidate.bucket.id, qty: t.qty }));
+  return { line, need, slices, short: plan.short };
 }
 
 /** Free undamaged stock of a product in the warehouse, ignoring rule filters. */

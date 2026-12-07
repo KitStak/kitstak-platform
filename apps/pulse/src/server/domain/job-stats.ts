@@ -43,6 +43,7 @@ interface JobRow {
   status: string;
   kind: string;
   pricing_model: string;
+  revenue_source: string;
   planned_units: string;
   unit_price: string | null;
   fixed_price_cents: string | null;
@@ -193,7 +194,7 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
   const jobs = await rows<JobRow>(
     executor,
     sql`
-    SELECT j.id, j.status, j.kind, j.pricing_model, j.planned_units::text, j.unit_price::text, j.fixed_price_cents::text, j.bill_rate_cents,
+    SELECT j.id, j.status, j.kind, j.pricing_model, j.revenue_source, j.planned_units::text, j.unit_price::text, j.fixed_price_cents::text, j.bill_rate_cents,
            j.material_method, j.material_cost_per_unit::text, j.standard_uph::text, j.target_margin_bp,
            jt.target_margin_bp AS type_margin_bp, c.target_margin_bp AS client_margin_bp, jt.default_standard_uph::text AS type_standard_uph,
            to_char(j.due_date, 'YYYY-MM-DD') AS due_date, to_char(j.start_date, 'YYYY-MM-DD') AS start_date,
@@ -362,10 +363,14 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       uph: overall.uph,
     };
     const status = job.status as 'planned' | 'active' | 'on_hold' | 'completed' | 'cancelled';
+    // A warehouse bill job earns only what the bill says (SPEC 4.8): its own price never projects
+    // revenue, so revenue at finish is what the bill lines brought in so far.
+    const billJob = job.revenue_source === 'wms_bill';
+    const unitPrice = billJob ? null : job.unit_price;
     const projection = projectJob({
       status,
       kind: job.kind as 'one_time' | 'ongoing',
-      pricingModel: job.pricing_model as 'per_unit' | 'fixed' | 'hourly',
+      pricingModel: billJob ? 'per_unit' : (job.pricing_model as 'per_unit' | 'fixed' | 'hourly'),
       plannedUnits,
       plan,
       actual,
@@ -376,9 +381,9 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       window: window.days > 0 ? { days: window.days, unitsGood: window.unitsGood, paceHours: window.paceHours, hours: window.hours, laborCostCents: window.laborCostCents } : null,
       evidenceDays,
       targetPace: target,
-      unitPrice: job.unit_price,
-      fixedPriceCents: job.fixed_price_cents === null ? null : B(job.fixed_price_cents),
-      billRateCents: job.bill_rate_cents === null ? null : B(job.bill_rate_cents),
+      unitPrice,
+      fixedPriceCents: billJob || job.fixed_price_cents === null ? null : B(job.fixed_price_cents),
+      billRateCents: billJob || job.bill_rate_cents === null ? null : B(job.bill_rate_cents),
       materialMethod: job.material_method as 'standard' | 'actual',
       materialCostPerUnit: job.material_cost_per_unit,
       plannedMaterialLeftCents: !standard && job.usage_planned_rows > 0 ? B(job.usage_planned_left_cents) : null,
@@ -396,10 +401,12 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       },
     });
     // A job a KitStak program feeds is priced by the card of the program: every build line carries its own price.
+    // A warehouse bill job is priced by the bill, so it never needs a price of its own.
     const noPrice =
-      (job.pricing_model === 'per_unit' && job.unit_price === null && !job.fed_by_program) ||
-      (job.pricing_model === 'fixed' && job.fixed_price_cents === null) ||
-      (job.pricing_model === 'hourly' && job.bill_rate_cents === null && entries.some((row) => Number(row.hours) > 0 && B(row.base_revenue_cents) === BigInt(0)));
+      !billJob &&
+      ((job.pricing_model === 'per_unit' && job.unit_price === null && !job.fed_by_program) ||
+        (job.pricing_model === 'fixed' && job.fixed_price_cents === null) ||
+        (job.pricing_model === 'hourly' && job.bill_rate_cents === null && entries.some((row) => Number(row.hours) > 0 && B(row.base_revenue_cents) === BigInt(0))));
     const needsRateCount = entries.filter((row) => row.needs_rate).length + job.vas_needs_rate;
     // 0014: once a job uses tasks (one tagged line), its hours with no task leave the cost by task incomplete. A job whose
     // project has no tasks is never asked. Projects time rows come in untagged by design.
@@ -426,7 +433,7 @@ async function recomputeChunk(executor: Executor, ctx: DomainContext, ids: reado
       evidenceDays,
       window: window.days > 0 ? { uph: window.uph, paceHours: window.paceHours, unitsGood: window.unitsGood, days: window.days } : null,
       targetPace: target,
-      unitPrice: job.unit_price,
+      unitPrice,
       dueDate: job.due_date,
       today,
       workingDays: settings.workingDays,

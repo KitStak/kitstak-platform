@@ -79,6 +79,8 @@ interface JobRow {
   site_id: string;
   timezone: string;
   pricing_model: string;
+  /** `wms_bill`: the job earns from the warehouse bill, so program fees are not booked on it (SPEC 4.8). */
+  revenue_source: string;
   kind: string;
   default_labor_class_id: string | null;
   work_order: boolean;
@@ -210,7 +212,7 @@ async function jobsById(ctx: DomainContext, ids: readonly string[]): Promise<Map
   if (ids.length === 0) return new Map();
   const found = await rows<JobRow>(
     db,
-    sql`SELECT j.id, j.number, j.name, j.status, j.client_id, j.site_id, s.timezone, j.pricing_model, j.kind, j.default_labor_class_id,
+    sql`SELECT j.id, j.number, j.name, j.status, j.client_id, j.site_id, s.timezone, j.pricing_model, j.revenue_source, j.kind, j.default_labor_class_id,
                EXISTS (SELECT 1 FROM pulse.job_links w WHERE w.job_id = j.id AND w.target_type = 'wms_work_order') AS work_order,
                (j.deleted_at IS NOT NULL) AS deleted
           FROM pulse.jobs j JOIN pulse.sites s ON s.id = j.site_id
@@ -533,6 +535,18 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
             url: `/jobs/${encodeURIComponent(job.number)}`,
           });
         } else await clearAlert(tx, ctx, 'sync_failed', 'sync', zoneKey);
+        // One revenue source per job: a job that earns from the warehouse bill takes the program's
+        // units and labor, but no build revenue (restamped to 0) and no program fees.
+        const billKey = `program-bill:${job.id}`;
+        if (!refusal && job.revenue_source === 'wms_bill') {
+          await raiseAlert(tx, ctx, {
+            kind: 'sync_failed',
+            entityType: 'sync',
+            entityId: billKey,
+            params: { source: 'Projects', title: `${program.key} brings no revenue to ${job.number}`, message: `${job.number} takes its revenue from the warehouse bill, so ${program.key}'s build revenue and fees are not booked on it. Units and labor still come in.`, note: true },
+            url: `/jobs/${encodeURIComponent(job.number)}`,
+          });
+        } else await clearAlert(tx, ctx, 'sync_failed', 'sync', billKey);
       });
       if (refusal) {
         blocked += 1;
@@ -583,8 +597,9 @@ export const syncPrograms = scoped(async function syncPrograms(ctx: DomainContex
     for (const month of months) {
       const read = await programMonth(ctx, programId, month);
       output.push(...read.output);
-      // 5. Fees: every ledger row of the month goes to the program job (M2).
-      if (jobOfProgram) {
+      // 5. Fees: every ledger row of the month goes to the program job (M2), unless that job earns
+      //    from the warehouse bill: then its fees are left out, and step 4 takes them out of open months.
+      if (jobOfProgram && jobOfProgram.revenue_source !== 'wms_bill') {
         for (const entry of read.ledger) {
           fees.set(entry.ref, {
             ref: entry.ref,

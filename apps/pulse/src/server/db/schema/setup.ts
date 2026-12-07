@@ -43,7 +43,7 @@ export const settings = pulseSchema.table('settings', {
   billedSource: text('billed_source').notNull().default('wms'),
   /** Off: the warehouse contract no longer sets job prices (migration 0011). */
   wmsContractPrices: boolean('wms_contract_prices').notNull().default(true),
-  wmsBillingOpsInProfit: text('wms_billing_ops_in_profit').array().notNull().default([]),
+  // `wms_billing_ops_in_profit` is retired (0020): bill lines reach profit only through a `wms_bill` job.
   /** How company costs are shared out over part of a month: 'calendar' or 'work_days' (migration 0013). */
   companyCostSpread: text('company_cost_spread').notNull().default('calendar'),
   crmSuggestJobs: boolean('crm_suggest_jobs').notNull().default(true),

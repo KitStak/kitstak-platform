@@ -82,6 +82,17 @@ export const PRICING_MODEL_LABELS: Readonly<Record<PricingModelValue, string>> =
   hourly: 'Price per labor hour',
 };
 
+/**
+ * One revenue source per job (SPEC 4.8). `pulse`: the job's own pricing, services and typed revenue
+ * (program jobs: the Projects build lines). `wms_bill`: a warehouse client's bill lines, nothing else.
+ */
+export const REVENUE_SOURCE_VALUES = ['pulse', 'wms_bill'] as const;
+export type RevenueSourceValue = (typeof REVENUE_SOURCE_VALUES)[number];
+export const REVENUE_SOURCE_LABELS: Readonly<Record<RevenueSourceValue, string>> = {
+  pulse: "This job's price",
+  wms_bill: 'The warehouse bill',
+};
+
 export const MATERIAL_METHOD_VALUES = ['standard', 'actual'] as const;
 export type MaterialMethodValue = (typeof MATERIAL_METHOD_VALUES)[number];
 
