@@ -23,7 +23,7 @@ import type {
   PipelinePeriod,
   PipelineSettingsInput,
 } from '@/server/services/crm-contracts';
-import type { CoreCustomerDto, WmsLinkDto } from '@/server/services/wms-link-contracts';
+import type { CoreCustomerDto, WmsActivityDto, WmsLinkDto } from '@/server/services/wms-link-contracts';
 import type { z } from 'zod';
 import type { logActivitySchema } from '@/server/services/crm-contracts';
 
@@ -41,6 +41,9 @@ export const crmKeys = {
   duplicates: (orgId: string, kind: 'contacts' | 'accounts') => ['org', orgId, 'crm', 'duplicates', kind] as const,
   wmsLink: (orgId: string, itemId: string) => ['org', orgId, 'crm', 'wms-link', itemId] as const,
   wmsCustomers: (orgId: string) => ['org', orgId, 'crm', 'wms-customers'] as const,
+  /** Warehouse orders and shipments of a deal or account (no item id: every record's). */
+  wmsActivity: (orgId: string, itemId?: string) =>
+    itemId ? (['org', orgId, 'crm', 'wms-activity', itemId] as const) : (['org', orgId, 'crm', 'wms-activity'] as const),
 };
 
 export interface PipelineParams {
@@ -226,7 +229,27 @@ export function useSetWmsLink(itemId: string) {
       apiRequest<WmsLinkDto>(`/crm/accounts/${itemId}/wms-link`, { orgId, method: 'PUT', body: { coreCustomerId } }),
     onSuccess: (result) => queryClient.setQueryData(crmKeys.wmsLink(orgId, itemId), result),
     onError: (error) => toastError(error, 'Couldn’t update the WMS link'),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: crmKeys.wmsLink(orgId, itemId) }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: crmKeys.wmsLink(orgId, itemId) });
+      // The account's deals show the same client's orders, so refresh every record's warehouse activity.
+      void queryClient.invalidateQueries({ queryKey: crmKeys.wmsActivity(orgId) });
+    },
+  });
+}
+
+/**
+ * Warehouse orders and shipments for a deal or account (read only, server: services/wms-activity.ts).
+ * Pass `enabled: false` when the org has no WMS entitlement.
+ */
+export function useWmsActivity(itemId: string | null, enabled = true) {
+  const orgId = useOrgId();
+  return useQuery({
+    queryKey: crmKeys.wmsActivity(orgId, itemId ?? ''),
+    queryFn: ({ signal }) => apiRequest<WmsActivityDto>(`/crm/items/${itemId}/wms-activity`, { orgId, signal }),
+    enabled: enabled && Boolean(itemId),
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    retry: 1,
   });
 }
 

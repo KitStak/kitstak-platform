@@ -9,7 +9,7 @@ import { formatMoney } from '../lib/format';
 import { useOrg } from '@/features/shell/org-context';
 import { routes } from '@/features/shell/routes';
 import type { Account360Dto, Contact360Dto, Record360Dto } from '@/server/services/crm-contracts';
-import { useRecord360 } from '../api';
+import { useRecord360, useWmsActivity } from '../api';
 import { CardSkeleton, CrmCard, ErrorBlock } from '../components/crm-ui';
 import { ActivityComposer, type ComposerOptions } from './activity-composer';
 import { AccountCard, ContactsCard, DealsCard, DetailsCard, NextStepsCard } from './record-cards';
@@ -49,8 +49,11 @@ function composerOptions(record: Record360Dto): ComposerOptions {
 }
 
 export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'accounts'; readonly itemId: string }) {
-  const { org } = useOrg();
+  const { org, apps } = useOrg();
   const query = useRecord360(kind, itemId);
+  // Warehouse orders of the linked WMS client, woven into an account's activity (fix list F-65).
+  const wms = useWmsActivity(itemId, kind === 'accounts' && (apps?.entitled.wms ?? false));
+  const warehouse = wms.data?.available ? wms.data.orders : undefined;
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerOutcome, setComposerOutcome] = useState<ActivityOutcome>('completed');
   const composerRef = useRef<HTMLDivElement>(null);
@@ -117,7 +120,7 @@ export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'a
                 <CrmCard
                   id="crm-activity-card"
                   title="Activity"
-                  description={`Includes the ${kind === 'contacts' ? 'contact' : 'account'}’s deals`}
+                  description={`Includes the ${kind === 'contacts' ? 'contact' : 'account'}’s deals${warehouse ? ' and warehouse orders' : ''}`}
                   aside={
                     composerOpen ? (
                       <Button variant="ghost" size="sm" leadingIcon={<ChevronUp aria-hidden />} onClick={() => setComposerOpen(false)} aria-expanded>
@@ -139,7 +142,7 @@ export function Record360Page({ kind, itemId }: { readonly kind: 'contacts' | 'a
                       />
                     </div>
                   ) : null}
-                  <Timeline entries={record.timeline} orgSlug={org.slug} />
+                  <Timeline entries={record.timeline} orgSlug={org.slug} warehouse={warehouse} />
                 </CrmCard>
               </div>
               <aside className="flex min-w-0 flex-col gap-6 lg:col-span-4" aria-label="Related information">
