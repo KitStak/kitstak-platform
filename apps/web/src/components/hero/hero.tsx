@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { TRIAL_LINE } from '@/lib/pricing';
 import { HELP_LABEL, ROUTES, START_LABEL, startFreeHref } from '../site-links';
-import { OrderStack } from './order-stack';
+import { HeroLoop } from './hero-loop';
 import styles from './hero.module.css';
 
-/** The chip loop (./hero-loop) is unmounted, not deleted. The hero uses the original animated order stack. */
+/** The home hero: the headline on the left, a recording of the live apps on the right. */
 export function Hero() {
   return (
     <section id="top" className={styles.hero} aria-labelledby="hero-heading">
@@ -30,7 +30,7 @@ export function Hero() {
             {TRIAL_LINE}
           </p>
         </div>
-        <OrderStack />
+        <HeroLoop />
       </div>
     </section>
   );

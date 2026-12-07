@@ -18,8 +18,6 @@ interface PulseShotProps {
   readonly onBrand?: boolean;
   /** Set when the picture sits in a side column, about half the page wide, instead of across it. */
   readonly inSideColumn?: boolean;
-  /** The coded visual shown when the slot has no real screenshot. */
-  readonly children: React.ReactNode;
 }
 
 /** The media query for one view and theme. Dark sources come first, so light ones need no theme. */
@@ -42,19 +40,19 @@ function webpFile(slot: PulseShotSlot, view: PulseShotView, theme: PulseShotThem
 /**
  * One visual slot on the Pulse page. When the slot is marked ready in pulse-shots.ts it renders the
  * real product screenshot: the phone, tablet or desktop capture to fit the screen, light or dark to
- * match the visitor's system theme. Otherwise it renders the coded visual passed in. In a side column
+ * match the visitor's system theme. A slot not marked ready renders nothing. In a side column
  * the slot must be the Jobs screen, the one screen with a picture made for a narrow column.
  *
  * The caption ends with a link that opens the screen at full size, and the link covers the picture
  * too, so a click or a tap on the picture opens it. There is one link for each theme and the style
  * sheet shows the one that matches the picture.
  */
-export function PulseShot({ slot, onBrand = false, inSideColumn = false, children }: PulseShotProps) {
+export function PulseShot({ slot, onBrand = false, inSideColumn = false }: PulseShotProps) {
   const shot = PULSE_SHOTS[slot];
   const views = inSideColumn ? SIDE_COLUMN_VIEWS : shot.views;
   const sizes = inSideColumn ? SIDE_COLUMN_SIZES : shot.sizes;
   const desktop = views.at(-1);
-  if (!shot.ready || !desktop) return <>{children}</>;
+  if (!shot.ready || !desktop) return null;
 
   const sources = views.flatMap((view, index) =>
     (['dark', 'light'] as const).flatMap((theme) => [
