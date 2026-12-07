@@ -3,6 +3,7 @@ export {
   PlanLockFrame,
   PlanLockScreen,
   billingOnlyLock,
+  warehouseOnlyLock,
   type PlanLockApp,
   type PlanLockFrameProps,
   type PlanLockScreenProps,

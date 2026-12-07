@@ -12,6 +12,7 @@ import { cache } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { and, eq } from 'drizzle-orm';
+import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { db } from '@/server/db';
 import { member, organization } from '@/server/db/schema';
 import { NotFoundError, UnauthenticatedError } from '@/server/http/errors';
@@ -101,15 +102,11 @@ export async function findOrgMembership(userId: string, orgIdOrSlug: string): Pr
   };
 }
 
-/**
- * The organization a person only manages billing for (`core.member.role` is exactly `billing`), or
- * null. Such a person has no seat and no CRM role, so `findOrgMembership` answers null for them.
- * Pages use this to show the billing only lock screen instead of "This page doesn't exist".
- */
-export async function findBillingOnlyOrg(
+/** The organization a person is in, with their raw role string, by uuid or slug. null when absent. */
+async function findOrgWithRole(
   userId: string,
   orgIdOrSlug: string,
-): Promise<{ readonly id: string; readonly name: string; readonly slug: string } | null> {
+): Promise<{ readonly id: string; readonly name: string; readonly slug: string; readonly role: string } | null> {
   const key = orgIdOrSlug.trim();
   const byId = isUuid(key);
   if (!byId && !SLUG_RE.test(key)) return null;
@@ -119,10 +116,37 @@ export async function findBillingOnlyOrg(
     .innerJoin(organization, eq(member.organizationId, organization.id))
     .where(and(eq(member.userId, userId), byId ? eq(organization.id, key) : eq(organization.slug, key)))
     .limit(1);
-  const row = rows[0];
+  return rows[0] ?? null;
+}
+
+/**
+ * The organization a person only manages billing for (`core.member.role` is exactly `billing`), or
+ * null. Such a person has no seat and no CRM role, so `findOrgMembership` answers null for them.
+ * Pages use this to show the billing only lock screen instead of "This page doesn't exist".
+ */
+export async function findBillingOnlyOrg(
+  userId: string,
+  orgIdOrSlug: string,
+): Promise<{ readonly id: string; readonly name: string; readonly slug: string } | null> {
+  const row = await findOrgWithRole(userId, orgIdOrSlug);
   if (!row) return null;
   const parts = row.role.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
   if (parts.length === 0 || !parts.every((part) => part === 'billing')) return null;
+  return { id: row.id, name: row.name, slug: row.slug };
+}
+
+/**
+ * The organization a person only works in the warehouse for (`isWarehouseOnlyRole`: `warehouse`,
+ * maybe with `billing`), or null. `warehouse` is not a CRM role (`ORG_ROLES`), so such a person has
+ * no seat here and `findOrgMembership` answers null for them. Pages use this to show the warehouse
+ * only lock screen, the same way they show the billing only one.
+ */
+export async function findWarehouseOnlyOrg(
+  userId: string,
+  orgIdOrSlug: string,
+): Promise<{ readonly id: string; readonly name: string; readonly slug: string } | null> {
+  const row = await findOrgWithRole(userId, orgIdOrSlug);
+  if (!row || !isWarehouseOnlyRole(row.role)) return null;
   return { id: row.id, name: row.name, slug: row.slug };
 }
 
