@@ -169,16 +169,16 @@ calculator, wizard, sign-up links, search data and llms.txt all follow one switc
 - Stripe prices: `pnpm -F @kitstak/billing stripe:setup check` lists what Stripe needs.
 - The app lives at `crew.kitstak.app` (`NEXT_PUBLIC_CREW_URL`, local port 3800).
 
-**Screenshots (all but the kiosk).**
+**Screenshots (all of them).**
 
-Six of the seven slots in `apps/web/src/components/crew/crew-shots.ts` show real screens of the
-running app with the demo data (2026-12-04): schedule, people, shift templates, today, skills and
-time. The kiosk slot still shows its placeholder frame, since the kiosk opens from a per-device link.
-To add it:
+All eight slots in `apps/web/src/components/crew/crew-shots.ts` show real screens of the running app
+with the demo data: schedule, people, shift templates, kiosk, today, skills, labor plan and time
+(kiosk and labor plan added 2026-12-07). The kiosk was captured from a local per-device link made on
+Settings, Time clocks. To replace one:
 
 - Fill the slot: `file` (`/crew/shots/<slot>.webp` under `apps/web/public`), `width`, `height` and `alt`.
-- Capture a real screen of the running app with demo data, light theme, 1440 wide at 2x, cropped and
-  compressed to WebP under 200 KB. The placeholder turns into the picture on its own.
+- Capture a real screen of the running app with demo data, light theme, cropped and compressed to
+  WebP under 200 KB.
 
 `apps/web/src/lib/go-live.test.ts` fails if the switch is on while billing cannot sell Crew, or if
 a slot names a file without its size and alt text, or a file that is missing or 200 KB or more. Its

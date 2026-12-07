@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Logo } from './logo';
-import { MEGA_MENUS, SIGN_IN_APPS } from './nav/menus';
+import { MEGA_MENUS, PORTAL_SIGN_IN } from './nav/menus';
 import type { MegaMenu, MenuLink } from './nav/menus';
 import { ROUTES, START_LABEL, WALKTHROUGH_LABEL, startFreeHref } from './site-links';
 import styles from './footer.module.css';
@@ -52,11 +52,8 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { href: ROUTES.customers, label: 'Customers' },
       ...groupLinks('customers').filter((link) => link.href !== ROUTES.customers),
       { href: ROUTES.demo, label: WALKTHROUGH_LABEL },
+      PORTAL_SIGN_IN,
     ],
-  },
-  {
-    title: 'Sign in',
-    links: SIGN_IN_APPS.map((app) => ({ href: app.href, label: app.label, external: true })),
   },
 ];
 

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
 import { ROUTES, START_LABEL, WALKTHROUGH_LABEL, startFreeHref } from '../site-links';
-import { MAIN_LINKS, MEGA_MENUS, SIGN_IN_APPS, UTILITY_LINKS } from './menus';
+import { MAIN_LINKS, MEGA_MENUS, PORTAL_SIGN_IN, UTILITY_LINKS } from './menus';
 import type { MegaMenu, MenuLink, RailItem } from './menus';
 import { isCurrentPath } from './nav-data';
 import styles from './mobile-menu.module.css';
@@ -21,7 +21,7 @@ interface MobileMenuProps {
 
 /**
  * Full-screen navigation for small screens: each mega menu becomes one accordion section, then the
- * plain links, the utility links and the doors into each app. Locks page scroll and takes the page
+ * plain links, the utility links and the Portal sign-in. Locks page scroll and takes the page
  * out of the tab order.
  */
 export function MobileMenu({ id, isOpen, pathname, onClose }: MobileMenuProps) {
@@ -143,17 +143,10 @@ export function MobileMenu({ id, isOpen, pathname, onClose }: MobileMenuProps) {
           </Link>
         </div>
 
-        <p className={styles.signInHeading}>Sign in to</p>
-        <ul className={styles.signIn} role="list">
-          {SIGN_IN_APPS.map((app) => (
-            <li key={app.id}>
-              <a href={app.href}>
-                {app.id === 'portal' ? <StakMark lit="both" size={24} /> : <AppIcon app={app.id} size={24} />}
-                <span>{app.label.replace('KitStak ', '')}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <a href={PORTAL_SIGN_IN.href} className={styles.signIn}>
+          <StakMark lit="both" size={24} />
+          <span>{PORTAL_SIGN_IN.label}</span>
+        </a>
       </nav>
     </div>
   );

@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ClosingSection } from '@/components/closing/closing-section';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
-import { AccountLink } from '@/components/mock/account-link';
+import { AppShot } from '@/components/product/app-shot';
+import { PROJECTS_SHOTS } from '@/components/projects/projects-shots';
 import { PageEffects } from '@/components/page-effects';
 import { Faq, FounderBand } from '@/components/product/cta';
 import type { FaqItem } from '@/components/product/cta';
@@ -98,7 +99,7 @@ export default function ProductsPage() {
         <ComingSoon />
         <Compare
           visual={
-            <AccountLink caption="One customer, shown here in the CRM and the WMS. Projects and Pulse link to it too. Sample data." />
+            <AppShot app="projects" product="KitStak Projects" slot={PROJECTS_SHOTS.stack} />
           }
         />
 

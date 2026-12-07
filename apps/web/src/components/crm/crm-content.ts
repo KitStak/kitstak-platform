@@ -7,7 +7,37 @@ import type { FaqItem } from '../product/cta';
 import type { IntegrationGroup } from '../product/integrations';
 import type { HeroFact } from '../product/product-hero';
 import type { SubNavSection } from '../product/sub-nav';
-import { COLUMN_TYPES } from './crm-static-visuals';
+
+/** The 27 column types in the CRM. `calc` marks the ones the board fills in for you. */
+export const COLUMN_TYPES: readonly { readonly name: string; readonly calc?: true }[] = [
+  { name: 'Name' },
+  { name: 'Text' },
+  { name: 'Long text' },
+  { name: 'Status' },
+  { name: 'People' },
+  { name: 'Date' },
+  { name: 'Timeline' },
+  { name: 'Numbers' },
+  { name: 'Currency' },
+  { name: 'Email' },
+  { name: 'Phone' },
+  { name: 'Link' },
+  { name: 'Dropdown' },
+  { name: 'Tags' },
+  { name: 'Checkbox' },
+  { name: 'Rating' },
+  { name: 'Files' },
+  { name: 'Location' },
+  { name: 'Country' },
+  { name: 'Connect boards' },
+  { name: 'Progress', calc: true },
+  { name: 'Mirror', calc: true },
+  { name: 'Formula', calc: true },
+  { name: 'Last updated', calc: true },
+  { name: 'Creation log', calc: true },
+  { name: 'Item ID', calc: true },
+  { name: 'Button', calc: true },
+];
 
 export const BOARD_VIEWS: readonly string[] = [
   'Table',

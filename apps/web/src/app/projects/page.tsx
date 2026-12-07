@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { AppShot } from '@/components/product/app-shot';
+import type { AppShotSlot } from '@/components/product/app-shot';
+import { PROJECTS_SHOTS } from '@/components/projects/projects-shots';
 import { JsonLd } from '@/components/json-ld';
 import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 import { ClosingSection } from '@/components/closing/closing-section';
@@ -9,9 +12,7 @@ import { Chapter, TileGrid } from '@/components/product/chapter';
 import { Faq } from '@/components/product/cta';
 import { PriceBand } from '@/components/product/price-band';
 import { ProductHero } from '@/components/product/product-hero';
-import { ShotBand } from '@/components/product/shot-band';
 import { SubNav } from '@/components/product/sub-nav';
-import { ProjectViews } from '@/components/projects/project-views';
 import {
   AUTOMATION_FEATURES,
   FAQ,
@@ -24,9 +25,7 @@ import {
   STACK_FEATURES,
   TASK_FEATURES,
 } from '@/components/projects/projects-content';
-import { CrossRecipes, CustomerCard, TemplateGrid } from '@/components/projects/projects-static-visuals';
 import { QuickAdd } from '@/components/projects/quick-add';
-import { RecipeBrowser } from '@/components/projects/recipe-browser';
 import { LINKS, startFreeHref } from '@/components/site-links';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
 
@@ -45,6 +44,11 @@ export const metadata: Metadata = {
   },
 };
 
+/** A real screen of the running app with demo data (projects-shots.ts). */
+const shot = (slot: AppShotSlot, onBrand = false) => (
+  <AppShot app="projects" product="KitStak Projects" slot={slot} onBrand={onBrand} />
+);
+
 export default function ProjectsPage() {
   return (
     <>
@@ -58,12 +62,12 @@ export default function ProjectsPage() {
           lines={['Plan it.', 'Run it.', 'Land it.']}
           lead="Tasks, timelines and workload for the work that sits between a deal and a delivery, on the same stack as your CRM and your warehouse."
           primary={{ href: START, label: 'Start with Projects' }}
-          secondary={{ href: LINKS.projects, label: 'Sign in' }}
-          visual={<ProjectViews />}
+          secondary={{ href: `${LINKS.portal}/login`, label: 'Portal sign in' }}
+          visual={shot(PROJECTS_SHOTS.hero)}
+          layout="stacked"
           facts={HERO_FACTS}
         />
         <SubNav current="projects" sections={SECTIONS} cta={{ href: START, label: 'Start with Projects' }} />
-        <ShotBand app="projects" product="KitStak Projects" title="Every task, owner and due date on one board." />
 
         <Chapter
           id="tasks"
@@ -104,7 +108,7 @@ export default function ProjectsPage() {
           lead="Each template arrives with its statuses, sections, dated tasks and rules, scheduled from the day you start. Save any project as a template of your own."
           tone="sunken"
         >
-          <TemplateGrid />
+          {shot(PROJECTS_SHOTS.templates)}
         </Chapter>
 
         <Chapter
@@ -112,9 +116,9 @@ export default function ProjectsPage() {
           index="05"
           label="Automations"
           title="Work that starts itself."
-          lead="Rules read like a sentence, and some of them listen to the other apps. Browse the recipes the app ships with."
+          lead="Rules read like a sentence, and some of them listen to the other apps. Start from the recipes the app ships with."
           features={AUTOMATION_FEATURES}
-          visual={<RecipeBrowser />}
+          visual={shot(PROJECTS_SHOTS.automations)}
           isFlipped
         />
 
@@ -125,7 +129,7 @@ export default function ProjectsPage() {
           title="The project knows the customer."
           lead="Most project tools sit apart from the systems the work is about. Projects shares one customer list with the CRM and the WMS, so a task can point at the deal or the order it exists for."
           features={STACK_FEATURES}
-          visual={<CustomerCard />}
+          visual={shot(PROJECTS_SHOTS.stack, true)}
           tone="brand"
         />
 
@@ -135,7 +139,7 @@ export default function ProjectsPage() {
           label="Cross-app rules"
           title="Something happens in another app. Work appears here."
           lead="Workspace rules watch the CRM and the WMS and open the project or the task before anyone writes it down."
-          visual={<CrossRecipes />}
+          visual={shot(PROJECTS_SHOTS.crossApp)}
           tone="sunken"
           isFlipped
         >

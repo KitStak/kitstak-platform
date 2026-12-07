@@ -5,10 +5,9 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Logo } from './logo';
 import { MegaPanel } from './nav/mega-panel';
-import { MAIN_LINKS, MEGA_MENUS, UTILITY_LINKS, UTILITY_NEWS } from './nav/menus';
+import { MAIN_LINKS, MEGA_MENUS, PORTAL_SIGN_IN, UTILITY_LINKS, UTILITY_NEWS } from './nav/menus';
 import { MobileMenu } from './nav/mobile-menu';
 import { isCurrentPath } from './nav/nav-data';
-import { SignInMenu } from './nav/sign-in-menu';
 import { ROUTES, START_LABEL, WALKTHROUGH_LABEL, startFreeHref } from './site-links';
 import styles from './header.module.css';
 
@@ -186,7 +185,18 @@ export function Header({ solid = false }: { readonly solid?: boolean } = {}) {
                 {link.label}
               </Link>
             ))}
-            <SignInMenu />
+            <a href={PORTAL_SIGN_IN.href} className={`${styles.utilityLink} ${styles.signIn}`}>
+              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
+                <circle cx="8" cy="5.5" r="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <path
+                  d="M2.5 14c.8-2.6 3-4 5.5-4s4.7 1.4 5.5 4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                />
+              </svg>
+              {PORTAL_SIGN_IN.label}
+            </a>
           </nav>
         </div>
       </div>

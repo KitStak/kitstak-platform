@@ -8,7 +8,7 @@ import { TEAM1 } from '../customers/team1-content';
 import { applyPrefill, DEFAULT_ANSWERS } from '../../lib/stak';
 import { APP_SHOTS } from './app-shots';
 import { MegaPanel } from './mega-panel';
-import { FEATURED_ARTICLE, MEGA_MENUS, SIGN_IN_APPS } from './menus';
+import { FEATURED_ARTICLE, MEGA_MENUS, PORTAL_SIGN_IN } from './menus';
 import type { MenuLink } from './menus';
 import { PRODUCT_NAV } from './nav-data';
 
@@ -55,8 +55,8 @@ describe('header menus', () => {
     expect(products.rail.map((item) => item.id)).toEqual(['stack', ...PRODUCT_NAV.map((p) => p.id)]);
   });
 
-  test('sign in offers the Portal and every app', () => {
-    expect(SIGN_IN_APPS.map((app) => app.id)).toEqual(['portal', ...PRODUCT_NAV.map((p) => p.id)]);
+  test('sign in goes to the Portal login', () => {
+    expect(PORTAL_SIGN_IN.href).toMatch(/\/login$/);
   });
 
   test('the featured article exists with that title', () => {

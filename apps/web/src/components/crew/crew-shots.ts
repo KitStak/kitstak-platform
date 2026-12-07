@@ -36,9 +36,10 @@ export const CREW_SHOTS = {
   kiosk: {
     screen: 'Kiosk',
     note: 'Big targets for a badge or a PIN at the door.',
-    file: null,
-    shape: 'narrow',
-    rows: 4,
+    file: '/crew/shots/kiosk.webp',
+    width: 1180,
+    height: 820,
+    alt: 'The KitStak Crew time clock on a tablet at the front door: the time and date in large type, a number pad to type your number, a Next button, and a switch to Spanish.',
   },
   attendance: {
     screen: 'Who is here',
@@ -55,6 +56,14 @@ export const CREW_SHOTS = {
     width: 1600,
     height: 1000,
     alt: 'The KitStak Crew skills grid: forklift, reach truck and hazmat cards with their expiry dates, and each kit and line with whether a person is in training, can do it, is skilled or can train others.',
+  },
+  plan: {
+    screen: 'Labor plan',
+    note: 'How many people each day needs, against how many are scheduled.',
+    file: '/crew/shots/plan.webp',
+    width: 1600,
+    height: 1000,
+    alt: 'The KitStak Crew labor plan for the next 14 days: each day marked right on plan or people short, then one day broken down into hours needed, people needed, people scheduled, temp cost and the work behind it.',
   },
   stack: {
     screen: 'Approved hours',

@@ -1,25 +1,21 @@
 import type { Metadata } from 'next';
+import { AppShot } from '@/components/product/app-shot';
+import type { AppShotSlot } from '@/components/product/app-shot';
+import { WMS_SHOTS } from '@/components/wms/wms-shots';
+import { CRM_SHOTS } from '@/components/crm/crm-shots';
 import { JsonLd } from '@/components/json-ld';
 import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 import { ClosingSection } from '@/components/closing/closing-section';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
-import { AccountLink } from '@/components/mock/account-link';
 import { PageEffects } from '@/components/page-effects';
 import { Chapter, TileGrid } from '@/components/product/chapter';
 import { BundleBand, Faq, FounderBand } from '@/components/product/cta';
 import { IntegrationWall } from '@/components/product/integrations';
 import { PriceBand } from '@/components/product/price-band';
 import { ProductHero } from '@/components/product/product-hero';
-import { ShotBand } from '@/components/product/shot-band';
 import { SubNav } from '@/components/product/sub-nav';
 import { ROUTES, startFreeHref } from '@/components/site-links';
-import { BillStatement } from '@/components/wms/bill-statement';
-import { FloorTicker } from '@/components/wms/floor-ticker';
-import { PackStation } from '@/components/wms/pack-station';
-import { RackMap } from '@/components/wms/rack-map';
-import { ReturnsKitting } from '@/components/wms/returns-kitting';
-import { RfReceive } from '@/components/wms/rf-receive';
 import {
   CLIENT_FEATURES,
   CONTROL_TILES,
@@ -48,6 +44,11 @@ export const metadata: Metadata = {
   },
 };
 
+/** A real screen of the running app with demo data (wms-shots.ts). */
+const shot = (slot: AppShotSlot, onBrand = false) => (
+  <AppShot app="wms" product="KitStak WMS" slot={slot} onBrand={onBrand} />
+);
+
 export default function WmsPage() {
   return (
     <>
@@ -62,11 +63,11 @@ export default function WmsPage() {
           lead="KitStak WMS runs receiving, inventory, picking, packing, shipping and returns. Every unit has a location and every location has a count."
           primary={{ href: startFreeHref('wms', 'product'), label: 'Start with the WMS' }}
           secondary={{ href: ROUTES.demo, label: 'Book a walkthrough' }}
-          visual={<FloorTicker />}
+          visual={shot(WMS_SHOTS.hero)}
+          layout="stacked"
           facts={HERO_FACTS}
         />
         <SubNav current="wms" sections={SECTIONS} cta={{ href: startFreeHref('wms', 'product'), label: 'Start with the WMS' }} />
-        <ShotBand app="wms" product="KitStak WMS" title="Today's shift and every open order, on one screen." />
 
         <Chapter
           id="inbound"
@@ -75,7 +76,7 @@ export default function WmsPage() {
           title="Received right, put away once."
           lead="Check stock in against the purchase order with a scanner, capture the lot and dates as you go, and let putaway rules pick the shelf."
           features={INBOUND_FEATURES}
-          visual={<RfReceive />}
+          visual={shot(WMS_SHOTS.inbound)}
         />
 
         <Chapter
@@ -85,7 +86,7 @@ export default function WmsPage() {
           title="The floor, mapped."
           lead="Bin-level inventory you can trust, because counting is part of the daily work and not a weekend project."
           features={INVENTORY_FEATURES}
-          visual={<RackMap />}
+          visual={shot(WMS_SHOTS.inventory)}
           tone="sunken"
           isFlipped
         />
@@ -97,7 +98,7 @@ export default function WmsPage() {
           title="From wave to label."
           lead="Orders are allocated by rule, grouped into jobs that make sense to walk, packed at a station and labeled at the best rate you hold."
           features={OUTBOUND_FEATURES}
-          visual={<PackStation />}
+          visual={shot(WMS_SHOTS.outbound)}
         />
 
         <Chapter
@@ -107,7 +108,7 @@ export default function WmsPage() {
           title="Stock that comes back. Stock you build."
           lead="A return station that decides what happens to every unit, and work orders that turn components into kits you can count."
           features={RETURNS_FEATURES}
-          visual={<ReturnsKitting />}
+          visual={shot(WMS_SHOTS.returns)}
           tone="sunken"
           isFlipped
         />
@@ -119,7 +120,7 @@ export default function WmsPage() {
           title="Every client. Every charge."
           lead="Do you run a 3PL? Keep each client's stock and users apart on one floor, and bill each one from what the warehouse did for them this month."
           features={CLIENT_FEATURES}
-          visual={<BillStatement />}
+          visual={shot(WMS_SHOTS.clients, true)}
           tone="brand"
         />
 
@@ -154,7 +155,7 @@ export default function WmsPage() {
             'One sign-in, one launcher, one bill',
             'With Pulse, a work order shows its job profit',
           ]}
-          visual={<AccountLink />}
+          visual={<AppShot app="crm" product="KitStak CRM" slot={CRM_SHOTS.wmsLink} onBrand />}
         />
 
         <PriceBand product="wms" included={PRICE_INCLUDED} />

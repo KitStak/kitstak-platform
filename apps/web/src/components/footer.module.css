@@ -42,7 +42,7 @@
 /* ---------- Columns ---------- */
 .inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(5, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
   gap: 40px 32px;
   padding-block: 64px 56px;
 }
@@ -132,7 +132,7 @@
 
 @media (max-width: 1100px) {
   .inner {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .brand {
     grid-column: 1 / -1;

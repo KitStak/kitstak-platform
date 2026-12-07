@@ -569,14 +569,9 @@ export const UTILITY_NEWS: MenuLink = {
   label: 'Crew and Ledger are live: run the floor and the money on the same stack.',
 };
 
-export interface SignInApp {
-  readonly id: AppId | 'portal';
-  readonly label: string;
-  readonly href: string;
-}
-
-/** The "Sign in" dropdown: the Portal first, then each app's own door. */
-export const SIGN_IN_APPS: readonly SignInApp[] = [
-  { id: 'portal', label: 'KitStak Portal', href: LINKS.portal },
-  ...PRODUCT_NAV.map((p) => ({ id: p.id, label: p.name, href: LINKS[p.id] })),
-];
+/** The one sign-in link on the site. Every app opens from the Portal after sign-in. */
+export const PORTAL_SIGN_IN: MenuLink = {
+  href: `${LINKS.portal}/login`,
+  label: 'Portal sign in',
+  external: true,
+};

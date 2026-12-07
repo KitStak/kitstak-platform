@@ -3,7 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ARTICLES } from '../articles/articles-content';
 import { FOOTER_COLUMNS, Footer } from '../footer';
-import { MEGA_MENUS, SIGN_IN_APPS } from '../nav/menus';
+import { LINKS } from '../site-links';
+import { MEGA_MENUS, PORTAL_SIGN_IN } from '../nav/menus';
 import { TEAM1 } from '../customers/team1-content';
 import { HOME_ARTICLE_SLUGS } from './resources-row';
 import { SolutionsGrid } from './solutions-grid';
@@ -29,8 +30,11 @@ describe('home page', () => {
 describe('footer', () => {
   const html = renderToStaticMarkup(createElement(Footer));
 
-  test('has a door into every app', () => {
-    for (const app of SIGN_IN_APPS) expect(html).toContain(app.href);
+  test('signs in through the Portal only, never straight into one app', () => {
+    expect(html).toContain(PORTAL_SIGN_IN.href);
+    for (const [id, origin] of Object.entries(LINKS)) {
+      if (id !== 'portal') expect(html, id).not.toContain(`href="${origin}`);
+    }
   });
 
   test('links the legal pages', () => {
