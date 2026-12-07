@@ -93,15 +93,20 @@ function toOrder(o: Record<string, unknown>): ChannelOrder {
   const ship = rec(o.shipping_address);
   const lines = arr(o.line_items)
     .map(rec)
-    .map((l) => ({
-      sku: strOrNull(l.sku),
-      title: String(l.title ?? l.name ?? 'Item'),
-      quantity: num(l.quantity),
-      price: num(l.price),
-      requiresShipping: l.requires_shipping !== false,
-      isCustom: !l.product_id,
-      fulfilledQuantity: num(l.quantity) - num(l.fulfillable_quantity, num(l.quantity)),
-    }));
+    .map((l) => {
+      // `quantity` never changes after checkout; order edits and refunds that remove items only
+      // lower `current_quantity` (and `fulfillable_quantity`), so the current figure is the truth.
+      const quantity = num(l.current_quantity, num(l.quantity));
+      return {
+        sku: strOrNull(l.sku),
+        title: String(l.title ?? l.name ?? 'Item'),
+        quantity,
+        price: num(l.price),
+        requiresShipping: l.requires_shipping !== false,
+        isCustom: !l.product_id,
+        fulfilledQuantity: Math.max(0, quantity - num(l.fulfillable_quantity, quantity)),
+      };
+    });
   const hasShip = Object.keys(ship).length > 0;
   return {
     id: String(o.id),
@@ -133,15 +138,18 @@ function toOrder(o: Record<string, unknown>): ChannelOrder {
         }
       : null,
     lines,
-    totalPrice: num(o.total_price),
+    totalPrice: num(o.current_total_price, num(o.total_price)),
     note: strOrNull(o.note),
     isGift: false,
+    cancelledAt: strOrNull(o.cancelled_at),
+    cancelReason: strOrNull(o.cancel_reason),
     raw: o,
   };
 }
 
 export const shopifyAdapter: ChannelAdapter = {
   key: 'shopify',
+  reconcilesExistingOrders: true,
   async validate(ctx) {
     const domain = shopDomain(ctx.connection.storeName);
     const token = await accessToken(domain, ctx.credentials);
@@ -168,7 +176,9 @@ export const shopifyAdapter: ChannelAdapter = {
   async fetchOrders(ctx: AdapterContext, since) {
     const domain = shopDomain(ctx.connection.storeName);
     const token = await accessToken(domain, ctx.credentials);
-    const q = new URLSearchParams({ status: 'open', fulfillment_status: 'unfulfilled', limit: '250' });
+    // status=any: an order cancelled since the last run must come back so its WMS order is
+    // cancelled too (status=open silently dropped it, F-47). Unfulfilled covers null and partial.
+    const q = new URLSearchParams({ status: 'any', fulfillment_status: 'unfulfilled', limit: '250' });
     if (since) q.set('updated_at_min', since);
     return arr((await api(domain, token, `orders.json?${q.toString()}`)).orders)
       .map(rec)
@@ -242,7 +252,9 @@ export const shopifyAdapter: ChannelAdapter = {
     const token = await accessToken(domain, ctx.credentials);
     const orderId = await resolveOrderId(domain, token, s.channelOrderId);
     if (!orderId) return { ok: false, error: `Order ${s.channelOrderId} was not found on the store` };
-    const fos = arr((await api(domain, token, `orders/${orderId}/fulfillment_orders.json`)).fulfillment_orders)
+    const fos = arr(
+      (await api(domain, token, `orders/${orderId}/fulfillment_orders.json`)).fulfillment_orders,
+    )
       .map(rec)
       .filter((f) => f.status === 'open' || f.status === 'in_progress');
     if (fos.length === 0) return { ok: false, error: 'Order lines are already fulfilled on the store' };
