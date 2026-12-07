@@ -3,6 +3,7 @@ import { Logo } from './logo';
 import { MEGA_MENUS, PORTAL_SIGN_IN } from './nav/menus';
 import type { MegaMenu, MenuLink } from './nav/menus';
 import { ROUTES, START_LABEL, WALKTHROUGH_LABEL, startFreeHref } from './site-links';
+import { TRIAL_DAYS, WMS_TRIAL_DAYS } from '@/lib/pricing';
 import styles from './footer.module.css';
 
 interface FooterColumn {
@@ -85,7 +86,9 @@ export function Footer() {
       <div className={styles.band}>
         <div className={`container ${styles.bandInner}`}>
           <div>
-            <p className={styles.bandTitle}>Try any app free for 14 days.</p>
+            <p className={styles.bandTitle}>
+              Try any app free for {TRIAL_DAYS} days, {WMS_TRIAL_DAYS} with the WMS.
+            </p>
             <p className={styles.bandBody}>
               No card needed. Start with one app and add more when you need them.
             </p>

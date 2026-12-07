@@ -270,7 +270,7 @@ export function addAppPriceNote(state: PlanState, product: ProductId): string {
     const pricing = CATALOG.products[product];
     const unit = unitCents(product, state.selection.interval, isBundledLine(product, { ...state.selection, products: withIt }));
     const floor = pricing.minQuantity > 1 ? `, ${pricing.minQuantity} ${pricing.unitPlural} minimum` : '';
-    return `${lead} ${formatMoney(unit)} ${priceTermsLabel(product, state.selection.interval)}${floor}${bundle}.`;
+    return `${lead} ${formatMoney(unit)} ${priceTermsLabel(product, state.selection.interval)}${bundle}${floor}.`;
   }
   const delta = addAppDeltaCents(state.selection, product);
   if (delta < 0) return `Adds the bundle discount. You pay ${formatMoney(-delta)} less ${period}.`;

@@ -36,7 +36,7 @@ export interface QuoteLine {
   readonly priceKey: PriceKey;
   /** True when this line is charged at its bundle price (a bundle, and not the largest app). */
   readonly bundled: boolean;
-  /** 'CRM: 5 users x $29 = $145 per month'. Pulse alone: 'Pulse: $29 per month for your whole team, up to 5 seats'. With CRM or Projects the line ends at 'team'. */
+  /** 'CRM: 5 users x $49 = $245 per month'. Pulse alone: 'Pulse: $169 per month for your whole team, up to 5 seats'. With CRM or Projects the line ends at 'team'. */
   readonly math: string;
 }
 

@@ -85,7 +85,7 @@ export function isPerSeat(product: ProductId): boolean {
   return priceOf(product).quantityFrom === 'seats';
 }
 
-/** The public monthly list price for one unit: "$29", "$349". */
+/** The public monthly list price for one unit: "$49", "$1,329". */
 export function listPrice(product: PricedProductId): string {
   return formatMoney(priceOf(product).cents.monthly, { trimZeroCents: true });
 }
@@ -99,7 +99,7 @@ export function unitPerMonth(product: PricedProductId, interval: BillingInterval
   return formatMoney(interval === 'yearly' ? cents.yearly / 12 : cents.monthly, { trimZeroCents: true });
 }
 
-/** What the gateway charges for one unit for a whole year: "$295.80". */
+/** What the gateway charges for one unit for a whole year: "$499.80". */
 export function unitPerYear(product: PricedProductId): string {
   return formatMoney(priceOf(product).cents.yearly, { trimZeroCents: true });
 }
@@ -109,7 +109,7 @@ export function monthlyTerms(product: PricedProductId): string {
   return isPlannedProductId(product) ? plannedPriceTermsLabel(product, 'monthly') : priceTermsLabel(product, 'monthly');
 }
 
-/** The price in words: "$29 per user each month", "$29 each month for your whole team". */
+/** The price in words: "$49 per user each month", "$169 each month for your whole team". */
 export function priceInWords(product: PricedProductId): string {
   return `${listPrice(product)} ${monthlyTerms(product)}`;
 }

@@ -121,7 +121,7 @@ describe('phaseCopy', () => {
   const copy = (phase: PlanPhase) => phaseCopy(STATES[phase], 'UTC');
 
   it('says the SPEC 6.1 line and main button for each phase', () => {
-    expect(copy('none').line).toBe('You have no plan yet. Try any app free for 14 days.');
+    expect(copy('none').line).toBe('You have no plan yet. Try any app free for 14 days, 30 with the WMS.');
     expect(copy('none').primary.label).toBe('Start free trial');
     expect(copy('trial').line).toBe('Free trial. 9 days left. Ends Dec 2, 2026.');
     expect(copy('trial').primary.label).toBe('Pick a plan');

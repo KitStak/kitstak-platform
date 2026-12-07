@@ -2,7 +2,7 @@
  * What billing home says in each phase (SPEC 6.1, the table "What the Plan card and the main button
  * say"). PURE, so the words are unit tested and the page only lays them out.
  */
-import { formatDay, formatDayShort, formatMoney } from '@kitstak/billing/catalog';
+import { CATALOG, formatDay, formatDayShort, formatMoney } from '@kitstak/billing/catalog';
 import { nextChargeLine, planEndedLine, type PlanPhase, type PlanState } from '@kitstak/billing/plan-state';
 import { cardLabel, plural } from './format';
 
@@ -100,7 +100,7 @@ function basePhaseCopy(state: PlanState, timeZone: string, appsOpen: boolean): P
       return state.trialEligible
         ? {
             badge: BADGE.none,
-            line: 'You have no plan yet. Try any app free for 14 days.',
+            line: `You have no plan yet. Try any app free for ${CATALOG.trialDays} days, ${CATALOG.wmsTrialDays} with the WMS.`,
             primary: action('start_trial'),
             others: [],
           }
