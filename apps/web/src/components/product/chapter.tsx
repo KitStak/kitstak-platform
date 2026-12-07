@@ -7,7 +7,6 @@ export interface Feature {
 
 interface ChapterProps {
   readonly id: string;
-  readonly label: string;
   readonly title: string;
   readonly lead: string;
   readonly features?: readonly Feature[];
@@ -24,10 +23,9 @@ interface ChapterProps {
   readonly children?: React.ReactNode;
 }
 
-/** One numbered chapter of a product page: heading and feature list beside a sticky visual. */
+/** One chapter of a product page: heading and feature list beside a sticky visual. */
 export function Chapter({
   id,
-  label,
   title,
   lead,
   features,
@@ -48,9 +46,6 @@ export function Chapter({
           data-solo={visual ? undefined : true}
         >
           <div className={styles.copy}>
-            <p className={styles.label} data-reveal>
-              {label}
-            </p>
             <h2 id={headingId} className={`h2 ${styles.title}`} data-reveal>
               {title}
             </h2>

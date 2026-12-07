@@ -29,7 +29,6 @@ export default function SecurityPage() {
         <JsonLd data={breadcrumbLd([{ name: 'Security', path: ROUTES.security }])} />
         <section className={styles.hero} aria-labelledby="security-heading">
           <div className="container">
-            <p className={styles.heroKicker}>Security</p>
             <h1 id="security-heading" className={styles.heroTitle}>
               Your orders, stock and customers, kept safe.
             </h1>

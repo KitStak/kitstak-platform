@@ -288,7 +288,6 @@ function words(sentence: string): number {
 
 describe('copy rules on the new pricing surfaces', () => {
   const written = [
-    HERO.kicker,
     `${HERO.titleTop} ${HERO.titleBottom}`,
     HERO.lead,
     CARDS_NOTE,

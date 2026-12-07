@@ -3,18 +3,7 @@
   color: var(--brand-cream);
   padding: calc(var(--header-h) + clamp(40px, 6vw, 88px)) 0 clamp(48px, 6vw, 88px);
 }
-.kicker {
-  font-size: var(--type-base);
-  font-weight: var(--weight-semibold);
-  color: var(--on-brand-muted);
-}
-.kicker a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .title {
-  margin-top: 14px;
   max-width: 18ch;
   font-size: clamp(38px, 5.6vw, 76px);
   letter-spacing: -0.04em;
@@ -354,7 +343,6 @@
   border-color: var(--border-strong);
 }
 .storyCardTitle {
-  margin-top: 10px;
   font-size: clamp(26px, 3vw, 40px);
   line-height: 1.1;
   letter-spacing: -0.03em;

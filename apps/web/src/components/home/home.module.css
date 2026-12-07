@@ -6,14 +6,6 @@
   align-items: end;
   margin-bottom: clamp(32px, 5vw, 56px);
 }
-.eyebrow {
-  margin-bottom: 16px;
-  font-size: var(--type-sm);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--primary-text);
-}
 .headLinks {
   display: flex;
   gap: 24px;

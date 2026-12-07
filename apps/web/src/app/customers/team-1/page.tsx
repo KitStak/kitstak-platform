@@ -71,9 +71,6 @@ export default function Team1Page() {
         />
         <section className={styles.hero} aria-labelledby="story-heading">
           <div className="container">
-            <p className={styles.kicker}>
-              <Link href={ROUTES.customers}>Customers</Link> / {TEAM1.name}
-            </p>
             <h1 id="story-heading" className={styles.title}>
               Two tools, one person in between. Now one stack.
             </h1>

@@ -18,7 +18,6 @@ import {
 } from '@/lib/pricing';
 
 export const HERO = {
-  kicker: 'Pricing',
   titleTop: 'Simple prices.',
   titleBottom: 'Pay only for the apps you use.',
   lead: `Try every app free for ${TRIAL_DAYS} days. No card needed. Cancel any time.`,

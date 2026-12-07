@@ -71,7 +71,6 @@ export default function CrmPage() {
 
         <Chapter
           id="boards"
-          label="Boards"
           title="Boards that bend to the work."
           lead="A board is a list of items with the columns you choose. Add a status, an owner, a value and a date and you have a pipeline. Change the columns and it is something else."
           features={BOARD_FEATURES}
@@ -80,7 +79,6 @@ export default function CrmPage() {
 
         <Chapter
           id="sales"
-          label="Sales"
           title="A pipeline anyone on the team can read."
           lead="The CRM suite gives sales its own pages on top of the boards: a pipeline with a forecast, a page for every account, and a clean path from lead to deal."
           features={SALES_FEATURES}
@@ -91,7 +89,6 @@ export default function CrmPage() {
 
         <Chapter
           id="automations"
-          label="Automations"
           title="Let the board do the chasing."
           lead="Automations read like a sentence. Pick a recipe or write your own, test it against a real item, then switch it on."
           features={AUTOMATION_FEATURES}
@@ -100,7 +97,6 @@ export default function CrmPage() {
 
         <Chapter
           id="dashboards"
-          label="Dashboards"
           title="The numbers, without the spreadsheet."
           lead="Build the Monday review once. It stays current because it reads straight from the boards."
           features={DASHBOARD_FEATURES}
@@ -111,7 +107,6 @@ export default function CrmPage() {
 
         <Chapter
           id="work"
-          label="Inbox and My Work"
           title="Nothing falls through."
           lead="The conversation lives on the item, and everything that needs you shows up on one list."
           features={WORK_FEATURES}
@@ -120,7 +115,6 @@ export default function CrmPage() {
 
         <Chapter
           id="start"
-          label="Templates and import"
           title="Running by this afternoon."
           lead="Start from a template or from the spreadsheet you already have."
           tone="sunken"
@@ -130,7 +124,6 @@ export default function CrmPage() {
 
         <Chapter
           id="admin"
-          label="Admin and API"
           title="Open where it should be. Locked where it must be."
           lead="Decide who sees what, keep a record of it, and connect the CRM to the rest of your tools."
         >
