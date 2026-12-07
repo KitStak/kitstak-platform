@@ -5,15 +5,33 @@
 import { z } from 'zod';
 import { formatMoney } from '@kitstak/billing/catalog';
 
-/** Roles a person can be invited with. Admin, member and viewer use a seat. Guest is free. */
-export const INVITE_ROLES = ['admin', 'member', 'viewer', 'guest'] as const;
+/**
+ * Roles a person can be invited with, or moved to. Admin, member and viewer use a seat. Guest and
+ * warehouse only are free (`CATALOG.freeRoles` in @kitstak/billing). Billing only is offered on the
+ * Billing team page, where only an owner can give it.
+ */
+export const INVITE_ROLES = ['admin', 'member', 'viewer', 'guest', 'warehouse'] as const;
 export type InviteRole = (typeof INVITE_ROLES)[number];
 
-export const ROLE_LABEL: Readonly<Record<InviteRole, string>> = { admin: 'Admin', member: 'Member', viewer: 'Viewer', guest: 'Guest' };
+export const ROLE_LABEL: Readonly<Record<InviteRole, string>> = {
+  admin: 'Admin',
+  member: 'Member',
+  viewer: 'Viewer',
+  guest: 'Guest',
+  warehouse: 'Warehouse only',
+};
+
+/**
+ * The one line under the role picker for a role that needs saying: warehouse only (pricing
+ * 2026-12). The other roles share the line about seats under the form.
+ */
+export const ROLE_DESCRIPTION: Readonly<Partial<Record<InviteRole, string>>> = {
+  warehouse: 'Signs in to the WMS and Crew only. Uses no seat.',
+};
 
 /** True when a person with this role does not use a seat (`CATALOG.freeRoles` in @kitstak/billing). */
 export function isFreeInviteRole(role: InviteRole): boolean {
-  return role === 'guest';
+  return role === 'guest' || role === 'warehouse';
 }
 
 export const MAX_INVITES_AT_ONCE = 20;
@@ -113,6 +131,7 @@ const seats = (count: number): string => (count === 1 ? '1 seat' : `${count} sea
 /** One plain sentence: what sending these invites does to the plan. PURE. */
 export function invitePlanLine(facts: SeatFacts, role: InviteRole, typed: number): string {
   const count = Math.max(1, typed);
+  if (role === 'warehouse') return count === 1 ? 'Warehouse only is free. This uses no seat.' : 'Warehouse only is free. This uses no seats.';
   if (isFreeInviteRole(role)) return count === 1 ? 'A guest is free. This uses no seat.' : 'Guests are free. This uses no seats.';
   if (!facts.paid) {
     if (facts.unpaid === 'trial_ended') return 'Your free trial has ended. Seats are counted when you pick a plan.';

@@ -9,7 +9,7 @@ import { Button, Field, Input, LinkButton, Notice, Select } from '@/components/u
 import { clearInviteDraft, clearInviteWaiting, readInviteDraft, readInviteWaiting, saveInviteDraft, saveInviteWaiting } from '@/lib/invite-draft';
 import { inviteMemberAction } from '@/server/auth-relay-actions';
 import { confirmPlanChangeAction, previewPlanChangeAction } from '@/features/billing/actions';
-import { INVITE_ROLES, ROLE_LABEL, countTyped, findOnTeam, inviteErrorWords, invitePlanLine, notInvitedYet, parseInviteEmails, seatOfferPayLine, type InviteRole, type TeamPerson } from './invite-model';
+import { INVITE_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, countTyped, findOnTeam, inviteErrorWords, invitePlanLine, notInvitedYet, parseInviteEmails, seatOfferPayLine, type InviteRole, type TeamPerson } from './invite-model';
 
 export interface InviteSeatInfo {
   /** The viewer may pay and change the plan (owner or billing manager). */
@@ -332,7 +332,7 @@ export function InviteMemberForm({
             )}
           </Field>
         </div>
-        <div className="w-full sm:w-36">
+        <div className="w-full sm:w-40">
           <Field label="Role">
             {({ inputId }) => (
               <Select id={inputId} value={role} onChange={(event) => setRole(event.target.value as InviteRole)} aria-describedby="invite-role-line" data-testid="invite-role">
@@ -353,7 +353,7 @@ export function InviteMemberForm({
 
       <div className="flex flex-col gap-0.5 text-xs text-fg-muted">
         <p id="invite-role-line" data-testid="invite-role-line">
-          Admin, Member and Viewer each use 1 seat. Guest is free. Guests see only what they are added to.
+          {ROLE_DESCRIPTION[role] ?? 'Admin, Member and Viewer each use 1 seat. Guest is free. Guests see only what they are added to.'}
         </p>
         {/* The seat offer and the seat notice below say the same thing with the price, so this line steps aside for them. */}
         {offer || seatMessage ? null : (

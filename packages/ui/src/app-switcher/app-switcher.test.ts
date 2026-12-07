@@ -52,6 +52,15 @@ describe('switcherApps', () => {
     expect(apps.map((app) => app.id)).toEqual(['portal', 'projects']);
     expect(apps[0]).toMatchObject({ href: 'https://portal.test/billing', label: 'Home' });
   });
+
+  it('shows a warehouse only person the Portal, the WMS and Crew, and only what the plan holds', () => {
+    expect(ids({ current: 'wms', urls, warehouseOnly: true })).toEqual(['portal', 'wms', 'crew']);
+    expect(ids({ current: 'crew', urls, warehouseOnly: true, planBadges: { wms: 'not_in_plan', crm: 'active' } })).toEqual(['portal', 'crew']);
+    // On a lock screen of another app the app itself is still listed as the current one.
+    expect(ids({ current: 'crm', urls, warehouseOnly: true })).toEqual(['portal', 'crm', 'wms', 'crew']);
+    expect(switcherApps({ current: 'wms', urls, warehouseOnly: true })[0]).toMatchObject({ href: 'https://portal.test/', label: 'Home' });
+    for (const id of ['crm', 'projects', 'pulse', 'ledger'] as const) expect(canOpenApp(id, { current: 'wms', urls, warehouseOnly: true })).toBe(false);
+  });
 });
 
 describe('matchApps', () => {

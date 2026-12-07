@@ -15,10 +15,13 @@ const URLS = {
 export function LockedSwitcher({
   badges,
   billingOnly = false,
+  warehouseOnly = false,
 }: {
   readonly badges?: Readonly<Partial<Record<'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger', AppSwitcherPlanBadge>>>;
   /** A person who only manages billing: the apps are listed as text, and the Portal row opens Billing. */
   readonly billingOnly?: boolean;
+  /** A person who only works in the warehouse: the Portal, the WMS and Crew are listed, nothing else. */
+  readonly warehouseOnly?: boolean;
 }) {
   return (
     <AppSwitcher
@@ -26,6 +29,7 @@ export function LockedSwitcher({
       urls={URLS}
       planBadges={badges}
       billingOnly={billingOnly}
+      warehouseOnly={warehouseOnly}
     />
   );
 }

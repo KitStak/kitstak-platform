@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { findBillingOnlyOrg, getPageOrgMembership, getSession } from '@/server/auth/session';
+import { findBillingOnlyOrg, findWarehouseOnlyOrg, getPageOrgMembership, getSession } from '@/server/auth/session';
 import { passwordChangeRedirect } from '@/server/auth/password-change';
 import type { OrgContextValue } from '@/features/shell/org-context';
 import { orgModuleFlags } from '@/server/entitlements';
@@ -33,6 +33,9 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
     // A person who only manages billing has no seat here: the lock screen says so, with a way back.
     const billingOrg = await findBillingOnlyOrg(session.user.id, orgSlug);
     if (billingOrg) redirect(`/${billingOrg.slug}/locked`);
+    // A person who only works in the warehouse has no seat here either: the same lock screen.
+    const warehouseOrg = await findWarehouseOnlyOrg(session.user.id, orgSlug);
+    if (warehouseOrg) redirect(`/${warehouseOrg.slug}/locked`);
     notFound(); // signed in but not a member: do not reveal whether the org exists
   }
 

@@ -8,8 +8,12 @@ export type CrewRole = (typeof CREW_ROLES)[number];
 export const DEFAULT_MEMBER_ROLES = ['supervisor', 'lead', 'viewer', 'none'] as const;
 export type DefaultMemberRole = (typeof DEFAULT_MEMBER_ROLES)[number];
 
-/** Better Auth org roles (core.member.role). */
-export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
+/**
+ * Better Auth org roles (core.member.role) that open Crew. `warehouse` ("Warehouse only") is floor
+ * staff who sign in to the WMS and Crew only and use no seat (`WAREHOUSE_ONLY_ROLE` in
+ * @kitstak/auth). `billing` is not here: a person who only manages billing has no Crew.
+ */
+export const ORG_ROLES = ['owner', 'admin', 'member', 'warehouse', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
 /** Who is reading: a person in a workspace. */

@@ -98,6 +98,18 @@ describe('role helpers', () => {
     expect(parseOrgRole('billing')).toBeNull();
     expect(crewRoleFromOrgRole(null)).toBe('none');
   });
+
+  it('accepts warehouse only floor staff and gives them the default for plain members', () => {
+    expect(parseOrgRole('warehouse')).toBe('warehouse');
+    expect(parseOrgRole('warehouse,billing')).toBe('warehouse');
+    expect(parseOrgRole('warehouse,member')).toBe('member');
+    expect(parseOrgRole('viewer,warehouse')).toBe('warehouse');
+    expect(parseOrgRole('deactivated:warehouse')).toBeNull();
+    expect(crewRoleFromOrgRole('warehouse')).toBe('none');
+    expect(crewRoleFromOrgRole('warehouse', 'lead')).toBe('lead');
+    expect(resolveRole({ explicit: null, orgRole: 'warehouse', defaultMemberRole: 'viewer', linkedPersonId: 'p1' })).toMatchObject({ role: 'viewer', source: 'org', linkedPersonId: 'p1' });
+    expect(resolveRole({ explicit: { role: 'supervisor', siteIds: ['s1'] }, orgRole: 'warehouse', defaultMemberRole: 'none' })).toMatchObject({ role: 'supervisor', siteIds: ['s1'], source: 'explicit' });
+  });
 });
 
 describe('crewAvailability', () => {

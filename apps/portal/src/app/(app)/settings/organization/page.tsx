@@ -8,6 +8,7 @@ import { getBillingContext } from '@/server/billing/context';
 import { getOrgPlan } from '@/server/entitlements';
 import { env } from '@/server/env';
 import { CATALOG, seatLimitFor } from '@kitstak/billing/catalog';
+import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { usesSeats } from '@/features/billing/format';
 import { InviteMemberForm } from './invite-member-form';
 import { InvitationRow, MemberRemovedNotice, MemberRow } from './member-rows';
@@ -114,12 +115,14 @@ export default async function OrganizationSettingsPage() {
   // A guest sets nothing up either: they see what the team adds them to (review round 5).
   const roleParts = activeOrg.role.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
   const guestOnly = roleParts.length > 0 && roleParts.every((part) => part === 'guest');
-  const setup = billingOnly || guestOnly
+  // A person who only works in the warehouse sets up no app for the team either (pricing 2026-12).
+  const warehouseOnly = isWarehouseOnlyRole(activeOrg.roleString);
+  const setup = billingOnly || guestOnly || warehouseOnly
     ? null
     : await getSetupState(activeOrg, { timeZone: billing?.timeZone, canManageBilling: billing?.access.canManage ?? false, canManageOrg: canManage });
   // Seats in use: people whose role uses a seat, and open invites with such a role (the same count
-  // the server uses when it decides whether an invite may go out). Guests and people who only
-  // manage billing are free.
+  // the server uses when it decides whether an invite may go out). Guests, people who only manage
+  // billing and people who only work in the warehouse are free.
   const freeRoles: readonly string[] = CATALOG.freeRoles;
   const usesSeat = (role: string | null): boolean => {
     const parts = (role ?? 'member').split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
@@ -296,7 +299,9 @@ export default async function OrganizationSettingsPage() {
             </div>
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-fg-muted">Your role</dt>
-              <dd className={billingOnly ? 'font-medium text-fg' : 'font-medium text-fg capitalize'}>{billingOnly ? 'Billing only' : activeOrg.role}</dd>
+              <dd className={billingOnly || warehouseOnly ? 'font-medium text-fg' : 'font-medium text-fg capitalize'}>
+                {billingOnly ? 'Billing only' : warehouseOnly ? 'Warehouse only' : activeOrg.role}
+              </dd>
             </div>
           </dl>
         </section>

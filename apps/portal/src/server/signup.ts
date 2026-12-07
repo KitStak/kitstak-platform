@@ -158,7 +158,7 @@ export interface InviteView {
   readonly email: string;
   /** "Admin", "Member", ... for the screen. */
   readonly roleLabel: string;
-  /** The first role as stored, lower case ("admin", "member", "viewer", "guest", "billing"). */
+  /** The first role as stored, lower case ("admin", "member", "viewer", "guest", "billing", "warehouse"). */
   readonly roleKey: string;
   readonly inviterName: string;
   readonly expiresAt: Date;
@@ -180,6 +180,7 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
   viewer: 'Viewer',
   guest: 'Guest',
   billing: 'Billing manager',
+  warehouse: 'Warehouse only',
 };
 
 /** "admin,member" to "Admin". The first role is the one a person would name. */
