@@ -362,12 +362,13 @@ const ROLE_WORDS: Readonly<Record<string, { readonly label: string; readonly can
   viewer: { label: 'Viewer', can: 'You can open the apps and look. A viewer does not change records.' },
   guest: { label: 'Guest', can: 'You see only what your team adds you to.' },
   billing: { label: 'Billing only', can: 'You can pay bills, change the card and download invoices.' },
+  warehouse: { label: 'Warehouse only', can: 'You can sign in to the WMS and Crew.' },
 };
 
 export interface InviteHeroProps {
   readonly orgName: string;
   readonly inviterName: string;
-  /** The first role as stored: admin, member, viewer, guest or billing. */
+  /** The first role as stored: admin, member, viewer, guest, billing or warehouse. */
   readonly roleKey: string;
   /** The apps the organization has. Empty for a billing only invite, which opens no app. */
   readonly products: readonly ProductId[];
@@ -377,7 +378,8 @@ export interface InviteHeroProps {
 export function InviteHero({ orgName, inviterName, roleKey, products }: InviteHeroProps) {
   const role = ROLE_WORDS[roleKey] ?? { label: roleKey.charAt(0).toUpperCase() + roleKey.slice(1), can: 'An owner or admin of your team decides what you can do.' };
   const billingOnly = roleKey === 'billing';
-  const free = billingOnly || roleKey === 'guest';
+  const warehouseOnly = roleKey === 'warehouse';
+  const free = billingOnly || warehouseOnly || roleKey === 'guest';
   return (
     <Panel products={billingOnly ? [] : products} testId="hero-invite">
       <section aria-label="Your invite" className={CARD}>
@@ -413,7 +415,9 @@ export function InviteHero({ orgName, inviterName, roleKey, products }: InviteHe
         lines={
           billingOnly
             ? ['Joining costs you nothing. No card needed.', 'You get Billing in the Portal. You do not get a seat in the apps.']
-            : ['Joining costs you nothing. No card needed.', 'One sign in for every app your team has.']
+            : warehouseOnly
+              ? ['Joining costs you nothing. No card needed.', 'One sign in for the WMS and Crew.']
+              : ['Joining costs you nothing. No card needed.', 'One sign in for every app your team has.']
         }
         testId="hero-invite-lines"
       />

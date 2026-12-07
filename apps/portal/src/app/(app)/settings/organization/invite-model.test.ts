@@ -1,5 +1,18 @@
 import { describe, expect, test } from 'vitest';
-import { countTyped, findOnTeam, inviteErrorWords, invitePlanLine, notInvitedYet, parseInviteEmails, seatOfferPayLine, type SeatFacts } from './invite-model';
+import {
+  INVITE_ROLES,
+  ROLE_DESCRIPTION,
+  ROLE_LABEL,
+  countTyped,
+  findOnTeam,
+  inviteErrorWords,
+  invitePlanLine,
+  isFreeInviteRole,
+  notInvitedYet,
+  parseInviteEmails,
+  seatOfferPayLine,
+  type SeatFacts,
+} from './invite-model';
 
 const PAID: SeatFacts = { paid: true, limit: 5, used: 2, canManageBilling: true, pulseOnly: false };
 
@@ -34,6 +47,12 @@ describe('invitePlanLine', () => {
   test('a guest is free', () => {
     expect(invitePlanLine(PAID, 'guest', 1)).toBe('A guest is free. This uses no seat.');
     expect(invitePlanLine(PAID, 'guest', 3)).toBe('Guests are free. This uses no seats.');
+  });
+
+  test('warehouse only is free, even when every seat is in use and with no plan', () => {
+    expect(invitePlanLine(PAID, 'warehouse', 1)).toBe('Warehouse only is free. This uses no seat.');
+    expect(invitePlanLine({ ...PAID, used: 5 }, 'warehouse', 3)).toBe('Warehouse only is free. This uses no seats.');
+    expect(invitePlanLine({ ...PAID, paid: false, unpaid: 'no_plan' }, 'warehouse', 1)).toBe('Warehouse only is free. This uses no seat.');
   });
 
   test('a trial has no seat limit', () => {
@@ -144,5 +163,20 @@ describe('seatOfferPayLine: the amount due today comes with its real reason (rev
 
   test('never the old sentence that named the wrong reason', () => {
     expect(seatOfferPayLine({ dueTodayCents: 109, proratedCents: 2405, creditAppliedCents: 2296 })).not.toMatch(/\$1\.09 today for the days left/);
+  });
+});
+
+/** An en dash, an em dash, or two hyphens in a row: none may appear in UI copy. */
+const DASHES = new RegExp('[\\u2013\\u2014]|-{2}');
+
+describe('the warehouse only role in the invite form and the role picker', () => {
+  test('is offered with its label and its one line, and uses no seat', () => {
+    expect(INVITE_ROLES).toContain('warehouse');
+    expect(ROLE_LABEL.warehouse).toBe('Warehouse only');
+    expect(ROLE_DESCRIPTION.warehouse).toBe('Signs in to the WMS and Crew only. Uses no seat.');
+    expect(ROLE_DESCRIPTION.warehouse).not.toMatch(DASHES);
+    expect(isFreeInviteRole('warehouse')).toBe(true);
+    expect(isFreeInviteRole('guest')).toBe(true);
+    for (const role of ['admin', 'member', 'viewer'] as const) expect(isFreeInviteRole(role)).toBe(false);
   });
 });

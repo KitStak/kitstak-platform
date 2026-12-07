@@ -55,6 +55,11 @@ export interface CommandPaletteProps {
   };
   /** A person who only manages billing: no app rows, no launcher and no setup guide. */
   readonly billingOnly?: boolean;
+  /**
+   * A person who only works in the warehouse: no CRM row. The host leaves out the Projects, Pulse
+   * and Ledger addresses too, so only the WMS and Crew rows show.
+   */
+  readonly warehouseOnly?: boolean;
   /** false: no button in the bar; the palette still opens with Ctrl/⌘+K and '/'. */
   readonly showTrigger?: boolean;
 }
@@ -136,6 +141,7 @@ export function CommandPalette({
   ledgerUrl,
   entitled,
   billingOnly = false,
+  warehouseOnly = false,
   showTrigger = true,
 }: CommandPaletteProps) {
   const router = useRouter();
@@ -264,22 +270,24 @@ export function CommandPalette({
           </Command.Empty>
           {billingOnly ? null : (
             <Command.Group heading="Apps" className={groupClass}>
-              <PaletteItem
-                value="open-crm"
-                keywords={['crm', 'deals', 'pipeline', 'sales']}
-                onSelect={() => (entitled.crm ? openApp(crmUrl) : go('/billing?module=crm'))}
-                icon={
-                  entitled.crm ? (
-                    <AppIcon app="crm" size={20} className="-m-0.5" />
-                  ) : (
-                    <Lock aria-hidden className="size-4" />
-                  )
-                }
-                meta={entitled.crm ? 'Pipelines, boards and automations' : 'Locked. View billing'}
-                external={entitled.crm}
-              >
-                Open CRM
-              </PaletteItem>
+              {warehouseOnly ? null : (
+                <PaletteItem
+                  value="open-crm"
+                  keywords={['crm', 'deals', 'pipeline', 'sales']}
+                  onSelect={() => (entitled.crm ? openApp(crmUrl) : go('/billing?module=crm'))}
+                  icon={
+                    entitled.crm ? (
+                      <AppIcon app="crm" size={20} className="-m-0.5" />
+                    ) : (
+                      <Lock aria-hidden className="size-4" />
+                    )
+                  }
+                  meta={entitled.crm ? 'Pipelines, boards and automations' : 'Locked. View billing'}
+                  external={entitled.crm}
+                >
+                  Open CRM
+                </PaletteItem>
+              )}
               <PaletteItem
                 value="open-wms"
                 keywords={['wms', 'warehouse', 'orders', 'inventory', 'shipping']}

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Module } from '@kitstak/entitlements';
+import { WAREHOUSE_ONLY_APPS, isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { formatDayShort } from '@kitstak/billing/catalog';
 import { getPortalSummary, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
 import { getMoneyTiles, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
@@ -107,14 +108,25 @@ function NoOrganization() {
  * who can see billing gets the way to plans. A member is told who to ask, because Billing is closed
  * to them.
  */
-function NoAppsOnPlan({ canSeeBilling, canStartTrial, askWho }: { readonly canSeeBilling: boolean; readonly canStartTrial: boolean; readonly askWho: string }) {
+function NoAppsOnPlan({
+  canSeeBilling,
+  canStartTrial,
+  askWho,
+  appNames = 'CRM, WMS, Projects, Pulse, Crew or Ledger',
+}: {
+  readonly canSeeBilling: boolean;
+  readonly canStartTrial: boolean;
+  readonly askWho: string;
+  /** The apps this person could use. A warehouse only person: the WMS or Crew. */
+  readonly appNames?: string;
+}) {
   return (
     <div data-testid="launcher-no-apps" className="rounded-2xl border border-dashed border-border-default px-6 py-12 text-center">
       <p className="text-md font-semibold text-fg">No apps on your plan yet</p>
       <p className="mt-1 text-sm text-fg-secondary">
         {canSeeBilling
-          ? 'Add CRM, WMS, Projects, Pulse, Crew or Ledger to start using them here.'
-          : `Ask ${askWho} to add CRM, WMS, Projects, Pulse, Crew or Ledger. They will show up here.`}
+          ? `Add ${appNames} to start using them here.`
+          : `Ask ${askWho} to add ${appNames}. They will show up here.`}
       </p>
       {canSeeBilling ? (
         <Link
@@ -152,6 +164,10 @@ export default async function LauncherPage() {
 
   // A person who only manages billing has no apps to open (review round 2). Billing is their home.
   if (activeOrg.role === 'billing') redirect('/billing');
+  // A person who only works in the warehouse opens the WMS and Crew, nothing else (pricing 2026-12).
+  // With `billing` as well (`warehouse,billing`) they also see Billing, like any billing manager.
+  const warehouseOnly = isWarehouseOnlyRole(activeOrg.roleString);
+  const warehouseApps: readonly Module[] = WAREHOUSE_ONLY_APPS;
 
   // The billing context is cached per request: the shell notices read the same one.
   const [billing, { modules, state: plan }] = await Promise.all([getBillingContext(), getOrgPlan(activeOrg.id)]);
@@ -209,8 +225,9 @@ export default async function LauncherPage() {
   ]);
 
   // Apps that are not on the plan are left out; Billing lists them. A view only app still opens.
+  // A warehouse only person sees only the WMS and Crew, whatever else the plan holds.
   const apps: readonly LauncherApp[] = modules
-    .filter((state) => state.entitled)
+    .filter((state) => state.entitled && (!warehouseOnly || warehouseApps.includes(state.module)))
     .map((state) => ({
       module: state.module,
       ...PRODUCTS[state.module],
@@ -231,7 +248,8 @@ export default async function LauncherPage() {
     { id: 'account', label: 'Your account', href: '/settings/account' },
   ];
   // The last icon in the row adds more apps. Billing is where an owner adds one and a member asks for one.
-  const shortcut: LauncherShortcut = { label: 'Add more', href: '/billing' };
+  // A warehouse only person adds no apps, unless they also manage billing.
+  const shortcut: LauncherShortcut | null = warehouseOnly && !access?.canView ? null : { label: 'Add more', href: '/billing' };
 
   if (apps.length === 0) {
     return (
@@ -241,6 +259,7 @@ export default async function LauncherPage() {
           canSeeBilling={access?.canView ?? false}
           canStartTrial={(access?.canStartTrial ?? false) && plan.phase === 'none' && plan.trialEligible}
           askWho={askWho}
+          {...(warehouseOnly ? { appNames: 'the WMS or Crew' } : {})}
         />
       </section>
     );
