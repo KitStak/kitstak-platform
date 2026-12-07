@@ -369,16 +369,21 @@ export const DEFAULT_INVENTORY_REASONS: readonly {
   { type: 'adjustment_reason', name: 'Import', direction: 'both' },
   { type: 'adjustment_reason', name: 'Damaged', direction: 'decrease' },
   { type: 'damage_reason', name: 'Damaged' },
+  // Return station Quarantine receives hold units with it (returns-receive QUARANTINE_DAMAGE_REASON).
+  { type: 'damage_reason', name: 'Quarantined' },
 ];
 
 /**
- * Idempotent: inserts each default reason that has no global row yet (active or not, so a value
+ * Idempotent: inserts each default reason (or each of `reasons`) that has no global row yet (active or not, so a value
  * an admin deactivated stays deactivated). Returns the names it added.
  */
-export async function ensureDefaultInventoryReasons(db: AppDb): Promise<string[]> {
+export async function ensureDefaultInventoryReasons(
+  db: AppDb,
+  reasons: typeof DEFAULT_INVENTORY_REASONS = DEFAULT_INVENTORY_REASONS,
+): Promise<string[]> {
   const lv = schema.lookupValues;
   const added: string[] = [];
-  for (const r of DEFAULT_INVENTORY_REASONS) {
+  for (const r of reasons) {
     const exists = (
       await db
         .select({ id: lv.id })

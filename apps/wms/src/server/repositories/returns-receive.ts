@@ -606,6 +606,13 @@ export async function placementLockErrors(
   return out;
 }
 
+/**
+ * Damage reason a Quarantine receive carries. KitStak models holds as damage reasons (like Logiwa's
+ * OnHold / Quarantined): the unit counts as damaged, so every allocator (orders, work orders, ATP,
+ * channel sync) skips it. Releasing it means clearing the damage reason (Inventory, Change attributes).
+ */
+export const QUARANTINE_DAMAGE_REASON = 'Quarantined';
+
 /** Quarantine and Dispose are received at the station; Restock and Damaged land in the target. */
 const atStation = (disposition: string): boolean => disposition === 'Quarantine' || disposition === 'Dispose';
 
@@ -672,7 +679,9 @@ async function postItem(
   const damageReason =
     item.disposition === 'Damaged'
       ? ((await lookupName(tx, item.damageReasonId)) ?? 'Customer Return - Damaged')
-      : null;
+      : item.disposition === 'Quarantine'
+        ? QUARANTINE_DAMAGE_REASON
+        : null;
   const actualReason = await lookupName(tx, item.actualReturnReasonId);
   const toStation = item.disposition === 'Quarantine' || item.disposition === 'Dispose';
   const { receipt, txn } = await ledger.recordReceipt(tx, ctx, {

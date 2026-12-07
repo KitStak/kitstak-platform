@@ -32,6 +32,8 @@ export const GLOBAL_LOOKUPS: Readonly<Partial<Record<LookupType, readonly Value[
     'Broken Seal',
     'Warehouse Handling Damage',
     'Customer Return - Damaged',
+    // Return station Quarantine receives carry it (QUARANTINE_DAMAGE_REASON): held until cleared.
+    'Quarantined',
   ],
   pack_type: ['Unit', 'Each', 'Case', 'Pallet'],
   vas_type: [

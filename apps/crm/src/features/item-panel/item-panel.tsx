@@ -66,6 +66,7 @@ import { usePanelData } from './hooks/use-panel-data';
 import { useItemActions } from './hooks/use-item-actions';
 import { ItemNameEditor } from './header/item-name-editor';
 import { ItemMenu } from './header/item-menu';
+import { useWmsActivity } from '@/features/crm/api';
 import { CrmItemActions } from '@/features/crm/nav/crm-item-actions';
 import { Subscribers } from './header/subscribers';
 import { UpdatesTab as UpdatesTabView } from './updates/updates-tab';
@@ -722,6 +723,11 @@ function PanelBody({
     !ledgerQuery.isError &&
     (ledgerQuery.data === undefined || ledgerQuery.data.available || ledgerQuery.data.reason === 'not_linked');
   const ledgerCount = ledgerQuery.data?.available ? ledgerQuery.data.invoices.length : 0;
+  // Warehouse orders of the linked WMS client in the Activity log (fix list F-65): deals and
+  // accounts only, top-level records, org licensed for the WMS.
+  const wmsEntitled = (shellOrg?.apps?.entitled.wms ?? false) && (boardKind === 'deals' || boardKind === 'accounts');
+  const wmsQuery = useWmsActivity(itemId, wmsEntitled && data.item?.parentItemId == null);
+  const warehouseOrders = wmsQuery.data?.available ? wmsQuery.data.orders : undefined;
   const actions = useItemActions(data.boardId, data.term);
   const baseServices = useBoardCellServices(data.boardId, data.payload?.items ?? []);
   const linked = data.detail?.linkedItems;
@@ -1011,7 +1017,7 @@ function PanelBody({
               ) : null}
               {visited.has('activity') ? (
                 <TabsContent value="activity" forceMount className={KEEP_MOUNTED}>
-                  <ActivityTab item={item} columns={data.columns} board={board} users={data.users} term={data.term} />
+                  <ActivityTab item={item} columns={data.columns} board={board} users={data.users} term={data.term} warehouse={warehouseOrders} />
                 </TabsContent>
               ) : null}
               {visited.has('card') ? (

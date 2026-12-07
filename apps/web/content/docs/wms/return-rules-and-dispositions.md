@@ -53,7 +53,7 @@ Choose the condition per item at the return station:
 | --- | --- |
 | **Restock** | Received as sellable stock into the return target, or the station when no target is set. |
 | **Damaged** | Received as damaged stock into the return target. It can't be allocated. A damage reason is required. |
-| **Quarantine** | Held at the return station for inspection. |
+| **Quarantine** | Held at the return station for inspection with the damage reason Quarantined. It can't be allocated. To release it, clear the damage reason with **Change attributes** on the inventory row. |
 | **Dispose** | Received at the station, then written off with an inventory adjustment. |
 
 ## Manual RMAs
