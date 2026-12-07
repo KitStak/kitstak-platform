@@ -251,6 +251,20 @@ export const readBuilds = scoped(async function readBuilds(ctx: DomainContext, i
   return out;
 });
 
+/**
+ * The builds among `ids` whose status category is `cancelled` (fix list F-73). Their output no
+ * longer counts in Projects or Pulse. Strict: a failed read throws, so it never looks like "none".
+ */
+export const cancelledBuildIds = scoped(async function cancelledBuildIds(ctx: DomainContext, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.filter((id) => UUID.test(id)).length === 0) return new Set();
+  const found = await rows<{ id: string }>(
+    siblingDb,
+    sql`select t.id::text as id from pm.tasks t join pm.statuses s on s.id = t.status_id
+         where t.org_id = ${ctx.orgId}::uuid and t.id in (${uuidList(ids)}) and s.category = 'cancelled'`,
+  );
+  return new Set(found.map((row) => row.id));
+});
+
 /** Builds of the org by key (`GLOVE-212`), for the words on a read only Pulse line. Fail soft. */
 export const buildKeysOf = scoped(async function buildKeysOf(ctx: DomainContext, buildIds: readonly string[]): Promise<Map<string, string>> {
   const builds = await readBuilds(ctx, buildIds);

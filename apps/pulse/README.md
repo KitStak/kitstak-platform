@@ -38,6 +38,7 @@ starts reloading in a loop, restart it.
 | `typecheck` / `lint` / `test` | `tsc --noEmit`, ESLint (flat config, with the no dash copy rule), Vitest |
 | `db:migrate` | Applies `drizzle/*.sql` (journaled, advisory locked, own table `drizzle.__kitstak_pulse_migrations`) |
 | `db:seed` | Seeds demo data through the real domain layer (`src/server/db/seed`) |
+| `programs:cancelled-builds` | `<org-slug> [--apply] [--include-closed] [--reason "..."]`: lists, then takes off, lines that still hold output of cancelled builds (fix list F-73). Dry run by default; read the header of `src/server/db/cancelled-builds-cli.ts` before `--include-closed` |
 | `shot` | `node scripts/shot.mjs --base http://localhost:3505 / /jobs` saves light and dark screenshots |
 | `e2e` | Playwright checks against a running dev server (`E2E_BASE_URL`) |
 
