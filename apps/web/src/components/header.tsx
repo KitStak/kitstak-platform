@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Logo } from './logo';
 import { MegaPanel } from './nav/mega-panel';
-import { MAIN_LINKS, MEGA_MENUS, PORTAL_SIGN_IN, UTILITY_LINKS, UTILITY_NEWS } from './nav/menus';
+import { MAIN_LINKS, MEGA_MENUS, PORTAL_SIGN_IN, UTILITY_LINKS } from './nav/menus';
 import { MobileMenu } from './nav/mobile-menu';
 import { isCurrentPath } from './nav/nav-data';
 import { ROUTES, START_LABEL, WALKTHROUGH_LABEL, startFreeHref } from './site-links';
@@ -172,13 +172,6 @@ export function Header({ solid = false }: { readonly solid?: boolean } = {}) {
 
       <div className={styles.utility}>
         <div className={`container ${styles.utilityInner}`}>
-          <Link href={UTILITY_NEWS.href} className={styles.news}>
-            <span className={styles.newsTag}>New</span>
-            <span className={styles.newsText}>{UTILITY_NEWS.label}</span>
-            <span aria-hidden className={styles.newsArrow}>
-              →
-            </span>
-          </Link>
           <nav aria-label="Utility" className={styles.utilityNav}>
             {UTILITY_LINKS.map((link) => (
               <Link key={link.href} href={link.href} className={styles.utilityLink}>

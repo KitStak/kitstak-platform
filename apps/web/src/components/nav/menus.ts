@@ -563,12 +563,6 @@ export const UTILITY_LINKS: readonly MenuLink[] = [
   { href: `${ROUTES.docs}/getting-started/get-help`, label: 'Support' },
 ];
 
-/** The news line at the left of the utility bar. */
-export const UTILITY_NEWS: MenuLink = {
-  href: ROUTES.products,
-  label: 'Crew and Ledger are live: run the floor and the money on the same stack.',
-};
-
 /** The one sign-in link on the site. Every app opens from the Portal after sign-in. */
 export const PORTAL_SIGN_IN: MenuLink = {
   href: `${LINKS.portal}/login`,

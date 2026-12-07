@@ -71,7 +71,6 @@ export default function ProjectsPage() {
 
         <Chapter
           id="tasks"
-          index="01"
           label="Tasks"
           title="Written down in one line."
           lead="Capturing a task should take less time than deciding to. Type it the way you would say it. The quick add box on this page runs the same parser the app does."
@@ -81,7 +80,6 @@ export default function ProjectsPage() {
 
         <Chapter
           id="views"
-          index="02"
           label="Views"
           title={`${PROJECT_VIEWS.length} ways to see the same work.`}
           lead="The planner wants a timeline, the team wants a board, and the manager wants to know who is overloaded. They are all looking at the same tasks, and every view can be saved."
@@ -92,7 +90,6 @@ export default function ProjectsPage() {
 
         <Chapter
           id="planning"
-          index="03"
           label="Planning"
           title="A plan that survives the week."
           lead="Structure for the work that has a deadline, a queue for the work that just shows up, and a way to tell which is winning."
@@ -102,7 +99,6 @@ export default function ProjectsPage() {
 
         <Chapter
           id="templates"
-          index="04"
           label="Templates"
           title="Start from a plan that already works."
           lead="Each template arrives with its statuses, sections, dated tasks and rules, scheduled from the day you start. Save any project as a template of your own."
@@ -113,7 +109,6 @@ export default function ProjectsPage() {
 
         <Chapter
           id="automations"
-          index="05"
           label="Automations"
           title="Work that starts itself."
           lead="Rules read like a sentence, and some of them listen to the other apps. Start from the recipes the app ships with."
@@ -124,7 +119,6 @@ export default function ProjectsPage() {
 
         <Chapter
           id="stack"
-          index="06"
           label="On the stack"
           title="The project knows the customer."
           lead="Most project tools sit apart from the systems the work is about. Projects shares one customer list with the CRM and the WMS, so a task can point at the deal or the order it exists for."
@@ -135,7 +129,6 @@ export default function ProjectsPage() {
 
         <Chapter
           id="cross-app"
-          index="07"
           label="Cross-app rules"
           title="Something happens in another app. Work appears here."
           lead="Workspace rules watch the CRM and the WMS and open the project or the task before anyone writes it down."

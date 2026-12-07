@@ -71,7 +71,6 @@ export default function WmsPage() {
 
         <Chapter
           id="inbound"
-          index="01"
           label="Inbound"
           title="Received right, put away once."
           lead="Check stock in against the purchase order with a scanner, capture the lot and dates as you go, and let putaway rules pick the shelf."
@@ -81,7 +80,6 @@ export default function WmsPage() {
 
         <Chapter
           id="inventory"
-          index="02"
           label="Inventory"
           title="The floor, mapped."
           lead="Bin-level inventory you can trust, because counting is part of the daily work and not a weekend project."
@@ -93,7 +91,6 @@ export default function WmsPage() {
 
         <Chapter
           id="outbound"
-          index="03"
           label="Outbound"
           title="From wave to label."
           lead="Orders are allocated by rule, grouped into jobs that make sense to walk, packed at a station and labeled at the best rate you hold."
@@ -103,7 +100,6 @@ export default function WmsPage() {
 
         <Chapter
           id="returns"
-          index="04"
           label="Returns and kitting"
           title="Stock that comes back. Stock you build."
           lead="A return station that decides what happens to every unit, and work orders that turn components into kits you can count."
@@ -115,7 +111,6 @@ export default function WmsPage() {
 
         <Chapter
           id="clients"
-          index="05"
           label="Clients and billing"
           title="Every client. Every charge."
           lead="Do you run a 3PL? Keep each client's stock and users apart on one floor, and bill each one from what the warehouse did for them this month."
@@ -126,7 +121,6 @@ export default function WmsPage() {
 
         <Chapter
           id="control"
-          index="06"
           label="Control"
           title="Rules you can test. Counts you can trust."
           lead="Automate the decisions your leads make every morning, try a rule against a real order before it goes live, and see who changed what."
@@ -136,7 +130,6 @@ export default function WmsPage() {
 
         <Chapter
           id="integrations"
-          index="07"
           label="Integrations"
           title="Orders in. Labels out."
           lead="Connect the stores you sell through and the carrier accounts you already hold. Channel health monitoring shows what synced, what did not, and lets you retry."

@@ -12,7 +12,7 @@
 .inner {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   height: var(--subnav-h);
 }
 
@@ -24,7 +24,7 @@
   background: var(--surface-selected);
 }
 .switch a {
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: var(--radius-sm);
   font-size: var(--type-sm);
   font-weight: var(--weight-semibold);

@@ -1,5 +1,5 @@
 /*
- * Two bars: the thin utility bar (news, contact, docs, sign in) and the main bar (logo, the mega
+ * Two bars: the thin utility bar (contact, docs, support, sign in) and the main bar (logo, the mega
  * menu triggers, the calls to action). Together they are --header-h tall; on small screens the
  * utility bar is hidden and its links move into the drawer.
  */
@@ -45,42 +45,9 @@
 .utilityInner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 24px;
   height: 100%;
-}
-.news {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  color: var(--on-brand-muted);
-  transition: color var(--duration-normal) var(--ease-out);
-}
-.news:hover {
-  color: var(--brand-cream);
-}
-.newsTag {
-  flex: none;
-  padding: 1px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  color: var(--primary-fg);
-  font-size: var(--type-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.newsText {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.newsArrow {
-  transition: transform var(--duration-slow) var(--ease-site);
-}
-.news:hover .newsArrow {
-  transform: translateX(3px);
 }
 .utilityNav {
   display: flex;

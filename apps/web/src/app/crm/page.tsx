@@ -71,7 +71,6 @@ export default function CrmPage() {
 
         <Chapter
           id="boards"
-          index="01"
           label="Boards"
           title="Boards that bend to the work."
           lead="A board is a list of items with the columns you choose. Add a status, an owner, a value and a date and you have a pipeline. Change the columns and it is something else."
@@ -81,7 +80,6 @@ export default function CrmPage() {
 
         <Chapter
           id="sales"
-          index="02"
           label="Sales"
           title="A pipeline anyone on the team can read."
           lead="The CRM suite gives sales its own pages on top of the boards: a pipeline with a forecast, a page for every account, and a clean path from lead to deal."
@@ -93,7 +91,6 @@ export default function CrmPage() {
 
         <Chapter
           id="automations"
-          index="03"
           label="Automations"
           title="Let the board do the chasing."
           lead="Automations read like a sentence. Pick a recipe or write your own, test it against a real item, then switch it on."
@@ -103,7 +100,6 @@ export default function CrmPage() {
 
         <Chapter
           id="dashboards"
-          index="04"
           label="Dashboards"
           title="The numbers, without the spreadsheet."
           lead="Build the Monday review once. It stays current because it reads straight from the boards."
@@ -115,7 +111,6 @@ export default function CrmPage() {
 
         <Chapter
           id="work"
-          index="05"
           label="Inbox and My Work"
           title="Nothing falls through."
           lead="The conversation lives on the item, and everything that needs you shows up on one list."
@@ -125,7 +120,6 @@ export default function CrmPage() {
 
         <Chapter
           id="start"
-          index="06"
           label="Templates and import"
           title="Running by this afternoon."
           lead="Start from a template or from the spreadsheet you already have."
@@ -136,7 +130,6 @@ export default function CrmPage() {
 
         <Chapter
           id="admin"
-          index="07"
           label="Admin and API"
           title="Open where it should be. Locked where it must be."
           lead="Decide who sees what, keep a record of it, and connect the CRM to the rest of your tools."
