@@ -77,7 +77,7 @@ export default function LedgerPage() {
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
-          visual={shot(LEDGER_SHOTS.hero)}
+          visual={shot(LEDGER_SHOTS.hero, true)}
           badge={availabilityLabel('ledger') ?? undefined}
           layout="stacked"
           facts={HERO_FACTS}

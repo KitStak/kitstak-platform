@@ -29,8 +29,8 @@ export const PROJECTS_SHOTS = {
     screen: 'Recipes',
     note: 'Rules that ship with the app, one click to use.',
     file: '/projects/shots/recipes.webp',
-    width: 1600,
-    height: 640,
+    width: 1232,
+    height: 568,
     alt: 'KitStak Projects automation recipes: tell the owner when work is done, remind people the day before, raise the alarm on late work, finish the parent when all subtasks are done, and tell the team when a linked CRM deal changes stage.',
   },
   stack: {
@@ -43,10 +43,10 @@ export const PROJECTS_SHOTS = {
   },
   crossApp: {
     screen: 'From CRM and WMS',
-    note: 'Workspace rules that watch the other apps.',
+    note: 'A rule running in the workspace, the projects it started from won deals, and the recipes to add more.',
     file: '/projects/shots/cross-app.webp',
-    width: 1600,
-    height: 560,
-    alt: 'KitStak Projects cross-app recipes: deal won starts the work from the CRM, receipt discrepancy opens an urgent task from the WMS, and count variance opens a task to investigate.',
+    width: 1232,
+    height: 600,
+    alt: 'KitStak Projects cross-app rules: "Start a project when a deal is won" is on and has started three projects from won CRM deals. Below it, recipes for deal won, receipt discrepancy and count variance.',
   },
 } as const satisfies Readonly<Record<string, AppShotSlot>>;

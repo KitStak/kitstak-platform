@@ -24,7 +24,7 @@
   background: var(--surface-selected);
 }
 .switch a {
-  padding: 5px 12px;
+  padding: 5px 10px;
   border-radius: var(--radius-sm);
   font-size: var(--type-sm);
   font-weight: var(--weight-semibold);
@@ -66,9 +66,9 @@
 .sections a {
   position: relative;
   display: block;
-  padding: 0 12px;
+  padding: 0 8px;
   line-height: var(--subnav-h);
-  font-size: var(--type-base);
+  font-size: var(--type-sm);
   font-weight: var(--weight-medium);
   color: var(--text-muted);
   white-space: nowrap;
@@ -77,8 +77,8 @@
 .sections a::after {
   content: '';
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 8px;
+  right: 8px;
   bottom: 0;
   height: 2px;
   background: var(--primary);
@@ -102,7 +102,7 @@
   display: inline-flex;
   gap: 8px;
   padding: 6px 0;
-  font-size: var(--type-base);
+  font-size: var(--type-sm);
   font-weight: var(--weight-semibold);
   opacity: 0;
   transform: translateY(6px);

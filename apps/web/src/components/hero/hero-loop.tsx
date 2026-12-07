@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { observeVisibility, prefersReducedMotion } from '../use-reveal';
 import styles from './hero-loop.module.css';
 
-const VIDEO_WIDTH = 1280;
-const VIDEO_HEIGHT = 800;
+const VIDEO_WIDTH = 1152;
+const VIDEO_HEIGHT = 720;
 const POSTER = '/hero/app-loop-poster.webp';
 
 /**
@@ -66,6 +66,9 @@ export function HeroLoop() {
         >
           <source src="/hero/app-loop.mp4" type="video/mp4" />
         </video>
+      </div>
+      <figcaption className={styles.caption}>
+        <span>A deal marked Won in CRM starts its project in Projects. Recorded in the live apps.</span>
         <button
           type="button"
           className={styles.toggle}
@@ -80,9 +83,6 @@ export function HeroLoop() {
             )}
           </svg>
         </button>
-      </div>
-      <figcaption className={styles.caption}>
-        A deal marked Won in CRM starts its project in Projects. Recorded in the live apps.
       </figcaption>
     </figure>
   );

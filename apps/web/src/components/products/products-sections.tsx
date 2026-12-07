@@ -450,12 +450,12 @@ const ROWS: readonly Row[] = [
   },
   {
     label: 'Bundle price',
-    crm: 'List',
-    wms: 'List',
-    projects: 'List',
-    pulse: 'List',
-    crew: 'List',
-    ledger: 'List',
+    crm: 'Full price',
+    wms: 'Full price',
+    projects: 'Full price',
+    pulse: 'Full price',
+    crew: 'Full price',
+    ledger: 'Full price',
     stacked: `${BUNDLE_OFF} off each`,
   },
 ];

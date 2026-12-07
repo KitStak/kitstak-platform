@@ -16,35 +16,52 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1280 / 800;
+  aspect-ratio: 1152 / 720;
+}
+/* In dark mode the light app screens are dimmed a little so they do not glare. */
+@media (prefers-color-scheme: dark) {
+  .video {
+    filter: brightness(0.86);
+  }
+}
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgb(244 241 233 / 0.72);
 }
 .toggle {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
+  flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 1px solid rgb(255 255 255 / 0.4);
-  background: rgb(17 24 39 / 0.72);
-  color: #fff;
+  border: 1px solid rgb(244 241 233 / 0.36);
+  background: transparent;
+  color: var(--brand-cream);
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 .toggle:hover {
-  background: rgb(17 24 39 / 0.92);
+  background: rgb(244 241 233 / 0.1);
+  border-color: rgb(244 241 233 / 0.6);
 }
 .toggle:focus-visible {
   outline: 2px solid var(--brand-cream);
   outline-offset: 2px;
 }
-.caption {
-  margin-top: 14px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: rgb(244 241 233 / 0.72);
+@media (max-width: 900px) {
+  .toggle {
+    width: 44px;
+    height: 44px;
+  }
 }
 @keyframes enter {
   from {

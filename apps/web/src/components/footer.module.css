@@ -142,4 +142,16 @@
   .inner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Bigger tap targets on phones. */
+  .col a {
+    padding: 10px 0;
+  }
+}
+
+/* A page that ends on the closing call to action already asks for the trial, so the band is not repeated. */
+:global(main:has(#closing-heading)) + .footer .band {
+  display: none;
+}
+:global(main:has(#closing-heading)) + .footer .inner {
+  border-top: 1px solid var(--on-brand-rule);
 }

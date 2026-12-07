@@ -138,6 +138,10 @@
   border-top: 1px solid var(--border-default);
   border-left: 1px solid var(--border-default);
 }
+/* A full-width screenshot under the chapter copy gets the same gap as a tile grid. */
+.grid + figure {
+  margin-top: clamp(40px, 5vw, 64px);
+}
 .tiles[data-columns='2'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

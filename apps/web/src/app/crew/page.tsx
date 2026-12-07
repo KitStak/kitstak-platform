@@ -77,7 +77,7 @@ export default function CrewPage() {
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
-          visual={shot(CREW_SHOTS.hero)}
+          visual={shot(CREW_SHOTS.hero, true)}
           badge={availabilityLabel('crew') ?? undefined}
           layout="stacked"
           facts={HERO_FACTS}

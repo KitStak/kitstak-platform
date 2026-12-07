@@ -52,7 +52,7 @@ export function AppShot({ app, product, slot, onBrand = false }: AppShotProps) {
     );
   }
   return (
-    <figure className={styles.shot} data-on-brand={onBrand || undefined}>
+    <figure className={styles.shot} data-on-brand={onBrand || undefined} data-light-only>
       <img
         src={slot.file}
         alt={slot.alt ?? `${product}: ${slot.screen}`}

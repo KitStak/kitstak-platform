@@ -81,14 +81,10 @@ export function FounderBand({
   return (
     <section className={`section ${styles.founder}`} aria-labelledby="founder-heading">
       <div className={`container ${styles.founderGrid}`}>
-        <div className={styles.founderMark} aria-hidden data-reveal>
-          <span />
-          <span />
-        </div>
+        <h2 id="founder-heading" className={`h2 ${styles.founderTitle}`} data-reveal>
+          {title}
+        </h2>
         <div>
-          <h2 id="founder-heading" className={`h2 ${styles.founderTitle}`} data-reveal>
-            {title}
-          </h2>
           <p className="lead" data-reveal style={{ '--reveal-delay': 100 } as React.CSSProperties}>
             {body}
           </p>

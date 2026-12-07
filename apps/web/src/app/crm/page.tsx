@@ -63,7 +63,7 @@ export default function CrmPage() {
           lead="KitStak CRM keeps leads, deals, accounts and follow-ups on boards your team shapes for itself. Automations do the chasing, dashboards do the reporting, and nobody asks where a deal stands."
           primary={{ href: startFreeHref('crm', 'product'), label: 'Start with the CRM' }}
           secondary={{ href: ROUTES.demo, label: 'Book a walkthrough' }}
-          visual={shot(CRM_SHOTS.hero)}
+          visual={shot(CRM_SHOTS.hero, true)}
           layout="stacked"
           facts={HERO_FACTS}
         />

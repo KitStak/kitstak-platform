@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { todayIso } from '@/generated/projects/dates';
+import { findWmsCodes } from '@/generated/projects/wms-codes';
 import type { QuickAddToken } from '@/generated/projects/nl-parse';
 import { DEMO_PEOPLE, DEMO_PROJECTS, EXAMPLES, demoTask, tokenKindLabel } from './quick-add-demo';
 import styles from './quick-add.module.css';
@@ -20,6 +21,7 @@ export function QuickAdd() {
   const people = DEMO_PEOPLE.map((p) => `@${p.name.split(' ')[0]!.toLowerCase()}`).join(' ');
   const projects = DEMO_PROJECTS.map((p) => `+${p.key}`).join(' ');
   const hasChips = task.parse.tokens.length > 0 || task.links.length > 0;
+  const marks = markRanges(text, task.parse.tokens);
 
   return (
     <div className={styles.dialog}>
@@ -27,8 +29,10 @@ export function QuickAdd() {
       <p className={styles.sub}>Dates, priority, people and labels are picked out as you type.</p>
 
       <div className={styles.field}>
-        <div ref={backdropRef} className={styles.backdrop} aria-hidden>
-          <Highlighted text={text} tokens={task.parse.tokens} />
+        <div className={styles.backdrop} aria-hidden>
+          <div ref={backdropRef} className={styles.track}>
+            <Highlighted text={text} marks={marks} />
+          </div>
         </div>
         <input
           id="quick-add"
@@ -99,19 +103,39 @@ export function QuickAdd() {
   );
 }
 
-/** The typed line with each recognised token coloured by kind, drawn behind the transparent input text. */
-function Highlighted({ text, tokens }: { readonly text: string; readonly tokens: readonly QuickAddToken[] }) {
+interface MarkRange {
+  readonly id: string;
+  readonly kind: QuickAddToken['kind'] | 'link';
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Where to colour the typed line: each recognised token, and each warehouse code that becomes a link. */
+function markRanges(text: string, tokens: readonly QuickAddToken[]): MarkRange[] {
+  const ranges: MarkRange[] = tokens
+    .filter((token) => !token.unresolved)
+    .map((token) => ({ id: token.id, kind: token.kind, start: token.start, end: token.end }));
+  for (const match of findWmsCodes(text)) {
+    const overlaps = ranges.some((r) => match.start < r.end && r.start < match.end);
+    if (!overlaps)
+      ranges.push({ id: `link:${match.start}`, kind: 'link', start: match.start, end: match.end });
+  }
+  return ranges.sort((a, b) => a.start - b.start);
+}
+
+/** The typed line with each mark coloured by kind, drawn behind the transparent input text. */
+function Highlighted({ text, marks }: { readonly text: string; readonly marks: readonly MarkRange[] }) {
   const parts: React.ReactNode[] = [];
   let at = 0;
-  for (const token of [...tokens].sort((a, b) => a.start - b.start)) {
-    if (token.start < at || token.unresolved) continue;
-    if (token.start > at) parts.push(text.slice(at, token.start));
+  for (const mark of marks) {
+    if (mark.start < at) continue;
+    if (mark.start > at) parts.push(text.slice(at, mark.start));
     parts.push(
-      <mark key={token.id} className={styles.mark} data-kind={token.kind}>
-        {text.slice(token.start, token.end)}
+      <mark key={mark.id} className={styles.mark} data-kind={mark.kind}>
+        {text.slice(mark.start, mark.end)}
       </mark>,
     );
-    at = token.end;
+    at = mark.end;
   }
   parts.push(text.slice(at));
   // A trailing space keeps the backdrop's width in step with the input's caret position.

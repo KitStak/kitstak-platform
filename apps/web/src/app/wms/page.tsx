@@ -63,7 +63,7 @@ export default function WmsPage() {
           lead="KitStak WMS runs receiving, inventory, picking, packing, shipping and returns. Every unit has a location and every location has a count."
           primary={{ href: startFreeHref('wms', 'product'), label: 'Start with the WMS' }}
           secondary={{ href: ROUTES.demo, label: 'Book a walkthrough' }}
-          visual={shot(WMS_SHOTS.hero)}
+          visual={shot(WMS_SHOTS.hero, true)}
           layout="stacked"
           facts={HERO_FACTS}
         />

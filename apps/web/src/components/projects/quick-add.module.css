@@ -23,13 +23,20 @@
 .field {
   position: relative;
   margin-top: 18px;
-  border: 1px solid var(--brand-red);
+  border: 1px solid var(--border-input-hover);
   border-radius: var(--radius-md);
   background: var(--surface-panel);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.field:focus-within {
+  border-color: var(--brand-red);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-red) 14%, transparent);
 }
 .backdrop,
 .input {
+  box-sizing: border-box;
   font: inherit;
   font-size: var(--type-base);
   line-height: 24px;
@@ -37,12 +44,15 @@
   padding: 11px 14px;
   white-space: pre;
 }
+/* The track is clipped to the input's text box, so coloured text never runs into the padding. */
 .backdrop {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   color: var(--text-primary);
   pointer-events: none;
+}
+.track {
+  overflow: hidden;
 }
 .input {
   position: relative;
@@ -90,6 +100,11 @@
 .chip[data-kind='label'] {
   --mark-fg: var(--label-green-text);
   --mark-bg: var(--label-green-subtle);
+}
+.mark[data-kind='project'],
+.chip[data-kind='project'] {
+  --mark-fg: var(--label-indigo-text);
+  --mark-bg: var(--label-indigo-subtle);
 }
 .mark[data-kind='link'],
 .chip[data-kind='link'] {
@@ -142,6 +157,7 @@
 }
 .key {
   margin-left: 6px;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: var(--type-xs);
   color: var(--text-muted);

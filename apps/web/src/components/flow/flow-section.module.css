@@ -8,7 +8,7 @@
 /* Column widths follow the two images' aspect ratios so both screens end at the same height. */
 .pair {
   display: grid;
-  grid-template-columns: 0.925fr 1.83fr;
+  grid-template-columns: 0.944fr 2.062fr;
   gap: 24px;
   align-items: start;
 }
@@ -24,4 +24,8 @@
   .pair > :first-child {
     max-width: 440px;
   }
+}
+/* Two captions side by side read better left-aligned. */
+.pair figcaption {
+  text-align: left;
 }

@@ -65,6 +65,13 @@
   }
 }
 
+/* Screens captured only in the light theme are dimmed a little in dark mode so they do not glare. */
+@media (prefers-color-scheme: dark) {
+  .shot[data-light-only] img {
+    filter: brightness(0.86);
+  }
+}
+
 /* On the navy band: a light caption and a rule that shows against navy. */
 .shot[data-on-brand] img {
   border-color: var(--on-brand-rule);
