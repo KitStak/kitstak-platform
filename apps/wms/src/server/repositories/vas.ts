@@ -32,6 +32,7 @@ import {
   type GridBinding,
 } from './clients-shared';
 import { dbAll, dbGet } from '@/server/db/sql';
+import { isValidTimeZone, localParts } from '@/server/scheduler/timezone';
 
 const v = s.vasOperations;
 export const VAS_ENTITY = 'vas_operation';
@@ -291,12 +292,26 @@ export async function assertReference(db: AppDb, input: RefInput): Promise<void>
   if (msg) throw new AppError('VALIDATION', msg, { fieldErrors: { referenceNumber: [msg] } });
 }
 
+/** Warehouse-local day of the operation: bill periods are local days, as the billing engine reads them. */
+async function operationDay(db: AppDb, row: { warehouseId: string; operationAt: string }): Promise<string> {
+  const at = new Date(row.operationAt);
+  if (Number.isNaN(at.getTime())) return row.operationAt.slice(0, 10);
+  const tz = (
+    await db
+      .select({ tz: s.warehouses.timezone })
+      .from(s.warehouses)
+      .where(eq(s.warehouses.id, row.warehouseId))
+      .limit(1)
+  )[0]?.tz;
+  return localParts(at, tz && isValidTimeZone(tz) ? tz : 'UTC').date;
+}
+
 /** Successful Draft bills whose period contains this operation (they go stale when it changes). */
 export async function draftBillsFor(
   db: AppDb,
   row: { clientId: string; warehouseId: string; operationAt: string },
 ): Promise<{ id: string; billNumber: string }[]> {
-  const d = row.operationAt.slice(0, 10);
+  const d = await operationDay(db, row);
   return await dbAll<{ id: string; billNumber: string }>(
     db,
     sql`SELECT id, bill_number AS "billNumber" FROM billing_reports WHERE client_id = ${row.clientId} AND warehouse_id = ${row.warehouseId}
@@ -343,7 +358,7 @@ export async function billedIn(
   db: AppDb,
   row: { clientId: string; warehouseId: string; operationAt: string },
 ): Promise<string | null> {
-  const d = row.operationAt.slice(0, 10);
+  const d = await operationDay(db, row);
   return (
     (
       await dbGet<{ n: string }>(

@@ -83,26 +83,27 @@ describe('tier boundaries (up to / above)', () => {
     { fromQty: 501, toQty: null, rate: 0.25 },
   ];
 
-  it('accepts the continuous and the legacy whole-unit forms, and rejects gaps', () => {
-    expect(validateTiers(cont)).toBeNull();
+  it('accepts the whole-unit form only: the continuous form shows a border in two charges (F-05)', () => {
     expect(validateTiers(legacy)).toBeNull();
+    // Saved continuous rate cards still bill (below), but can no longer be saved again as is.
+    expect(validateTiers(cont)).toMatch(/^Charge 2 overlaps charge 1: 100 would fall in both/);
     expect(
       validateTiers([
         { fromQty: 0, toQty: 100, rate: 1 },
         { fromQty: 150, toQty: null, rate: 1 },
       ]),
-    ).toMatch(/should start at 100/);
+    ).toMatch(/leaves a gap after charge 1 ends at 100. Start charge 2 at 101/);
     expect(
       validateTiers([
         { fromQty: 0, toQty: 100, rate: 1 },
-        { fromQty: 100, toQty: 100, rate: 1 },
-        { fromQty: 100, toQty: null, rate: 1 },
+        { fromQty: 101, toQty: 50, rate: 1 },
+        { fromQty: 102, toQty: null, rate: 1 },
       ]),
-    ).toMatch(/Up to must be greater/);
+    ).toMatch(/Up to must be at least From/);
     expect(
       validatePricing('graduated', [
         { fromQty: 0, toQty: 10.5, rate: 1 },
-        { fromQty: 10.5, toQty: null, rate: 2 },
+        { fromQty: 11, toQty: null, rate: 2 },
       ]),
     ).toBeNull();
   });
