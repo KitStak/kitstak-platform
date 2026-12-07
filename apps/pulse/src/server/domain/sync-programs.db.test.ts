@@ -317,6 +317,40 @@ describe.skipIf(!ready)('programs feed Pulse jobs with the money Projects stored
     expect(pulse?.units).toBe('100.000');
   }, 120_000);
 
+  it('a program job that earns from the warehouse bill keeps units and labor, and books no build revenue or fees', async () => {
+    // One revenue source per job (SPEC 4.8): the job's client becomes a warehouse client and the job takes the bill.
+    const customer = randomUUID();
+    await q(`insert into core.customers (id, org_id, code, name) values ($1, $2, 'GRIP', 'Gripwell Safety Supply')`, [customer, org.orgId]);
+    await q(`update pulse.clients set core_customer_id = $2 where id = (select client_id from pulse.jobs where id = $1)`, [j1.id, customer]);
+    const before = await pulseRows();
+    const inOctober = (row: { job_id: string; work_date: string }) => row.job_id === j1.id && row.work_date >= '2026-10-01' && row.work_date < '2026-11-01';
+    const inNovember = (row: { job_id: string; work_date: string }) => row.job_id === j1.id && row.work_date >= '2026-11-01';
+    await domain.updateJob(owner, j1.id, { revenueSource: 'wms_bill' });
+    // At once: no program fee in an open month, and open build lines earn nothing.
+    expect((await pulseFees()).filter((fee) => fee.job_id === j1.id)).toEqual([]);
+    const [result] = await domain.runSync(owner, 'projects');
+    expect(result?.status, result?.message).toBe('ok');
+    expect((await pulseFees()).filter((fee) => fee.job_id === j1.id)).toEqual([]);
+    const after = await pulseRows();
+    const open = after.filter(inNovember);
+    expect(open.length).toBeGreaterThan(0);
+    expect(open.every((row) => row.revenue === '0')).toBe(true);
+    // Units and labor stay, and October (closed) keeps its revenue.
+    expect(open.map((row) => [row.ref, row.units, row.hours])).toEqual(before.filter(inNovember).map((row) => [row.ref, row.units, row.hours]));
+    expect(after.filter(inOctober)).toEqual(before.filter(inOctober));
+    const note = await q(`select 1 from pulse.alerts where org_id = $1 and entity_id = $2 and status = 'open'`, [org.orgId, `program-bill:${j1.id}`]);
+    expect(note).toHaveLength(1);
+
+    // Back to the job's price: the next sync books the fees and the build revenue again.
+    await domain.updateJob(owner, j1.id, { revenueSource: 'pulse' });
+    const [again] = await domain.runSync(owner, 'projects');
+    expect(again?.status, again?.message).toBe('ok');
+    // (October differs from Projects since the closed month test, so compare with what Pulse had.)
+    expect((await pulseRows()).filter(inNovember)).toEqual(before.filter(inNovember));
+    expect((await pulseFees()).filter((fee) => fee.job_id === j1.id).length).toBeGreaterThan(0);
+    expect(await q(`select 1 from pulse.alerts where org_id = $1 and entity_id = $2 and status = 'open'`, [org.orgId, `program-bill:${j1.id}`])).toHaveLength(0);
+  }, 120_000);
+
   it('aborts on an empty edge read while mirrors exist, and removes nothing', async () => {
     const before = await pulseRows();
     const tally = { created: 0, updated: 0, skipped: 0, skippedClosed: 0, counts: {} };

@@ -43,6 +43,7 @@ import { shortDate, weekdayName } from '@/lib/profit/calendar';
 import { routes } from '@/lib/routes';
 import { deleteProductionEntriesAction, restoreProductionEntriesAction } from '@/server/actions/log';
 import { WorkEntryForm, type DaySaved } from './forms/work-entry-form';
+import { JobShipments } from './job-shipments';
 import { JobTaskCosts } from './job-task-costs';
 import { useDeleteWithUndo, useJobProduction, useRefreshJob } from './job-data';
 import { rowPace, shiftDate, singularUnit } from './job-math';
@@ -534,6 +535,8 @@ export function JobWork({ job, today, settings, laborClasses }: JobTabProps) {
       ) : null}
 
       <JobTaskCosts job={job} seesMoney={seesMoney} />
+
+      {shell.integrations.wms ? <JobShipments job={job} seesMoney={seesMoney} /> : null}
 
       <Panel
         title="Entries"

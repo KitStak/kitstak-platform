@@ -141,7 +141,6 @@ export function toSettingsDTO(row: SettingsRow, access: Pick<PulseAccess, 'seesM
     wmsSyncVas: row.wmsSyncVas,
     wmsSyncBilling: row.wmsSyncBilling,
     wmsContractPrices: row.wmsContractPrices,
-    wmsBillingOpsInProfit: row.wmsBillingOpsInProfit,
     crmSuggestJobs: row.crmSuggestJobs,
     projectsTimeImport: row.projectsTimeImport,
     recalcStartedAt: iso(row.recalcStartedAt),
@@ -194,7 +193,6 @@ export interface SettingsPatch {
   wmsSyncVas?: boolean;
   wmsSyncBilling?: boolean;
   wmsContractPrices?: boolean;
-  wmsBillingOpsInProfit?: string[];
   crmSuggestJobs?: boolean;
   projectsTimeImport?: boolean;
 }

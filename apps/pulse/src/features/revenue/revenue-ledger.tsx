@@ -240,6 +240,11 @@ export function RevenueLedger({ jobId, clientId, from, to, today, title = 'Invoi
                 </Badge>
               </span>
             </Tooltip>
+          ) : !row.approved ? (
+            // A line of a warehouse bill that is still a draft (SPEC 4.8, 8.3): it can still change.
+            <Badge tone="warning" title="A draft line of the warehouse bill. It can still change.">
+              Not approved yet
+            </Badge>
           ) : row.source !== 'manual' ? (
             <Badge tone="neutral">{row.source === 'csv' ? 'Imported' : 'Synced'}</Badge>
           ) : null

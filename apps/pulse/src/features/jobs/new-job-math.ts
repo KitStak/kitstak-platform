@@ -78,6 +78,44 @@ export interface WizardNumbers {
   /** The workspace's time not on a job and labor cost over the last 90 days (for the hours rules). */
   readonly shared90Cents: number | null;
   readonly labor90Cents: number | null;
+  /**
+   * The value of the won CRM deal the job came from, in whole cents. It is what was sold, so it
+   * becomes the quote's revenue ("Deal value in CRM"). It is never the job's price: the job earns
+   * from its own pricing, and the deal value never sets a fixed price (F-08).
+   */
+  readonly dealValueCents?: number | null;
+}
+
+/** What a won deal fills in on a new job. How the job charges is left alone (F-08). */
+export interface DealPrefill {
+  readonly name: string;
+  readonly dealValueCents: number | null;
+  readonly startDate: string;
+  readonly origin: 'crm_deal';
+  readonly originRef: string;
+}
+
+/**
+ * The fields a won deal fills in: its name, its value for the quote, and the close date as the start
+ * date when it is today or later. It never sets the pricing model or a price, so a $22,017.50 deal
+ * cannot turn into a fixed price job that shows a 100% margin with nothing logged.
+ */
+export function dealPrefill(
+  deal: {
+    readonly id: string;
+    readonly name: string;
+    readonly valueCents: number | null;
+    readonly closeDate: string | null;
+  },
+  context: { readonly today: string; readonly startDate: string },
+): DealPrefill {
+  return {
+    name: deal.name,
+    dealValueCents: deal.valueCents !== null && deal.valueCents > 0 ? deal.valueCents : null,
+    startDate: deal.closeDate && deal.closeDate >= context.today ? deal.closeDate : context.startDate,
+    origin: 'crm_deal',
+    originRef: deal.id,
+  };
 }
 
 export interface QuoteLineDraft {
@@ -99,6 +137,8 @@ export interface JobPreview {
   readonly runHours: number;
   readonly setupHours: number;
   readonly baseRevenueCents: Cents;
+  /** What the job's own price earns for the planned work. Equals `baseRevenueCents` unless a deal value is the quote. */
+  readonly priceRevenueCents: Cents;
   readonly serviceRevenueCents: Cents;
   readonly laborCents: Cents;
   readonly materialCents: Cents;
@@ -145,6 +185,10 @@ export function previewJob(n: WizardNumbers): JobPreview {
 
   const lines: QuoteLineDraft[] = [];
   let baseRevenue = ZERO;
+  const dealCents =
+    n.dealValueCents !== null && n.dealValueCents !== undefined && n.dealValueCents > 0
+      ? BigInt(n.dealValueCents)
+      : null;
   if (n.pricingModel === 'per_unit') {
     const price = readDecimal(n.unitPrice, 4);
     baseRevenue = price ? mulQuantityPrice(units, price) : ZERO;
@@ -176,6 +220,20 @@ export function previewJob(n: WizardNumbers): JobPreview {
       unit: 'unit',
       unitAmount: null,
       amountCents: centsToNumber(baseRevenue),
+    });
+  }
+
+  // A won deal's value is what was sold: it is the quote's revenue, in place of the price line.
+  const priceRevenue = baseRevenue;
+  if (dealCents !== null) {
+    baseRevenue = dealCents;
+    lines.splice(lines.length - 1, 1, {
+      category: 'revenue',
+      description: 'Deal value in CRM',
+      quantity: units,
+      unit: 'unit',
+      unitAmount: null,
+      amountCents: centsToNumber(dealCents),
     });
   }
 
@@ -312,6 +370,7 @@ export function previewJob(n: WizardNumbers): JobPreview {
     runHours,
     setupHours,
     baseRevenueCents: baseRevenue,
+    priceRevenueCents: priceRevenue,
     serviceRevenueCents: serviceRevenue,
     laborCents,
     materialCents,

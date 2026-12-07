@@ -81,6 +81,7 @@ import type {
   PlanOrigin,
   PricingModelValue,
   ProfitGroup,
+  RevenueSourceValue,
   PulseStatus,
   SavedViewPage,
   SharedCostRuleValue,
@@ -139,7 +140,6 @@ export interface SettingsDTO {
   readonly wmsSyncBilling: boolean;
   /** "Let warehouse contract rates set job prices" (Connected apps). On by default. */
   readonly wmsContractPrices: boolean;
-  readonly wmsBillingOpsInProfit: readonly string[];
   readonly crmSuggestJobs: boolean;
   readonly projectsTimeImport: boolean;
   readonly recalcStartedAt: string | null;
@@ -340,6 +340,8 @@ export interface JobDTO {
   readonly kind: JobKindValue;
   readonly status: JobStatusValue;
   readonly pricingModel: PricingModelValue;
+  /** Where the job's revenue comes from (SPEC 4.8): its own price, or the warehouse bill of its warehouse client. */
+  readonly revenueSource: RevenueSourceValue;
   readonly unitLabel: string;
   readonly plannedUnits: DecimalString;
   readonly unitPrice: DecimalString | null;
@@ -557,6 +559,8 @@ export interface JobDetailDTO extends JobListItemDTO {
    * setting, then the workspace default. The same order the cost stamp uses.
    */
   readonly inheritedPartsOwner?: PartsOwnerValue;
+  /** The client is a warehouse client (it has a WMS client id), so the job may earn from its warehouse bill. */
+  readonly warehouseClient?: boolean;
 }
 
 interface StreamRowBase {
@@ -1746,6 +1750,35 @@ export interface JobProgramBlockDTO {
   readonly feeRows: number;
   /** Build lines plus fees, all time. */
   readonly revenueCents: MoneyCents;
+}
+
+/** One shipped order of a job's warehouse client (read only, from the warehouse). */
+export interface JobShipmentDTO {
+  readonly orderId: string;
+  readonly orderCode: string;
+  readonly shippedOn: string | null;
+  readonly status: string;
+  readonly carrier: string | null;
+  readonly service: string | null;
+  readonly trackingNumber: string | null;
+  readonly units: DecimalString;
+  /** What the carrier charged the warehouse. Null when someone else pays for the shipping, there is no label, or money is hidden. */
+  readonly labelCents: MoneyCents;
+  /** The warehouse pays for the shipping (billed to the sender or prepaid), so the label cost is on the job. */
+  readonly paidByWarehouse: boolean;
+  /** The order in the warehouse app, or null when the workspace no longer has it. */
+  readonly url: string | null;
+}
+
+/** Recent shipments of a job's warehouse client (SPEC 8.3, fix F-65). */
+export interface JobShipmentsDTO {
+  /** False when the job has no warehouse client, or the warehouse cannot be read now. */
+  readonly available: boolean;
+  /** The job is tied to a warehouse client (`wms_client` link). */
+  readonly linked: boolean;
+  readonly clientName: string | null;
+  readonly rows: readonly JobShipmentDTO[];
+  readonly moneyHidden: boolean;
 }
 
 export interface JobProgramDTO {

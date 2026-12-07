@@ -68,7 +68,7 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
     );
   }
   const { ctx } = page;
-  const [settings, clients, jobTypes, sites, laborClasses, services, people, recent, sources] =
+  const [settings, clients, jobTypes, sites, laborClasses, services, people, recent, sources, integrations] =
     await Promise.all([
       getSettings(ctx),
       soft(listClients(ctx, {}), []),
@@ -79,6 +79,7 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
       soft(listOrgPeople(ctx), []),
       soft(listJobs(ctx, { tab: 'all', limit: 40 }), []),
       listJobSources(ctx),
+      soft(page.integrations(), null),
     ]);
   const site = sites.find((item) => item.isDefault) ?? sites[0];
   const today = site?.today ?? todayInZone(settings.timezone);
@@ -148,6 +149,7 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
         deals={sources.deals}
         workOrders={sources.workOrders}
         seesMoney={page.access.seesMoney}
+        warehouseBill={Boolean(integrations?.wms)}
         defaults={{
           targetMarginBp: targetMarginBp({ orgDefault: settings.defaultTargetMarginBp }),
           loadedRateCents: settings.defaultLoadedRateCents,

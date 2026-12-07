@@ -419,21 +419,37 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
               explain={
                 <Explain
                   title="Revenue earned"
-                  rule="Revenue is earned when the work is done, not when the invoice goes out. It is the units made times the price, plus extra services, plus fees, less credits."
-                  rows={[
-                    {
-                      label:
-                        job.pricingModel === 'per_unit'
-                          ? `${formatUnits(stats.unitsGood, unit)} at the price`
-                          : job.pricingModel === 'hourly'
-                            ? 'Hours at the billing rate'
-                            : 'Share of the fixed price earned',
-                      value: formatMoney(stats.baseRevenueCents),
-                    },
-                    { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
-                    { label: 'Fees, corrections and credits', value: formatMoney(stats.otherRevenueCents) },
-                    { label: 'Revenue earned', value: formatMoney(stats.revenueCents), kind: 'total' },
-                  ]}
+                  rule={
+                    job.revenueSource === 'wms_bill'
+                      ? `Revenue comes from ${job.clientName}'s warehouse bill: each bill line is revenue on this job, approved or not approved yet. The job's own price earns nothing, so nothing is counted twice.`
+                      : 'Revenue is earned when the work is done, not when the invoice goes out. It is the units made times the price, plus extra services, plus fees, less credits.'
+                  }
+                  rows={
+                    job.revenueSource === 'wms_bill'
+                      ? [
+                          { label: 'Warehouse bill lines, fees and credits', value: formatMoney(stats.otherRevenueCents) },
+                          { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
+                          // Closed months keep what the job's price earned before it took the bill.
+                          ...((stats.baseRevenueCents ?? 0) !== 0
+                            ? [{ label: 'From the price, in closed months', value: formatMoney(stats.baseRevenueCents) }]
+                            : []),
+                          { label: 'Revenue earned', value: formatMoney(stats.revenueCents), kind: 'total' as const },
+                        ]
+                      : [
+                          {
+                            label:
+                              job.pricingModel === 'per_unit'
+                                ? `${formatUnits(stats.unitsGood, unit)} at the price`
+                                : job.pricingModel === 'hourly'
+                                  ? 'Hours at the billing rate'
+                                  : 'Share of the fixed price earned',
+                            value: formatMoney(stats.baseRevenueCents),
+                          },
+                          { label: 'Extra services', value: formatMoney(stats.vasRevenueCents) },
+                          { label: 'Fees, corrections and credits', value: formatMoney(stats.otherRevenueCents) },
+                          { label: 'Revenue earned', value: formatMoney(stats.revenueCents), kind: 'total' as const },
+                        ]
+                  }
                 />
               }
             />
