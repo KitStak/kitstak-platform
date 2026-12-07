@@ -57,7 +57,7 @@ export function WarehouseHeadline({
   );
 }
 
-/** Source, status, carrier, tracking and label cost of an order. */
+/** Source, status, carrier, tracking and (when the caller may see it) label cost of an order. */
 export function WarehouseDetails({ order }: { readonly order: WmsOrderActivityDto }) {
   const store = storeOrderLabel(order);
   const carrier = carrierLine(order);
@@ -93,7 +93,8 @@ export function WarehouseDetails({ order }: { readonly order: WmsOrderActivityDt
           </span>
         ),
       )}
-      {order.labelCost !== null ? (
+      {/* Absent when the caller may not see carrier cost; null when the warehouse does not pay. */}
+      {typeof order.labelCost === 'number' ? (
         <span className="tabular-nums">Label {formatLabelCost(order.labelCost, order.currency)}</span>
       ) : null}
     </div>

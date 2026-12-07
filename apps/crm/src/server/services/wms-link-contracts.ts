@@ -55,14 +55,19 @@ export interface WmsTrackingDto {
   readonly url: string | null;
 }
 
-/** One active carrier label (package) of an order. */
+/** One active shipping label (package) of an order: `label_type` 'Shipping Label', `label_status` 'Active'. */
 export interface WmsShipmentDto {
   readonly id: string;
   readonly carrier: string;
   readonly service: string | null;
   readonly tracking: WmsTrackingDto;
-  /** What the label cost (WMS `shipments.shipping_cost`). */
-  readonly labelCost: number;
+  /**
+   * What the carrier charged the warehouse for the label (WMS `shipments.rate`, before any
+   * markup; never `shipping_cost` or `other_cost`). Null when the warehouse does not pay for the
+   * shipping (billed to the recipient, a third party or collect). The key is ABSENT when the
+   * caller may not see carrier cost in the WMS (services/wms-activity.ts `canSeeCarrierCost`).
+   */
+  readonly labelCost?: number | null;
   readonly currency: string;
   readonly labelCreatedAt: string;
   readonly shippedAt: string | null;
@@ -90,8 +95,12 @@ export interface WmsOrderActivityDto {
   readonly carrier: string | null;
   readonly service: string | null;
   readonly tracking: readonly WmsTrackingDto[];
-  /** Sum of the active labels' cost; null when the order has no label yet. */
-  readonly labelCost: number | null;
+  /**
+   * Sum of the active shipping labels' carrier rate, only when the warehouse pays for the shipping
+   * (`shipping_charges_billing_type` blank, Sender or Prepaid); null when the order has no label
+   * or someone else pays. The key is ABSENT when the caller may not see carrier cost.
+   */
+  readonly labelCost?: number | null;
   readonly currency: string;
   readonly shipments: readonly WmsShipmentDto[];
 }

@@ -2,7 +2,9 @@
  * Warehouse activity on deals and accounts (fix list F-65) against the dev Postgres. Each
  * throwaway org with a warehouse gets its own tiny WMS schema (`wms_<org hex>`, only the tables
  * and columns the reader needs, mirroring apps/wms/src/server/db/schema/{outbound,shipping}.ts),
- * so the test never reads or writes a real warehouse. Requires the @kitstak/db core migrations
+ * so the test never reads or writes a real warehouse. Org A's warehouse also gets the WMS identity
+ * tables (apps/wms/src/server/db/schema/identity.ts + wms.user_profiles) for the carrier cost
+ * permission. Requires the @kitstak/db core migrations
  * (`core.customers`, `crm.customer_links`, `core.wms_tenants`); skipped when they are missing.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -58,9 +60,11 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
   const schemas: string[] = [];
   const customerIds: string[] = [];
 
-  // Org A: a linked account with a won deal, an unlinked account, a deal without an account, a contact.
+  // Org A: a linked account with a won deal, an unlinked account, a deal without an account, a contact,
+  // and a linked account on a closed workspace (the rep cannot read it) with a deal the rep can read.
   let accountA: string;
   let dealA: string;
+  let hiddenDealA: string;
   let unlinkedAccountA: string;
   let orphanDealA: string;
   let contactA: string;
@@ -78,8 +82,13 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     return row.id;
   }
 
-  async function boardItem(ctx: Awaited<ReturnType<typeof ctxFor>>, templateId: string, name: string) {
-    const workspace = await createWorkspace(ctx, { name: `WMS ${templateId}`, color: 'blue', kind: 'open' });
+  async function boardItem(
+    ctx: Awaited<ReturnType<typeof ctxFor>>,
+    templateId: string,
+    name: string,
+    kind: 'open' | 'closed' = 'open',
+  ) {
+    const workspace = await createWorkspace(ctx, { name: `WMS ${templateId}`, color: 'blue', kind });
     const board = await createBoard(ctx, {
       workspaceId: workspace.id,
       name,
@@ -111,14 +120,16 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       sql.raw(`create table "${schema}".shipment_orders (
         id text primary key, code text not null, client_id text not null, channel text, store_name text,
         store_order_number text, status text not null, carrier text, shipping_service text, tracking_number text,
-        tracking_numbers jsonb, created_at text not null, shipped_at text, delivered_at text, cancelled_at text,
-        deleted_at text)`),
+        tracking_numbers jsonb, shipping_charges_billing_type text, created_at text not null, shipped_at text,
+        delivered_at text, cancelled_at text, deleted_at text)`),
     );
     await db.execute(
       sql.raw(`create table "${schema}".shipments (
         id text primary key, order_id text not null, client_id text not null, carrier_code text not null,
-        service_name text not null, label_status text not null default 'Active', tracking_number text not null,
-        package_seq integer not null default 1, shipping_cost double precision not null default 0,
+        service_name text not null, label_type text not null default 'Shipping Label',
+        label_status text not null default 'Active', tracking_number text not null,
+        package_seq integer not null default 1, rate double precision not null default 0,
+        shipping_cost double precision not null default 0, other_cost double precision not null default 0,
         currency text not null default 'USD', label_created_at text not null, actual_shipment_at text,
         delivered_at text)`),
     );
@@ -126,6 +137,48 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       sql`insert into core.wms_tenants (org_id, schema_name, status) values (${orgId}, ${schema}, 'active')`,
     );
     return schema;
+  }
+
+  /** The WMS identity tables the carrier cost check reads (columns it needs only). */
+  async function createWmsIdentity(schema: string) {
+    for (const ddl of [
+      `create table "${schema}".user_profiles (user_id uuid primary key, legacy_role text not null default 'viewer',
+         all_clients boolean not null default true)`,
+      `create table "${schema}".users (id text primary key, is_active boolean not null default true)`,
+      `create table "${schema}".roles (id text primary key, key text not null, restrictions jsonb not null default '[]')`,
+      `create table "${schema}".role_permissions (role_id text not null, permission text not null)`,
+      `create table "${schema}".user_roles (user_id text not null, role_id text not null)`,
+      `create table "${schema}".user_clients (user_id text not null, client_id text not null)`,
+    ])
+      await db.execute(sql.raw(ddl));
+    await db.execute(
+      sql.raw(`insert into "${schema}".roles (id, key, restrictions) values
+      ('r-clerk', 'operator', '[]'),
+      ('r-client', 'client', '["carrier_cost", "carrier_account_data", "rate_shopping_data"]'),
+      ('r-billing', 'billing', '[]')`),
+    );
+    await db.execute(
+      sql.raw(`insert into "${schema}".role_permissions (role_id, permission) values
+      ('r-clerk', 'fulfillment.shipment_orders.view'),
+      ('r-client', 'fulfillment.shipment_orders.view'),
+      ('r-billing', 'settings.billing.view')`),
+    );
+  }
+
+  /** A WMS person in org A's warehouse: profile, user row and roles. */
+  async function wmsUser(
+    schema: string,
+    userId: string,
+    o: { legacyRole?: string; roles?: string[]; allClients?: boolean; active?: boolean; clients?: string[] },
+  ) {
+    const s = sql.identifier(schema);
+    await db.execute(sql`insert into ${s}.user_profiles (user_id, legacy_role, all_clients)
+      values (${userId}, ${o.legacyRole ?? 'operator'}, ${o.allClients ?? true})`);
+    await db.execute(sql`insert into ${s}.users (id, is_active) values (${userId}, ${o.active ?? true})`);
+    for (const role of o.roles ?? [])
+      await db.execute(sql`insert into ${s}.user_roles (user_id, role_id) values (${userId}, ${role})`);
+    for (const client of o.clients ?? [])
+      await db.execute(sql`insert into ${s}.user_clients (user_id, client_id) values (${userId}, ${client})`);
   }
 
   interface OrderSeed {
@@ -140,16 +193,17 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     readonly carrier?: string;
     readonly service?: string;
     readonly trackingNumber?: string;
+    readonly billing?: string;
     readonly deletedAt?: string;
   }
 
   async function addOrder(schema: string, o: OrderSeed) {
     await db.execute(sql`insert into ${sql.identifier(schema)}.shipment_orders
       (id, code, client_id, channel, store_name, store_order_number, status, carrier, shipping_service, tracking_number,
-       created_at, shipped_at, deleted_at)
+       shipping_charges_billing_type, created_at, shipped_at, deleted_at)
       values (${o.id}, ${o.code}, ${o.clientId}, ${o.channel ?? 'Manual'}, ${o.channel === 'Shopify' ? 'glow-co' : null},
               ${o.storeOrderNumber ?? null}, ${o.status}, ${o.carrier ?? null}, ${o.service ?? null}, ${o.trackingNumber ?? null},
-              ${o.createdAt}, ${o.shippedAt ?? null}, ${o.deletedAt ?? null})`);
+              ${o.billing ?? null}, ${o.createdAt}, ${o.shippedAt ?? null}, ${o.deletedAt ?? null})`);
   }
 
   async function addLabel(
@@ -159,21 +213,40 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       orderId: string;
       clientId: string;
       tracking: string;
-      cost: number;
+      /** Carrier rate (`rate`): the label cost. */
+      rate: number;
+      /** The client's marked up price: never the label cost. */
+      shippingCost?: number;
+      otherCost?: number;
       at: string;
       status?: string;
+      type?: string;
       carrier?: string;
     },
   ) {
     await db.execute(sql`insert into ${sql.identifier(schema)}.shipments
-      (id, order_id, client_id, carrier_code, service_name, label_status, tracking_number, shipping_cost, label_created_at, actual_shipment_at)
-      values (${l.id}, ${l.orderId}, ${l.clientId}, ${l.carrier ?? 'USPS'}, 'USPS Ground Advantage', ${l.status ?? 'Active'},
-              ${l.tracking}, ${l.cost}, ${l.at}, ${l.at})`);
+      (id, order_id, client_id, carrier_code, service_name, label_type, label_status, tracking_number, rate, shipping_cost,
+       other_cost, label_created_at, actual_shipment_at)
+      values (${l.id}, ${l.orderId}, ${l.clientId}, ${l.carrier ?? 'USPS'}, 'USPS Ground Advantage',
+              ${l.type ?? 'Shipping Label'}, ${l.status ?? 'Active'}, ${l.tracking}, ${l.rate}, ${l.shippingCost ?? l.rate},
+              ${l.otherCost ?? 0}, ${l.at}, ${l.at})`);
   }
 
   beforeAll(async () => {
     fixture = await createTestOrgs([
-      { key: 'a', users: { owner: 'owner', rep: 'member' } },
+      {
+        key: 'a',
+        users: {
+          owner: 'owner',
+          rep: 'member',
+          clerk: 'member',
+          portal: 'member',
+          whadmin: 'member',
+          scoped: 'member',
+          preseed: 'member',
+          gone: 'member',
+        },
+      },
       { key: 'b', users: { owner: 'owner' } },
       { key: 'c', users: { owner: 'owner' } },
     ]);
@@ -192,6 +265,14 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     contactA = await (await boardItem(ownerA, 'crm-contacts', 'Contacts'))('Jane Glow');
     glowId = await seedCustomer(orgA.orgId, 'GLOW', 'Glow Co. LLC');
     await setCustomerLink(ownerA, accountA, { coreCustomerId: glowId });
+    // An account on a closed workspace the rep is not a member of, and a deal (readable) pointing at it.
+    const hiddenAccountA = await (
+      await boardItem(ownerA, 'crm-accounts', 'Key accounts', 'closed')
+    )('Hidden Co.');
+    const hideId = await seedCustomer(orgA.orgId, 'HIDE', 'Hidden Co. LLC');
+    await setCustomerLink(ownerA, hiddenAccountA, { coreCustomerId: hideId });
+    hiddenDealA = await addDealA('Hidden Co. fulfillment');
+    await pointDealAt(hiddenDealA, hiddenAccountA);
 
     const ownerB = await ctxFor(orgB, 'owner');
     accountB = await (await boardItem(ownerB, 'crm-accounts', 'Accounts'))('Borg Ltd');
@@ -205,7 +286,25 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     });
 
     const schemaA = await createWarehouse(orgA.orgId);
-    // The shipped order: one active label (USPS, $13.70) plus a voided relabel that must not count.
+    await createWmsIdentity(schemaA);
+    const userA = (key: string) => orgA.users[key]?.id as string;
+    // May see carrier cost: an operator role with the shipment orders view; a WMS legacy admin.
+    await wmsUser(schemaA, userA('clerk'), { roles: ['r-clerk'] });
+    await wmsUser(schemaA, userA('whadmin'), { legacyRole: 'admin' });
+    // May not: also holds the Client role (carrier_cost restriction); scoped to other clients;
+    // a profile with no role rows yet (pre-seed fallback); an inactive WMS user.
+    await wmsUser(schemaA, userA('portal'), { roles: ['r-clerk', 'r-client'] });
+    await wmsUser(schemaA, userA('scoped'), {
+      roles: ['r-clerk'],
+      allClients: false,
+      clients: ['some-other-client'],
+    });
+    await wmsUser(schemaA, userA('preseed'), { legacyRole: 'manager' });
+    await wmsUser(schemaA, userA('gone'), { roles: ['r-clerk'], active: false });
+
+    // The shipped order (billing blank: the warehouse pays): one active shipping label, carrier rate
+    // $11.25 (the client pays $13.70 after markup, plus $2 other cost), a voided relabel and an
+    // active return label that never count.
     await addOrder(schemaA, {
       id: 'so-6',
       code: 'SO000006',
@@ -224,7 +323,9 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       orderId: 'so-6',
       clientId: glowId,
       tracking: '9400111899223344556677',
-      cost: 13.7,
+      rate: 11.25,
+      shippingCost: 13.7,
+      otherCost: 2,
       at: daysAgo(2, 16),
     });
     await addLabel(schemaA, {
@@ -232,9 +333,63 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       orderId: 'so-6',
       clientId: glowId,
       tracking: '9400000000000000000000',
-      cost: 12.1,
+      rate: 9.99,
+      shippingCost: 12.1,
       at: daysAgo(2, 15),
       status: 'Voided',
+    });
+    await addLabel(schemaA, {
+      id: 'lbl-6r',
+      orderId: 'so-6',
+      clientId: glowId,
+      tracking: '9400999999999999999999',
+      rate: 7,
+      at: daysAgo(2, 17),
+      type: 'Return Label',
+    });
+    // Shipping billed to the recipient: shown with its tracking, never a label cost.
+    await addOrder(schemaA, {
+      id: 'so-9',
+      code: 'SO000009',
+      clientId: glowId,
+      status: 'Shipped',
+      createdAt: daysAgo(5, 10),
+      shippedAt: daysAgo(4, 10),
+      billing: 'Recipient',
+    });
+    await addLabel(schemaA, {
+      id: 'lbl-9',
+      orderId: 'so-9',
+      clientId: glowId,
+      tracking: '1Z9',
+      rate: 20,
+      at: daysAgo(4, 10),
+    });
+    // Prepaid: the warehouse pays.
+    await addOrder(schemaA, {
+      id: 'so-10',
+      code: 'SO000010',
+      clientId: glowId,
+      status: 'Shipped',
+      createdAt: daysAgo(6, 10),
+      shippedAt: daysAgo(5, 9),
+      billing: 'Prepaid',
+    });
+    await addLabel(schemaA, {
+      id: 'lbl-10',
+      orderId: 'so-10',
+      clientId: glowId,
+      tracking: '1Z10',
+      rate: 4.1,
+      at: daysAgo(5, 9),
+    });
+    // The hidden account's order.
+    await addOrder(schemaA, {
+      id: 'so-h',
+      code: 'SO000050',
+      clientId: hideId,
+      status: 'Open',
+      createdAt: daysAgo(1),
     });
     // An imported Shopify order not shipped yet.
     await addOrder(schemaA, {
@@ -296,13 +451,25 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     await fixture?.cleanup();
   });
 
-  it('shows the linked client’s recent orders on the deal, newest first, with tracking and label cost', async () => {
+  const CODES = ['SO000007', 'SO000006', 'SO000009', 'SO000010'];
+
+  /** No `labelCost` key anywhere in the answer, and no carrier rate or marked up price in it. */
+  function expectNoCost(dto: Awaited<ReturnType<typeof getItemWmsActivity>>) {
+    for (const order of dto.orders) {
+      expect('labelCost' in order).toBe(false);
+      for (const shipment of order.shipments) expect('labelCost' in shipment).toBe(false);
+    }
+    const json = JSON.stringify(dto);
+    for (const amount of ['11.25', '13.7', '4.1', '"cost"']) expect(json).not.toContain(amount);
+  }
+
+  it('shows the linked client’s recent orders on the deal, newest first, with tracking', async () => {
     const rep = await ctxFor(orgA, 'rep');
     const dto = await getItemWmsActivity(rep, dealA);
     expect(dto.available).toBe(true);
     expect(dto.reason).toBeNull();
     expect(dto.client).toMatchObject({ id: glowId, code: 'GLOW', name: 'Glow Co. LLC' });
-    expect(dto.orders.map((order) => order.code)).toEqual(['SO000007', 'SO000006']);
+    expect(dto.orders.map((order) => order.code)).toEqual(CODES);
     expect(dto.truncated).toBe(false);
     expect(dto.limit).toBe(WMS_ACTIVITY_LIMIT);
 
@@ -313,12 +480,11 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       storeOrderNumber: '#1006',
       carrier: 'USPS',
       service: 'Ground Advantage',
-      labelCost: 13.7,
       currency: 'USD',
     });
     expect(shipped?.url).toMatch(/\/orders\/so-6$/);
     expect(shipped?.at).toBe(shipped?.shippedAt);
-    // The voided relabel is left out: one package, one tracking number, $13.70.
+    // The voided relabel and the return label are left out: one package, one tracking number.
     expect(shipped?.shipments).toHaveLength(1);
     expect(shipped?.tracking).toEqual([
       {
@@ -332,7 +498,6 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       status: 'Open',
       storeOrderNumber: '#1007',
       shippedAt: null,
-      labelCost: null,
       tracking: [],
     });
   });
@@ -341,7 +506,56 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     const owner = await ctxFor(orgA, 'owner');
     const dto = await getItemWmsActivity(owner, accountA);
     expect(dto.available).toBe(true);
-    expect(dto.orders.map((order) => order.code)).toEqual(['SO000007', 'SO000006']);
+    expect(dto.orders.map((order) => order.code)).toEqual(CODES);
+  });
+
+  it('sends label cost, the carrier rate the warehouse paid, to a user the WMS shows carrier cost to', async () => {
+    for (const key of ['clerk', 'whadmin']) {
+      for (const itemId of [dealA, accountA]) {
+        const dto = await getItemWmsActivity(await ctxFor(orgA, key), itemId);
+        expect(dto.orders.map((order) => order.code)).toEqual(CODES);
+        const [open, shipped, recipient, prepaid] = dto.orders;
+        // No label yet: null, not absent.
+        expect(open).toHaveProperty('labelCost', null);
+        // Carrier rate of the one active shipping label; never shipping_cost (13.70) or other_cost,
+        // never the voided relabel (9.99) or the return label (7).
+        expect(shipped?.labelCost).toBe(11.25);
+        expect(shipped?.shipments.map((s) => [s.id, s.labelCost])).toEqual([['lbl-6', 11.25]]);
+        // Billed to the recipient: the package shows, its cost is not ours.
+        expect(recipient?.labelCost).toBeNull();
+        expect(recipient?.shipments.map((s) => [s.id, s.labelCost])).toEqual([['lbl-9', null]]);
+        expect(recipient?.tracking.map((t) => t.number)).toEqual(['1Z9']);
+        expect(prepaid?.labelCost).toBe(4.1);
+      }
+    }
+  });
+
+  it('leaves label cost out of the answer for users the WMS hides carrier cost from', async () => {
+    // CRM-only users (a member and the org owner), a Client role restriction, a client scope
+    // without this client, a profile with no roles yet, an inactive WMS user.
+    for (const key of ['rep', 'owner', 'portal', 'scoped', 'preseed', 'gone']) {
+      const dto = await getItemWmsActivity(await ctxFor(orgA, key), dealA);
+      expect(dto.orders.map((order) => order.code)).toEqual(CODES);
+      expectNoCost(dto);
+    }
+  });
+
+  it('shows a deal no warehouse activity when the caller cannot read its account', async () => {
+    const rep = await ctxFor(orgA, 'rep');
+    expect(await getItemWmsActivity(rep, hiddenDealA)).toEqual({
+      available: false,
+      reason: 'not_linked',
+      client: null,
+      orders: [],
+      days: 30,
+      limit: WMS_ACTIVITY_LIMIT,
+      truncated: false,
+    });
+    // Someone who can read the account sees its orders on the deal.
+    const owner = await ctxFor(orgA, 'owner');
+    const dto = await getItemWmsActivity(owner, hiddenDealA);
+    expect(dto.available).toBe(true);
+    expect(dto.orders.map((order) => order.code)).toEqual(['SO000050']);
   });
 
   it('answers empty, without an error, when the record is not linked', async () => {
@@ -389,6 +603,8 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     const ownerB = await ctxFor(orgB, 'owner');
     const dtoB = await getItemWmsActivity(ownerB, accountB);
     expect(dtoB.orders.map((order) => order.id)).toEqual(['so-b1']);
+    // Org B's warehouse has no WMS identity tables: no cost, no error.
+    expectNoCost(dtoB);
 
     // Org B cannot read org A's records at all.
     await expect(getItemWmsActivity(ownerB, dealA)).rejects.toBeInstanceOf(NotFoundError);

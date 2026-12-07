@@ -84,6 +84,27 @@ describe('Timeline with warehouse orders', () => {
     expect(host.querySelector('[data-testid="crm-timeline-tab-all"]')?.textContent).toContain('2');
   });
 
+  it('shows no label cost when the server left it out (no carrier cost permission) or it is null', () => {
+    const withoutCost: WmsOrderActivityDto = { ...shipped };
+    delete (withoutCost as { labelCost?: number | null }).labelCost;
+    act(() =>
+      root.render(
+        <Timeline
+          entries={[call]}
+          orgSlug="acme"
+          warehouse={[withoutCost, { ...shipped, id: 'so-9', code: 'SO000009', labelCost: null }]}
+        />,
+      ),
+    );
+    const orders = [...host.querySelectorAll('[data-testid="crm-timeline-wms-order"]')];
+    expect(orders).toHaveLength(2);
+    for (const order of orders) {
+      expect(order.textContent).toContain('USPS Ground Advantage');
+      expect(order.textContent).not.toContain('Label');
+      expect(order.textContent).not.toContain('$');
+    }
+  });
+
   it('has no Warehouse filter and no warehouse rows without WMS data', () => {
     act(() => root.render(<Timeline entries={[call]} orgSlug="acme" />));
     expect(host.querySelector('[data-testid="crm-timeline-tab-warehouse"]')).toBeNull();
