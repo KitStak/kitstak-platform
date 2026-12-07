@@ -5,6 +5,8 @@
  * tiers read 1-99 / 99-499 / 499-inf, so 99 and 499 showed in two tiers. Tiers are now inclusive
  * on both ends with no overlap and no gap (1-99 / 100-499 / 500+), and saving a fee warns when
  * its Charge If leaves a gap with, or double matches, another fee of the same family.
+ * Product Weight conditions are saved in ounces, so the saved value 40 below reads 2.5 lb (40 oz);
+ * the condition dialog now takes pounds (rate-card-audit.test.ts).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AuthContext } from '@/server/auth/context';
@@ -131,23 +133,23 @@ describe('F-05: Charge If thresholds on one fee family', () => {
 
   it('warns that "< 40" and "> 40" bill a 40 lb case under neither fee', () => {
     expect(conditionCoverageWarnings(heavyGt, [light])).toEqual([
-      'Product Weight of exactly 40 matches neither "Light case" nor "Heavy case", so it is not billed.',
+      'Product Weight of exactly 2.5 lb (40 oz) matches neither "Light case" nor "Heavy case", so it is not billed.',
     ]);
   });
 
   it('warns that "<= 40" and ">= 40" bill a 40 lb case twice, and reports range gaps and overlaps', () => {
     const lightLte = receiving('Light case', [{ field: 'productWeight', comparator: 'lte', value: 40 }]);
     expect(conditionCoverageWarnings(heavyGte, [lightLte])).toEqual([
-      'Product Weight of exactly 40 matches both "Light case" and "Heavy case", so it is billed twice.',
+      'Product Weight of exactly 2.5 lb (40 oz) matches both "Light case" and "Heavy case", so it is billed twice.',
     ]);
     const mid = receiving('Mid case', [{ field: 'productWeight', comparator: 'between', value: [30, 60] }]);
     expect(conditionCoverageWarnings(mid, [light, heavyGt])).toEqual([
-      'Product Weight from 30 to 40 matches both "Light case" and "Mid case", so it is billed twice.',
-      'Product Weight from 40 to 60 matches both "Mid case" and "Heavy case", so it is billed twice.',
+      'Product Weight from 1.875 lb (30 oz) to 2.5 lb (40 oz) matches both "Light case" and "Mid case", so it is billed twice.',
+      'Product Weight from 2.5 lb (40 oz) to 3.75 lb (60 oz) matches both "Mid case" and "Heavy case", so it is billed twice.',
     ]);
     const veryHeavy = receiving('Very heavy', [{ field: 'productWeight', comparator: 'gt', value: 70 }]);
     expect(conditionCoverageWarnings(veryHeavy, [light])).toEqual([
-      'Product Weight between 40 and 70 matches neither "Light case" nor "Very heavy", so it is not billed.',
+      'Product Weight between 2.5 lb (40 oz) and 4.375 lb (70 oz) matches neither "Light case" nor "Very heavy", so it is not billed.',
     ]);
   });
 
@@ -210,7 +212,7 @@ describe('F-05: the fee editor (server side)', () => {
     expect(first.warnings).toEqual([]);
     const heavy = await createFee(w.db, auth, actor(), c.id, receivingFee('Heavy case', 'gt'));
     expect(heavy.warnings).toEqual([
-      'Product Weight of exactly 40 matches neither "Light case" nor "Heavy case", so it is not billed.',
+      'Product Weight of exactly 2.5 lb (40 oz) matches neither "Light case" nor "Heavy case", so it is not billed.',
     ]);
     const fixed = await updateFee(w.db, auth, actor(), c.id, heavy.id, receivingFee('Heavy case', 'gte'));
     expect(fixed.warnings).toEqual([]);

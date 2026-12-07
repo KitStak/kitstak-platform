@@ -267,6 +267,37 @@ export const CHARGE_IF_BY_KEY: ReadonlyMap<string, ChargeIfField> = new Map(
   CHARGE_IF_FIELDS.map((f) => [f.key, f]),
 );
 
+/* ---------------- Charge If weights: entered in pounds, stored in ounces ---------------- */
+
+/**
+ * Charge If weights the engine compares against ounces: Product Weight is products.weight_oz and
+ * Total Weight is shipment_orders.total_weight_oz. Saved condition values are ounces (and stay
+ * ounces); the Add condition dialog takes pounds, the unit products and packages are weighed in,
+ * and converts, so typing 40 means 40 lb (640 oz), never 40 oz.
+ */
+export const WEIGHT_CHARGE_IF: ReadonlySet<string> = new Set(['productWeight', 'soTotalWeight']);
+export const isWeightChargeIf = (key: string): boolean => WEIGHT_CHARGE_IF.has(key);
+export const OZ_PER_LB = 16;
+
+const round4 = (n: number): number => Math.round(n * 10_000) / 10_000;
+/** Pounds typed in the condition dialog to the ounces a weight condition is saved in. */
+export const lbToOz = (lb: number): number => round4(lb * OZ_PER_LB);
+/** Saved ounces to pounds, for display. */
+export const ozToLb = (oz: number): number => round4(oz / OZ_PER_LB);
+
+/** A saved weight threshold (ounces) in both units: "2.5 lb (40 oz)". */
+export function weightText(oz: number): string {
+  if (!Number.isFinite(oz)) return String(oz);
+  return `${ozToLb(oz)} lb (${round4(oz)} oz)`;
+}
+
+/** How a number condition value reads: weights in lb and oz, anything else as typed. */
+function conditionNumberText(field: string, v: unknown): string {
+  if (!isWeightChargeIf(field)) return String(v ?? '');
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN;
+  return Number.isFinite(n) ? weightText(n) : String(v ?? '');
+}
+
 /** Which attribute groups have facts for each operation type (what the billing engine actually loads). */
 export const CHARGE_IF_GROUPS_BY_OP: Readonly<Record<OperationType, readonly ChargeIfGroup[]>> = {
   Shipment: [
@@ -352,12 +383,12 @@ export function conditionText(c: {
   const cmp = COMPARATOR_LABELS[c.comparator as keyof typeof COMPARATOR_LABELS] ?? c.comparator;
   if (c.comparator === 'isEmpty' || c.comparator === 'isNotEmpty') return `${field} ${cmp.toLowerCase()}`;
   const value = Array.isArray(c.value)
-    ? c.value.join(c.comparator === 'between' ? ' and ' : ', ')
+    ? c.value.map((v) => conditionNumberText(c.field, v)).join(c.comparator === 'between' ? ' and ' : ', ')
     : typeof c.value === 'boolean'
       ? c.value
         ? 'Yes'
         : 'No'
-      : String(c.value ?? '');
+      : conditionNumberText(c.field, c.value);
   return `${field} ${cmp.toLowerCase()} ${value}`;
 }
 
@@ -521,6 +552,17 @@ const qtyText = (n: number): string => String(Math.round(n * 10_000) / 10_000);
 export const nextTierFrom = (prevTo: number): number => Math.round((prevTo + 1) * 10_000) / 10_000;
 
 /**
+ * The boundary rule between a charge that ends at `prevTo` and the next one, which starts at
+ * `from`: 'overlap' when `from` is not past `prevTo` (99 then 99), 'gap' when it starts later
+ * than the next whole unit (99 then 150), null when the two meet (99 then 100, or 99 then 99.5).
+ */
+export function tierBoundaryIssue(prevTo: number, from: number): 'overlap' | 'gap' | null {
+  if (from <= prevTo) return 'overlap';
+  if (from > nextTierFrom(prevTo)) return 'gap';
+  return null;
+}
+
+/**
  * Tiers never overlap and never leave a gap, and only the last may be open-ended. From and Up to
  * are both inclusive (1 to 99, 100 to 499, 500 and up), so a border quantity such as 99 or 499
  * belongs to exactly one charge. A charge must start after the previous Up to and no later than
@@ -541,9 +583,10 @@ export function validateTiers(
       return `Charge ${i + 1}: only the last charge can be open-ended`;
     if (prev && prev.toQty !== null) {
       const start = qtyText(nextTierFrom(prev.toQty));
-      if (tier.fromQty <= prev.toQty)
+      const boundary = tierBoundaryIssue(prev.toQty, tier.fromQty);
+      if (boundary === 'overlap')
         return `Charge ${i + 1} overlaps charge ${i}: ${qtyText(Math.max(tier.fromQty, Math.min(prev.toQty, tier.toQty ?? prev.toQty)))} would fall in both. Start charge ${i + 1} at ${start}`;
-      if (tier.fromQty > nextTierFrom(prev.toQty))
+      if (boundary === 'gap')
         return `Charge ${i + 1} leaves a gap after charge ${i} ends at ${qtyText(prev.toQty)}. Start charge ${i + 1} at ${start}`;
     }
   }
@@ -929,35 +972,29 @@ function thresholdRange(conds: readonly CoverageCondition[]): { field: string; r
 const canonicalCondition = (c: CoverageCondition): string =>
   `${c.field}|${c.comparator}|${JSON.stringify(Array.isArray(c.value) ? c.value.map(String).sort() : c.value)}`;
 
-/**
- * Warnings for fees of one family (same operation, calculation, Fee By, Charge By and VAS type)
- * whose Charge If differs only in thresholds on one number field. "Weight < 40" next to
- * "Weight > 40" bills a 40 lb case under neither fee; "<= 40" next to ">= 40" bills it twice.
- * Only gaps between the family's lowest and highest ranges are reported, and only for the
- * family `fee` belongs to. Fees whose other conditions differ are not compared (not detectable).
- */
-export function conditionCoverageWarnings(fee: CoverageFee, siblings: readonly CoverageFee[]): string[] {
-  const keyOf = (x: CoverageFee): { key: string; field: string; range: NumRange } | null => {
-    const found = thresholdRange(x.conditions.filter((c) => RANGE_COMPARATORS.has(c.comparator)));
-    if (!found) return null;
-    const rest = x.conditions
-      .filter((c) => !RANGE_COMPARATORS.has(c.comparator))
-      .map(canonicalCondition)
-      .sort()
-      .join('&');
-    const family = [x.operationType, x.calculationType ?? '', x.feeBy, x.chargeBy, x.vasTypeId ?? ''];
-    return { key: `${family.join('|')}#${rest}#${found.field}`, ...found };
-  };
-  const own = keyOf(fee);
-  if (!own) return [];
-  const group: (NumRange & { name: string })[] = [];
-  for (const x of [fee, ...siblings]) {
-    const k = keyOf(x);
-    if (k?.key === own.key) group.push({ name: x.name, ...k.range });
-  }
-  group.sort((a, c) => a.lo - c.lo || Number(c.loInc) - Number(a.loInc));
+/** A fee's family key and threshold range, or null when its Charge If is not a one-field threshold. */
+function coverageKey(x: CoverageFee): { key: string; field: string; range: NumRange } | null {
+  const found = thresholdRange(x.conditions.filter((c) => RANGE_COMPARATORS.has(c.comparator)));
+  if (!found) return null;
+  const rest = x.conditions
+    .filter((c) => !RANGE_COMPARATORS.has(c.comparator))
+    .map(canonicalCondition)
+    .sort()
+    .join('&');
+  const family = [x.operationType, x.calculationType ?? '', x.feeBy, x.chargeBy, x.vasTypeId ?? ''];
+  return { key: `${family.join('|')}#${rest}#${found.field}`, ...found };
+}
+
+/** A threshold in a warning: weights in lb and oz, anything else as a plain number. */
+const thresholdText = (field: string, n: number): string =>
+  isWeightChargeIf(field) ? weightText(n) : qtyText(n);
+
+/** Gap and double-match warnings for one family's threshold ranges on `field`. */
+function familyWarnings(members: readonly (NumRange & { name: string })[], field: string): string[] {
+  const group = [...members].sort((a, c) => a.lo - c.lo || Number(c.loInc) - Number(a.loInc));
   if (group.length < 2) return [];
-  const label = CHARGE_IF_BY_KEY.get(own.field)?.label ?? own.field;
+  const label = CHARGE_IF_BY_KEY.get(field)?.label ?? field;
+  const v = (n: number) => thresholdText(field, n);
   const out: string[] = [];
   for (let i = 0; i < group.length; i += 1)
     for (let j = i + 1; j < group.length; j += 1) {
@@ -966,26 +1003,75 @@ export function conditionCoverageWarnings(fee: CoverageFee, siblings: readonly C
       const both = intersect(a, c);
       if (both.lo < both.hi)
         out.push(
-          `${label} from ${qtyText(both.lo)} to ${qtyText(both.hi)} matches both "${a.name}" and "${c.name}", so it is billed twice.`,
+          `${label} from ${v(both.lo)} to ${v(both.hi)} matches both "${a.name}" and "${c.name}", so it is billed twice.`,
         );
       else if (both.lo === both.hi && both.loInc && both.hiInc)
         out.push(
-          `${label} of exactly ${qtyText(both.lo)} matches both "${a.name}" and "${c.name}", so it is billed twice.`,
+          `${label} of exactly ${v(both.lo)} matches both "${a.name}" and "${c.name}", so it is billed twice.`,
         );
     }
   let reach = group[0]!;
   for (const next of group.slice(1)) {
     if (next.lo === reach.hi && !next.loInc && !reach.hiInc)
       out.push(
-        `${label} of exactly ${qtyText(next.lo)} matches neither "${reach.name}" nor "${next.name}", so it is not billed.`,
+        `${label} of exactly ${v(next.lo)} matches neither "${reach.name}" nor "${next.name}", so it is not billed.`,
       );
     else if (next.lo > reach.hi)
       out.push(
-        `${label} between ${qtyText(reach.hi)} and ${qtyText(next.lo)} matches neither "${reach.name}" nor "${next.name}", so it is not billed.`,
+        `${label} between ${v(reach.hi)} and ${v(next.lo)} matches neither "${reach.name}" nor "${next.name}", so it is not billed.`,
       );
     if (next.hi > reach.hi || (next.hi === reach.hi && next.hiInc)) reach = next;
   }
   return out;
+}
+
+/**
+ * Warnings for fees of one family (same operation, calculation, Fee By, Charge By and VAS type)
+ * whose Charge If differs only in thresholds on one number field. "Weight < 2.5 lb" next to
+ * "Weight > 2.5 lb" bills a 2.5 lb case under neither fee; "<=" next to ">=" bills it twice.
+ * Only gaps between the family's lowest and highest ranges are reported, and only for the
+ * family `fee` belongs to. Fees whose other conditions differ are not compared (not detectable).
+ */
+export function conditionCoverageWarnings(fee: CoverageFee, siblings: readonly CoverageFee[]): string[] {
+  const own = coverageKey(fee);
+  if (!own) return [];
+  const group: (NumRange & { name: string })[] = [];
+  for (const x of [fee, ...siblings]) {
+    const k = coverageKey(x);
+    if (k?.key === own.key) group.push({ name: x.name, ...k.range });
+  }
+  return familyWarnings(group, own.field);
+}
+
+/** One fee family of a rate card: the fees it holds and its Charge If gap / double-match warnings. */
+export interface CoverageFamily {
+  readonly field: string;
+  readonly label: string;
+  readonly fees: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+/**
+ * Every family of two or more fees in one rate card, with the same warnings saving a fee shows
+ * (conditionCoverageWarnings), each family once. For audits of saved rate cards.
+ */
+export function coverageFamilies(fees: readonly CoverageFee[]): CoverageFamily[] {
+  const groups = new Map<string, { field: string; members: (NumRange & { name: string })[] }>();
+  for (const x of fees) {
+    const k = coverageKey(x);
+    if (!k) continue;
+    const group = groups.get(k.key) ?? { field: k.field, members: [] };
+    group.members.push({ name: x.name, ...k.range });
+    groups.set(k.key, group);
+  }
+  return [...groups.values()]
+    .filter((g) => g.members.length > 1)
+    .map((g) => ({
+      field: g.field,
+      label: CHARGE_IF_BY_KEY.get(g.field)?.label ?? g.field,
+      fees: g.members.map((m) => m.name),
+      warnings: familyWarnings(g.members, g.field),
+    }));
 }
 
 /* ---------------- Charge If value pickers ---------------- */

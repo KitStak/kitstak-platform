@@ -43,6 +43,8 @@ import {
   feeByOptions,
   feeSchema,
   isLookupChargeIf,
+  isWeightChargeIf,
+  lbToOz,
   nextTierFrom,
   priceFormula,
   priceQuantity,
@@ -178,6 +180,9 @@ function ConditionModal({
   }, [field]); // eslint-disable-line react-hooks/exhaustive-deps
   const needsValue = comparator !== 'isEmpty' && comparator !== 'isNotEmpty';
   const listValue = comparator === 'in' || comparator === 'notIn';
+  // Weights are typed in pounds and saved in ounces, the unit the engine compares against.
+  const weight = Boolean(def && isWeightChargeIf(def.key));
+  const stored = (n: number | null): number | null => (n === null ? null : weight ? lbToOz(n) : n);
   const value: Condition['value'] = !def
     ? null
     : !needsValue
@@ -186,8 +191,8 @@ function ConditionModal({
         ? flag
         : def.type === 'number'
           ? comparator === 'between'
-            ? [n1 ?? 0, n2 ?? 0]
-            : n1
+            ? [stored(n1) ?? 0, stored(n2) ?? 0]
+            : stored(n1)
           : lookup && !freeText
             ? [...picked]
             : listValue || freeText
@@ -259,15 +264,36 @@ function ConditionModal({
                   <YesNoToggle value={flag} onChange={setFlag} ariaLabel="Value" />
                 </div>
               ) : def.type === 'number' ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1 text-xs font-medium text-secondary">
-                    {comparator === 'between' ? 'From *' : 'Value *'}
-                    <NumberInput value={n1} onChange={setN1} decimals={3} aria-label="Value" />
-                  </label>
-                  {comparator === 'between' ? (
+                <div className="flex flex-col gap-1">
+                  <div className="grid grid-cols-2 gap-3">
                     <label className="flex flex-col gap-1 text-xs font-medium text-secondary">
-                      To *<NumberInput value={n2} onChange={setN2} decimals={3} aria-label="To value" />
+                      {`${comparator === 'between' ? 'From' : 'Value'}${weight ? ' (lb)' : ''} *`}
+                      <NumberInput
+                        value={n1}
+                        onChange={setN1}
+                        decimals={weight ? 4 : 3}
+                        suffix={weight ? 'lb' : undefined}
+                        aria-label={weight ? 'Value in pounds' : 'Value'}
+                      />
                     </label>
+                    {comparator === 'between' ? (
+                      <label className="flex flex-col gap-1 text-xs font-medium text-secondary">
+                        {`To${weight ? ' (lb)' : ''} *`}
+                        <NumberInput
+                          value={n2}
+                          onChange={setN2}
+                          decimals={weight ? 4 : 3}
+                          suffix={weight ? 'lb' : undefined}
+                          aria-label={weight ? 'To value in pounds' : 'To value'}
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                  {weight ? (
+                    <span className="text-2xs font-normal text-faint">
+                      Enter pounds; use decimals for ounces (8 oz = 0.5 lb). The condition is saved in ounces,
+                      the unit {def.label.toLowerCase()} is stored in.
+                    </span>
                   ) : null}
                 </div>
               ) : lookup && !freeText ? (
