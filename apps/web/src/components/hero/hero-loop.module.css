@@ -25,43 +25,10 @@
   }
 }
 .caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
   margin-top: 14px;
   font-size: 14px;
   line-height: 1.5;
   color: rgb(244 241 233 / 0.72);
-}
-.toggle {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid rgb(244 241 233 / 0.36);
-  background: transparent;
-  color: var(--brand-cream);
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-.toggle:hover {
-  background: rgb(244 241 233 / 0.1);
-  border-color: rgb(244 241 233 / 0.6);
-}
-.toggle:focus-visible {
-  outline: 2px solid var(--brand-cream);
-  outline-offset: 2px;
-}
-@media (max-width: 900px) {
-  .toggle {
-    width: 44px;
-    height: 44px;
-  }
 }
 @keyframes enter {
   from {
