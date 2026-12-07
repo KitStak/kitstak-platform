@@ -63,9 +63,9 @@ Read in this order: `DECISIONS.md`, `SPEC.md`, `CONTRACTS.md`.
 
 ## QA
 
-| Doc                                        | What it is                                                     | Status    |
-| ------------------------------------------ | -------------------------------------------------------------- | --------- |
-| [`MASTER_FIX_LIST.md`](MASTER_FIX_LIST.md) | Open items from end-to-end QA as of Dec 1, 2026 (F-01 to F-70) | Reference |
+| Doc                                        | What it is                                                                              | Status    |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- | --------- |
+| [`MASTER_FIX_LIST.md`](MASTER_FIX_LIST.md) | Open items from end-to-end QA as of Dec 1, 2026, plus the Dec 7 bug list (F-01 to F-75) | Reference |
 
 ## Archive
 
