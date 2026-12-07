@@ -9,7 +9,8 @@ import type { InitialShellContext } from '@/lib/context-label';
 import { getAppDb, getPlatformDb, type AppDb } from '@/server/api/db';
 import { getAuthContext } from '@/server/auth/context';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
-import { getPlanView, warehouseLimitNotice, wmsPlanLink, type WarehouseLimitNotice } from '@/server/auth/plan';
+import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
+import { getPlanView, memberRole, warehouseLimitNotice, wmsPlanLink, type WarehouseLimitNotice } from '@/server/auth/plan';
 import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import { accessibleWmsOrgs } from '@/server/auth/session-store';
 import { getPasswordPolicy, isPasswordExpired } from '@/server/auth/password-policy';
@@ -62,6 +63,8 @@ export interface ShellPlan {
   readonly addHrefs: Readonly<Record<ProductId, string>>;
   /** Set when the plan has no room for one more warehouse: the sentence with the price, and the link. */
   readonly warehouseLimit: WarehouseLimitNotice | null;
+  /** The org role is warehouse only: the app switcher lists the Portal, the WMS and Crew alone. */
+  readonly warehouseOnly?: boolean;
 }
 
 /** Sibling modules the org holds (allow-all outside production, like the WMS gate). */
@@ -120,7 +123,8 @@ export async function loadShellProps(): Promise<ShellProps | null> {
   // signed-in users land on the lock screen instead of the shell. A view only org (trial over,
   // payment late, paused, plan ended) still opens the shell, with the banner on top; the API
   // refuses every change. Dev/test default to allow-all.
-  const planView = await getPlanView(platformDb, { orgId: auth.user.orgId, userId: auth.user.id });
+  const role = await memberRole(platformDb, auth.user.orgId, auth.user.id);
+  const planView = await getPlanView(platformDb, { orgId: auth.user.orgId, userId: auth.user.id, role });
   if (planView.access === 'locked') redirect('/locked');
   const orgs = (await accessibleWmsOrgs(platformDb, auth.user.id)).map((o) => ({ id: o.orgId, name: o.name }));
   const initialContext = await loadInitialShellContext(db, auth);
@@ -148,6 +152,8 @@ export async function loadShellProps(): Promise<ShellProps | null> {
         ledger: wmsPlanLink({ to: 'add', product: 'ledger' }),
       },
       warehouseLimit: planView.access === 'read_only' ? null : await warehouseLimitNotice(platformDb, auth.user.orgId),
+      // Floor staff with the warehouse only role: the switcher offers the WMS and Crew, nothing else.
+      warehouseOnly: isWarehouseOnlyRole(role),
     },
   };
 }
