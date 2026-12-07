@@ -207,7 +207,8 @@ describe('handoffUrl', () => {
     });
     // The portal prices the cart it read. It is the price the wizard showed.
     expect(read.selection).toEqual(selectionOf(wizard));
-    expect(quote(read.selection!).totalCents).toBe(39520);
+    // WMS $1,329 full price + CRM 5 x $39.20 = $196: $1,525.
+    expect(quote(read.selection!).totalCents).toBe(152500);
   });
 
   test('round trips every stack, size and period the wizard can build', () => {

@@ -60,28 +60,37 @@ describe('trialSummary', () => {
   test('prices the reference cart from the one catalog', () => {
     const summary = trialSummary(readHandoff(LINK));
     expect(summary?.products).toEqual(['crm', 'wms']);
-    expect(summary?.quote.totalCents).toBe(39520);
-    expect(summary?.thenLine).toBe('Then $395.20 per month if you add a card.');
+    // WMS $1,329 full price (the largest app) + CRM 5 x $39.20 = $196: $1,525.
+    expect(summary?.quote.totalCents).toBe(152500);
+    expect(summary?.thenLine).toBe('Then $1,525.00 per month if you add a card.');
     expect(summary?.monthlyLine).toBeNull();
   });
 
   test('a yearly cart shows the year and the per month view', () => {
     const summary = trialSummary(readHandoff({ ...LINK, billing: 'yearly' }));
-    expect(summary?.thenLine).toBe('Then $4,031.04 per year if you add a card.');
-    expect(summary?.monthlyLine).toBe('That is $335.92 per month.');
+    // WMS $13,555.80 (1,329 x 12 x 0.85) + CRM 5 x $399.84 = $1,999.20: $15,555. Per month $1,296.25.
+    expect(summary?.thenLine).toBe('Then $15,555.00 per year if you add a card.');
+    expect(summary?.monthlyLine).toBe('That is $1,296.25 per month.');
   });
 
   test('Pulse alone is the flat price', () => {
-    expect(trialSummary(readHandoff({ products: 'pulse' }))?.thenLine).toBe('Then $29.00 per month if you add a card.');
+    expect(trialSummary(readHandoff({ products: 'pulse' }))?.thenLine).toBe('Then $169.00 per month if you add a card.');
   });
 
   test('Ledger alone is the flat price', () => {
-    expect(trialSummary(readHandoff({ products: 'ledger' }))?.thenLine).toBe('Then $49.00 per month if you add a card.');
+    expect(trialSummary(readHandoff({ products: 'ledger' }))?.thenLine).toBe('Then $169.00 per month if you add a card.');
   });
 
   test('Crew is priced per person on the floor', () => {
     const summary = trialSummary(readHandoff({ products: 'crew', people: '12' }));
     expect(summary?.products).toEqual(['crew']);
-    expect(summary?.thenLine).toBe('Then $48.00 per month if you add a card.');
+    // 12 x $7 = $84.
+    expect(summary?.thenLine).toBe('Then $84.00 per month if you add a card.');
+  });
+
+  test('Crew pays for at least 5 people', () => {
+    // 3 people on the floor still pay for 5: 5 x $7 = $35.
+    const summary = trialSummary(readHandoff({ products: 'crew', people: '3' }));
+    expect(summary?.thenLine).toBe('Then $35.00 per month if you add a card.');
   });
 });
