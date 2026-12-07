@@ -28,7 +28,7 @@ import {
   toLabelColor,
 } from '@/components/ui';
 import type { GroupDto } from '@/server/services/contracts/dto';
-import { generateKeyBetween } from 'fractional-indexing';
+import { rankBefore } from '@kitstak/db/rank';
 import { useTableStore } from '../state/table-store';
 import { useTable } from '../table-context';
 
@@ -58,13 +58,7 @@ export function GroupMenu({
   const moveToTop = () => {
     const first = groups[0];
     if (!first || first.id === group.id) return;
-    let position: string;
-    try {
-      position = generateKeyBetween(null, first.position);
-    } catch {
-      position = group.position;
-    }
-    actions.reorderGroup(group, { beforeId: first.id, position });
+    actions.reorderGroup(group, { beforeId: first.id, position: rankBefore(first.position) });
   };
 
   return (

@@ -5,7 +5,7 @@
  * in Projects when it drains the `task_created` event this writes (pm.integration_events).
  */
 import { sql } from 'drizzle-orm';
-import { generateKeyBetween } from 'fractional-indexing';
+import { rankAfter } from '@kitstak/db/rank';
 import { BridgeError, orgRoleOf, projectAccess } from './access';
 import { isUuid, pmAvailability, query, queryOne, storedLinkPath, type BridgeExecutor } from './executor';
 import { canEditProject } from './permissions';
@@ -176,7 +176,8 @@ export async function createTaskFromExternal(
       sql`select position from pm.tasks where project_id = ${project.id}::uuid and parent_task_id is null
            order by position collate "C" desc limit 1`,
     );
-    const position = generateKeyBetween(last?.position ?? null, null);
+    // Tolerant of a stored position that is not a valid key (production DUDE holds 'z00023').
+    const position = rankAfter(last?.position);
     const closed = status.category === 'done' || status.category === 'cancelled';
     const task = await queryOne<{ id: string }>(
       tx,

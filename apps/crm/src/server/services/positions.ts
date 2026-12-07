@@ -1,8 +1,9 @@
 /**
  * Fractional-index ordering helpers (pure). Positions are base-62 keys compared byte-wise;
- * the DB column uses the "C" collation so `ORDER BY position` matches `a < b` here.
+ * the DB column uses the "C" collation so `ORDER BY position` matches `a < b` here. Keys come
+ * from `@kitstak/db/rank`, which still ranks next to a stored position that is not a valid key.
  */
-import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
+import { rankAfter, rankBefore, rankBetween, ranksBetween } from '@kitstak/db/rank';
 import { BadRequestError } from '@/server/http/errors';
 
 /** A key strictly between `before` and `after` (either may be null for open ends). */
@@ -12,7 +13,7 @@ export function positionBetween(before: string | null | undefined, after: string
   if (lower !== null && upper !== null && lower >= upper) {
     throw new BadRequestError('Invalid ordering: "before" must sort ahead of "after"');
   }
-  return generateKeyBetween(lower, upper);
+  return rankBetween(lower, upper);
 }
 
 /** `count` ascending keys between the bounds. */
@@ -22,17 +23,17 @@ export function positionsBetween(
   count: number,
 ): string[] {
   if (count <= 0) return [];
-  return generateNKeysBetween(before ?? null, after ?? null, count);
+  return ranksBetween(count, before ?? null, after ?? null);
 }
 
 /** Key placed after the current last key (append). */
 export function positionAfter(last: string | null | undefined): string {
-  return generateKeyBetween(last ?? null, null);
+  return rankAfter(last);
 }
 
 /** Key placed before the current first key (prepend). */
 export function positionBefore(first: string | null | undefined): string {
-  return generateKeyBetween(null, first ?? null);
+  return rankBefore(first);
 }
 
 /** Ascending keys for a fresh list of `count` entries. */

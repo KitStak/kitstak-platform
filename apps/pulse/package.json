@@ -16,6 +16,7 @@
     "db:seed": "tsx --conditions=react-server src/server/db/seed/index.ts",
     "ledger:sync": "tsx --conditions=react-server src/server/db/ledger-cli.ts sync",
     "ledger:work": "tsx --conditions=react-server src/server/db/ledger-cli.ts work",
+    "programs:cancelled-builds": "tsx --conditions=react-server src/server/db/cancelled-builds-cli.ts",
     "shot": "node scripts/shot.mjs",
     "e2e": "playwright test"
   },

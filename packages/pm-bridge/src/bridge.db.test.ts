@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import pg from 'pg';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { isRank } from '@kitstak/db/rank';
 import {
   countLinkedWork,
   createTaskFromExternal,
@@ -117,6 +118,51 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
         await expect(
           createTaskFromExternal(exec, actor, { projectId: project!.id, title: ' ', link: { type: 'crm_item', id: dealId, title: 'x' }, source: 'crm' }, urls),
         ).rejects.toMatchObject({ code: 'VALIDATION' });
+        throw new Rollback();
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Rollback)) throw error;
+      });
+  });
+
+  // Production DUDE (fix list F-71): the last top level task holds 'z00023', which is not a valid
+  // fractional-indexing key. Creating a task from a sibling app threw "invalid order key: z00023".
+  it('creates a task after a task whose position is not a valid key', async () => {
+    const db = drizzle(pool);
+    await db
+      .transaction(async (tx) => {
+        const exec = tx as unknown as BridgeExecutor;
+        const [org] = rowsOf<{ id: string }>(
+          await tx.execute(sql`insert into core.organization (id, name, slug, created_at) values (gen_random_uuid(), 'Rank test', 'rank-test-' || substr(md5(random()::text), 1, 8), now()) returning id`),
+        );
+        const [user] = rowsOf<{ id: string }>(
+          await tx.execute(sql`insert into core."user" (id, name, email, email_verified, created_at, updated_at)
+                               values (gen_random_uuid(), 'Rank Owner', 'rank-' || substr(md5(random()::text), 1, 8) || '@bridge-test.example', true, now(), now()) returning id`),
+        );
+        await tx.execute(sql`insert into core.member (id, organization_id, user_id, role, created_at) values (gen_random_uuid(), ${org!.id}::uuid, ${user!.id}::uuid, 'owner', now())`);
+        const actor = { orgId: org!.id, userId: user!.id };
+        const [project] = rowsOf<{ id: string }>(
+          await tx.execute(sql`insert into pm.projects (org_id, key, name, position, owner_id, task_seq)
+                               values (${actor.orgId}::uuid, 'DUDE', 'DUDE', 'a0', ${actor.userId}::uuid, 23) returning id`),
+        );
+        const [status] = rowsOf<{ id: string }>(
+          await tx.execute(sql`insert into pm.statuses (org_id, project_id, name, category, position, is_default)
+                               values (${actor.orgId}::uuid, ${project!.id}::uuid, 'To do', 'todo', 'a0', true) returning id`),
+        );
+        await tx.execute(sql`insert into pm.tasks (org_id, project_id, number, title, status_id, position)
+                             values (${actor.orgId}::uuid, ${project!.id}::uuid, 22, 'Written outside the app', ${status!.id}::uuid, 'z00022'),
+                                    (${actor.orgId}::uuid, ${project!.id}::uuid, 23, 'Written outside the app', ${status!.id}::uuid, 'z00023')`);
+
+        const created = await createTaskFromExternal(
+          exec,
+          actor,
+          { projectId: project!.id, title: 'Reorder liners', link: { type: 'crm_item', id: '00000000-0000-4000-8000-00000000f071', title: 'DUDE deal' }, source: 'crm' },
+          { projectsUrl: 'https://projects.example/' },
+        );
+        expect(created.task.key).toBe('DUDE-24');
+        const [row] = rowsOf<{ position: string }>(await tx.execute(sql`select position from pm.tasks where id = ${created.task.id}::uuid`));
+        expect(row!.position > 'z00023').toBe(true);
+        expect(isRank(row!.position)).toBe(true);
         throw new Rollback();
       })
       .catch((error: unknown) => {

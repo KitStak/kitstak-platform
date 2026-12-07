@@ -16,8 +16,7 @@
   },
   "dependencies": {
     "@kitstak/db": "workspace:*",
-    "@kitstak/programs-engine": "workspace:*",
-    "fractional-indexing": "^4.0.0"
+    "@kitstak/programs-engine": "workspace:*"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4"
