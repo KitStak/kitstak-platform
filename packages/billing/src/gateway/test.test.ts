@@ -114,11 +114,12 @@ describe.skipIf(!available)('test gateway: checkout', () => {
   it('a working card: paid today, one invoice equal to the quote, access through the webhook path', async () => {
     const s = await scene();
     const preview = await checkoutPreview(s.rt, { orgId: s.org.orgId, selection: CRM_WMS });
-    expect(preview).toMatchObject({ ok: true, data: { dueTodayCents: 39520, trialEnd: null, taxNote: false } });
+    // WMS $1,329 is the largest app and pays its list price. CRM 5 x $39.20 = $196. Total $1,525.00.
+    expect(preview).toMatchObject({ ok: true, data: { dueTodayCents: 152500, trialEnd: null, taxNote: false } });
 
     const { checkout, result } = await pay(s, CRM_WMS);
     expect(checkout.url).toBe(`http://localhost:3300/test-gateway/checkout/${checkout.sessionId}`);
-    expect(checkout.dueTodayCents).toBe(39520);
+    expect(checkout.dueTodayCents).toBe(152500);
     expect(result).toEqual({
       ok: true,
       data: { status: 'complete', redirectUrl: `http://localhost:3300/billing/checkout/success?session_id=${checkout.sessionId}` },
@@ -128,7 +129,7 @@ describe.skipIf(!available)('test gateway: checkout', () => {
     expect(state.phase).toBe('active');
     expect(state.hasSubscription).toBe(true);
     expect(state.paymentMethod).toEqual({ brand: 'visa', last4: '4242', expMonth: 12, expYear: 2031 });
-    expect(state.nextCharge).toMatchObject({ amountCents: 39520, planCents: 39520, at: new Date('2026-12-01T00:00:00.000Z') });
+    expect(state.nextCharge).toMatchObject({ amountCents: 152500, planCents: 152500, at: new Date('2026-12-01T00:00:00.000Z') });
     expect(await entitlementsOf(s.org.orgId)).toEqual([
       { module: 'crm', status: 'active', source: 'stripe' },
       { module: 'wms', status: 'active', source: 'stripe' },
@@ -136,16 +137,16 @@ describe.skipIf(!available)('test gateway: checkout', () => {
 
     const invoices = await listInvoices(db, { orgId: s.org.orgId });
     expect(invoices).toHaveLength(1);
-    expect(invoices[0]).toMatchObject({ number: 'TEST-0001', status: 'paid', totalCents: 39520, amountDueCents: 0, taxCents: 0, paymentMethodLast4: '4242' });
+    expect(invoices[0]).toMatchObject({ number: 'TEST-0001', status: 'paid', totalCents: 152500, amountDueCents: 0, taxCents: 0, paymentMethodLast4: '4242' });
     expect(invoices[0]!.lines.map((line) => [line.description, line.amountCents])).toEqual([
-      ['KitStak CRM (5 users)', 11600],
-      ['KitStak WMS (1 warehouse)', 27920],
+      ['KitStak CRM (5 users)', 19600],
+      ['KitStak WMS (1 warehouse)', 132900],
     ]);
 
     expect((await emailsOf(s.org.orgId)).sort()).toEqual(['plan_started', 'receipt']);
     const actions = (await auditsOf(s.org.orgId)).map((row) => row.action);
     expect(actions).toEqual(expect.arrayContaining(['checkout.started', 'plan.started', 'payment.succeeded']));
-    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'payment.succeeded')?.summary).toBe('Payment of $395.20 succeeded.');
+    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'payment.succeeded')?.summary).toBe('Payment of $1,525.00 succeeded.');
 
     // The success page runs the same sync. Calling it again changes nothing.
     const again = await syncCheckoutSession(s.rt, { orgId: s.org.orgId, sessionId: checkout.sessionId });
@@ -212,7 +213,8 @@ describe.skipIf(!available)('test gateway: checkout', () => {
     const s = await scene();
     await startTrial(s.rt, { orgId: s.org.orgId, selection: CRM_WMS, actor: s.actor });
     s.advance(5);
-    const trialEnd = new Date('2026-11-15T00:00:00.000Z');
+    // The WMS is in the trial, so it is 30 days: Nov 1 to Dec 1.
+    const trialEnd = new Date('2026-12-01T00:00:00.000Z');
     const preview = await checkoutPreview(s.rt, { orgId: s.org.orgId, selection: CRM_WMS });
     expect(preview).toMatchObject({ ok: true, data: { dueTodayCents: 0, firstChargeAt: trialEnd, trialEnd } });
 
@@ -224,8 +226,8 @@ describe.skipIf(!available)('test gateway: checkout', () => {
 
     const state = await getPlanState(s.rt, s.org.orgId);
     expect(state.phase).toBe('active');
-    expect(state.trial).toEqual({ startedAt: new Date('2026-11-01T00:00:00.000Z'), endsAt: trialEnd, daysLeft: 9 });
-    expect(state.nextCharge).toMatchObject({ amountCents: 39520, planCents: 39520, at: trialEnd });
+    expect(state.trial).toEqual({ startedAt: new Date('2026-11-01T00:00:00.000Z'), endsAt: trialEnd, daysLeft: 25 });
+    expect(state.nextCharge).toMatchObject({ amountCents: 152500, planCents: 152500, at: trialEnd });
     expect(await entitlementsOf(s.org.orgId)).toEqual([
       { module: 'crm', status: 'active', source: 'stripe' },
       { module: 'wms', status: 'active', source: 'stripe' },
@@ -235,14 +237,14 @@ describe.skipIf(!available)('test gateway: checkout', () => {
     expect(await emailsOf(s.org.orgId)).not.toContain('receipt');
 
     // Trial end: the first charge runs by itself and the plan is simply active.
-    s.advance(10);
+    s.advance(25);
     await expect(testRunDue(s.rt, { orgId: s.org.orgId })).resolves.toEqual({ renewed: 1, failed: 0 });
     const after = await getPlanState(s.rt, s.org.orgId);
     expect(after.phase).toBe('active');
     expect(after.trial).toBeNull();
     const invoices = await listInvoices(db, { orgId: s.org.orgId });
     expect(invoices.map((invoice) => [invoice.number, invoice.status, invoice.totalCents, invoice.issuedAt])).toEqual([
-      ['TEST-0001', 'paid', 39520, trialEnd],
+      ['TEST-0001', 'paid', 152500, trialEnd],
     ]);
     expect(await emailsOf(s.org.orgId)).toContain('receipt');
   });
@@ -256,23 +258,36 @@ describe.skipIf(!available)('test gateway: checkout', () => {
     expect(preview.ok && preview.data.dueTodayCents).toBe(0);
   });
 
+  it('Crew charges for at least 5 people', async () => {
+    const s = await scene();
+    const crew2: PlanSelection = { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' };
+    // 2 people on the floor still pay for 5: 5 x $7 = $35.00.
+    const { checkout, result } = await pay(s, crew2);
+    expect(checkout.dueTodayCents).toBe(3500);
+    expect(result.ok).toBe(true);
+    const [invoice] = await listInvoices(db, { orgId: s.org.orgId });
+    expect(invoice).toMatchObject({ totalCents: 3500 });
+    expect(invoice!.lines.map((line) => [line.product, line.quantity, line.unitCents, line.amountCents])).toEqual([['crew', 5, 700, 3500]]);
+  });
+
   it('the promo code TEST10 takes 10% off the first charge, as its own line', async () => {
     const s = await scene();
     const { result } = await pay(s, CRM_WMS, WORKS, 'test10');
     expect(result.ok).toBe(true);
     const [invoice] = await listInvoices(db, { orgId: s.org.orgId });
-    expect(invoice).toMatchObject({ totalCents: 35568, discountCents: 3952 });
-    expect(invoice!.lines.at(-1)).toMatchObject({ description: 'Promo code TEST10 (10% off)', amountCents: -3952 });
+    // 10% of $1,525.00 is $152.50.
+    expect(invoice).toMatchObject({ totalCents: 152500 - 15250, discountCents: 15250 });
+    expect(invoice!.lines.at(-1)).toMatchObject({ description: 'Promo code TEST10 (10% off)', amountCents: -15250 });
     // The next bill is the full price again.
     s.advance(31);
     await testRunDue(s.rt, { orgId: s.org.orgId });
     const invoices = await listInvoices(db, { orgId: s.org.orgId });
-    expect(invoices[0]).toMatchObject({ number: 'TEST-0002', totalCents: 39520, discountCents: 0 });
+    expect(invoices[0]).toMatchObject({ number: 'TEST-0002', totalCents: 152500, discountCents: 0 });
   });
 });
 
 describe.skipIf(!available)('test gateway: one rule for every plan change', () => {
-  it('1 CRM seat at the half way point of a 30 day period is $14.50, and the invoice says the same', async () => {
+  it('1 CRM seat at the half way point of a 30 day period is $24.50, and the invoice says the same', async () => {
     const s = await scene('2026-11-01T00:00:00.000Z');
     await pay(s, CRM5);
     s.advance(15);
@@ -281,16 +296,17 @@ describe.skipIf(!available)('test gateway: one rule for every plan change', () =
     const preview = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: more });
     expect(preview.ok).toBe(true);
     if (!preview.ok) return;
+    // $49 x 15/30 = $24.50. The plan goes from 5 x $49 = $245 to 6 x $49 = $294.
     expect(preview.data).toMatchObject({
-      dueTodayCents: 1450,
+      dueTodayCents: 2450,
       creditCents: 0,
-      newRecurringCents: 17400,
-      recurringDeltaCents: 2900,
+      newRecurringCents: 29400,
+      recurringDeltaCents: 4900,
       nextChargeAt: new Date('2026-12-01T00:00:00.000Z'),
       taxCents: 0,
     });
     expect(preview.data.lines).toEqual([
-      { description: 'KitStak CRM: 1 user more for the 15 days left in this period', product: 'crm', quantity: 1, unitCents: 2900, amountCents: 1450, proration: true },
+      { description: 'KitStak CRM: 1 user more for the 15 days left in this period', product: 'crm', quantity: 1, unitCents: 4900, amountCents: 2450, proration: true },
     ]);
 
     // A changed amount is never confirmed.
@@ -298,21 +314,21 @@ describe.skipIf(!available)('test gateway: one rule for every plan change', () =
     expect(stale).toMatchObject({ ok: false, error: { code: 'price_changed' } });
     expect((await getPlanState(s.rt, s.org.orgId)).selection.seats).toBe(5);
 
-    const applied = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: more, basis: preview.data.basis, expectedDueTodayCents: 1450, actor: s.actor });
+    const applied = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: more, basis: preview.data.basis, expectedDueTodayCents: 2450, actor: s.actor });
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
     expect(applied.data.selection.seats).toBe(6);
-    expect(applied.data.nextCharge).toMatchObject({ amountCents: 17400, planCents: 17400, creditAppliedCents: 0, at: new Date('2026-12-01T00:00:00.000Z') });
+    expect(applied.data.nextCharge).toMatchObject({ amountCents: 29400, planCents: 29400, creditAppliedCents: 0, at: new Date('2026-12-01T00:00:00.000Z') });
     expect(applied.data.usage.seatLimit).toBe(6);
 
     const invoices = await listInvoices(db, { orgId: s.org.orgId });
-    expect(invoices[0]).toMatchObject({ number: 'TEST-0002', status: 'paid', totalCents: 1450 });
+    expect(invoices[0]).toMatchObject({ number: 'TEST-0002', status: 'paid', totalCents: 2450 });
     expect(invoices[0]!.lines).toEqual(preview.data.lines);
-    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'plan.changed')?.summary).toBe('Maya Chen added 1 seat. The plan is now 6 seats. $14.50 was charged for the days left.');
+    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'plan.changed')?.summary).toBe('Maya Chen added 1 seat. The plan is now 6 seats. $24.50 was charged for the days left.');
 
     // Giving the seat back becomes credit, and the credit comes off the next bill.
     const less = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM5 });
-    expect(less).toMatchObject({ ok: true, data: { dueTodayCents: 0, creditCents: 1450, recurringDeltaCents: -2900 } });
+    expect(less).toMatchObject({ ok: true, data: { dueTodayCents: 0, creditCents: 2450, recurringDeltaCents: -4900 } });
     if (!less.ok) return;
     const removed = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM5, basis: less.data.basis, expectedDueTodayCents: 0, actor: s.actor });
     expect(removed).toMatchObject({ ok: true, data: { selection: { seats: 5 } } });
@@ -321,42 +337,66 @@ describe.skipIf(!available)('test gateway: one rule for every plan change', () =
     s.advance(16);
     await expect(testRunDue(s.rt, { orgId: s.org.orgId })).resolves.toEqual({ renewed: 1, failed: 0 });
     const renewal = (await listInvoices(db, { orgId: s.org.orgId }))[0]!;
-    expect(renewal).toMatchObject({ number: 'TEST-0003', totalCents: 14500 - 1450, status: 'paid' });
-    expect(renewal.lines.at(-1)).toMatchObject({ description: 'Credit from plan changes', amountCents: -1450 });
+    expect(renewal).toMatchObject({ number: 'TEST-0003', totalCents: 24500 - 2450, status: 'paid' });
+    expect(renewal.lines.at(-1)).toMatchObject({ description: 'Credit from plan changes', amountCents: -2450 });
   });
 
-  it('adding a second app moves every app to its bundle price in the same change', async () => {
+  it('adding a larger second app: it pays its list price and the CRM moves to its bundle price in the same change', async () => {
     const s = await scene('2026-11-01T00:00:00.000Z');
     await pay(s, CRM5);
     s.advance(15);
     const preview = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM_WMS });
     expect(preview.ok).toBe(true);
     if (!preview.ok) return;
-    // Unused CRM at list (-72.50), CRM at the bundle price (+58.00), WMS at the bundle price (+139.60).
-    expect(preview.data.lines.map((line) => line.amountCents)).toEqual([-7250, 5800, 13960]);
-    expect(preview.data).toMatchObject({ dueTodayCents: 12510, newRecurringCents: 39520, recurringDeltaCents: 25020 });
+    // WMS $1,329 is larger than CRM 5 x $49 = $245, so the WMS keeps its list price. 15 of 30 days left:
+    // unused CRM at list (-$122.50), CRM at the bundle price 5 x $39.20 (+$98.00), WMS at list (+$664.50).
+    expect(preview.data.lines.map((line) => line.amountCents)).toEqual([-12250, 9800, 66450]);
+    // Due 66450 + 9800 - 12250 = 64000. The plan goes from $245 to $1,329 + $196 = $1,525.
+    expect(preview.data).toMatchObject({ dueTodayCents: 64000, newRecurringCents: 152500, recurringDeltaCents: 152500 - 24500 });
 
-    const applied = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM_WMS, basis: preview.data.basis, expectedDueTodayCents: 12510, actor: s.actor });
+    const applied = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM_WMS, basis: preview.data.basis, expectedDueTodayCents: 64000, actor: s.actor });
     expect(applied.ok).toBe(true);
     const rows = (await pool.query(`select module, status, stripe_price_id from core.entitlements where org_id = $1 order by module`, [s.org.orgId])).rows;
     expect(rows).toEqual([
       { module: 'crm', status: 'active', stripe_price_id: 'price_test_kitstak_crm_monthly_bundle' },
-      { module: 'wms', status: 'active', stripe_price_id: 'price_test_kitstak_wms_monthly_bundle' },
+      { module: 'wms', status: 'active', stripe_price_id: 'price_test_kitstak_wms_monthly' },
     ]);
-    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'plan.changed')?.summary).toBe('Maya Chen added WMS. $125.10 was charged for the days left.');
+    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'plan.changed')?.summary).toBe('Maya Chen added WMS. $640.00 was charged for the days left.');
 
     // Removing it again starts right away, with credit, and CRM goes back to its list price.
     const back = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM5 });
-    expect(back).toMatchObject({ ok: true, data: { dueTodayCents: 0, creditCents: 12510 } });
+    expect(back).toMatchObject({ ok: true, data: { dueTodayCents: 0, creditCents: 64000 } });
     if (!back.ok) return;
     const removed = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM5, basis: back.data.basis, expectedDueTodayCents: 0, actor: s.actor });
     expect(removed.ok).toBe(true);
     if (!removed.ok) return;
     expect(removed.data.modules.wms).toMatchObject({ access: 'read_only', inPlan: false });
     expect(removed.data.modules.crm).toMatchObject({ access: 'full', inPlan: true });
-    // The credit is on the account and comes off the next bill: $145.00 less $125.10.
-    expect(removed.data.creditCents).toBe(12510);
-    expect(removed.data.nextCharge).toMatchObject({ amountCents: 1990, planCents: 14500, creditAppliedCents: 12510 });
+    // The credit is on the account and comes off the next bill: all of the $245.00 bill is paid from the $640.00.
+    expect(removed.data.creditCents).toBe(64000);
+    expect(removed.data.nextCharge).toMatchObject({ amountCents: 0, planCents: 24500, creditAppliedCents: 24500 });
+  });
+
+  it('adding a smaller second app: the CRM stays at its list price and only the new app gets the bundle price', async () => {
+    const s = await scene('2026-11-01T00:00:00.000Z');
+    await pay(s, CRM5);
+    s.advance(15);
+    const withPulse: PlanSelection = { ...CRM5, products: ['crm', 'pulse'] };
+    const preview = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: withPulse });
+    expect(preview.ok).toBe(true);
+    if (!preview.ok) return;
+    // CRM 5 x $49 = $245 is larger than Pulse $169: the CRM keeps $49, Pulse is $135.20.
+    // Only Pulse is charged, for 15 of 30 days: $135.20 x 15/30 = $67.60. The plan goes to $245 + $135.20 = $380.20.
+    expect(preview.data.lines.map((line) => [line.product, line.amountCents])).toEqual([['pulse', 6760]]);
+    expect(preview.data).toMatchObject({ dueTodayCents: 6760, newRecurringCents: 38020, recurringDeltaCents: 13520 });
+
+    const applied = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: withPulse, basis: preview.data.basis, expectedDueTodayCents: 6760, actor: s.actor });
+    expect(applied.ok).toBe(true);
+    const rows = (await pool.query(`select module, stripe_price_id from core.entitlements where org_id = $1 order by module`, [s.org.orgId])).rows;
+    expect(rows).toEqual([
+      { module: 'crm', stripe_price_id: 'price_test_kitstak_crm_monthly' },
+      { module: 'pulse', stripe_price_id: 'price_test_kitstak_pulse_monthly_bundle' },
+    ]);
   });
 
   it('monthly to yearly starts a new period today, with credit for the unused part of the month', async () => {
@@ -367,13 +407,13 @@ describe.skipIf(!available)('test gateway: one rule for every plan change', () =
     const preview = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: yearly });
     expect(preview.ok).toBe(true);
     if (!preview.ok) return;
-    // 5 x $295.80 for the year, less $72.50 for the 15 unused days of the month.
-    expect(preview.data).toMatchObject({ dueTodayCents: 147900 - 7250, newRecurringCents: 147900, nextChargeAt: new Date('2027-11-16T00:00:00.000Z') });
-    const applied = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: yearly, basis: preview.data.basis, expectedDueTodayCents: 140650, actor: s.actor });
+    // 5 x $499.80 for the year ($49 x 12 x 0.85 = $499.80), less $122.50 for the 15 unused days of the month.
+    expect(preview.data).toMatchObject({ dueTodayCents: 249900 - 12250, newRecurringCents: 249900, nextChargeAt: new Date('2027-11-16T00:00:00.000Z') });
+    const applied = await applyPlanChange(s.rt, { orgId: s.org.orgId, selection: yearly, basis: preview.data.basis, expectedDueTodayCents: 237650, actor: s.actor });
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
     expect(applied.data.selection.interval).toBe('yearly');
-    expect(applied.data.nextCharge).toMatchObject({ amountCents: 147900, at: new Date('2027-11-16T00:00:00.000Z') });
+    expect(applied.data.nextCharge).toMatchObject({ amountCents: 249900, at: new Date('2027-11-16T00:00:00.000Z') });
     // Yearly plans cannot be paused.
     const paused = await pausePlan(s.rt, { orgId: s.org.orgId, months: 1, reason: null, actor: s.actor });
     expect(paused).toMatchObject({ ok: false, error: { code: 'yearly_no_pause' } });
@@ -420,8 +460,8 @@ describe.skipIf(!available)('test gateway: renewals and failed payments', () => 
     await expect(testRunDue(s.rt, { orgId: s.org.orgId })).resolves.toEqual({ renewed: 1, failed: 0 });
     const invoices = await listInvoices(db, { orgId: s.org.orgId });
     expect(invoices.map((invoice) => [invoice.number, invoice.totalCents, invoice.issuedAt.toISOString()])).toEqual([
-      ['TEST-0002', 14500, '2026-12-01T00:00:00.000Z'],
-      ['TEST-0001', 14500, '2026-11-01T00:00:00.000Z'],
+      ['TEST-0002', 24500, '2026-12-01T00:00:00.000Z'],
+      ['TEST-0001', 24500, '2026-11-01T00:00:00.000Z'],
     ]);
     expect((await getPlanState(s.rt, s.org.orgId)).nextCharge?.at).toEqual(new Date('2027-01-01T00:00:00.000Z'));
   });
@@ -438,15 +478,15 @@ describe.skipIf(!available)('test gateway: renewals and failed payments', () => 
     expect(late.modules.crm.access).toBe('full');
     expect(late.pastDue).toEqual({
       since: new Date('2026-12-01T00:00:00.000Z'),
-      amountDueCents: 14500,
+      amountDueCents: 24500,
       nextRetryAt: new Date('2026-12-04T00:00:00.000Z'),
       accessChangesAt: new Date('2026-12-08T00:00:00.000Z'),
     });
     expect(await entitlementsOf(s.org.orgId)).toEqual([{ module: 'crm', status: 'past_due', source: 'stripe' }]);
     expect(await emailsOf(s.org.orgId)).toContain('payment_failed');
     const failedEmail = (await pool.query(`select payload from core.billing_emails where org_id = $1 and template = 'payment_failed'`, [s.org.orgId])).rows[0].payload;
-    expect(failedEmail).toMatchObject({ amountDueCents: 14500, last4: '0341', attempt: 1, nextRetryAt: '2026-12-04T00:00:00.000Z', accessChangesAt: '2026-12-08T00:00:00.000Z' });
-    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'payment.failed')?.summary).toBe('We could not charge the Visa ending 0341 for $145.00.');
+    expect(failedEmail).toMatchObject({ amountDueCents: 24500, last4: '0341', attempt: 1, nextRetryAt: '2026-12-04T00:00:00.000Z', accessChangesAt: '2026-12-08T00:00:00.000Z' });
+    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'payment.failed')?.summary).toBe('We could not charge the Visa ending 0341 for $245.00.');
 
     // "Pay now" with the same card fails again and says so.
     const stillBad = await retryPayment(s.rt, { orgId: s.org.orgId, actor: s.actor });
@@ -480,7 +520,7 @@ describe.skipIf(!available)('test gateway: renewals and failed payments', () => 
     expect(paid.data.modules.crm.access).toBe('full');
     expect(paid.data.pastDue).toBeNull();
     expect(await entitlementsOf(s.org.orgId)).toEqual([{ module: 'crm', status: 'active', source: 'stripe' }]);
-    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'payment.retried')?.summary).toBe('Maya Chen paid the open bill of $145.00.');
+    expect((await auditsOf(s.org.orgId)).find((row) => row.action === 'payment.retried')?.summary).toBe('Maya Chen paid the open bill of $245.00.');
     expect((await emailsOf(s.org.orgId)).filter((template) => template === 'receipt')).toHaveLength(2);
   });
 
@@ -597,13 +637,13 @@ describe.skipIf(!available)('test gateway: cancel and pause', () => {
     expect(started.data.modules.crm.access).toBe('full');
     const invoices = await listInvoices(db, { orgId: s.org.orgId });
     expect(invoices).toHaveLength(2);
-    expect(invoices[0]).toMatchObject({ status: 'paid', totalCents: 14500, issuedAt: s.clock.at });
+    expect(invoices[0]).toMatchObject({ status: 'paid', totalCents: 24500, issuedAt: s.clock.at });
     expect(started.data.nextCharge?.at).toEqual(new Date('2027-01-11T00:00:00.000Z'));
   });
 });
 
 describe.skipIf(!available)('test gateway: time shift tool, invoices and signatures', () => {
-  it('skipping 14 days ends a trial with no card: view only, nothing deleted, paying turns it on', async () => {
+  it('skipping 30 days ends a WMS trial with no card: view only, nothing deleted, paying turns it on', async () => {
     const org = await createTestOrg(pool);
     orgs.push(org);
     // The shift tool moves stored dates and runs on the real clock.
@@ -612,9 +652,10 @@ describe.skipIf(!available)('test gateway: time shift tool, invoices and signatu
     await startTrial(rt, { orgId: org.orgId, selection: CRM_WMS, actor });
     const week = await testShiftTime(rt, { orgId: org.orgId, days: 7 });
     expect(week).toMatchObject({ ok: true, data: { phase: 'trial' } });
-    expect(week.ok && week.data.trial?.daysLeft).toBe(7);
+    // The WMS is in the trial, so it is 30 days long: 23 are left after a week.
+    expect(week.ok && week.data.trial?.daysLeft).toBe(23);
 
-    const ended = await testShiftTime(rt, { orgId: org.orgId, days: 7 });
+    const ended = await testShiftTime(rt, { orgId: org.orgId, days: 23 });
     expect(ended.ok).toBe(true);
     if (!ended.ok) return;
     expect(ended.data.phase).toBe('trial_ended');
@@ -625,7 +666,7 @@ describe.skipIf(!available)('test gateway: time shift tool, invoices and signatu
     ]);
 
     const checkout = await createCheckout(rt, { orgId: org.orgId, orgName: org.name, selection: CRM_WMS, actor, actorEmail: org.owner.email });
-    expect(checkout).toMatchObject({ ok: true, data: { dueTodayCents: 39520 } });
+    expect(checkout).toMatchObject({ ok: true, data: { dueTodayCents: 152500 } });
     if (!checkout.ok) return;
     await completeTestCheckout(rt, { sessionId: checkout.data.sessionId, cardNumber: WORKS, ...CARD });
     const paid = await getPlanState(rt, org.orgId);
@@ -675,7 +716,7 @@ describe.skipIf(!available)('test gateway: time shift tool, invoices and signatu
     expect(body.startsWith('%PDF-1.4')).toBe(true);
     expect(body.trimEnd().endsWith('%%EOF')).toBe(true);
     expect(body).toContain('(Invoice TEST-0001)');
-    expect(body).toContain('($395.20)');
+    expect(body).toContain('($1,525.00)');
     expect(body).toContain('Test mode. No real money moved.');
     // The cross reference table really points at the objects.
     const xrefAt = Number(/startxref\n(\d+)/.exec(body)?.[1]);
