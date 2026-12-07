@@ -20,6 +20,7 @@
     "db:fixtures": "tsx scripts/seed-fixtures.ts",
     "db:reset": "pnpm run db:drop && pnpm run db:migrate && pnpm run db:seed && pnpm run db:fixtures",
     "db:verify": "tsx scripts/verify-ledger.ts",
+    "billing:rate-card-audit": "tsx scripts/billing-rate-card-audit.ts",
     "auth:verify-login": "tsx scripts/verify-auth-login.ts",
     "audit:dead-clicks": "playwright test --project=dead-click-audit"
   },

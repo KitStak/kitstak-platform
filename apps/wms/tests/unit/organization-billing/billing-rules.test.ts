@@ -64,7 +64,7 @@ describe('graduated tiers', () => {
         { fromQty: 1, toQty: 100, rate: 3 },
         { fromQty: 50, toQty: null, rate: 2.5 },
       ]),
-    ).toBe('Charge 2: should start at 100 (where charge 1 ends)');
+    ).toBe('Charge 2 overlaps charge 1: 100 would fall in both. Start charge 2 at 101');
     expect(
       validateTiers([
         { fromQty: 1, toQty: null, rate: 3 },
