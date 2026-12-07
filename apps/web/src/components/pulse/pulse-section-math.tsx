@@ -1,6 +1,6 @@
 import { PulseShot } from './pulse-shot';
 import mock from '../mock/mock.module.css';
-import { MATH_EXPLAIN, MATH_JOB, usd } from './pulse-content';
+import { MATH_JOB, usd } from './pulse-content';
 import styles from './pulse-section.module.css';
 import { splitOf } from './pulse-visual-data';
 import { SplitBar } from './pulse-visual-parts';
@@ -115,71 +115,5 @@ export function JobMathVisual() {
  * step by step from profit on jobs, with the lines Pulse adds when a number is not complete.
  */
 export function ExplainVisual() {
-  return (
-    <PulseShot slot="proof">
-      <ExplainMock />
-    </PulseShot>
-  );
-}
-
-/**
- * The coded stand in, shown only if the slot is switched back to not ready. "How we got this" for the
- * labor cost of the worked job above: the formula in words, the same formula with the figures, and a
- * note that the rows behind it are one step away. Then the lines Pulse adds when a number is not
- * complete. The figures are computed from MATH_JOB, so this panel cannot drift from the worked sum.
- */
-function ExplainMock() {
-  const { labor } = MATH_EXPLAIN;
-  const laborCents = labor.hours * labor.rateCents;
-
-  const items = [
-    {
-      label: labor.label,
-      value: usd(laborCents),
-      words: labor.words,
-      figures: `${usd(laborCents)} = ${labor.hours.toFixed(1)} labor hours × ${usd(labor.rateCents)} an hour`,
-    },
-  ];
-
-  return (
-    <div className={mock.panel} data-lifted>
-      <div className={mock.head}>
-        <div>
-          <div className={mock.title}>{MATH_EXPLAIN.title}</div>
-          <div className={mock.sub}>{MATH_EXPLAIN.sub}</div>
-        </div>
-      </div>
-
-      <ul className={styles.explain}>
-        {items.map((item) => (
-          <li key={item.label}>
-            <div className={styles.explainHead}>
-              <span className={styles.lineName}>{item.label}</span>
-              <span className={`numeral ${styles.explainValue}`}>{item.value}</span>
-            </div>
-            <dl className={styles.explainSteps}>
-              <div>
-                <dt>{MATH_EXPLAIN.wordsLabel}</dt>
-                <dd>{item.words}</dd>
-              </div>
-              <div>
-                <dt>{MATH_EXPLAIN.figuresLabel}</dt>
-                <dd className={styles.explainFigures}>{item.figures}</dd>
-              </div>
-            </dl>
-            <p className={styles.explainRows}>{MATH_EXPLAIN.rowsLabel}</p>
-          </li>
-        ))}
-      </ul>
-
-      <div className={styles.gaps}>
-        <p>{MATH_EXPLAIN.gapsLabel}</p>
-        <ul>
-          {MATH_EXPLAIN.gaps.map((gap) => (
-            <li key={gap}>{gap}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
+  return <PulseShot slot="proof" />;
 }

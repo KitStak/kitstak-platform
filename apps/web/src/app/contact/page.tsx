@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SITE_CARD } from '@/lib/og-image';
 import { JsonLd } from '@/components/json-ld';
 import { breadcrumbLd } from '@/lib/seo';
 import Link from 'next/link';
@@ -12,10 +13,14 @@ import { PageEffects } from '@/components/page-effects';
 import { ROUTES, START_LABEL, startFreeHref } from '@/components/site-links';
 import { StakMark } from '@/components/stak-mark';
 
+const DESCRIPTION =
+  'Talk to the founder, book a walkthrough of the CRM, the WMS, Projects or Pulse, or ask about pricing and bundles.';
+
 export const metadata: Metadata = {
   title: 'Contact KitStak - talk to the founder',
-  description: 'Talk to the founder, book a walkthrough of the CRM, the WMS, Projects or Pulse, or ask about pricing and bundles.',
+  description: DESCRIPTION,
   alternates: { canonical: '/contact' },
+  openGraph: { title: 'Contact KitStak', description: DESCRIPTION, url: '/contact', images: [SITE_CARD] },
 };
 
 const PATHS = [

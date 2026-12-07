@@ -7,7 +7,10 @@
   --type-h2: clamp(32px, 4.4vw, 60px);
   --type-lead: clamp(17px, 1.4vw, 20px);
   --ease-site: cubic-bezier(0.16, 1, 0.3, 1);
-  --header-h: 72px;
+  /* The header: the utility bar over the main bar. Small screens drop the utility bar. */
+  --utility-h: 36px;
+  --bar-h: 72px;
+  --header-h: calc(var(--utility-h) + var(--bar-h));
   --subnav-h: 52px;
   /* Cream ink at reading strength on the navy brand surface. */
   --on-brand-muted: rgb(244 241 233 / 0.74);
@@ -22,6 +25,12 @@
   --stak-crew: #5e0b1d;
   --stak-ledger: #f5bcc5;
   --stak-ledger-ink: var(--brand-navy);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --utility-h: 0px;
+  }
 }
 
 *,

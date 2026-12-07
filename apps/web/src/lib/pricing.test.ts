@@ -220,10 +220,10 @@ function sourceFiles(dir: string): readonly string[] {
  */
 const LAYOUT_NUMBERS: ReadonlySet<string> = new Set([
   'app/layout.tsx',
-  'components/crm/board-model.ts',
   'components/pulse/pulse-visual-data.ts',
   'components/logo.tsx',
   'components/pulse/pulse-shots.ts',
+  'components/nav/app-shots.ts',
   'components/contact/contact-form.tsx',
   'lib/og-image.tsx',
 ]);

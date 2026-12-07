@@ -41,7 +41,7 @@ import { breadcrumbLd, softwareApplicationLd } from '@/lib/seo';
 const IS_LIVE = isAppLive('ledger');
 const PRIMARY = startLink('ledger');
 const SECONDARY = IS_LIVE
-  ? { href: LINKS.ledger, label: 'Sign in' }
+  ? { href: `${LINKS.portal}/login`, label: 'Sign in' }
   : { href: `#${CHAPTERS.invoices.id}`, label: HERO.howLabel };
 
 export const metadata: Metadata = {
@@ -77,7 +77,7 @@ export default function LedgerPage() {
           lead={HERO.lead}
           primary={PRIMARY}
           secondary={SECONDARY}
-          visual={shot(LEDGER_SHOTS.hero)}
+          visual={shot(LEDGER_SHOTS.hero, true)}
           badge={availabilityLabel('ledger') ?? undefined}
           layout="stacked"
           facts={HERO_FACTS}

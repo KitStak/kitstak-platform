@@ -1,37 +1,48 @@
-/*
- * The render fills the right side of the hero behind the copy. Its edges are masked away and it is
- * screen-blended, so its black board takes on the hero surface (navy in light, charcoal in dark)
- * and no frame shows in either theme.
- */
+/* The live-app recording sits in the hero's right column as a framed screen. */
 .visual {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: min(70%, 1240px);
-  mask-image:
-    linear-gradient(to right, transparent 2%, #000 32%),
-    linear-gradient(to bottom, transparent 0%, #000 16%, #000 80%, transparent 100%);
-  mask-composite: intersect;
-  -webkit-mask-composite: source-in;
+  margin: 0;
+  animation: enter 1000ms 200ms var(--ease-site) both;
+}
+.frame {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface-panel);
+  box-shadow:
+    0 0 0 1px rgb(244 241 233 / 0.14),
+    var(--elevation-modal);
 }
 .video {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 42% 50%;
-  mix-blend-mode: screen;
+  height: auto;
+  aspect-ratio: 1152 / 720;
+}
+/* In dark mode the light app screens are dimmed a little so they do not glare. */
+@media (prefers-color-scheme: dark) {
+  .video {
+    filter: brightness(0.86);
+  }
+}
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgb(244 241 233 / 0.72);
 }
 .toggle {
-  position: absolute;
-  right: clamp(16px, 3vw, 40px);
-  bottom: clamp(48px, 9%, 96px);
+  flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 1px solid rgb(244 241 233 / 0.28);
-  background: rgb(0 0 0 / 0.35);
+  border: 1px solid rgb(244 241 233 / 0.36);
+  background: transparent;
   color: var(--brand-cream);
   cursor: pointer;
   transition:
@@ -39,28 +50,31 @@
     border-color 150ms ease;
 }
 .toggle:hover {
-  background: rgb(0 0 0 / 0.6);
+  background: rgb(244 241 233 / 0.1);
   border-color: rgb(244 241 233 / 0.6);
 }
 .toggle:focus-visible {
   outline: 2px solid var(--brand-cream);
   outline-offset: 2px;
 }
-
 @media (max-width: 900px) {
-  /* Stacked under the copy: full width, faded on every side. */
-  .visual {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    aspect-ratio: 3 / 2;
-    margin-top: 32px;
-    mask-image:
-      linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%),
-      linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
-  }
   .toggle {
-    right: 20px;
-    bottom: 20px;
+    width: 44px;
+    height: 44px;
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visual {
+    animation: none;
   }
 }

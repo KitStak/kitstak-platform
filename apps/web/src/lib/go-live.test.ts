@@ -117,14 +117,14 @@ describe('whatever the switches say', () => {
 });
 
 describe('launch state today', () => {
-  test('both switches are on, both apps are sellable, Crew screenshots are still pending and Ledger has all of them', () => {
+  test('both switches are on, both apps are sellable, Crew and Ledger have every screenshot', () => {
     // When one of these changes, update docs/<app>/REFERENCE.md section 11 to match.
     expect(ANNOUNCED_APP_IDS.map(liveSwitch)).toEqual([true, true]);
     expect(ANNOUNCED_APP_IDS.map((app) => isProductId(app))).toEqual([true, true]);
     expect(ANNOUNCED_APP_IDS.map(isAppLive)).toEqual([true, true]);
     expect(COMING_SOON_APPS).toEqual([]);
     // Placeholders stay until real files are added. As each one lands, lower these counts.
-    expect(pendingShots('crew')).toHaveLength(Object.keys(CREW_SHOTS).length);
+    expect(pendingShots('crew')).toEqual([]);
     expect(Object.keys(LEDGER_SHOTS).length).toBeGreaterThan(0);
     expect(pendingShots('ledger')).toEqual([]);
   });

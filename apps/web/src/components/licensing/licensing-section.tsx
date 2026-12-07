@@ -54,7 +54,9 @@ export function LicensingSection() {
                   {NAME[p]}
                   {availabilityLabel(p) ? <span className={styles.soon}>{availabilityLabel(p)}</span> : null}
                 </span>
-                <span className={styles.state}>{stack.includes(p) ? 'On' : 'Off'}</span>
+                <span className={styles.toggle} aria-hidden>
+                  <span />
+                </span>
               </button>
             ))}
           </div>

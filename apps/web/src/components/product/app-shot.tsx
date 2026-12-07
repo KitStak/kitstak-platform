@@ -3,7 +3,7 @@ import { ShotPlaceholder } from './shot-placeholder';
 import styles from '../pulse/pulse-shot.module.css';
 
 /**
- * One screenshot slot on a Crew or Ledger page. While `file` is null the page shows a labelled
+ * One screenshot slot on a product page. While `file` is null the page shows a labelled
  * placeholder. Fill `file` with a real screenshot and the slot shows it instead, with no other
  * change. A slot with no file does not block go-live; src/lib/go-live.test.ts checks only that a slot
  * with a file has its size and alt text and that the file is on disk under 200 KB.
@@ -52,7 +52,7 @@ export function AppShot({ app, product, slot, onBrand = false }: AppShotProps) {
     );
   }
   return (
-    <figure className={styles.shot} data-on-brand={onBrand || undefined}>
+    <figure className={styles.shot} data-on-brand={onBrand || undefined} data-light-only>
       <img
         src={slot.file}
         alt={slot.alt ?? `${product}: ${slot.screen}`}

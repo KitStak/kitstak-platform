@@ -14,6 +14,16 @@ import { ImageResponse } from 'next/og';
 export const OG_SIZE = { width: 1200, height: 630 } as const;
 export const OG_CONTENT_TYPE = 'image/png';
 
+/**
+ * The site-wide card from app/opengraph-image. A page that sets its own openGraph replaces the
+ * parent's, image included, so a page with no card of its own lists this one.
+ */
+export const SITE_CARD = {
+  url: '/opengraph-image',
+  ...OG_SIZE,
+  alt: 'KitStak. The whole operation on one stack.',
+} as const;
+
 const NAVY = '#0a1628';
 const CREAM = '#f4f1e9';
 const RED = '#c8102e';

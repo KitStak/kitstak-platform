@@ -116,17 +116,21 @@ const LINK_NOTES = {
 
 export const LINK_DETAILS: readonly Feature[] = linkTargets.map((t) => ({ name: t.label, note: LINK_NOTES[t.type] }));
 
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export const STACK_FEATURES: readonly Feature[] = [
   {
-    name: 'Link work to the record it is about',
-    note: `Attach a task or project to a ${list(linkTargets.map((t) => t.label.replace(/^(CRM|WMS) /, '')))}.`,
+    name: 'Link work to the deal or order it is about',
+    note: `Attach a task or project to a ${list(linkTargets.map((t) => t.label.replace(/^(CRM|WMS) /, '').toLowerCase()))}.`,
   },
-  { name: 'Live status on the link', note: 'The linked record shows where it stands now, and opens in its own app.' },
+  { name: 'Live status on the link', note: 'The linked deal or order shows where it stands now, and opens in its own app.' },
   { name: 'One customer, three angles', note: 'A project for a customer shows their deal stage and what the warehouse sees.' },
   { name: 'Type a code, get a link', note: 'Write a warehouse order, receipt, work order or count number in a task name and it becomes a link.' },
   {
     name: `${recordTriggers.length} cross-app rules`,
-    note: list(recordTriggers.map((r) => r.title.toLowerCase())) + '.',
+    note: capitalize(list(recordTriggers.map((r) => r.title.toLowerCase()))) + '.',
   },
   // SPEC 8.4 of docs/pulse/SPEC.md: a "Job profit" strip on the project overview.
   { name: 'Job profit with Pulse', note: 'With Pulse, a project shows the profit on its linked jobs.' },
@@ -140,14 +144,14 @@ export const PRICE_INCLUDED: readonly string[] = [
   `${templates.length} templates, and your own`,
   `${automation.recipes.length} automation recipes and the rule builder`,
   'Intake forms, time tracking and dashboards',
-  'Links to CRM and WMS records when you run them',
+  'Links to CRM deals and WMS orders when you run them',
 ];
 
 export const FAQ: readonly FaqItem[] = [
   {
     question: 'Does it work without the CRM or the WMS?',
     answer:
-      'Yes. It runs on its own, with the same sign-in and organization as the other apps. The links to deals and warehouse records, and the rules that listen to those apps, appear when you also run them.',
+      'Yes. It runs on its own, with the same sign-in and organization as the other apps. The links to deals and warehouse orders, and the rules that listen to those apps, appear when you also run them.',
   },
   {
     question: 'How is it priced?',

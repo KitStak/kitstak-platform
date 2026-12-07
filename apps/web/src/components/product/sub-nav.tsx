@@ -57,8 +57,9 @@ export function SubNav({ current, sections, cta }: SubNavProps) {
   }, [sections]);
 
   useEffect(() => {
-    const headerHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 72;
     const onScroll = () => {
+      // The site header's own height: the utility bar and the main bar on wide screens, the main bar on small ones.
+      const headerHeight = document.getElementById('site-header')?.offsetHeight ?? 72;
       const top = barRef.current?.getBoundingClientRect().top ?? Infinity;
       const stuck = top <= headerHeight + 1;
       setIsStuck(stuck);

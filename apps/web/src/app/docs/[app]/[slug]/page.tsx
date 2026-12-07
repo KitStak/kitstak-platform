@@ -11,6 +11,7 @@ import { JsonLd } from '@/components/json-ld';
 import { PageEffects } from '@/components/page-effects';
 import { ROUTES } from '@/components/site-links';
 import { allDocPages, docApp, docPage, neighbors } from '@/lib/docs/docs';
+import { OG_SIZE } from '@/lib/og-image';
 import { breadcrumbLd, techArticleLd } from '@/lib/seo';
 
 interface Props {
@@ -28,6 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const app = docApp(appId);
   const page = docPage(appId, slug);
   if (!app || !page) return {};
+  // Setting openGraph here replaces the parent's, image included, so point back at the app's card.
+  const image = { ...OG_SIZE, alt: `${app.title} docs` };
   return {
     title: `${page.title} - ${app.title} docs`,
     description: page.description,
@@ -38,8 +41,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: page.path,
       type: 'article',
       modifiedTime: page.updated,
+      images: [{ ...image, url: `/docs/${app.id}/opengraph-image` }],
     },
-    twitter: { card: 'summary_large_image', title: page.title, description: page.description },
+    twitter: {
+      card: 'summary_large_image',
+      title: page.title,
+      description: page.description,
+      images: [{ ...image, url: `/docs/${app.id}/twitter-image` }],
+    },
   };
 }
 

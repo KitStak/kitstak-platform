@@ -1,0 +1,216 @@
+/* Styled after the Projects app's "New task" dialog. */
+.dialog {
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--elevation-lg);
+  padding: clamp(20px, 2.4vw, 28px);
+}
+.title {
+  font-size: var(--type-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.sub {
+  margin-top: 6px;
+  font-size: var(--type-sm);
+  color: var(--text-secondary);
+}
+
+/* The input's own text is transparent; the backdrop under it draws the same text with highlights. */
+.field {
+  position: relative;
+  margin-top: 18px;
+  border: 1px solid var(--border-input-hover);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.field:focus-within {
+  border-color: var(--brand-red);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-red) 14%, transparent);
+}
+.backdrop,
+.input {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: var(--type-base);
+  line-height: 24px;
+  letter-spacing: 0;
+  padding: 11px 14px;
+  white-space: pre;
+}
+/* The track is clipped to the input's text box, so coloured text never runs into the padding. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  color: var(--text-primary);
+  pointer-events: none;
+}
+.track {
+  overflow: hidden;
+}
+.input {
+  position: relative;
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text-primary);
+}
+.input:focus-visible {
+  outline: none;
+}
+.input::selection {
+  background: color-mix(in srgb, var(--focus-ring) 30%, transparent);
+  color: transparent;
+}
+.mark {
+  border-radius: 3px;
+  color: var(--mark-fg);
+  background: var(--mark-bg);
+}
+
+.mark,
+.chip {
+  --mark-fg: var(--label-gray-text);
+  --mark-bg: var(--label-gray-subtle);
+}
+.mark[data-kind='date'],
+.chip[data-kind='date'] {
+  --mark-fg: var(--label-blue-text);
+  --mark-bg: var(--label-blue-subtle);
+}
+.mark[data-kind='assignee'],
+.chip[data-kind='assignee'] {
+  --mark-fg: var(--label-purple-text);
+  --mark-bg: var(--label-purple-subtle);
+}
+.mark[data-kind='priority'],
+.chip[data-kind='priority'] {
+  --mark-fg: var(--label-yellow-text);
+  --mark-bg: var(--label-yellow-subtle);
+}
+.mark[data-kind='label'],
+.chip[data-kind='label'] {
+  --mark-fg: var(--label-green-text);
+  --mark-bg: var(--label-green-subtle);
+}
+.mark[data-kind='project'],
+.chip[data-kind='project'] {
+  --mark-fg: var(--label-indigo-text);
+  --mark-bg: var(--label-indigo-subtle);
+}
+.mark[data-kind='link'],
+.chip[data-kind='link'] {
+  --mark-fg: var(--label-red-text);
+  --mark-bg: var(--label-red-subtle);
+}
+
+.understood {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: var(--type-sm);
+}
+.understoodLabel {
+  color: var(--text-secondary);
+}
+.chips {
+  display: contents;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mark-bg);
+  color: var(--mark-fg);
+  font-weight: var(--weight-medium);
+  animation: chipIn 280ms var(--ease-site) both;
+}
+.chip[data-unresolved] {
+  --mark-fg: var(--danger);
+  background: transparent;
+  border: 1px dashed var(--danger);
+}
+.none {
+  color: var(--text-muted);
+}
+.taskName {
+  margin-top: 12px;
+  font-size: var(--type-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.taskName strong {
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+}
+.key {
+  margin-left: 6px;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--type-xs);
+  color: var(--text-muted);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--type-sm);
+}
+.try {
+  color: var(--text-secondary);
+}
+.example {
+  padding: 5px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-sm);
+  cursor: pointer;
+}
+.example:hover {
+  border-color: var(--border-input-hover);
+}
+.example[aria-pressed='true'] {
+  border-color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+}
+.example:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.directory {
+  flex-basis: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--type-xs);
+  color: var(--text-muted);
+}
+@keyframes chipIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    animation: none;
+  }
+}

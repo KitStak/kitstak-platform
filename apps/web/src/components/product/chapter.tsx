@@ -7,8 +7,6 @@ export interface Feature {
 
 interface ChapterProps {
   readonly id: string;
-  /** Two-digit chapter number, set in the display face. */
-  readonly index: string;
   readonly label: string;
   readonly title: string;
   readonly lead: string;
@@ -29,7 +27,6 @@ interface ChapterProps {
 /** One numbered chapter of a product page: heading and feature list beside a sticky visual. */
 export function Chapter({
   id,
-  index,
   label,
   title,
   lead,
@@ -52,7 +49,6 @@ export function Chapter({
         >
           <div className={styles.copy}>
             <p className={styles.label} data-reveal>
-              <span className={`numeral ${styles.index}`}>{index}</span>
               {label}
             </p>
             <h2 id={headingId} className={`h2 ${styles.title}`} data-reveal>
