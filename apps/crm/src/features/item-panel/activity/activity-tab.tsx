@@ -5,7 +5,7 @@
  * using the real cell displays (a status pill becomes a status pill). Filter by column or person.
  */
 import { useMemo, useState } from 'react';
-import { ArrowRight, Bot, ChevronDown, Columns3, RotateCw, UserRound, X } from 'lucide-react';
+import { ArrowRight, Bot, ChevronDown, Columns3, RotateCw, UserRound, Warehouse, X } from 'lucide-react';
 import {
   Avatar,
   Button,
@@ -21,8 +21,10 @@ import {
   cn,
 } from '@/components/ui';
 import { Cell, ColumnTypeIcon, type CellBoard } from '@/features/cells';
+import { WarehouseDetails, WarehouseHeadline, WarehouseMark } from '@/features/crm/records/warehouse-entry';
 import { errorMessage, useItemActivity } from '@/lib/hooks';
 import type { ActivityDto, ColumnDto, ItemDto, UserSummaryDto } from '@/server/services/contracts/dto';
+import type { WmsOrderActivityDto } from '@/server/services/wms-link-contracts';
 import {
   NO_FILTER,
   activityPreview,
@@ -31,7 +33,10 @@ import {
   groupByDay,
   isValueChange,
   matchesFilter,
+  mergeWarehouseActivity,
+  showsWarehouse,
   type ActivityFilter,
+  type ActivityLogRow,
 } from '../lib/activity';
 import { dayLabel, formatClock, formatExact } from '../lib/format';
 import { ActivityArt } from '../parts/illustrations';
@@ -43,6 +48,11 @@ export interface ActivityTabProps {
   readonly board: CellBoard;
   readonly users: readonly UserSummaryDto[];
   readonly term: string;
+  /**
+   * Orders of the WMS client linked to this deal or account, newest first (fix list F-65). Leave
+   * undefined when the org has no WMS or the record has no linked client.
+   */
+  readonly warehouse?: readonly WmsOrderActivityDto[];
 }
 
 const noop = () => undefined;
@@ -145,6 +155,23 @@ function Entry({
   );
 }
 
+function WarehouseEntry({ order }: { readonly order: WmsOrderActivityDto }) {
+  return (
+    <li data-testid="activity-wms-order" className="flex gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-hover">
+      <WarehouseMark className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary-text" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base text-fg">
+          <WarehouseHeadline order={order} />
+          <time dateTime={order.at} title={formatExact(order.at)} className="text-xs text-fg-muted tabular-nums">
+            {formatClock(order.at)}
+          </time>
+        </p>
+        <WarehouseDetails order={order} />
+      </div>
+    </li>
+  );
+}
+
 function MenuSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label="Loading options" className="flex flex-col gap-1 px-2.5 py-1.5">
@@ -158,7 +185,7 @@ function MenuSkeleton() {
   );
 }
 
-export function ActivityTab({ item, columns, board, users, term }: ActivityTabProps) {
+export function ActivityTab({ item, columns, board, users, term, warehouse }: ActivityTabProps) {
   const query = useItemActivity(item.id);
   const now = useNow();
   const [filter, setFilter] = useState<ActivityFilter>(NO_FILTER);
@@ -166,14 +193,17 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
   const entries = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.items), [query.data]);
   const actors = useMemo(() => distinctActors(entries), [entries]);
   const filtered = useMemo(() => entries.filter((entry) => matchesFilter(entry, filter)), [entries, filter]);
-  const days = useMemo(() => groupByDay(filtered), [filtered]);
+  const orders = useMemo(() => (warehouse && showsWarehouse(filter) ? warehouse : []), [warehouse, filter]);
+  const rows = useMemo(() => mergeWarehouseActivity(filtered, orders, Boolean(query.hasNextPage)), [filtered, orders, query.hasNextPage]);
+  const days = useMemo(() => groupByDay<ActivityLogRow>(rows, (row) => row.at), [rows]);
   const changedColumns = useMemo(() => {
     const keys = new Set(entries.map((entry) => entry.columnKey).filter((key): key is string => key !== null));
     return columns.filter((column) => keys.has(column.key));
   }, [columns, entries]);
   const hasAutomation = entries.some((entry) => entry.automationId !== null);
   const activeColumn = filter.columnKey ? columnsByKey.get(filter.columnKey) : undefined;
-  const activeActor = filter.actorId === 'automation' ? 'Automations' : actors.find((actor) => actor.id === filter.actorId)?.name;
+  const activeActor =
+    filter.actorId === 'automation' ? 'Automations' : filter.actorId === 'warehouse' ? 'Warehouse' : actors.find((actor) => actor.id === filter.actorId)?.name;
   const filtering = filter.columnKey !== null || filter.actorId !== null;
 
   const triggerClass = (active: boolean) =>
@@ -235,6 +265,11 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
                   Automations
                 </DropdownMenuRadioItem>
               ) : null}
+              {warehouse && warehouse.length > 0 ? (
+                <DropdownMenuRadioItem value="warehouse" icon={<Warehouse aria-hidden />}>
+                  Warehouse
+                </DropdownMenuRadioItem>
+              ) : null}
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -269,7 +304,7 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
             Try again
           </Button>
         </div>
-      ) : entries.length === 0 ? (
+      ) : entries.length === 0 && !warehouse?.length ? (
         <EmptyState visual={<ActivityArt />} size="sm" title="No activity yet" description={`Changes to this ${term.toLowerCase()} will be logged here.`} />
       ) : days.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center">
@@ -286,9 +321,13 @@ export function ActivityTab({ item, columns, board, users, term }: ActivityTabPr
                 {dayLabel(day.key, now)}
               </h3>
               <ol className="flex flex-col">
-                {day.entries.map((entry) => (
-                  <Entry key={entry.id} entry={entry} item={item} columnsByKey={columnsByKey} board={board} users={users} term={term} />
-                ))}
+                {day.entries.map((row) =>
+                  row.type === 'warehouse' ? (
+                    <WarehouseEntry key={`wms:${row.order.id}`} order={row.order} />
+                  ) : (
+                    <Entry key={row.entry.id} entry={row.entry} item={item} columnsByKey={columnsByKey} board={board} users={users} term={term} />
+                  ),
+                )}
               </ol>
             </section>
           ))}
