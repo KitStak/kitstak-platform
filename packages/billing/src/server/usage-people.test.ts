@@ -112,28 +112,58 @@ describe('checkPeopleAvailable', () => {
     await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(10), onFloor: 10 }).db, { orgId: ORG, adding: 1 })).resolves.toEqual({
       ok: false,
       code: 'people_limit',
-      message: 'Your plan covers 10 people. Add one more for $4.00 more per month.',
+      // Crew alone: 11 x $7 - 10 x $7 = $7.00.
+      message: 'Your plan covers 10 people. Add one more for $7.00 more per month.',
       paid: 10,
       used: 10,
     });
-    // One person, yearly, in a bundle: the bundle price per year.
+    // A plan for 1 person still pays for 5 (the Crew minimum). Yearly, next to Ledger: Ledger $169 is the
+    // largest app, so Crew is at its yearly bundle price, $7 x 12 x 0.85 x 0.8 = $57.12 a person.
     await expect(
-      checkPeopleAvailable(fakeDb({ plan: crewPlan(1, 'yearly', ['crew', 'ledger']), onFloor: 1 }).db, { orgId: ORG, adding: 1 }),
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(1, 'yearly', ['crew', 'ledger']), onFloor: 5 }).db, { orgId: ORG, adding: 1 }),
     ).resolves.toEqual({
       ok: false,
       code: 'people_limit',
-      message: 'Your plan covers 1 person. Add one more for $32.64 more per year.',
-      paid: 1,
-      used: 1,
+      message: 'Your plan covers 5 people. Add one more for $57.12 more per year.',
+      paid: 5,
+      used: 5,
+    });
+  });
+
+  it('one more person that makes Crew the largest app costs the real difference in the bill', async () => {
+    // Crew 24 x $7 = $168 is under Ledger $169: Crew is at $5.60, Ledger at $169. Total 24 x $5.60 + $169 = $303.40.
+    // With 25: Crew 25 x $7 = $175 is now the largest, so Crew pays $7 and Ledger $135.20. Total $175 + $135.20 = $310.20.
+    // One more person adds $310.20 - $303.40 = $6.80.
+    await expect(
+      checkPeopleAvailable(fakeDb({ plan: crewPlan(24, 'monthly', ['crew', 'ledger']), onFloor: 24 }).db, { orgId: ORG, adding: 1 }),
+    ).resolves.toEqual({
+      ok: false,
+      code: 'people_limit',
+      message: 'Your plan covers 24 people. Add one more for $6.80 more per month.',
+      paid: 24,
+      used: 24,
+    });
+  });
+
+  it('a plan for fewer than 5 people covers 5, because Crew charges for at least 5', async () => {
+    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(2), onFloor: 4 }).db, { orgId: ORG, adding: 1 })).resolves.toEqual({ ok: true });
+    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(2), onFloor: 5 }).db, { orgId: ORG, adding: 1 })).resolves.toEqual({
+      ok: false,
+      code: 'people_limit',
+      // 6 x $7 - 5 x $7 = $7.00.
+      message: 'Your plan covers 5 people. Add one more for $7.00 more per month.',
+      paid: 5,
+      used: 5,
     });
   });
 
   it('with no Crew tables nobody is on the floor yet', async () => {
-    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 3 })).resolves.toEqual({ ok: true });
-    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 4 })).resolves.toMatchObject({
+    // A plan for 3 covers 5, the Crew minimum.
+    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 5 })).resolves.toEqual({ ok: true });
+    await expect(checkPeopleAvailable(fakeDb({ plan: crewPlan(3), onFloor: null }).db, { orgId: ORG, adding: 6 })).resolves.toMatchObject({
       ok: false,
       used: 0,
-      paid: 3,
+      paid: 5,
     });
   });
 
