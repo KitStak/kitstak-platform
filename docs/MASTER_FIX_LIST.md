@@ -1,6 +1,6 @@
 # KitStak Master Fix List
 
-**As of Dec 1, 2026**, America/Chicago. F-71 to F-75 added Dec 7, 2026.
+**As of Dec 1, 2026**, America/Chicago. F-71 to F-75 added Dec 7, 2026. Statuses updated Dec 7, 2026 for the fixes merged that day (see [Fixed Dec 7, 2026](#fixed-dec-7-2026)).
 
 Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from the Glow Co. trial, the Nov 28 E2E, the noise audit, the PR #87 review plus live check, the live Shopify order-inflow test, and the Dec 1 cross-app check after linking. Verified fixes are removed. Status is a snapshot as of Dec 1, 2026, America/Chicago.
 
@@ -8,7 +8,7 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 ## What's still open
 
-**73 items are still open, and 2 are fixed but need a retest. 12 are P0:** they block a real program, bill the wrong amount, or can ship a cancelled or edited Shopify order.
+**62 items are still open, and 12 are fixed but need a retest. 4 open items are P0:** they block a real program or bill the wrong amount.
 
 PR #87 cleaned WMS list chrome, Pulse Home wording, and Projects setup copy. It did not fix kit allocation, billing dates, returns, pickups, fee rules, or the four-way revenue split. The live Shopify test on Dec 1 added 18 WMS items, including two P0s: cancellations and edits do not sync. The cross-app check after linking added 6 more, including a P0: WMS shipments still never reach Pulse or CRM. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
@@ -40,31 +40,59 @@ PR #87 cleaned WMS list chrome, Pulse Home wording, and Projects setup copy. It 
 
 | Status | Count |
 | --- | ---: |
-| open | 70 |
+| open | 59 |
 | regression | 2 |
 | partly fixed | 1 |
-| needs retest | 2 |
+| needs retest | 12 |
+| closed | 1 |
 
 Eighteen items (F-47 to F-64) come from the live Shopify test, and six (F-65 to F-70) from the cross-app check after linking, both on Dec 1, 2026. Test data changed during the link-up: project BTGC is now linked to the WMS client, and Pulse job J-1004 was created from the CRM deal. Two items are regressions from PR #87 (F-10, F-30). One is partly fixed (F-31). Several E2E items are still listed as open and marked not re-verified since Nov 28, 2026. Five items (F-71 to F-75) come from the bug list check on Dec 7, 2026.
 
 Where money should live, from the trial: WMS owns the contract, the rate card, and the bill. Pulse owns internal labor and margin, with revenue fed from the WMS bill. Projects owns onboarding tasks, not revenue. CRM owns the relationship and a deal value labelled monthly or projected.
+
+## Fixed Dec 7, 2026
+
+Merged to main on Dec 7, 2026. Each item is marked needs retest until it is checked live. F-09 is closed as by design.
+
+| ID | Pri | App | Screen | PR | Still to do in production |
+| --- | --- | --- | --- | --- | --- |
+| F-02 | P0 | WMS | 3PL Billing > Calculate | [#138](https://github.com/KitStak/kitstak-platform/pull/138) | Run the rate card audit, then recalculate the November draft bills before approving them. |
+| F-04 | P0 | WMS | Return station > Quarantine | [#136](https://github.com/KitStak/kitstak-platform/pull/136) | Run the quarantine backfill: dry run first, then `--apply`. |
+| F-05 | P0 | WMS | 3PL Billing > fee conditions | [#138](https://github.com/KitStak/kitstak-platform/pull/138) | Run the rate card audit (`billing:rate-card-audit`) and fix any fee it lists. |
+| F-08 | P0 | Suite | WMS bill, Projects BTGC2, Pulse J-1003, CRM deal | [#140](https://github.com/KitStak/kitstak-platform/pull/140) | None. Pulse migration 0020 was applied Dec 7. Set each job's revenue source on the job. |
+| F-47 | P0 | WMS | Shopify channel > order download | [#133](https://github.com/KitStak/kitstak-platform/pull/133) | None. |
+| F-48 | P0 | WMS | Shopify channel > order download | [#133](https://github.com/KitStak/kitstak-platform/pull/133) | None. |
+| F-65 | P0 | Suite | WMS to Pulse / CRM after linking | [#140](https://github.com/KitStak/kitstak-platform/pull/140), [#134](https://github.com/KitStak/kitstak-platform/pull/134) | None. Pulse migration 0020 was applied Dec 7. The app links prompt is still F-68. |
+| F-71 | P1 | Projects | Programs > DUDE task order | [#135](https://github.com/KitStak/kitstak-platform/pull/135) | Projects migration 0009 was applied Dec 7 and rewrote 0 keys. Check that DUDE-22 and DUDE-23 now sort and save. |
+| F-73 | P1 | Suite | Programs > Pulse job J-26137 | [#135](https://github.com/KitStak/kitstak-platform/pull/135) | Run the cancelled builds script: dry run, then `--apply --credit-closed`. Closed months stay as they are; a matching credit posts in the current month. |
+| F-74 | P1 | WMS | Work orders > component picking | [#137](https://github.com/KitStak/kitstak-platform/pull/137) | Confirm what the DUDE fewest lots rule orders by (the rule now drives work order picking). |
+
+Production commands (from the repo root with deploy/secrets.env):
+
+```bash
+node deploy/with-prod-db.mjs pnpm --filter kitstak-wms exec tsx scripts/quarantine-backfill.ts
+node deploy/with-prod-db.mjs pnpm --filter kitstak-wms run billing:rate-card-audit
+node deploy/with-prod-db.mjs pnpm -F kitstak-pulse programs:cancelled-builds <org-slug>
+```
+
+Add `--apply` to the backfill, and `--apply --credit-closed` to the cancelled builds script, after reviewing the dry run.
 
 ## P0, as of Dec 1, 2026
 
 Recorded status, not a live checklist. This page is updated when an item is fixed.
 
 - [ ] **F-01** · P0 · WMS · Bug · open — Shipment order > Create new job: Kit to Order never allocates.
-- [ ] **F-02** · P0 · WMS · Money · open — 3PL Billing > Calculate: Activity done after about 6 PM Chicago is dated the next day.
+- [ ] **F-02** · P0 · WMS · Money · needs retest — 3PL Billing > Calculate: Activity done after about 6 PM Chicago is dated the next day.
 - [ ] **F-03** · P0 · WMS · Bug · open — Return station: Receiving a return failed: "Pack type Each was not shipped on the order (Return Process: Pack type match)" because orders shipped as Case.
-- [ ] **F-04** · P0 · WMS · Bug · open — Return station > Quarantine: Quarantined kit K204 lands at BGT-RET-01 with status "Stock" and free qty 1, so it can be allocated.
-- [ ] **F-05** · P0 · WMS · Money · open — 3PL Billing > fee conditions: Receiving fees are "weight < 40" and "weight > 40"; a case of exactly 40 lb matches neither.
+- [ ] **F-04** · P0 · WMS · Bug · needs retest — Return station > Quarantine: Quarantined kit K204 lands at BGT-RET-01 with status "Stock" and free qty 1, so it can be allocated.
+- [ ] **F-05** · P0 · WMS · Money · needs retest — 3PL Billing > fee conditions: Receiving fees are "weight < 40" and "weight > 40"; a case of exactly 40 lb matches neither.
 - [ ] **F-06** · P0 · WMS · Money · open — Order types / Ship / VAS fees: No customer pickup (will-call) order type or ship method; Ship requires an active label.
 - [ ] **F-07** · P0 · WMS · Money · open — 3PL Billing fees / header: No "first piece included, $X each additional" rule (workaround: $2.50 per order + $0.50 every piece, because the $0.35 label is already in the $3.00 order fee).
-- [ ] **F-08** · P0 · Suite · Money · open — WMS bill, Projects BTGC2, Pulse J-1003, CRM deal: Four apps show four revenues for the same day: WMS draft bill $3,023 (expected $3,017); Projects BTGC2 $1,154 (218 × $3.00 + $500 setup, no receiving, returns or pickups); Pulse J-1003 $500 (setup fee only) against $1,306.80 labor, −161% margin; CRM deal $22,018 (projected monthly) with chip "1 program · $1,154 this month".
-- [ ] **F-09** · P0 · Suite · Infra · open — Plan / checkout (Stripe): On Nov 28, bundling CRM + WMS and continuing to checkout on this trial account opened live Stripe (session ID starts with cs_live_), not test mode.
-- [ ] **F-47** · P0 · WMS · Bug · open — Shopify channel > order download: Shopify cancellations are not synced.
-- [ ] **F-48** · P0 · WMS · Bug · open — Shopify channel > order download: Shopify order edits are not synced.
-- [ ] **F-65** · P0 · Suite · Money · open — WMS to Pulse / CRM after linking: WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal.
+- [ ] **F-08** · P0 · Suite · Money · needs retest — WMS bill, Projects BTGC2, Pulse J-1003, CRM deal: Four apps show four revenues for the same day: WMS draft bill $3,023 (expected $3,017); Projects BTGC2 $1,154 (218 × $3.00 + $500 setup, no receiving, returns or pickups); Pulse J-1003 $500 (setup fee only) against $1,306.80 labor, −161% margin; CRM deal $22,018 (projected monthly) with chip "1 program · $1,154 this month".
+- [x] **F-09** · P0 · Suite · Infra · closed — Plan / checkout (Stripe): On Nov 28, bundling CRM + WMS and continuing to checkout on this trial account opened live Stripe (session ID starts with cs_live_), not test mode.
+- [ ] **F-47** · P0 · WMS · Bug · needs retest — Shopify channel > order download: Shopify cancellations are not synced.
+- [ ] **F-48** · P0 · WMS · Bug · needs retest — Shopify channel > order download: Shopify order edits are not synced.
+- [ ] **F-65** · P0 · Suite · Money · needs retest — WMS to Pulse / CRM after linking: WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal.
 
 Full detail for each P0 item is in [Full list](#full-list).
 
@@ -74,8 +102,8 @@ Recorded status from the storefront-to-WMS run on Dec 1, 2026, America/Chicago. 
 
 | ID | Pri | Type | Status | Screen | What's wrong |
 | --- | --- | --- | --- | --- | --- |
-| F-47 | P0 | Bug | open | Shopify channel > order download | Shopify cancellations are not synced. #1011 was cancelled and fully refunded at 6:34 PM Chicago; SO000007 stayed Open and allocatable after two scheduled downloads (6:37 and 6:43). |
-| F-48 | P0 | Bug | open | Shopify channel > order download | Shopify order edits are not synced. #1009 was edited from qty 3 to 2 ($144 to $96) at 6:35 PM Chicago; SO000009 still showed qty 3 and $144 after the same download runs. |
+| F-47 | P0 | Bug | needs retest | Shopify channel > order download | Shopify cancellations are not synced. #1011 was cancelled and fully refunded at 6:34 PM Chicago; SO000007 stayed Open and allocatable after two scheduled downloads (6:37 and 6:43). |
+| F-48 | P0 | Bug | needs retest | Shopify channel > order download | Shopify order edits are not synced. #1009 was edited from qty 3 to 2 ($144 to $96) at 6:35 PM Chicago; SO000009 still showed qty 3 and $144 after the same download runs. |
 | F-49 | P1 | Missing | open | Shopify channel / Returns | A post-ship refund in Shopify creates no RMA, return, or alert in WMS. #1003 (SO000006), already shipped, had its $24 item refunded with restock on in Shopify. |
 | F-50 | P1 | Money | open | Shipment order totals (Shopify import) | Imported order totals only add line prices, so shipping, discounts, and tax are dropped. Shipping and tax are stored as $0. #1003 shows $24 in WMS against Shopify's $32; #1005 shows $98 against $103.20 (Express, with BGTEST10 taking 10% off). |
 | F-51 | P1 | Missing | open | Shipment order carrier / service (Shopify import) | Shopify shipping methods (Standard, Express) are not mapped. Carrier, service, and requested option were None on every imported order. |
@@ -99,8 +127,8 @@ Not listed as WMS bugs: storefront pickup was unavailable (Shopify said "No loca
 
 Trackable list:
 
-- [ ] **F-47** · P0 · WMS · Bug · open — Shopify channel > order download: Shopify cancellations are not synced.
-- [ ] **F-48** · P0 · WMS · Bug · open — Shopify channel > order download: Shopify order edits are not synced.
+- [ ] **F-47** · P0 · WMS · Bug · needs retest — Shopify channel > order download: Shopify cancellations are not synced.
+- [ ] **F-48** · P0 · WMS · Bug · needs retest — Shopify channel > order download: Shopify order edits are not synced.
 - [ ] **F-49** · P1 · WMS · Missing · open — Shopify channel / Returns: A post-ship refund in Shopify creates no RMA, return, or alert in WMS.
 - [ ] **F-50** · P1 · WMS · Money · open — Shipment order totals (Shopify import): Imported order totals only add line prices, so shipping, discounts, and tax are dropped.
 - [ ] **F-51** · P1 · WMS · Missing · open — Shipment order carrier / service (Shopify import): Shopify shipping methods (Standard, Express) are not mapped.
@@ -126,7 +154,7 @@ Recorded after linking project BTGC to the WMS client and creating Pulse job J-1
 
 | ID | Pri | App | Type | Status | Screen | What's wrong |
 | --- | --- | --- | --- | --- | --- | --- |
-| F-65 | P0 | Suite | Money | open | WMS to Pulse / CRM after linking | WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal. Pulse J-1004, program BTGC2, and Pulse Home all show $0 revenue, $0 cost, and 0 orders. Missing from Pulse and CRM: the 9 imported Shopify orders (SO000004 to SO000012), the SO000006 shipment, tracking 1ZKS15620323632438, and the $13.70 label cost. The CRM deal Updates and Activity tabs have no WMS entries. Revenue for today's work may also wait on the next automatic bill run (see F-07); the gap is not only missing links. Related money-model issue: F-08. |
+| F-65 | P0 | Suite | Money | needs retest | WMS to Pulse / CRM after linking | WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal. Pulse J-1004, program BTGC2, and Pulse Home all show $0 revenue, $0 cost, and 0 orders. Missing from Pulse and CRM: the 9 imported Shopify orders (SO000004 to SO000012), the SO000006 shipment, tracking 1ZKS15620323632438, and the $13.70 label cost. The CRM deal Updates and Activity tabs have no WMS entries. Revenue for today's work may also wait on the next automatic bill run (see F-07); the gap is not only missing links. Related money-model issue: F-08. |
 | F-66 | P1 | Projects | Missing | open | Project Client 360 | Client 360 copy says "Link a Pulse job to see what this work earns…", but there is no Link a Pulse job control. The only button is "Track profit for this project", which opens Pulse. |
 | F-67 | P2 | Projects | Missing | open | Project Client 360 > Warehouse | After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001. There is no per-order or shipment detail (SO000006, tracking, or the $13.70 label), and no tasks were generated from WMS orders. |
 | F-68 | P1 | Suite | Missing | open | WMS client / app links | Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects. After the Projects link, the WMS client shows only the Projects chip, with no CRM or Pulse link. Nothing notifies or prompts the user to link the apps after a Shopify connection or a Won deal. See also F-29 (create the client once). |
@@ -139,7 +167,7 @@ Re-confirmed and not added again: Pulse Home still says no job is at risk, or $0
 
 Trackable list:
 
-- [ ] **F-65** · P0 · Suite · Money · open — WMS to Pulse / CRM after linking: WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal.
+- [ ] **F-65** · P0 · Suite · Money · needs retest — WMS to Pulse / CRM after linking: WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal.
 - [ ] **F-66** · P1 · Projects · Missing · open — Project Client 360: Client 360 copy says "Link a Pulse job to see what this work earns…", but there is no Link a Pulse job control.
 - [ ] **F-67** · P2 · Projects · Missing · open — Project Client 360 > Warehouse: After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001.
 - [ ] **F-68** · P1 · Suite · Missing · open — WMS client / app links: Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects.
@@ -154,18 +182,18 @@ Added from the KitStak bug list on Dec 7, 2026, after checking what merged since
 
 | ID | Pri | App | Type | Status | Screen | What's wrong |
 | --- | --- | --- | --- | --- | --- | --- |
-| F-71 | P1 | Projects | Bug | open | Programs > DUDE task order | DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown. |
+| F-71 | P1 | Projects | Bug | needs retest | Programs > DUDE task order | DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown. |
 | F-72 | P2 | Projects | Bug | needs retest | Programs > Quick add build | Quick add build dropped the WO from the build title (for example `build 817 DW-FP-18-10 WO1462 fri` gave `DW-FP-18-10 · Dec 4`), so builds had to be renamed by hand. PR #108 (merged Dec 3) reads the WO and puts it in the title. |
-| F-73 | P1 | Suite | Money | open | Programs > Pulse job J-26137 | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed. |
-| F-74 | P1 | WMS | Bug | open | Work orders > component picking | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant. |
+| F-73 | P1 | Suite | Money | needs retest | Programs > Pulse job J-26137 | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed. |
+| F-74 | P1 | WMS | Bug | needs retest | Work orders > component picking | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant. |
 | F-75 | P2 | WMS | Bug | needs retest | Work orders > Print kit barcode | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO. |
 
 Trackable list:
 
-- [ ] **F-71** · P1 · Projects · Bug · open · Programs > DUDE task order: DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023).
+- [ ] **F-71** · P1 · Projects · Bug · needs retest · Programs > DUDE task order: DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023).
 - [ ] **F-72** · P2 · Projects · Bug · needs retest · Programs > Quick add build: Quick add build dropped the WO from the build title, so builds had to be renamed by hand.
-- [ ] **F-73** · P1 · Suite · Money · open · Programs > Pulse job J-26137: Pulse still holds output from 19 cancelled builds, about 11,000 packs and $14,511.73 too high.
-- [ ] **F-74** · P1 · WMS · Bug · open · Work orders > component picking: Picking ignored the "DUDE fewest lots" allocation rule.
+- [ ] **F-73** · P1 · Suite · Money · needs retest · Programs > Pulse job J-26137: Pulse still holds output from 19 cancelled builds, about 11,000 packs and $14,511.73 too high.
+- [ ] **F-74** · P1 · WMS · Bug · needs retest · Work orders > component picking: Picking ignored the "DUDE fewest lots" allocation rule.
 - [ ] **F-75** · P2 · WMS · Bug · needs retest · Work orders > Print kit barcode: Label template choice is fixed; LOT, WO and QTY on a label printed from a built WO still need a check.
 
 Full detail for F-71 through F-75 is in [Full list](#full-list).
@@ -179,14 +207,14 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | ID | Pri | App | Type | Status | Screen | What's wrong |
 | --- | --- | --- | --- | --- | --- | --- |
 | F-01 | P0 | WMS | Bug | open | Shipment order > Create new job | Kit to Order never allocates. The allocator looks for stock of the kit SKU, not its components: "GLW-K201-F26 needs 1, 0 allocatable: no stock in this warehouse". All 65 Glow Co. kit orders failed. The same failure hit BGT-KIT-1 in the Nov 28 E2E ("needs 5, 0 allocatable"). Product help text still says "Assembled per order from its components at pick time." Switching to Kit to Stock with open orders gave no warning. Work orders only support kit-to-stock kits (KS-08). |
-| F-02 | P0 | WMS | Money | open | 3PL Billing > Calculate | Activity done after about 6 PM Chicago is dated the next day. "Current period to date" (11/30-11/30) returned $0.00 after all receiving, shipping and returns; a custom range 11/30-12/01 billed $3,023. The $0.00 bill still showed a "Successful" badge and "Calculation complete", with every fee saying "No activity in this period". |
+| F-02 | P0 | WMS | Money | needs retest | 3PL Billing > Calculate | Activity done after about 6 PM Chicago is dated the next day. "Current period to date" (11/30-11/30) returned $0.00 after all receiving, shipping and returns; a custom range 11/30-12/01 billed $3,023. The $0.00 bill still showed a "Successful" badge and "Calculation complete", with every fee saying "No activity in this period". |
 | F-03 | P0 | WMS | Bug | open | Return station | Receiving a return failed: "Pack type Each was not shipped on the order (Return Process: Pack type match)" because orders shipped as Case. The only workaround was turning off the company-wide Pack type match setting. Save is below the fold; the toggle alone does not persist. The setting is still off in the sandbox. |
-| F-04 | P0 | WMS | Bug | open | Return station > Quarantine | Quarantined kit K204 lands at BGT-RET-01 with status "Stock" and free qty 1, so it can be allocated. |
-| F-05 | P0 | WMS | Money | open | 3PL Billing > fee conditions | Receiving fees are "weight < 40" and "weight > 40"; a case of exactly 40 lb matches neither. Storage tiers read 1-99 / 99-499 / 499-inf, so 99 and 499 sit in two tiers. |
+| F-04 | P0 | WMS | Bug | needs retest | Return station > Quarantine | Quarantined kit K204 lands at BGT-RET-01 with status "Stock" and free qty 1, so it can be allocated. |
+| F-05 | P0 | WMS | Money | needs retest | 3PL Billing > fee conditions | Receiving fees are "weight < 40" and "weight > 40"; a case of exactly 40 lb matches neither. Storage tiers read 1-99 / 99-499 / 499-inf, so 99 and 499 sit in two tiers. |
 | F-06 | P0 | WMS | Money | open | Order types / Ship / VAS fees | No customer pickup (will-call) order type or ship method; Ship requires an active label. The two Glow Co. pickups were marked by a note, got labels, appeared on the EOD manifest (218 packages; 216 really went to a carrier), and billed as $3 ecommerce orders ($6 extra versus $1.75 each). Customer pickup and return additional item only bill when someone logs a VAS operation by hand (Reference number required). Restocking a second unit does not create the $0.50 fee. |
 | F-07 | P0 | WMS | Money | open | 3PL Billing fees / header | No "first piece included, $X each additional" rule (workaround: $2.50 per order + $0.50 every piece, because the $0.35 label is already in the $3.00 order fee). No one-time fee (only Recurring, so a $500 setup would bill every period). No bill-on-day-of-month setting. After approval the header says "Next auto-run 12/30/2026 bills 11/30/2026 to 12/29/2026"; storage would bill at period end, not on the 1st. The $500 setup and $700 programming never landed on the WMS bill. Kitting work orders create no billable or VAS activity, and the rate card has no kitting line. The Dec 1 cross-app check also found that today's SO000006 shipment will not be billed until that 12/30 auto-run (last run 11/30), and the $13.70 label cost is not a charge line, so Pulse has no bill line for today's work (see F-65 and F-08). |
-| F-08 | P0 | Suite | Money | open | WMS bill, Projects BTGC2, Pulse J-1003, CRM deal | Four apps show four revenues for the same day: WMS draft bill $3,023 (expected $3,017); Projects BTGC2 $1,154 (218 × $3.00 + $500 setup, no receiving, returns or pickups); Pulse J-1003 $500 (setup fee only) against $1,306.80 labor, −161% margin; CRM deal $22,018 (projected monthly) with chip "1 program · $1,154 this month". Pulse did not pick up $654 per-order revenue after a Projects build ("Pulse is $654.00 off. Last sync 1 hour ago"). Creating a Pulse job from a won deal pastes the whole $22,017.50 as one job's revenue at "Job margin 100% Healthy" / Profit $22,017.50 with $0 cost (review also showed $19,800). Projects booked the setup fee as Nov 30 revenue ("First month with revenue") before the contract starts, and a Pulse card also showed "Revenue this month $0.00" beside $500 job-to-date. The rate card was typed in three places. Units were logged a second time as a Projects build so Pulse could see them ("Units for this job come from builds in Projects."). |
-| F-09 | P0 | Suite | Infra | open | Plan / checkout (Stripe) | On Nov 28, bundling CRM + WMS and continuing to checkout on this trial account opened live Stripe (session ID starts with cs_live_), not test mode. Stripe Link also opened a sign-in code prompt for the account email. The page showed 10 days free, then $3,084.48 per year starting December 8, 2026, $0.00 due today. Stopped before a card was entered. |
+| F-08 | P0 | Suite | Money | needs retest | WMS bill, Projects BTGC2, Pulse J-1003, CRM deal | Four apps show four revenues for the same day: WMS draft bill $3,023 (expected $3,017); Projects BTGC2 $1,154 (218 × $3.00 + $500 setup, no receiving, returns or pickups); Pulse J-1003 $500 (setup fee only) against $1,306.80 labor, −161% margin; CRM deal $22,018 (projected monthly) with chip "1 program · $1,154 this month". Pulse did not pick up $654 per-order revenue after a Projects build ("Pulse is $654.00 off. Last sync 1 hour ago"). Creating a Pulse job from a won deal pastes the whole $22,017.50 as one job's revenue at "Job margin 100% Healthy" / Profit $22,017.50 with $0 cost (review also showed $19,800). Projects booked the setup fee as Nov 30 revenue ("First month with revenue") before the contract starts, and a Pulse card also showed "Revenue this month $0.00" beside $500 job-to-date. The rate card was typed in three places. Units were logged a second time as a Projects build so Pulse could see them ("Units for this job come from builds in Projects."). |
+| F-09 | P0 | Suite | Infra | closed | Plan / checkout (Stripe) | On Nov 28, bundling CRM + WMS and continuing to checkout on this trial account opened live Stripe (session ID starts with cs_live_), not test mode. Stripe Link also opened a sign-in code prompt for the account email. The page showed 10 days free, then $3,084.48 per year starting December 8, 2026, $0.00 due today. Stopped before a card was entered. |
 | F-10 | P1 | Pulse | Bug | regression | Pulse Home | After PR #87 the header says "No job is losing money or at risk" while 2 open alerts flag J-1003 at −13% margin. That job is missing from "Jobs that need you". Cause: profit.ts now excludes program_job from losing / at-risk counts when programs are enabled, and no Programs-level risk line was added. The older contradiction "Every open job is on track" plus "1 job needs you" is fixed, and the empty card now points at alerts. Alerts did exist at −13% (the trial had also seen "Nothing needs you right now" at −161.4%). |
 | F-11 | P1 | CRM | Misleading | open | Deal chips / Profit tab | The Glow Co. deal still offered only "Won, no Pulse job yet" / "New Pulse job from this deal" (or "Create Pulse job from this deal") even though J-1003 already existed. There is no way to link an existing Pulse job to the deal. The Dec 1 cross-app check confirmed this: using that button created a duplicate job, J-1004 (Planned, $22,017.50), next to J-1003 for the same client. J-1003 still does not appear in Pulse job lists, and /jobs/J-1003 redirects to /programs/BTGC2 (F-18). The older Projects message "No WMS client is connected to this project yet" is outdated: project BTGC is now linked to the WMS client. |
 | F-12 | P1 | CRM | Misleading | open | Deals board / deal panel / account | Won deal still at 80% close probability with forecast 17,614; grouped under "This quarter" not "Closed won"; Next step still "Discovery call with Maya Chen"; Owner and Expected close blank. Account Pipeline value 22,017.50 on a deal that is already Won. $22,018 is the projected monthly value but is labelled Deal value. |
@@ -224,8 +252,8 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | F-44 | P2 | Projects | Bug | open | Automations / Forms / notification email | Deal-won automation ran on a poll or after Check now, not instantly; it did then create project New deal (key ND) with 8 tasks (KS-26). A public form created a task with SO000001 in the description, but Linked records stayed empty (KS-28). Notification emails can only go to the account email (KS-31). Saves took 9-20 seconds (KS-25). |
 | F-45 | P2 | Suite | Infra | open | Pulse alerts CSV / WMS scheduled-report subjects | PR #87 renamed Pulse alerts CSV severity from "Heads up" to "Warning", sentence-cased WMS scheduled-report email subjects, and renamed "End Of The Day" to "End of the day". Existing BG-TEST schedule subjects will change. |
 | F-46 | P2 | Suite | Bug | open | E2E leftovers from Nov 28 | Still-relevant E2E items not already covered above, not re-verified since Nov 28: trial banners said Dec 9 while billing and Stripe said Dec 8 (KS-04); sample deals installed with no owners and $0 values (KS-06); a billing-only invite blocked Add user in WMS with "A user with this email already exists" (KS-09); Deals selection bar said "2 Deals selected" after renaming one (KS-10); Getting started stayed at 0% after a toast that the workspace was ready (KS-11); 28 CRM automation recipes have no email action (KS-12); PO side panel showed Client None while order details showed BG-TEST Client (KS-13); vendor shipping and billing read "No address on file" (KS-14); a PO draft disappeared and came back with one product, not cleanly reproduced (KS-15); contact delete had no confirm, then an empty-state banner over still-visible group headers (KS-17); /returns returned 404 (KS-18; Return station did work in the trial); the app catalog stayed on "Loading the app catalog…" (KS-19); Excel export did not download immediately and appeared later in history (KS-20); automations badges flickered 3 vs 1 in CRM and 0 then 1 in Projects (KS-21, KS-27). |
-| F-47 | P0 | WMS | Bug | open | Shopify channel > order download | Shopify cancellations are not synced. #1011 was cancelled and fully refunded at 6:34 PM Chicago; SO000007 stayed Open and allocatable after two scheduled downloads (6:37 and 6:43). |
-| F-48 | P0 | WMS | Bug | open | Shopify channel > order download | Shopify order edits are not synced. #1009 was edited from qty 3 to 2 ($144 to $96) at 6:35 PM Chicago; SO000009 still showed qty 3 and $144 after the same download runs. |
+| F-47 | P0 | WMS | Bug | needs retest | Shopify channel > order download | Shopify cancellations are not synced. #1011 was cancelled and fully refunded at 6:34 PM Chicago; SO000007 stayed Open and allocatable after two scheduled downloads (6:37 and 6:43). |
+| F-48 | P0 | WMS | Bug | needs retest | Shopify channel > order download | Shopify order edits are not synced. #1009 was edited from qty 3 to 2 ($144 to $96) at 6:35 PM Chicago; SO000009 still showed qty 3 and $144 after the same download runs. |
 | F-49 | P1 | WMS | Missing | open | Shopify channel / Returns | A post-ship refund in Shopify creates no RMA, return, or alert in WMS. #1003 (SO000006), already shipped, had its $24 item refunded with restock on in Shopify. |
 | F-50 | P1 | WMS | Money | open | Shipment order totals (Shopify import) | Imported order totals only add line prices, so shipping, discounts, and tax are dropped. Shipping and tax are stored as $0. #1003 shows $24 in WMS against Shopify's $32; #1005 shows $98 against $103.20 (Express, with BGTEST10 taking 10% off). |
 | F-51 | P1 | WMS | Missing | open | Shipment order carrier / service (Shopify import) | Shopify shipping methods (Standard, Express) are not mapped. Carrier, service, and requested option were None on every imported order. |
@@ -242,16 +270,16 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | F-62 | P2 | WMS | Misleading | open | Connect Shopify store / connection settings | Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front. Shop location had to be linked to TEAM21, the only option, before settings would save. |
 | F-63 | P2 | WMS | Misleading | open | Shopify connection > download interval | The minimum download interval is 5 minutes. Entering 1 is silently corrected to 5. |
 | F-64 | P2 | WMS | Missing | open | Shopify connection settings | There is no SKU-mapping setting in the Shopify connection. |
-| F-65 | P0 | Suite | Money | open | WMS to Pulse / CRM after linking | WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal. Pulse J-1004, program BTGC2, and Pulse Home all show $0 revenue, $0 cost, and 0 orders. Missing from Pulse and CRM: the 9 imported Shopify orders (SO000004 to SO000012), the SO000006 shipment, tracking 1ZKS15620323632438, and the $13.70 label cost. The CRM deal Updates and Activity tabs have no WMS entries. Revenue for today's work may also wait on the next automatic bill run (see F-07); the gap is not only missing links. Related money-model issue: F-08. |
+| F-65 | P0 | Suite | Money | needs retest | WMS to Pulse / CRM after linking | WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal. Pulse J-1004, program BTGC2, and Pulse Home all show $0 revenue, $0 cost, and 0 orders. Missing from Pulse and CRM: the 9 imported Shopify orders (SO000004 to SO000012), the SO000006 shipment, tracking 1ZKS15620323632438, and the $13.70 label cost. The CRM deal Updates and Activity tabs have no WMS entries. Revenue for today's work may also wait on the next automatic bill run (see F-07); the gap is not only missing links. Related money-model issue: F-08. |
 | F-66 | P1 | Projects | Missing | open | Project Client 360 | Client 360 copy says "Link a Pulse job to see what this work earns…", but there is no Link a Pulse job control. The only button is "Track profit for this project", which opens Pulse. |
 | F-67 | P2 | Projects | Missing | open | Project Client 360 > Warehouse | After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001. There is no per-order or shipment detail (SO000006, tracking, or the $13.70 label), and no tasks were generated from WMS orders. |
 | F-68 | P1 | Suite | Missing | open | WMS client / app links | Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects. After the Projects link, the WMS client shows only the Projects chip, with no CRM or Pulse link. Nothing notifies or prompts the user to link the apps after a Shopify connection or a Won deal. See also F-29 (create the client once). |
 | F-69 | P1 | Suite | Bug | open | CRM Home / Projects Home | At about 7 PM CT on Dec 1, 2026, the CRM and Projects home pages showed "Wednesday, December 2", which is the UTC date rather than America/Chicago. |
 | F-70 | P1 | Suite | Bug | open | WMS app switcher | The WMS app switcher sends WMS to http://localhost:3000 and CRM to crm-kitstakllc.vercel.app instead of the production domains (wms.kitstak.app and crm.kitstak.app). |
-| F-71 | P1 | Projects | Bug | open | Programs > DUDE task order | DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown. |
+| F-71 | P1 | Projects | Bug | needs retest | Programs > DUDE task order | DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown. |
 | F-72 | P2 | Projects | Bug | needs retest | Programs > Quick add build | Quick add build dropped the WO from the build title (for example `build 817 DW-FP-18-10 WO1462 fri` gave `DW-FP-18-10 · Dec 4`), so builds had to be renamed by hand. PR #108 (merged Dec 3) reads the WO and puts it in the title. |
-| F-73 | P1 | Suite | Money | open | Programs > Pulse job J-26137 | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed. |
-| F-74 | P1 | WMS | Bug | open | Work orders > component picking | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant. |
+| F-73 | P1 | Suite | Money | needs retest | Programs > Pulse job J-26137 | Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed. |
+| F-74 | P1 | WMS | Bug | needs retest | Work orders > component picking | Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant. |
 | F-75 | P2 | WMS | Bug | needs retest | Work orders > Print kit barcode | The print dialog ignored the label template picked. PR #116 fixed that, and PR #112 added lot, expiry, WO and qty to the Product Label. Not yet checked: LOT, WO and QTY fill in when the label is printed from a built WO. |
 
 ### Fix table
@@ -348,13 +376,13 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-02 — Activity done after about 6 PM Chicago is dated the next day
 
-- [ ] **F-02** · **P0** · WMS · Money · status: open
+- [ ] **F-02** · **P0** · WMS · Money · status: needs retest
 
 - **Screen:** 3PL Billing > Calculate
 - **What's wrong / repro:** Activity done after about 6 PM Chicago is dated the next day. "Current period to date" (11/30-11/30) returned $0.00 after all receiving, shipping and returns; a custom range 11/30-12/01 billed $3,023. The $0.00 bill still showed a "Successful" badge and "Calculation complete", with every fee saying "No activity in this period".
 - **Why it matters:** A same-day bill can show $0 and look successful. Evening warehouse work disappears from today.
 - **Suggested fix:** Date activity in the warehouse time zone (America/Chicago). Do not badge a $0 bill as Successful when the period is empty only because of the date boundary.
-- **Source / status notes:** Trial
+- **Source / status notes:** Trial; fixed in PR #138, merged Dec 7, 2026, needs a live retest. Still to do: run the rate card audit, then recalculate the November draft bills before approving them.
 
 ### F-03 — Receiving a return failed: "Pack type Each was not shipped on the order (Return Process: Pack type match)" because orders shipped as Case
 
@@ -368,23 +396,23 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-04 — Quarantined kit K204 lands at BGT-RET-01 with status "Stock" and free qty 1, so it can be allocated
 
-- [ ] **F-04** · **P0** · WMS · Bug · status: open
+- [ ] **F-04** · **P0** · WMS · Bug · status: needs retest
 
 - **Screen:** Return station > Quarantine
 - **What's wrong / repro:** Quarantined kit K204 lands at BGT-RET-01 with status "Stock" and free qty 1, so it can be allocated.
 - **Why it matters:** Quarantined goods can be picked and shipped.
 - **Suggested fix:** Quarantine should not be free or allocatable until it is released.
-- **Source / status notes:** Trial; PR #87 review confirmed untouched
+- **Source / status notes:** Trial; PR #87 review confirmed untouched; fixed in PR #136, merged Dec 7, 2026, needs a live retest. Still to do: run the quarantine backfill: dry run first, then `--apply`.
 
 ### F-05 — Receiving fees are "weight < 40" and "weight > 40"; a case of exactly 40 lb matches neither
 
-- [ ] **F-05** · **P0** · WMS · Money · status: open
+- [ ] **F-05** · **P0** · WMS · Money · status: needs retest
 
 - **Screen:** 3PL Billing > fee conditions
 - **What's wrong / repro:** Receiving fees are "weight < 40" and "weight > 40"; a case of exactly 40 lb matches neither. Storage tiers read 1-99 / 99-499 / 499-inf, so 99 and 499 sit in two tiers.
 - **Why it matters:** Border weights and pallet counts can be billed twice, or not at all.
 - **Suggested fix:** Use bounds that do not overlap or gap, for example <40 and ≥40, and 1-99 / 100-499 / 500+.
-- **Source / status notes:** Trial
+- **Source / status notes:** Trial; fixed in PR #138, merged Dec 7, 2026, needs a live retest. Still to do: run the rate card audit (`billing:rate-card-audit`) and fix any fee it lists.
 
 ### F-06 — No customer pickup (will-call) order type or ship method; Ship requires an active label
 
@@ -408,23 +436,23 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-08 — Four apps show four revenues for the same day: WMS draft bill $3,023 (expected $3,017); Projects BTGC2 $1,154 (218 × $3.00 + $500 setup, no receiving, returns or pickups); Pulse J-1003 $500 (setup fee only) against $1,306.80 labor, −161% margin; CRM deal $22,018 (projected monthly) with chip "1 program · $1,154 this month"
 
-- [ ] **F-08** · **P0** · Suite · Money · status: open
+- [ ] **F-08** · **P0** · Suite · Money · status: needs retest
 
 - **Screen:** WMS bill, Projects BTGC2, Pulse J-1003, CRM deal
 - **What's wrong / repro:** Four apps show four revenues for the same day: WMS draft bill $3,023 (expected $3,017); Projects BTGC2 $1,154 (218 × $3.00 + $500 setup, no receiving, returns or pickups); Pulse J-1003 $500 (setup fee only) against $1,306.80 labor, −161% margin; CRM deal $22,018 (projected monthly) with chip "1 program · $1,154 this month". Pulse did not pick up $654 per-order revenue after a Projects build ("Pulse is $654.00 off. Last sync 1 hour ago"). Creating a Pulse job from a won deal pastes the whole $22,017.50 as one job's revenue at "Job margin 100% Healthy" / Profit $22,017.50 with $0 cost (review also showed $19,800). Projects booked the setup fee as Nov 30 revenue ("First month with revenue") before the contract starts, and a Pulse card also showed "Revenue this month $0.00" beside $500 job-to-date. The rate card was typed in three places. Units were logged a second time as a Projects build so Pulse could see them ("Units for this job come from builds in Projects.").
 - **Why it matters:** Operators cannot trust margin, forecasts, or "this month" revenue. Pulse can look healthy on a setup fee before any work, then deeply unprofitable because receiving never arrives. Money should live in one place.
 - **Suggested fix:** Make the WMS bill the source of truth and feed bill lines into Pulse as revenue. Drop the Projects price card and program revenue; keep Projects for onboarding tasks. CRM keeps deal value, labelled monthly or projected, and does not show program revenue. Do not copy deal value into Pulse job revenue.
-- **Source / status notes:** Trial phases 2 and 7b; TLDR
+- **Source / status notes:** Trial phases 2 and 7b; TLDR; fixed in PR #140, merged Dec 7, 2026, needs a live retest. Pulse migration 0020 was applied Dec 7. Set each job's revenue source on the job.
 
 ### F-09 — On Nov 28, bundling CRM + WMS and continuing to checkout on this trial account opened live Stripe (session ID starts with cs_live_), not test mode
 
-- [ ] **F-09** · **P0** · Suite · Infra · status: open
+- [x] **F-09** · **P0** · Suite · Infra · status: closed, by design
 
 - **Screen:** Plan / checkout (Stripe)
 - **What's wrong / repro:** On Nov 28, bundling CRM + WMS and continuing to checkout on this trial account opened live Stripe (session ID starts with cs_live_), not test mode. Stripe Link also opened a sign-in code prompt for the account email. The page showed 10 days free, then $3,084.48 per year starting December 8, 2026, $0.00 due today. Stopped before a card was entered.
 - **Why it matters:** A sandbox or trial click could place a real charge.
 - **Suggested fix:** Trial and sandbox accounts must use Stripe test mode (cs_test_).
-- **Source / status notes:** E2E KS-02, Nov 28, not re-verified
+- **Source / status notes:** E2E KS-02, Nov 28, not re-verified; closed Dec 7, 2026 as by design.
 
 ### F-10 — After PR #87 the header says "No job is losing money or at risk" while 2 open alerts flag J-1003 at −13% margin
 
@@ -798,23 +826,23 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-47 — Shopify cancellations are not synced
 
-- [ ] **F-47** · **P0** · WMS · Bug · status: open
+- [ ] **F-47** · **P0** · WMS · Bug · status: needs retest
 
 - **Screen:** Shopify channel > order download
 - **What's wrong / repro:** Shopify cancellations are not synced. #1011 was cancelled and fully refunded at 6:34 PM Chicago; SO000007 stayed Open and allocatable after two scheduled downloads (6:37 and 6:43).
 - **Why it matters:** A cancelled storefront order can still be picked and shipped.
 - **Suggested fix:** Import cancellation status on the scheduled download (and on a manual download). Mark the WMS order cancelled, or at least unallocatable, and surface a clear status.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #133, merged Dec 7, 2026, needs a live retest
 
 ### F-48 — Shopify order edits are not synced
 
-- [ ] **F-48** · **P0** · WMS · Bug · status: open
+- [ ] **F-48** · **P0** · WMS · Bug · status: needs retest
 
 - **Screen:** Shopify channel > order download
 - **What's wrong / repro:** Shopify order edits are not synced. #1009 was edited from qty 3 to 2 ($144 to $96) at 6:35 PM Chicago; SO000009 still showed qty 3 and $144 after the same download runs.
 - **Why it matters:** An edited order can be over-shipped and over-billed.
 - **Suggested fix:** Apply Shopify quantity and total edits on download. Recalculate the WMS lines, or block allocation until the change is reviewed.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #133, merged Dec 7, 2026, needs a live retest
 
 ### F-49 — A post-ship refund in Shopify creates no RMA, return, or alert in WMS
 
@@ -978,13 +1006,13 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-65 — WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal
 
-- [ ] **F-65** · **P0** · Suite · Money · status: open
+- [ ] **F-65** · **P0** · Suite · Money · status: needs retest
 
 - **Screen:** WMS to Pulse / CRM after linking
 - **What's wrong / repro:** WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal. Pulse J-1004, program BTGC2, and Pulse Home all show $0 revenue, $0 cost, and 0 orders. Missing from Pulse and CRM: the 9 imported Shopify orders (SO000004 to SO000012), the SO000006 shipment, tracking 1ZKS15620323632438, and the $13.70 label cost. The CRM deal Updates and Activity tabs have no WMS entries. Revenue for today's work may also wait on the next automatic bill run (see F-07); the gap is not only missing links. Related money-model issue: F-08.
 - **Why it matters:** Linking the apps is not enough. Operators still cannot see today's shipments, tracking, or label cost in Pulse or CRM, so margin and account activity stay wrong.
 - **Suggested fix:** Push WMS orders, shipments, tracking, and bill or cost lines into Pulse and the CRM deal once the client and job are linked. Do not require a monthly bill run before the activity itself appears.
-- **Source / status notes:** Cross-app check, Dec 1, 2026
+- **Source / status notes:** Cross-app check, Dec 1, 2026; fixed in PR #140 and PR #134, merged Dec 7, 2026, needs a live retest. Pulse migration 0020 was applied Dec 7. The app links prompt is still F-68.
 
 ### F-66 — Client 360 copy says "Link a Pulse job to see what this work earns…", but there is no Link a Pulse job control
 
@@ -1038,13 +1066,13 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-71: DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023)
 
-- [ ] **F-71** · **P1** · Projects · Bug · status: open
+- [ ] **F-71** · **P1** · Projects · Bug · status: needs retest
 
 - **Screen:** Programs > DUDE task order
 - **What's wrong / repro:** DUDE-22 and DUDE-23 have invalid order keys (z00022 and z00023). PR #104 made new builds create next to them, but the keys themselves are still wrong. No code in the repo writes that shape, so the source is unknown.
 - **Why it matters:** Any path that does not go through the PR #104 workaround still throws "invalid order key". Agent task create (`packages/pm-bridge/src/write.ts`) still calls `generateKeyBetween` directly, so it would fail in DUDE.
 - **Suggested fix:** Rewrite the two keys to valid ones with a one-time data fix. Route pm-bridge task create through the same rank helpers. Find what wrote the z-prefixed keys.
-- **Source / status notes:** Bug list #1, Dec 7, 2026; open with dev, not retested
+- **Source / status notes:** Bug list #1, Dec 7, 2026; fixed in PR #135, merged Dec 7, 2026, needs a live retest. Projects migration 0009 was applied Dec 7 and rewrote 0 keys. Check that DUDE-22 and DUDE-23 now sort and save.
 
 ### F-72: Quick add build dropped the WO from the build title, so builds had to be renamed by hand
 
@@ -1058,23 +1086,23 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-73: Pulse still holds output from 19 cancelled builds, about 11,000 packs and $14,511.73 too high
 
-- [ ] **F-73** · **P1** · Suite · Money · status: open
+- [ ] **F-73** · **P1** · Suite · Money · status: needs retest
 
 - **Screen:** Programs > Pulse job J-26137
 - **What's wrong / repro:** Pulse still holds output from 19 cancelled DUDE builds, about 11,000 packs and $14,511.73 too high. PR #114 (merged Dec 3) stops cancelled output from counting from now on, but the lines already in Pulse were not removed.
 - **Why it matters:** DUDE revenue and units in Pulse are overstated, so job margin is wrong.
 - **Suggested fix:** Run a backfill that removes the `pmb:` lines of cancelled builds. The Pulse sync only touches open months, so closed months need a separate fix or a reopen.
-- **Source / status notes:** Bug list #11, Dec 7, 2026; open with dev
+- **Source / status notes:** Bug list #11, Dec 7, 2026; fixed in PR #135, merged Dec 7, 2026, needs a live retest. Still to do: run the cancelled builds script: dry run, then `--apply --credit-closed`. Closed months stay as they are; a matching credit posts in the current month.
 
 ### F-74: Picking ignored the "DUDE fewest lots" allocation rule
 
-- [ ] **F-74** · **P1** · WMS · Bug · status: open
+- [ ] **F-74** · **P1** · WMS · Bug · status: needs retest
 
 - **Screen:** Work orders > component picking
 - **What's wrong / repro:** Picking ignored the "DUDE fewest lots" allocation rule. WO1462 was split over 3 lots, oldest first, including an 8-unit remnant.
 - **Why it matters:** Builds mix lots that should not be mixed, and remnants are pulled into a run instead of being kept whole.
 - **Suggested fix:** Use the job type's allocation algorithm when choosing component stock for a work order. `candidateBuckets` in `apps/wms/src/server/repositories/work-orders-commands.ts` always sorts by expiry, received date and walking path (FEFO). Related: F-16.
-- **Source / status notes:** Bug list #13, Dec 7, 2026; open with dev
+- **Source / status notes:** Bug list #13, Dec 7, 2026; fixed in PR #137, merged Dec 7, 2026, needs a live retest. Still to do: confirm what the DUDE fewest lots rule orders by (the rule now drives work order picking).
 
 ### F-75: Label template choice is fixed; LOT, WO and QTY on a label printed from a built WO still need a check
 
