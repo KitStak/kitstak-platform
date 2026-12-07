@@ -21,7 +21,7 @@ import {
 } from './types';
 
 const RANK: Readonly<Record<CrewRole, number>> = { owner: 6, admin: 5, payroll: 4, supervisor: 3, lead: 2, viewer: 1, none: 0 };
-const ORG_RANK: Readonly<Record<OrgRole, number>> = { owner: 5, admin: 4, member: 3, viewer: 2, guest: 1 };
+const ORG_RANK: Readonly<Record<OrgRole, number>> = { owner: 6, admin: 5, member: 4, warehouse: 3, viewer: 2, guest: 1 };
 
 export function isCrewRole(value: unknown): value is CrewRole {
   return typeof value === 'string' && (CREW_ROLES as readonly string[]).includes(value);
@@ -49,11 +49,15 @@ export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
   return best;
 }
 
-/** Step 2 alone: the org role. */
+/**
+ * Step 2 alone: the org role. A warehouse only person is the floor staff Crew is for, so they get
+ * the same default as a plain member (`crew.settings.default_member_role`). An explicit Crew role
+ * (step 1) still wins, for them as for anyone.
+ */
 export function crewRoleFromOrgRole(orgRole: OrgRole | null | undefined, defaultMemberRole: DefaultMemberRole = 'none'): CrewRole {
   if (orgRole === 'owner') return 'owner';
   if (orgRole === 'admin') return 'admin';
-  if (orgRole === 'member') return defaultMemberRole;
+  if (orgRole === 'member' || orgRole === 'warehouse') return defaultMemberRole;
   return 'none';
 }
 

@@ -3,7 +3,7 @@
 import { AppSwitcher } from '@kitstak/ui/app-switcher';
 import type { ShellContextValue } from './shell-context';
 
-export function CrewAppSwitcher({ appUrls, modules, planBadges }: Pick<ShellContextValue, 'appUrls' | 'modules' | 'planBadges'>) {
+export function CrewAppSwitcher({ appUrls, modules, planBadges, warehouseOnly = false }: Pick<ShellContextValue, 'appUrls' | 'modules' | 'planBadges' | 'warehouseOnly'>) {
   return (
     <AppSwitcher
       current="crew"
@@ -11,6 +11,7 @@ export function CrewAppSwitcher({ appUrls, modules, planBadges }: Pick<ShellCont
       entitled={modules}
       notInPlan={[]}
       planBadges={planBadges}
+      warehouseOnly={warehouseOnly}
     />
   );
 }
