@@ -3,7 +3,7 @@
  * that means (reorder / move into folder), and the optimistic tree that results. React-free so
  * it can be unit tested; the server re-validates (cycles, workspace, permissions).
  */
-import { generateKeyBetween } from 'fractional-indexing';
+import { rankAfter, rankBetween } from '@kitstak/db/rank';
 import type { WorkspaceTreeDto } from '../api';
 
 export type DropPosition = 'before' | 'after' | 'inside';
@@ -89,14 +89,9 @@ function positionFor(
   const sorted = [...siblings].sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
   const anchorId = placement.beforeId ?? placement.afterId;
   const index = anchorId ? sorted.findIndex((entry) => entry.id === anchorId) : -1;
-  try {
-    if (index < 0) return generateKeyBetween(sorted.at(-1)?.position ?? null, null);
-    if (placement.beforeId) return generateKeyBetween(sorted[index - 1]?.position ?? null, sorted[index]?.position ?? null);
-    return generateKeyBetween(sorted[index]?.position ?? null, sorted[index + 1]?.position ?? null);
-  } catch {
-    // Legacy keys that fractional-indexing can't bisect: append (the server re-sorts on refetch).
-    return `${sorted.at(-1)?.position ?? 'a0'}~`;
-  }
+  if (index < 0) return rankAfter(sorted.at(-1)?.position);
+  if (placement.beforeId) return rankBetween(sorted[index - 1]?.position, sorted[index]?.position);
+  return rankBetween(sorted[index]?.position, sorted[index + 1]?.position);
 }
 
 /** Optimistic tree after a move. */

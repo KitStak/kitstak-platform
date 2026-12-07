@@ -2,7 +2,7 @@
 
 /** Board payload + item queries and optimistic item mutations. */
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { generateKeyBetween } from 'fractional-indexing';
+import { rankAfter, rankBefore } from '@kitstak/db/rank';
 import { toast } from 'sonner';
 import type { Paginated } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -203,15 +203,7 @@ export function useCreateItem(boardId: string) {
         .filter((item) => item.groupId === groupId)
         .map((item) => item.position)
         .sort();
-      let position: string;
-      try {
-        position =
-          input.position === 'top'
-            ? generateKeyBetween(null, siblings[0] ?? null)
-            : generateKeyBetween(siblings.at(-1) ?? null, null);
-      } catch {
-        position = 'zzzz';
-      }
+      const position = input.position === 'top' ? rankBefore(siblings[0]) : rankAfter(siblings.at(-1));
       const temp = tempItem(boardId, { ...input, groupId }, position);
       upsertItemInPayload(queryClient, orgId, boardId, temp);
       return { saved, tempId: temp.id };

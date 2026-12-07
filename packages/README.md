@@ -12,7 +12,7 @@ Next compiles them along with the app.
 | `@kitstak/config`       | The shared tsconfig base and Vitest defaults.                                                                                                                                     |
 | `@kitstak/ui`           | Design tokens (`tokens.css`), the theme and its init script, logos, app icons and the app switcher.                                                                               |
 | `@kitstak/auth`         | The Better Auth setup every app uses, so one session works everywhere.                                                                                                            |
-| `@kitstak/db`           | The shared `core` schema, its migrations, and the lookup from an organization to its WMS schema.                                                                                  |
+| `@kitstak/db`           | The shared `core` schema, its migrations, the lookup from an organization to its WMS schema, and fractional ranks for manual order (`@kitstak/db/rank`).                          |
 | `@kitstak/entitlements` | Which organization can open which app (`crm`, `wms`, `projects`, `pulse`).                                                                                                        |
 | `@kitstak/billing`      | The one price catalog, quotes, plan state, the Stripe gateway, webhook sync into `core.entitlements`, and billing email. The catalog and quote are safe to import in the browser. |
 | `@kitstak/mail`         | Platform email through Resend. Server only.                                                                                                                                       |
