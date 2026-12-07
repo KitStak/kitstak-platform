@@ -130,7 +130,7 @@ export function usd(cents: number, withCents = true): string {
 export const META = {
   title: 'KitStak Pulse - know which jobs make money',
   description:
-    'Profit by job, job type, client and extra service for kitting, 3PL and contract packaging shops. Log units and hours each day. See which jobs are at risk or losing money, and why.',
+    'Profit by job, job type, client and extra service for kitting, 3PL and contract packaging shops. See which jobs are at risk or losing money, and why.',
   socialTitle: 'KitStak Pulse',
   socialDescription: 'Know which jobs make money. Profit by job, job type, client and extra service.',
   url: 'https://kitstak.com/pulse',
