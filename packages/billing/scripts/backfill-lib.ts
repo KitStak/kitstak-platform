@@ -8,14 +8,15 @@
  *
  *  - `manual`: a manual grant for every app. Never billed, never changed by billing. This keeps
  *    today's behavior exactly.
- *  - `trial`: a 14 day free trial of every app, started in the name of the organization's owner.
+ *  - `trial`: a free trial of every app, started in the name of the organization's owner. Every app
+ *    includes the WMS, so the trial runs `trialDaysFor` days (30).
  *
  * Only organizations with no entitlement row at all are touched, so running it again changes nothing.
  */
 import { asc, eq, sql } from 'drizzle-orm';
 import { billingEmails, entitlements, member, organization, user } from '@kitstak/db/schema';
 import { type EntitlementsDb, grantModule } from '@kitstak/entitlements';
-import { CATALOG, PRODUCT_IDS, type PlanSelection } from '../src/catalog';
+import { PRODUCT_IDS, type PlanSelection, trialDaysFor } from '../src/catalog';
 import type { BillingDb, BillingReadDb, BillingRuntime } from '../src/server/db';
 import { rows } from '../src/server/db';
 import { startTrial } from '../src/server/trial';
@@ -107,7 +108,7 @@ export async function backfillTrial(
         lines.push({
           org,
           outcome: 'trial_started',
-          note: `${CATALOG.trialDays} day trial in the name of ${owner.name}${endsAt ? `, ends ${endsAt.toISOString().slice(0, 10)}` : ''}.`,
+          note: `${trialDaysFor(selection.products)} day trial in the name of ${owner.name}${endsAt ? `, ends ${endsAt.toISOString().slice(0, 10)}` : ''}.`,
         });
         break;
       }

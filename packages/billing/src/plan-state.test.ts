@@ -154,7 +154,8 @@ describe('derivePlanState: details', () => {
     expect(state.nextCharge).toBeNull();
     expect(state.usage).toEqual({ seatsUsed: 4, seatsPaid: null, seatLimit: null, pendingInvites: 1, seatFloor: 5, warehousesUsed: 1, warehousesPaid: null, peopleUsed: null, peoplePaid: null });
     expect(state.selection).toEqual(CART);
-    expect(state.quote.totalCents).toBe(39520);
+    // CRM 5 users and 1 WMS: WMS $1,329 is the largest app and pays full price, the CRM is 5 x $39.20 = $196.
+    expect(state.quote.totalCents).toBe(132900 + 19600);
     expect(state.modules.crm).toEqual({ product: 'crm', access: 'full', inPlan: true, source: 'trial', quantity: 5 });
     expect(state.modules.projects).toEqual({ product: 'projects', access: 'locked', inPlan: false, source: null, quantity: null });
   });
@@ -475,13 +476,30 @@ describe('planLockFor: the lock screen in SPEC 9.3', () => {
   const paidOne = derivePlanState(
     input({ subscription: subscription({ items: [{ product: 'wms', quantity: 1, unitCents: 34900 }], recurringCents: 34900 }), entitlements: rows({ wms: row('active', 'stripe', 'full') }) }),
   );
+  // CRM alone with 5 users ($245 a month): adding the WMS ($1,329) makes the WMS the largest app.
+  const paidCrm = derivePlanState(
+    input({ subscription: subscription({ items: [{ product: 'crm', quantity: 5, unitCents: 4900 }], recurringCents: 24500 }), entitlements: rows({ crm: row('active', 'stripe', 'full') }) }),
+  );
+  // CRM and Projects with 5 users: adding the WMS makes it the largest of three.
+  const paidTwo = derivePlanState(
+    input({
+      subscription: subscription({
+        items: [
+          { product: 'crm', quantity: 5, unitCents: 4900 },
+          { product: 'projects', quantity: 5, unitCents: 1760 },
+        ],
+        recurringCents: 33300,
+      }),
+      entitlements: rows({ crm: row('active', 'stripe', 'full'), projects: row('active', 'stripe', 'full') }),
+    }),
+  );
 
   it('free trial still open to them', () => {
     expect(planLockFor(fresh, lockContext(MANAGER, 'crm'))).toEqual({
       kind: 'trial_available',
       title: 'CRM is not in your plan yet',
       body: 'Try it free for 14 days. No card needed.',
-      priceLine: 'After that, CRM is $29 per user each month.',
+      priceLine: 'After that, CRM is $49 per user each month.',
       primary: { label: 'Start free trial', href: 'https://kitstak.app/billing/plan?add=crm&from=crm' },
       secondary: { label: 'Back to Portal', href: 'https://kitstak.app' },
       testId: 'plan-lock',
@@ -490,11 +508,22 @@ describe('planLockFor: the lock screen in SPEC 9.3', () => {
     expect(planLockFor(fresh, lockContext(ADMIN, 'crm')).primary?.label).toBe('Start free trial');
   });
 
+  it('free trial still open to them: the WMS trial is 30 days', () => {
+    const lock = planLockFor(fresh, lockContext(MANAGER, 'wms'));
+    expect(lock.body).toBe('Try it free for 30 days. No card needed.');
+    expect(lock.priceLine).toBe('After that, WMS is $1,329 per warehouse each month.');
+    // Every app but the WMS has the 14 day trial.
+    for (const module of PRODUCT_IDS.filter((id) => id !== 'wms')) {
+      expect(planLockFor(fresh, lockContext(MANAGER, module)).body).toBe('Try it free for 14 days. No card needed.');
+    }
+  });
+
   it('in a free trial', () => {
     const lock = planLockFor(inTrial, lockContext(MANAGER, 'projects'));
     expect(lock.title).toBe('Projects is not in your trial yet');
     expect(lock.body).toBe('Add it now. It is free until Dec 7.');
-    expect(lock.priceLine).toBe('After your trial, Projects is $9.60 per user each month with your bundle discount.');
+    // The trial has CRM (5 x $49 = $245) and WMS ($1,329). WMS stays the largest, so Projects gets 20% off: $22 x 0.8 = $17.60.
+    expect(lock.priceLine).toBe('After your trial, Projects is $17.60 per user each month with your bundle discount.');
     expect(lock.primary).toEqual({ label: 'Add Projects to my trial', href: 'https://kitstak.app/billing/plan?add=projects&from=projects' });
     expect(lock.kind).toBe('trial_available');
   });
@@ -503,15 +532,49 @@ describe('planLockFor: the lock screen in SPEC 9.3', () => {
     const lock = planLockFor(paid, lockContext(MANAGER, 'projects'));
     expect(lock.kind).toBe('not_in_plan');
     expect(lock.title).toBe('Projects is not in your plan yet');
-    expect(`${lock.body} ${lock.priceLine}`).toBe('Add Projects for $9.60 per user each month. That price includes your bundle discount.');
+    // CRM 5 users and WMS: WMS stays the largest app, so Projects is $22 x 0.8 = $17.60.
+    expect(`${lock.body} ${lock.priceLine}`).toBe('Add Projects for $17.60 per user each month. That price includes your bundle discount.');
     expect(lock.primary?.label).toBe('Add Projects to my plan');
 
+    // WMS alone, then CRM with 5 users (5 x $49 = $245, under $1,329): the CRM is $49 x 0.8 = $39.20.
+    // The WMS stays the largest app at its full price, so nothing is said about the other app getting 20% off.
     const second = planLockFor(paidOne, lockContext(MANAGER, 'crm'));
-    expect(second.body).toBe('Add CRM for $23.20 per user each month.');
-    expect(second.priceLine).toBe('That price includes the bundle discount. Your other app gets 20% off too.');
+    expect(second.body).toBe('Add CRM for $39.20 per user each month.');
+    expect(second.priceLine).toBe('That price includes your bundle discount.');
 
+    // Pulse: $169 x 0.8 = $135.20.
     const pulse = planLockFor(paid, lockContext(MANAGER, 'pulse'));
-    expect(pulse.body).toBe('Add Pulse for $23.20 each month for your whole team.');
+    expect(pulse.body).toBe('Add Pulse for $135.20 each month for your whole team.');
+  });
+
+  it('paid plan: an app that becomes the largest keeps its full price, and the other apps get 20% off', () => {
+    // CRM 5 users ($245) then WMS ($1,329): the WMS is the largest app, so it is $1,329 and the CRM drops to $39.20.
+    const lock = planLockFor(paidCrm, lockContext(MANAGER, 'wms'));
+    expect(lock.kind).toBe('not_in_plan');
+    expect(lock.body).toBe('Add WMS for $1,329 per warehouse each month.');
+    expect(lock.priceLine).toBe('WMS is your largest app, so it stays at its full price. Your other app gets 20% off.');
+
+    // With two apps already in the plan the sentence says "apps".
+    const three = planLockFor(paidTwo, lockContext(MANAGER, 'wms'));
+    expect(three.body).toBe('Add WMS for $1,329 per warehouse each month.');
+    expect(three.priceLine).toBe('WMS is your largest app, so it stays at its full price. Your other apps get 20% off.');
+
+    // A small app added to CRM alone: the CRM stays the largest, Pulse ($169 under $245) gets 20% off.
+    const pulse = planLockFor(paidCrm, lockContext(MANAGER, 'pulse'));
+    expect(pulse.body).toBe('Add Pulse for $135.20 each month for your whole team.');
+    expect(pulse.priceLine).toBe('That price includes your bundle discount.');
+  });
+
+  it('in a free trial: an app that becomes the largest is named at its full price', () => {
+    const crmTrial = derivePlanState(
+      input({
+        account: { cart: { ...CART, products: ['crm'] }, trialStartedAt: at(-5), trialEndsAt: at(9) },
+        entitlements: rows({ crm: row('trialing', 'trial', 'full', at(9)) }),
+      }),
+    );
+    expect(crmTrial.phase).toBe('trial');
+    const lock = planLockFor(crmTrial, lockContext(MANAGER, 'wms'));
+    expect(lock.priceLine).toBe('After your trial, WMS is $1,329 per warehouse each month.');
   });
 
   it('cannot manage: who to ask, one button that leads to the ask, and the way back', () => {
@@ -533,7 +596,7 @@ describe('planLockFor: the lock screen in SPEC 9.3', () => {
   });
 
   it('every lock sentence is 20 words or fewer', () => {
-    for (const state of [fresh, inTrial, paid, paidOne]) {
+    for (const state of [fresh, inTrial, paid, paidOne, paidCrm, paidTwo]) {
       for (const viewer of [MANAGER, ADMIN, MEMBER]) {
         for (const module of PRODUCT_IDS) {
           const lock = planLockFor(state, lockContext(viewer, module));

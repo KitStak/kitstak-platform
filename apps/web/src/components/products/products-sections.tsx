@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { PROJECTS_CATALOG } from '@/generated/projects/catalog';
-import { BUNDLE_OFF, TRIAL_DAYS, priceInWords } from '@/lib/pricing';
+import { BUNDLE_OFF, TRIAL_LENGTH, priceInWords } from '@/lib/pricing';
 import { ROUTES, availabilityLabel, comingSoonSentence, isAppLive, startLink, START_LABEL, HELP_LABEL, startFreeHref } from '../site-links';
 import { AppIcon } from '../app-icon';
 import { StakMark } from '../stak-mark';
@@ -61,7 +61,7 @@ export function StackHero() {
             A CRM for the people who sell, a WMS for the people who ship, Projects for the work in between,
             Pulse to show which jobs make money, Crew for the people on the floor and Ledger for the money.
             Each one stands on its own. Stack two or more and they
-            share one sign-in and one bill, and cost {BUNDLE_OFF} less.
+            share one sign-in and one bill, and every app but your largest costs {BUNDLE_OFF} less.
             {comingSoonSentence(isAppLive('pulse') ? [] : ['Pulse'])}
           </p>
           <div className={styles.heroActions}>
@@ -456,7 +456,7 @@ const ROWS: readonly Row[] = [
     pulse: 'Full price',
     crew: 'Full price',
     ledger: 'Full price',
-    stacked: `${BUNDLE_OFF} off each`,
+    stacked: `${BUNDLE_OFF} off all but the largest`,
   },
 ];
 
@@ -558,7 +558,7 @@ const STEPS = [
   },
   {
     title: 'Pick your apps',
-    body: `Switch on the apps you want. Your ${TRIAL_DAYS} day free trial starts right away. No card needed.`,
+    body: `Switch on the apps you want. Your free trial starts right away: ${TRIAL_LENGTH}. No card needed.`,
   },
   {
     title: 'Follow your setup plan',

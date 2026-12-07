@@ -61,6 +61,8 @@ export interface ShellContextValue {
   readonly modules: Readonly<Record<ShellProductId, boolean>>;
   /** Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included). */
   readonly planBadges?: Readonly<Partial<Record<ShellProductId, AppSwitcherPlanBadge>>>;
+  /** The org role is warehouse only: the app switcher lists the Portal, the WMS and Crew alone. */
+  readonly warehouseOnly?: boolean;
   /** Where a row that is not in the plan goes: the Portal plan picker with that app turned on. */
   readonly addHrefs?: Readonly<Record<ShellProductId, string>>;
   /** The organization's plan as the shell needs it. Omitted outside the signed in app. */

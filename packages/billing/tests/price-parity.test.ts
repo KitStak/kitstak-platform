@@ -1,6 +1,6 @@
 /**
- * One price to the cent, everywhere (docs/billing/SPEC.md section 16, must have 3). For the nine
- * reference carts of CONTRACTS section 4.3, plus three Crew and Ledger carts, these three numbers are the same:
+ * One price to the cent, everywhere (docs/billing/SPEC.md section 16, must have 3). For the reference
+ * carts of CONTRACTS section 4.3, these three numbers are the same:
  *
  *  1. what every screen shows: `quote().totalCents`,
  *  2. what Stripe would charge: the unit amount of each price in the Stripe mapping (built from the
@@ -10,7 +10,7 @@
  * The third part runs against the local dev Postgres and is skipped when it is not reachable.
  */
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { type PlanSelection, formatMoney, isBundle, quantityFor } from '../src/catalog';
+import { type PlanSelection, formatMoney, isBundle, isBundledLine, quantityFor } from '../src/catalog';
 import { completeTestCheckout } from '../src/gateway/test';
 import { quote } from '../src/quote';
 import { checkoutPreview, createCheckout } from '../src/server/checkout';
@@ -23,19 +23,23 @@ const { pool, db, available } = await openTestDb();
 vi.setConfig({ testTimeout: 60_000 });
 
 const CARTS: readonly { name: string; selection: PlanSelection; total: number; shown: string }[] = [
-  { name: '1 Pulse', selection: { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 2900, shown: '$29.00' },
-  { name: '2 CRM 5 seats', selection: { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, total: 14500, shown: '$145.00' },
-  { name: '3 CRM 5 seats, WMS 1 warehouse', selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, total: 39520, shown: '$395.20' },
-  { name: '4 CRM 5 seats, WMS 1 warehouse, yearly', selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'yearly' }, total: 403104, shown: '$4,031.04' },
-  { name: '5 Pulse, CRM 1 seat, yearly', selection: { products: ['crm', 'pulse'], seats: 1, warehouses: 1, people: 1, interval: 'yearly' }, total: 47328, shown: '$473.28' },
-  { name: '6 CRM and Projects 10 seats, WMS 2, Pulse', selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'monthly' }, total: 90960, shown: '$909.60' },
-  { name: '7 same as 6, yearly', selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'yearly' }, total: 927792, shown: '$9,277.92' },
-  { name: '8 Projects 3 seats, yearly', selection: { products: ['projects'], seats: 3, warehouses: 1, people: 1, interval: 'yearly' }, total: 36720, shown: '$367.20' },
-  { name: '9 WMS 3 warehouses', selection: { products: ['wms'], seats: 1, warehouses: 3, people: 1, interval: 'monthly' }, total: 104700, shown: '$1,047.00' },
+  { name: '1 Pulse', selection: { products: ['pulse'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 16900, shown: '$169.00' },
+  { name: '2 CRM 5 seats', selection: { products: ['crm'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, total: 24500, shown: '$245.00' },
+  { name: '3 CRM 5 seats, WMS 1 warehouse', selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' }, total: 152500, shown: '$1,525.00' },
+  { name: '4 CRM 5 seats, WMS 1 warehouse, yearly', selection: { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'yearly' }, total: 1555500, shown: '$15,555.00' },
+  { name: '5 Pulse, CRM 1 seat, yearly', selection: { products: ['crm', 'pulse'], seats: 1, warehouses: 1, people: 1, interval: 'yearly' }, total: 212364, shown: '$2,123.64' },
+  { name: '6 CRM and Projects 10 seats, WMS 2, Pulse', selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'monthly' }, total: 336120, shown: '$3,361.20' },
+  { name: '7 same as 6, yearly', selection: { products: ['crm', 'wms', 'projects', 'pulse'], seats: 10, warehouses: 2, people: 1, interval: 'yearly' }, total: 3428424, shown: '$34,284.24' },
+  { name: '8 Projects 3 seats, yearly', selection: { products: ['projects'], seats: 3, warehouses: 1, people: 1, interval: 'yearly' }, total: 67320, shown: '$673.20' },
+  { name: '9 WMS 3 warehouses', selection: { products: ['wms'], seats: 1, warehouses: 3, people: 1, interval: 'monthly' }, total: 398700, shown: '$3,987.00' },
   // Crew and Ledger launch (2026-12-02): Crew is per person on the floor, Ledger is flat.
-  { name: '10 Crew 25 people', selection: { products: ['crew'], seats: 1, warehouses: 1, people: 25, interval: 'monthly' }, total: 10000, shown: '$100.00' },
-  { name: '11 Ledger', selection: { products: ['ledger'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 4900, shown: '$49.00' },
-  { name: '12 WMS 1, Crew 25 people, Ledger, yearly', selection: { products: ['wms', 'crew', 'ledger'], seats: 1, warehouses: 1, people: 25, interval: 'yearly' }, total: 406368, shown: '$4,063.68' },
+  { name: '10 Crew 25 people', selection: { products: ['crew'], seats: 1, warehouses: 1, people: 25, interval: 'monthly' }, total: 17500, shown: '$175.00' },
+  { name: '11 Ledger', selection: { products: ['ledger'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 16900, shown: '$169.00' },
+  { name: '12 WMS 1, Crew 25 people, Ledger, yearly', selection: { products: ['wms', 'crew', 'ledger'], seats: 1, warehouses: 1, people: 25, interval: 'yearly' }, total: 1636284, shown: '$16,362.84' },
+  // Prices of 2026-12-07: Crew charges for at least 5 people, and a small app never takes money off the WMS.
+  { name: '13 Crew 2 people', selection: { products: ['crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' }, total: 3500, shown: '$35.00' },
+  { name: '14 WMS 1, Crew 1 person', selection: { products: ['wms', 'crew'], seats: 1, warehouses: 1, people: 1, interval: 'monthly' }, total: 135700, shown: '$1,357.00' },
+  { name: '15 every app, 5 seats, 1 warehouse, 10 people', selection: { products: ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'], seats: 5, warehouses: 1, people: 10, interval: 'monthly' }, total: 193940, shown: '$1,939.40' },
 ];
 
 const spec = buildStripeSpec();
@@ -84,30 +88,30 @@ describe('price parity: the quote and the Stripe mapping', () => {
   it('the Stripe mapping holds exactly the amounts of CONTRACTS section 5.2', () => {
     const amounts = Object.fromEntries(spec.prices.map((price) => [price.lookup_key, price.unit_amount]));
     expect(amounts).toEqual({
-      kitstak_crm_monthly: 2900,
-      kitstak_crm_monthly_bundle: 2320,
-      kitstak_crm_yearly: 29580,
-      kitstak_crm_yearly_bundle: 23664,
-      kitstak_projects_monthly: 1200,
-      kitstak_projects_monthly_bundle: 960,
-      kitstak_projects_yearly: 12240,
-      kitstak_projects_yearly_bundle: 9792,
-      kitstak_wms_monthly: 34900,
-      kitstak_wms_monthly_bundle: 27920,
-      kitstak_wms_yearly: 355980,
-      kitstak_wms_yearly_bundle: 284784,
-      kitstak_pulse_monthly: 2900,
-      kitstak_pulse_monthly_bundle: 2320,
-      kitstak_pulse_yearly: 29580,
-      kitstak_pulse_yearly_bundle: 23664,
-      kitstak_crew_monthly: 400,
-      kitstak_crew_monthly_bundle: 320,
-      kitstak_crew_yearly: 4080,
-      kitstak_crew_yearly_bundle: 3264,
-      kitstak_ledger_monthly: 4900,
-      kitstak_ledger_monthly_bundle: 3920,
-      kitstak_ledger_yearly: 49980,
-      kitstak_ledger_yearly_bundle: 39984,
+      kitstak_crm_monthly: 4900,
+      kitstak_crm_monthly_bundle: 3920,
+      kitstak_crm_yearly: 49980,
+      kitstak_crm_yearly_bundle: 39984,
+      kitstak_projects_monthly: 2200,
+      kitstak_projects_monthly_bundle: 1760,
+      kitstak_projects_yearly: 22440,
+      kitstak_projects_yearly_bundle: 17952,
+      kitstak_wms_monthly: 132900,
+      kitstak_wms_monthly_bundle: 106320,
+      kitstak_wms_yearly: 1355580,
+      kitstak_wms_yearly_bundle: 1084464,
+      kitstak_pulse_monthly: 16900,
+      kitstak_pulse_monthly_bundle: 13520,
+      kitstak_pulse_yearly: 172380,
+      kitstak_pulse_yearly_bundle: 137904,
+      kitstak_crew_monthly: 700,
+      kitstak_crew_monthly_bundle: 560,
+      kitstak_crew_yearly: 7140,
+      kitstak_crew_yearly_bundle: 5712,
+      kitstak_ledger_monthly: 16900,
+      kitstak_ledger_monthly_bundle: 13520,
+      kitstak_ledger_yearly: 172380,
+      kitstak_ledger_yearly_bundle: 137904,
     });
   });
 
@@ -116,8 +120,9 @@ describe('price parity: the quote and the Stripe mapping', () => {
     expect(q.totalCents).toBe(total);
     expect(stripeTotal(selection)).toBe(total);
     expect(formatMoney(q.totalCents)).toBe(shown);
-    // Every line uses the bundle price exactly when the cart is a bundle.
-    for (const line of q.lines) expect(line.priceKey.endsWith('_bundle')).toBe(isBundle(q.selection.products));
+    // Every line uses the bundle price exactly when it is in a bundle and is not its largest line.
+    for (const line of q.lines) expect(line.priceKey.endsWith('_bundle')).toBe(isBundledLine(line.product, q.selection));
+    if (isBundle(q.selection.products)) expect(q.lines.filter((line) => !line.bundled).map((line) => line.product)).toEqual([q.bundleAnchor]);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   CATALOG,
   formatMoney,
   isBundle,
+  isBundledLine,
   isProductId,
   normalizeSelection,
   parsePriceKey,
@@ -410,14 +411,16 @@ function parseEvent(rawBody: string): GatewayEvent {
 /* ===== mapping ===== */
 
 function itemsFor(selection: PlanSelection): ItemDoc[] {
-  const bundle = isBundle(selection.products);
-  return selection.products.map((product) => ({
-    id: newId('si_test_'),
-    product,
-    priceKey: priceKey(product, selection.interval, bundle),
-    quantity: quantityFor(product, selection),
-    unitCents: unitCents(product, selection.interval, bundle),
-  }));
+  return selection.products.map((product) => {
+    const bundled = isBundledLine(product, selection);
+    return {
+      id: newId('si_test_'),
+      product,
+      priceKey: priceKey(product, selection.interval, bundled),
+      quantity: quantityFor(product, selection),
+      unitCents: unitCents(product, selection.interval, bundled),
+    };
+  });
 }
 
 function recurringOf(items: readonly ItemDoc[]): number {

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { UserMinus, X } from 'lucide-react';
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Notice, Select, Spinner, cn } from '@/components/ui';
 import { organization } from '@/lib/auth-client';
-import { INVITE_ROLES, ROLE_LABEL, type InviteRole } from './invite-model';
+import { INVITE_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type InviteRole } from './invite-model';
 
 /** Told to the page when a person was removed, so one line can say so after the row is gone. */
 const REMOVED_EVENT = 'kitstak:member-removed';
@@ -30,9 +30,14 @@ export function MemberRemovedNotice() {
   );
 }
 
-/** Admin, member and viewer use a seat. Guest is free. The same roles and words as the invite form. */
+/** Admin, member and viewer use a seat. Guest and warehouse only are free. The same roles and words as the invite form. */
 const ASSIGNABLE_ROLES = INVITE_ROLES;
 type AssignableRole = InviteRole;
+
+/** How a stored role reads on screen: "Warehouse only", or the role with a capital first letter. */
+function roleWords(role: string): string {
+  return (ASSIGNABLE_ROLES as readonly string[]).includes(role) ? ROLE_LABEL[role as AssignableRole] : role.charAt(0).toUpperCase() + role.slice(1);
+}
 
 function initials(name: string, email: string): string {
   const source = name.trim() || email;
@@ -128,6 +133,12 @@ export function MemberRow({
         <span data-testid="member-email" className="block text-xs text-fg-muted [overflow-wrap:anywhere]">
           {email}
         </span>
+        {/* What a warehouse only person can open, said once under their name (pricing 2026-12). */}
+        {ROLE_DESCRIPTION[primaryRole as AssignableRole] ? (
+          <span id={`role-note-${memberId}`} data-testid="member-role-note" className="mt-0.5 block text-2xs text-fg-muted">
+            {ROLE_DESCRIPTION[primaryRole as AssignableRole]}
+          </span>
+        ) : null}
         {error ? (
           <span role="alert" className="mt-1 block text-2xs font-medium text-danger-text">
             {error}
@@ -142,12 +153,14 @@ export function MemberRow({
               Role for {name}
             </label>
             {/* The design system select, the same control as "Role" in the invite form below (review round 4). */}
-            <span className="w-32 shrink-0">
+            <span className="w-36 shrink-0">
               <Select
                 id={`role-${memberId}`}
                 data-testid="member-role"
                 value={ASSIGNABLE_ROLES.includes(primaryRole as AssignableRole) ? primaryRole : 'member'}
                 disabled={pending}
+                title={ROLE_DESCRIPTION[primaryRole as AssignableRole]}
+                aria-describedby={ROLE_DESCRIPTION[primaryRole as AssignableRole] ? `role-note-${memberId}` : undefined}
                 onChange={(event) => void changeRole(event.target.value as AssignableRole)}
               >
                 {ASSIGNABLE_ROLES.map((option) => (
@@ -191,8 +204,8 @@ export function MemberRow({
             className={cn(!canManage && 'cursor-default')}
             title={canManage ? undefined : 'Only owners and admins can change roles'}
           >
-            {/* The first letter only: "Billing only" stays as it is written. */}
-            {primaryRole.charAt(0).toUpperCase() + primaryRole.slice(1)}
+            {/* The first letter only: "Billing only" stays as it is written. Warehouse reads "Warehouse only". */}
+            {roleWords(primaryRole)}
           </Badge>
         )}
       </span>
@@ -243,8 +256,8 @@ export function InvitationRow({
         <span data-testid="invitation-email" className="block text-sm font-semibold text-fg [overflow-wrap:anywhere]">
           {email}
         </span>
-        <span className="block text-xs text-fg-muted capitalize">
-          {role} · {expired ? 'expired' : `expires ${expiresLabel}`}
+        <span className="block text-xs text-fg-muted">
+          {roleWords(role.split(',')[0]?.trim() || 'member')} · {expired ? 'expired' : `expires ${expiresLabel}`}
         </span>
         {error ? (
           <span role="alert" className="mt-1 block text-2xs font-medium text-danger-text">

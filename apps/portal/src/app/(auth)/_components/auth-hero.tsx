@@ -21,7 +21,7 @@ import { useSearchParams } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { cn } from '@/components/ui';
-import { CATALOG, PRODUCT_IDS, formatMoney, percentLabel, priceTermsLabel, productListLabel, unitCents, type ProductId } from '@kitstak/billing/catalog';
+import { CATALOG, PRODUCT_IDS, formatMoney, percentLabel, priceTermsLabel, productListLabel, trialDaysFor, unitCents, type ProductId } from '@kitstak/billing/catalog';
 import { readHandoff, trialSummary } from '@/features/signup/cart';
 
 /**
@@ -239,7 +239,7 @@ function Ticks({ lines, testId }: { readonly lines: readonly string[]; readonly 
 function ListPrices() {
   return (
     <section data-testid="signup-prices" aria-label="Prices" className={CARD}>
-      <p className={EYEBROW}>Prices after your {CATALOG.trialDays} free days</p>
+      <p className={EYEBROW}>Prices after your free trial</p>
       <dl className="mt-2 flex flex-col gap-1.5">
         {PRODUCT_IDS.map((product) => (
           <div key={product} className="flex items-baseline justify-between gap-4 text-sm">
@@ -252,7 +252,7 @@ function ListPrices() {
         ))}
       </dl>
       <p className="mt-2.5 border-t border-white/12 pt-2.5 text-xs text-white/75">
-        {percentLabel(CATALOG.bundlePercentOff)} off with {CATALOG.bundleMinProducts} or more apps. {percentLabel(CATALOG.yearlyPercentOff)} off when you pay yearly.
+        {percentLabel(CATALOG.bundlePercentOff)} off every app but your largest with {CATALOG.bundleMinProducts} or more apps. {percentLabel(CATALOG.yearlyPercentOff)} off when you pay yearly. {CATALOG.trialDays} days free, {CATALOG.wmsTrialDays} with the WMS.
       </p>
     </section>
   );
@@ -279,7 +279,7 @@ export function SignupHero() {
   return (
     <Panel products={summary?.products ?? ['crm']} testId="hero-signup">
       {summary ? (
-        <CartCard products={summary.products} thenLine={summary.thenLine} monthlyLine={summary.monthlyLine} lastLine={`${CATALOG.trialDays} days free. No card needed.`} />
+        <CartCard products={summary.products} thenLine={summary.thenLine} monthlyLine={summary.monthlyLine} lastLine={`${trialDaysFor(summary.products)} days free. No card needed.`} />
       ) : (
         <ListPrices />
       )}
@@ -324,7 +324,7 @@ export function LoginHero() {
   if (!summary) return <SignInHero />;
   return (
     <Panel products={summary.products} testId="hero-signup">
-      <CartCard products={summary.products} thenLine={summary.thenLine} monthlyLine={summary.monthlyLine} lastLine={`${CATALOG.trialDays} days free. No card needed.`} />
+      <CartCard products={summary.products} thenLine={summary.thenLine} monthlyLine={summary.monthlyLine} lastLine={`${trialDaysFor(summary.products)} days free. No card needed.`} />
       <Ticks lines={PROMISES} testId="signup-promises" />
     </Panel>
   );
@@ -362,12 +362,13 @@ const ROLE_WORDS: Readonly<Record<string, { readonly label: string; readonly can
   viewer: { label: 'Viewer', can: 'You can open the apps and look. A viewer does not change records.' },
   guest: { label: 'Guest', can: 'You see only what your team adds you to.' },
   billing: { label: 'Billing only', can: 'You can pay bills, change the card and download invoices.' },
+  warehouse: { label: 'Warehouse only', can: 'You can sign in to the WMS and Crew.' },
 };
 
 export interface InviteHeroProps {
   readonly orgName: string;
   readonly inviterName: string;
-  /** The first role as stored: admin, member, viewer, guest or billing. */
+  /** The first role as stored: admin, member, viewer, guest, billing or warehouse. */
   readonly roleKey: string;
   /** The apps the organization has. Empty for a billing only invite, which opens no app. */
   readonly products: readonly ProductId[];
@@ -377,7 +378,8 @@ export interface InviteHeroProps {
 export function InviteHero({ orgName, inviterName, roleKey, products }: InviteHeroProps) {
   const role = ROLE_WORDS[roleKey] ?? { label: roleKey.charAt(0).toUpperCase() + roleKey.slice(1), can: 'An owner or admin of your team decides what you can do.' };
   const billingOnly = roleKey === 'billing';
-  const free = billingOnly || roleKey === 'guest';
+  const warehouseOnly = roleKey === 'warehouse';
+  const free = billingOnly || warehouseOnly || roleKey === 'guest';
   return (
     <Panel products={billingOnly ? [] : products} testId="hero-invite">
       <section aria-label="Your invite" className={CARD}>
@@ -413,7 +415,9 @@ export function InviteHero({ orgName, inviterName, roleKey, products }: InviteHe
         lines={
           billingOnly
             ? ['Joining costs you nothing. No card needed.', 'You get Billing in the Portal. You do not get a seat in the apps.']
-            : ['Joining costs you nothing. No card needed.', 'One sign in for every app your team has.']
+            : warehouseOnly
+              ? ['Joining costs you nothing. No card needed.', 'One sign in for the WMS and Crew.']
+              : ['Joining costs you nothing. No card needed.', 'One sign in for every app your team has.']
         }
         testId="hero-invite-lines"
       />

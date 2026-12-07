@@ -7,7 +7,9 @@ import {
   CATALOG,
   type BillingInterval,
   formatMoney,
+  bundleAnchor,
   isBundle,
+  isBundledLine,
   normalizeSelection,
   percentLabel,
   type PlanSelection,
@@ -32,7 +34,9 @@ export interface QuoteLine {
   /** unitCents x quantity. */
   readonly amountCents: number;
   readonly priceKey: PriceKey;
-  /** 'CRM: 5 users x $29 = $145 per month'. Pulse alone: 'Pulse: $29 per month for your whole team, up to 5 seats'. With CRM or Projects the line ends at 'team'. */
+  /** True when this line is charged at its bundle price (a bundle, and not the largest app). */
+  readonly bundled: boolean;
+  /** 'CRM: 5 users x $49 = $245 per month'. Pulse alone: 'Pulse: $169 per month for your whole team, up to 5 seats'. With CRM or Projects the line ends at 'team'. */
   readonly math: string;
 }
 
@@ -42,6 +46,8 @@ export interface Quote {
   readonly interval: BillingInterval;
   readonly periodMonths: 1 | 12;
   readonly isBundle: boolean;
+  /** The app that pays its full price in a bundle (the largest line). null without a bundle. */
+  readonly bundleAnchor: ProductId | null;
   readonly lines: readonly QuoteLine[];
   /** sum(list monthly x quantity) x periodMonths. */
   readonly listPeriodCents: number;
@@ -70,7 +76,8 @@ function mathLine(product: ProductId, quantity: number, unitLabel: string, seats
     return `${pricing.shortName}: ${list} per month for your whole team${seats}`;
   }
   const amount = formatMoney(pricing.cents.monthly * quantity, { trimZeroCents: true });
-  return `${pricing.shortName}: ${quantity} ${unitLabel} x ${list} = ${amount} per month`;
+  const floor = pricing.minQuantity > 1 && quantity === pricing.minQuantity ? ` (${pricing.minQuantity} ${pricing.unitPlural} minimum)` : '';
+  return `${pricing.shortName}: ${quantity} ${unitLabel} x ${list} = ${amount} per month${floor}`;
 }
 
 /** Pure. Identity: listPeriodCents - yearlySavingsCents - bundleSavingsCents === totalCents. */
@@ -86,7 +93,8 @@ export function quote(selection: PlanSelection): Quote {
     const pricing = CATALOG.products[product];
     const quantity = quantityFor(product, normalized);
     const unitLabel = quantity === 1 ? pricing.unit : pricing.unitPlural;
-    const unit = unitCents(product, normalized.interval, bundle);
+    const bundled = isBundledLine(product, normalized);
+    const unit = unitCents(product, normalized.interval, bundled);
     listMonthlyCents += pricing.cents.monthly * quantity;
     beforeBundleCents += unitCents(product, normalized.interval, false) * quantity;
     return {
@@ -97,7 +105,8 @@ export function quote(selection: PlanSelection): Quote {
       listUnitMonthlyCents: pricing.cents.monthly,
       unitCents: unit,
       amountCents: unit * quantity,
-      priceKey: priceKey(product, normalized.interval, bundle),
+      priceKey: priceKey(product, normalized.interval, bundled),
+      bundled,
       math: mathLine(product, quantity, unitLabel, seatsFromPlan),
     };
   });
@@ -115,6 +124,7 @@ export function quote(selection: PlanSelection): Quote {
     interval: normalized.interval,
     periodMonths,
     isBundle: bundle,
+    bundleAnchor: bundleAnchor(normalized),
     lines,
     listPeriodCents,
     yearlySavingsCents: listPeriodCents - beforeBundleCents,
@@ -146,7 +156,7 @@ export function quoteSummaryLines(
   }
   if (q.bundleSavingsCents > 0) {
     out.push({
-      label: `Bundle discount (${percentLabel(CATALOG.bundlePercentOff)})`,
+      label: `Bundle discount (${percentLabel(CATALOG.bundlePercentOff)} off every app but ${q.bundleAnchor ? CATALOG.products[q.bundleAnchor].shortName : 'the largest'})`,
       amountCents: -q.bundleSavingsCents,
       kind: 'discount',
     });

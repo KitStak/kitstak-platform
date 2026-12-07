@@ -12,7 +12,8 @@ import { CREW_ROLES, crewRoleAtLeast, isCrewRole, parseOrgRole, type CrewRole, t
 
 export { CREW_ROLES, isCrewRole, parseOrgRole, type CrewRole, type OrgRole };
 
-export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
+/** The org roles that open Crew (`ORG_ROLES` in @kitstak/crew-bridge): `warehouse` is floor staff. */
+export const ORG_ROLES = ['owner', 'admin', 'member', 'warehouse', 'viewer', 'guest'] as const;
 
 export const CREW_ROLE_LABELS: Readonly<Record<CrewRole, string>> = {
   owner: 'Owner',

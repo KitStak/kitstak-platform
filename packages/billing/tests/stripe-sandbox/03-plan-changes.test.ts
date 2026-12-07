@@ -123,18 +123,19 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
     box.note('creditAfterSeatDecrease', preview.creditCents);
   });
 
-  it('adding a second app turns the bundle discount on for every app', async () => {
+  it('adding a second app turns the bundle discount on for every app but the largest', async () => {
     const { preview, delivered } = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 2, people: 1, interval: 'monthly' });
     expect(failures(delivered)).toEqual([]);
 
+    // WMS 2 x $1,329 is the largest line, so it keeps its list price. The CRM gets 20% off.
     const subscription = await stripeSubscription(subscriptionId);
-    expect(itemKeys(subscription)).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly_bundle:2']);
+    expect(itemKeys(subscription)).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly:2']);
     const amounts = Object.fromEntries((subscription.items.data as Json[]).map((item) => [item.price.lookup_key, item.price.unit_amount]));
-    // 20% off both apps, straight from the catalog.
-    expect(amounts).toEqual({ kitstak_crm_monthly_bundle: CRM.monthlyBundle, kitstak_wms_monthly_bundle: WMS.monthlyBundle });
+    // Straight from the catalog.
+    expect(amounts).toEqual({ kitstak_crm_monthly_bundle: CRM.monthlyBundle, kitstak_wms_monthly: WMS.monthly });
     expect(CRM.monthlyBundle).toBe(CRM.monthly * 0.8);
 
-    const recurring = 3 * CRM.monthlyBundle + 2 * WMS.monthlyBundle;
+    const recurring = 3 * CRM.monthlyBundle + 2 * WMS.monthly;
     expect(preview.newRecurringCents).toBe(recurring);
     const invoice = await latestInvoice();
     expect(invoice.status).toBe('paid');
@@ -158,21 +159,22 @@ describe.skipIf(!SANDBOX_ENABLED || !test?.available)('Stripe sandbox: plan chan
   it('adding and removing a warehouse prorates the same way', async () => {
     const up = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 3, people: 1, interval: 'monthly' });
     expect(failures(up.delivered)).toEqual([]);
-    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly_bundle:3']);
+    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly:3']);
     const invoice = await latestInvoice();
     expect(invoice.amount_paid).toBe(up.preview.dueTodayCents);
-    expect(Math.abs(up.preview.proratedCents - Math.round((WMS.monthlyBundle * up.preview.daysLeft!) / periodDays))).toBeLessThanOrEqual(1);
+    // The WMS is the largest app, so a warehouse is prorated at its list price.
+    expect(Math.abs(up.preview.proratedCents - Math.round((WMS.monthly * up.preview.daysLeft!) / periodDays))).toBeLessThanOrEqual(1);
     expect(await box.subscriptionRow()).toMatchObject({ warehouses: 3 });
     box.note('warehouseIncreaseInvoiceId', invoice.id);
 
     const down = await changePlan(box, { products: ['crm', 'wms'], seats: 3, warehouses: 1, people: 1, interval: 'monthly' });
     expect(failures(down.delivered)).toEqual([]);
     expect(down.preview.dueTodayCents).toBe(0);
-    expect(Math.abs(down.preview.creditCents - Math.round((2 * WMS.monthlyBundle * down.preview.daysLeft!) / periodDays))).toBeLessThanOrEqual(1);
-    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly_bundle:1']);
+    expect(Math.abs(down.preview.creditCents - Math.round((2 * WMS.monthly * down.preview.daysLeft!) / periodDays))).toBeLessThanOrEqual(1);
+    expect(itemKeys(await stripeSubscription(subscriptionId))).toEqual(['kitstak_crm_monthly_bundle:3', 'kitstak_wms_monthly:1']);
     expect(await customerBalance()).toBe(-down.preview.creditCents);
     expect(await waitingLines()).toEqual([]);
-    expect(await box.subscriptionRow()).toMatchObject({ warehouses: 1, recurring_cents: 3 * CRM.monthlyBundle + WMS.monthlyBundle, credit_cents: down.preview.creditCents });
+    expect(await box.subscriptionRow()).toMatchObject({ warehouses: 1, recurring_cents: 3 * CRM.monthlyBundle + WMS.monthly, credit_cents: down.preview.creditCents });
   });
 
   it('removing the second app turns the bundle discount off and makes that app view only', async () => {

@@ -48,7 +48,7 @@ function subscription(overrides: Record<string, unknown> = {}) {
     created: unix(NOW) - 40 * DAY,
     items: {
       data: [
-        { id: 'si_crm', quantity: 5, price: price('kitstak_crm_monthly', 2900), current_period_start: unix(NOW) - 10 * DAY, current_period_end: unix(NOW) + 20 * DAY },
+        { id: 'si_crm', quantity: 5, price: price('kitstak_crm_monthly', 4900), current_period_start: unix(NOW) - 10 * DAY, current_period_end: unix(NOW) + 20 * DAY },
       ],
     },
     ...overrides,
@@ -136,9 +136,10 @@ describe('Stripe adapter: Checkout', () => {
       mode: 'subscription',
       customer: 'cus_1',
       client_reference_id: ORG,
+      // WMS 2 x $1,329 is the largest line, so it keeps its list price. The CRM gets its bundle price.
       line_items: [
         { price: 'price_kitstak_crm_monthly_bundle', quantity: 5 },
-        { price: 'price_kitstak_wms_monthly_bundle', quantity: 2 },
+        { price: 'price_kitstak_wms_monthly', quantity: 2 },
       ],
       subscription_data: { metadata: { kitstak_org_id: ORG } },
       allow_promotion_codes: true,
@@ -155,6 +156,20 @@ describe('Stripe adapter: Checkout', () => {
     // The promo code slot stays free, and nobody can change a quantity on the pay page.
     expect(params).not.toHaveProperty('discounts');
     expect(JSON.stringify(params)).not.toContain('adjustable_quantity');
+  });
+
+  it('charges Crew for at least 5 people, and a small app next to a large one gets the bundle price', async () => {
+    const { gateway, calls } = fakeStripe();
+    // Crew with 2 people pays for 5 (the minimum). Pulse $169 is larger than Crew 5 x $7 = $35, so Pulse
+    // keeps its list price and Crew gets its bundle price.
+    await gateway.createCheckoutSession({ orgId: ORG, customerId: 'cus_1', selection: { products: ['pulse', 'crew'], seats: 1, warehouses: 1, people: 2, interval: 'monthly' }, trialEnd: null, ...URLS });
+    expect(calls.checkoutCreate.mock.calls.at(-1)![0].line_items).toEqual([
+      { price: 'price_kitstak_pulse_monthly', quantity: 1 },
+      { price: 'price_kitstak_crew_monthly_bundle', quantity: 5 },
+    ]);
+    // Crew alone with 40 people: no bundle, 40 at the list price.
+    await gateway.createCheckoutSession({ orgId: ORG, customerId: 'cus_1', selection: { products: ['crew'], seats: 1, warehouses: 1, people: 40, interval: 'monthly' }, trialEnd: null, ...URLS });
+    expect(calls.checkoutCreate.mock.calls.at(-1)![0].line_items).toEqual([{ price: 'price_kitstak_crew_monthly', quantity: 40 }]);
   });
 
   it('finds prices by lookup key only, at most 10 keys per call, and caches them', async () => {
@@ -207,9 +222,10 @@ describe('Stripe adapter: Checkout', () => {
     expect(await message({ ...CRM_WMS, interval: 'yearly' })).toBe(
       'These prices already include your yearly and bundle discounts. Cancel any time in Billing. Your data stays yours.',
     );
+    // The WMS is the largest line and pays its yearly price. The CRM pays its yearly bundle price.
     expect(calls.checkoutCreate.mock.calls.at(-1)![0].line_items).toEqual([
       { price: 'price_kitstak_crm_yearly_bundle', quantity: 5 },
-      { price: 'price_kitstak_wms_yearly_bundle', quantity: 2 },
+      { price: 'price_kitstak_wms_yearly', quantity: 2 },
     ]);
   });
 
@@ -240,7 +256,7 @@ describe('Stripe adapter: reading a subscription', () => {
       orgId: ORG,
       status: 'active',
       interval: 'monthly',
-      items: [{ id: 'si_crm', priceKey: 'kitstak_crm_monthly', priceId: 'price_kitstak_crm_monthly', product: 'crm', quantity: 5, unitCents: 2900 }],
+      items: [{ id: 'si_crm', priceKey: 'kitstak_crm_monthly', priceId: 'price_kitstak_crm_monthly', product: 'crm', quantity: 5, unitCents: 4900 }],
       currentPeriodStart: new Date((unix(NOW) - 10 * DAY) * 1000),
       currentPeriodEnd: new Date((unix(NOW) + 20 * DAY) * 1000),
       trialEnd: null,
@@ -259,27 +275,27 @@ describe('Stripe adapter: reading a subscription', () => {
 
   it('reads the credit and the real next charge from the preview of the next invoice', async () => {
     const { gateway, calls } = fakeStripe();
-    // $50.00 of customer balance, and $14.50 of unused time still waiting as a line on the next invoice.
+    // $50.00 of customer balance, and $24.50 of unused time still waiting as a line on the next invoice.
     calls.subRetrieve.mockResolvedValue(subscription({ customer: { id: 'cus_1', balance: -5000, invoice_settings: {} } }));
     calls.invoicePreview.mockResolvedValue({
       id: 'upcoming',
       customer: 'cus_1',
       status: 'draft',
-      subtotal: 13050,
-      total: 13050,
-      amount_due: 8050,
+      subtotal: 22050,
+      total: 22050,
+      amount_due: 17050,
       starting_balance: -5000,
       lines: {
         data: [
-          { description: 'Unused time on KitStak CRM', amount: -1450, quantity: 1, proration: true },
-          { description: '5 x KitStak CRM', amount: 14500, quantity: 5 },
+          { description: 'Unused time on KitStak CRM', amount: -2450, quantity: 1, proration: true },
+          { description: '5 x KitStak CRM', amount: 24500, quantity: 5 },
         ],
       },
     });
     const read = await gateway.getSubscription('sub_1');
-    expect(read?.creditBalanceCents).toBe(6450);
-    // The card is charged $80.50: the $145.00 plan less all $64.50 of credit.
-    expect(read?.upcoming).toEqual({ amountDueCents: 8050, discountCents: 0, discountLabel: null, creditAppliedCents: 6450 });
+    expect(read?.creditBalanceCents).toBe(7450);
+    // The card is charged $170.50: the $245.00 plan (5 x $49) less all $74.50 of credit.
+    expect(read?.upcoming).toEqual({ amountDueCents: 17050, discountCents: 0, discountLabel: null, creditAppliedCents: 7450 });
     expect(calls.invoicePreview.mock.calls[0]![0]).toEqual({ customer: 'cus_1', subscription: 'sub_1' });
   });
 
@@ -441,11 +457,14 @@ function previewInvoice(total: number, lines: { amount: number; description: str
 describe('Stripe adapter: plan changes', () => {
   it('previews with the full item list: bundle swap, new item, and the same proration date', async () => {
     const { gateway, calls } = fakeStripe();
+    // 20 of 30 days left. WMS $1,329 becomes the largest line and pays full price; the CRM moves to $39.20.
+    // CRM back 5 x $49 x 20/30 = 16333, CRM on 5 x $39.20 x 20/30 = 13067, WMS on $1,329 x 20/30 = 88600.
+    // Due: 88600 + 13067 - 16333 = 85334.
     calls.invoicePreview.mockResolvedValue(
-      previewInvoice(12510, [
-        { amount: -7250, description: 'Unused time on KitStak CRM' },
-        { amount: 5800, description: 'Remaining time on KitStak CRM' },
-        { amount: 13960, description: 'Remaining time on KitStak WMS', product: 'kitstak_wms' },
+      previewInvoice(85334, [
+        { amount: -16333, description: 'Unused time on KitStak CRM' },
+        { amount: 13067, description: 'Remaining time on KitStak CRM' },
+        { amount: 88600, description: 'Remaining time on KitStak WMS', product: 'kitstak_wms' },
       ]),
     );
     const preview = await gateway.previewChange({ subscriptionId: 'sub_1', selection: { ...CRM_WMS, warehouses: 1 }, prorationDate: NOW });
@@ -455,33 +474,35 @@ describe('Stripe adapter: plan changes', () => {
       subscription_details: {
         items: [
           { id: 'si_crm', price: 'price_kitstak_crm_monthly_bundle', quantity: 5 },
-          { price: 'price_kitstak_wms_monthly_bundle', quantity: 1 },
+          { price: 'price_kitstak_wms_monthly', quantity: 1 },
         ],
         proration_date: unix(NOW),
         proration_behavior: 'always_invoice',
       },
     });
     expect(preview).toMatchObject({
-      dueTodayCents: 12510,
+      dueTodayCents: 85334,
       creditCents: 0,
-      newRecurringCents: 39520,
-      recurringDeltaCents: 25020,
+      // $1,329 + 5 x $39.20 = $1,525.00, up from 5 x $49 = $245.00.
+      newRecurringCents: 152500,
+      recurringDeltaCents: 152500 - 24500,
       nextChargeAt: new Date((unix(NOW) + 20 * DAY) * 1000),
       prorationDate: NOW,
       taxCents: 0,
     });
     expect(preview.lines.map((line) => [line.product, line.amountCents, line.proration])).toEqual([
-      ['crm', -7250, true],
-      ['crm', 5800, true],
-      ['wms', 13960, true],
+      ['crm', -16333, true],
+      ['crm', 13067, true],
+      ['wms', 88600, true],
     ]);
   });
 
   it('a decrease is credit, not a charge', async () => {
     const { gateway, calls } = fakeStripe();
-    calls.invoicePreview.mockResolvedValue(previewInvoice(-1450, [{ amount: -1450, description: 'Unused time' }]));
+    // One CRM seat off with 20 of 30 days left: $49 x 20/30 = 3266 back. The plan goes from 5 x $49 to 4 x $49.
+    calls.invoicePreview.mockResolvedValue(previewInvoice(-3266, [{ amount: -3266, description: 'Unused time' }]));
     const preview = await gateway.previewChange({ subscriptionId: 'sub_1', selection: { ...CRM5, seats: 4 }, prorationDate: NOW });
-    expect(preview).toMatchObject({ dueTodayCents: 0, creditCents: 1450, recurringDeltaCents: -2900 });
+    expect(preview).toMatchObject({ dueTodayCents: 0, creditCents: 3266, recurringDeltaCents: -4900 });
   });
 
   it('applies an increase with an invoice now, and so that a declined card changes nothing', async () => {

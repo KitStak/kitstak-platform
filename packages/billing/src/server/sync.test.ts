@@ -1,7 +1,7 @@
 /** Against the local dev Postgres (docs/billing/DEV.md). Skipped when it is not reachable. */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type EntitlementsDb, grantModule } from '@kitstak/entitlements';
-import { type PlanSelection, isBundle, priceKey, quantityFor, unitCents } from '../catalog';
+import { type PlanSelection, isBundledLine, priceKey, quantityFor, unitCents } from '../catalog';
 import type { GatewayInvoice, GatewaySubscription, GatewaySubscriptionStatus } from '../gateway/types';
 import { createTestOrg, openTestDb, removeTestOrg, testRuntime, TEST_PORTAL_URL, type TestOrg } from '../testing/db';
 import { getPlanState } from './state';
@@ -18,8 +18,9 @@ const at = (days: number) => new Date(NOW.getTime() + days * DAY);
 /** Subscription ids are unique across orgs, so each test org gets its own. */
 let subId = 'sub_test_sync_1';
 
+/** What the gateway holds for a plan: every app but the largest line at its bundle price (2026-12-07). */
 function snapshot(selection: PlanSelection, overrides: Partial<GatewaySubscription> = {}): GatewaySubscription {
-  const bundle = isBundle(selection.products);
+  const bundled = (product: PlanSelection['products'][number]) => isBundledLine(product, selection);
   return {
     id: subId,
     customerId: 'cus_test_sync_1',
@@ -28,11 +29,11 @@ function snapshot(selection: PlanSelection, overrides: Partial<GatewaySubscripti
     interval: selection.interval,
     items: selection.products.map((product) => ({
       id: `si_${product}`,
-      priceKey: priceKey(product, selection.interval, bundle),
-      priceId: `price_test_${priceKey(product, selection.interval, bundle)}`,
+      priceKey: priceKey(product, selection.interval, bundled(product)),
+      priceId: `price_test_${priceKey(product, selection.interval, bundled(product))}`,
       product,
       quantity: quantityFor(product, selection),
-      unitCents: unitCents(product, selection.interval, bundle),
+      unitCents: unitCents(product, selection.interval, bundled(product)),
     })),
     currentPeriodStart: at(-5),
     currentPeriodEnd: at(25),
@@ -58,13 +59,13 @@ function invoice(overrides: Partial<GatewayInvoice> = {}): GatewayInvoice {
     number: 'TEST-0001',
     status: 'open',
     billingReason: 'subscription_cycle',
-    subtotalCents: 39520,
+    subtotalCents: 152500,
     discountCents: 0,
     taxCents: 0,
-    totalCents: 39520,
+    totalCents: 152500,
     amountPaidCents: 0,
-    amountDueCents: 39520,
-    lines: [{ description: 'KitStak CRM (5 users)', product: 'crm', quantity: 5, unitCents: 2320, amountCents: 11600, proration: false }],
+    amountDueCents: 152500,
+    lines: [{ description: 'KitStak CRM (5 users)', product: 'crm', quantity: 5, unitCents: 3920, amountCents: 19600, proration: false }],
     periodStart: at(-2),
     periodEnd: at(28),
     issuedAt: at(-2),
@@ -79,6 +80,7 @@ function invoice(overrides: Partial<GatewayInvoice> = {}): GatewayInvoice {
   };
 }
 
+/** WMS $1,329 is the largest line and pays its list price; CRM 5 x $39.20 = $196. $1,525.00 a month. */
 const CART: PlanSelection = { products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' };
 
 describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
@@ -114,17 +116,17 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
     const rows = await entitlementRows();
     expect(rows.map((row) => [row.module, row.status, row.source, row.seats, row.stripe_subscription_id, row.stripe_price_id])).toEqual([
       ['crm', 'active', 'stripe', 5, subId, 'price_test_kitstak_crm_monthly_bundle'],
-      ['wms', 'active', 'stripe', null, subId, 'price_test_kitstak_wms_monthly_bundle'],
+      ['wms', 'active', 'stripe', null, subId, 'price_test_kitstak_wms_monthly'],
     ]);
     for (const row of rows) expect(new Date(row.current_period_end)).toEqual(at(25));
 
     const sub = (await pool.query(`select * from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0];
-    expect(sub).toMatchObject({ status: 'active', interval: 'monthly', seats: 5, warehouses: 1, recurring_cents: 39520, pm_last4: '4242', gateway: 'test' });
+    expect(sub).toMatchObject({ status: 'active', interval: 'monthly', seats: 5, warehouses: 1, recurring_cents: 152500, pm_last4: '4242', gateway: 'test' });
     expect(sub.items).toHaveLength(2);
 
     const state = await getPlanState(rt, org.orgId);
     expect(state.phase).toBe('active');
-    expect(state.nextCharge).toMatchObject({ amountCents: 39520, planCents: 39520, at: at(25) });
+    expect(state.nextCharge).toMatchObject({ amountCents: 152500, planCents: 152500, at: at(25) });
   });
 
   it('trialing in the gateway (card saved): rows are active, and trial rows are replaced', async () => {
@@ -150,7 +152,7 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
     const inGrace = await getPlanState(rt, org.orgId);
     expect(inGrace.phase).toBe('past_due');
     expect(inGrace.modules.crm.access).toBe('full');
-    expect(inGrace.pastDue).toEqual({ since: at(-2), amountDueCents: 39520, nextRetryAt: at(1), accessChangesAt: at(5) });
+    expect(inGrace.pastDue).toEqual({ since: at(-2), amountDueCents: 152500, nextRetryAt: at(1), accessChangesAt: at(5) });
 
     // A second failed try does not move the date the grace days count from.
     await apply(snapshot(CART, { status: 'past_due' }), invoice({ issuedAt: at(-2), attemptCount: 2, nextPaymentAttempt: at(6) }), at(3));
@@ -162,7 +164,7 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
     expect(late.modules.crm.access).toBe('read_only');
 
     // Paying clears it at once.
-    await apply(snapshot(CART, { status: 'active' }), invoice({ status: 'paid', amountDueCents: 0, amountPaidCents: 39520 }), at(6));
+    await apply(snapshot(CART, { status: 'active' }), invoice({ status: 'paid', amountDueCents: 0, amountPaidCents: 152500 }), at(6));
     const paid = await getPlanState(testRuntime(db, { now: () => at(6) }), org.orgId);
     expect(paid.phase).toBe('active');
     expect(paid.modules.crm.access).toBe('full');
@@ -220,28 +222,29 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
 
   it('an app removed from the plan becomes view only; the others keep full access', async () => {
     await apply(snapshot(CART));
-    await apply(snapshot({ ...CART, products: ['wms'] }));
+    await apply(snapshot({ ...CART, products: ['crm'] }));
     const rows = await entitlementRows();
     expect(rows.map((row) => [row.module, row.status])).toEqual([
-      ['crm', 'canceled'],
-      ['wms', 'active'],
+      ['crm', 'active'],
+      ['wms', 'canceled'],
     ]);
-    // WMS moved from its bundle price to its list price in the same change.
-    expect(rows[1].stripe_price_id).toBe('price_test_kitstak_wms_monthly');
+    // The WMS was the largest app. With it gone the CRM moved from its bundle price to its list price in the same change.
+    expect(rows[0].stripe_price_id).toBe('price_test_kitstak_crm_monthly');
     const state = await getPlanState(rt, org.orgId);
-    expect(state.modules.crm).toMatchObject({ access: 'read_only', inPlan: false });
-    expect(state.modules.wms).toMatchObject({ access: 'full', inPlan: true });
+    expect(state.modules.wms).toMatchObject({ access: 'read_only', inPlan: false });
+    expect(state.modules.crm).toMatchObject({ access: 'full', inPlan: true });
   });
 
   it('Crew: the people column comes from the Crew item; Ledger is flat with 5 seats', async () => {
     const crew: PlanSelection = { products: ['crew', 'ledger'], seats: 1, warehouses: 1, people: 40, interval: 'monthly' };
     await apply(snapshot(crew));
     const sub = (await pool.query(`select * from core.billing_subscriptions where org_id = $1`, [org.orgId])).rows[0];
-    // 40 x $3.20 + $39.20, both at the bundle price.
-    expect(sub).toMatchObject({ status: 'active', people: 40, recurring_cents: 16720 });
+    // Crew 40 x $7 = $280 is larger than Ledger $169, so Crew pays its list price and Ledger $135.20.
+    // $280 + $135.20 = $415.20.
+    expect(sub).toMatchObject({ status: 'active', people: 40, recurring_cents: 41520 });
     const rows = await entitlementRows();
     expect(rows.map((row) => [row.module, row.status, row.seats, row.stripe_price_id])).toEqual([
-      ['crew', 'active', null, 'price_test_kitstak_crew_monthly_bundle'],
+      ['crew', 'active', null, 'price_test_kitstak_crew_monthly'],
       ['ledger', 'active', 5, 'price_test_kitstak_ledger_monthly_bundle'],
     ]);
     const state = await getPlanState(rt, org.orgId);
@@ -282,7 +285,7 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
     await apply(snapshot(CART));
     await apply(snapshot(CART));
     const audits = (await pool.query(`select action, summary from core.billing_audit_log where org_id = $1`, [org.orgId])).rows;
-    expect(audits).toEqual([{ action: 'plan.started', summary: 'The plan started: CRM and WMS for $395.20 per month.' }]);
+    expect(audits).toEqual([{ action: 'plan.started', summary: 'The plan started: CRM and WMS for $1,525.00 per month.' }]);
     const emails = (await pool.query(`select template, to_email from core.billing_emails where org_id = $1`, [org.orgId])).rows;
     expect(emails).toEqual([{ template: 'plan_started', to_email: org.owner.email }]);
   });
@@ -300,11 +303,11 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
   it('caches invoices, and never lets one org write over another org\'s invoice', async () => {
     const mine = invoice({ id: `in_test_sync_owned_${org.orgId}` });
     await applyInvoiceSnapshot(db, { orgId: org.orgId, gateway: 'test', invoice: mine });
-    await applyInvoiceSnapshot(db, { orgId: org.orgId, gateway: 'test', invoice: { ...mine, status: 'paid', amountDueCents: 0, amountPaidCents: 39520, paidAt: NOW } });
+    await applyInvoiceSnapshot(db, { orgId: org.orgId, gateway: 'test', invoice: { ...mine, status: 'paid', amountDueCents: 0, amountPaidCents: 152500, paidAt: NOW } });
     const other = await createTestOrg(pool);
     orgs.push(other);
     await applyInvoiceSnapshot(db, { orgId: other.orgId, gateway: 'test', invoice: { ...mine, totalCents: 1 } });
     const stored = (await pool.query(`select org_id, status, total_cents, amount_paid_cents from core.billing_invoices where id = $1`, [mine.id])).rows;
-    expect(stored).toEqual([{ org_id: org.orgId, status: 'paid', total_cents: 39520, amount_paid_cents: 39520 }]);
+    expect(stored).toEqual([{ org_id: org.orgId, status: 'paid', total_cents: 152500, amount_paid_cents: 152500 }]);
   });
 });

@@ -6,7 +6,7 @@
  * Validate a page with https://search.google.com/test/rich-results after a change.
  */
 
-import { CATALOG, TRIAL_DAYS, priceOf } from '@/lib/pricing';
+import { CATALOG, TRIAL_DAYS, WMS_TRIAL_DAYS, priceOf } from '@/lib/pricing';
 import { CONTACT, isAppLive, isProductId } from '@/components/site-links';
 import type { SiteProductId } from '@/components/site-links';
 
@@ -157,7 +157,7 @@ export function softwareApplicationLd(product: SiteProductId): Thing {
       price: (pricing.cents.monthly / 100).toFixed(2),
       priceCurrency: CATALOG.currency.toUpperCase(),
       url: absoluteUrl('/pricing'),
-      description: `${unit} each month. ${TRIAL_DAYS} days free, no card needed.`,
+      description: `${unit} each month. ${product === 'wms' ? WMS_TRIAL_DAYS : TRIAL_DAYS} days free, no card needed.`,
       availability: 'https://schema.org/InStock',
     },
   };

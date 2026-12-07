@@ -29,7 +29,7 @@ export function BundleBand({ from, title, body, points, visual }: BundleBandProp
         <div>
           <p className={styles.saving} data-reveal>
             <StakMark lit="both" size={28} />
-            Save {BUNDLE_OFF} when you run both
+            Save {BUNDLE_OFF} on the smaller app when you run both
           </p>
           <h2 id="together-heading" className={`h2 ${styles.bundleTitle}`} data-reveal>
             {title}

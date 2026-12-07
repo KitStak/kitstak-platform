@@ -183,7 +183,8 @@ describe.skipIf(!available)('invoice events out of order or sent twice', () => {
     await testRunDue(s.rt, { orgId: s.org.orgId });
     const failed = await audits(s.org.orgId, 'payment.failed');
     expect(failed).toHaveLength(1);
-    expect(failed[0]?.summary).toBe('We could not charge the Visa ending 0341 for $58.00.');
+    // CRM for 2: 2 x $49 = $98.00.
+    expect(failed[0]?.summary).toBe('We could not charge the Visa ending 0341 for $98.00.');
     const open = await one<{ id: string }>(`select id from core.billing_invoices where org_id = $1 and status = 'open'`, [s.org.orgId]);
 
     expect(await sendInvoiceEvent(s, 'invoice.payment_failed', open.id)).toBe('processed');
@@ -346,7 +347,8 @@ describe.skipIf(!available)('the same plan change confirmed at the same moment',
     s.advance(5 * DAY + HOUR);
     const preview = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM(5) });
     if (!preview.ok) throw new Error(preview.error.message);
-    expect(preview.data.dueTodayCents).toBe(9667);
+    // 4 more seats at $49 for the 25 days left (the started day counts): 19600 x 25/30 = 16333.
+    expect(preview.data.dueTodayCents).toBe(16333);
     const receiptsBefore = await mails(s.org.orgId, 'receipt');
 
     const confirm = () =>
@@ -362,12 +364,12 @@ describe.skipIf(!available)('the same plan change confirmed at the same moment',
       `select total_cents, status from core.billing_invoices where org_id = $1 and billing_reason = 'subscription_update'`,
       [s.org.orgId],
     );
-    expect(invoices).toEqual([{ total_cents: 9667, status: 'paid' }]);
+    expect(invoices).toEqual([{ total_cents: 16333, status: 'paid' }]);
     const gatewayInvoices = await all(`select id from core.billing_test_objects where org_id = $1 and kind = 'invoice'`, [s.org.orgId]);
     expect(gatewayInvoices).toHaveLength(2);
     const changed = await audits(s.org.orgId, 'plan.changed');
     expect(changed).toHaveLength(1);
-    expect(changed[0]?.summary).toContain('$96.67 was charged for the days left.');
+    expect(changed[0]?.summary).toContain('$163.33 was charged for the days left.');
     expect(changed[0]?.data.invoiceId).toBeTruthy();
     expect(await audits(s.org.orgId, 'payment.succeeded')).toHaveLength(2);
     expect(await mails(s.org.orgId, 'receipt')).toBe(receiptsBefore + 1);
@@ -428,15 +430,15 @@ describe.skipIf(!available)('the confirm panel says why the amount is what it is
     s.advance(15 * DAY + HOUR);
     const add = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM(6) });
     if (!add.ok) throw new Error(add.error.message);
-    // $29.00 a seat, 15 of 30 days (today has started and counts).
-    expect(add.data).toMatchObject({ dueTodayCents: 1450, daysLeft: 15, dueTodayNote: 'For the 15 days left in this period.', creditNote: null });
+    // $49.00 a seat, 15 of 30 days (today has started and counts): $24.50.
+    expect(add.data).toMatchObject({ dueTodayCents: 2450, daysLeft: 15, dueTodayNote: 'For the 15 days left in this period.', creditNote: null });
 
     const remove = await previewPlanChange(s.rt, { orgId: s.org.orgId, selection: CRM(4) });
     if (!remove.ok) throw new Error(remove.error.message);
-    // 14 full days of 30.
+    // 14 full days of 30: 4900 x 14/30 = 2287.
     expect(remove.data).toMatchObject({
       dueTodayCents: 0,
-      creditCents: 1353,
+      creditCents: 2287,
       daysLeft: 14,
       dueTodayNote: 'Nothing to pay now.',
       creditNote: 'That is for the 14 full days left in this period. A day that has started counts as used.',
@@ -472,8 +474,9 @@ describe.skipIf(!available)('the confirm panel says why the amount is what it is
     fresh.advance(HOUR);
     const plain = await previewPlanChange(fresh.rt, { orgId: fresh.org.orgId, selection: CRM(5, 'yearly') });
     if (!plain.ok) throw new Error(plain.error.message);
-    expect(plain.data.dueTodayNote).toBe('$1,479.00 for the next year. Less $140.17 for the 29 full days left on your monthly plan.');
-    expect(plain.data.dueTodayCents).toBe(147900 - 14017);
+    // 5 x $499.80 = $2,499.00 for the year. Back: 5 x $49 = $245 for 29 of 30 days = 23683.
+    expect(plain.data.dueTodayNote).toBe('$2,499.00 for the next year. Less $236.83 for the 29 full days left on your monthly plan.');
+    expect(plain.data.dueTodayCents).toBe(249900 - 23683);
   });
 });
 

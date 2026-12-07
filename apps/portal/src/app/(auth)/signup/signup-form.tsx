@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { encodeHandoffIdentity } from '@kitstak/billing/handoff';
-import { BILLING_POLICY, CATALOG } from '@kitstak/billing/catalog';
+import { BILLING_POLICY, CATALOG, trialDaysFor } from '@kitstak/billing/catalog';
 import { Field } from '@/components/ui';
 import { readHandoff, trialSummary, withHandoff } from '@/features/signup/cart';
 import { clearSignupDraft, readSignupDraft, writeSignupDraft } from '@/features/signup/draft';
@@ -270,7 +270,7 @@ export function SignupForm({ handoff, providers, legal, providerError }: SignupF
         eyebrow={<StepEyebrow step={1} total={2} label={companyOnly ? 'Your organization' : 'Your account'} />}
         title={companyOnly ? 'Name your organization' : 'Start your free trial'}
         subtitle={
-          companyOnly ? 'Your account is ready. One more thing and you are in.' : `${CATALOG.trialDays} days free. No card needed.`
+          companyOnly ? 'Your account is ready. One more thing and you are in.' : `${trialDaysFor(summary?.products ?? [])} days free. No card needed.`
         }
       />
       <div className="flex flex-col gap-5">

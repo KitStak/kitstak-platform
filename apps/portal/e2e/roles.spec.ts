@@ -82,7 +82,7 @@ test.describe('who can do what in billing', () => {
     /* ----- the billing manager can see, download and change ----- */
     await memberPage.goto('/billing');
     await expect(memberPage.getByTestId('billing-home')).toBeVisible({ timeout: 90_000 });
-    await expect(memberPage.getByTestId('billing-cost')).toContainText('$29.00 per month');
+    await expect(memberPage.getByTestId('billing-cost')).toContainText('$169.00 per month');
     const pdf = await memberPage.request.get(`/billing/invoices/${invoice.id}/pdf`);
     expect(pdf.status()).toBe(200);
     expect(pdf.headers()['content-type']).toContain('application/pdf');

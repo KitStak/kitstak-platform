@@ -5,7 +5,7 @@
  *   pnpm -F @kitstak/billing backfill check                lists every organization with no entitlement rows.
  *                                                          Exits 1 when there is at least one.
  *   pnpm -F @kitstak/billing backfill apply manual         manual grants for every app (today's behavior).
- *   pnpm -F @kitstak/billing backfill apply trial          a 14 day free trial of every app.
+ *   pnpm -F @kitstak/billing backfill apply trial          a 30 day free trial of every app (it includes the WMS).
  *   pnpm -F @kitstak/billing backfill apply trial quiet    the same, without the welcome email.
  *
  * Against production: node deploy/with-prod-db.mjs pnpm -F @kitstak/billing backfill check
@@ -70,7 +70,7 @@ async function main(): Promise<void> {
       print(`${missing.length} organizations have no entitlement rows:`);
       for (const org of missing) print(`  ${org.slug.padEnd(34)}${org.name} (${org.members} ${org.members === 1 ? "person" : "people"})`);
       print();
-      print('Run "backfill apply manual" (keep today\'s access) or "backfill apply trial" (start a 14 day trial).');
+      print('Run "backfill apply manual" (keep today\'s access) or "backfill apply trial" (start a 30 day trial).');
       process.exit(1);
     }
 

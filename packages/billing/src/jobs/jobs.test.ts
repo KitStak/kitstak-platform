@@ -88,13 +88,14 @@ describe.skipIf(!available)('trial reminders', () => {
     const s = await scene('2031-03-01T10:00:00.000Z');
     const started = await startTrial(s.rt, { orgId: s.org.orgId, selection: CRM_WMS, actor: s.actor });
     expect(started.ok).toBe(true);
+    // The WMS is in the trial, so it is 30 days long: Mar 1 to Mar 31.
 
-    // Day 0 to day 6: nothing.
+    // Day 0 to day 22: nothing.
     await expect(queueTrialReminders(s.rt)).resolves.toBe(0);
-    s.advance(6 * DAY);
+    s.advance(22 * DAY);
     await expect(queueTrialReminders(s.rt)).resolves.toBe(0);
 
-    // Day 7: 7 days left.
+    // Day 23: 7 days left.
     s.advance(1 * DAY);
     await expect(queueTrialReminders(s.rt)).resolves.toBe(1);
     await expect(queueTrialReminders(s.rt)).resolves.toBe(0);
@@ -107,13 +108,14 @@ describe.skipIf(!available)('trial reminders', () => {
       // Written by `enqueueEmail`, so every link in the email opens this organization (review round 4).
       orgId: s.org.orgId,
       daysLeft: 7,
-      trialEndsAt: '2031-03-15T10:00:00.000Z',
-      totalCents: 39520,
+      trialEndsAt: '2031-03-31T10:00:00.000Z',
+      // WMS $1,329 at its list price (the largest app) and CRM 5 x $39.20 = $196.
+      totalCents: 152500,
       interval: 'monthly',
       products: ['crm', 'wms'],
     });
 
-    // Day 8 to 10: nothing new. Day 11: 3 days left. Day 13: tomorrow.
+    // Day 24 to 26: nothing new. Day 27: 3 days left. Day 29: tomorrow.
     s.advance(1 * DAY);
     await expect(queueTrialReminders(s.rt)).resolves.toBe(0);
     s.advance(3 * DAY);
@@ -136,7 +138,7 @@ describe.skipIf(!available)('trial reminders', () => {
       portalUrl: 'http://localhost:3300',
       // Written by `enqueueEmail`, so every link in the email opens this organization (review round 4).
       orgId: s.org.orgId,
-      trialEndedAt: '2031-03-15T10:00:00.000Z',
+      trialEndedAt: '2031-03-31T10:00:00.000Z',
       products: ['crm', 'wms'],
     });
 
@@ -162,14 +164,16 @@ describe.skipIf(!available)('trial reminders', () => {
     await expect(queueTrialReminders(s.rt)).resolves.toBe(3);
     const rows = await emails(s.org.orgId, 'trial_ending');
     expect(rows.map((row) => row.to_email).sort()).toEqual(['books@kitstak-test.example', manager.email, s.org.owner.email].sort());
-    expect(rows[0]!.payload).toMatchObject({ daysLeft: 3, totalCents: 2900, products: ['pulse'] });
+    // Pulse alone: a 14 day trial, then $169 a month.
+    expect(rows[0]!.payload).toMatchObject({ daysLeft: 3, totalCents: 16900, products: ['pulse'] });
   });
 
   it('do not go out when a card is on file: the plan simply starts', async () => {
     const s = await scene('2031-07-01T10:00:00.000Z');
     await startTrial(s.rt, { orgId: s.org.orgId, selection: CRM_WMS, actor: s.actor });
     await pay(s, CRM_WMS);
-    for (const days of [7, 4, 2]) {
+    // The 30 day WMS trial: day 23 (7 left), day 27 (3 left), day 29 (1 left), then past the end.
+    for (const days of [23, 4, 2]) {
       s.advance(days * DAY);
       await expect(queueTrialReminders(s.rt)).resolves.toBe(0);
     }
@@ -208,7 +212,8 @@ describe.skipIf(!available)('the last day reminder for a late payment', () => {
       portalUrl: 'http://localhost:3300',
       // Written by `enqueueEmail`, so every link in the email opens this organization (review round 4).
       orgId: s.org.orgId,
-      amountDueCents: 2900,
+      // Pulse: $169 a month.
+      amountDueCents: 16900,
       accessChangesAt: '2031-10-08T00:00:00.000Z',
       // The moment the email was written, so it never calls a day that has passed a deadline.
       asOf: '2031-10-07T01:00:00.000Z',

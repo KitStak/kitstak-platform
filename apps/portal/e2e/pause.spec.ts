@@ -49,7 +49,8 @@ test.describe('pause for 1, 2 or 3 months', () => {
     await runTestTool(page, 'run-due');
     const invoices = await invoicesOf(orgId);
     expect(invoices.length).toBeGreaterThanOrEqual(2);
-    expect(invoices.every((invoice) => invoice.status === 'paid' && invoice.total_cents === 2900)).toBe(true);
+    // Pulse alone, $169 flat.
+    expect(invoices.every((invoice) => invoice.status === 'paid' && invoice.total_cents === 16900)).toBe(true);
   });
 
   test('a pause can be undone before it starts, with one click', async ({ page }) => {

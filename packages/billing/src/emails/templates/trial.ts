@@ -1,8 +1,8 @@
 /** Free trial emails: welcome, the reminders and the end (docs/billing/SPEC.md sections 8.2 and 10). */
 import { billingLink, withOrgParam } from '../../links';
+import { trialDaysFor } from '../../catalog';
 import type { EmailContent } from '../layout';
 import {
-  TRIAL_DAYS,
   apps,
   asPayload,
   billingFooter,
@@ -28,7 +28,7 @@ export function welcome(raw: unknown): EmailContent {
   const endsAt = date(payload, 'trialEndsAt');
   return {
     subject: 'Welcome to KitStak. Your free trial has started.',
-    preheader: `${TRIAL_DAYS} days free. No card needed.`,
+    preheader: `${trialDaysFor(products)} days free. No card needed.`,
     heading: `Welcome, ${firstWord(text(payload, 'firstName', 80))}.`,
     blocks: [
       { kind: 'text', text: `Your free trial for ${orgName} has started.` },

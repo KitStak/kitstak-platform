@@ -45,11 +45,12 @@ function subscription(over: Partial<PlanSubscriptionInput> = {}): PlanSubscripti
     interval: 'monthly',
     seats: 5,
     warehouses: 1,
+    // CART as billed: WMS $1,329 at full price (the largest app), CRM 5 x $39.20 = $196. $1,525.
     items: [
-      { product: 'crm', quantity: 5, unitCents: 2320 },
-      { product: 'wms', quantity: 1, unitCents: 27920 },
+      { product: 'crm', quantity: 5, unitCents: 3920 },
+      { product: 'wms', quantity: 1, unitCents: 132900 },
     ],
-    recurringCents: 39520,
+    recurringCents: 152500,
     currentPeriodEnd: days(30),
     trialEnd: null,
     cancelAtPeriodEnd: false,
@@ -97,11 +98,11 @@ const STATES: Readonly<Record<PlanPhase, PlanState>> = {
   trial_ended: state({ account: trialAccount(-1), entitlements: trialRows('read_only') }),
   active: state({ subscription: subscription(), entitlements: paidRows() }),
   past_due: state({
-    subscription: subscription({ status: 'past_due', pastDueSince: days(-1), amountDueCents: 39520, nextPaymentAttempt: days(2) }),
+    subscription: subscription({ status: 'past_due', pastDueSince: days(-1), amountDueCents: 152500, nextPaymentAttempt: days(2) }),
     entitlements: paidRows(),
   }),
   unpaid: state({
-    subscription: subscription({ status: 'past_due', pastDueSince: days(-9), amountDueCents: 39520 }),
+    subscription: subscription({ status: 'past_due', pastDueSince: days(-9), amountDueCents: 152500 }),
     entitlements: paidRows(),
   }),
   cancel_scheduled: state({ subscription: subscription({ cancelAtPeriodEnd: true }), entitlements: paidRows() }),
@@ -120,7 +121,7 @@ describe('phaseCopy', () => {
   const copy = (phase: PlanPhase) => phaseCopy(STATES[phase], 'UTC');
 
   it('says the SPEC 6.1 line and main button for each phase', () => {
-    expect(copy('none').line).toBe('You have no plan yet. Try any app free for 14 days.');
+    expect(copy('none').line).toBe('You have no plan yet. Try any app free for 14 days, 30 with the WMS.');
     expect(copy('none').primary.label).toBe('Start free trial');
     expect(copy('trial').line).toBe('Free trial. 9 days left. Ends Dec 2, 2026.');
     expect(copy('trial').primary.label).toBe('Pick a plan');
@@ -130,7 +131,7 @@ describe('phaseCopy', () => {
     expect(copy('active').line).toBe('Your plan is active.');
     expect(copy('active').primary.label).toBe('Change plan');
     expect(copy('active').others.map((action) => action.label)).toEqual(['Update card', 'Cancel plan']);
-    expect(copy('past_due').line).toBe('We could not charge your Visa ending 4242 for $395.20. We will try again on Nov 25.');
+    expect(copy('past_due').line).toBe('We could not charge your Visa ending 4242 for $1,525.00. We will try again on Nov 25.');
     expect(copy('past_due').primary.label).toBe('Update card');
     // Cancel is offered while a payment is late too. The cancel page says what it does then.
     expect(copy('past_due').others.map((action) => action.label)).toEqual(['Pay now', 'Cancel plan']);
@@ -156,7 +157,7 @@ describe('phaseCopy', () => {
     expect(words.line).toBe('Free trial. Your first payment is on Dec 2, 2026.');
     expect(words.badge.label).toBe('Free trial');
     expect(words.primary.label).toBe('Change plan');
-    expect(nextChargeCopy(withCard, 'UTC')).toEqual({ headline: 'Dec 2, 2026', detail: '$395.20 to your Visa ending 4242.' });
+    expect(nextChargeCopy(withCard, 'UTC')).toEqual({ headline: 'Dec 2, 2026', detail: '$1,525.00 to your Visa ending 4242.' });
   });
 
   it('offers a plan, not a second trial, to an org that already had one', () => {
@@ -192,7 +193,7 @@ describe('with every app open (the allow all switch), nothing says "view only" (
     expect(phaseCopy(STATES.unpaid, 'UTC', open).line).toBe('Your payment is late.');
     expect(phaseCopy(STATES.unpaid, 'UTC', open).badge).toEqual({ label: 'Payment late', tone: 'danger' });
     expect(phaseCopy(STATES.ended, 'UTC', open).line).toMatch(/^Your plan ended on .+\. Your data is safe\.$/);
-    expect(nextChargeCopy(STATES.unpaid, 'UTC', open).detail).toBe('$395.20 is late. Pay now to keep your apps open.');
+    expect(nextChargeCopy(STATES.unpaid, 'UTC', open).detail).toBe('$1,525.00 is late. Pay now to keep your apps open.');
     expect(memberLine(STATES.unpaid, 'Northwind Robotics', 'UTC', open)).toBe('A payment for Northwind Robotics is late.');
     expect(memberLine(STATES.paused, 'Northwind Robotics', 'UTC', open)).not.toContain('view only');
   });
@@ -228,11 +229,11 @@ describe('memberLine', () => {
 describe('nextChargeCopy', () => {
   it('matches the phase', () => {
     expect(nextChargeCopy(STATES.trial, 'UTC')).toEqual({ headline: 'No charge planned', detail: 'Pick a plan to keep your apps after Dec 2.' });
-    expect(nextChargeCopy(STATES.active, 'UTC')).toEqual({ headline: 'Dec 23, 2026', detail: '$395.20 to your Visa ending 4242.' });
+    expect(nextChargeCopy(STATES.active, 'UTC')).toEqual({ headline: 'Dec 23, 2026', detail: '$1,525.00 to your Visa ending 4242.' });
     expect(nextChargeCopy(STATES.past_due, 'UTC').headline).toBe('Nov 25, 2026');
-    expect(nextChargeCopy(STATES.past_due, 'UTC').detail).toBe('We will try $395.20 again. Your apps stay open until Nov 29.');
+    expect(nextChargeCopy(STATES.past_due, 'UTC').detail).toBe('We will try $1,525.00 again. Your apps stay open until Nov 29.');
     expect(nextChargeCopy(STATES.cancel_scheduled, 'UTC').headline).toBe('No more charges');
-    expect(nextChargeCopy(STATES.paused, 'UTC').detail).toBe('No bills while paused. Then $395.20.');
+    expect(nextChargeCopy(STATES.paused, 'UTC').detail).toBe('No bills while paused. Then $1,525.00.');
     expect(nextChargeCopy(STATES.ended, 'UTC').headline).toBe('No charge planned');
   });
 });
@@ -262,26 +263,41 @@ describe('format helpers', () => {
   });
 
   it('price an added app from two quotes, bundle discount included', () => {
-    // CRM 5 seats alone is $145.00. With Pulse both get 20% off: $116.00 + $23.20.
-    expect(addAppDeltaCents({ ...CART, products: ['crm'] }, 'pulse')).toBe(-580);
-    // In a bundle already, Projects for 5 seats adds 5 x $9.60.
-    expect(addAppDeltaCents(CART, 'projects')).toBe(4800);
-    expect(oneSeatSavingCents(CART)).toBe(2320);
+    // CRM 5 seats alone is $245. CRM stays the largest app ($245 against $169), so it keeps its full
+    // price and only Pulse gets 20% off: adds $135.20.
+    expect(addAppDeltaCents({ ...CART, products: ['crm'] }, 'pulse')).toBe(13520);
+    // CRM 5 alone is $245. The WMS ($1,329) becomes the largest and pays full price, and CRM drops to
+    // 5 x $39.20 = $196: $1,525 - $245 = $1,280.
+    expect(addAppDeltaCents({ ...CART, products: ['crm'] }, 'wms')).toBe(128000);
+    // In a bundle already (the WMS is the largest), Projects for 5 seats adds 5 x $17.60 = $88.
+    expect(addAppDeltaCents(CART, 'projects')).toBe(8800);
+    // CRM is not the largest in CART, so one seat is its bundle price, $39.20.
+    expect(oneSeatSavingCents(CART)).toBe(3920);
+    // CRM alone pays full price: one seat is $49.
+    expect(oneSeatSavingCents({ ...CART, products: ['crm'] })).toBe(4900);
     expect(oneSeatSavingCents({ ...CART, seats: 1 })).toBe(0);
   });
 
   it('say what adding an app does, in each phase', () => {
+    // The trial is 14 days, 30 with the WMS.
     expect(addAppPriceNote(STATES.none, 'crm')).toBe('Free for 14 days. No card needed.');
-    expect(addAppPriceNote(STATES.trial, 'projects')).toBe('Free during your trial. Then adds $48.00 per month.');
-    expect(addAppPriceNote(STATES.active, 'pulse')).toBe('Adds $23.20 per month.');
+    expect(addAppPriceNote(STATES.none, 'wms')).toBe('Free for 30 days. No card needed.');
+    // Projects 5 x $17.60 = $88 (the WMS is the largest).
+    expect(addAppPriceNote(STATES.trial, 'projects')).toBe('Free during your trial. Then adds $88.00 per month.');
+    // Pulse at its bundle price, $169 x 0.8 = $135.20.
+    expect(addAppPriceNote(STATES.active, 'pulse')).toBe('Adds $135.20 per month.');
     const crmOnly = state({
-      subscription: subscription({ items: [{ product: 'crm', quantity: 5, unitCents: 2900 }], recurringCents: 14500 }),
+      // CRM 5 x $49 = $245, alone so no bundle.
+      subscription: subscription({ items: [{ product: 'crm', quantity: 5, unitCents: 4900 }], recurringCents: 24500 }),
       entitlements: { ...noRows(), crm: { status: 'active', source: 'stripe', periodEnd: days(30), access: 'full' } },
     });
-    expect(addAppPriceNote(crmOnly, 'pulse')).toBe('Adds the bundle discount. You pay $5.80 less per month.');
-    expect(addAppPriceNote(crmOnly, 'wms')).toBe('Adds $250.20 per month with the bundle discount.');
-    expect(addAppPriceNote(crmOnly, 'crew')).toBe('Adds $3.20 per person each month with the bundle discount.');
-    expect(addAppPriceNote(STATES.trial, 'crew')).toBe('Free during your trial. Then adds $3.20 per person each month.');
+    // CRM stays the largest, Pulse gets 20% off: $135.20.
+    expect(addAppPriceNote(crmOnly, 'pulse')).toBe('Adds $135.20 per month with the bundle discount.');
+    // The WMS becomes the largest at $1,329 and CRM drops to $196: $1,525 - $245 = $1,280.
+    expect(addAppPriceNote(crmOnly, 'wms')).toBe('Adds $1,280.00 per month with the bundle discount.');
+    // Crew at its bundle price, $7 x 0.8 = $5.60 (5 x $7 = $35 is smaller than CRM's $245).
+    expect(addAppPriceNote(crmOnly, 'crew')).toBe('Adds $5.60 per person each month with the bundle discount, 5 people minimum.');
+    expect(addAppPriceNote(STATES.trial, 'crew')).toBe('Free during your trial. Then adds $5.60 per person each month, 5 people minimum.');
   });
 
   it('price and name Crew by the people on the floor', () => {
@@ -293,9 +309,11 @@ describe('format helpers', () => {
     expect(sameSelection(crew, { ...crew, people: 13 })).toBe(false);
     // People do not change a plan without Crew.
     expect(sameSelection(CART, { ...CART, people: 40 })).toBe(true);
-    // In a bundle, one person on the floor is $3.20 a month.
-    expect(onePersonSavingCents(crew)).toBe(320);
+    // In a bundle (CRM $245 is larger than Crew 12 x $7 = $84), one person on the floor is $5.60 a month.
+    expect(onePersonSavingCents(crew)).toBe(560);
     expect(onePersonSavingCents({ ...crew, people: 1 })).toBe(0);
+    // Crew pays for at least 5 people, so going from 5 to 4 saves nothing.
+    expect(onePersonSavingCents({ ...crew, people: 5 })).toBe(0);
   });
 
   it('name the flat price apps and the seats they cover', () => {

@@ -6,7 +6,8 @@ import { formatMoney, quote } from './pricing';
 describe('the cart the calculator opens with', () => {
   test('is the cart sign-up leads with: CRM for five and one warehouse, monthly', () => {
     expect(CALCULATOR_START).toEqual({ products: ['crm', 'wms'], seats: 5, warehouses: 1, people: 1, interval: 'monthly' });
-    expect(formatMoney(quote(CALCULATOR_START).totalCents)).toBe('$395.20');
+    // WMS $1,329 full price (the largest app) + CRM 5 x $39.20 = $196.
+    expect(formatMoney(quote(CALCULATOR_START).totalCents)).toBe('$1,525.00');
   });
 });
 

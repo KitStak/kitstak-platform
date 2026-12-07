@@ -15,40 +15,45 @@ const MONTH = { periodStart: new Date('2026-12-07T00:00:00Z'), periodEnd: new Da
 
 describe('invoiceView', () => {
   test('a plan invoice repeats the picker lines, and the promo code is listed once', () => {
-    // TEST-0001 from the review: CRM for 5 and 1 warehouse with the bundle price, and TEST10.
+    // TEST-0001 from the review: CRM for 5 and 1 warehouse, and TEST10. The WMS is the largest app and
+    // pays full price ($1,329); CRM is at the bundle price, 5 x $39.20 = $196. 10% of $1,525 is $152.50.
     const view = invoiceView({
       ...MONTH,
       lines: [
-        line('KitStak CRM', 'crm', 5, 2320, 11600),
-        line('KitStak WMS', 'wms', 1, 27920, 27920),
-        line('Promo code TEST10 (10% off)', null, 1, -3952, -3952),
+        line('KitStak CRM', 'crm', 5, 3920, 19600),
+        line('KitStak WMS', 'wms', 1, 132900, 132900),
+        line('Promo code TEST10 (10% off)', null, 1, -15250, -15250),
       ],
-      discountCents: 3952,
+      discountCents: 15250,
       creditAppliedCents: 0,
     });
     expect(view.quote?.lines.map((entry) => entry.math)).toEqual([
-      'CRM: 5 users x $29 = $145 per month',
-      'WMS: 1 warehouse x $349 = $349 per month',
+      'CRM: 5 users x $49 = $245 per month',
+      'WMS: 1 warehouse x $1,329 = $1,329 per month',
     ]);
-    expect(view.quote?.listPeriodCents).toBe(49400);
-    expect(view.quote?.bundleSavingsCents).toBe(9880);
-    // The subtotal is the sum of the lines above it.
-    expect(view.subtotalCents).toBe(39520);
+    // List $245 + $1,329 = $1,574. Bundle saving on CRM only: 5 x $9.80 = $49.
+    expect(view.quote?.listPeriodCents).toBe(157400);
+    expect(view.quote?.bundleSavingsCents).toBe(4900);
+    expect(view.quote?.bundleAnchor).toBe('wms');
+    // The subtotal is the sum of the lines above it: $196 + $1,329 = $1,525.
+    expect(view.subtotalCents).toBe(152500);
     expect(view.quote?.totalCents).toBe(view.subtotalCents);
     // Once, not as a table line AND as "Discount".
-    expect(view.adjustments).toEqual([{ label: 'Promo code TEST10 (10% off)', amountCents: -3952 }]);
-    expect(view.subtotalCents + view.adjustments.reduce((sum, entry) => sum + entry.amountCents, 0)).toBe(35568);
+    expect(view.adjustments).toEqual([{ label: 'Promo code TEST10 (10% off)', amountCents: -15250 }]);
+    // $1,525 - $152.50 = $1,372.50.
+    expect(view.subtotalCents + view.adjustments.reduce((sum, entry) => sum + entry.amountCents, 0)).toBe(137250);
   });
 
   test('a discount or credit with no line of its own is still shown, once', () => {
     const view = invoiceView({
       ...MONTH,
-      lines: [line('KitStak CRM', 'crm', 2, 2900, 5800)],
-      discountCents: 580,
+      // 2 x $49 = $98. 10% off is $9.80.
+      lines: [line('KitStak CRM', 'crm', 2, 4900, 9800)],
+      discountCents: 980,
       creditAppliedCents: 1000,
     });
     expect(view.adjustments).toEqual([
-      { label: 'Discount', amountCents: -580 },
+      { label: 'Discount', amountCents: -980 },
       { label: 'Credit from your account', amountCents: -1000 },
     ]);
   });
@@ -57,15 +62,16 @@ describe('invoiceView', () => {
     const view = invoiceView({
       ...MONTH,
       lines: [
-        line('Unused time on 5 seats', 'crm', 5, -1160, -5800, true),
-        line('Remaining time on 6 seats', 'crm', 6, 1160, 6960, true),
+        // Half a month of a $39.20 bundle seat is $19.60.
+        line('Unused time on 5 seats', 'crm', 5, -1960, -9800, true),
+        line('Remaining time on 6 seats', 'crm', 6, 1960, 11760, true),
       ],
       discountCents: 0,
       creditAppliedCents: 0,
     });
     expect(view.quote).toBeNull();
     expect(view.rawLines).toHaveLength(2);
-    expect(view.subtotalCents).toBe(1160);
+    expect(view.subtotalCents).toBe(1960);
     expect(view.adjustments).toEqual([]);
   });
 
@@ -77,9 +83,11 @@ describe('invoiceView', () => {
 
   test('a yearly plan is rebuilt with the yearly discount as its own line', () => {
     const year = { periodStart: new Date('2026-12-07T00:00:00Z'), periodEnd: new Date('2027-12-07T00:00:00Z') };
-    const view = invoiceView({ ...year, lines: [line('KitStak CRM', 'crm', 2, 29580, 59160)], discountCents: 0, creditAppliedCents: 0 });
+    // CRM yearly is $49 x 12 x 0.85 = $499.80 a seat; 2 seats = $999.60. List 2 x $588 = $1,176, so the
+    // yearly discount is $176.40.
+    const view = invoiceView({ ...year, lines: [line('KitStak CRM', 'crm', 2, 49980, 99960)], discountCents: 0, creditAppliedCents: 0 });
     expect(view.quote?.interval).toBe('yearly');
-    expect(view.quote?.yearlySavingsCents).toBe(10440);
-    expect(view.quote?.totalCents).toBe(59160);
+    expect(view.quote?.yearlySavingsCents).toBe(17640);
+    expect(view.quote?.totalCents).toBe(99960);
   });
 });

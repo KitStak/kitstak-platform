@@ -30,6 +30,13 @@ describe('roles', () => {
     expect(usesSeat('guest')).toBe(false);
     expect(usesSeat('deactivated:member')).toBe(false);
   });
+
+  it('warehouse staff use no seat (2026-12-07): they only sign in to the WMS and Crew', () => {
+    expect(isFreeRole('warehouse')).toBe(true);
+    expect(isFreeRole('warehouse,guest')).toBe(true);
+    expect(isFreeRole('member,warehouse')).toBe(false);
+    expect(usesSeat('warehouse')).toBe(false);
+  });
 });
 
 describe.skipIf(!available)('seats, warehouses and billing roles (database)', () => {
@@ -132,11 +139,12 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     ).resolves.toEqual({ ok: true });
 
     // The plan pays for 1 warehouse and the org has none yet: one more fits, two do not.
+    // The WMS is the largest app, so a second warehouse costs its list price: $1,525 to $2,854, $1,329 more.
     await expect(checkWarehouseAvailable(db, { orgId: org.orgId, adding: 1 })).resolves.toEqual({ ok: true });
     await expect(checkWarehouseAvailable(db, { orgId: org.orgId, adding: 2 })).resolves.toEqual({
       ok: false,
       code: 'warehouse_limit',
-      message: 'Your plan covers 1 warehouse. Add one more for $279.20 more per month.',
+      message: 'Your plan covers 1 warehouse. Add one more for $1,329.00 more per month.',
       paid: 1,
       used: 0,
     });

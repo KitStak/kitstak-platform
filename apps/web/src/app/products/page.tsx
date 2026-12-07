@@ -16,7 +16,7 @@ import { ComingSoon } from '@/components/products/coming-soon';
 import { Compare, Lineup, StackHero, StartSteps } from '@/components/products/products-sections';
 import { BundleCalculator } from '@/components/stak/bundle-calculator';
 import { COMING_SOON_APPS, ROUTES, announcedName, comingSoonNames, comingSoonSentence, isAppLive } from '@/components/site-links';
-import { BUNDLE_OFF, TRIAL_DAYS, YEARLY_OFF, includedSeatsLabel, priceInWords } from '@/lib/pricing';
+import { BUNDLE_RULE, TRIAL_LENGTH, YEARLY_OFF, includedSeatsLabel, priceInWords } from '@/lib/pricing';
 
 /** Crew and Ledger before launch have planned prices. Said once, the same way, in every answer that prices them. */
 const PLANNED_PRICES =
@@ -73,7 +73,7 @@ const FAQ: readonly FaqItem[] = [
   },
   {
     question: 'How is each product priced?',
-    answer: `The CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. ${includedSeatsLabel('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. ${includedSeatsLabel('ledger')}. With two or more apps you save ${BUNDLE_OFF} on every app. Pay yearly and you save ${YEARLY_OFF} more. Every plan starts with ${TRIAL_DAYS} days free, and no card is needed. The calculator on this page shows the math. ${PLANNED_PRICES}`,
+    answer: `The CRM is ${priceInWords('crm')}. Projects is ${priceInWords('projects')}. The WMS is ${priceInWords('wms')}. Pulse is ${priceInWords('pulse')}. ${includedSeatsLabel('pulse')}. Crew is ${priceInWords('crew')}. Ledger is ${priceInWords('ledger')}. ${includedSeatsLabel('ledger')}. ${BUNDLE_RULE} Pay yearly and you save ${YEARLY_OFF} more. Every plan starts free: ${TRIAL_LENGTH}. No card is needed. The calculator on this page shows the math. ${PLANNED_PRICES}`,
   },
   {
     question: 'Do I have to talk to someone to get started?',

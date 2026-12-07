@@ -26,7 +26,7 @@ export {
   type BillingInviteRow,
   type BillingManagerRow,
 } from './access';
-export { BILLING_ONLY_ROLE, hasBillingRole, isBillingOnlyRole } from './roles';
+export { BILLING_ONLY_ROLE, WAREHOUSE_ONLY_ROLE, hasBillingRole, isBillingOnlyRole, isWarehouseOnlyRole } from './roles';
 export { canStartTrial, changeTrialProducts, startTrial } from './trial';
 export { getCart, saveCart, writeCart } from './cart';
 export { checkoutPreview, createCheckout, syncCheckoutSession } from './checkout';

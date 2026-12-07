@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { PLAN_LOCK_POINTS, PlanLockScreen, billingOnlyLock, type PlanLockView } from './index';
+import { PLAN_LOCK_POINTS, PlanLockScreen, billingOnlyLock, warehouseOnlyLock, type PlanLockView } from './index';
 
 /** An en dash, an em dash, or two hyphens in a row: none may appear in UI copy. */
 const DASHES = new RegExp('[\\u2013\\u2014]|-{2}');
@@ -86,5 +86,25 @@ describe('billingOnlyLock', () => {
     expect(html).not.toContain('ks-planlock-points');
     expect(html).not.toContain('ks-planlock-price');
     for (const point of PLAN_LOCK_POINTS.crm.points) expect(html).not.toContain(point);
+  });
+});
+
+describe('warehouseOnlyLock', () => {
+  it('tells a warehouse only person which apps they can open, with one way back to them', () => {
+    const lock = warehouseOnlyLock('Whitlock Supply Co', 'https://portal.test/');
+    expect(lock.title).toBe('You have warehouse access only');
+    expect(lock.body).toBe('You work in the warehouse for Whitlock Supply Co. You can sign in to the WMS and Crew. Ask an owner if you need this app.');
+    expect(lock.primary).toBeNull();
+    expect(lock.secondary).toEqual({ label: 'Back to your apps', href: 'https://portal.test/' });
+    expect(lock.priceLine).toBeNull();
+    for (const text of [lock.title, lock.body, lock.secondary.label]) expect(text).not.toMatch(DASHES);
+  });
+
+  it('renders in the shared lock screen with no price and no list of what the app does', () => {
+    const html = renderToStaticMarkup(<PlanLockScreen app="projects" lock={warehouseOnlyLock('Whitlock Supply Co', 'https://portal.test')} hidePoints />);
+    expect(html).toContain('data-testid="plan-lock-warehouse-only"');
+    expect(html).toContain('<a href="https://portal.test/" data-testid="plan-lock-secondary"');
+    expect(html).not.toContain('ks-planlock-points');
+    expect(html).not.toContain('ks-planlock-price');
   });
 });

@@ -115,7 +115,8 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     expect(crm.badges).toEqual({ crm: 'trial', wms: 'trial', projects: 'not_in_plan', pulse: 'not_in_plan', crew: 'not_in_plan', ledger: 'not_in_plan' });
     const dayTwo = await view(org, 'crm', owner!, false, new Date(Date.now() + 25 * 60 * 60 * 1000));
     expect(dayTwo.notice).toMatchObject({ kind: 'trial', tone: 'info', action: { label: 'Pick a plan', href: `http://localhost:3300/billing/plan?from=crm&org=${org.orgId}` } });
-    expect(dayTwo.notice?.text).toMatch(/^Free trial\. 13 days left\. Ends [A-Z][a-z]{2} \d{1,2}\.$/);
+    // The WMS is in the trial, so it is 30 days long: 29 days are left on day two.
+    expect(dayTwo.notice?.text).toMatch(/^Free trial\. 29 days left\. Ends [A-Z][a-z]{2} \d{1,2}\.$/);
     expect(crm.usage).toMatchObject({ seatsUsed: 3, seatLimit: null });
 
     // Every app says the same words for the same plan.
@@ -141,7 +142,8 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     const [owner, , member] = org.people;
     await grantModule(db as unknown as EntitlementsDb, org.orgId, 'pulse', 'manual');
     clearPlanCache(org.orgId);
-    const later = new Date(Date.now() + 15 * DAY);
+    // The 30 day WMS trial is over.
+    const later = new Date(Date.now() + 31 * DAY);
     const crm = await view(org, 'crm', owner!, false, later);
     expect(crm.access).toBe('read_only');
     expect(crm.lock).toBeNull();
@@ -175,7 +177,9 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     expect(after.badges.crm).toBe('active');
     expect((await view(paidOrg, 'wms', owner)).lock).toMatchObject({
       title: 'WMS is not in your plan yet',
-      body: 'Add WMS for $279.20 per warehouse each month.',
+      // WMS $1,329 is larger than CRM 1 x $49, so the WMS would be the largest app and keep its full price.
+      body: 'Add WMS for $1,329 per warehouse each month.',
+      priceLine: 'WMS is your largest app, so it stays at its full price. Your other app gets 20% off.',
       // Every billing link from a product app names its organization (review round 4).
       primary: { label: 'Add WMS to my plan', href: `http://localhost:3300/billing/plan?add=wms&from=wms&org=${paidOrg.orgId}` },
     });

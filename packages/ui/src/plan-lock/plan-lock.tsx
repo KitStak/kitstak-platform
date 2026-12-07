@@ -28,8 +28,8 @@ export interface PlanLockScreenProps {
   readonly lock: PlanLockView;
   readonly className?: string;
   /**
-   * Leave out the three lines on what the app does. For a person who only manages billing: they are
-   * not choosing an app, so the screen does not sell them one.
+   * Leave out the three lines on what the app does. For a person who only manages billing, or who
+   * only works in the warehouse: they are not choosing an app, so the screen does not sell them one.
    */
   readonly hidePoints?: boolean;
 }
@@ -76,6 +76,24 @@ export function billingOnlyLock(orgName: string, portalUrl: string): PlanLockVie
     primary: null,
     secondary: { label: 'Back to Billing', href: `${portal}/billing` },
     testId: 'plan-lock-billing-only',
+  };
+}
+
+/**
+ * The lock screen for a person whose org role is warehouse only (floor staff). They have no seat in
+ * this app, whatever the plan holds: they sign in to the WMS and Crew. Every app other than those
+ * two shows these words in the same frame, with one way on: back to the Portal, which lists the
+ * apps they can open. PURE.
+ */
+export function warehouseOnlyLock(orgName: string, portalUrl: string): PlanLockView {
+  const portal = portalUrl.replace(/\/+$/, '');
+  return {
+    title: 'You have warehouse access only',
+    body: `You work in the warehouse for ${orgName}. You can sign in to the WMS and Crew. Ask an owner if you need this app.`,
+    priceLine: null,
+    primary: null,
+    secondary: { label: 'Back to your apps', href: `${portal}/` },
+    testId: 'plan-lock-warehouse-only',
   };
 }
 

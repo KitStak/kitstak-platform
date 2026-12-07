@@ -237,7 +237,7 @@ export function StackStep({ answers, update }: StepProps) {
         })}
       </div>
       <p className={styles.reassure}>
-        Pick one or more. With two or more you save {BUNDLE_OFF} on each. You can add the rest later, and
+        Pick one or more. With two or more you save {BUNDLE_OFF} on every app but your largest. You can add the rest later, and
         your team and customers carry over.
       </p>
     </fieldset>

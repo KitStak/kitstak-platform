@@ -1,4 +1,5 @@
 import 'server-only';
+import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import type { PlanLock } from '@kitstak/billing/plan-state';
 import { AppShell } from './app-shell';
 import type { ShellContextValue, ShellProductId } from './shell-context';
@@ -59,6 +60,8 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
     appUrls: urls,
     modules: { ...modules, crew: entitled },
     planBadges: plan.badges,
+    // Floor staff with the warehouse only role: the switcher offers the WMS and Crew, nothing else.
+    warehouseOnly: isWarehouseOnlyRole(context.org.roleString),
     addHrefs: Object.fromEntries(PRODUCTS.map((product) => [product, crewBillingLink({ to: 'add', product }, context.org.id)])) as Record<ShellProductId, string>,
     plan: { access: gate === 'read_only' ? 'read_only' : 'full', notice: plan.notice },
     unreadNotices,

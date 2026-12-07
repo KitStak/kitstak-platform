@@ -231,7 +231,8 @@ test.describe('review round 4: the plan picker on a paid plan', () => {
     await expect(panel).toBeHidden();
     await expect(submit, 'after the X focus is back on "Review change"').toBeFocused();
     // Nothing was charged by opening and closing.
-    await expect(page.getByTestId('plan-picker')).toContainText('Now: $58.00 per month');
+    // CRM alone, 2 x $49 = $98.
+    await expect(page.getByTestId('plan-picker')).toContainText('Now: $98.00 per month');
 
     /* ----- every app off on a paid plan: the way to stop paying is to cancel ----- */
     await page.getByTestId('plan-product-crm').click();

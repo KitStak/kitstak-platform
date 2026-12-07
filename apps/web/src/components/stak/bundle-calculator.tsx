@@ -119,8 +119,8 @@ export function PriceCalculator({ selection, onChange, source }: PriceCalculator
             {isEmpty
               ? 'Pick at least one app.'
               : bundled
-                ? `Bundle discount applied: ${BUNDLE_OFF} off all ${stack.length} apps.`
-                : `Add a second app and save ${BUNDLE_OFF} on both.`}
+                ? `Bundle discount applied: ${BUNDLE_OFF} off every app but your largest.`
+                : `Add a second app and save ${BUNDLE_OFF} on the smaller one.`}
           </p>
         </fieldset>
 

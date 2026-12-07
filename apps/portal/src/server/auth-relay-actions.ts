@@ -215,8 +215,8 @@ export async function signUpAction(input: unknown): Promise<AuthRelayResult> {
 
 const inviteSchema = z.object({
   email: z.string().min(1).max(320),
-  // Guest is free: it uses no seat (`CATALOG.freeRoles` in @kitstak/billing).
-  role: z.enum(['admin', 'member', 'viewer', 'guest']),
+  // Guest and warehouse only are free: they use no seat (`CATALOG.freeRoles` in @kitstak/billing).
+  role: z.enum(['admin', 'member', 'viewer', 'guest', 'warehouse']),
   organizationId: z.string().min(1).max(100),
 });
 

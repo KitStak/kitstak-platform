@@ -53,7 +53,15 @@ export interface AppSwitcherAccess {
   readonly planBadges?: Partial<Record<AppSwitcherBilledAppId, AppSwitcherPlanBadge>>;
   /** A person who only manages billing: only the Portal shows, and it opens Billing. */
   readonly billingOnly?: boolean;
+  /**
+   * A person whose org role is warehouse only (`isWarehouseOnlyRole` in @kitstak/auth): besides the
+   * Portal, only the WMS and Crew can show, and only when the plan holds them.
+   */
+  readonly warehouseOnly?: boolean;
 }
+
+/** The apps a warehouse only person may open, besides the Portal (`WAREHOUSE_ONLY_APPS` in @kitstak/auth). */
+const WAREHOUSE_ONLY_APP_IDS: readonly AppSwitcherAppId[] = ['wms', 'crew'];
 
 /** One app tile in the popup. */
 export interface SwitcherApp {
@@ -104,13 +112,15 @@ export function trimSlash(url: string): string {
 /**
  * True when the person can open the app. The app they are in always opens. Another app opens when
  * it is deployed here and the plan holds it: a `not_in_plan` badge, a `notInPlan` entry or an
- * `entitled` flag of false hides it. View only and payment due apps still open.
+ * `entitled` flag of false hides it. View only and payment due apps still open. A warehouse only
+ * person never sees an app other than the Portal, the WMS and Crew.
  */
 export function canOpenApp(id: AppSwitcherAppId, access: AppSwitcherAccess): boolean {
   if (id === access.current) return true;
   if (access.urls[id] === undefined) return false;
   if (id === 'portal') return true;
   if (access.billingOnly) return false;
+  if (access.warehouseOnly && !WAREHOUSE_ONLY_APP_IDS.includes(id)) return false;
   if (access.planBadges?.[id] !== undefined) return access.planBadges[id] !== 'not_in_plan';
   if (access.notInPlan?.includes(id)) return false;
   return access.entitled?.[id] ?? true;

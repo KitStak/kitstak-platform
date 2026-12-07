@@ -27,6 +27,7 @@ import {
   toggleProduct,
   type PlanSelection,
   type ProductId,
+  trialDaysFor,
 } from '@kitstak/billing/catalog';
 import { bundleChangeNote } from '@kitstak/billing/change-words';
 import type { BillingError } from '@kitstak/billing/errors';
@@ -156,9 +157,11 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
     if (document.activeElement && document.activeElement !== document.body) return;
     headingRef.current?.focus({ preventScroll: true });
   }, [layout]);
-  // The day a new trial would end. Read once, so typing never moves it.
-  const [newTrialEnd] = useState(() => new Date(Date.now() + CATALOG.trialDays * DAY_MS));
+  // The day a new trial would end: 30 days out with the WMS, 14 without. The start is read once, so
+  // typing never moves it.
   const [openedAt] = useState(() => Date.now());
+  const newTrialDays = trialDaysFor(selection.products);
+  const newTrialEnd = useMemo(() => new Date(openedAt + newTrialDays * DAY_MS), [openedAt, newTrialDays]);
 
   // A person who already used their free trial picks a plan to pay for instead.
   const activeMode = mode === 'trial' && (trialUsed || planState?.trialEligible === false) ? 'checkout' : mode;
@@ -516,7 +519,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             Pick your apps
           </h1>
           <p className="mt-1 text-md text-fg-secondary">
-            {activeMode === 'trial' ? `Try them free for ${CATALOG.trialDays} days. No card needed.` : 'Pick the apps you need. You review everything before you pay.'}
+            {activeMode === 'trial' ? `Try them free for ${newTrialDays} days. No card needed.` : 'Pick the apps you need. You review everything before you pay.'}
           </p>
         </header>
       ) : null}
@@ -592,7 +595,7 @@ export function PlanPicker({ mode, initialSelection, planState, focus, doneHref,
             {selection.products.length === 1 ? (
               <p className="flex items-center gap-2 rounded-lg bg-success-subtle px-3 py-2 text-sm font-medium text-success-text">
                 <ShieldCheck aria-hidden className="size-4 shrink-0" />
-                Add a second app and save {percentLabel(CATALOG.bundlePercentOff)} on both.
+                Add a second app and save {percentLabel(CATALOG.bundlePercentOff)} on the smaller one.
               </p>
             ) : null}
           </fieldset>

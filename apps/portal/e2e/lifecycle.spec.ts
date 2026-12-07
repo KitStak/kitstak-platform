@@ -45,7 +45,8 @@ test.describe('the whole lifecycle, and the record it leaves', () => {
     await runTestTool(page, 'run-due');
     await page.reload();
     await expect(page.getByTestId('billing-plan-card')).toContainText('Your plan is active.');
-    await expect(page.getByTestId('billing-invoices-preview')).toContainText('$58.00');
+    // CRM alone, 2 x $49 = $98.
+    await expect(page.getByTestId('billing-invoices-preview')).toContainText('$98.00');
 
     /* ----- plan change: add a seat ----- */
     // The bank says no to the next charge, once (the "Make the next payment fail" test tool). The
@@ -61,7 +62,7 @@ test.describe('the whole lifecycle, and the record it leaves', () => {
     await expect(page.getByTestId('change-preview')).toContainText('That card was declined. Try another card or call your bank.');
     await page.keyboard.press('Escape');
     await openBilling(page);
-    await expect(page.getByTestId('billing-cost')).toContainText('$58.00 per month');
+    await expect(page.getByTestId('billing-cost')).toContainText('$98.00 per month');
 
     /* ----- failed payment at renewal, then the fix ----- */
     await skipDays(page, 31);
@@ -83,7 +84,8 @@ test.describe('the whole lifecycle, and the record it leaves', () => {
     await expect(page.getByTestId('change-preview')).toBeVisible();
     await page.getByTestId('change-confirm').click();
     await page.waitForURL(/\/billing\?.*notice=plan_updated/);
-    await expect(page.getByTestId('billing-cost')).toContainText('$87.00 per month');
+    // 3 x $49 = $147.
+    await expect(page.getByTestId('billing-cost')).toContainText('$147.00 per month');
 
     /* ----- cancel ----- */
     await page.getByTestId('billing-cancel').click();

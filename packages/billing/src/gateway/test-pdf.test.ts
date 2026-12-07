@@ -11,7 +11,11 @@ const line = (description: string, product: GatewayInvoiceLine['product'], quant
   proration,
 });
 
-/** TEST-0001 from review round 1: CRM for 5 and 1 warehouse at the bundle price, with TEST10. */
+/**
+ * TEST-0001 from review round 1, at the prices of 2026-12-07: CRM for 5 and 1 warehouse, with TEST10.
+ * The WMS ($1,329) is the largest line and pays its list price; the CRM pays 5 x $39.20 = $196.
+ * Subtotal $1,525.00, TEST10 takes $152.50 off, total $1,372.50.
+ */
 const PROMO_INVOICE: GatewayInvoice = {
   id: 'in_test_1',
   customerId: 'cus_test_1',
@@ -19,16 +23,16 @@ const PROMO_INVOICE: GatewayInvoice = {
   number: 'TEST-0001',
   status: 'paid',
   billingReason: 'subscription_create',
-  subtotalCents: 39520,
-  discountCents: 3952,
+  subtotalCents: 152500,
+  discountCents: 15250,
   taxCents: 0,
-  totalCents: 35568,
-  amountPaidCents: 35568,
+  totalCents: 137250,
+  amountPaidCents: 137250,
   amountDueCents: 0,
   lines: [
-    line('KitStak CRM (5 users)', 'crm', 5, 2320, 11600),
-    line('KitStak WMS (1 warehouse)', 'wms', 1, 27920, 27920),
-    line('Promo code TEST10 (10% off)', null, 1, -3952, -3952),
+    line('KitStak CRM (5 users)', 'crm', 5, 3920, 19600),
+    line('KitStak WMS (1 warehouse)', 'wms', 1, 132900, 132900),
+    line('Promo code TEST10 (10% off)', null, 1, -15250, -15250),
   ],
   periodStart: new Date('2026-12-07T00:00:00Z'),
   periodEnd: new Date('2027-01-07T00:00:00Z'),
@@ -54,10 +58,27 @@ const count = (texts: readonly string[], needle: string) => texts.filter((entry)
 describe('the test gateway invoice PDF', () => {
   it('repeats the picker lines, lists the promo code once, and every total is the rows above it', () => {
     const texts = textOf(renderInvoicePdf({ invoice: PROMO_INVOICE, orgName: 'Fixer Freight', billTo: ['maya@fixer.example'], seller: SELLER }));
-    expect(texts).toContain('CRM: 5 users x $29 = $145 per month');
-    expect(texts).toContain('WMS: 1 warehouse x $349 = $349 per month');
-    // In order: list price, bundle discount, subtotal, promo code, tax, total, paid.
-    const order = ['List price', '$494.00', 'Bundle discount (20%)', '-$98.80', 'Subtotal', '$395.20', 'Promo code TEST10 (10% off)', '-$39.52', 'Sales tax', '$0.00', 'Total', '$355.68', 'Paid', '$355.68'];
+    expect(texts).toContain('CRM: 5 users x $49 = $245 per month');
+    expect(texts).toContain('WMS: 1 warehouse x $1,329 = $1,329 per month');
+    // In order: list price ($245 + $1,329 = $1,574), bundle discount (20% of the CRM's $245 = $49, the WMS
+    // is the largest app), subtotal ($1,525), promo code (10% = $152.50), tax, total ($1,372.50), paid.
+    const order = [
+      'List price',
+      '$1,574.00',
+      'Bundle discount (20% off',
+      '-$49.00',
+      'every app but WMS)',
+      'Subtotal',
+      '$1,525.00',
+      'Promo code TEST10 (10% off)',
+      '-$152.50',
+      'Sales tax',
+      '$0.00',
+      'Total',
+      '$1,372.50',
+      'Paid',
+      '$1,372.50',
+    ];
     let at = -1;
     for (const want of order) {
       const next = texts.indexOf(want, at + 1);
@@ -65,10 +86,10 @@ describe('the test gateway invoice PDF', () => {
       at = next;
     }
     expect(count(texts, 'TEST10')).toBe(1);
-    expect(count(texts, '-$39.52')).toBe(1);
+    expect(count(texts, '-$152.50')).toBe(1);
     // The old page printed the discounted unit prices and a second "Discount" row.
     expect(texts).not.toContain('Discount');
-    expect(texts).not.toContain('$116.00');
+    expect(texts).not.toContain('$196.00');
     expect(texts).not.toContain('Still due');
     expect(texts).toContain('Paid on Dec 7, 2026 with the card ending 4242.');
   });

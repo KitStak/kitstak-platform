@@ -84,7 +84,8 @@ describe.skipIf(!available)('fixes from the real Stripe run', () => {
       await expect(processWebhook(rt, { rawBody: second.rawBody, signature: second.signature })).resolves.toMatchObject({ status: 200, result: 'processed' });
       const sent = await mails(org.orgId, 'payment_action_required');
       expect(sent).toHaveLength(1);
-      expect(sent[0]!.payload).toMatchObject({ amountDueCents: 5800 });
+      // The plan is CRM for 2 users: 2 x $49 = $98.00.
+      expect(sent[0]!.payload).toMatchObject({ amountDueCents: 9800 });
     });
 
     it('is not sent for a first payment that is still on the pay page', async () => {
@@ -99,7 +100,7 @@ describe.skipIf(!available)('fixes from the real Stripe run', () => {
         },
         getInvoice: async (id) => {
           const invoice = await real.getInvoice(id);
-          return invoice ? { ...invoice, status: 'open' as const, amountDueCents: 5800, amountPaidCents: 0, paidAt: null } : null;
+          return invoice ? { ...invoice, status: 'open' as const, amountDueCents: 9800, amountPaidCents: 0, paidAt: null } : null;
         },
       });
       const { rawBody, signature } = await testSendEvent(rt, { type: 'invoice.payment_action_required', orgId: org.orgId });

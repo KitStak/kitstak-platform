@@ -98,6 +98,8 @@ export interface ShellPlan {
   readonly addHrefs: Readonly<Record<ProductId, string>>;
   /** Set when the plan has no room for one more warehouse: the sentence with the price, and the link. */
   readonly warehouseLimit?: { readonly message: string; readonly planUrl: string } | null;
+  /** The org role is warehouse only: the app switcher lists the Portal, the WMS and Crew alone. */
+  readonly warehouseOnly?: boolean;
 }
 
 const ShellPlanContext = React.createContext<ShellPlan | null>(null);
@@ -202,6 +204,7 @@ function TopBar({
             urls={APP_URLS}
             entitled={entitledApps}
             planBadges={plan?.badges}
+            warehouseOnly={plan?.warehouseOnly ?? false}
           />
           <UserMenu />
         </div>
