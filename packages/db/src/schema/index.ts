@@ -16,6 +16,7 @@ export * from './core/customers';
 export * from './core/items';
 export * from './core/billing';
 export * from './core/billing-tables';
+export * from './core/billing-usage';
 export * from './core/onboarding';
 export * from './core/password-change';
 export * from './core/sign-in';

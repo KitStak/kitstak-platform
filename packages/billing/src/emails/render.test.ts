@@ -28,10 +28,11 @@ const EXPECTED: Readonly<Record<EmailTemplateId, { subject: string; button: stri
   paused: { subject: 'Your KitStak plan will pause on Dec 23', button: 'See my plan' },
   plan_ended: { subject: 'Your KitStak plan has ended. Your data is safe.', button: 'Pick a plan' },
   app_request: { subject: 'Sofia Ramirez asked for Projects', button: 'Add Projects' },
+  wms_orders_warning: { subject: "Your warehouse is at 81% of this month's orders", button: 'See usage' },
 };
 
 describe('every email template', () => {
-  it('covers all 15 templates of the contract', () => {
+  it('covers all 16 templates of the contract', () => {
     expect(Object.keys(EXPECTED).sort()).toEqual([...EMAIL_TEMPLATE_IDS].sort());
     expect(Object.keys(SAMPLE_EMAIL_PAYLOADS).sort()).toEqual([...EMAIL_TEMPLATE_IDS].sort());
   });
@@ -466,6 +467,7 @@ describe('the look of each kind of email', () => {
     paused: 'notice',
     plan_ended: 'notice',
     app_request: 'notice',
+    wms_orders_warning: 'reminder',
   };
 
   it.each(EMAIL_TEMPLATE_IDS)('%s has its tone, a label over the heading and the header area', (template) => {

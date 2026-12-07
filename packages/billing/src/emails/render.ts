@@ -9,6 +9,7 @@ import { appRequest, invitation, resetPassword, verifyEmail } from './templates/
 import { graceEnding, paymentActionRequired, paymentFailed, receipt } from './templates/payment';
 import { cancelScheduled, paused, planEnded, planStarted } from './templates/plan';
 import { trialEnded, trialEnding, welcome } from './templates/trial';
+import { wmsOrdersWarning } from './templates/usage';
 
 export type { RenderedEmail } from './layout';
 export { EmailPayloadError } from './templates/shared';
@@ -29,6 +30,7 @@ const TEMPLATES: Readonly<Record<EmailTemplateId, (payload: unknown) => EmailCon
   paused,
   plan_ended: planEnded,
   app_request: appRequest,
+  wms_orders_warning: wmsOrdersWarning,
 };
 
 const ACCOUNT = 'Account';
@@ -65,6 +67,7 @@ const STYLES: Readonly<Record<EmailTemplateId, (payload: Readonly<Record<string,
     paused: () => ({ tone: 'notice', eyebrow: 'Plan paused', area: BILLING }),
     plan_ended: () => ({ tone: 'notice', eyebrow: 'Plan ended', area: BILLING }),
     app_request: () => ({ tone: 'notice', eyebrow: 'App request', area: BILLING }),
+    wms_orders_warning: () => ({ tone: 'reminder', eyebrow: 'WMS orders this month', area: BILLING }),
   };
 
 function payloadRecord(payload: unknown): Readonly<Record<string, unknown>> {
@@ -111,6 +114,7 @@ const AUDIT_WORDS: Readonly<Record<EmailTemplateId, string | null>> = {
   paused: 'a pause confirmation',
   plan_ended: 'a plan ended notice',
   app_request: 'a request for an app',
+  wms_orders_warning: 'a note on WMS orders this month',
 };
 
 /** 'We emailed a receipt to billing@northwind.example.' or null when nothing should be logged. */
