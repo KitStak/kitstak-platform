@@ -84,7 +84,12 @@ describe('default reasons for existing tenants', () => {
       .insert(schema.lookupValues)
       .values({ type: 'adjustment_reason', name: 'Import', isActive: false });
     const added = await ensureDefaultInventoryReasons(w.db);
-    expect(added).toEqual(['adjustment_reason:Found', 'adjustment_reason:Damaged', 'damage_reason:Damaged']);
+    expect(added).toEqual([
+      'adjustment_reason:Found',
+      'adjustment_reason:Damaged',
+      'damage_reason:Damaged',
+      'damage_reason:Quarantined',
+    ]);
     expect(await ensureDefaultInventoryReasons(w.db)).toEqual([]);
     const found = (await reasons()).find((r) => r.name === 'Found');
     expect(found?.meta).toEqual({ direction: 'increase' });
