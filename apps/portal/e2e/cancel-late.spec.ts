@@ -20,10 +20,10 @@ test.describe('cancel while a payment is late', () => {
     await page.waitForURL(/\/billing\/cancel/);
 
     const notice = page.getByTestId('cancel-what-happens');
-    await expect(notice).toContainText('You have an unpaid bill of $29.00.');
-    await expect(notice).toContainText('If you cancel now, your plan ends today and we will not charge the $29.00.');
+    await expect(notice).toContainText('You have an unpaid bill of $169.00.');
+    await expect(notice).toContainText('If you cancel now, your plan ends today and we will not charge the $169.00.');
     await expect(notice).toContainText('Your apps become view only today.');
-    await expect(page.getByTestId('cancel-instead')).toContainText(/Pay the \$29\.00 and you have full access until [A-Z][a-z]{2} \d{1,2}, \d{4}\./);
+    await expect(page.getByTestId('cancel-instead')).toContainText(/Pay the \$169\.00 and you have full access until [A-Z][a-z]{2} \d{1,2}, \d{4}\./);
     await expect(page.locator('main')).not.toContainText('You keep everything until then');
     // No pause on offer for a plan with a bill open, and the buttons say what they do.
     await expect(page.getByTestId('cancel-offer-pause')).toHaveCount(0);
@@ -35,7 +35,7 @@ test.describe('cancel while a payment is late', () => {
     await page.waitForURL(/\/billing(\?|$)/);
     await expectPhase(page, 'ended');
     await expect(page.getByTestId('billing-flash')).toContainText('Your plan has ended. The open bill was dropped. We will not charge it.');
-    await expect(page.getByTestId('billing-plan-card')).toContainText(/You canceled, so your plan ended on [A-Z][a-z]{2} \d{1,2}, \d{4}\. We did not charge the \$29\.00\./);
+    await expect(page.getByTestId('billing-plan-card')).toContainText(/You canceled, so your plan ended on [A-Z][a-z]{2} \d{1,2}, \d{4}\. We did not charge the \$169\.00\./);
     // No leftover of the late payment and no cancel left to press.
     await expect(page.getByTestId('billing-cancel')).toHaveCount(0);
     await expect(page.getByTestId('billing-keep-plan')).toHaveCount(0);
@@ -58,12 +58,12 @@ test.describe('cancel while a payment is late', () => {
     const actions = await auditOf(orgId);
     expect(actions.filter((entry) => entry.action === 'payment.failed')).toHaveLength(1);
     expect(actions.find((entry) => entry.action === 'cancel.ended_now')?.summary).toBe(
-      `${person.name} canceled the plan with a bill of $29.00 open. The plan ended and the bill was dropped. It will not be charged.`,
+      `${person.name} canceled the plan with a bill of $169.00 open. The plan ended and the bill was dropped. It will not be charged.`,
     );
     await page.request.post('/api/billing/jobs/tick');
     const ended = await emailsTo(person.email, 'plan_ended');
     expect(ended).toHaveLength(1);
-    expect(ended[0]?.body_text).toContain('A bill of $29.00 was still open. We dropped it. We will not charge it.');
+    expect(ended[0]?.body_text).toContain('A bill of $169.00 was still open. We dropped it. We will not charge it.');
     expect(await emailsTo(person.email, 'cancel_scheduled')).toHaveLength(0);
   });
 
@@ -79,8 +79,8 @@ test.describe('cancel while a payment is late', () => {
     await page.getByTestId('billing-cancel').click();
     await page.waitForURL(/\/billing\/cancel/);
     const notice = page.getByTestId('cancel-what-happens');
-    await expect(notice).toContainText('You have an unpaid bill of $29.00, and your apps are view only now.');
-    await expect(notice).toContainText('If you cancel, your plan ends today and we will not charge the $29.00.');
+    await expect(notice).toContainText('You have an unpaid bill of $169.00, and your apps are view only now.');
+    await expect(notice).toContainText('If you cancel, your plan ends today and we will not charge the $169.00.');
     await expect(page.locator('main')).not.toContainText('You keep everything until then');
 
     await page.getByTestId('cancel-confirm').click();

@@ -246,7 +246,7 @@ test.describe('review round 5: one screen and one word for each thing', () => {
     const picker = page.getByTestId('plan-picker');
     await expect(page.getByTestId('plan-pulse-note')).toHaveText('Pulse covers every seat in a plan with CRM or Projects. All 6 people can use it for the same flat price.');
     await expect(picker).not.toContainText(/up to 5 seats/i);
-    await expect(picker).toContainText('Pulse: $29 per month for your whole team');
+    await expect(picker).toContainText('Pulse: $169 per month for your whole team');
     await snap(page, 'picker-crm-pulse', { keep: true });
 
     // CRM off, before any trial or plan exists: one fact about the discount. Nothing "goes from" a price.

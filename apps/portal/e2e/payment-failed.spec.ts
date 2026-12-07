@@ -16,11 +16,11 @@ test.describe('a payment fails at renewal', () => {
     // Full access continues during the 7 days. The banner names the amount, the card and both dates.
     expect((await entitlementsOf(orgId)).map((row) => [row.module, row.status])).toEqual([['pulse', 'past_due']]);
     const banner = page.getByTestId('plan-notice-payment_failed');
-    await expect(banner).toContainText('We could not charge your Visa ending 0341 for $29.00.');
+    await expect(banner).toContainText('We could not charge your Visa ending 0341 for $169.00.');
     await expect(banner).toContainText(/We will try again on [A-Z][a-z]{2} \d{1,2}\./);
     await expect(banner).toContainText(/Update your card by [A-Z][a-z]{2} \d{1,2} to keep full access\./);
     await expect(page.getByTestId('plan-notice-action').first()).toHaveText(/Update card/);
-    await expect(page.getByTestId('billing-plan-card')).toContainText('We could not charge your Visa ending 0341 for $29.00.');
+    await expect(page.getByTestId('billing-plan-card')).toContainText('We could not charge your Visa ending 0341 for $169.00.');
 
     // Home says it in one quiet line on the tile. The app still opens.
     await page.goto('/');
@@ -34,7 +34,7 @@ test.describe('a payment fails at renewal', () => {
     const failed = await emailsTo(person.email, 'payment_failed');
     expect(failed.length).toBeGreaterThanOrEqual(1);
     expect(failed[0]?.subject).toBe('We could not charge your card for KitStak');
-    expect(failed[0]?.body_text).toContain('We could not charge the card ending 0341 for $29.00.');
+    expect(failed[0]?.body_text).toContain('We could not charge the card ending 0341 for $169.00.');
     expect(failed[0]?.body_text).toMatch(/We try again on: [A-Z][a-z]{2} \d{1,2}, \d{4}/);
     expect(failed[0]?.body_text).toMatch(/Full access until: [A-Z][a-z]{2} \d{1,2}, \d{4}/);
     expect(failed[0]?.body_text).toContain('/billing?fix=payment');
@@ -48,7 +48,7 @@ test.describe('a payment fails at renewal', () => {
     await page.getByTestId('plan-notice-action').first().click();
     await page.waitForURL(/\/test-gateway\/card\//, { timeout: 90_000 });
     // The card page names what saving will charge (review round 3).
-    await expect(page.getByTestId('test-card-due')).toHaveText('You have an unpaid bill of $29.00. We charge it to the new card right after you save.');
+    await expect(page.getByTestId('test-card-due')).toHaveText('You have an unpaid bill of $169.00. We charge it to the new card right after you save.');
     await page.getByTestId('test-card-chip-success').click();
     const fixedAt = Date.now();
     await page.getByTestId('test-pay').click();
@@ -94,7 +94,7 @@ test.describe('a payment fails at renewal', () => {
     const lastDay = await emailsTo(person.email, 'grace_ending');
     expect(lastDay).toHaveLength(1);
     expect(lastDay[0]?.subject).toBe('Last day to fix your KitStak payment');
-    expect(lastDay[0]?.body_text).toContain('We still could not collect $29.00');
+    expect(lastDay[0]?.body_text).toContain('We still could not collect $169.00');
 
     // Day 8: view only. The plan is still open and can be paid.
     await skipDays(page, 2);

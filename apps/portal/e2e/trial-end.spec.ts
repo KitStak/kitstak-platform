@@ -8,14 +8,14 @@ test.describe('the free trial ends with no card', () => {
     await expect(page.getByTestId('plan-notice-trial')).toHaveCount(0);
     await runTestTool(page, 'shift-1');
     await page.reload();
-    await expect(page.getByTestId('plan-notice-trial')).toContainText('Free trial. 13 days left.');
+    // CRM and WMS: a WMS trial is 30 days, so one day in there are 29 left.
+    await expect(page.getByTestId('plan-notice-trial')).toContainText('Free trial. 29 days left.');
     await expect(page.getByTestId('plan-notice-action').first()).toHaveText(/Pick a plan/);
 
-    // 11 days in: 3 days left. The banner turns into a warning and the reminder emails have gone out.
+    // 27 days in (1 + 14 + 7 + 5): 3 days left. The banner turns into a warning and the reminder emails have gone out.
+    await runTestTool(page, 'shift-14');
     await runTestTool(page, 'shift-7');
-    await runTestTool(page, 'shift-1');
-    await runTestTool(page, 'shift-1');
-    await runTestTool(page, 'shift-1');
+    for (let day = 0; day < 5; day += 1) await runTestTool(page, 'shift-1');
     await page.request.post('/api/billing/jobs/tick');
     await page.reload();
     await expect(page.getByTestId('plan-notice-trial_ending')).toContainText('Your free trial ends in 3 days');
@@ -86,14 +86,15 @@ test.describe('the free trial ends with no card', () => {
     ]);
     const invoices = await invoicesOf(orgId);
     expect(invoices).toHaveLength(1);
-    expect(invoices[0]).toMatchObject({ status: 'paid', total_cents: 39520, amount_paid_cents: 39520 });
-    await expect(page.getByTestId('billing-invoices-preview')).toContainText('$395.20');
+    // WMS $1,329 full price (the largest app) + CRM 5 x $39.20 = $196: $1,525.
+    expect(invoices[0]).toMatchObject({ status: 'paid', total_cents: 152500, amount_paid_cents: 152500 });
+    await expect(page.getByTestId('billing-invoices-preview')).toContainText('$1,525.00');
 
     // The receipt is in the outbox, with the same total.
     await page.request.post('/api/billing/jobs/tick');
     const receipts = await emailsTo(person.email, 'receipt');
     expect(receipts).toHaveLength(1);
-    expect(receipts[0]?.subject).toBe('Your KitStak receipt for $395.20');
-    expect(receipts[0]?.body_text).toContain('Total paid: $395.20');
+    expect(receipts[0]?.subject).toBe('Your KitStak receipt for $1,525.00');
+    expect(receipts[0]?.body_text).toContain('Total paid: $1,525.00');
   });
 });

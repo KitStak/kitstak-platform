@@ -40,14 +40,15 @@ describe.skipIf(!available)('free trial (database)', () => {
     expect(result).toEqual({ ok: false, error: { code: 'invalid_selection', message: 'Pick at least one app.' } });
   });
 
-  it('starts a 14 day trial: trialing rows from source trial with a real end date', async () => {
+  it('starts a 30 day trial when the WMS is in it: trialing rows from source trial with a real end date', async () => {
     await expect(canStartTrial(db, { orgId: org.orgId, userId: org.owner.id })).resolves.toEqual({ ok: true });
     const result = await startTrial(rt, { orgId: org.orgId, selection: CART, actor: actorOf(org) });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.phase).toBe('trial');
-    expect(result.data.trial?.daysLeft).toBe(14);
-    expect(result.data.trial?.endsAt.getTime()).toBe(NOW.getTime() + 14 * DAY);
+    // CRM and WMS: the WMS trial is 30 days, because a warehouse takes longer to set up.
+    expect(result.data.trial?.daysLeft).toBe(30);
+    expect(result.data.trial?.endsAt.getTime()).toBe(NOW.getTime() + 30 * DAY);
     expect(result.data.modules.crm).toMatchObject({ access: 'full', inPlan: true, source: 'trial' });
     expect(result.data.modules.projects.access).toBe('locked');
 
@@ -61,7 +62,7 @@ describe.skipIf(!available)('free trial (database)', () => {
       ['wms', 'trialing', 'trial', null],
     ]);
     for (const row of rows) {
-      expect(new Date(row.current_period_end).getTime()).toBe(NOW.getTime() + 14 * DAY);
+      expect(new Date(row.current_period_end).getTime()).toBe(NOW.getTime() + 30 * DAY);
       expect(row.stripe_subscription_id).toBeNull();
     }
 
@@ -72,6 +73,21 @@ describe.skipIf(!available)('free trial (database)', () => {
     expect(account.rows[0].gateway).toBeNull();
     const customers = await pool.query(`select 1 from core.stripe_customers where org_id = $1`, [org.orgId]);
     expect(customers.rowCount).toBe(0);
+  });
+
+  it('starts a 14 day trial when the WMS is not in it', async () => {
+    const other = await createTestOrg(pool);
+    orgs.push(other);
+    const result = await startTrial(rt, { orgId: other.orgId, selection: { ...CART, products: ['crm', 'pulse'] }, actor: actorOf(other) });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.trial?.daysLeft).toBe(14);
+    expect(result.data.trial?.endsAt.getTime()).toBe(NOW.getTime() + 14 * DAY);
+    const { rows } = await pool.query(`select module, current_period_end from core.entitlements where org_id = $1 order by module`, [other.orgId]);
+    expect(rows.map((row) => [row.module, new Date(row.current_period_end).getTime()])).toEqual([
+      ['crm', NOW.getTime() + 14 * DAY],
+      ['pulse', NOW.getTime() + 14 * DAY],
+    ]);
   });
 
   it('writes one audit sentence and queues the welcome email once', async () => {
@@ -144,14 +160,15 @@ describe.skipIf(!available)('free trial (database)', () => {
     const { rows } = await pool.query(`select module, status, current_period_end from core.entitlements where org_id = $1 order by module`, [org.orgId]);
     const pulse = rows.find((row) => row.module === 'pulse');
     expect(pulse.status).toBe('trialing');
-    expect(new Date(pulse.current_period_end).getTime()).toBe(NOW.getTime() + 14 * DAY);
+    // The trial began with the WMS, so it ends 30 days after the start, for Pulse too.
+    expect(new Date(pulse.current_period_end).getTime()).toBe(NOW.getTime() + 30 * DAY);
 
     const empty = await changeTrialProducts(rt, { orgId: org.orgId, products: [], actor: actorOf(org) });
     expect(empty).toMatchObject({ ok: false, error: { code: 'invalid_selection' } });
   });
 
   it('access ends by itself when the end date passes, with no job', async () => {
-    const later = testRuntime(db, { now: () => new Date(NOW.getTime() + 14 * DAY + 1000) });
+    const later = testRuntime(db, { now: () => new Date(NOW.getTime() + 30 * DAY + 1000) });
     const state = await getPlanState(later, org.orgId);
     expect(state.phase).toBe('trial_ended');
     expect(state.modules.crm.access).toBe('read_only');
