@@ -2,7 +2,8 @@
  * Work-order commands (M08; replaces the 0.6 stub). `allocateWorkOrder(tx, ctx, woId)` is
  * the contract consumed by `/api/ops/jobs` (`mode: "work-order"`).
  *
- *   allocate      reserve components FEFO → Work Order Picking job (picking + kitting tasks)
+ *   allocate      reserve components by the job type's allocation algorithm (FEFO without one)
+ *                 → Work Order Picking job (picking + kitting tasks)
  *                 or Shortage + "Manual Allocation - Work Order" allocation exceptions
  *   createKit     consume components (ledger Kitting) → Kitting receipt for the kit
  *   disassembleKit consume kits (ledger Disassemble Kit) → DisassembleKit receipts per component
@@ -16,6 +17,14 @@ import type { Priority, WorkOrderStatus } from '@/lib/enums';
 import * as schema from '@/server/db/schema';
 import { changeLog, ledger, sequences, stateMachines } from '@/server/domain';
 import { conflictError } from '@/server/api/errors';
+import {
+  evaluateConditions,
+  loadAllocationAlgorithm,
+  planCandidates,
+  type AllocationCandidate,
+  type AllocationRule,
+} from '@/server/domain/allocation';
+import type { Facts } from '@/server/domain/conditions';
 import { DomainError } from '@/server/domain/errors';
 import { assertUserInWarehouse, cancelJob } from '@/server/domain/jobs';
 import { notCountLocked } from '@/server/domain/ledger/count-locks';
@@ -102,17 +111,18 @@ interface SourceFilter {
   readonly expiryDate: string | null;
 }
 
-async function bucketsFor(
+async function candidatesFor(
   tx: Tx,
   wo: WorkOrderRecord,
   productId: string,
   f: SourceFilter,
-): Promise<Bucket[]> {
+): Promise<AllocationCandidate[]> {
   const i = schema.inventory;
   const rows = await tx
-    .select({ i, locked: schema.locations.isLocked, prevent: schema.locations.preventAllocation })
+    .select({ bucket: i, location: schema.locations, lpNumber: schema.licensePlates.number })
     .from(i)
     .innerJoin(schema.locations, eq(schema.locations.id, i.locationId))
+    .leftJoin(schema.licensePlates, eq(schema.licensePlates.id, i.lpId))
     .where(
       and(
         eq(i.warehouseId, wo.warehouseId),
@@ -130,21 +140,94 @@ async function bucketsFor(
     )
     .orderBy(asc(i.expiryDate), asc(i.receivedAt), asc(schema.locations.walkingPathPriority));
   // A chosen source location is honoured even when it is flagged "prevent allocation".
-  return rows.filter((r) => !r.locked && (f.locationId ? true : !r.prevent)).map((r) => r.i);
+  return rows.filter((r) => !r.location.isLocked && (f.locationId ? true : !r.location.preventAllocation));
 }
 
 /**
- * Free, allocatable component buckets, restricted to the component's chosen sources: each chosen
- * stock row in turn (several lots / bins when one is too small), else FEFO across the warehouse.
- * A row holding attributes only (with picking: lot / expiry, no location) restricts FEFO.
+ * The allocation rule work order components are picked with: the first rule of the job type's
+ * allocation algorithm whose conditions match the work order. Null (FEFO) when the job type has
+ * no algorithm or none of its rules apply. The warehouse's other allocation algorithms are not
+ * used: they rank stock for order picking (often pick faces first), which work orders must not
+ * drain (F-16).
  */
-export async function candidateBuckets(tx: Tx, wo: WorkOrderRecord, c: ComponentRecord): Promise<Bucket[]> {
+export interface ComponentRule {
+  readonly algorithmId: string;
+  readonly algorithmName: string;
+  readonly rule: AllocationRule;
+}
+
+/** Facts allocation rule conditions read for a work order (the fields an order shares). */
+async function workOrderFacts(tx: Tx, wo: WorkOrderRecord): Promise<Facts> {
+  const comps = await tx
+    .select({ sku: schema.products.sku, qty: schema.workOrderComponents.totalQty })
+    .from(schema.workOrderComponents)
+    .innerJoin(schema.products, eq(schema.products.id, schema.workOrderComponents.componentProductId))
+    .where(eq(schema.workOrderComponents.workOrderId, wo.id));
+  return {
+    client: wo.clientId,
+    clientId: wo.clientId,
+    warehouse: wo.warehouseId,
+    warehouseId: wo.warehouseId,
+    code: wo.code,
+    status: wo.status,
+    sku: comps.map((x) => x.sku),
+    orderQuantity: comps.reduce((sum, x) => sum + x.qty, 0),
+    lineCount: comps.length,
+  };
+}
+
+async function componentRule(
+  tx: Tx,
+  wo: WorkOrderRecord,
+  algorithmId: string | null,
+): Promise<ComponentRule | null> {
+  if (!algorithmId) return null;
+  const algo = await loadAllocationAlgorithm(tx, wo.warehouseId, algorithmId);
+  const facts = await workOrderFacts(tx, wo);
+  const rule = algo.rules.find((r) => evaluateConditions(r.conditions, facts));
+  return rule && algo.id ? { algorithmId: algo.id, algorithmName: algo.name, rule } : null;
+}
+
+/** The rule picking would use with this job type (else the warehouse's Work Order job type). */
+export async function componentRuleFor(
+  tx: Tx,
+  wo: WorkOrderRecord,
+  jobTypeId?: string | null,
+): Promise<ComponentRule | null> {
+  const jt = await findWorkOrderJobType(tx, wo.warehouseId, jobTypeId);
+  if (!jt || jt.warehouseId !== wo.warehouseId) return null;
+  return await componentRule(tx, wo, jt.allocationAlgorithmId);
+}
+
+/** No chosen source rows: the rule (with any lot / expiry the component pins) decides. */
+const ruled = (c: ComponentRecord, rule: ComponentRule | null): rule is ComponentRule =>
+  rule !== null && sourceLinesOf(c).length === 0;
+
+const targetOf = (c: ComponentRecord) => ({ productId: c.componentProductId, packType: c.packType });
+
+/**
+ * Free, allocatable component buckets, restricted to the component's chosen sources: each chosen
+ * stock row in turn (several lots / bins when one is too small). Without chosen rows the job
+ * type's allocation rule filters and ranks the warehouse's stock, else FEFO. A row holding
+ * attributes only (with picking: lot / expiry, no location) restricts the rule or FEFO.
+ */
+export async function candidateBuckets(
+  tx: Tx,
+  wo: WorkOrderRecord,
+  c: ComponentRecord,
+  rule: ComponentRule | null = null,
+): Promise<Bucket[]> {
   const lines = sourceLinesOf(c);
-  if (lines.length === 0) return await bucketsFor(tx, wo, c.componentProductId, c);
+  if (lines.length === 0) {
+    const all = await candidatesFor(tx, wo, c.componentProductId, c);
+    if (!ruled(c, rule)) return all.map((x) => x.bucket);
+    const plan = await planCandidates(tx, targetOf(c), rule.rule, all, 0, new Map());
+    return plan.ranked.map((x) => x.bucket);
+  }
   const seen = new Set<string>();
   const out: Bucket[] = [];
   for (const line of lines) {
-    for (const b of await bucketsFor(tx, wo, c.componentProductId, line)) {
+    for (const { bucket: b } of await candidatesFor(tx, wo, c.componentProductId, line)) {
       if (seen.has(b.id)) continue;
       seen.add(b.id);
       out.push(b);
@@ -160,12 +243,28 @@ interface Slice {
   readonly qty: number;
 }
 
-async function planComponent(
+/**
+ * What picking takes for `need` units of a component: the job type's allocation rule over the
+ * warehouse's stock (shared with shipment order allocation, so "fewest lots" style rules keep a
+ * component on one lot when it can), else the chosen sources in order, else FEFO. `used` holds
+ * units already planned in this run.
+ */
+export async function planComponentSources(
   tx: Tx,
   wo: WorkOrderRecord,
   c: ComponentRecord,
   need: number,
+  rule: ComponentRule | null,
+  used: Map<string, number> = new Map(),
 ): Promise<{ slices: Slice[]; free: number }> {
+  if (ruled(c, rule)) {
+    const all = await candidatesFor(tx, wo, c.componentProductId, c);
+    const plan = await planCandidates(tx, targetOf(c), rule.rule, all, need, used);
+    return {
+      slices: plan.takes.map((t) => ({ bucket: t.candidate.bucket, qty: t.qty })),
+      free: plan.ranked.reduce((s, x) => s + freeOf(x.bucket), 0),
+    };
+  }
   const buckets = await candidateBuckets(tx, wo, c);
   const free = buckets.reduce((s, b) => s + freeOf(b), 0);
   const slices: Slice[] = [];
@@ -187,13 +286,14 @@ export function componentNeed(wo: WorkOrderRecord, c: ComponentRecord): number {
 /** Where a warehouse gets its Work Order job type (the picking error points here). */
 const WORK_ORDER_JOB_TYPE_SETUP_HREF = '/settings/job-types';
 
-async function workOrderJobType(
+/** The chosen job type, else the warehouse's first active Work Order job type (not validated). */
+async function findWorkOrderJobType(
   tx: Tx,
   warehouseId: string,
   jobTypeId?: string | null,
-): Promise<typeof schema.jobTypes.$inferSelect> {
+): Promise<typeof schema.jobTypes.$inferSelect | undefined> {
   const jt = schema.jobTypes;
-  const row = jobTypeId
+  return jobTypeId
     ? (await tx.select().from(jt).where(eq(jt.id, jobTypeId)).limit(1))[0]
     : (
         await tx
@@ -205,6 +305,14 @@ async function workOrderJobType(
           .orderBy(asc(jt.code))
           .limit(1)
       )[0];
+}
+
+async function workOrderJobType(
+  tx: Tx,
+  warehouseId: string,
+  jobTypeId?: string | null,
+): Promise<typeof schema.jobTypes.$inferSelect> {
+  const row = await findWorkOrderJobType(tx, warehouseId, jobTypeId);
   if (!row) {
     const wh = (
       await tx
@@ -262,9 +370,13 @@ export async function allocateWorkOrderWith(
     );
   const components = await componentsOf(tx, wo.id);
   if (components.length === 0) throw new DomainError('VALIDATION', `${wo.code} has no components.`);
+  // The job type decides how components are sourced, so it is resolved before planning.
+  const jobType = await workOrderJobType(tx, wo.warehouseId, opts.jobTypeId);
+  const rule = await componentRule(tx, wo, jobType.allocationAlgorithmId);
+  const used = new Map<string, number>();
   const plans = await mapSeq(components, async (c) => {
     const need = componentNeed(wo, c);
-    const plan = await planComponent(tx, wo, c, need);
+    const plan = await planComponentSources(tx, wo, c, need, rule, used);
     return { c, need, ...plan, short: Math.max(0, need - plan.slices.reduce((s, x) => s + x.qty, 0)) };
   });
   const shortageQty = plans.reduce((s, p) => s + p.short, 0);
@@ -280,7 +392,6 @@ export async function allocateWorkOrderWith(
     if (wo.status !== 'Shortage') await setStatus(tx, ctx, wo, 'Shortage');
     return { workOrderId: wo.id, status: 'Shortage', allocatedQty: 0, shortageQty };
   }
-  const jobType = await workOrderJobType(tx, wo.warehouseId, opts.jobTypeId);
   if (opts.assigneeUserId) await assertUserInWarehouse(tx, opts.assigneeUserId, wo.warehouseId);
   const target = wo.outputLocationId ?? (await defaultKittingLocation(tx, wo.warehouseId));
   const start = new Date(Date.now() + 15 * 60_000);
@@ -329,8 +440,12 @@ export async function allocateWorkOrderWith(
         workOrderId: wo.id,
         workOrderComponentId: p.c.id,
         jobId: job.id,
-        ruleName: 'Work order components',
-        refs: { note: `Component of ${wo.code}` },
+        algorithmId: rule?.algorithmId ?? null,
+        ruleName: rule?.rule.name ?? 'Work order components',
+        refs: {
+          note: `Component of ${wo.code}`,
+          ...(rule ? { algorithmName: rule.algorithmName, algorithmRuleName: rule.rule.name } : {}),
+        },
       });
       sequence += 1;
       const task = (
@@ -1365,9 +1480,10 @@ export async function repairWorkOrderHistory(tx: Tx, ctx: DomainCtx): Promise<Hi
     )[0];
     if (has) continue;
     let wrote = false;
+    const rule = await componentRuleFor(tx, wo);
     for (const c of await componentsOf(tx, wo.id)) {
       const need = componentNeed(wo, c);
-      const plan = await planComponent(tx, wo, c, need);
+      const plan = await planComponentSources(tx, wo, c, need, rule);
       const got = plan.slices.reduce((s, x) => s + x.qty, 0);
       if (need - got <= 0) continue;
       await recordWorkOrderException(tx, ctx, {
