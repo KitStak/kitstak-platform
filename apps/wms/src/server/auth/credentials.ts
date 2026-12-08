@@ -10,10 +10,18 @@
  * shared `passwordCompat` verifier (`$2a$/$2b$/$2y$` → bcryptjs).
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, ne, sql } from 'drizzle-orm';
 import { blockSignIn, isBcryptHash, unblockSignIn, type RawSqlExecutor } from '@kitstak/auth';
 import { BILLING_ONLY_ROLE, WAREHOUSE_ONLY_ROLE } from '@kitstak/auth/access-control';
-import { account, member, organization, passwordPolicyState, user, userProfiles } from '@kitstak/db/schema';
+import {
+  account,
+  invitation,
+  member,
+  organization,
+  passwordPolicyState,
+  user,
+  userProfiles,
+} from '@kitstak/db/schema';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import bcrypt from 'bcryptjs';
 import { WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
@@ -194,6 +202,33 @@ export async function isWarehouseOrgMember(db: AppDb, userId: string): Promise<b
       .select({ id: member.id })
       .from(member)
       .where(and(eq(member.userId, userId), eq(member.organizationId, orgId)))
+      .limit(1)
+  )[0];
+  return Boolean(row);
+}
+
+/**
+ * Whether `email` has an open invite to the organization owning this warehouse (sent in the Portal
+ * or the CRM, for example to manage billing only). Such a person is not a member until they accept.
+ */
+export async function hasPendingWarehouseOrgInvite(
+  db: AppDb,
+  email: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const orgId = await warehouseOrgId(db);
+  const row = (
+    await db
+      .select({ id: invitation.id })
+      .from(invitation)
+      .where(
+        and(
+          eq(invitation.organizationId, orgId),
+          sql`lower(${invitation.email}) = ${email.trim().toLowerCase()}`,
+          eq(invitation.status, 'pending'),
+          gt(invitation.expiresAt, now),
+        ),
+      )
       .limit(1)
   )[0];
   return Boolean(row);

@@ -93,6 +93,25 @@ export function routeExists(route: string, roots: readonly string[] = ROUTE_ROOT
 }
 
 /**
+ * Short paths people type that have no page of their own. `/returns` returned 404 in the Nov 28
+ * E2E (F-46, KS-18): returns live under Orders. Like the tab redirects, each one only applies once
+ * its destination page exists.
+ */
+export const PATH_ALIASES: readonly { readonly source: string; readonly destination: string }[] = [
+  { source: "/returns", destination: "/orders/returns" },
+  { source: "/returns/:path*", destination: "/orders/returns/:path*" },
+];
+
+export function buildAliasRedirects(
+  entries: readonly { readonly source: string; readonly destination: string }[] = PATH_ALIASES,
+  exists: (route: string) => boolean = routeExists
+): Redirect[] {
+  return entries
+    .filter((entry) => exists(entry.destination.replace(/\/:path\*$/, "")))
+    .map((entry) => ({ source: entry.source, destination: entry.destination, permanent: false }));
+}
+
+/**
  * Builds the redirect list. A legacy URL only redirects once its destination
  * route is implemented, so the current query-tab pages keep working while
  * modules land their real routes. Destinations are re-checked on every build
@@ -165,7 +184,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return buildLegacyRedirects();
+    return [...buildLegacyRedirects(), ...buildAliasRedirects()];
   },
 };
 

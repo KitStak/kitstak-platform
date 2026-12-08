@@ -14,6 +14,7 @@ import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import {
   CREATABLE_USER_TYPES,
   EMAIL_TAKEN_MESSAGE,
+  refusedEmailMessage,
   isFreshDetail,
   looksLikeEmail,
   normalizeEmail,
@@ -92,7 +93,7 @@ function InfoStep({
   readonly isEdit: boolean;
   readonly isOwner: boolean;
   readonly checkEmail: (email: string) => void;
-  readonly taken: ReadonlySet<string>;
+  readonly taken: ReadonlyMap<string, string>;
   readonly checking: string | null;
 }) {
   const policy = usePasswordPolicy();
@@ -102,10 +103,12 @@ function InfoStep({
   // Debounced uniqueness check, so a used address is flagged on the field before Next.
   React.useEffect(() => {
     const norm = normalizeEmail(email);
-    if (form.getFieldState('email').error?.message === EMAIL_TAKEN_MESSAGE && !taken.has(norm))
-      form.clearErrors('email');
-    if (taken.has(norm)) {
-      form.setError('email', { type: 'server', message: EMAIL_TAKEN_MESSAGE });
+    const shown = form.getFieldState('email').error?.message;
+    const refusal = shown === EMAIL_TAKEN_MESSAGE || [...taken.values()].includes(shown ?? '');
+    if (refusal && !taken.has(norm)) form.clearErrors('email');
+    const message = taken.get(norm);
+    if (message) {
+      form.setError('email', { type: 'server', message });
       return;
     }
     const timer = window.setTimeout(() => checkEmail(email), 350);
@@ -358,12 +361,18 @@ function Body({
   const policy = usePasswordPolicy();
   const policyKey = JSON.stringify(policy);
   const goToRef = React.useRef<((key: string) => void) | null>(null);
-  const [taken, setTaken] = React.useState<ReadonlySet<string>>(() => new Set());
+  // Refused addresses, each with the reason to show on the Email field.
+  const [taken, setTaken] = React.useState<ReadonlyMap<string, string>>(() => new Map());
   const [checking, setChecking] = React.useState<string | null>(null);
   const checked = React.useRef(new Map<string, boolean>());
   const ownEmail = normalizeEmail(detail?.email);
   const markTaken = React.useCallback(
-    (email: string) => setTaken((prev) => (prev.has(email) ? prev : new Set([...prev, email]))),
+    (email: string, message?: string) =>
+      setTaken((prev) => {
+        // A later "is it free?" check keeps the reason the server already gave.
+        const reason = message ?? prev.get(email) ?? EMAIL_TAKEN_MESSAGE;
+        return prev.get(email) === reason ? prev : new Map([...prev, [email, reason]]);
+      }),
     [],
   );
   const checkEmail = React.useCallback(
@@ -391,7 +400,7 @@ function Body({
     },
     [editId, ownEmail, markTaken],
   );
-  const takenKey = [...taken].join('|');
+  const takenKey = [...taken].map(([email, message]) => `${email}:${message}`).join('|');
   const steps = React.useMemo<readonly WizardStep<F>[]>(
     () => [
       {
@@ -530,13 +539,14 @@ function Body({
       if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
       const emailClash = isApiError(error) && Boolean(error.fieldErrors.email?.length);
       if (emailClash) {
-        // Back to step 1 with the message on the Email field (not a toast over the footer).
+        // Back to step 1 with the server's reason on the Email field (not a toast over the footer).
         const email = normalizeEmail(values.email);
+        const reason = refusedEmailMessage(isApiError(error) ? error.fieldErrors.email : undefined);
         checked.current.set(email, false);
-        markTaken(email);
+        markTaken(email, reason);
         goToRef.current?.('info');
         window.setTimeout(() => {
-          formRef.current?.setError('email', { type: 'server', message: EMAIL_TAKEN_MESSAGE });
+          formRef.current?.setError('email', { type: 'server', message: reason });
           formRef.current?.setFocus('email');
         }, 60);
         throw error;

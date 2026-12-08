@@ -19,6 +19,7 @@ import {
   switchOffSignIn,
   switchOnSignIn,
   findCoreUserIdByEmail,
+  hasPendingWarehouseOrgInvite,
   identityManagedHere,
   isWarehouseOrgMember,
   setCredentialPassword,
@@ -392,6 +393,20 @@ async function writeLinks(
 
 const displayName = (first: string, last: string): string => `${first.trim()} ${last.trim()}`.trim();
 
+/**
+ * Why an address with its own KitStak account cannot be added yet. With an open invite (for
+ * example a billing only invite from the Portal) the fix is for them to accept it, not to invite
+ * them again (F-46, KS-09).
+ */
+export const PENDING_INVITE_MESSAGE =
+  'This person has an invite to your organization that they have not accepted yet. Once they accept it, add them here.';
+export const OUTSIDE_ACCOUNT_MESSAGE =
+  'This email already has a KitStak account outside your organization. Invite them to your organization first, then add them here.';
+
+async function outsideAccountMessage(db: AppDb, email: string): Promise<string> {
+  return (await hasPendingWarehouseOrgInvite(db, email)) ? PENDING_INVITE_MESSAGE : OUTSIDE_ACCOUNT_MESSAGE;
+}
+
 /* ---------------- commands ---------------- */
 
 export async function createUser(
@@ -416,10 +431,7 @@ export async function createUser(
   // its id, name and credential; one that belongs only to other organizations is refused.
   const existingId = await findCoreUserIdByEmail(tx, input.email);
   if (existingId && !(await isWarehouseOrgMember(tx, existingId)))
-    throw fieldError(
-      'email',
-      'This email already has a KitStak account outside your organization. Invite them to your organization first, then add them here.',
-    );
+    throw fieldError('email', await outsideAccountMessage(tx, input.email));
   // ...and one whose owner has proven the mailbox keeps its own password (review round 5).
   const ownCredential =
     !existingId || ((await identityManagedHere(tx, existingId)) && !(await mailboxProven(tx, existingId)));

@@ -93,16 +93,29 @@ function checkPasswords(requirePassword: boolean, policy?: PasswordPolicyLike) {
 export function userInfoSchemaFor(
   isEdit: boolean,
   policy?: PasswordPolicyLike,
-  takenEmails?: ReadonlySet<string>,
+  /** Refused addresses; a map also carries the reason to show for each. */
+  takenEmails?: ReadonlySet<string> | ReadonlyMap<string, string>,
 ) {
   return z.object({ ...nameShape, ...passwordShape }).superRefine((v, ctx) => {
     checkPasswords(!isEdit, policy)(v, ctx);
-    if (takenEmails && takenEmails.has(normalizeEmail(v.email)))
-      ctx.addIssue({ code: 'custom', path: ['email'], message: EMAIL_TAKEN_MESSAGE });
+    const email = normalizeEmail(v.email);
+    if (!takenEmails?.has(email)) return;
+    const reason =
+      takenEmails instanceof Map ? (takenEmails as ReadonlyMap<string, string>).get(email) : undefined;
+    ctx.addIssue({ code: 'custom', path: ['email'], message: reason || EMAIL_TAKEN_MESSAGE });
   });
 }
 
 export const EMAIL_TAKEN_MESSAGE = 'A user with this email already exists';
+
+/**
+ * The words for an address the server refused. The server says why (already a user here, an
+ * account outside the organization, an invite not accepted yet); only with no reason is it
+ * "already exists". A billing only invite read as "already exists" before (F-46, KS-09). PURE.
+ */
+export function refusedEmailMessage(serverMessages: readonly string[] | undefined): string {
+  return serverMessages?.find((message) => message.trim()) ?? EMAIL_TAKEN_MESSAGE;
+}
 
 /** Lower-cased, trimmed email used for uniqueness checks (mirrors the server). */
 export function normalizeEmail(email: unknown): string {
