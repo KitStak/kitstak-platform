@@ -8,7 +8,7 @@ import type { AppPlanView } from '@kitstak/billing/server';
 import { getPlatformDb } from '@/server/api/db';
 import { getWmsAuth } from '@/server/auth/auth';
 import { getPlanView, portalUrl } from '@/server/auth/plan';
-import { isSetupRole, listWmsOrgs, openableOrgs, setupCandidates } from './registry';
+import { isSetupRole, listWmsOrgs, openableOrgs, scopeToActiveOrg, setupCandidates } from './registry';
 
 export interface SetupOffers {
   readonly signedIn: boolean;
@@ -53,7 +53,9 @@ export async function loadSetupOffers(): Promise<SetupOffers> {
   const portalHref = portalUrl();
   if (!session) return { signedIn: false, offers: [], hasWarehouse: false, waitingOn: [], needsPlan: null, portalHref, frame: null };
   const platformDb = await getPlatformDb();
-  const choices = await listWmsOrgs(platformDb, session.user.id);
+  // Only the org the person is in right now (see scopeToActiveOrg): never another org's setup.
+  const activeOrgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+  const choices = scopeToActiveOrg(await listWmsOrgs(platformDb, session.user.id), activeOrgId);
   const offers = setupCandidates(choices).map((c) => ({ orgId: c.orgId, orgName: c.name }));
   const offered = new Set(offers.map((o) => o.orgId));
   // An owner or admin of a view only organization with no warehouse yet: setting one up is a

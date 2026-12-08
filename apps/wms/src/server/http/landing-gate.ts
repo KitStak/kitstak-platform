@@ -71,14 +71,15 @@ export async function landingRedirectFor(pathname: string, headers: Headers): Pr
     }
     if (session.reason === 'unauthenticated') return landingDecision(pathname, { kind: 'other' });
     const { getWmsAuth } = await import('@/server/auth/auth');
-    const { billingOnlyOrg, listWmsOrgs, WMS_ORG_COOKIE } = await import('@/server/tenancy/registry');
+    const { billingOnlyOrg, listWmsOrgs, scopeToActiveOrg, WMS_ORG_COOKIE } = await import('@/server/tenancy/registry');
     const auth = await getWmsAuth();
     const current = await auth.api.getSession({ headers, query: { disableCookieCache: true } });
     if (!current) return null;
-    const choices = await listWmsOrgs(platform, current.user.id);
+    const activeOrgId = (current.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+    const choices = scopeToActiveOrg(await listWmsOrgs(platform, current.user.id), activeOrgId);
     // A person who only manages billing has no seat and no warehouse profile. Without this they
     // would land on the sign in form while signed in. The lock screen tells them, with a way back.
-    const preferred = [cookieOf(headers, WMS_ORG_COOKIE), (current.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null];
+    const preferred = [cookieOf(headers, WMS_ORG_COOKIE), activeOrgId];
     if (billingOnlyOrg(choices, preferred)) return LOCKED_PATH;
     if (session.reason !== 'no_warehouse') return landingDecision(pathname, { kind: 'other' });
     const canSetUp = (session.setup?.length ?? 0) > 0;
