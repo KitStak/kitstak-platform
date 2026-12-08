@@ -36,7 +36,13 @@ import {
   RUN_DETAIL_TITLE,
   DEMO_FEED_NOTE,
 } from '@/lib/grid-defs/integrations/logs';
-import type { CallLogRow, MethodRow, RunItemRow, RunRow } from '@/server/repositories/integration-logs';
+import type {
+  CallLogRow,
+  MethodRow,
+  RunBreakdown,
+  RunItemRow,
+  RunRow,
+} from '@/server/repositories/integration-logs';
 import type { RunSummary } from '@/server/integrations/runtime/channel-runtime';
 import {
   DateTimeText,
@@ -370,7 +376,14 @@ export function ChannelMethodsPage() {
   );
 }
 
-function RunDetailDialog({ run, onClose }: { readonly run: RunRow | null; readonly onClose: () => void }) {
+/** One channel method run: when it ran, what it did, and each order or product it touched. */
+export function RunDetailDialog({
+  run,
+  onClose,
+}: {
+  readonly run: RunRow | null;
+  readonly onClose: () => void;
+}) {
   const dates = useModuleDates();
   const [page, setPage] = React.useState(1);
   const [filter, setFilter] = React.useState<'all' | 'errors'>('all');
@@ -378,7 +391,7 @@ function RunDetailDialog({ run, onClose }: { readonly run: RunRow | null; readon
     setPage(1);
     setFilter(run && run.errorCount > 0 ? 'errors' : 'all');
   }, [run]);
-  const q = useApiQuery<{ run: RunRow; items: RunItemRow[]; total: number }>(
+  const q = useApiQuery<{ run: RunRow; items: RunItemRow[]; total: number; breakdown: RunBreakdown }>(
     ['run-detail', run?.id ?? '', page, filter],
     run ? `/api/integration-logs/runs/${run.id}` : null,
     { query: { page, ps: 25, errors: filter === 'errors' ? 'true' : 'false' }, placeholderData: (p) => p },
@@ -425,6 +438,14 @@ function RunDetailDialog({ run, onClose }: { readonly run: RunRow | null; readon
               {run.endedAt
                 ? `ended ${dates.dateTime(run.endedAt)} (${Math.max(0, Math.round((Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000))} s)`
                 : 'still running'}
+            </p>
+          ) : null}
+          {run?.method === 'Download Orders' && d ? (
+            <p className="text-xs text-body" data-testid="run-breakdown">
+              {d.breakdown.imported} imported · {d.breakdown.storeChanges} updated from store changes ·{' '}
+              <span className={d.breakdown.failed > 0 ? 'font-semibold text-danger' : undefined}>
+                {d.breakdown.failed} failed
+              </span>
             </p>
           ) : null}
           <SegmentedControl

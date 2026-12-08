@@ -324,17 +324,27 @@ function buildLeaderboard(ctx: BuildContext): Built {
 
 // ------------------------------------------------------------------------------------------------
 // Funnel: stages in label order; an item "reached" every stage up to its current one.
+// The funnel ends at the done stage (Won). A label placed after it (Lost) is another way out,
+// not a further step, so its items count in no stage: otherwise every lost deal would count as
+// having reached Won (KS-07).
 // ------------------------------------------------------------------------------------------------
+
+/** Labels after the last done label that are not done themselves (e.g. Lost after Won). */
+function closedOutcomes(labels: readonly { id: string; position: number; isDone?: boolean }[]): Set<string> {
+  const done = labels.filter((label) => label.isDone);
+  if (done.length === 0) return new Set();
+  const lastDone = Math.max(...done.map((label) => label.position));
+  return new Set(labels.filter((label) => !label.isDone && label.position > lastDone).map((label) => label.id));
+}
 
 function buildFunnel(ctx: BuildContext): Built {
   const { dataset, settings, items } = ctx;
   const stageKey = settings.groupByColumnKey;
   const stageColumn = dataset.columns.find((column) => column.key === stageKey && column.type === 'status');
   if (!stageColumn || !stageKey) return { series: [] };
-  const excluded = new Set(settings.excludeLabelIds ?? []);
-  const stages = labelsOf(stageColumn)
-    .filter((label) => !label.isDefault && !excluded.has(label.id))
-    .sort((a, b) => a.position - b.position);
+  const labels = labelsOf(stageColumn).filter((label) => !label.isDefault);
+  const excluded = new Set([...(settings.excludeLabelIds ?? []), ...closedOutcomes(labels)]);
+  const stages = labels.filter((label) => !excluded.has(label.id)).sort((a, b) => a.position - b.position);
   const index = new Map(stages.map((stage, position) => [stage.id, position]));
   const current = stages.map(() => ({ count: 0, values: [] as number[] }));
   for (const item of items) {

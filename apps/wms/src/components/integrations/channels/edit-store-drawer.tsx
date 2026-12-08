@@ -17,8 +17,10 @@ import {
   PAYMENT_STATUSES,
   PRODUCT_UOMS,
   SHIPMENT_ORDER_TYPES,
+  MIN_INTERVAL_MINUTES,
   STORE_NAME_MAX,
   editStoreSchema,
+  intervalError,
 } from '@/lib/grid-defs/integrations/channels';
 import { maskSecret } from '@/lib/grid-defs/integrations/common';
 import { Badge } from '@/components/ui/badge';
@@ -297,6 +299,22 @@ function Body({
           }
         >
           Someone else saved this connection. Reload to see their changes.
+        </Callout>
+      ) : null}
+      {form.mappings.length === 0 ? (
+        <Callout
+          variant="attention"
+          title="Link a store location to a warehouse"
+          action={
+            tab === 'warehouse' ? undefined : (
+              <Button size="sm" onClick={() => setTab('warehouse')}>
+                Link a location
+              </Button>
+            )
+          }
+        >
+          KitStak downloads orders, syncs inventory and sends fulfillments by store location. Link at least
+          one location on the Warehouse tab before you can save with orders, inventory or shipments turned on.
         </Callout>
       ) : null}
       <UnderlineTabs
@@ -672,13 +690,6 @@ function Body({
 
       {tab === 'configuration' ? (
         <div className="flex flex-col gap-4">
-          {(st.orders.download || st.inventory.sync || st.shipments.sendShipmentInfo) &&
-          form.mappings.length === 0 ? (
-            <Callout variant="attention" title="Link a location first">
-              Orders, inventory and shipments need at least one store location linked to a warehouse
-              (Warehouse tab).
-            </Callout>
-          ) : null}
           {err('mappings')}
           <Section title="Products" required>
             <Row label="Download products" hint="Creates missing SKUs and links listings.">
@@ -696,7 +707,12 @@ function Body({
                 className="w-40"
               />
             </Row>
-            <IntervalRow method="Download Products" form={form} setForm={setForm} />
+            <IntervalRow
+              method="Download Products"
+              form={form}
+              setForm={setForm}
+              error={errors['intervals.Download Products']}
+            />
           </Section>
           <Section title="Orders" required>
             <Row label="Download orders">
@@ -789,7 +805,12 @@ function Body({
                 ariaLabel="Skip address verification"
               />
             </Row>
-            <IntervalRow method="Download Orders" form={form} setForm={setForm} />
+            <IntervalRow
+              method="Download Orders"
+              form={form}
+              setForm={setForm}
+              error={errors['intervals.Download Orders']}
+            />
           </Section>
           <Section title="Inventory">
             <Row label="Sync inventory">
@@ -814,7 +835,12 @@ function Body({
                 ]}
               />
             </Row>
-            <IntervalRow method="Sync Inventory" form={form} setForm={setForm} />
+            <IntervalRow
+              method="Sync Inventory"
+              form={form}
+              setForm={setForm}
+              error={errors['intervals.Sync Inventory']}
+            />
           </Section>
           <Section title="Shipments">
             <Row label="Send shipment info to my store" hint="Pushes tracking numbers for shipped orders.">
@@ -826,7 +852,12 @@ function Body({
                 ariaLabel="Send shipment info"
               />
             </Row>
-            <IntervalRow method="Send Shipment Info" form={form} setForm={setForm} />
+            <IntervalRow
+              method="Send Shipment Info"
+              form={form}
+              setForm={setForm}
+              error={errors['intervals.Send Shipment Info']}
+            />
           </Section>
         </div>
       ) : null}
@@ -848,26 +879,43 @@ function Body({
   );
 }
 
-function IntervalRow({
+/** The part of the form an interval field reads and writes. */
+export type IntervalForm = Pick<FormState, 'intervals'>;
+
+export function IntervalRow<F extends IntervalForm>({
   method,
   form,
   setForm,
+  error,
 }: {
   readonly method: (typeof CHANNEL_METHODS)[number];
-  readonly form: FormState;
-  readonly setForm: React.Dispatch<React.SetStateAction<FormState>>;
+  readonly form: F;
+  readonly setForm: React.Dispatch<React.SetStateAction<F>>;
+  /** Error from the last Save attempt for this interval. */
+  readonly error?: string;
 }) {
+  const value = form.intervals[method] ?? null;
+  // No min/max on the input: it would silently raise 1 to 5. Out-of-range values stay as typed and
+  // are flagged here; Save checks the same rule.
+  const message = intervalError(value) ?? error ?? null;
   return (
-    <Row label="Run every" hint={`How often ${method.toLowerCase()} runs while active`}>
+    <Row
+      label="Run every"
+      hint={`How often ${method.toLowerCase()} runs while active. Minimum ${MIN_INTERVAL_MINUTES} minutes.`}
+    >
       <NumberInput
         aria-label={`${method} interval`}
-        value={form.intervals[method] ?? null}
-        min={5}
-        max={10_080}
+        value={value}
         suffix="min"
         className="w-32"
+        invalid={message !== null}
         onChange={(v) => setForm((f) => ({ ...f, intervals: { ...f.intervals, [method]: v ?? 15 } }))}
       />
+      {message ? (
+        <p role="alert" className="mt-1 text-right text-xs text-danger">
+          {message}
+        </p>
+      ) : null}
     </Row>
   );
 }

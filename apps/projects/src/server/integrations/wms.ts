@@ -102,3 +102,20 @@ export async function getWmsRecords(ctx: DomainContext, type: WmsTargetType, ids
     return new Map();
   }
 }
+
+/**
+ * Records whose code is exactly one of `codes` (codes as WMS writes them: SO000001). Used to link
+ * codes typed into form answers. Never throws: no warehouse or a failed read answers an empty map.
+ */
+export async function findWmsRecordsByCode(ctx: DomainContext, type: WmsTargetType, codes: readonly string[]): Promise<Map<string, WmsRecordRef>> {
+  if (codes.length === 0) return new Map();
+  const schema = await schemaFor(ctx, type);
+  if (!schema) return new Map();
+  try {
+    const result = await db.execute<Row>(query(schema, type, sql`code = any(${sql.param([...codes])}::text[])`, codes.length));
+    return new Map(result.rows.map((row) => [row.code, toRef(type, row)]));
+  } catch (error) {
+    console.error('[projects] WMS code lookup failed', error);
+    return new Map();
+  }
+}

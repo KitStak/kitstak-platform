@@ -1,5 +1,95 @@
 import { describe, expect, it } from 'vitest';
-import { formatDueLabel, formatRelativeTime, greetingFor, pluralize, proportions, unusedTemplates } from './format';
+import {
+  barSegments,
+  claimCelebration,
+  formatDueLabel,
+  formatRelativeTime,
+  greetingFor,
+  guideMode,
+  homeTemplateOffers,
+  pluralize,
+  proportions,
+  showWorkSection,
+  unusedTemplates,
+} from './format';
+
+describe('homeTemplateOffers (F-39)', () => {
+  const templates = [
+    { name: 'Deals', kind: 'deals', category: 'crm' },
+    { name: 'Hiring', kind: 'custom', category: 'work' },
+    { name: 'Blank', kind: 'custom', category: 'blank' },
+  ];
+
+  it('offers templates to an org with no boards', () => {
+    expect(homeTemplateOffers(templates, []).map((template) => template.name)).toEqual(['Deals', 'Hiring']);
+  });
+
+  it('offers nothing once any board exists', () => {
+    expect(homeTemplateOffers(templates, [{ name: 'Deals', kind: 'deals' }])).toEqual([]);
+  });
+});
+
+describe('barSegments (F-39)', () => {
+  it('leaves groups with nothing in them off the bar', () => {
+    const segments = barSegments([
+      { title: 'Open', count: 3 },
+      { title: 'Empty', count: 0 },
+      { title: 'Done', count: 1 },
+    ]);
+    expect(segments.map((segment) => segment.group.title)).toEqual(['Open', 'Done']);
+    expect(segments.map((segment) => segment.width)).toEqual([75, 25]);
+  });
+
+  it('draws no bar when every group is empty', () => {
+    expect(barSegments([{ title: 'Empty', count: 0 }])).toEqual([]);
+  });
+});
+
+describe('showWorkSection (F-39)', () => {
+  const base = { loading: false, error: false, workCount: 0, updateCount: 0 };
+
+  it('collapses an empty work list when updates fill the column', () => {
+    expect(showWorkSection({ ...base, updateCount: 2 })).toBe(false);
+  });
+
+  it('keeps the empty note when the main column would be blank', () => {
+    expect(showWorkSection(base)).toBe(true);
+  });
+
+  it('always shows work, loading and errors', () => {
+    expect(showWorkSection({ ...base, workCount: 1, updateCount: 2 })).toBe(true);
+    expect(showWorkSection({ ...base, loading: true, updateCount: 2 })).toBe(true);
+    expect(showWorkSection({ ...base, error: true, updateCount: 2 })).toBe(true);
+  });
+});
+
+describe('claimCelebration (F-39)', () => {
+  function memoryStorage() {
+    const map = new Map<string, string>();
+    return {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => void map.set(key, value),
+    };
+  }
+
+  it('shows "All set" once per viewer, then never again', () => {
+    const storage = memoryStorage();
+    expect(claimCelebration(storage, 'u1')).toBe(true);
+    expect(claimCelebration(storage, 'u1')).toBe(false);
+    expect(claimCelebration(storage, 'u2')).toBe(true);
+  });
+
+  it('shows it when storage is blocked', () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => undefined,
+    };
+    expect(claimCelebration(blocked, 'u1')).toBe(true);
+    expect(claimCelebration(null, 'u1')).toBe(true);
+  });
+});
 
 describe('greetingFor', () => {
   it('returns a greeting for each part of the day', () => {
@@ -60,5 +150,25 @@ describe('unusedTemplates', () => {
 
   it('offers everything but the blank board to a new org', () => {
     expect(unusedTemplates(templates, []).map((template) => template.name)).toEqual(['Deals', 'Projects', 'Hiring']);
+  });
+});
+
+describe('guideMode (F-39 follow-up)', () => {
+  const base = { visible: true, allDone: false, celebrate: false, requested: false };
+
+  it('shows the finished checklist when Help asks for a complete guide', () => {
+    expect(guideMode({ ...base, allDone: true, requested: true })).toBe('finished');
+    expect(guideMode({ ...base, visible: false, allDone: true, requested: true })).toBe('finished');
+  });
+
+  it('shows the checklist when Help asks for an unfinished or dismissed guide', () => {
+    expect(guideMode({ ...base, visible: false, requested: true })).toBe('checklist');
+  });
+
+  it('keeps normal Home quiet once the guide is complete', () => {
+    expect(guideMode({ ...base, allDone: true })).toBe('hidden');
+    expect(guideMode({ ...base, allDone: true, celebrate: true })).toBe('celebrate');
+    expect(guideMode({ ...base, visible: false })).toBe('hidden');
+    expect(guideMode(base)).toBe('checklist');
   });
 });
