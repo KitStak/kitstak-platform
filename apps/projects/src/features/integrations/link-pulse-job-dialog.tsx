@@ -33,16 +33,32 @@ export type PulseJobSearchDTO = { readonly available: true; readonly jobs: reado
 
 export type PulseLinkTarget =
   | { readonly kind: 'program'; readonly programKey: string; readonly programId: string }
-  | { readonly kind: 'build'; readonly buildId: string; readonly programId: string | null };
+  | { readonly kind: 'build'; readonly buildId: string; readonly programId: string | null }
+  /** A project (F-66): always a `related` link, listing its customer's jobs when Pulse has the client. */
+  | { readonly kind: 'project'; readonly projectId: string; readonly customerId: string | null };
 
-/** Jobs for the picker: GET /api/v1/programs/pulse-jobs?q=&purpose=&program=|build= (no target for a plain related link). */
-export function usePulseJobSearch(q: string, purpose: 'bills_to' | 'related', target: PulseLinkTarget | null, enabled: boolean) {
+/** The record a `related` link starts from. */
+export function linkSource(target: PulseLinkTarget): { readonly type: 'pm_program' | 'pm_build' | 'pm_project'; readonly id: string } {
+  if (target.kind === 'program') return { type: 'pm_program', id: target.programId };
+  if (target.kind === 'build') return { type: 'pm_build', id: target.buildId };
+  return { type: 'pm_project', id: target.projectId };
+}
+
+/** The picker's query: GET /api/v1/programs/pulse-jobs with these parameters. */
+export function pulseJobSearchParams(q: string, purpose: 'bills_to' | 'related', target: PulseLinkTarget | null): Record<string, string> {
   const params: Record<string, string> = { q, purpose };
   if (target?.kind === 'program') {
     if (target.programKey) params.program = target.programKey;
     else params.programId = target.programId;
   }
   if (target?.kind === 'build') params.build = target.buildId;
+  if (target?.kind === 'project' && target.customerId) params.customer = target.customerId;
+  return params;
+}
+
+/** Jobs for the picker: GET /api/v1/programs/pulse-jobs?q=&purpose=&program=|build= (no target for a plain related link). */
+export function usePulseJobSearch(q: string, purpose: 'bills_to' | 'related', target: PulseLinkTarget | null, enabled: boolean) {
+  const params = pulseJobSearchParams(q, purpose, target);
   return useQuery({
     queryKey: ['pulse-jobs', params],
     queryFn: () => apiGet<PulseJobSearchDTO>(apiPath('programs/pulse-jobs', params)),
@@ -63,7 +79,9 @@ export interface LinkPulseJobDialogProps {
   readonly onLinked?: () => void;
 }
 
-export function LinkPulseJobDialog({ open, onOpenChange, target, purpose = 'bills_to', onLinked }: LinkPulseJobDialogProps) {
+export function LinkPulseJobDialog({ open, onOpenChange, target, purpose: asked = 'bills_to', onLinked }: LinkPulseJobDialogProps) {
+  // A project never bills: its link is always `related`, and its profit strip reads the job.
+  const purpose = target.kind === 'project' ? 'related' : asked;
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<PulseJobPick | null>(null);
   const debounced = useDebouncedValue(query, 200);
@@ -79,7 +97,7 @@ export function LinkPulseJobDialog({ open, onOpenChange, target, purpose = 'bill
   });
   const relate = useServerAction(linkRecordAction, {
     errorTitle: "Couldn't link the Pulse job",
-    successMessage: `Linked ${picked?.number ?? 'the job'} as related work.`,
+    successMessage: target.kind === 'project' ? `Linked ${picked?.number ?? 'the job'}. Its profit shows on this project.` : `Linked ${picked?.number ?? 'the job'} as related work.`,
     onSuccess: done,
   });
 
@@ -87,14 +105,15 @@ export function LinkPulseJobDialog({ open, onOpenChange, target, purpose = 'bill
     if (!picked) return;
     if (purpose === 'related') {
       void relate.run({
-        from: target.kind === 'program' ? { type: 'pm_program', id: target.programId } : { type: 'pm_build', id: target.buildId },
+        from: linkSource(target),
         to: { type: 'pulse_job', id: picked.id },
         relation: 'related',
         cache: { title: `${picked.number} ${picked.name}`, status: picked.status },
       });
       return;
     }
-    void billTo.run(target.kind === 'program' ? { programKey: target.programKey, jobId: picked.id } : { buildId: target.buildId, jobId: picked.id });
+    if (target.kind === 'program') void billTo.run({ programKey: target.programKey, jobId: picked.id });
+    else if (target.kind === 'build') void billTo.run({ buildId: target.buildId, jobId: picked.id });
   };
 
   const data = jobs.data;
@@ -110,8 +129,14 @@ export function LinkPulseJobDialog({ open, onOpenChange, target, purpose = 'bill
               <Briefcase aria-hidden className="size-4 text-icon" />
             </span>
           }
-          title={purpose === 'related' ? 'Link a related Pulse job' : target.kind === 'program' ? 'Link a Pulse job' : 'Bill this build to a Pulse job'}
-          description={purpose === 'related' ? 'For reference only. Its revenue shows under All linked work, never in this total.' : 'Build output and fees go to this job, so Pulse can show cost and margin.'}
+          title={target.kind === 'project' ? 'Link a Pulse job' : purpose === 'related' ? 'Link a related Pulse job' : target.kind === 'program' ? 'Link a Pulse job' : 'Bill this build to a Pulse job'}
+          description={
+            target.kind === 'project'
+              ? 'Pick the job in Pulse that tracks this work. Its revenue, cost and margin then show on this project.'
+              : purpose === 'related'
+                ? 'For reference only. Its revenue shows under All linked work, never in this total.'
+                : 'Build output and fees go to this job, so Pulse can show cost and margin.'
+          }
         />
         <DialogBody className="pb-4">
           {unavailable ? (
