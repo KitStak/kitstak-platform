@@ -34,6 +34,8 @@ import { logCreate, logUpdate } from './clients-shared';
 import { logContractEvent } from './billing';
 import { dbAll, dbGet, inSavepoint } from '@/server/db/sql';
 import { isValidTimeZone, localMidnightUtc } from '@/server/scheduler/timezone';
+import { feeTakesPickups, pickupSqlText } from '@/lib/customer-pickup';
+import { autoVasActivity } from './billing-auto-activity';
 
 /** One unit of billable activity before pricing. */
 export interface Activity {
@@ -176,7 +178,7 @@ const LOCATION_FACTS =
 
 /** Shipment order + carrier facts; needs the order aliased `so`. */
 const SO_FACTS =
-  sql.raw(`so.carrier AS carrier, so.rate AS "carrierRate", so.shipping_charges_billing_type AS "carrierBillingType",
+  sql.raw(`so.carrier AS carrier, ${pickupSqlText('so')} AS "isCustomerPickup", so.rate AS "carrierRate", so.shipping_charges_billing_type AS "carrierBillingType",
   so.shipping_service AS "shipmentMethod", (SELECT sp.code FROM shipment_packages sp WHERE sp.id = so.shipment_package_id) AS "shipmentPackageType",
   (SELECT COALESCE(SUM(x.shipping_cost), 0) FROM shipments x WHERE x.order_id = so.id AND x.label_status <> 'Voided') AS "labelCost",
   (SELECT COUNT(*) FROM order_lines ol WHERE ol.order_id = so.id) AS "nofLines",
@@ -245,6 +247,7 @@ const FACT_KEYS = [
   'shipState',
   'isGift',
   'isPrime',
+  'isCustomerPickup',
   'lineNote1',
   'lineNote2',
   'lineNote3',
@@ -272,6 +275,7 @@ const BOOL_FACTS = new Set([
   'onlySingleSku',
   'isGift',
   'isPrime',
+  'isCustomerPickup',
   'isKitComponent',
 ]);
 const CUSTOM_COLUMNS: Readonly<Record<(typeof CUSTOM_ENTITIES)[number]['entity'], string>> = {
@@ -490,6 +494,14 @@ async function taskActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activ
 }
 
 async function shipmentActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
+  const rows = await shipmentRows(db, sc, fee);
+  // F-06: a customer pickup is not a carrier shipment. Shipment fees skip pickup orders unless the
+  // fee asks for them (Charge If "SO - Is Customer Pickup"), so a pickup is never billed the order fee.
+  if (feeTakesPickups(fee.conditions)) return rows;
+  return rows.filter((a) => a.facts.isCustomerPickup !== true);
+}
+
+async function shipmentRows(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activity[]> {
   if (fee.feeBy === 'Per SO') {
     const rows = localized(
       sc,
@@ -609,10 +621,14 @@ async function vasActivity(db: AppDb, sc: Scope, fee: EngineFee): Promise<Activi
       AND v.operation_at >= ${sc.from} AND v.operation_at < ${sc.to} ORDER BY v.operation_at`,
     ),
   );
-  return rows.map((r) => ({
-    ...act(r, num(r.qty), r.ref ?? r.vasType),
-    facts: { totalPrice: r.calc === 'Total Price' },
-  }));
+  return [
+    ...rows.map((r) => ({
+      ...act(r, num(r.qty), r.ref ?? r.vasType),
+      facts: { totalPrice: r.calc === 'Total Price' },
+    })),
+    // F-06: customer pickups and extra restocked return units, emitted without a hand-logged operation.
+    ...(await autoVasActivity(db, sc, fee)),
+  ];
 }
 
 /* ---------------- storage ---------------- */

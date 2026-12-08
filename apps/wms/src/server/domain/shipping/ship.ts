@@ -18,6 +18,7 @@ import { runWorkflows } from '../workflows';
 import { orderTypeFlags } from '../so-type-flags';
 import { localDate } from './common';
 import { dbGet } from '@/server/db/sql';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 
 type ShipmentRow = typeof schema.shipments.$inferSelect;
 export type EodRow = typeof schema.endOfDayManifests.$inferSelect;
@@ -221,8 +222,10 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
       ),
     );
   // Shipment Order Type "Allow shipment without label": Ship Order never requires a carrier label for this type.
+  // A customer pickup (will call) never has one: Ship marks it picked up (F-06).
   const requireLabel =
     (input.requireLabel ?? true) &&
+    !isCustomerPickup(order) &&
     !(await orderTypeFlags(tx, order.orderTypeId)).has('allowShipWithoutLabel');
   if (requireLabel && labels.length === 0)
     throw new DomainError('INVALID_STATE', `Order ${order.code} has no active shipping label.`);

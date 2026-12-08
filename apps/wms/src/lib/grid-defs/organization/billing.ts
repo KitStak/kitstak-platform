@@ -263,6 +263,7 @@ export const CHARGE_IF_FIELDS: readonly ChargeIfField[] = [
   t('Shipment Order', 'shipState', 'Ship To State'),
   b('Shipment Order', 'isGift', 'SO - Is Gift'),
   b('Shipment Order', 'isPrime', 'SO - Is Prime'),
+  b('Shipment Order', 'isCustomerPickup', 'SO - Is Customer Pickup'),
   t('SO Detail', 'lineNote1', 'SO DETAIL - Line Note 1'),
   t('SO Detail', 'lineNote2', 'SO DETAIL - Line Note 2'),
   t('SO Detail', 'lineNote3', 'SO DETAIL - Line Note 3'),

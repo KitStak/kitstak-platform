@@ -8,6 +8,7 @@ import * as schema from '@/server/db/schema';
 import { verifyAddress } from '../address-verification';
 import { recordCreate, recordLine, recordLineCreate, recordUpdate } from '../change-log';
 import { DomainError } from '../errors';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 import type { OrderLineRow, OrderRow } from '../facts';
 import { AppError } from '@/server/api/errors';
 import { next, peek } from '../sequences';
@@ -323,8 +324,29 @@ export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput)
   if (input.lines && !LINE_EDITABLE.includes(order.status)) {
     throw new DomainError('INVALID_STATE', `Lines can't be changed on an order in ${order.status} status.`);
   }
-  const lineTotals = input.lines ? await replaceLines(tx, ctx, order, input.lines) : null;
   const merged = { ...order, ...patch };
+  // F-06: a customer pickup never carries a carrier label (it would land on the End of Day manifest).
+  if (isCustomerPickup(merged) && !isCustomerPickup(order)) {
+    const label = (
+      await tx
+        .select({ id: schema.shipments.id })
+        .from(schema.shipments)
+        .where(
+          and(
+            eq(schema.shipments.orderId, order.id),
+            eq(schema.shipments.labelType, 'Shipping Label'),
+            eq(schema.shipments.labelStatus, 'Active'),
+          ),
+        )
+        .limit(1)
+    )[0];
+    if (label)
+      throw new DomainError(
+        'INVALID_STATE',
+        `Order ${order.code} has an active shipping label. Void the label before making it a customer pickup.`,
+      );
+  }
+  const lineTotals = input.lines ? await replaceLines(tx, ctx, order, input.lines) : null;
   const addressChanged = ADDRESS_FIELDS.some((f) => f in patch && patch[f] !== order[f]);
   const check = addressChanged ? addressCheck(merged, merged.skipAddressVerification) : null;
   const after = (
