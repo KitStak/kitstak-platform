@@ -39,8 +39,10 @@ import { SettingYesNo as YesNoToggle } from '@/components/integrations/shared/fo
 import { DRAWER_DETAIL_STALE_MS, useWarehouseOptions } from '@/components/integrations/shared/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ChannelConnectionDetail } from '@/server/repositories/channels';
+import { SkuMappingPanel } from './sku-mapping-panel';
 
-type Tab = 'general' | 'warehouse' | 'advanced' | 'configuration';
+type Tab = 'general' | 'warehouse' | 'advanced' | 'configuration' | 'skuMapping';
+const TAB_LABEL: Readonly<Partial<Record<Tab, string>>> = { skuMapping: 'SKU mapping' };
 interface Mapping {
   channelLocationId: string;
   channelLocationName: string;
@@ -303,9 +305,9 @@ function Body({
         ariaLabel="Connection sections"
         active={tab}
         onChange={(k) => setTab(k as Tab)}
-        tabs={(['general', 'warehouse', 'advanced', 'configuration'] as const).map((k) => ({
+        tabs={(['general', 'warehouse', 'advanced', 'configuration', 'skuMapping'] as const).map((k) => ({
           key: k,
-          label: k[0]?.toUpperCase() + k.slice(1),
+          label: TAB_LABEL[k] ?? k[0]?.toUpperCase() + k.slice(1),
           count: tabErrors(k) || undefined,
         }))}
       />
@@ -830,6 +832,8 @@ function Body({
           </Section>
         </div>
       ) : null}
+
+      {tab === 'skuMapping' ? <SkuMappingPanel connectionId={detail.id} clientId={detail.clientId} /> : null}
 
       <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t border-border bg-surface px-1 pt-3">
         <Button variant="secondary" onClick={onCancel}>
