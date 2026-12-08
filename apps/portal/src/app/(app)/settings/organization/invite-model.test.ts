@@ -3,6 +3,7 @@ import {
   INVITE_ROLES,
   ROLE_DESCRIPTION,
   ROLE_LABEL,
+  canResendInvite,
   countTyped,
   findOnTeam,
   inviteErrorWords,
@@ -178,5 +179,31 @@ describe('the warehouse only role in the invite form and the role picker', () =>
     expect(isFreeInviteRole('warehouse')).toBe(true);
     expect(isFreeInviteRole('guest')).toBe(true);
     for (const role of ['admin', 'member', 'viewer'] as const) expect(isFreeInviteRole(role)).toBe(false);
+  });
+});
+
+describe('canResendInvite (F-46): the same rule as sending the invite', () => {
+  test('owners and admins can resend an invite they could send', () => {
+    for (const role of ['admin', 'member', 'viewer', 'guest', 'warehouse']) {
+      expect(canResendInvite({ viewerRoles: 'owner', inviteRole: role })).toBe(true);
+      expect(canResendInvite({ viewerRoles: 'admin', inviteRole: role })).toBe(true);
+    }
+  });
+
+  test('members, viewers and guests cannot resend, as they cannot invite', () => {
+    for (const viewer of ['member', 'viewer', 'guest', 'warehouse', 'billing', 'warehouse,billing']) {
+      expect(canResendInvite({ viewerRoles: viewer, inviteRole: 'member' })).toBe(false);
+    }
+  });
+
+  test('only an owner can resend a billing invite', () => {
+    expect(canResendInvite({ viewerRoles: 'owner', inviteRole: 'billing' })).toBe(true);
+    expect(canResendInvite({ viewerRoles: 'admin', inviteRole: 'billing' })).toBe(false);
+    expect(canResendInvite({ viewerRoles: 'admin', inviteRole: 'member, billing' })).toBe(false);
+    expect(canResendInvite({ viewerRoles: 'admin,billing', inviteRole: 'billing' })).toBe(false);
+  });
+
+  test('a switched off member cannot resend', () => {
+    expect(canResendInvite({ viewerRoles: 'deactivated:owner', inviteRole: 'member' })).toBe(false);
   });
 });

@@ -73,6 +73,7 @@ const INPUT: Record<string, unknown> = {
   removeBillingManagerAction: { userId: 'user-2' },
   inviteBillingManagerAction: { email: 'books@example.com' },
   cancelBillingInviteAction: { invitationId: 'inv-1' },
+  resendBillingInviteAction: { invitationId: 'inv-1' },
   testShiftTimeAction: { days: 1 },
 };
 

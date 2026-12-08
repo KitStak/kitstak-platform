@@ -26,6 +26,7 @@ import {
   removeBillingManagerAction as removeBillingManagerActionServer,
   inviteBillingManagerAction as inviteBillingManagerActionServer,
   cancelBillingInviteAction as cancelBillingInviteActionServer,
+  resendBillingInviteAction as resendBillingInviteActionServer,
   testShiftTimeAction as testShiftTimeActionServer,
   testFailNextPaymentAction as testFailNextPaymentActionServer,
   testRunDueAction as testRunDueActionServer,
@@ -54,6 +55,7 @@ export const addBillingManagerAction = scoped(addBillingManagerActionServer);
 export const removeBillingManagerAction = scoped(removeBillingManagerActionServer);
 export const inviteBillingManagerAction = scoped(inviteBillingManagerActionServer);
 export const cancelBillingInviteAction = scoped(cancelBillingInviteActionServer);
+export const resendBillingInviteAction = scoped(resendBillingInviteActionServer);
 export const testShiftTimeAction = scoped(testShiftTimeActionServer);
 export const testFailNextPaymentAction = scoped(testFailNextPaymentActionServer);
 export const testRunDueAction = scoped(testRunDueActionServer);

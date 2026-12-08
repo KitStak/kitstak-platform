@@ -11,7 +11,8 @@ import { CATALOG, seatLimitFor } from '@kitstak/billing/catalog';
 import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { usesSeats } from '@/features/billing/format';
 import { InviteMemberForm } from './invite-member-form';
-import { InvitationRow, MemberRemovedNotice, MemberRow } from './member-rows';
+import { canResendInvite } from './invite-model';
+import { InvitationRow, InviteResentNotice, MemberRemovedNotice, MemberRow } from './member-rows';
 import { LeaveOrgButton } from './leave-org-card';
 import { OrgProfileForm } from './org-profile-form';
 import { SetupGuide } from '@/features/setup/setup-guide';
@@ -261,16 +262,19 @@ export default async function OrganizationSettingsPage() {
                 Pending invitations
               </h2>
             </div>
+            <InviteResentNotice />
             <ul className="divide-y divide-border-subtle">
               {invitations.map((invite) => (
                 <InvitationRow
                   key={invite.id}
                   invitationId={invite.id}
+                  orgId={activeOrg.id}
                   email={invite.email}
                   role={invite.role}
                   expired={invite.expired}
                   expiresLabel={invite.expiresLabel}
                   canManage={canManage}
+                  canResend={canResendInvite({ viewerRoles: activeOrg.roleString, inviteRole: invite.role })}
                 />
               ))}
             </ul>

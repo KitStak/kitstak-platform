@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserMinus, X } from 'lucide-react';
+import { Send, UserMinus, X } from 'lucide-react';
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Notice, Select, Spinner, cn } from '@/components/ui';
 import { organization } from '@/lib/auth-client';
+import { resendInvitationAction } from '@/server/auth-relay-actions';
 import { INVITE_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type InviteRole } from './invite-model';
 
 /** Told to the page when a person was removed, so one line can say so after the row is gone. */
@@ -25,6 +26,27 @@ export function MemberRemovedNotice() {
     <div className="border-b border-border-subtle px-6 py-3">
       <Notice tone="success" role="status" testId="member-removed">
         {name} was removed. To bring them back, send a new invite.
+      </Notice>
+    </div>
+  );
+}
+
+/** Told to the page when an invite was sent again. The row is replaced by the new invite by then. */
+const RESENT_EVENT = 'kitstak:invite-resent';
+
+/** The line after an invite is sent again (F-46), above the list, as the new invite has a new row. */
+export function InviteResentNotice() {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    const onResent = (event: Event) => setText((event as CustomEvent<string>).detail);
+    window.addEventListener(RESENT_EVENT, onResent);
+    return () => window.removeEventListener(RESENT_EVENT, onResent);
+  }, []);
+  if (!text) return null;
+  return (
+    <div className="border-b border-border-subtle px-6 py-3">
+      <Notice tone="success" role="status" testId="invite-resent">
+        {text}
       </Notice>
     </div>
   );
@@ -220,6 +242,8 @@ export function InvitationRow({
   expired,
   expiresLabel,
   canManage,
+  canResend = false,
+  orgId,
 }: {
   readonly invitationId: string;
   readonly email: string;
@@ -227,14 +251,47 @@ export function InvitationRow({
   readonly expired: boolean;
   readonly expiresLabel: string;
   readonly canManage: boolean;
+  /**
+   * Resend: the same rule as sending this invite (`canResendInvite`). The server checks it again.
+   */
+  readonly canResend?: boolean;
+  /** Passed explicitly: portal sessions do not always carry an active organization. */
+  readonly orgId?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<'cancel' | 'resend' | null>(null);
+
+  // A new invite with a new email and a fresh 7 day expiry, as in the CRM and the WMS (F-46).
+  const resend = async () => {
+    if (!orgId) return;
+    setError(null);
+    setPending('resend');
+    try {
+      const result = await resendInvitationAction({ invitationId, organizationId: orgId });
+      if (!result.ok) {
+        setError(result.error?.message ?? 'We could not resend the invite. Try again.');
+        return;
+      }
+      window.dispatchEvent(
+        new CustomEvent(RESENT_EVENT, {
+          detail:
+            result.delivery === 'sent'
+              ? `We sent the invite to ${email} again. It is open for 7 days.`
+              : `The invite for ${email} will go out again in about a minute.`,
+        }),
+      );
+      router.refresh();
+    } catch {
+      setError('We couldn’t reach KitStak. Try again.');
+    } finally {
+      setPending(null);
+    }
+  };
 
   const cancel = async () => {
     setError(null);
-    setPending(true);
+    setPending('cancel');
     try {
       const result = await organization.cancelInvitation({ invitationId });
       if (result.error) {
@@ -245,7 +302,7 @@ export function InvitationRow({
     } catch {
       setError('We couldn’t reach KitStak. Try again.');
     } finally {
-      setPending(false);
+      setPending(null);
     }
   };
 
@@ -267,12 +324,27 @@ export function InvitationRow({
       </span>
       <span className="flex shrink-0 items-center gap-2">
         <Badge tone={expired ? 'danger' : 'warning'}>{expired ? 'Expired' : 'Pending'}</Badge>
+        {canResend && orgId ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void resend()}
+            loading={pending === 'resend'}
+            disabled={pending === 'cancel'}
+            leadingIcon={<Send aria-hidden />}
+            aria-label={`Resend the invite to ${email}`}
+            data-testid="invitation-resend"
+          >
+            Resend
+          </Button>
+        ) : null}
         {canManage ? (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => void cancel()}
-            loading={pending}
+            loading={pending === 'cancel'}
+            disabled={pending === 'resend'}
             leadingIcon={<X aria-hidden />}
           >
             Cancel

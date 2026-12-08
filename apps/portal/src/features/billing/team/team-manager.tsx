@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CircleAlert, Mail, UserPlus } from 'lucide-react';
+import { CircleAlert, Mail, Send, UserPlus } from 'lucide-react';
 import type { BillingManagerRow } from '@kitstak/billing/server';
 import { Badge, Button, Field, Input, Select } from '@/components/ui';
 import {
@@ -9,6 +9,7 @@ import {
   cancelBillingInviteAction,
   inviteBillingManagerAction,
   removeBillingManagerAction,
+  resendBillingInviteAction,
 } from '@/features/billing/actions';
 
 export interface TeamManagerProps {
@@ -110,16 +111,45 @@ export function TeamManager({ holders, candidates, invites = [], canAssign, self
               <p className="text-xs text-fg-muted">The invite is open until {invite.expiresLabel}.</p>
             </div>
             {canAssign ? (
-              <Button
-                variant="secondary"
-                size="lg"
-                loading={busy === `cancel-${invite.invitationId}`}
-                disabled={busy !== null && busy !== `cancel-${invite.invitationId}`}
-                aria-label={`Cancel the invite for ${invite.email}`}
-                onClick={() => run(`cancel-${invite.invitationId}`, () => cancelBillingInviteAction({ invitationId: invite.invitationId }), `The invite for ${invite.email} is canceled.`)}
-              >
-                Cancel invite
-              </Button>
+              <span className="flex flex-wrap gap-2">
+                {/* The same rule as sending it: only an owner. A new email and a fresh 7 day expiry (F-46). */}
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  data-testid="team-invite-resend"
+                  loading={busy === `resend-${invite.invitationId}`}
+                  disabled={busy !== null && busy !== `resend-${invite.invitationId}`}
+                  leadingIcon={<Send aria-hidden />}
+                  aria-label={`Resend the invite to ${invite.email}`}
+                  onClick={() => {
+                    let delivery: 'sent' | 'queued' = 'sent';
+                    void run(
+                      `resend-${invite.invitationId}`,
+                      async () => {
+                        const result = await resendBillingInviteAction({ invitationId: invite.invitationId });
+                        if (result.ok) delivery = result.data.delivery;
+                        return result;
+                      },
+                      () =>
+                        delivery === 'sent'
+                          ? `We sent the invite to ${invite.email} again. It is open for 7 days.`
+                          : `The invite for ${invite.email} will go out again in about a minute.`,
+                    );
+                  }}
+                >
+                  Resend
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  loading={busy === `cancel-${invite.invitationId}`}
+                  disabled={busy !== null && busy !== `cancel-${invite.invitationId}`}
+                  aria-label={`Cancel the invite for ${invite.email}`}
+                  onClick={() => run(`cancel-${invite.invitationId}`, () => cancelBillingInviteAction({ invitationId: invite.invitationId }), `The invite for ${invite.email} is canceled.`)}
+                >
+                  Cancel invite
+                </Button>
+              </span>
             ) : null}
           </li>
         ))}

@@ -13,7 +13,7 @@
  * handler the `/api/auth/*` route uses, with the caller's own cookies, origin and address. The
  * rate limits, the password policy, the lockout, the seat check and every other hook run exactly
  * as they do for a direct call, and the session cookie is set by the same code. Only these three
- * endpoints can be reached through this file.
+ * endpoints can be reached through this file. Resend invite (F-46) is the invite endpoint again.
  */
 import { randomBytes } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
@@ -21,10 +21,13 @@ import { z } from 'zod';
 import { DEFAULT_PASSWORD_POLICY, validatePassword } from '@kitstak/auth/password-policy';
 import { and, eq } from 'drizzle-orm';
 import { inviteEmailStatus } from '@kitstak/billing/server';
-import { account } from '@kitstak/db/schema';
+import { account, invitation } from '@kitstak/db/schema';
 import { auth } from '@/server/auth';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
+import { resendInviteBody, retireResentInvite } from '@/server/invite-resend';
+import { isActiveOrgMember } from '@/server/orgs';
+import { getSession } from '@/server/session';
 
 export interface AuthRelayResult {
   readonly ok: boolean;
@@ -227,6 +230,52 @@ export async function inviteMemberAction(input: unknown): Promise<AuthRelayResul
   const result = await relay('/organization/invite-member', parsed.data, async (payload) => {
     const id = (payload as { id?: unknown } | null)?.id;
     if (typeof id === 'string' && (await inviteEmailStatus(db, id)) === 'sent') delivery = 'sent';
+  });
+  return result.ok ? { ...result, delivery } : result;
+}
+
+const resendSchema = z.object({
+  invitationId: z.string().min(1).max(100),
+  organizationId: z.string().min(1).max(100),
+});
+
+const INVITE_GONE: AuthRelayResult = {
+  ok: false,
+  error: { status: 404, code: 'INVITATION_NOT_FOUND', message: 'That invite is no longer open. Reload the page.' },
+};
+
+/**
+ * Resend a pending invite from Organization settings (F-46), as the CRM and the WMS do: the same
+ * address, role and team get a new invite with a fresh 7 day expiry and a new email, and the old
+ * invite is canceled. It is the invite endpoint again, with the caller's own session, so it needs
+ * the same rights as sending the invite (`invite-resend.ts`).
+ */
+export async function resendInvitationAction(input: unknown): Promise<AuthRelayResult> {
+  const parsed = resendSchema.safeParse(input);
+  if (!parsed.success) return BAD_INPUT;
+  const { invitationId, organizationId } = parsed.data;
+  const session = await getSession();
+  if (!session) return { ok: false, error: { status: 401, code: 'UNAUTHORIZED', message: 'Sign in again to resend this invite.' } };
+  // The same answer for "no such invite" and "not your organization", so ids cannot be probed.
+  if (!(await isActiveOrgMember(session.user.id, organizationId))) return INVITE_GONE;
+  const [open] = await db
+    .select({
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      teamId: invitation.teamId,
+      organizationId: invitation.organizationId,
+    })
+    .from(invitation)
+    .where(and(eq(invitation.id, invitationId), eq(invitation.organizationId, organizationId), eq(invitation.status, 'pending')))
+    .limit(1);
+  if (!open) return INVITE_GONE;
+  let delivery: 'sent' | 'queued' = 'queued';
+  const result = await relay('/organization/invite-member', resendInviteBody(open), async (payload) => {
+    const id = (payload as { id?: unknown } | null)?.id;
+    const freshId = typeof id === 'string' ? id : null;
+    await retireResentInvite(db, { previousId: open.id, organizationId, freshId });
+    if (freshId && (await inviteEmailStatus(db, freshId)) === 'sent') delivery = 'sent';
   });
   return result.ok ? { ...result, delivery } : result;
 }
