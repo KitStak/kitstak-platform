@@ -11,6 +11,7 @@ import { Button, Skeleton, Tooltip, cn } from '@/components/ui';
 import { Cell, ColumnTypeIcon, type CellBoard, type CellCommitValue } from '@/features/cells';
 import { useCreateItem, useSubitems, useUpdateCell } from '@/lib/hooks';
 import { cardFields } from '../lib/card-fields';
+import { connectedGroups } from '../lib/connected';
 import type { ColumnDto, ItemDetailDto, ItemDto, UserSummaryDto } from '@/server/services/contracts/dto';
 
 export interface ItemCardTabProps {
@@ -142,11 +143,8 @@ function Subitems({ item, term, canEdit, onOpenItem }: { readonly item: ItemDto;
 
 function Connected({ detail, onOpenItem, columns }: { readonly detail: ItemDetailDto; readonly onOpenItem: (id: string) => void; readonly columns: readonly ColumnDto[] }) {
   const linked = detail.linkedItems;
-  const groups = useMemo(() => {
-    const map = new Map<string, typeof linked>();
-    for (const link of linked) map.set(link.boardName, [...(map.get(link.boardName) ?? []), link]);
-    return [...map.entries()];
-  }, [linked]);
+  // Each linked record once: a two way link is stored on both items (F-28).
+  const groups = useMemo(() => connectedGroups(linked), [linked]);
   if (groups.length === 0) return null;
   const columnTitle = (key: string) => columns.find((column) => column.key === key)?.title;
   return (
