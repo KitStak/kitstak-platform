@@ -147,6 +147,8 @@ export const COLUMN_SETTINGS_SCHEMAS = {
       aggregate: z
         .enum(['list', 'sum', 'average', 'min', 'max', 'count', 'earliest', 'latest'])
         .default('list'),
+      /** Leave out linked deals at a won or lost stage (an account's open pipeline, F-12). */
+      openDealsOnly: z.boolean().optional(),
     })
     .strict(),
   formula: z.object({ expression: z.string().max(4_000).default('') }).strict(),
