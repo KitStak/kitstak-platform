@@ -3,7 +3,6 @@
  * scoped facets for the filter builder, void (guarded) and reprint.
  */
 import { eq, sql, type SQL } from 'drizzle-orm';
-import { PDFDocument } from 'pdf-lib';
 import {
   SHIPMENT_FIELDS,
   SHIPMENT_SEARCH_FIELDS,
@@ -23,6 +22,7 @@ import type { BulkResult, DomainCtx } from '@/server/domain/types';
 import { fileStore, type FileStore } from '@/server/files';
 import type { GridQuery } from '@/server/query/grid-query';
 import { compileGrid, inList, scopeSql, whereClause, type GridSpec } from './shipping-grid';
+import { mergeLabelBytes } from './label-files-merge';
 import * as schema from '@/server/db/schema';
 import { carrierCallMode } from '@/server/integrations/carriers/common';
 import { dbAll, dbGet, mapSeq, withWriteTx } from '@/server/db/sql';
@@ -579,23 +579,9 @@ export async function reprintShipments(
     row: r,
     ...(await store.read(db, r.labelFileId as string)),
   }));
-  const pdfs = files.filter((f) => f.record.mime === 'application/pdf');
-  if (pdfs.length > 0 && pdfs.length < files.length)
-    throw new AppError('VALIDATION', 'Select labels of one format (PDF or ZPL) to reprint together.');
-  let bytes: Uint8Array;
-  let format: 'PDF' | 'ZPL';
-  if (pdfs.length === files.length) {
-    const merged = await PDFDocument.create();
-    for (const f of files) {
-      const src = await PDFDocument.load(f.bytes);
-      for (const page of await merged.copyPages(src, src.getPageIndices())) merged.addPage(page);
-    }
-    bytes = await merged.save();
-    format = 'PDF';
-  } else {
-    bytes = new TextEncoder().encode(files.map((f) => f.bytes.toString('utf8')).join('\n'));
-    format = 'ZPL';
-  }
+  const { bytes, format } = await mergeLabelBytes(
+    files.map((f) => ({ mime: f.record.mime, bytes: new Uint8Array(f.bytes) })),
+  );
   return await withWriteTx(db, async (tx) => {
     const file = await store.store(tx, {
       name: `Labels reprint ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '')}.${format === 'PDF' ? 'pdf' : 'zpl'}`,
