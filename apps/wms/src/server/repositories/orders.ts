@@ -231,7 +231,8 @@ export interface OrderShipmentRef {
   readonly labelType: string;
   readonly labelStatus: string;
   readonly labelFileId: string | null;
-  readonly weight: number;
+  /** Package weight in ounces, whatever unit the shipment row was stored in (F-53). */
+  readonly weightOz: number;
   readonly packageSeq: number;
   readonly shippingCost: number;
   readonly labelCreatedAt: string;
@@ -467,6 +468,13 @@ async function orderJobs(db: AppDb, orderId: string, jobId: string | null): Prom
   return rows.filter((r) => r.status !== 'Cancelled' || r.id === jobId);
 }
 
+/** A shipment row's weight in ounces: labels store ounces, a pound row is converted (F-53). */
+export function shipmentWeightOz(weight: number, unit: string | null | undefined): number {
+  const u = (unit ?? 'Ounce').toLowerCase();
+  const oz = u === 'pound' || u === 'lb' || u === 'lbs' ? weight * 16 : weight;
+  return Math.round(oz * 100) / 100;
+}
+
 async function orderShipments(db: AppDb, orderId: string): Promise<OrderShipmentRef[]> {
   const s = schema.shipments;
   const cc = schema.carrierConnections;
@@ -482,6 +490,7 @@ async function orderShipments(db: AppDb, orderId: string): Promise<OrderShipment
       labelStatus: s.labelStatus,
       labelFileId: s.labelFileId,
       weight: s.weight,
+      weightUnit: s.weightUnit,
       packageSeq: s.packageSeq,
       shippingCost: s.shippingCost,
       labelCreatedAt: s.labelCreatedAt,
@@ -491,7 +500,11 @@ async function orderShipments(db: AppDb, orderId: string): Promise<OrderShipment
     .leftJoin(cc, eq(cc.id, s.carrierConnectionId))
     .where(eq(s.orderId, orderId))
     .orderBy(desc(s.labelCreatedAt));
-  return rows.map(({ provider, ...r }) => ({ ...r, isSandbox: provider === SANDBOX_PROVIDER }));
+  return rows.map(({ provider, weight, weightUnit, ...r }) => ({
+    ...r,
+    weightOz: shipmentWeightOz(weight, weightUnit),
+    isSandbox: provider === SANDBOX_PROVIDER,
+  }));
 }
 
 async function tagsFor(db: AppDb, orderId: string): Promise<OrderTagChip[]> {
