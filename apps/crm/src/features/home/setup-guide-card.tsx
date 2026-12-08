@@ -4,13 +4,15 @@
  * (docs/integration/ONBOARDING.md). Step completion is derived server-side from real
  * data (boards, deals, members, dashboards) — the card never asks anyone to tick boxes.
  * Progress is a circular ring (settled / total); the celebration fires ONLY when every
- * step is genuinely done, while all-settled-with-skips gets a quiet "wrapped up" row.
+ * step is genuinely done, and only once per viewer and browser (as in WMS), while
+ * all-settled-with-skips gets a quiet "wrapped up" row.
  * Owners/admins can skip steps or dismiss the guide; viewers get a read-only card.
  *
  * Look (docs/design/UI-CLEANUP.md): the current step is a plain row marked by its number and
  * the words "Next step", never a tinted band, and its action is an outline button so the
  * page keeps one crimson button ("New board"). Done steps carry a positive Pill.
  */
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pill } from '@kitstak/ui/dashboard';
 import { Check, EllipsisVertical, Lock, PartyPopper, RotateCcw, X } from 'lucide-react';
@@ -33,6 +35,7 @@ import { useOpenWizard } from '@/features/wizards/use-open-wizard';
 import { useHydrated } from '@/lib/hooks';
 import type { SetupGuideStepDto, SetupStepKey } from '@/server/services/setup-guide-model';
 import { ConfettiBurst } from './confetti-burst';
+import { claimCelebration } from './format';
 import { ProgressRing } from './progress-ring';
 import { useSetupGuide, useSetupGuideAction } from './use-setup-guide';
 
@@ -187,15 +190,34 @@ function Celebration({
   );
 }
 
+/** True the first time this viewer sees the finished guide in this browser, false after that. */
+function useCelebrateOnce(allDone: boolean, viewerId: string): boolean {
+  const [show, setShow] = useState(false);
+  const decided = useRef(false);
+  useEffect(() => {
+    if (!allDone || decided.current) return;
+    decided.current = true;
+    let storage: Storage | null = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      // Storage is blocked: claimCelebration shows the line.
+    }
+    if (claimCelebration(storage, viewerId)) setShow(true);
+  }, [allDone, viewerId]);
+  return show;
+}
+
 export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string | null }) {
   const router = useRouter();
-  const { org } = useOrg();
+  const { org, user } = useOrg();
   const canManage = useCan('org:update');
   const guide = useSetupGuide(org.id);
   const hydrated = useHydrated();
   const action = useSetupGuideAction(org.id);
   const openers = useOpenWizard();
   const requestCreate = useShellStore((state) => state.requestCreate);
+  const celebrate = useCelebrateOnce(Boolean(guide.data?.visible && guide.data.allDone), user.id);
 
   if (!hydrated || guide.isPending) {
     return (
@@ -215,8 +237,10 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
     guide.data;
   if (!visible) return null;
 
-  // Celebration ONLY when every step is genuinely done — skips never celebrate.
+  // Celebration ONLY when every step is genuinely done (skips never celebrate), and only once
+  // per viewer and browser: after that a set-up org's Home has no setup card at all (F-39).
   if (allDone) {
+    if (!celebrate) return null;
     return (
       <CardShell>
         <Celebration

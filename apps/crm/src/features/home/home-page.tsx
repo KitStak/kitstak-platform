@@ -18,6 +18,7 @@ import { routes } from '@/features/shell/routes';
 import { startRouteProgress } from '@/features/shell/route-progress';
 import { useShellStore } from '@/features/shell/store';
 import { weekWindow } from '@/server/services/shell-home-model';
+import { showWorkSection } from './format';
 import { FavoritesCard, InboxPreview, TemplatesRail, useRailCards } from './home-rail';
 import { MyWorkSection, RecentSection, UpdatesSection } from './home-sections';
 import { SetupGuideCard } from './setup-guide-card';
@@ -136,13 +137,20 @@ export function HomePage() {
         <DashColumns
           main={
             <>
-              <MyWorkSection
-                work={home.data?.work ?? []}
-                today={window.today}
-                loading={loading}
-                error={home.isError}
-                onRetry={() => void home.refetch()}
-              />
+              {showWorkSection({
+                loading,
+                error: home.isError,
+                workCount: home.data?.work.length ?? 0,
+                updateCount: home.data?.updates.length ?? 0,
+              }) ? (
+                <MyWorkSection
+                  work={home.data?.work ?? []}
+                  today={window.today}
+                  loading={loading}
+                  error={home.isError}
+                  onRetry={() => void home.refetch()}
+                />
+              ) : null}
               <UpdatesSection
                 updates={home.data?.updates ?? []}
                 loading={loading}
