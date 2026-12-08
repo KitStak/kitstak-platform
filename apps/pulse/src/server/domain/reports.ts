@@ -10,7 +10,7 @@
 import 'server-only';
 import { jobChartLabel } from '@/lib/job-label';
 import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { reportRuns, reportSchedules } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
@@ -72,7 +72,9 @@ import { listActivity, logActivity } from './activity';
 import { resolveSite } from './catalog';
 import { listJobs } from './jobs';
 import { notify } from './notifications';
-import { filterOrgMembers } from './people';
+import { filterOrgMembers, getPeople } from './people';
+import { emailReportRun } from './report-email';
+import { appUrl } from '@/server/env';
 import { getCloseChecklist } from './periods';
 import { listProduction } from './production';
 import { getCompanyBridge, getLaborSummary, getProfit, toProfitRow } from './profit';
@@ -1397,7 +1399,10 @@ function toRunDTO(row: RunRow & { scheduleName?: string | null }, seesMoney: boo
   };
 }
 
-/** Builds a schedule's report, stores the CSV and the HTML page, and tells the recipients. */
+/**
+ * Builds a schedule's report, stores the CSV and the HTML page, and tells the recipients: a note
+ * in Pulse and an email with the CSV (F-21). Someone who turned off "report ready" notices gets neither.
+ */
 async function buildForSchedule(ctx: DomainContext, row: ScheduleRow): Promise<RunRow> {
   const settings = await loadSettings(ctx.orgId);
   const config = (row.config ?? {}) as { range?: string; siteId?: string | null; clientId?: string | null; jobTypeId?: string | null };
@@ -1408,18 +1413,21 @@ async function buildForSchedule(ctx: DomainContext, row: ScheduleRow): Promise<R
   let rowCount = 0;
   let period: string | null = rangeLabel(range);
   let failure: string | null = null;
+  let orgName = '';
   try {
     const report = await buildReport(ctx, row.report, { ...range, siteId: config.siteId ?? null, clientId: config.clientId ?? null, jobTypeId: config.jobTypeId ?? null }, { hideMoney: !row.includeMoney });
     const [org] = await rows<{ name: string }>(db, sql`SELECT name FROM core.organization WHERE id = ${ctx.orgId}`);
     csv = reportToCsv(report);
-    html = reportToHtml(report, { orgName: org?.name ?? '' });
+    orgName = org?.name ?? '';
+    html = reportToHtml(report, { orgName });
     rowCount = report.rows.length;
     period = report.filtersLabel;
   } catch (error) {
     failure = error instanceof Error && error.name === 'DomainError' ? error.message : 'The report could not be built. Try it again from the report page.';
     if (!(error instanceof Error && error.name === 'DomainError')) console.error('[pulse] report build failed', { schedule: row.id, error });
   }
-  return inTx(async (tx) => {
+  let told: string[] = [];
+  const built = await inTx(async (tx) => {
     const [run] = await tx.insert(reportRuns).values({ orgId: ctx.orgId, scheduleId: row.id, report: row.report, periodLabel: period, csv, html, rowCount, includeMoney: row.includeMoney, status: failure ? 'failed' : 'ready', error: failure }).returning();
     await tx
       .update(reportSchedules)
@@ -1433,10 +1441,54 @@ async function buildForSchedule(ctx: DomainContext, row: ScheduleRow): Promise<R
         recipients = recipients.filter((userId) => seesMoney.has(userId));
       }
       await notify(tx, ctx, recipients, { kind: 'report_ready', params: { reportName: row.name }, url: `${routes.reports()}?tab=scheduled&run=${run!.id}` });
+      told = await notMuted(tx, ctx, recipients, 'report_ready');
     }
     await logActivity(tx, ctx, { verb: failure ? 'report.build_failed' : 'report.built', entityType: 'report_schedule', entityId: row.id, after: { report: row.report, rows: rowCount } });
     return run!;
   });
+  // Email after the build is saved, so a slow or failing mail server never loses a build.
+  if (!failure && told.length > 0) {
+    try {
+      const people = await getPeople(told);
+      const result = await emailReportRun(
+        {
+          runId: built.id,
+          scheduleName: row.name,
+          reportName: reportInfo(row.report)?.name ?? row.report,
+          reportSlug: row.report,
+          period,
+          rowCount,
+          csv,
+          url: `${appUrl()}${routes.reports()}?tab=scheduled&run=${built.id}`,
+          day: isoRequired(built.createdAt).slice(0, 10),
+          orgName,
+        },
+        told.map((id) => ({ id, email: people.get(id)?.email ?? null })),
+      );
+      if (result.sent > 0 || result.failed > 0)
+        await logActivity(db, ctx, { verb: 'report.emailed', entityType: 'report_run', entityId: built.id, meta: { report: row.report, sent: result.sent, failed: result.failed } });
+    } catch (error) {
+      console.error('[pulse] report email failed', { schedule: row.id, error });
+    }
+  }
+  return built;
+}
+
+/** The people who have not turned a kind of notice off (Settings, Notifications), as `notify` reads it. */
+async function notMuted(executor: Executor, ctx: DomainContext, userIds: readonly string[], kind: string): Promise<string[]> {
+  const wanted = [...new Set(userIds)];
+  if (wanted.length === 0) return [];
+  const muted = new Set(
+    (
+      await executor.execute(
+        sql`SELECT user_id FROM pulse.user_prefs WHERE org_id = ${ctx.orgId} AND prefs->'notify'->>${kind} = 'false' AND user_id = ANY(ARRAY[${sql.join(
+          wanted.map((id) => sql`${id}`),
+          sql`, `,
+        )}]::uuid[])`,
+      )
+    ).rows.map((item) => String((item as { user_id: string }).user_id)),
+  );
+  return wanted.filter((id) => !muted.has(id));
 }
 
 /** "Build now": runs a schedule right away, whatever its clock says. */

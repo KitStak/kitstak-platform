@@ -47,7 +47,22 @@ export const PURCHASE_ORDER_COLUMNS: readonly ImportColumn[] = [
   req('vendorName', 'Vendor Name', 'Global Supply Co.'),
   text('vendorCode', 'Vendor Code', 'GSC'),
   text('poType', 'PO Type', 'Standard'),
-  date('expectedDate', 'Expected Receiving Date', '2026-11-12'),
+  date('poDate', 'PO Date', '2026-11-05', {
+    description: 'The date on the purchase order. Leave it blank to use the import date.',
+    aliases: ['Purchase Order Date', 'Order Date', 'PO Created Date'],
+  }),
+  date('expectedDate', 'Expected Receiving Date', '2026-11-12', {
+    description: 'Shown as the planned receiving date on the purchase order.',
+    aliases: [
+      'Expected Date',
+      'Expected Receipt Date',
+      'Expected Arrival Date',
+      'Expected Delivery Date',
+      'Planned Receiving Date',
+      'Receiving Date',
+      'ETA',
+    ],
+  }),
   text('referenceNumber', 'Reference Number', 'REF-77'),
   req('sku', 'SKU', 'WIDGET-RED'),
   int('quantity', 'Quantity', '100', { required: true, min: 1 }),

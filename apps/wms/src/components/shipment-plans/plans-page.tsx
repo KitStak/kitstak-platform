@@ -73,7 +73,7 @@ export function PlansPage() {
   const params = useSearchParams();
   const fields = useFilterFields(SHIPMENT_PLAN_FIELDS);
   const g = useGrid<PlanRow>({ gridKey: SHIPMENT_PLANS_GRID_KEY, path: '/api/shipment-plans', fields });
-  const selected = useSeenRows(g.rows, g.selectedIds);
+  const selected = useSeenRows([...g.rows, ...g.selectedRows], g.selectedIds);
   const [drawer, setDrawer] = React.useState<{ readonly editId: string | null } | null>(
     params.get('create') === '1' ? { editId: null } : null,
   );

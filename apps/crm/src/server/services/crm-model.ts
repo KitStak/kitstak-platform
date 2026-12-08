@@ -105,7 +105,7 @@ export interface StageInfo {
   readonly order: number;
 }
 
-function stageKindOf(label: StageLabelInput): StageKind {
+export function stageKindOf(label: Pick<StageLabelInput, 'id' | 'name' | 'isDone'>): StageKind {
   const text = `${label.id} ${label.name}`.toLowerCase();
   if (/\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/.test(text)) return 'lost';
   if (label.isDone || /\bwon\b|closed[\s_-]?won/.test(text)) return 'won';

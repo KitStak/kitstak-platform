@@ -406,6 +406,14 @@ const ROWS: readonly Row[] = [
     'reports',
   ],
   [
+    'report-billing-lines',
+    'Billing Lines Report',
+    '/api/reports/billing-lines',
+    'settings.billing_report.view',
+    'M13',
+    'reports',
+  ],
+  [
     'report-channel-sales',
     'Channel Sales Report',
     '/api/reports/channel-sales',

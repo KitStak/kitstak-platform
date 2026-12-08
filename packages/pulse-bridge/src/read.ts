@@ -170,12 +170,27 @@ async function totalsFor(db: BridgeExecutor, orgId: string, ids: readonly string
   };
 }
 
-/** WHERE fragment (alias `j`) for the live jobs tied to a sibling record. `null` means no job can match. */
-function recordFilter(orgId: string, type: PulseRecordType, id: string): SQL | null {
+/** Whether the shared link graph (`core.record_links`) is installed. */
+async function hasRecordLinks(db: BridgeExecutor): Promise<boolean> {
+  return (await queryOne<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null as ok`))?.ok === true;
+}
+
+/**
+ * WHERE fragment (alias `j`) for the live jobs tied to a sibling record. `null` means no job can match.
+ * With `edges`, a job linked to the record in `core.record_links` (either direction, any relation)
+ * counts too: a CRM deal or a project linked to a job that already exists (F-11, F-66).
+ */
+export function recordFilter(orgId: string, type: PulseRecordType, id: string, edges = false): SQL | null {
   const targetId = id.trim();
   if (!targetId || targetId.length > 64) return null;
-  const viaLink = (linkType: string): SQL =>
-    sql`exists (select 1 from pulse.job_links l where l.org_id = ${orgId}::uuid and l.job_id = j.id and l.target_type = ${linkType} and l.target_id = ${targetId})`;
+  const viaEdge = (linkType: string): SQL =>
+    sql`exists (select 1 from core.record_links r where r.org_id = ${orgId}::uuid
+                 and ((r.from_type = ${linkType} and r.from_id = ${targetId} and r.to_type = 'pulse_job' and r.to_id = j.id::text)
+                   or (r.to_type = ${linkType} and r.to_id = ${targetId} and r.from_type = 'pulse_job' and r.from_id = j.id::text)))`;
+  const viaLink = (linkType: string): SQL => {
+    const mirror = sql`exists (select 1 from pulse.job_links l where l.org_id = ${orgId}::uuid and l.job_id = j.id and l.target_type = ${linkType} and l.target_id = ${targetId})`;
+    return edges ? sql`(${mirror} or ${viaEdge(linkType)})` : mirror;
+  };
   const viaClient = (column: 'core_customer_id' | 'crm_account_item_id'): SQL | null =>
     isUuid(targetId)
       ? sql`exists (select 1 from pulse.clients pc where pc.org_id = ${orgId}::uuid and pc.id = j.client_id and pc.${sql.identifier(column)} = ${targetId}::uuid)`
@@ -210,7 +225,7 @@ export async function getJobsForRecord(
     const gated = await gate(db, who);
     if ('available' in gated) return gated;
     const { access } = gated;
-    const filter = recordFilter(who.orgId, record.type, record.id);
+    const filter = recordFilter(who.orgId, record.type, record.id, await hasRecordLinks(db));
     const empty = { available: true as const, moneyHidden: !access.seesMoney, access, jobs: [], totals: await totalsFor(db, who.orgId, [], access.seesMoney) };
     if (!filter) return empty;
     const limit = Math.min(Math.max(options.limit ?? 25, 1), 100);

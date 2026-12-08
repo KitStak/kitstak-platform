@@ -604,8 +604,11 @@ export function CalculateDialog({
                       Replace the existing draft {drafts.length === 1 ? 'bill' : 'bills'}
                     </strong>
                     <br />
-                    The draft is recalculated in place: it keeps its bill number, and its lines and total are
-                    replaced with the new results, so the client is never billed twice.
+                    The draft is recalculated in place: it keeps its bill number, and its period, lines and total
+                    are replaced with the new results, so the client is never billed twice.
+                    {drafts.some((p) => p.conflicts.filter((c) => c.billStatus === 'Draft').length > 1)
+                      ? ' Where more than one draft overlaps, one keeps its number and the others are canceled.'
+                      : null}
                   </span>
                 </label>
               ) : null}

@@ -44,6 +44,8 @@ interface StoredMail {
   readonly fromName: string;
   /** `encryptCredentials({ password })`. */
   readonly secret: string | null;
+  /** Email customers when their order ships (F-22). Missing on older rows: on. */
+  readonly shipmentEmails: boolean;
 }
 
 const EMPTY: StoredMail = {
@@ -55,6 +57,7 @@ const EMPTY: StoredMail = {
   fromAddress: '',
   fromName: '',
   secret: null,
+  shipmentEmails: true,
 };
 
 async function rowDefaults(db: AppDb): Promise<{ defaults: Record<string, unknown>; version: number }> {
@@ -87,8 +90,20 @@ function view(m: StoredMail, version: number): MailSettingsView {
     passwordHint: password ? password.slice(-2) : null,
     ready: m.transport === 'smtp' && Boolean(m.host && m.fromAddress),
     platformMail: resendReady(),
+    shipmentEmails: m.shipmentEmails !== false,
+    customerSends: customerSendsOn(),
     version,
   };
+}
+
+/** True when customer email is on for this install (EMAIL_CUSTOMER_SENDS), so it is not held. */
+export function customerSendsOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return ['on', 'true', '1', 'yes'].includes((env.EMAIL_CUSTOMER_SENDS ?? '').trim().toLowerCase());
+}
+
+/** Whether customers get an email when their order ships (Company settings, on by default). */
+export async function shipmentEmailsOn(db: AppDb): Promise<boolean> {
+  return (await readStored(db)).shipmentEmails !== false;
 }
 
 export async function getMailSettings(db: AppDb): Promise<MailSettingsView> {
@@ -115,6 +130,7 @@ export async function updateMailSettings(
     fromAddress: input.fromAddress.trim().toLowerCase(),
     fromName: input.fromName.trim(),
     secret: password ? encryptCredentials({ password }) : null,
+    shipmentEmails: input.shipmentEmails,
   };
   if (next.transport === 'smtp' && (!next.host || !next.fromAddress)) {
     throw new AppError('VALIDATION', 'SMTP needs a server and a From address', {
@@ -140,6 +156,7 @@ export async function updateMailSettings(
     smtpUsername: m.username,
     fromAddress: m.fromName ? `${m.fromName} <${m.fromAddress}>` : m.fromAddress,
     smtpPassword: pw ? 'Set' : 'Not set',
+    shipmentEmails: m.shipmentEmails !== false ? 'On' : 'Off',
   });
   await logUpdate(
     tx,

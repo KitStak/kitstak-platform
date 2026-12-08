@@ -1,0 +1,190 @@
+/**
+ * KitStak CRM accounts inside the WMS (fix list F-68 and F-29): which CRM account a WMS client is
+ * linked to, a search over the organization's CRM accounts for the "Link to CRM" picker and the
+ * "Start from a CRM account" step of a new client, and the link itself.
+ *
+ * The link is the one the CRM already keeps: `crm.customer_links` ties a CRM account (a row on a
+ * board of kind 'accounts') to a `core.customers` row, and a WMS client id IS its core customer id
+ * (write-through sync). Linking here writes the same row the CRM's "Linked WMS client" field writes,
+ * with the same rule: one WMS client per CRM account. Both apps share one Postgres.
+ *
+ * Fails soft: no CRM schema (PGlite tests, standalone installs), no `crm` entitlement, or a person
+ * who is not a member of the organization all read as `available: false`, and the UI hides the CRM
+ * parts. A link write in those cases is refused.
+ */
+import { eq, sql } from 'drizzle-orm';
+import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
+import type { AppDb } from '@/server/api/db';
+import { AppError, notFoundError } from '@/server/api/errors';
+import type { AuthContext } from '@/server/auth/context';
+import { warehouseOrgId } from '@/server/auth/credentials';
+import { entitlementsAllowAll } from '@/server/auth/entitlements';
+import { assertInScope } from '@/server/auth/scope';
+import { rowsOf } from '@/server/db/sql';
+import * as schema from '@/server/db/schema';
+
+export interface CrmAccountRef {
+  readonly id: string;
+  readonly name: string;
+  /** Opens the account in the CRM. */
+  readonly url: string;
+  /** The WMS client this account is linked to, or null. */
+  readonly linkedClientId: string | null;
+}
+
+export interface ClientCrmDto {
+  /** CRM is installed, licensed and this person is in the organization. */
+  readonly available: boolean;
+  readonly crmUrl: string;
+  /** CRM accounts linked to this client (usually one). */
+  readonly accounts: readonly CrmAccountRef[];
+}
+
+export interface CrmAccountSearchDto {
+  readonly available: boolean;
+  readonly crmUrl: string;
+  readonly accounts: readonly CrmAccountRef[];
+}
+
+const SEARCH_LIMIT = 20;
+
+export function crmUrl(): string {
+  return resolveAppOrigin('crm', process.env.NEXT_PUBLIC_CRM_URL, buildAppOriginOptions());
+}
+
+/** A CRM account's page: the accounts board with the item panel open (the CRM's own deep link). */
+export function crmAccountUrl(base: string, orgSlug: string, boardId: string, itemId: string): string {
+  return `${base}/${encodeURIComponent(orgSlug)}/boards/${boardId}?item=${itemId}`;
+}
+
+interface CrmAccess {
+  readonly orgId: string;
+  readonly orgSlug: string;
+}
+
+/** The org and its slug when the CRM can be used from here, else null. Never throws. */
+async function crmAccess(db: AppDb, auth: AuthContext): Promise<CrmAccess | null> {
+  try {
+    const [installed] = rowsOf<{ ok: boolean }>(
+      await db.execute(
+        sql`select (to_regclass('crm.customer_links') is not null and to_regclass('crm.items') is not null
+                    and to_regclass('crm.boards') is not null) as ok`,
+      ),
+    );
+    if (installed?.ok !== true) return null;
+    const orgId = await warehouseOrgId(db);
+    if (!orgId) return null;
+    if (!entitlementsAllowAll() && !(await hasModule(db as unknown as EntitlementsDb, orgId, 'crm').catch(() => false))) return null;
+    const [org] = rowsOf<{ slug: string | null; member: boolean }>(
+      await db.execute(
+        sql`select o.slug,
+                   exists (select 1 from core.member m where m.organization_id = o.id and m.user_id = ${auth.user.id}::uuid
+                           and m.role not like 'deactivated:%') as member
+            from core.organization o where o.id = ${orgId}::uuid`,
+      ),
+    );
+    if (!org?.slug || org.member !== true) return null;
+    return { orgId, orgSlug: org.slug };
+  } catch (error) {
+    console.warn('[crm] accounts unavailable', error);
+    return null;
+  }
+}
+
+async function requireClient(db: AppDb, auth: AuthContext, clientId: string): Promise<{ id: string; name: string }> {
+  const t = schema.clients;
+  const [row] = await db.select({ id: t.id, name: t.name }).from(t).where(eq(t.id, clientId)).limit(1);
+  if (!row) throw notFoundError('Client');
+  assertInScope(auth.scope, { clientId: row.id }, 'Client');
+  return row;
+}
+
+type AccountRow = { id: string; board_id: string; name: string; linked_client_id: string | null };
+
+function toRef(base: string, access: CrmAccess, row: AccountRow): CrmAccountRef {
+  return {
+    id: row.id,
+    name: row.name,
+    url: crmAccountUrl(base, access.orgSlug, row.board_id, row.id),
+    linkedClientId: row.linked_client_id,
+  };
+}
+
+const ACCOUNT_SELECT = sql`
+  select i.id::text as id, i.board_id::text as board_id, i.name,
+         (select l.core_customer_id::text from crm.customer_links l
+           where l.item_id = i.id and l.org_id = i.org_id limit 1) as linked_client_id
+  from crm.items i join crm.boards b on b.id = i.board_id`;
+
+const LIVE_ACCOUNT = sql`b.kind::text = 'accounts' and i.deleted_at is null and i.archived_at is null
+  and b.deleted_at is null and i.parent_item_id is null`;
+
+/** The CRM accounts linked to this WMS client. */
+export async function getClientCrm(db: AppDb, auth: AuthContext, clientId: string): Promise<ClientCrmDto> {
+  await requireClient(db, auth, clientId);
+  const base = crmUrl();
+  const access = await crmAccess(db, auth);
+  if (!access) return { available: false, crmUrl: base, accounts: [] };
+  try {
+    const rows = rowsOf<AccountRow>(
+      await db.execute(sql`${ACCOUNT_SELECT}
+        join crm.customer_links cl on cl.item_id = i.id and cl.org_id = i.org_id
+        where i.org_id = ${access.orgId}::uuid and cl.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT}
+        order by i.name limit 10`),
+    );
+    return { available: true, crmUrl: base, accounts: rows.map((row) => toRef(base, access, row)) };
+  } catch (error) {
+    console.warn('[crm] client accounts skipped', error);
+    return { available: false, crmUrl: base, accounts: [] };
+  }
+}
+
+function likeTerm(query: string): string {
+  return `%${query.trim().replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+/** CRM accounts by name, most recently changed first, for the link and "start from" pickers. */
+export async function searchCrmAccounts(db: AppDb, auth: AuthContext, query: string): Promise<CrmAccountSearchDto> {
+  const base = crmUrl();
+  const access = await crmAccess(db, auth);
+  if (!access) return { available: false, crmUrl: base, accounts: [] };
+  try {
+    const rows = rowsOf<AccountRow>(
+      await db.execute(sql`${ACCOUNT_SELECT}
+        where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and i.name ilike ${likeTerm(query)}
+        order by i.updated_at desc limit ${SEARCH_LIMIT}`),
+    );
+    return { available: true, crmUrl: base, accounts: rows.map((row) => toRef(base, access, row)) };
+  } catch (error) {
+    console.warn('[crm] account search skipped', error);
+    return { available: false, crmUrl: base, accounts: [] };
+  }
+}
+
+/**
+ * Links a CRM account to this WMS client: the same row the CRM's "Linked WMS client" field writes.
+ * An account links to one WMS client, so a link the account had to another client is replaced.
+ */
+export async function linkCrmAccount(db: AppDb, auth: AuthContext, clientId: string, itemId: string): Promise<ClientCrmDto> {
+  await requireClient(db, auth, clientId);
+  const access = await crmAccess(db, auth);
+  if (!access) throw new AppError('INVALID_STATE', 'KitStak CRM is not available for this organization.');
+  const [item] = rowsOf<{ id: string; board_id: string }>(
+    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from crm.items i join crm.boards b on b.id = i.board_id
+      where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT}`),
+  );
+  if (!item) throw notFoundError('CRM account');
+  const [customer] = rowsOf<{ id: string }>(
+    await db.execute(sql`select id::text as id from core.customers where id = ${clientId}::uuid and org_id = ${access.orgId}::uuid and deleted_at is null`),
+  );
+  if (!customer) throw new AppError('INVALID_STATE', 'This client is not shared with the other apps yet. Save it once, then try again.');
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`delete from crm.customer_links where item_id = ${item.id}::uuid and org_id = ${access.orgId}::uuid`);
+    await tx.execute(
+      sql`insert into crm.customer_links (core_customer_id, org_id, board_id, item_id)
+          values (${clientId}::uuid, ${access.orgId}::uuid, ${item.board_id}::uuid, ${item.id}::uuid)`,
+    );
+  });
+  return await getClientCrm(db, auth, clientId);
+}

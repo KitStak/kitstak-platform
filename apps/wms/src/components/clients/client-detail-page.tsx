@@ -7,6 +7,7 @@
  * Billing contracts · Activity (change log + notes). Tab state lives in the URL.
  */
 import { ClientProjectsStrip } from '@/components/projects/client-projects-strip';
+import { ClientAppLinks } from './client-app-links';
 import { ClientProfitStrip } from '@/components/pulse/client-profit-strip';
 import * as React from 'react';
 import Link from 'next/link';
@@ -513,6 +514,7 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
             href={`/purchase-orders?f.clientId=in:${c.id}`}
           />
         </StatRow>
+        <ClientAppLinks client={{ id: c.id, name: c.name }} canEdit={perms.edit} />
         <ClientProjectsStrip clientId={c.id} />
         <ClientProfitStrip clientId={c.id} />
         <TabFocusGuard>

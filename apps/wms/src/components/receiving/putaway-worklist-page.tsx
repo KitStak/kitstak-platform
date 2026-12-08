@@ -24,13 +24,15 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
-import { apiRequest } from '@/lib/api-client';
+import { apiRequest, isApiError } from '@/lib/api-client';
+import { formatPackTotals, packBreakdown, unitTotalsByPack } from '@/lib/pack-qty';
 import { calendarDay } from '@/lib/grid-defs/receiving/po-schemas';
 import {
   formatDwell,
   PUTAWAY_GRID_FIELDS,
   PUTAWAY_GRID_KEY,
   putawayQtyIssue,
+  type PutawayPackGroup,
   type PutawayTaskRow,
 } from '@/lib/grid-defs/receiving/putaway';
 import { useApiQuery } from '@/lib/query-client';
@@ -49,6 +51,52 @@ import {
 } from './receiving-shared';
 
 export type { PutawayTaskRow } from '@/lib/grid-defs/receiving/putaway';
+
+/** What is left of a task after a confirm (`/api/putaway/confirm` → `remaining`); null = it left in full. */
+export interface PutawayRemaining {
+  readonly id: string;
+  readonly qty: number;
+  readonly version: number;
+}
+
+/**
+ * Patches a cached worklist page with a confirm's result before the refetch lands: the row keeps
+ * its new quantity and version, or leaves the list when nothing is left. The next confirm on the
+ * same row then sends the current version instead of a stale one (F-15: 409 until Refresh).
+ */
+export function applyPutawayResult<L>(list: L, id: string, remaining: PutawayRemaining | null): L {
+  const old = list as { readonly data?: unknown; readonly meta?: { readonly total?: number } } | undefined;
+  if (!old || !Array.isArray(old.data)) return list;
+  const rows = old.data as PutawayTaskRow[];
+  if (!rows.some((r) => r?.id === id)) return list;
+  if (remaining) {
+    return {
+      ...old,
+      data: rows.map((r) =>
+        r?.id === id
+          ? {
+              ...r,
+              qty: remaining.qty,
+              packQty: Math.trunc(remaining.qty / (r.unitsPerPack || 1)),
+              version: remaining.version,
+              available: Math.max(0, r.available - (r.qty - remaining.qty)),
+            }
+          : r,
+      ),
+    } as L;
+  }
+  const total = old.meta?.total;
+  return {
+    ...old,
+    data: rows.filter((r) => r?.id !== id),
+    ...(old.meta
+      ? { meta: { ...old.meta, total: typeof total === 'number' ? Math.max(0, total - 1) : total } }
+      : {}),
+  } as L;
+}
+
+const STALE_MESSAGE =
+  'This stock changed since the list loaded. The row is up to date now: check the quantity and confirm again.';
 
 interface SuggestResponse {
   readonly algorithm: string | null;
@@ -78,13 +126,20 @@ function PutawayDialog({
   row,
   onClose,
   onDone,
+  onStale,
 }: {
+  /** The task as the grid has it now (kept current while the dialog is open). */
   readonly row: PutawayTaskRow | null;
   readonly onClose: () => void;
-  readonly onDone: () => void;
+  readonly onDone: (id: string, remaining: PutawayRemaining | null) => void;
+  /** Someone else changed the stock: reload the list so the row carries its current version. */
+  readonly onStale?: () => void;
 }) {
   const [code, setCode] = React.useState('');
-  const [qtyText, setQtyText] = React.useState(row ? String(row.qty) : '');
+  // The quantity counts whole packs of the row's pack type (F-19); a bucket holding less than one
+  // pack moves in full.
+  const partOnly = Boolean(row && row.packQty === 0);
+  const [qtyText, setQtyText] = React.useState(row && !partOnly ? String(row.packQty) : '');
   const [wholeLp, setWholeLp] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -96,7 +151,8 @@ function PutawayDialog({
   );
   const top = suggest.data?.data.suggestions ?? [];
   const header = suggestionHeader(suggest.data?.data.algorithm, suggest.data?.data.rule);
-  const qtyIssue = row && !wholeLp ? putawayQtyIssue(qtyText, row.qty, row.packType) : null;
+  const qtyIssue =
+    row && !wholeLp && !partOnly ? putawayQtyIssue(qtyText, row.packQty, row.packType) : null;
   const blocked =
     row?.blockedReason ??
     (!code.trim() ? 'Scan or enter the destination location.' : qtyIssue ? `${qtyIssue}.` : null);
@@ -114,10 +170,17 @@ function PutawayDialog({
     setBusy(true);
     setError(null);
     try {
+      // Every pack typed = the whole bucket, so loose units of a part case go along.
       const body = wholeLp
         ? { inventoryId: row.id, locationCode: code.trim(), wholeLp: true, version: row.version }
-        : { inventoryId: row.id, locationCode: code.trim(), qty: Number(qtyText), version: row.version };
-      const { data } = await apiRequest<{ totalQty: number; locationCode: string }>('/api/putaway/confirm', {
+        : partOnly || Number(qtyText) === row.packQty
+          ? { inventoryId: row.id, locationCode: code.trim(), all: true, version: row.version }
+          : { inventoryId: row.id, locationCode: code.trim(), qty: Number(qtyText), version: row.version };
+      const { data } = await apiRequest<{
+        totalQty: number;
+        locationCode: string;
+        remaining?: PutawayRemaining | null;
+      }>('/api/putaway/confirm', {
         method: 'POST',
         body,
       });
@@ -125,11 +188,14 @@ function PutawayDialog({
         'Put away',
         wholeLp
           ? `LP ${row.lpNumber ?? ''} (${data.totalQty.toLocaleString()} units) moved from ${row.fromLocationCode} to ${data.locationCode}.`
-          : `${data.totalQty.toLocaleString()} × ${row.sku} moved from ${row.fromLocationCode} to ${data.locationCode}.`,
+          : `${packBreakdown(data.totalQty, row.packType, row.unitsPerPack, row.baseUnit)} of ${row.sku} moved from ${row.fromLocationCode} to ${data.locationCode}.`,
       );
-      onDone();
+      onDone(row.id, data.remaining ?? null);
     } catch (e) {
-      setError(errorMessage(e));
+      if (isApiError(e) && e.code === 'CONFLICT') {
+        setError(STALE_MESSAGE);
+        onStale?.();
+      } else setError(errorMessage(e));
       scanRef.current?.select();
     } finally {
       setBusy(false);
@@ -149,7 +215,7 @@ function PutawayDialog({
           title={row ? `Put away ${row.sku}` : 'Put away'}
           description={
             row
-              ? `${row.productName} · ${row.qty.toLocaleString()} ${row.packType} in ${row.fromLocationCode}${row.lotNumber ? ` · lot ${row.lotNumber}` : ''}${row.warehouseName ? ` · ${row.warehouseName}` : ''}`
+              ? `${row.productName} · ${packBreakdown(row.qty, row.packType, row.unitsPerPack, row.baseUnit)} in ${row.fromLocationCode}${row.lotNumber ? ` · lot ${row.lotNumber}` : ''}${row.warehouseName ? ` · ${row.warehouseName}` : ''}`
               : undefined
           }
         />
@@ -232,14 +298,28 @@ function PutawayDialog({
               label={`Move the whole LP ${row.lpNumber} (every SKU on it) in one scan`}
             />
           ) : null}
-          {!wholeLp ? (
+          {!wholeLp && partOnly && row ? (
+            <p className="text-xs text-secondary">
+              Moves all {packBreakdown(row.qty, row.packType, row.unitsPerPack, row.baseUnit)}: less than one{' '}
+              {row.packType}.
+            </p>
+          ) : null}
+          {!wholeLp && !partOnly ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-body">
-              <span>Quantity ({row?.packType ?? 'Each'})</span>
+              <span>
+                Quantity ({row?.packType ?? 'Each'})
+                {row && row.unitsPerPack > 1 && row.packType !== row.baseUnit ? (
+                  <span className="font-normal text-faint">
+                    {' '}
+                    · {row.unitsPerPack.toLocaleString('en-US')} {row.baseUnit} per {row.packType}
+                  </span>
+                ) : null}
+              </span>
               <Input
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={row?.qty}
+                max={row?.packQty}
                 value={qtyText}
                 aria-label="Quantity"
                 disabled={Boolean(row?.blockedReason)}
@@ -300,7 +380,7 @@ function BulkPutawayDialog({
   const [busy, setBusy] = React.useState(false);
   const eligible = (rows ?? []).filter((r) => !r.blockedReason);
   const skipped = (rows ?? []).filter((r) => r.blockedReason);
-  const units = eligible.reduce((n, r) => n + r.qty, 0);
+  const amount = formatPackTotals(unitTotalsByPack(eligible.map(rowGroup)));
   const warehouses = new Set(eligible.map((r) => r.warehouseId));
   const reason =
     eligible.length === 0
@@ -325,11 +405,19 @@ function BulkPutawayDialog({
         },
       });
       const label = new Map((rows ?? []).map((r) => [r.id, `${r.sku} in ${r.fromLocationCode}`]));
-      const movedUnits = data.moved.reduce((n, m) => n + m.qty, 0);
+      const byId = new Map(eligible.map((r) => [r.id, r]));
+      const movedAmount = formatPackTotals(
+        unitTotalsByPack(
+          data.moved.flatMap((m) => {
+            const r = byId.get(m.id);
+            return r ? [{ ...rowGroup(r), units: m.qty }] : [];
+          }),
+        ),
+      );
       bulkToast(data, (id) => label.get(id) ?? id, {
         done: 'put away',
         noun: 'task',
-        successMessage: `${data.succeeded.length.toLocaleString()} task${data.succeeded.length === 1 ? '' : 's'} put away (${movedUnits.toLocaleString()} units).${skipped.length ? ` ${skipped.length} skipped: location locked.` : ''}`,
+        successMessage: `${data.succeeded.length.toLocaleString()} task${data.succeeded.length === 1 ? '' : 's'} put away (${movedAmount}).${skipped.length ? ` ${skipped.length} skipped: location locked.` : ''}`,
       });
       onDone();
     } catch (e) {
@@ -344,7 +432,7 @@ function BulkPutawayDialog({
       <DialogContent size="md">
         <DialogHeader
           title={`Put away ${eligible.length.toLocaleString()} task${eligible.length === 1 ? '' : 's'}`}
-          description={`${units.toLocaleString()} units move in full. Each task is posted to the inventory ledger as its own transfer.`}
+          description={`${amount} move in full. Each task is posted to the inventory ledger as its own transfer.`}
         />
         <DialogBody className="flex flex-col gap-3 text-sm">
           <fieldset className="flex flex-col gap-2">
@@ -495,12 +583,19 @@ function buildColumns(canMove: boolean, open: (row: PutawayTaskRow) => void): Co
       size: 110,
       enableSorting: true,
       meta: { align: 'right' },
-      cell: ({ row }) => (
-        <span className="tabular-nums">
-          {row.original.qty.toLocaleString()}{' '}
-          <span className="text-2xs text-faint">{row.original.packType}</span>
-        </span>
-      ),
+      // Whole packs of the bucket's pack type (F-19): 2,880 units of a 12-unit Case read "240 Case".
+      cell: ({ row }) => {
+        const r = row.original;
+        const packed = r.unitsPerPack > 1 && r.packType !== r.baseUnit;
+        return (
+          <span
+            className="tabular-nums"
+            title={packed ? `${r.qty.toLocaleString('en-US')} ${r.baseUnit}` : undefined}
+          >
+            {packBreakdown(r.qty, r.packType, r.unitsPerPack, r.baseUnit)}
+          </span>
+        );
+      },
     },
     plain('barcode', 'Barcode', 140),
     plain('lotNumber', 'Lot batch number', 140),
@@ -594,8 +689,10 @@ export function PutawayWorklistPage() {
   const can = useCan('inventory.inventory_by_location.transfer_product');
   const canMove = can.allowed;
   const [active, setActive] = React.useState<PutawayTaskRow | null>(null);
+  // The dialog always reads the row as the grid has it now (new qty and version after each confirm).
+  const activeRow = active ? (g.rows.find((r) => r.id === active.id) ?? active) : null;
   const [bulkRows, setBulkRows] = React.useState<readonly PutawayTaskRow[] | null>(null);
-  const units = useWaitingUnits(g.rows);
+  const waiting = useWaitingAmount(g.rows);
   usePrefetchSuggestions(g.rows, canMove);
   const columns = React.useMemo(() => buildColumns(canMove, setActive), [canMove]);
   const done = () => {
@@ -604,6 +701,13 @@ export function PutawayWorklistPage() {
     g.clearSelection();
     g.refetch();
     void qc.invalidateQueries({ queryKey: ['grid'] });
+  };
+  /** One confirm: patch the row at once (new qty and version), then refetch as usual (F-15). */
+  const confirmed = (id: string, remaining: PutawayRemaining | null) => {
+    qc.setQueriesData({ queryKey: ['grid', PUTAWAY_GRID_KEY] }, (old: unknown) =>
+      applyPutawayResult(old, id, remaining),
+    );
+    done();
   };
   const byId = new Map(g.rows.map((r) => [r.id, r]));
   const selectedRows = (ids: readonly string[]) =>
@@ -662,7 +766,7 @@ export function PutawayWorklistPage() {
           <span className="whitespace-nowrap text-xs text-secondary" data-testid="putaway-count">
             {g.isLoading
               ? 'Loading…'
-              : `${g.total.toLocaleString()} task${g.total === 1 ? '' : 's'} · ${units.toLocaleString()} units waiting`}
+              : `${g.total.toLocaleString()} task${g.total === 1 ? '' : 's'} · ${waiting} waiting`}
           </span>
         }
       />
@@ -687,9 +791,13 @@ export function PutawayWorklistPage() {
       {/* Distinct key namespaces: both dialogs are siblings and must never share a key. */}
       <PutawayDialog
         key={active ? `single-${active.id}` : 'single-none'}
-        row={active}
+        row={activeRow}
         onClose={() => setActive(null)}
-        onDone={done}
+        onDone={confirmed}
+        onStale={() => {
+          g.refetch();
+          void qc.invalidateQueries({ queryKey: ['grid', PUTAWAY_GRID_KEY] });
+        }}
       />
       <BulkPutawayDialog
         key={bulkRows ? `bulk-${bulkRows.map((r) => r.id).join(',')}` : 'bulk-none'}
@@ -741,12 +849,23 @@ function usePrefetchSuggestions(rows: readonly PutawayTaskRow[], enabled: boolea
   }, [ids, enabled, qc]);
 }
 
-/** Units waiting across every matching task (the list's `meta.units` aggregate), falling back to the visible page. */
-function useWaitingUnits(rows: readonly PutawayTaskRow[]): number {
+/** A row's units as a pack group (for "240 Case, 12 Each" totals). */
+function rowGroup(r: PutawayTaskRow): PutawayPackGroup {
+  return { packType: r.packType, unitsPerPack: r.unitsPerPack, baseUnit: r.baseUnit, units: r.qty };
+}
+
+/**
+ * What is waiting across every matching task, by pack type ("2,880 Case, 12 Each", F-19): the
+ * list's `meta.packs` aggregate, falling back to the visible page.
+ */
+function useWaitingAmount(rows: readonly PutawayTaskRow[]): string {
   const qc = useQueryClient();
   const hit = qc
-    .getQueriesData<{ data?: unknown; meta?: { units?: unknown } }>({ queryKey: ['grid', PUTAWAY_GRID_KEY] })
+    .getQueriesData<{ data?: unknown; meta?: { packs?: unknown } }>({ queryKey: ['grid', PUTAWAY_GRID_KEY] })
     .map(([, value]) => value)
     .find((value) => value?.data === rows);
-  return typeof hit?.meta?.units === 'number' ? hit.meta.units : rows.reduce((n, r) => n + r.qty, 0);
+  const groups = Array.isArray(hit?.meta?.packs)
+    ? (hit.meta.packs as PutawayPackGroup[])
+    : rows.map(rowGroup);
+  return formatPackTotals(unitTotalsByPack(groups));
 }

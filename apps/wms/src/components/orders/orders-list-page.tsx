@@ -311,12 +311,9 @@ export function OrdersListPage({ view }: { readonly view: OrderView }) {
   const [deleteRow, setDeleteRow] = React.useState<OrderRow | null>(null);
   const [returnInfoOpen, setReturnInfoOpen] = React.useState(false);
 
-  // Selection survives paging: remember every row seen so bulk menus know their facts.
-  const seen = React.useRef(new Map<string, OrderRow>());
-  for (const r of g.rows) seen.current.set(r.id, r);
-  const selectedRows = g.selectedIds
-    .map((id) => seen.current.get(id))
-    .filter((r): r is OrderRow => Boolean(r));
+  // Selection survives paging, and "Select all N matching" resolves every matching order, so
+  // allocate, jobs, labels and the rest run on the whole set in one go (F-13).
+  const selectedRows = g.selectedRows;
 
   const invalidateOrders = useInvalidateOrders();
   // Refetch the grid now and invalidate counts/detail caches so status chips and pills update at once.
@@ -393,7 +390,7 @@ export function OrdersListPage({ view }: { readonly view: OrderView }) {
         trailing={
           canMutate ? (
             // Drawn once rows are selected; it stays mounted so an open dialog survives the refresh.
-            <span className={selectedRows.length === 0 ? 'hidden' : 'contents'}>
+            <span className={selectedRows.length === 0 && !g.allMatchingPending ? 'hidden' : 'contents'}>
               {view === 'shipped' && permissions.has(ORDER_PERMISSIONS.edit) ? (
                 <DisabledReason reason={returnInfoReason}>
                   <Button

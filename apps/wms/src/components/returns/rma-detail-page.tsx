@@ -788,6 +788,11 @@ export function RmaDetailPage({ id }: { readonly id: string }) {
                       value: r.expectedReturnDate ? fmt.date(localDateFromIso(r.expectedReturnDate)) : dash,
                     },
                     {
+                      key: 'restock',
+                      label: 'When received',
+                      value: r.restock === false ? 'Hold for inspection' : 'Restock',
+                    },
+                    {
                       key: 'actual',
                       label: 'Actual return',
                       value: r.actualReturnDate ? fmt.gridDateTime(r.actualReturnDate) : dash,

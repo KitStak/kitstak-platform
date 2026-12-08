@@ -59,7 +59,33 @@ export interface ChannelOrder {
    * currency. Adapters that cannot tell leave it unset.
    */
   readonly priceEdit?: { readonly from: number; readonly to: number } | null;
+  /**
+   * Order money beyond the line prices, in store currency (F-50): shipping the customer paid,
+   * the order's discounts and tax (0 when tax is already inside the prices). Unset when the
+   * adapter cannot tell; the WMS total is then the line prices alone.
+   */
+  readonly shippingAmount?: number;
+  readonly discountAmount?: number;
+  readonly taxAmount?: number;
+  /** The shipping method the customer chose at checkout, e.g. Shopify "Express" (F-51). */
+  readonly shippingMethod?: string | null;
+  /** Refunds on the store order that cover shipped units (F-49). Unset when the adapter cannot tell. */
+  readonly refunds?: readonly ChannelRefund[];
   readonly raw: unknown;
+}
+
+export interface ChannelRefund {
+  /** The store's refund id; one refund is handled once. */
+  readonly id: string;
+  readonly createdAt: string;
+  readonly note: string | null;
+  readonly lines: readonly {
+    readonly sku: string | null;
+    readonly title: string;
+    readonly quantity: number;
+    /** The store restocks the units, so they are expected back at the warehouse. */
+    readonly restock: boolean;
+  }[];
 }
 
 export interface ChannelProduct {
@@ -136,11 +162,19 @@ export interface ChannelAdapter {
 /** HTTP failure from a store API; 401/403 mark the run Unauthorized. */
 export class ChannelApiError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  /** The message is written for operators and can be shown as is (no generic rewording). */
+  readonly plain: boolean;
+  constructor(message: string, status: number, opts: { readonly plain?: boolean } = {}) {
     super(message);
     this.name = 'ChannelApiError';
     this.status = status;
+    this.plain = opts.plain ?? false;
   }
+}
+
+/** True when an error body is a web page (an HTML error screen), not an API message. */
+export function isHtmlBody(text: string): boolean {
+  return /^\s*<(?:!doctype|html|head|body)\b/i.test(text);
 }
 
 export async function fetchJson(
@@ -159,8 +193,17 @@ export async function fetchJson(
       body = text;
     }
     if (!res.ok) {
-      const detail =
-        typeof body === 'object' && body && 'errors' in body
+      // A store that answers with an HTML error page: keep the page out of the message operators
+      // see (F-55) and log it here instead.
+      const html = typeof body === 'string' && isHtmlBody(body);
+      if (html)
+        console.warn(
+          `[channels] ${res.status} error page from ${new URL(url).host}${new URL(url).pathname}`,
+          text.slice(0, 2000),
+        );
+      const detail = html
+        ? 'the store returned an error page'
+        : typeof body === 'object' && body && 'errors' in body
           ? JSON.stringify((body as { errors: unknown }).errors).slice(0, 300)
           : String(text).slice(0, 300);
       throw new ChannelApiError(`${res.status} ${res.statusText}${detail ? `: ${detail}` : ''}`, res.status);

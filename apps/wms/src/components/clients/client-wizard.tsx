@@ -43,6 +43,9 @@ import { CustomFieldsSection, type CustomFieldValues } from '@/components/shared
 import { SelectField, TextInput } from '@/components/facility/form-controls';
 import { AddressesField } from '@/components/organization/addresses-editor';
 import type { ClientDetail } from '@/server/repositories/clients';
+import type { CrmAccountRef } from '@/server/crm/accounts';
+import { CrmAccountPicker, useCrmAccountSearch } from '@/components/crm/crm-account-picker';
+import { clientFormFromCrmAccount } from '@/lib/client-from-crm';
 
 type F = ClientInput;
 
@@ -617,6 +620,65 @@ function Body({
   );
 }
 
+/** Links a client just made from a CRM account to that account. A failure only warns: the client is saved. */
+async function linkNewClientToCrm(clientId: string, account: CrmAccountRef): Promise<void> {
+  try {
+    await apiRequest(`/api/clients/${encodeURIComponent(clientId)}/crm`, { method: 'POST', body: { itemId: account.id } });
+  } catch (error) {
+    toast.warning(
+      "Client saved, but we couldn't link the CRM account",
+      isApiError(error) ? `${error.message} Use Link to CRM on the client page.` : 'Use Link to CRM on the client page.',
+    );
+  }
+}
+
+/** "Already in the CRM?": pick the account to fill in the name and link the new client to it. */
+function StartFromCrm({
+  account,
+  onPick,
+  disabled,
+}: {
+  readonly account: CrmAccountRef | null;
+  readonly onPick: (account: CrmAccountRef | null) => void;
+  readonly disabled: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (account) {
+    return (
+      <Callout
+        variant="info"
+        title={`Starting from CRM account ${account.name}`}
+        action={
+          <Button size="sm" variant="ghost" onClick={() => onPick(null)}>
+            Start blank
+          </Button>
+        }
+      >
+        The name is filled in. The new client is linked to this account when you save.
+      </Callout>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3" data-testid="client-start-from-crm">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-secondary">Already in the CRM? Start from the account instead of typing it again.</span>
+        <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setOpen((value) => !value)}>
+          {open ? 'Close' : 'Pick a CRM account'}
+        </Button>
+      </div>
+      {open ? (
+        <CrmAccountPicker
+          autoFocus
+          onPick={(picked) => {
+            setOpen(false);
+            onPick(picked);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function ClientWizardDrawer({
   open,
   onOpenChange,
@@ -636,13 +698,24 @@ export function ClientWizardDrawer({
   );
   const close = () => {
     setDirty(false);
+    setFromAccount(null);
     onOpenChange(false);
   };
   const snap = useFrozenWhileDirty(
     { key: `${editId ?? 'new'}-${detail.dataUpdatedAt}`, data: detail.data?.data },
     dirty,
   );
-  const initial = editId ? (snap.data ? detailToClientForm(snap.data) : null) : CLIENT_DEFAULTS;
+  // F-29: a new client can start from a CRM account (its name filled in, linked on save).
+  const [fromAccount, setFromAccount] = React.useState<CrmAccountRef | null>(null);
+  const crmSearch = useCrmAccountSearch('', open && !editId);
+  const crmAvailable = !editId && crmSearch.data?.data.available === true;
+  const initial = editId
+    ? snap.data
+      ? detailToClientForm(snap.data)
+      : null
+    : fromAccount
+      ? clientFormFromCrmAccount(CLIENT_DEFAULTS, fromAccount)
+      : CLIENT_DEFAULTS;
   return (
     <Drawer
       open={open}
@@ -665,18 +738,26 @@ export function ClientWizardDrawer({
           <Skeleton className="h-64 w-full" />
         </div>
       ) : (
-        <Body
-          key={snap.key}
-          initial={initial}
-          detail={editId ? (snap.data ?? null) : null}
-          onDirtyChange={setDirty}
-          onCancel={close}
-          onDone={(id) => {
-            setDirty(false);
-            onSaved(id);
-            onOpenChange(false);
-          }}
-        />
+        <div className="flex flex-col gap-3">
+          {crmAvailable ? (
+            <StartFromCrm account={fromAccount} onPick={setFromAccount} disabled={dirty && !fromAccount} />
+          ) : null}
+          <Body
+            key={`${snap.key}-${fromAccount?.id ?? 'blank'}`}
+            initial={initial}
+            detail={editId ? (snap.data ?? null) : null}
+            onDirtyChange={setDirty}
+            onCancel={close}
+            onDone={(id) => {
+              const account = fromAccount;
+              setDirty(false);
+              setFromAccount(null);
+              if (account && id) void linkNewClientToCrm(id, account);
+              onSaved(id);
+              onOpenChange(false);
+            }}
+          />
+        </div>
       )}
     </Drawer>
   );

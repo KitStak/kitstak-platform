@@ -27,6 +27,7 @@ export interface ReceiptRow {
   readonly packType: string;
   readonly uomPackType: string;
   readonly uomQuantity: number;
+  readonly caseWeightLb?: number | null;
   readonly receivedAt: string;
   readonly type: string;
   readonly skuDetailsUpdated: boolean;
@@ -203,6 +204,21 @@ export function buildReceiptColumns(openReceipt: (row: ReceiptRow) => void): Col
     plain('packType', 'Pack type', 110),
     plain('uomPackType', 'UOM pack type', 120),
     num('uomQuantity', 'UOM quantity'),
+    {
+      id: 'caseWeightLb',
+      accessorKey: 'caseWeightLb',
+      header: 'Case weight (lb)',
+      size: 124,
+      meta: { align: 'right', headerTip: 'Weight of one received pack, from receiving or the pack type.' },
+      cell: ({ getValue }) => {
+        const v = getValue() as number | null | undefined;
+        return v ? (
+          <span className="tabular-nums">{v.toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
+        ) : (
+          dash
+        );
+      },
+    },
     date('receivedAt', 'Receiving date'),
     {
       id: 'skuDetailsUpdated',

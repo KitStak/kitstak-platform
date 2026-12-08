@@ -113,7 +113,12 @@ export function EmptyState({
       </span>
       <h3 className={cn('mt-3 font-semibold text-foreground', compact ? 'text-base' : 'text-md')}>{title}</h3>
       {description ? <p className="mt-1 max-w-[420px] text-sm text-fg-muted">{description}</p> : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      {action ? (
+        // The page header hides its own primary only while this slot shows one (globals.css).
+        <div className="mt-4" data-slot={list ? 'empty-action' : undefined}>
+          {action}
+        </div>
+      ) : null}
       {cards?.length ? <ActionCards cards={cards} className="mt-5" /> : null}
     </div>
   );

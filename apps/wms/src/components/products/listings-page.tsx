@@ -380,10 +380,8 @@ function ListingsGrid() {
   React.useEffect(() => {
     for (const r of g.rows) seen.current.set(r.id, r);
   }, [g.rows]);
-  const selected = React.useMemo(
-    () => g.rows.filter((r) => g.selectedIds.includes(r.id)),
-    [g.rows, g.selectedIds],
-  );
+  // Includes rows ticked on other pages and every matching row after "Select all N matching" (F-13).
+  const selected = g.selectedRows;
   const skuOf = (id: string) => seen.current.get(id)?.sellerSku ?? 'Listing';
 
   const [linkFor, setLinkFor] = React.useState<{ row: ListingRow; tab?: LinkDrawerTab } | null>(null);

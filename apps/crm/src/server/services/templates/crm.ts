@@ -246,9 +246,9 @@ export const ACCOUNTS_TEMPLATE: BoardTemplate = {
       key: 'pipeline_value',
       title: 'Pipeline value',
       type: 'mirror',
-      settings: { connectColumnKey: 'deals', mirroredColumnKeys: {}, aggregate: 'sum' },
+      settings: { connectColumnKey: 'deals', mirroredColumnKeys: {}, aggregate: 'sum', openDealsOnly: true },
       mirrorOf: { templateId: 'crm-deals', columnKey: 'deal_value' },
-      description: 'Sum of connected deal values',
+      description: 'Sum of open deal values. Won and lost deals are left out.',
     },
     { key: 'hq', title: 'HQ', type: 'location' },
   ],
@@ -283,9 +283,11 @@ export const DEALS_TEMPLATE: BoardTemplate = {
     { key: 'owner', title: 'Owner', type: 'people' },
     {
       key: 'deal_value',
-      title: 'Deal value',
+      // The value people type is the projected monthly value of the work (F-12).
+      title: 'Deal value, monthly',
       type: 'currency',
       settings: { currency: 'USD', decimals: 0, summary: 'sum' },
+      description: 'Projected value per month. For one time work, type the full value.',
     },
     {
       // Deliberately narrow: the values are 2–3 digit percentages, so the name column keeps

@@ -23,6 +23,7 @@
     "./plan-summary": "./src/plan-summary/index.ts",
     "./plan-summary-model": "./src/plan-summary/model.ts",
     "./plan-badges": "./src/app-switcher/labels.ts",
+    "./app-urls": "./src/app-urls/index.ts",
     "./text": "./src/text/index.ts"
   },
   "scripts": {

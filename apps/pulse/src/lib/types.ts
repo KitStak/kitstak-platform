@@ -739,6 +739,11 @@ export interface LogGridRowDTO {
   readonly tasks: readonly LogGridTaskDTO[];
   /** The task of this job's latest tagged line on or before this day: the default for a new line. */
   readonly lastTaskId: string | null;
+  /**
+   * Where this job's units come from when they cannot be typed ("Units for this job come from builds
+   * in Projects."), null when units are typed here (F-27). Optional for older payloads.
+   */
+  readonly unitsFrom?: string | null;
 }
 
 /** A Projects task a Log work line can be tagged with. */
@@ -1058,6 +1063,9 @@ export interface SummaryDTO {
   readonly headsUp: number;
   readonly onTrack: number;
   readonly noData: number;
+  /** Program jobs (they live under Programs, not in the counts above) losing money and at risk. */
+  readonly programsLosing: number;
+  readonly programsAtRisk: number;
   readonly total: ProfitRowDTO;
   readonly prior: ProfitRowDTO | null;
   readonly bridge: CompanyBridgeDTO;

@@ -31,10 +31,11 @@ import { planSummaryFor, type PlanSummaryView } from '@kitstak/ui/plan-summary-m
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
+import { resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 /** Portal origin, no trailing slash. The dev default matches the dev port. */
 export function portalUrl(env: NodeJS.ProcessEnv = process.env): string {
-  return (env.NEXT_PUBLIC_PORTAL_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, '');
+  return resolveAppOrigin('portal', env.NEXT_PUBLIC_PORTAL_URL, { nodeEnv: env.NODE_ENV, vercelEnv: env.VERCEL_ENV });
 }
 
 /** Marketing site origin, for "Talk to us". */

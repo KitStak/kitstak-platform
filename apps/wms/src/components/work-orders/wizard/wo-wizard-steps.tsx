@@ -499,7 +499,7 @@ export function KitStep({
       } else
         toast.success(
           'Sources assigned',
-          `FEFO/FIFO sources set for ${kit.components.length} component${kit.components.length === 1 ? '' : 's'}.${splitNote} Count-locked locations were skipped.`,
+          `Sources set for ${kit.components.length} component${kit.components.length === 1 ? '' : 's'}, storage before pick faces, first expiry first.${splitNote} Units allocated to open orders and count-locked locations were skipped.`,
         );
     } catch (error) {
       toast.error('Error', error instanceof Error ? error.message : 'Stock could not be loaded');
@@ -519,7 +519,7 @@ export function KitStep({
     (c) => form.sources[c.productId]?.locationId && !covers(c),
   ).length;
   const allAssigned = Boolean(kit && kit.components.length > 0 && assignedCount === kit.components.length);
-  const assignedBy = autoAssigned && allAssigned ? 'FEFO' : null;
+  const assignedBy = autoAssigned && allAssigned ? 'storage first, FEFO' : null;
   return (
     <section aria-label="Kit" className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
@@ -716,7 +716,7 @@ export function KitStep({
               ) : (
                 <>
                   Without picking, every component needs a source. Use the pencil to choose the location, LP
-                  and lot, or auto-assign FEFO/FIFO sources. Locations locked by a count plan can&rsquo;t be
+                  and lot, or auto-assign sources (storage before pick faces, first expiry first). Locations locked by a count plan can&rsquo;t be
                   used.
                 </>
               )}

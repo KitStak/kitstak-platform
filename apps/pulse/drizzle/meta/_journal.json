@@ -15,6 +15,7 @@
     { "idx": 17, "version": "7", "when": 1796169600000, "tag": "0017_crew_hours", "breakpoints": true },
     { "idx": 18, "version": "7", "when": 1796688000000, "tag": "0018_ledger_feed", "breakpoints": true },
     { "idx": 19, "version": "7", "when": 1796774400000, "tag": "0019_overhead", "breakpoints": true },
-    { "idx": 20, "version": "7", "when": 1796860800000, "tag": "0020_revenue_source", "breakpoints": true }
+    { "idx": 20, "version": "7", "when": 1796860800000, "tag": "0020_revenue_source", "breakpoints": true },
+    { "idx": 21, "version": "7", "when": 1796947200000, "tag": "0021_alerts_checked_at", "breakpoints": true }
   ]
 }

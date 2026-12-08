@@ -6,6 +6,7 @@ import {
   LABEL_FORMATS,
   LABEL_STATUSES,
   LABEL_TYPES,
+  SHIPMENT_MAIL_STATUSES,
   SHIPMENT_PLAN_STATUSES,
 } from '../../../lib/enums';
 import { bool, customFields, nowIso, pk, stamps } from '../columns';
@@ -56,6 +57,10 @@ export const shipments = wmsSchema.table(
     actualShipmentAt: text('actual_shipment_at'),
     /** Customer notification stamps, set by whatever sends the emails (shipping R6-2 / R8-1). */
     shipmentMailSentAt: text('shipment_mail_sent_at'),
+    /** Outcome of the shipment email (F-22): Sent, Held, Not sent or Failed; null before the order ships. */
+    shipmentMailStatus: text('shipment_mail_status', { enum: SHIPMENT_MAIL_STATUSES }),
+    /** Why it was held or not sent, in plain words. */
+    shipmentMailNote: text('shipment_mail_note'),
     deliveryMailSentAt: text('delivery_mail_sent_at'),
     deliveredAt: text('delivered_at'),
     voidedAt: text('voided_at'),

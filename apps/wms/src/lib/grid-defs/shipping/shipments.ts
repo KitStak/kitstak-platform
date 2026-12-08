@@ -218,6 +218,25 @@ export function trackingUrl(
   return pattern ? pattern.replace('{tracking}', encodeURIComponent(trackingNumber)) : null;
 }
 
+/**
+ * What "Shipment mail sent" says (F-22): "Yes · <time>" when sent, "Held: <why>" while customer
+ * email is off on this server, "No: <why>" when it was not sent or failed, plain "No" before the
+ * package ships. `when` formats the sent time. PURE.
+ */
+export function shipmentMailText(
+  row: {
+    readonly shipmentMailSentAt: string | null;
+    readonly shipmentMailStatus?: string | null;
+    readonly shipmentMailNote?: string | null;
+  },
+  when: (iso: string) => string,
+): { readonly text: string; readonly tone: 'sent' | 'held' | 'no' } {
+  if (row.shipmentMailSentAt) return { text: `Yes · ${when(row.shipmentMailSentAt)}`, tone: 'sent' };
+  const why = row.shipmentMailNote?.trim();
+  if (row.shipmentMailStatus === 'Held') return { text: why ? `Held: ${why}` : 'Held', tone: 'held' };
+  return { text: why ? `No: ${why}` : 'No', tone: 'no' };
+}
+
 export interface VoidGuardInput {
   readonly labelStatus: string;
   readonly actualShipmentAt: string | null;

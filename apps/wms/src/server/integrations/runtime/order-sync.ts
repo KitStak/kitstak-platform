@@ -23,10 +23,13 @@ import { updateOrder } from '@/server/domain/orders/create-update';
 import type { DomainCtx } from '@/server/domain/types';
 import { recordCancelNotes, recordHoldReasons } from '@/server/repositories/orders-bulk';
 import { logOrderComment } from '@/server/repositories/orders-commands';
+import { insertRma, shippableOrder } from '@/server/repositories/returns';
+import type { Scope } from '@/server/auth/scope';
 import type { ChannelConnectionRow, ChannelOrder } from '../channel-adapter';
 import { resolveStoreSkus } from './sku-mapping';
+import { storeMoney } from './store-order-fields';
 
-export type StoreChangeAction = 'cancelled' | 'updated' | 'held' | 'flagged';
+export type StoreChangeAction = 'cancelled' | 'updated' | 'held' | 'flagged' | 'return';
 
 export interface StoreChangeOutcome {
   readonly orderCode: string;
@@ -93,9 +96,10 @@ export async function syncStoreOrderChanges(tx: AppDb, input: SyncInput): Promis
           .orderBy(s.shipmentOrders.createdAt);
   const live = fresh.filter((m) => !m.deletedAt && m.status !== 'Cancelled');
   if (live.length === 0) return [];
-  return input.order.cancelledAt
+  const changes = input.order.cancelledAt
     ? await applyCancellation(tx, input, live, input.order.cancelledAt)
     : await applyEdits(tx, input, live);
+  return [...changes, ...(await applyRefunds(tx, input, live))];
 }
 
 /* -------------------------------------------------------------- cancellation */
@@ -193,7 +197,7 @@ async function applyEdits(
   const [only] = live;
   if (live.length === 1 && only && canReplaceLines(only, lines, changes)) {
     if (await alreadyNoted(tx, only.id, summary)) return [];
-    await replaceWithStoreLines(tx, input.ctx, only, lines, changes);
+    await replaceWithStoreLines(tx, input.ctx, input.order, only, lines, changes);
     const detail = `${summary}. KitStak updated the lines and totals.`;
     await logOrderComment(tx, input.ctx, {
       orderId: only.id,
@@ -332,6 +336,7 @@ function canReplaceLines(
 async function replaceWithStoreLines(
   tx: AppDb,
   ctx: DomainCtx,
+  storeOrder: ChannelOrder,
   order: OrderRow,
   lines: readonly OrderLineRow[],
   changes: readonly LineChange[],
@@ -364,8 +369,129 @@ async function replaceWithStoreLines(
   const added = changes
     .filter((ch) => !existing.has(ch.productId) && ch.to > 0)
     .map((ch) => ({ productId: ch.productId, quantity: ch.to, unitPrice: ch.unitPrice }));
-  await updateOrder(tx, ctx, { id: order.id, version: order.version, lines: [...kept, ...added] });
+  // Store shipping, discount and tax move with the edit too, so the total still matches (F-50).
+  await updateOrder(tx, ctx, {
+    id: order.id,
+    version: order.version,
+    lines: [...kept, ...added],
+    patch: storeMoney(storeOrder),
+  });
 }
+
+/* ------------------------------------------------------------------- refunds */
+
+/** Marker that makes a store refund handled once (in the order note and the RMA note). */
+export function refundMarker(storeLabel: string, refundId: string): string {
+  return `${storeLabel} refund #${refundId}`;
+}
+
+/**
+ * Refunds on shipped units (F-49). Units the store restocked are coming back: they become an
+ * expected return, a Pending RMA on the shipped order (lines matched by SKU, up to what is still
+ * returnable), so the return station can receive them and return billing starts. Units refunded
+ * without restock, or that cannot be matched to a returnable line, are noted on the order and
+ * admins are alerted. Orders that have not shipped are left to the cancellation and edit rules.
+ * One outcome per refund and order; a refund already noted is skipped.
+ */
+async function applyRefunds(
+  tx: AppDb,
+  input: SyncInput,
+  live: readonly OrderRow[],
+): Promise<StoreChangeOutcome[]> {
+  const refunds = input.order.refunds ?? [];
+  const shipped = live.filter((m) => SHIPPED.includes(m.status));
+  if (refunds.length === 0 || shipped.length === 0) return [];
+  const { order: o, storeLabel } = input;
+  const skus = refunds.flatMap((r) => r.lines.flatMap((l) => (l.sku ? [l.sku] : [])));
+  const products = await resolveStoreSkus(tx, input.connection, skus);
+  const out: StoreChangeOutcome[] = [];
+  for (const refund of refunds) {
+    const marker = refundMarker(storeLabel, refund.id);
+    let handled = false;
+    for (const m of shipped) handled = handled || (await alreadyNoted(tx, m.id, marker));
+    if (handled) continue;
+    const [first] = shipped;
+    if (!first) continue;
+    // Restocked units per shipped order: order line id and quantity.
+    const returns = new Map<string, { order: OrderRow; lines: Map<string, number>; text: string[] }>();
+    const notReturned: string[] = [];
+    const scopes = new Map<string, Awaited<ReturnType<typeof shippableOrder>>>();
+    for (const l of refund.lines) {
+      const label = `${l.sku ?? l.title} x ${l.quantity}`;
+      const productId = l.sku ? products.get(l.sku)?.productId : undefined;
+      if (!l.restock || !productId) {
+        notReturned.push(l.restock ? `${label} (not on the order)` : `${label} (no restock)`);
+        continue;
+      }
+      let left = l.quantity;
+      for (const m of shipped) {
+        if (left <= 0) break;
+        const so = scopes.get(m.id) ?? (await shippableOrder(tx, scopeOf(m), m.id));
+        scopes.set(m.id, so);
+        const entry = returns.get(m.id) ?? { order: m, lines: new Map<string, number>(), text: [] };
+        for (const line of so.lines) {
+          if (left <= 0) break;
+          if (line.productId !== productId || line.isNonReturnable) continue;
+          const taken = entry.lines.get(line.orderLineId) ?? 0;
+          const qty = Math.min(left, line.returnable - taken);
+          if (qty <= 0) continue;
+          entry.lines.set(line.orderLineId, taken + qty);
+          entry.text.push(`${line.sku} x ${qty}`);
+          left -= qty;
+        }
+        if (entry.lines.size > 0) returns.set(m.id, entry);
+      }
+      if (left > 0) notReturned.push(`${l.sku} x ${left} (nothing left to return on the order)`);
+    }
+    const when = refund.createdAt ? ` at ${refund.createdAt}` : '';
+    const summary = `${storeLabel} order ${o.number} was refunded after shipping${when} (${marker})`;
+    for (const entry of returns.values()) {
+      const m = entry.order;
+      const rma = await insertRma(
+        tx,
+        { ...input.ctx, scope: scopeOf(m) },
+        {
+          shipmentOrderId: m.id,
+          lines: [...entry.lines].map(([orderLineId, quantity]) => ({ orderLineId, quantity })),
+          note: [`Expected return: ${summary}.`, refund.note].filter(Boolean).join('\n').slice(0, 1000),
+        },
+      );
+      const detail = `${summary}. The store restocked ${entry.text.join(', ')}, so KitStak created ${rma.rmaCode} for the expected return. Receive it at the return station when it arrives.`;
+      await addNote(tx, input.ctx, m.id, detail);
+      await logOrderComment(tx, input.ctx, {
+        orderId: m.id,
+        code: m.code,
+        field: 'storeRefund',
+        label: 'Store Refund',
+        value: `${marker}: ${rma.rmaCode}`,
+        message: detail,
+      });
+      await alert(tx, m, `${m.code}: ${storeLabel} refund, return ${rma.rmaCode} expected`, detail);
+      out.push({ orderCode: m.code, action: 'return', detail });
+    }
+    if (notReturned.length > 0 || returns.size === 0) {
+      const m = [...returns.values()][0]?.order ?? first;
+      const detail = `${summary}. ${notReturned.length > 0 ? `Not expected back: ${notReturned.join(', ')}.` : 'No refunded units are expected back.'} Check whether the customer keeps the items or a return is needed.`;
+      await addNote(tx, input.ctx, m.id, detail);
+      if (returns.size === 0) {
+        await logOrderComment(tx, input.ctx, {
+          orderId: m.id,
+          code: m.code,
+          field: 'storeRefund',
+          label: 'Store Refund',
+          value: marker,
+          message: detail,
+        });
+        await alert(tx, m, `${m.code} needs review: ${storeLabel} refund after shipping`, detail);
+        out.push({ orderCode: m.code, action: 'flagged', detail });
+      }
+    }
+  }
+  return out;
+}
+
+/** The order's own warehouse and client: the scope the integration acts in for this order. */
+const scopeOf = (m: OrderRow): Scope => ({ warehouseIds: [m.warehouseId], clientIds: [m.clientId] });
 
 /* ------------------------------------------------------------ review helpers */
 

@@ -185,6 +185,9 @@ export const WORK_ORDER_TYPES = ['Work Order with Picking', 'Work Order without 
 export const RETURN_STATUSES = ['Pending', 'Started', 'In Transit', 'Completed', 'Cancelled'] as const;
 export const RETURN_SOURCES = ['RMA', 'Manual', 'Loop Returns'] as const;
 export const RETURN_DISPOSITIONS = ['Restock', 'Damaged', 'Quarantine', 'Dispose'] as const;
+/** How a shipment email went (F-22). */
+export const SHIPMENT_MAIL_STATUSES = ['Sent', 'Held', 'Not sent', 'Failed'] as const;
+export type ShipmentMailStatus = (typeof SHIPMENT_MAIL_STATUSES)[number];
 export const SHIPMENT_PLAN_STATUSES = [
   'Open',
   'In Progress',

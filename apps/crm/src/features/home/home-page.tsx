@@ -9,7 +9,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Upload } from 'lucide-react';
 import { DashColumns, DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
-import { useGreeting } from '@kitstak/ui/text';
+import { useGreeting, useTodayLabel } from '@kitstak/ui/text';
 import { Button, cn } from '@/components/ui';
 import { useShellHome, useWorkspaces } from '@/features/shell/api';
 import { useCan, useOrg } from '@/features/shell/org-context';
@@ -89,10 +89,8 @@ export function HomePage() {
   const workspaceId = useActiveWorkspaceId();
   const firstName = user.name.split(' ')[0] ?? user.name;
   const greeting = useGreeting();
-  const dateLine = useMemo(
-    () => new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
-    [],
-  );
+  // Decided in the browser only, in the account's saved zone or the browser's (F-69): the server is UTC.
+  const dateLine = useTodayLabel(user.timeZone);
   // Loading until this page is live, so the first browser pass matches the server's placeholders.
   const hydrated = useHydrated();
   const loading = !hydrated || home.isPending;
@@ -103,9 +101,7 @@ export function HomePage() {
       <DashboardFrame app="crm">
         <DashboardHeader
           eyebrow={
-            <span suppressHydrationWarning>
-              {dateLine} · {org.name}
-            </span>
+            <span data-testid="home-date-line">{dateLine ? `${dateLine} · ${org.name}` : org.name}</span>
           }
           title={
             <span

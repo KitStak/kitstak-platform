@@ -37,6 +37,7 @@ import { warehouseOrgId } from '@/server/auth/credentials';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 export type WmsRecordType = 'wms_order' | 'wms_work_order' | 'wms_receipt' | 'wms_count';
 
@@ -69,7 +70,7 @@ const ORG_TTL_MS = 5 * 60_000;
 const bridgeDb = (db: AppDb) => db as unknown as BridgeExecutor;
 
 export function projectsUrl(): string {
-  return (process.env.NEXT_PUBLIC_PROJECTS_URL || 'http://localhost:3400').replace(/\/+$/, '');
+  return resolveAppOrigin('projects', process.env.NEXT_PUBLIC_PROJECTS_URL, buildAppOriginOptions());
 }
 
 /** The org owning this handle's warehouse (one separate warehouse per organization). */

@@ -25,6 +25,7 @@ import { assertVersion } from './platform-common';
 import { productInfo, receiveAllBlockers, receivingRequirements } from './purchase-orders';
 import { logSnapshot, warehouseTimeZone } from './purchase-orders-log';
 import { forEachSeq, mapSeq } from '@/server/db/sql';
+import { keepCaseWeight } from './receiving-weight';
 
 const po = schema.purchaseOrders;
 const line = schema.purchaseOrderLines;
@@ -380,6 +381,13 @@ export async function receivePurchaseOrder(
         .update(schema.inventoryTransactions)
         .set(algorithm)
         .where(eq(schema.inventoryTransactions.id, txn.id));
+    // F-25: the case weight rides on the receipt (typed at receive, else the pack type's).
+    await keepCaseWeight(tx, ctx, {
+      receiptId: receipt.id,
+      productId: row.productId,
+      packType: row.packType,
+      typedLb: l.caseWeightLb,
+    });
     if (l.damageImageFileId) {
       // TEMP adapter (REQ-3): RecordReceiptInput has no damage image yet.
       await tx

@@ -93,6 +93,10 @@ export const shipmentOrders = wmsSchema.table(
     totalShippingCost: doublePrecision('total_shipping_cost').notNull().default(0),
     rate: doublePrecision('rate').notNull().default(0),
     discount: doublePrecision('discount').notNull().default(0),
+    /** What the customer paid for shipping on the store order (F-50); not the carrier cost. */
+    shippingPaid: doublePrecision('shipping_paid').notNull().default(0),
+    /** Tax the customer paid on the store order (F-50). */
+    taxAmount: doublePrecision('tax_amount').notNull().default(0),
     reasonForExport: text('reason_for_export', { enum: EXPORT_REASONS }),
     returnAddressId: text('return_address_id'),
     returnCarrierServiceId: text('return_carrier_service_id'),

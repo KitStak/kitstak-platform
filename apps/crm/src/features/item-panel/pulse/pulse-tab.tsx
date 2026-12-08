@@ -10,14 +10,15 @@
  * People who may not see money in Pulse get the same tab with units, hours and health only.
  */
 import type { ReactNode } from 'react';
-import { ArrowUpRight, ClipboardPen, EyeOff, Plus } from 'lucide-react';
+import { ArrowUpRight, ClipboardPen, EyeOff, Link2, Plus } from 'lucide-react';
 import { formatCents, formatMarginBp, formatQuantity, statusTone, type PulseTone } from '@kitstak/pulse-bridge/format';
 import type { PulseMonthPoint, PulsePeriodProfit } from '@kitstak/pulse-bridge/types';
 import { displayText } from '@kitstak/ui/text';
 import { Button, EmptyState, ProgressBar, Skeleton, StatusPill, buttonVariants, cn } from '@/components/ui';
-import { errorMessage } from '@/lib/hooks';
+import { errorMessage, toastError } from '@/lib/hooks';
 import type { ItemPulseClient, ItemPulseDto, ItemPulseJob } from '@/server/services/pulse-bridge';
-import { useItemPulse } from './api';
+import { wonNoJobParts } from '@/lib/pulse-links';
+import { useItemPulse, useLinkDealPulseJob } from './api';
 import { PulseMark } from './pulse-mark';
 
 
@@ -270,7 +271,60 @@ function Header({ data, title }: { readonly data: ItemPulseDto; readonly title: 
   );
 }
 
-function DealView({ data, recordName }: { readonly data: ItemPulseDto; readonly recordName: string }) {
+/**
+ * The client's open Pulse jobs that are not linked to this deal yet (F-11). A job that already
+ * exists is linked here instead of making a second one from the deal.
+ */
+function LinkableJobs({ itemId, jobs }: { readonly itemId: string; readonly jobs: readonly ItemPulseJob[] }) {
+  const link = useLinkDealPulseJob(itemId);
+  if (jobs.length === 0) return null;
+  return (
+    <section aria-label="Pulse jobs for this client" className="flex flex-col gap-2" data-testid="crm-pulse-linkable">
+      <SectionTitle count={jobs.length}>{jobs.length === 1 ? 'A job for this client is already in Pulse' : 'Jobs for this client are already in Pulse'}</SectionTitle>
+      <p className="text-xs text-fg-muted">Link the job this deal is for, so its profit shows here and no second job is made.</p>
+      <ul className="flex flex-col gap-1.5">
+        {jobs.map((job) => (
+          <li key={job.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-panel px-3 py-2" data-testid="crm-pulse-linkable-job">
+            <span className="shrink-0 rounded-sm bg-sunken px-1.5 py-px text-2xs font-semibold tracking-[0.04em] text-fg-secondary tabular-nums">{job.number}</span>
+            <a href={job.url} {...EXTERNAL} className="min-w-0 flex-1 basis-40 truncate text-sm font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus" title={displayText(job.name)}>
+              {displayText(job.name)}
+            </a>
+            <span className="text-xs text-fg-muted">{job.statusLabel}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={link.isPending && link.variables === job.id}
+              disabled={link.isPending}
+              onClick={() => link.mutate(job.id, { onError: (error) => toastError(error, `Couldn’t link ${job.number}`) })}
+              data-testid={`crm-pulse-link-${job.number}`}
+              leadingIcon={<Link2 aria-hidden />}
+            >
+              Link {job.number}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DealView({ data, recordName, itemId }: { readonly data: ItemPulseDto; readonly recordName: string; readonly itemId: string }) {
+  const linkable = data.linkableJobs ?? [];
+  if (data.jobs.length === 0 && linkable.length > 0) {
+    // A job for this client already exists: offer to link it first, a new job second.
+    return (
+      <div className="flex flex-col gap-4">
+        <LinkableJobs itemId={itemId} jobs={linkable} />
+        {data.createJobUrl ? (
+          <div>
+            <LinkButton href={data.createJobUrl} variant="ghost" icon={<Plus aria-hidden />} testId="crm-pulse-create-job">
+              New Pulse job instead
+            </LinkButton>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
   if (data.jobs.length === 0) {
     return (
       <EmptyState
@@ -428,7 +482,7 @@ export function PulseTab({ itemId, recordName }: PulseTabProps) {
   if (!data || !data.available) return null;
   return (
     <div className="@container" data-testid="crm-pulse-tab">
-      {data.kind === 'deal' ? <DealView data={data} recordName={recordName} /> : <AccountView data={data} client={data.client} recordName={recordName} />}
+      {data.kind === 'deal' ? <DealView data={data} recordName={recordName} itemId={itemId} /> : <AccountView data={data} client={data.client} recordName={recordName} />}
     </div>
   );
 }
@@ -440,7 +494,7 @@ export function PulseTab({ itemId, recordName }: PulseTabProps) {
 export function PulseHealthLine({ data, onOpen }: { readonly data: ItemPulseDto; readonly onOpen: () => void }) {
   if (!data.available || data.kind !== 'deal') return null;
   const job = data.jobs[0];
-  if (!job && !(data.deal?.won && data.createJobUrl)) return null;
+  if (!job && !(data.deal?.won && (data.createJobUrl || (data.linkableJobs ?? []).length > 0))) return null;
   const tone = statusTone(job?.risk);
   // Several jobs: the line names them all, so it shows their combined margin, the same one the tab totals show.
   const several = data.jobs.length > 1;
@@ -452,7 +506,7 @@ export function PulseHealthLine({ data, onOpen }: { readonly data: ItemPulseDto;
         job.riskLabel ?? job.statusLabel,
         ...(marginBp === null ? [] : [`${formatMarginBp(marginBp)} margin`]),
       ]
-    : ['Won, no Pulse job yet', 'New job'];
+    : wonNoJobParts(data.linkableJobs ?? []);
   return (
     <button
       type="button"

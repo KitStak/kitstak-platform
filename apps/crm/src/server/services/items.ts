@@ -22,6 +22,7 @@ import type {
 import { dispatchItemEvents, type ItemEvent } from './item-events';
 import { hydrateMixedItems, loadBoardColumns } from './item-reads';
 import { persistItemChanges, syncConnectLinks } from './item-values';
+import { dealCloseOut, dealCloseOutGroup } from './deal-close-out';
 import { positionAfter, positionBefore, positionBetween } from './positions';
 
 // ---------------------------------------------------------------------------------------------
@@ -254,10 +255,28 @@ export async function updateItem(
   return inTransaction(ctx, async (tx) => {
     const { item, board } = await requireItem(tx, itemId, 'write');
     const boardColumns = await loadBoardColumns(tx, board.id);
-    const patch = input.values ? await validateValues(tx, boardColumns, input.values, scopeOf(item)) : {};
+    let patch = input.values ? await validateValues(tx, boardColumns, input.values, scopeOf(item)) : {};
+    // A deal moved to won or lost leaves the pipeline: 100% or 0%, and the Closed group (F-12).
+    const closeOut = board.kind === 'deals' && !item.parentItemId ? dealCloseOut(boardColumns, item.values, patch) : null;
+    if (closeOut) patch = { ...patch, ...closeOut.values };
     const result = await persistItemChanges(tx, item, board, boardColumns, patch, { name: input.name });
-    if (result.changedKeys.length > 0 || input.name !== undefined) {
-      await finishItemMutation(tx, board, [item.id], result.events);
+    const events: ItemEvent[] = [...result.events];
+    const closedGroupId = closeOut?.groupTitle ? await dealCloseOutGroup(tx, board.id, closeOut.groupTitle) : null;
+    if (closedGroupId && closedGroupId !== item.groupId) {
+      const position = await placeItem(tx, { groupId: closedGroupId, parentItemId: null }, { position: 'top' }, item.id);
+      await tx.db.update(items).set({ groupId: closedGroupId, position, updatedAt: new Date() }).where(and(eq(items.id, item.id), eq(items.orgId, tx.orgId)));
+      await tx.db.update(items).set({ groupId: closedGroupId }).where(eq(items.parentItemId, item.id));
+      await logActivity(tx, {
+        boardId: board.id,
+        itemId: item.id,
+        action: 'item.moved',
+        before: { boardId: board.id, groupId: item.groupId, position: item.position },
+        after: { boardId: board.id, groupId: closedGroupId, position },
+      });
+      events.push({ type: 'item_moved', boardId: board.id, itemId: item.id, fromGroupId: item.groupId, toGroupId: closedGroupId });
+    }
+    if (result.changedKeys.length > 0 || input.name !== undefined || closedGroupId) {
+      await finishItemMutation(tx, board, [item.id], events);
     }
     return hydrateOne(tx, await reloadItem(tx, item.id));
   });

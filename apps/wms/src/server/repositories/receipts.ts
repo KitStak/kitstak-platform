@@ -51,6 +51,7 @@ const EXPRS: Readonly<Record<string, SQL>> = {
   quantity: sql`${r.quantity}`,
   packType: sql`${r.packType}`,
   uomQuantity: sql`${r.uomQuantity}`,
+  caseWeightLb: sql`${r.caseWeightLb}`,
   receivedAt: sql`${r.receivedAt}`,
   type: sql`${r.type}`,
   skuDetailsUpdated: sql`${r.skuDetailsUpdated}`,
@@ -103,6 +104,8 @@ export interface ReceiptRow {
   readonly packType: string;
   readonly uomPackType: string;
   readonly uomQuantity: number;
+  /** Weight of one received pack (a case) in pounds, when known (F-25). */
+  readonly caseWeightLb: number | null;
   readonly receivedAt: string;
   readonly type: string;
   readonly skuDetailsUpdated: boolean;
@@ -157,6 +160,7 @@ const SELECT = {
   packType: r.packType,
   uomPackType: sql<string>`${EXPRS.uomPackType}`,
   uomQuantity: r.uomQuantity,
+  caseWeightLb: r.caseWeightLb,
   receivedAt: r.receivedAt,
   type: r.type,
   skuDetailsUpdated: r.skuDetailsUpdated,

@@ -22,6 +22,8 @@ import type { GridQuery } from '@/server/query/grid-query';
 import { compileGrid, tagFilter, type GridSpec } from './purchase-orders-grid';
 import { preAdvisedByLine, preAdvisedCounts, type PreAdvisedSerial } from './purchase-orders-serials';
 import { getVendor, type VendorDetail } from './vendors';
+import { receivingWeightBreaksLb } from './receiving-weight';
+import { toPounds } from '@/lib/grid-defs/receiving/case-weight';
 
 const po = schema.purchaseOrders;
 const line = schema.purchaseOrderLines;
@@ -359,6 +361,10 @@ export interface PurchaseOrderLineRow {
   readonly version: number;
   /** Pre-advised serials (Import PO Serial Numbers), in import order. */
   readonly preAdvisedSerials: readonly PreAdvisedSerial[];
+  /** Weight of one pack of the line's pack type (a case), in pounds; null when not set (F-25). */
+  readonly caseWeightLb: number | null;
+  /** The product's weight in pounds, which the receiving fee's Product Weight reads; null when not set. */
+  readonly productWeightLb: number | null;
 }
 
 export async function linesFor(db: AppDb, poId: string): Promise<PurchaseOrderLineRow[]> {
@@ -396,22 +402,42 @@ export async function linesFor(db: AppDb, poId: string): Promise<PurchaseOrderLi
         trackProduction: p.trackProductionDate,
         trackSerial: p.trackSerial,
         version: line.version,
+        productWeightOz: p.weightOz,
+        packWeight: sql<
+          number | null
+        >`(SELECT pt.weight FROM product_pack_types pt WHERE pt.product_id = ${line.productId} AND pt.pack_type = ${line.packType} LIMIT 1)`,
+        packWeightUnit: sql<
+          string | null
+        >`(SELECT pt.weight_unit FROM product_pack_types pt WHERE pt.product_id = ${line.productId} AND pt.pack_type = ${line.packType} LIMIT 1)`,
       })
       .from(line)
       .innerJoin(p, eq(p.id, line.productId))
       .where(eq(line.purchaseOrderId, poId))
       .orderBy(asc(line.createdAt), sql`"purchase_order_lines".rowid`)
-  ).map(({ trackLot, trackExpiry, trackProduction, trackSerial, ...r }) => ({
-    ...r,
-    totalPrice: Math.round(r.orderedQuantity * r.unitCost * 100) / 100,
-    tracking: {
-      lot: Boolean(trackLot),
-      expiry: Boolean(trackExpiry),
-      production: Boolean(trackProduction),
-      serial: Boolean(trackSerial),
-    },
-    preAdvisedSerials: serials.get(r.id) ?? [],
-  }));
+  ).map(
+    ({
+      trackLot,
+      trackExpiry,
+      trackProduction,
+      trackSerial,
+      productWeightOz,
+      packWeight,
+      packWeightUnit,
+      ...r
+    }) => ({
+      ...r,
+      caseWeightLb: toPounds(packWeight === null ? null : Number(packWeight), packWeightUnit),
+      productWeightLb: toPounds(Number(productWeightOz ?? 0), 'Ounce'),
+      totalPrice: Math.round(r.orderedQuantity * r.unitCost * 100) / 100,
+      tracking: {
+        lot: Boolean(trackLot),
+        expiry: Boolean(trackExpiry),
+        production: Boolean(trackProduction),
+        serial: Boolean(trackSerial),
+      },
+      preAdvisedSerials: serials.get(r.id) ?? [],
+    }),
+  );
 }
 
 export interface PurchaseOrderDetail extends PurchaseOrderRow {
@@ -425,6 +451,8 @@ export interface PurchaseOrderDetail extends PurchaseOrderRow {
   readonly clientCode: string;
   readonly defaultReceivingLocation: { readonly id: string; readonly code: string } | null;
   readonly attachmentCount: number;
+  /** Product Weight breaks (pounds) on the client's receiving fees, for the band at receive (F-25). */
+  readonly receivingWeightBreaksLb: readonly number[];
   /** Status machine targets for the manual status pencil. */
   readonly allowedStatuses: readonly string[];
   /** Why each manual status (Pending / Started / Completed / Cancelled) is unavailable; null when allowed or current. */
@@ -517,6 +545,7 @@ export async function getPurchaseOrder(db: AppDb, scope: Scope, id: string): Pro
     cancelledAt: base.cancelledAt,
     customFields: base.customFields ?? {},
     lines: await linesFor(db, id),
+    receivingWeightBreaksLb: await receivingWeightBreaksLb(db, base.clientId, base.warehouseId),
     vendor,
     warehouseCode: wh?.code ?? '',
     clientCode,

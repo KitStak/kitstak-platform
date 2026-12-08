@@ -94,6 +94,8 @@ function useShipmentsGrid(fields: ReturnType<typeof useFilterFields>) {
     gridKey: SHIPMENTS_GRID_KEY,
     path: ready ? SHIPMENTS_LIST_PATH : null,
     fields,
+    // Refresh tracking takes up to 200 packages per request; "Select all" says so plainly.
+    bulkLimit: 200,
   });
   const { grid } = g;
   React.useLayoutEffect(() => {
@@ -118,7 +120,7 @@ export function ShipmentsPage() {
   const permissions = useHydratedPermissions();
   const fields = useFilterFields(SHIPMENT_FIELDS);
   const g = useShipmentsGrid(fields);
-  const selected = useSeenRows(g.rows, g.selectedIds);
+  const selected = useSeenRows([...g.rows, ...g.selectedRows], g.selectedIds);
   const [voidRows, setVoidRows] = React.useState<readonly ShipmentRow[] | null>(null);
   const [detailId, setDetailId] = React.useState<string | null>(null);
   const [printing, setPrinting] = React.useState<PrintRequest | null>(null);

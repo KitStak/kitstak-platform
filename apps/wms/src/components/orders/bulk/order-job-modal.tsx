@@ -95,6 +95,20 @@ export function jobPrecheck(orders: readonly JobOrderRef[]): {
   };
 }
 
+/**
+ * Orders sent when the job is saved: the ones the dry run found eligible, plus the ones it could not
+ * allocate. The server tries those for real, so they are marked Shortage with the reason on the order
+ * instead of staying Open (F-20). Orders the job type's rules exclude are not sent.
+ */
+export function jobSubmitIds(
+  dry: Pick<DryRun, 'eligible' | 'ineligible'> | undefined,
+  ready: readonly string[],
+): { readonly orderIds: readonly string[]; readonly shortIds: readonly string[] } {
+  if (!dry) return { orderIds: ready, shortIds: [] };
+  const shortIds = dry.ineligible.filter((f) => isShortage(f.message)).map((f) => f.id);
+  return { orderIds: [...dry.eligible, ...shortIds], shortIds };
+}
+
 /** Batch sizes of the jobs that will be created (last batch takes the remainder). */
 export function jobBatches(count: number, batchSize: number | null): readonly number[] {
   if (!batchSize || count <= 0 || !Number.isInteger(batchSize) || batchSize < 1) return [];
@@ -248,8 +262,9 @@ function Body({ orders, onOpenChange, onDone }: Omit<OrderJobModalProps, 'open'>
   const eligibleIds = dryRun.data?.eligible ?? null;
 
   const submit = async () => {
-    const orderIds = eligibleIds ?? ready;
+    const { orderIds, shortIds } = jobSubmitIds(dryRun.data, ready);
     if (orderIds.length === 0) return;
+    const shortSet = new Set(shortIds);
     setSubmitting(true);
     try {
       const body =
@@ -265,9 +280,17 @@ function Body({ orders, onOpenChange, onDone }: Omit<OrderJobModalProps, 'open'>
             };
       const result = await apiFetch<JobsResult>('/api/ops/jobs', { method: 'POST', body });
       const ok = result.succeeded.length;
-      const summary = `${ok} of ${orderIds.length} order${orderIds.length === 1 ? '' : 's'} ${step === 'merge' ? 'merged into the job' : `added to ${result.jobIds?.length ?? 0} new job${(result.jobIds?.length ?? 0) === 1 ? '' : 's'}`}`;
-      if (result.failed.length) {
-        const first = result.failed[0];
+      const tried = orderIds.length - shortIds.length;
+      const summary = `${ok} of ${tried} order${tried === 1 ? '' : 's'} ${step === 'merge' ? 'merged into the job' : `added to ${result.jobIds?.length ?? 0} new job${(result.jobIds?.length ?? 0) === 1 ? '' : 's'}`}`;
+      const marked = result.failed.filter((f) => shortSet.has(f.id)).length;
+      if (marked > 0)
+        toast.warning(
+          `${marked} order${marked === 1 ? '' : 's'} marked Shortage`,
+          'Not enough stock to allocate them. The reason is on each order.',
+        );
+      const failed = result.failed.filter((f) => !shortSet.has(f.id));
+      if (failed.length) {
+        const first = failed[0];
         toast.warning(
           step === 'merge' ? 'Merged with exceptions' : 'Jobs created with exceptions',
           `${summary}. ${codes.get(first.id) ?? 'An order'}: ${first.message}`,

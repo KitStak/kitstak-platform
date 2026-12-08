@@ -282,8 +282,14 @@ const EXPORT_COLUMNS = exportColumnsOf(SPECS);
 export function EndOfDayPage() {
   const permissions = useHydratedPermissions();
   const fields = useFilterFields(EOD_FIELDS);
-  const g = useGrid<EodRow>({ gridKey: EOD_GRID_KEY, path: '/api/end-of-day', fields });
-  const selected = useSeenRows(g.rows, g.selectedIds);
+  const g = useGrid<EodRow>({
+    gridKey: EOD_GRID_KEY,
+    path: '/api/end-of-day',
+    fields,
+    // Close, reprint and custom reports take up to 200 manifests per request.
+    bulkLimit: 200,
+  });
+  const selected = useSeenRows([...g.rows, ...g.selectedRows], g.selectedIds);
   const [closing, setClosing] = React.useState<readonly EodRow[] | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [customOpen, setCustomOpen] = React.useState(false);

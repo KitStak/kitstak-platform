@@ -33,6 +33,10 @@ export const MAX_TRACKING_NUMBERS = 10;
 
 export interface RmaFormValues {
   orderId: string;
+  /** Custom RMA code (F-26), e.g. the client's own return number; blank = auto generated. */
+  rmaCode?: string;
+  /** Restock the items when received (F-26): the Return Station starts them as Restock, else Quarantine. */
+  restock?: boolean;
   lines: RmaLineValue[];
   expectedReturnDate: string | null;
   note: string;
@@ -68,11 +72,26 @@ export function addTrackingNumber(
   return { list: [...list, t], error: null };
 }
 
-/** Field errors of the Return shipping step (PURE): date, label fields when buying, manual cost. */
+/** Longest custom RMA code (matches the server). */
+export const RMA_CODE_MAX = 40;
+
+/** Custom RMA code check (PURE, same rule as the server): blank is fine (auto generated). */
+export function rmaCodeError(code: string | null | undefined): string | null {
+  const c = (code ?? '').trim();
+  if (!c) return null;
+  if (c.length > RMA_CODE_MAX) return `At most ${RMA_CODE_MAX} characters`;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._\-/#]*$/.test(c)) return 'Use letters, numbers and . _ - / # only (no spaces)';
+  return null;
+}
+
+/** Field errors of the Return shipping step (PURE): RMA code, date, label fields when buying, manual cost. */
 export function shippingIssues(
-  v: Pick<RmaFormValues, 'expectedReturnDate' | 'createLabel' | 'label' | 'returnInfo'>,
+  v: Pick<RmaFormValues, 'expectedReturnDate' | 'createLabel' | 'label' | 'returnInfo'> &
+    Partial<Pick<RmaFormValues, 'rmaCode'>>,
 ): Record<string, string> {
   const out: Record<string, string> = {};
+  const codeErr = rmaCodeError(v.rmaCode);
+  if (codeErr) out.rmaCode = codeErr;
   if (v.expectedReturnDate && !isDateOnly(v.expectedReturnDate))
     out.expectedReturnDate = 'Enter a valid date';
   if (v.createLabel) {
@@ -149,6 +168,8 @@ export const shippingStepSchema: z.ZodType = z
 
 export interface CreateRmaPayload {
   readonly shipmentOrderId: string;
+  readonly rmaCode: string | null;
+  readonly restock: boolean;
   readonly lines: readonly {
     readonly orderLineId: string;
     readonly quantity: number;
@@ -169,6 +190,8 @@ export interface CreateRmaPayload {
 export function buildCreatePayload(v: RmaFormValues): CreateRmaPayload {
   return {
     shipmentOrderId: v.orderId,
+    rmaCode: v.rmaCode?.trim() || null,
+    restock: v.restock !== false,
     lines: v.lines
       .filter((l) => l.selected && (l.quantity ?? 0) > 0)
       .map((l) => ({
@@ -208,7 +231,10 @@ export function manualInfoPayload(i: ReturnInfoValue | null | undefined): Create
  */
 export function rmaProgress(
   v: Partial<
-    Pick<RmaFormValues, 'orderId' | 'lines' | 'expectedReturnDate' | 'createLabel' | 'label' | 'returnInfo'>
+    Pick<
+      RmaFormValues,
+      'orderId' | 'rmaCode' | 'lines' | 'expectedReturnDate' | 'createLabel' | 'label' | 'returnInfo'
+    >
   >,
   ctx: {
     readonly orderEligible: boolean;
@@ -220,6 +246,7 @@ export function rmaProgress(
   const order = Boolean(v.orderId) && ctx.orderEligible;
   const items = step >= 1 && selectedUnits({ lines: v.lines ?? [] }) > 0;
   const issues = shippingIssues({
+    rmaCode: v.rmaCode ?? '',
     expectedReturnDate: v.expectedReturnDate ?? null,
     createLabel: Boolean(v.createLabel),
     label: v.label ?? ({} as ReturnLabelValue),
@@ -251,9 +278,11 @@ export function rmaProgress(
           ? 'Choose the items'
           : step < 2
             ? 'Items chosen. Continue to return shipping'
-            : v.createLabel
-              ? 'Complete the return label fields'
-              : 'Fix the return shipping fields';
+            : issues.rmaCode
+              ? 'Fix the RMA code'
+              : v.createLabel
+                ? 'Complete the return label fields'
+                : 'Fix the return shipping fields';
   return { percent, label };
 }
 

@@ -16,6 +16,7 @@ import { effectiveRank, priorityFromRank } from '@/lib/grid-defs/orders/priority
 import { StatusPill } from '@/components/ui/status-pill';
 import { EmptyState } from '@/components/ui/empty-state';
 import type { OrderDetail } from '../orders-client';
+import { formatOrderWeight } from '../orders-columns';
 
 export type OrderDetailTab = 'overview' | 'edit' | 'shipments' | 'activity' | 'notes';
 
@@ -458,7 +459,7 @@ export function OrderShipmentsTab({ detail }: { readonly detail: OrderDetail }) 
                     <td className="px-3 py-2">
                       <StatusPill status={s.labelStatus} size="sm" />
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt.measure(s.weight, 'lb', 2)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatOrderWeight(s.weightOz)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{fmt.money(s.shippingCost)}</td>
                     <td className="px-3 py-2 text-xs text-secondary">{fmt.dateTime(s.labelCreatedAt)}</td>
                     <td className="px-3 py-2 text-xs text-secondary">

@@ -156,7 +156,7 @@ export function ReportsScheduled({ highlightRun }: { readonly highlightRun?: str
             testId="schedules-empty"
             icon={CalendarClock}
             title="No report is on a schedule yet"
-            why="Have Pulse build a report for you every day, week or month. When it is ready, the people you pick get a note in Pulse with the CSV and a page to print. Pulse does not send email."
+            why="Have Pulse build a report for you every day, week or month. When it is ready, the people you pick get an email with the CSV and a note in Pulse with a page to print."
             points={['Profit by job every Monday for last week', 'Ready to bill on the first of each month', 'The daily production log each morning for the day before']}
             actions={
               <Button leadingIcon={<Plus aria-hidden />} onClick={openNew} data-testid="schedule-new-first">

@@ -52,6 +52,7 @@ import { users } from '@/server/db/schema';
 import { log } from '@/server/log';
 import { writeAudit } from './audit';
 import { getPasswordPolicy } from './password-policy';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 const MIN_SECRET_LENGTH = 32;
 let warnedMissingSecret = false;
@@ -219,7 +220,7 @@ function wmsSignInGate(db: AppDb) {
 function billingOrganizationInput(db: AppDb): Parameters<typeof billingOrganizationOptions>[0] {
   return {
     db: db as unknown as BillingDb,
-    portalUrl: (process.env.NEXT_PUBLIC_PORTAL_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, ''),
+    portalUrl: resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions()),
     allowAll: entitlementsAllowAll,
     // Lets the invite link prove the mailbox, so an invited person is not asked for a code.
     inviteSecret: betterAuthSecret(),

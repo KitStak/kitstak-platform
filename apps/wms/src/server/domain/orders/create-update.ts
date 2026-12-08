@@ -6,6 +6,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
 import { verifyAddress } from '../address-verification';
+import { effectiveWeightOz, kitComponentWeights } from '../kit-weight';
 import { recordCreate, recordLine, recordLineCreate, recordUpdate } from '../change-log';
 import { DomainError } from '../errors';
 import { isCustomerPickup } from '@/lib/customer-pickup';
@@ -81,6 +82,7 @@ function lineValues(
 function totals(
   lines: readonly OrderLineInput[],
   products: ReadonlyMap<string, ProductRow>,
+  kitOz: ReadonlyMap<string, number> = new Map(),
 ): { totalQuantity: number; totalWeightOz: number; salesPrice: number } {
   let totalQuantity = 0;
   let totalWeightOz = 0;
@@ -88,7 +90,8 @@ function totals(
   for (const l of lines) {
     const p = products.get(l.productId);
     totalQuantity += l.quantity;
-    totalWeightOz += (p?.weightOz ?? 0) * l.quantity;
+    // A kit without its own weight weighs what its components weigh (F-52).
+    totalWeightOz += effectiveWeightOz(p, kitOz) * l.quantity;
     salesPrice += (l.unitPrice ?? p?.price ?? 0) * l.quantity;
   }
   return {
@@ -192,7 +195,7 @@ export async function createOrder(
         status: 'Open',
         orderDate: orderDate ?? new Date().toISOString(),
         customFields: customFields ?? {},
-        ...totals(lines, products),
+        ...totals(lines, products, await kitComponentWeights(tx, products.values())),
         shipAddress: check?.normalized.line1 ?? input.shipAddress,
         shipAddress2: check ? null : (input.shipAddress2 ?? null),
         shipState: check?.normalized.state ?? input.shipState,
@@ -303,7 +306,7 @@ async function replaceLines(
       await log(row, 0, line.quantity);
     }
   }
-  return totals(lines, products);
+  return totals(lines, products, await kitComponentWeights(tx, products.values()));
 }
 
 export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput): Promise<OrderRow> {
@@ -371,7 +374,8 @@ export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput)
       .where(and(eq(schema.shipmentOrders.id, order.id), eq(schema.shipmentOrders.version, input.version)))
       .returning()
   )[0];
-  if (!after) throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
+  if (!after)
+    throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
   await recordUpdate(tx, ctx, {
     entityType: 'shipment_order',
     entityId: order.id,

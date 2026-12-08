@@ -8,6 +8,7 @@
  */
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Box, ClipboardList, FileText, PackageSearch, Plus, Printer, ScanLine, Truck } from 'lucide-react';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
@@ -17,6 +18,7 @@ import { Callout } from '@/components/ui/callout';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker } from '@/components/ui/date-picker';
+import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
 import { Select } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
@@ -26,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { RailRow, Wizard, WizardRail, WizardSuccess, type WizardStep } from '@/components/ui/wizard';
 import { apiRequest } from '@/lib/api-client';
+import { formatPackTotals, sumByPack } from '@/lib/pack-qty';
 import { useFormat } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import type { ApiQueryData } from '@/lib/query-client';
@@ -42,8 +45,8 @@ import {
   lineEdit,
   linesStepSchema,
   orderStepSchema,
+  RMA_CODE_MAX,
   rmaProgress,
-  selectedUnits,
   shippingStepSchema,
   type RmaFormValues,
 } from './rma-form';
@@ -95,6 +98,20 @@ function useShippable(orderId: string) {
   const first = q.data?.data[0];
   const order = first && !('missing' in first) ? first : null;
   return { q, order, missing: Boolean(first && 'missing' in first) };
+}
+
+/** "2 Case, 1 Each": the quantities being returned in each line's pack type (F-19). */
+function selectedAmount(lines: RmaFormValues['lines'], order: ShippableOrder | null): string {
+  return formatPackTotals(
+    sumByPack(
+      lines
+        .filter((l) => l.selected)
+        .map((l) => ({
+          packType: order?.lines.find((x) => x.orderLineId === l.orderLineId)?.packType,
+          qty: l.quantity ?? 0,
+        })),
+    ),
+  );
 }
 
 function err(form: UseFormReturn<RmaFormValues>, path: string): string | undefined {
@@ -393,8 +410,15 @@ function ItemsStep({
         </p>
       ) : null}
       <p className="text-xs text-secondary">
-        {selectedUnits({ lines })} unit{selectedUnits({ lines }) === 1 ? '' : 's'} selected. Quantities are
-        capped at shipped minus what is already on other returns.
+        {selectedAmount(lines, order)} selected. Quantities are capped at shipped minus what is already on
+        other returns.
+      </p>
+      <p className="text-xs text-secondary">
+        Missing a return reason? Add it in{' '}
+        <Link href="/settings/data-setup/return-process" className="text-primary hover:underline">
+          Settings &gt; Data setup &gt; Return process
+        </Link>
+        .
       </p>
     </div>
   );
@@ -426,8 +450,46 @@ function ShippingStep({
   const noImplicitSubmit = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
   };
+  const codeErr = err(form, 'rmaCode');
   return (
     <div className="space-y-5" onKeyDown={noImplicitSubmit}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="rma-code" className="text-xs font-medium text-body">
+            RMA code
+          </label>
+          <Input
+            id="rma-code"
+            value={values.rmaCode ?? ''}
+            maxLength={RMA_CODE_MAX}
+            placeholder="Auto generated"
+            autoComplete="off"
+            aria-invalid={codeErr ? true : undefined}
+            aria-describedby="rma-code-hint"
+            onChange={(e) =>
+              form.setValue('rmaCode', e.target.value, {
+                shouldDirty: true,
+                shouldValidate: form.formState.submitCount > 0,
+              })
+            }
+          />
+          <p id="rma-code-hint" className={`text-2xs ${codeErr ? 'text-danger' : 'text-secondary'}`}>
+            {codeErr ?? "Optional. Type the client's own return number, or leave blank for the next RMA code."}
+          </p>
+        </div>
+        <div className="flex flex-col justify-center">
+          <Switch
+            checked={values.restock !== false}
+            onCheckedChange={(c) => form.setValue('restock', c, { shouldDirty: true })}
+            label="Restock when received"
+            description={
+              values.restock === false
+                ? 'The Return Station starts each item as Quarantine, held for inspection.'
+                : 'The Return Station starts each item as Restock. It can still be changed per item.'
+            }
+          />
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
           <label htmlFor="rma-expected" className="text-xs font-medium text-body">
@@ -595,18 +657,20 @@ export function RmaCreatePage() {
         });
         return (
           <WizardRail title="Return summary" percent={p.percent} statusLabel={p.label}>
+            <RailRow label="RMA code">{v.rmaCode?.trim() || 'Auto generated'}</RailRow>
             <RailRow label="Order">
               {order?.code ?? (q.isFetching && v.orderId ? 'Loading…' : 'None')}
             </RailRow>
             <RailRow label="Customer">{order?.customerName ?? 'None'}</RailRow>
             <RailRow label="Lines">{(v.lines ?? []).filter((l) => l.selected).length}</RailRow>
-            <RailRow label="Units">{selectedUnits({ lines: v.lines ?? [] })}</RailRow>
+            <RailRow label="Quantity">{selectedAmount(v.lines ?? [], order)}</RailRow>
             <RailRow label="Expected">
               {v.expectedReturnDate ? fmt.date(localDateFromIso(v.expectedReturnDate)) : 'None'}
             </RailRow>
             <RailRow label="Return address">
               {order?.returnAddresses?.find((a) => a.id === v.returnAddressId)?.label ?? 'Warehouse'}
             </RailRow>
+            <RailRow label="When received">{v.restock === false ? 'Hold for inspection' : 'Restock'}</RailRow>
             <RailRow label="Return label">
               {v.createLabel
                 ? 'Create now'
@@ -732,6 +796,8 @@ export function RmaCreatePage() {
             steps={steps}
             defaultValues={{
               orderId,
+              rmaCode: '',
+              restock: true,
               lines: [],
               expectedReturnDate: null,
               note: '',

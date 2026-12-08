@@ -39,6 +39,7 @@ export const SCHEDULABLE_KEYS: ReadonlySet<string> = new Set([
   'report-inventory-aging',
   'report-location-utilization',
   'report-order-lines',
+  'report-billing-lines',
 ]);
 
 export function useReportFilterFields(fields: readonly ReportField[]): readonly FilterFieldDef[] {

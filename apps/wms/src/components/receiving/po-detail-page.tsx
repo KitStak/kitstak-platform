@@ -69,6 +69,7 @@ import { useCancelReceipt } from './receipt-cancel';
 import { DiffPill } from './wizard/step-confirm';
 import { ProjectTasksCard } from '@/components/projects/project-tasks-card';
 import { COMPACT_STEPPER, PoWizard } from './wizard/po-wizard';
+import { formatPackTotals, sumByPack } from '@/lib/pack-qty';
 
 const P = 'inventory.purchase_orders.';
 
@@ -392,6 +393,12 @@ function DetailView({
   const rReceiveAll = rReceive ?? receiveAllReason([po]);
   const rDelete = deleteReason([po]);
   const remaining = po.lines.reduce((s, l) => s + Math.max(0, l.orderedQuantity - l.receivedQuantity), 0);
+  // "2,400 Case, 30 Each": open quantities in each line's pack type, never all called units (F-19).
+  const openAmount = formatPackTotals(
+    sumByPack(
+      po.lines.map((l) => ({ packType: l.packType, qty: Math.max(0, l.orderedQuantity - l.receivedQuantity) })),
+    ),
+  );
   // A Started PO with receipts short-closes (open balance cancelled, received stock kept).
   const rCancel =
     cancelReason([po]) ?? (po.activeReceipts > 0 && remaining === 0 ? 'Every line is fully received.' : null);
@@ -460,7 +467,7 @@ function DetailView({
           icon={PackageCheck}
           description={
             closedNote ??
-            `All ${remaining.toLocaleString()} open units into ${po.defaultReceivingLocation?.code ?? 'the default receiving location'}`
+            `All ${openAmount} open into ${po.defaultReceivingLocation?.code ?? 'the default receiving location'}`
           }
           disabledReason={
             can.receive
@@ -484,7 +491,7 @@ function DetailView({
             can.cancel
               ? (rCancel ??
                 (po.activeReceipts > 0
-                  ? `Cancel the ${remaining.toLocaleString()} open units; received stock is kept`
+                  ? `Cancel the ${openAmount} still open; received stock is kept`
                   : 'Stop expecting this order'))
               : "You don't have permission to cancel orders"
           }
@@ -631,7 +638,7 @@ function DetailView({
       {
         code: <Nowrap mono>{po.code}</Nowrap>,
         status: <StatusPill status={po.status} domain="purchaseOrder" size="sm" />,
-        qty: remaining.toLocaleString(),
+        qty: openAmount,
       },
     ],
   };

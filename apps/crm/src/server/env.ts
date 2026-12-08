@@ -10,6 +10,7 @@
  * (migrations, seed) can use it; it must still never be imported from client code.
  */
 import { z } from 'zod';
+import { defaultAppOrigin } from '@kitstak/ui/app-urls';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
@@ -52,13 +53,13 @@ const envSchema = z.object({
   BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   /** KitStak Projects origin (deep links, app switcher). */
-  NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
+  NEXT_PUBLIC_PROJECTS_URL: z.url().default(defaultAppOrigin('projects')),
   /** KitStak Pulse origin (app switcher, Profit tab deep links). */
-  NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
+  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
   /** KitStak Crew origin (app switcher). */
-  NEXT_PUBLIC_CREW_URL: z.url().default('http://localhost:3800'),
+  NEXT_PUBLIC_CREW_URL: z.url().default(defaultAppOrigin('crew')),
   /** KitStak Ledger origin (app switcher, Money tab and balance links; docs/ledger/SPEC.md 9.6). */
-  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
+  NEXT_PUBLIC_LEDGER_URL: z.url().default(defaultAppOrigin('ledger')),
   TRUSTED_ORIGINS: commaList,
   /**
    * Cookie Domain for cross-subdomain SSO (`.kitstak.io` in prod). Leave unset in dev —

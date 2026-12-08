@@ -29,6 +29,7 @@ import { NotFoundError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { requireItem } from './access';
 import type { ServiceContext } from './context';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 import type {
   CoreCustomerDto,
   WmsActivityDto,
@@ -47,7 +48,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The WMS origin, as the app switcher has it (`(app)/[orgSlug]/layout.tsx`). */
 export function wmsBase(): string {
-  return (process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  return resolveAppOrigin('wms', process.env.NEXT_PUBLIC_WMS_URL, buildAppOriginOptions());
 }
 
 /** The order's page in the WMS (`apps/wms/src/app/(app)/orders/[id]`). */

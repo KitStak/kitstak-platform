@@ -6,6 +6,7 @@ import { LinkCell, TRACKING_COLUMN_WIDTH } from '@/components/grid/cells';
 import { StatusPill } from '@/components/ui/status-pill';
 import { TestLabelTag } from './test-label-tag';
 import type { ShipmentListRow } from '@/server/repositories/shipping';
+import { shipmentMailText } from '@/lib/grid-defs/shipping/shipments';
 import {
   LabelStatusPill,
   LabelTypePill,
@@ -36,6 +37,8 @@ export type ShipmentRow = ShipmentListRow & {
   readonly lastCarrierError: string | null;
   readonly trackingStatus: string | null;
   readonly shipmentMailSentAt: string | null;
+  readonly shipmentMailStatus: string | null;
+  readonly shipmentMailNote: string | null;
   readonly deliveryMailSentAt: string | null;
 };
 
@@ -46,6 +49,19 @@ function mailCell(at: string | null): React.ReactNode {
     </span>
   ) : (
     <span className="text-faint">No</span>
+  );
+}
+
+/** Shipment mail: sent with its time, held or not sent with the reason (F-22). */
+function shipmentMailCell(row: ShipmentRow): React.ReactNode {
+  const { text, tone } = shipmentMailText(row, shipDateTime);
+  return (
+    <span
+      className={tone === 'sent' ? 'whitespace-nowrap' : tone === 'held' ? 'text-warning' : 'text-faint'}
+      title={text}
+    >
+      {text}
+    </span>
   );
 }
 
@@ -190,7 +206,7 @@ export const SHIPMENT_COLUMN_SPECS: readonly ColumnSpec<ShipmentRow>[] = [
     label: 'Shipment mail sent',
     width: 190,
     exportKey: 'shipmentMailSentAt',
-    cell: (r) => mailCell(r.shipmentMailSentAt),
+    cell: shipmentMailCell,
   },
   {
     id: 'deliveryMailSentAt',

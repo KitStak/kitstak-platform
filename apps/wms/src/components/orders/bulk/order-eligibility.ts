@@ -43,6 +43,8 @@ const HOLDABLE = new Set([
   'Ready to Ship',
 ]);
 const JOBABLE = new Set(['Open', 'Shortage', 'Ready to Pick']);
+/** Statuses the standalone Allocate action takes (F-23). */
+export const ALLOCATABLE: ReadonlySet<string> = new Set(['Open', 'Shortage']);
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const list = (rows: readonly EligibilityRow[]) =>
@@ -127,6 +129,13 @@ export const eligibility = {
       rows,
       (r) => JOBABLE.has(r.status) && !r.jobId,
       'Only Open, Shortage or Ready to Pick orders without a job can get a picking job.',
+    ),
+  /** Standalone Allocate (F-23): reserve stock without creating a picking job. */
+  allocate: (rows: readonly EligibilityRow[]) =>
+    someOk(
+      rows,
+      (r) => ALLOCATABLE.has(r.status) && !r.jobId,
+      'Only Open or Shortage orders without a job can be allocated.',
     ),
   backorder: (rows: readonly EligibilityRow[]) =>
     someOk(rows, (r) => r.status === 'Shortage', 'Only Shortage orders can be back-ordered.'),

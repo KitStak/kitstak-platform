@@ -20,11 +20,12 @@ import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { billingReports } from '@/server/db/schema';
 import { loadReport } from '@/server/repositories/billing-reports';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 const bridgeDb = (db: AppDb) => db as unknown as BridgeExecutor;
 
 export function ledgerUrl(): string {
-  return (process.env.NEXT_PUBLIC_LEDGER_URL || 'http://localhost:3700').replace(/\/+$/, '');
+  return resolveAppOrigin('ledger', process.env.NEXT_PUBLIC_LEDGER_URL, buildAppOriginOptions());
 }
 
 /** The organization when Ledger is installed and in its plan (the `ledger` entitlement), else null. Never throws. */

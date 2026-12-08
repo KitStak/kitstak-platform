@@ -9,12 +9,13 @@ import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { billingLink } from '@kitstak/billing/links';
 import { billingMode, getAppPlanView, getBillingAccess, getPlanState, userTimeZone, type AppPlanView } from '@kitstak/billing/server';
 import { planSummaryFor, type PlanSummaryView } from '@kitstak/ui/plan-summary-model';
+import { resolveAppOrigin } from '@kitstak/ui/app-urls';
 import { db } from '@/server/db';
 import { entitlementsAllowAll } from '@/server/entitlements';
 
-/** Portal origin, no trailing slash. The dev default matches the dev port. */
+/** Portal origin, no trailing slash. Unset: the dev port in dev, the real domain in a production build (F-70). */
 export function portalUrl(env: NodeJS.ProcessEnv = process.env): string {
-  return (env.NEXT_PUBLIC_PORTAL_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, '');
+  return resolveAppOrigin('portal', env.NEXT_PUBLIC_PORTAL_URL, { nodeEnv: env.NODE_ENV, vercelEnv: env.VERCEL_ENV });
 }
 
 /** Marketing site origin, for "Talk to us". */

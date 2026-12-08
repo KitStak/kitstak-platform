@@ -30,6 +30,7 @@ import { warehouseOrgId } from '@/server/auth/credentials';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 export type PulseUnavailableReason = 'not_licensed' | 'not_installed' | 'no_access';
 
@@ -72,7 +73,7 @@ export interface ClientPulseDto {
 const bridgeDb = (db: AppDb) => db as unknown as BridgeExecutor;
 
 export function pulseUrl(): string {
-  return (process.env.NEXT_PUBLIC_PULSE_URL || 'http://localhost:3500').replace(/\/+$/, '');
+  return resolveAppOrigin('pulse', process.env.NEXT_PUBLIC_PULSE_URL, buildAppOriginOptions());
 }
 
 async function ownerOrgId(db: AppDb): Promise<string | null> {

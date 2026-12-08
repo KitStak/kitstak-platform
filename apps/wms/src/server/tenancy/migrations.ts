@@ -95,6 +95,72 @@ WHERE EXISTS (SELECT 1 FROM __TENANT__.lookup_values)
   )
 ON CONFLICT DO NOTHING`;
 
+/**
+ * F-26: eight more customer return reasons (the starter list had six). Data, not DDL, added like
+ * 0003: only to a schema whose global return reasons were seeded (an empty schema gets them from
+ * the seed), and a name already there in any letter case is skipped. Admins edit the list in
+ * Settings > Data setup > Return process. Kept in step with RETURN_REASONS_ADDED in the seed.
+ */
+const MORE_RETURN_REASONS = `
+INSERT INTO __TENANT__.lookup_values (id, type, name, sort_order, is_active, created_at, updated_at)
+SELECT gen_random_uuid()::text, 'return_reason', r.name,
+  (SELECT coalesce(max(sort_order), -1) FROM __TENANT__.lookup_values WHERE type = 'return_reason') + r.ord,
+  true, stamp.at, stamp.at
+FROM (VALUES
+  ('Wrong item sent', 1), ('Missing parts or accessories', 2), ('Arrived too late', 3),
+  ('No longer needed', 4), ('Quality not as expected', 5), ('Better price elsewhere', 6),
+  ('Duplicate order', 7), ('Refused or undeliverable', 8)
+) AS r(name, ord)
+CROSS JOIN (SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at) stamp
+WHERE EXISTS (
+    SELECT 1 FROM __TENANT__.lookup_values
+    WHERE type = 'return_reason' AND client_id IS NULL AND warehouse_id IS NULL
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM __TENANT__.lookup_values x
+    WHERE x.type = 'return_reason' AND lower(x.name) = lower(r.name)
+  )
+ON CONFLICT DO NOTHING`;
+
+/**
+ * F-23: settings of the default ecommerce picking job type (every order, batches of up to 50).
+ * Frozen copy of `defaultPickingSettings()` in `src/server/domain/default-job-types.ts` (a test
+ * keeps them equal).
+ */
+export const DEFAULT_PICKING_SETTINGS_SQL_JSON =
+  '{"template":"Custom","orderScope":"All Orders","picking":{"overrideForLastJob":true,"onlyPick":false,' +
+  '"onlyPack":false,"createLoadingTask":false,"disableFullLpPicking":false,"autoCompletePickingTasks":false,' +
+  '"createSortingTask":false,"oneByOneSorting":false,"disableToteScanning":false,"enablePickerSelfAssign":false},' +
+  '"batch":{"method":"Nof Order","min":1,"max":50},"mobileScreens":{"pickAndSort":false,"pickToLocation":false},' +
+  '"count":{"oneByOneCount":false,"autoUpdateNoDifferenceLines":false,"instantCount":false,' +
+  '"lockLocationForInstantCount":false,"autoFillTrackingAttributes":false,"blindCount":false},' +
+  '"replenishment":{"algorithmMethod":"FEFO","flow":"Pick & Put","type":"Static","allowExceedTaskQuantity":false,' +
+  '"updateTaskQuantityIfLessPicked":false,"pickFullPack":false,"zoneBased":false,' +
+  '"allowHigherPackTypeConversion":false,"locationGroupBased":false,"onlyPickFullLp":false,' +
+  '"allowScanningAnotherPutLocation":false,"allowSuggestAnother":false,"enableLpSwap":false},' +
+  '"workOrder":{"pickingAndKitting":true}}';
+
+/**
+ * F-23: the default ecommerce picking job type (ECOM-PICK) for every existing warehouse that has
+ * no picking job type yet, so orders can be picked without the job type wizard. Data, not DDL:
+ * idempotent (a warehouse with any picking job type, or an ECOM-PICK code, gets nothing). New
+ * warehouses get it from `createWarehouse`.
+ */
+const DEFAULT_PICKING_JOB_TYPE = `
+INSERT INTO __TENANT__.job_types
+  (id, code, description, warehouse_id, operation_type, template, settings, conditions, is_active, created_at, updated_at)
+SELECT gen_random_uuid()::text, 'ECOM-PICK', 'Ecommerce picking (default)', w.id, 'Picking', 'Custom',
+  '${DEFAULT_PICKING_SETTINGS_SQL_JSON}'::jsonb, '[]'::jsonb, true, stamp.at, stamp.at
+FROM __TENANT__.warehouses w
+CROSS JOIN (SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at) stamp
+WHERE NOT EXISTS (
+    SELECT 1 FROM __TENANT__.job_types jt WHERE jt.warehouse_id = w.id AND jt.operation_type = 'Picking'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM __TENANT__.job_types jt WHERE jt.warehouse_id = w.id AND lower(jt.code) = 'ecom-pick'
+  )
+ON CONFLICT DO NOTHING`;
+
 /** Append-only. See the module comment. */
 export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
   { name: '0001_search_trgm_indexes', sql: SEARCH_TRGM_INDEXES },
@@ -128,6 +194,39 @@ export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
     name: '0010_billing_fee_markup_pct',
     sql: `ALTER TABLE __TENANT__.billing_fees ADD COLUMN IF NOT EXISTS markup_pct double precision`,
   },
+  {
+    // What the customer paid for shipping and tax on a store order (F-50). The order total is
+    // item price - discount + shipping paid + tax. Existing orders keep 0, their total is unchanged.
+    name: '0011_orders_shipping_paid_tax',
+    sql: `ALTER TABLE __TENANT__.shipment_orders ADD COLUMN IF NOT EXISTS shipping_paid double precision NOT NULL DEFAULT 0
+--> statement-breakpoint
+ALTER TABLE __TENANT__.shipment_orders ADD COLUMN IF NOT EXISTS tax_amount double precision NOT NULL DEFAULT 0`,
+  },
+  {
+    // F-22: why a shipment email was not sent (held while customer email is off, no address, ...).
+    name: '0013_shipment_mail_status',
+    sql: `ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_status text
+--> statement-breakpoint
+ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note text`,
+  },
+  {
+    // F-25: weight of one received pack (a case), in pounds, as captured at receive.
+    name: '0014_receipt_case_weight',
+    sql: `ALTER TABLE __TENANT__.receipts ADD COLUMN IF NOT EXISTS case_weight_lb double precision`,
+  },
+  // F-23: a default ecommerce picking job type for warehouses that have none.
+  { name: '0018_default_picking_job_type', sql: DEFAULT_PICKING_JOB_TYPE },
+  {
+    // F-26: the restock flag set at Create RMA, and RMA codes unique per client (a client's own
+    // codes can be typed). Every existing code is already unique overall, so the new index fits.
+    name: '0020_return_orders_restock_client_code',
+    sql: [
+      'ALTER TABLE __TENANT__.return_orders ADD COLUMN IF NOT EXISTS restock boolean',
+      'CREATE UNIQUE INDEX IF NOT EXISTS return_orders_client_rma_code_idx ON __TENANT__.return_orders (client_id, rma_code)',
+      'DROP INDEX IF EXISTS __TENANT__.rma_code_idx',
+    ].join('\n--> statement-breakpoint\n'),
+  },
+  { name: '0021_more_return_reasons', sql: MORE_RETURN_REASONS },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

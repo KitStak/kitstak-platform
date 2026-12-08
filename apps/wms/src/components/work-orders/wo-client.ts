@@ -260,6 +260,12 @@ export interface StockBucket {
   readonly status: string;
   /** Count plan code locking the bucket's location (stock can't move out), or null. */
   readonly lockedBy: string | null;
+  /** The location is a pick face: auto-assign uses storage first (F-16). */
+  readonly pickFace?: boolean;
+  /** The location holds stock allocated to open orders: auto-assign uses it last (F-16). */
+  readonly heldForOrders?: boolean;
+  /** The location is locked or flagged "prevent allocation": never auto-assigned. */
+  readonly blocked?: boolean;
 }
 
 export interface BulkResult {

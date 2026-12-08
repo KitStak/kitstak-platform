@@ -12,12 +12,12 @@ import type { AppDb } from '@/server/api/db';
 import type { Scope } from '@/server/auth/scope';
 import { assertInScope, hasClient, hasWarehouse } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
-import { changeLog, ledger, notify, sequences, stateMachines } from '@/server/domain';
+import { changeLog, ledger, notify, stateMachines } from '@/server/domain';
 import { validationError } from '@/server/api/errors';
 import { DomainError } from '@/server/domain/errors';
 import type { DomainCtx } from '@/server/domain/types';
 import { idSchema } from './platform-common';
-import { loadReturn } from './returns';
+import { loadReturn, nextRmaCode } from './returns';
 import {
   checkReturnLine,
   RETURN_RULE_DEFS,
@@ -713,6 +713,52 @@ const lookupName = async (tx: AppDb, id: string | null | undefined): Promise<str
     : null;
 
 /**
+ * Pack type restocked return units are stored under (F-26), so they match the product's pick
+ * faces instead of landing as a separate Each bucket. In order: the product's stock already in
+ * the target location; its stock in the warehouse's pick faces (area Picking), the pack holding
+ * the most units; the pack type of its pick face capacities. Null when none is known: the units
+ * keep the pack they were received in. Quantities never change: buckets count units.
+ */
+export async function restockPackType(
+  tx: AppDb,
+  at: {
+    readonly warehouseId: string;
+    readonly clientId: string;
+    readonly productId: string;
+    readonly targetLocationId: string | null;
+  },
+): Promise<string | null> {
+  if (at.targetLocationId) {
+    const here = await dbGet<{ packType: string }>(
+      tx,
+      sql`SELECT pack_type AS "packType" FROM inventory
+        WHERE location_id = ${at.targetLocationId} AND product_id = ${at.productId}
+          AND (client_id = ${at.clientId} OR client_id IS NULL) AND status = 'Stock' AND damage_reason IS NULL AND on_hand > 0
+        GROUP BY pack_type ORDER BY SUM(on_hand) DESC, pack_type LIMIT 1`,
+    );
+    if (here) return here.packType;
+  }
+  const PICK_FACE = sql`(l.area_type = 'Picking' OR (l.area_type IS NULL AND l.type = 'Picking'))`;
+  const stocked = await dbGet<{ packType: string }>(
+    tx,
+    sql`SELECT i.pack_type AS "packType" FROM inventory i JOIN locations l ON l.id = i.location_id
+      WHERE i.warehouse_id = ${at.warehouseId} AND i.product_id = ${at.productId}
+        AND (i.client_id = ${at.clientId} OR i.client_id IS NULL) AND i.status = 'Stock' AND i.damage_reason IS NULL
+        AND i.on_hand > 0 AND ${PICK_FACE}
+      GROUP BY i.pack_type ORDER BY SUM(i.on_hand) DESC, i.pack_type LIMIT 1`,
+  );
+  if (stocked) return stocked.packType;
+  const capacity = await dbGet<{ packType: string }>(
+    tx,
+    sql`SELECT c.pack_type AS "packType" FROM location_product_capacity c JOIN locations l ON l.id = c.location_id
+      WHERE l.warehouse_id = ${at.warehouseId} AND c.product_id = ${at.productId} AND c.client_id = ${at.clientId}
+        AND ${PICK_FACE}
+      GROUP BY c.pack_type ORDER BY COUNT(*) DESC, c.pack_type LIMIT 1`,
+  );
+  return capacity?.packType ?? null;
+}
+
+/**
  * Posts one item: receipt (ledger Return Receiving) then the disposition move/removal.
  * Data model: a receipt row is one received LINE (product + qty + location), keyed by a unique
  * receipt number (`receipts.master_id`, ledger-owned), exactly like PO receiving. A receive
@@ -743,12 +789,23 @@ async function postItem(
         : null;
   const actualReason = await lookupName(tx, item.actualReturnReasonId);
   const toStation = item.disposition === 'Quarantine' || item.disposition === 'Dispose';
+  const receivedPack = item.packType || line?.packType || product.uom;
   const { receipt, txn } = await ledger.recordReceipt(tx, ctx, {
     type: 'Return',
     warehouseId: place.warehouseId,
     clientId: ro.clientId,
     productId: product.id,
-    packType: item.packType || line?.packType || product.uom,
+    packType: receivedPack,
+    // Restocked units join the pack type the product's pick faces hold (F-26), not a stray Each bucket.
+    inventoryPackType:
+      item.disposition === 'Restock'
+        ? await restockPackType(tx, {
+            warehouseId: place.warehouseId,
+            clientId: ro.clientId,
+            productId: product.id,
+            targetLocationId: place.targetLocationId,
+          })
+        : null,
     quantity: item.quantity,
     locationId: toStation ? place.stationLocationId : place.targetLocationId,
     lpId: toStation ? null : place.targetLpId,
@@ -1231,7 +1288,7 @@ export async function receiveManual(
     fieldErrors[k] ??= v;
   if (Object.keys(fieldErrors).length > 0)
     throw validationError(Object.values(fieldErrors)[0]?.[0] ?? 'Invalid items', fieldErrors);
-  const rmaCode = await sequences.next(tx, 'rma');
+  const rmaCode = await nextRmaCode(tx, input.clientId);
   const ro = (
     await tx
       .insert(schema.returnOrders)

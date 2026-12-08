@@ -39,6 +39,8 @@ export const mailSettingsSchema = z.object({
     .union([z.literal(''), z.string().trim().email('Enter a valid email address').max(254)])
     .default(''),
   fromName: z.string().trim().max(120).default(''),
+  /** Email the order's customer when it ships (F-22). On unless turned off. */
+  shipmentEmails: z.boolean().default(true),
   version: versionField,
 });
 export type MailSettingsInput = z.output<typeof mailSettingsSchema>;
@@ -65,6 +67,13 @@ export interface MailSettingsView {
    * Without company SMTP, invites, password resets and report links then go out through it.
    */
   readonly platformMail: boolean;
+  /** Customers get an email with tracking when their order ships (F-22). */
+  readonly shipmentEmails: boolean;
+  /**
+   * False while customer email is held for this install (EMAIL_CUSTOMER_SENDS is not on): shipment
+   * emails are then recorded as held, not sent.
+   */
+  readonly customerSends: boolean;
   readonly version: number;
 }
 

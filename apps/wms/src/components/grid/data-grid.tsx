@@ -109,6 +109,12 @@ export interface DataGridProps<T> {
   /** "Select all N matching" support (bulk ops on the whole query). */
   readonly allMatchingSelected?: boolean;
   readonly onAllMatchingSelectedChange?: (value: boolean) => void;
+  /** How many rows "all matching" resolved to (null while loading). */
+  readonly allMatchingCount?: number | null;
+  readonly allMatchingPending?: boolean;
+  readonly allMatchingError?: string | null;
+  /** Most records one bulk action takes ("Select the first 1,000 matching" above it). */
+  readonly allMatchingLimit?: number;
   readonly density?: GridDensity;
   readonly onDensityChange?: (density: GridDensity) => void;
   /** Hide the built-in toolbar row (when a page renders `GridToolbar` itself). */
@@ -340,7 +346,9 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   });
 
   const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
-  const selectedCount = props.allMatchingSelected ? total : selectedIds.length;
+  const selectedCount = props.allMatchingSelected
+    ? (props.allMatchingCount ?? Math.min(total, props.allMatchingLimit ?? total))
+    : selectedIds.length;
   const pageIds = table.getRowModel().rows.map((r) => r.id);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const stickyRightOffset = stickyRightOffsetFor(table);
@@ -445,6 +453,10 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           total={total}
           selectedCount={selectedCount}
           allMatching={props.allMatchingSelected ?? false}
+          allMatchingCount={props.allMatchingCount ?? null}
+          allMatchingPending={props.allMatchingPending ?? false}
+          allMatchingError={props.allMatchingError ?? null}
+          limit={props.allMatchingLimit}
           onSelectAllMatching={
             props.onAllMatchingSelectedChange ? () => props.onAllMatchingSelectedChange?.(true) : undefined
           }

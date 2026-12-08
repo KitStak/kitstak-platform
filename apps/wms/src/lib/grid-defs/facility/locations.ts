@@ -360,6 +360,21 @@ export function locationSectionInUse(
   });
 }
 
+/** Unit of the location capacity quantity (F-19): units for a unit limit, packs for a pack limit. */
+export function capacityUnit(capacityType: string): 'units' | 'packs' | null {
+  if (capacityType === 'Maximum Unit Quantity') return 'units';
+  if (capacityType === 'Maximum Pack Quantity') return 'packs';
+  return null;
+}
+
+/** "Maximum unit quantity: 500 units", "None (unit limit off)" (F-19: the quantity has a unit). */
+export function locationCapacityLabel(capacityType: string, maxQty: number): string {
+  const unit = capacityUnit(capacityType);
+  if (!unit) return 'None (unit limit off)';
+  const name = capacityType.charAt(0) + capacityType.slice(1).toLowerCase();
+  return `${name}: ${maxQty.toLocaleString('en-US')} ${unit}`;
+}
+
 /** Legacy role column, derived from the authoritative area type. */
 export function legacyRoleFor(
   areaType: (typeof AREA_TYPES)[number],

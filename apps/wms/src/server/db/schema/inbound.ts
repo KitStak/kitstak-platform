@@ -100,6 +100,8 @@ export const receipts = wmsSchema.table(
     parentLpId: text('parent_lp_id'),
     damageReason: text('damage_reason'),
     damageImageFileId: text('damage_image_file_id'),
+    /** Weight of one received pack (a case) in pounds, from the receive drawer or the pack type (F-25). */
+    caseWeightLb: doublePrecision('case_weight_lb'),
     customerReturnReason: text('customer_return_reason'),
     actualReturnReason: text('actual_return_reason'),
     skuDetailsUpdated: bool('sku_details_updated').notNull().default(false),

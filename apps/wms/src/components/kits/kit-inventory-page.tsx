@@ -4,8 +4,9 @@
  * Kit Inventory report (`/inventory/kits`, Logiwa 07 §Kit Inventory). Rows come from
  * `kit_inventory_stats` (recalculated every 15 minutes, or now with Recalculate now).
  *   Net Kitting Capacity    = min over components of ⌊free component qty ÷ BOM qty⌋
- *   Total Inventory Capacity = Net Kitting Capacity + current kit stock
- *   Required Kitting Qty    = max(0, pending order qty − current kit stock)
+ *   Total Inventory Capacity = Net Kitting Capacity + kit stock not allocated to orders
+ *   Required Kitting Qty    = max(0, unallocated order qty − kit stock not allocated to orders)
+ * Kits already allocated to orders count in neither the demand nor the stock (F-20).
  * Selecting a kit-to-stock row enables Create work order, which opens the wizard prefilled.
  */
 import * as React from 'react';
@@ -120,7 +121,7 @@ export function buildKitInventoryColumns(): ColumnDef<KitInventoryRow, unknown>[
     qty(
       'requiredKittingQty',
       'Required Kitting Quantity',
-      'max(0, pending order quantity − current kit stock).',
+      'max(0, pending order quantity − kit stock not allocated to orders).',
       (r) =>
         r.requiredKittingQty > 0
           ? r.requiredKittingQty > r.netKittingCapacity
@@ -138,9 +139,13 @@ export function buildKitInventoryColumns(): ColumnDef<KitInventoryRow, unknown>[
     qty(
       'pendingOrderQty',
       'Pending Order Quantity',
-      'Kit units on open shipment orders (not shipped or cancelled).',
+      'Kit units on open shipment orders that are not allocated yet.',
     ),
-    qty('totalInventoryCapacity', 'Total Inventory Capacity', 'Net kitting capacity + current kit stock.'),
+    qty(
+      'totalInventoryCapacity',
+      'Total Inventory Capacity',
+      'Net kitting capacity + kit stock not allocated to orders.',
+    ),
     {
       id: 'kitType',
       accessorKey: 'kitType',
@@ -214,9 +219,8 @@ export function KitInventoryPage() {
   React.useEffect(() => {
     setSeen((prev) => new Map([...prev, ...g.rows.map((r) => [r.id, r] as const)]));
   }, [rowsKey]);
-  const selected = g.selectedIds
-    .map((id) => g.rows.find((r) => r.id === id) ?? seen.get(id))
-    .filter((r): r is KitInventoryRow => Boolean(r));
+  // Includes every matching row after "Select all N matching" (F-13).
+  const selected = g.selectedRows;
   const reason = createWoReason(selected);
   const updatedAt = stamp.data?.data.updatedAt ?? g.rows[0]?.updatedAt ?? null;
   // One time-zone policy: the warehouse zone with a suffix (the listed warehouse when there is one).

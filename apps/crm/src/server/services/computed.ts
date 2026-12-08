@@ -4,6 +4,7 @@
  */
 import type { ColumnType, Label } from '@/server/db/schema/cell-values';
 import type { ComputedValues } from './contracts/dto';
+import { stageKindOf } from './crm-model';
 import { evaluateFormula, type FormulaScalar } from './formula';
 
 export interface ComputeColumn {
@@ -133,6 +134,26 @@ function progressFor(item: ComputeItem, column: ComputeColumn, columns: readonly
 
 type MirrorAggregate = 'list' | 'sum' | 'average' | 'min' | 'max' | 'count' | 'earliest' | 'latest';
 
+/**
+ * An account's Pipeline value counts open deals only (F-12): a won or lost deal is no longer
+ * pipeline. Set with `openDealsOnly` on the mirror; the account template's `pipeline_value`
+ * column always counts this way, so boards made before the setting existed read the same.
+ */
+export function mirrorsOpenDealsOnly(column: Pick<ComputeColumn, 'key' | 'settings'>): boolean {
+  return column.key === 'pipeline_value' || (column.settings as { openDealsOnly?: unknown } | null)?.openDealsOnly === true;
+}
+
+/** The linked item's `stage` is a won or lost stage of its board. Pure. */
+export function isClosedDeal(values: Readonly<Record<string, unknown>>, columns: readonly ComputeColumn[] | undefined): boolean {
+  const stage = columns?.find((candidate) => candidate.key === 'stage' && candidate.type === 'status');
+  if (!stage) return false;
+  const value = values.stage;
+  const labelId = isRecord(value) ? value.labelId : undefined;
+  const label = labelsOf(stage.settings).find((entry) => entry.id === labelId);
+  if (!label) return false;
+  return stageKindOf({ id: label.id, name: label.name ?? '', isDone: label.isDone }) !== 'open';
+}
+
 function mirrorFor(
   item: ComputeItem,
   column: ComputeColumn,
@@ -148,9 +169,11 @@ function mirrorFor(
     ? (linked.get(item.id)?.get(settings.connectColumnKey) ?? [])
     : [];
   const values: FormulaScalar[] = [];
+  const openOnly = mirrorsOpenDealsOnly(column);
   for (const target of targets) {
     const key = settings.mirroredColumnKeys?.[target.boardId];
     if (!key) continue;
+    if (openOnly && isClosedDeal(target.values, foreignColumns.get(target.boardId))) continue;
     const targetColumn = foreignColumns.get(target.boardId)?.find((candidate) => candidate.key === key);
     if (key === 'name') values.push(target.name);
     else if (targetColumn) values.push(cellToScalar(targetColumn, target.values[key]));

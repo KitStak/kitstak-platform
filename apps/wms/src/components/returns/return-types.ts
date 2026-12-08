@@ -86,6 +86,8 @@ export interface ReturnDetail {
   readonly customerName: string | null;
   readonly fromCountry: string | null;
   readonly note: string | null;
+  /** Restock flag set at Create RMA (F-26); missing on older API responses means true. */
+  readonly restock?: boolean;
   readonly createdAt: string;
   readonly createdByName: string;
   readonly createdByEmail?: string | null;

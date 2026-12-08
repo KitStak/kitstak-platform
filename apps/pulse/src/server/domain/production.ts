@@ -28,7 +28,7 @@ import { toDayReviewDTO } from './reviews';
 import { listIndirect, listPaidHours } from './time';
 import { loadSettings } from './settings';
 import { crewJobSuggestions } from './sync-crew';
-import { buildLineReadOnly, isBuildRef, isProgramRef, jobFeed, prepLineReadOnly, programLineOrigin, TYPED_UNITS_REFUSED } from './program-feed';
+import { buildLineReadOnly, isBuildRef, isProgramRef, jobFeed, prepLineReadOnly, programLineOrigin, programMirrorsByJob, feedOf, unitsSourceRefusal } from './program-feed';
 
 type EntryRow = typeof productionEntries.$inferSelect;
 type Access = Pick<PulseAccess, 'seesMoney'>;
@@ -208,6 +208,8 @@ function programLineRefusal(row: EntryRow): string {
 
 /** The program sync writes its own lines (SQL in sync-programs.ts); a person never does. */
 const isProgramSync = (ctx: DomainContext, source: string | null | undefined): boolean => ctx.actorKind === 'integration' && source === 'projects';
+/** The warehouse sync writing what shipped (`wms:shipped:` rows). */
+const isWarehouseSync = (ctx: DomainContext, source: string | null | undefined): boolean => ctx.actorKind === 'integration' && source === 'wms';
 
 const num = (value: string | null | undefined): number => Number(value ?? 0);
 
@@ -310,13 +312,15 @@ async function writeEntry(tx: Executor, ctx: DomainContext, access: PulseAccess,
     taskUnits,
   };
   // Jobs fed by Projects builds: build lines are read only, and typed lines carry hours and crew only.
-  if (!isProgramSync(ctx, input.source ?? existing?.source)) {
+  // The warehouse sync books what shipped on a fed job that takes the warehouse bill (F-27).
+  if (!isProgramSync(ctx, input.source ?? existing?.source) && !isWarehouseSync(ctx, input.source ?? existing?.source)) {
     if (existing && isProgramRef(existing.sourceRef)) {
       const before = existing as unknown as Record<string, unknown>;
       const after = values as unknown as Record<string, unknown>;
       if (PROGRAM_LINE_FIELDS.some((field) => String(before[field] ?? '') !== String(after[field] ?? '') && !(Number.isFinite(Number(before[field])) && Number(before[field]) === Number(after[field]) && before[field] !== null && after[field] !== null))) throw conflict(programLineRefusal(existing));
-    } else if (num(values.unitsGood) > 0 && (!existing || num(existing.unitsGood) !== num(values.unitsGood) || existing.jobId !== job.id) && (await jobFeed(tx, ctx, job.id)).fed) {
-      throw invalid(TYPED_UNITS_REFUSED, { [at('unitsGood')]: TYPED_UNITS_REFUSED });
+    } else if (num(values.unitsGood) > 0 && (!existing || num(existing.unitsGood) !== num(values.unitsGood) || existing.jobId !== job.id)) {
+      const refused = unitsSourceRefusal((await jobFeed(tx, ctx, job.id)).fed, job.revenueSource);
+      if (refused) throw invalid(refused, { [at('unitsGood')]: refused });
     }
   }
   let row: EntryRow;
@@ -849,6 +853,8 @@ export const getLogGrid = scoped(async function getLogGrid(ctx: DomainContext, o
     // Floor tasks only when the project has a Floor section; done tasks only where a line of the day still uses one.
     return pickableTasks(allTasks.filter((task) => projects.has(task.projectId)), keptTaskIds).map((task) => ({ id: task.id, ref: `${task.projectKey}-${task.number}`, title: task.title, done: task.done, gone: task.gone }));
   };
+  // Where units come from on a job Projects feeds, so the grid says it before anyone types (F-27).
+  const mirrors = await programMirrorsByJob(db, ctx, jobRows.map((item) => item.job.id));
   const gridRows: LogGridRowDTO[] = jobRows.map(({ job, clientName, standardUph, unitsDone }) => ({
     jobId: job.id,
     jobNumber: job.number,
@@ -866,6 +872,7 @@ export const getLogGrid = scoped(async function getLogGrid(ctx: DomainContext, o
     hasProject: tasksOfJob(job.id).some((task) => !task.gone),
     tasks: tasksOfJob(job.id),
     lastTaskId: lastTaskOf.get(job.id) ?? null,
+    unitsFrom: unitsSourceRefusal(feedOf(mirrors.get(job.id) ?? []).fed, job.revenueSource),
   }));
   const [indirect, paid, reviewRows, crewHours] = await Promise.all([
     listIndirect(ctx, { siteId: site.id, from: date, to: date }),

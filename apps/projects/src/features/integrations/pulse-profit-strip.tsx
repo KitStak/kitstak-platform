@@ -9,14 +9,15 @@
  * licensed, not installed, or this person has no Pulse role. People who may not see money in
  * Pulse get units, hours and health only.
  */
-import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, ClipboardPen, EyeOff, Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowUpRight, ClipboardPen, EyeOff, Link2, Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { formatCents, formatMarginBp, formatQuantity, statusTone, type PulseTone } from '@kitstak/pulse-bridge/format';
 import { ProgressBar, Skeleton, cn } from '@/components/ui';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { apiGet, apiPath } from '@/lib/api-client';
 import type { PulseProfit, PulseProfitJob } from '@/server/integrations/pulse-profit';
+import { LinkPulseJobDialog } from './link-pulse-job-dialog';
 
 export const pulseProfitKey = (projectKey: string) => ['project', projectKey, 'pulse-profit'] as const;
 
@@ -128,8 +129,15 @@ function JobRow({ job, data }: { readonly job: PulseProfitJob; readonly data: Pu
   );
 }
 
+/** Who gets "Link a Pulse job" on a project (F-66): people who may change it, when Pulse answered. Pure. */
+export function canLinkPulseJob(data: Pick<PulseProfit, 'available' | 'projectId'> | undefined, canEdit: boolean): boolean {
+  return Boolean(canEdit && data?.available && data.projectId);
+}
+
 export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly projectKey: string; readonly canEdit?: boolean }) {
   const query = usePulseProfit(projectKey);
+  const queryClient = useQueryClient();
+  const [linking, setLinking] = useState(false);
   if (query.isPending) {
     return (
       <section aria-busy="true" aria-label="Loading profit from KitStak Pulse" className="rounded-xl border border-border-subtle bg-panel p-4 shadow-xs lg:col-span-2">
@@ -145,9 +153,25 @@ export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly pro
   const data = query.data;
   // A sibling app never adds noise: hidden on any failure and when Pulse is not available.
   if (!data || !data.available) return null;
-  // Nothing linked and no right to add a job: nothing useful to show.
-  if (data.jobs.length === 0 && !(canEdit && data.createJobUrl)) return null;
+  const canLink = canLinkPulseJob(data, canEdit);
+  // Nothing linked and no right to add or link a job: nothing useful to show.
+  if (data.jobs.length === 0 && !(canEdit && data.createJobUrl) && !canLink) return null;
   const totals = data.totals;
+  const linkButton = canLink ? (
+    <Button size="sm" variant={data.jobs.length === 0 ? 'secondary' : 'ghost'} onClick={() => setLinking(true)} leadingIcon={<Link2 aria-hidden />} data-testid="pulse-profit-link">
+      Link a Pulse job
+    </Button>
+  ) : null;
+  const dialog =
+    canLink && data.projectId ? (
+      <LinkPulseJobDialog
+        open={linking}
+        onOpenChange={setLinking}
+        target={{ kind: 'project', projectId: data.projectId, customerId: data.customerId }}
+        purpose="related"
+        onLinked={() => void queryClient.invalidateQueries({ queryKey: pulseProfitKey(projectKey) })}
+      />
+    ) : null;
   return (
     <section aria-labelledby="pulse-profit-title" className="overflow-hidden rounded-xl border border-border-subtle bg-panel shadow-xs lg:col-span-2" data-testid="pulse-profit">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-3">
@@ -155,24 +179,34 @@ export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly pro
           <PulseMark />
           Profit
         </h2>
-        {data.createJobUrl && data.jobs.length > 0 ? (
-          <span className="ml-auto">
-            <LinkButton href={data.createJobUrl} variant="ghost" testId="pulse-profit-add">
-              <Plus aria-hidden />
-              New job
-            </LinkButton>
+        {data.jobs.length > 0 && (linkButton || data.createJobUrl) ? (
+          <span className="ml-auto flex items-center gap-1.5">
+            {linkButton}
+            {data.createJobUrl ? (
+              <LinkButton href={data.createJobUrl} variant="ghost" testId="pulse-profit-add">
+                <Plus aria-hidden />
+                New job
+              </LinkButton>
+            ) : null}
           </span>
         ) : null}
       </header>
       {data.jobs.length === 0 ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4" data-testid="pulse-profit-empty">
           <p className="min-w-0 flex-1 basis-72 text-sm text-fg-secondary">
-            Link a Pulse job to see what this work earns after labor and materials.
+            {canLink
+              ? 'Link the Pulse job for this work, or start one, to see what it earns after labor and materials.'
+              : 'Start a Pulse job for this work to see what it earns after labor and materials.'}
           </p>
-          <LinkButton href={data.createJobUrl as string} testId="pulse-profit-create">
-            <Plus aria-hidden />
-            Track profit for this project
-          </LinkButton>
+          <span className="flex flex-wrap items-center gap-1.5">
+            {linkButton}
+            {data.createJobUrl ? (
+              <LinkButton href={data.createJobUrl} testId="pulse-profit-create">
+                <Plus aria-hidden />
+                Track profit for this project
+              </LinkButton>
+            ) : null}
+          </span>
         </div>
       ) : (
         <>
@@ -206,6 +240,7 @@ export function PulseProfitStrip({ projectKey, canEdit = false }: { readonly pro
           )}
         </>
       )}
+      {dialog}
     </section>
   );
 }

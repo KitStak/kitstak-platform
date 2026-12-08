@@ -65,6 +65,7 @@ export const RECEIPT_SORT_FIELDS = [
   'packType',
   'uomPackType',
   'uomQuantity',
+  'caseWeightLb',
   'receivedAt',
   'type',
   'skuDetailsUpdated',

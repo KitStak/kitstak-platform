@@ -158,7 +158,8 @@ const SELECT = sql.raw(`
   s.scheduled_pickup_at AS "scheduledPickupAt", s.actual_pickup_at AS "actualPickupAt", ${PARENT_LP_EXPR} AS "parentLpNumber",
   s.external_reference AS "externalReference", s.package_seq AS "packageSeq", ${SYNCED_EXPR} AS "syncedToStore",
   ${HAS_ERROR_EXPR} AS "hasCarrierError", ${LAST_ERROR_EXPR} AS "lastCarrierError", ${TRACKING_STATUS_EXPR} AS "trackingStatus",
-  s.shipment_mail_sent_at AS "shipmentMailSentAt", s.delivery_mail_sent_at AS "deliveryMailSentAt",
+  s.shipment_mail_sent_at AS "shipmentMailSentAt", s.shipment_mail_status AS "shipmentMailStatus",
+  s.shipment_mail_note AS "shipmentMailNote", s.delivery_mail_sent_at AS "deliveryMailSentAt",
   (SELECT COUNT(*) FROM shipments s2 WHERE s2.order_id = s.order_id AND s2.master_tracking_number IS NOT DISTINCT FROM s.master_tracking_number AND s2.label_type = s.label_type) AS "packageCount",
   s.end_of_day_manifest_id AS "manifestId",
   (SELECT COUNT(*) FROM shipments s3 WHERE s.label_status = 'Active' AND s3.order_id = s.order_id AND s3.id <> s.id

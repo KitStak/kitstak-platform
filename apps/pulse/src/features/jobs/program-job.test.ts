@@ -1,7 +1,7 @@
 /** The words and the card price of a program job (PULSE_PROGRAMS_SPEC 5.3, 5.4). */
 import { describe, expect, it } from 'vitest';
 import type { CardLine, CardVersion } from '@kitstak/programs-engine/types';
-import { programJobBanner, programJobPrice, programJobRedirect, programJobTabs, programPlanLines, programPriceLine, trackedProgramsLine } from './program-job';
+import { programJobBanner, programJobPrice, programJobRedirect, programJobTabs, programPlanLines, programPriceLine, trackedProgramJobLinks, trackedProgramsLine } from './program-job';
 
 const line = (variantId: string | null, unitPrice: string): CardLine => ({ id: `l-${variantId ?? 'card'}-${unitPrice}`, kind: 'per_unit', variantId, ruleId: null, unitPrice, rateCents: null, amountCents: null, prorate: false, chargeWhilePaused: false, label: null });
 const version = (number: number, effectiveFrom: string, lines: CardLine[]): CardVersion => ({ id: `v${number}`, number, effectiveFrom, lines, rules: [] });
@@ -12,6 +12,18 @@ describe('program job words', () => {
     expect(trackedProgramsLine(3)).toBe('3 programs are tracked under Programs.');
     expect(trackedProgramsLine(1)).toBe('1 program is tracked under Programs.');
     expect(trackedProgramsLine(0)).toBeNull();
+  });
+
+  it('names each tracked program with its job, so a program job is findable from Jobs (F-18)', () => {
+    const links = trackedProgramJobLinks([
+      { key: 'GLOVE', jobNumber: 'J-1040' },
+      { key: 'BTGC2', jobNumber: 'J-1003' },
+    ]);
+    expect(links.map((link) => link.label)).toEqual(['BTGC2 on J-1003', 'GLOVE on J-1040']);
+    expect(links[0]).toMatchObject({ programHref: '/programs/BTGC2', jobHref: '/jobs/J-1003?view=job' });
+    const many = Array.from({ length: 8 }, (_, index) => ({ key: `P${index}`, jobNumber: `J-${2000 + index}` }));
+    expect(trackedProgramJobLinks(many)).toHaveLength(5);
+    expect(trackedProgramJobLinks([])).toEqual([]);
   });
 
   it('says what the job holds, where plans come from, and which card prices it', () => {

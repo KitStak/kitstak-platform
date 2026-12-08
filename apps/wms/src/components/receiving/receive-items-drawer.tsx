@@ -35,6 +35,7 @@ import {
   trackingIssues,
 } from '@/lib/grid-defs/receiving/po-schemas';
 import { DateF, NumF, optionsOf, SelectF, TextF } from './fields';
+import { MAX_CASE_WEIGHT_LB, receivingFeeBandText } from '@/lib/grid-defs/receiving/case-weight';
 import {
   errorMessage,
   ProductThumb,
@@ -44,6 +45,7 @@ import {
 } from './receiving-shared';
 import { humanReasons, putawayAlgorithmLabel, shortReason } from './wizard/po-form-model';
 import { DisabledReason } from '@/components/ui/tooltip';
+import { formatPackTotals, sumByPack } from '@/lib/pack-qty';
 
 const lineSchema = z.object({
   include: z.boolean(),
@@ -63,6 +65,8 @@ const lineSchema = z.object({
   damageImageName: z.string().nullable(),
   serials: z.array(z.string()),
   note: z.string().max(500, 'Use at most 500 characters').nullable(),
+  /** Weight of one received pack (a case), pounds (F-25). Prefilled from the pack type. */
+  caseWeightLb: z.number().nullable().optional(),
   /** Set while the location is the putaway suggestion (cleared on a manual pick). */
   fromSuggestion: z.boolean(),
   /** What the putaway suggestion was computed with (sent so the server re-runs the same one). */
@@ -100,6 +104,11 @@ export function receiveFormSchema(lines: readonly PoLineRow[], today: string = t
         if (!l.locationId) at('locationId', 'Choose a receiving location');
         if (l.lpMode === 'existing' && !l.lpId) at('lpId', 'Scan or choose an LP');
         if (l.lpMode === 'new' && !l.lpTypeId) at('lpTypeId', 'Choose an LP type');
+        if (l.caseWeightLb != null && !(l.caseWeightLb > 0 && l.caseWeightLb <= MAX_CASE_WEIGHT_LB))
+          at(
+            'caseWeightLb',
+            `Enter a case weight from 0.01 to ${MAX_CASE_WEIGHT_LB.toLocaleString('en-US')} lb`,
+          );
         const remaining = Math.max(0, row.orderedQuantity - row.receivedQuantity);
         if ((l.quantity ?? 0) > remaining && !v.allowOverReceipt)
           at('quantity', `Only ${remaining} remaining. Confirm the over-receipt below to receive more.`);
@@ -493,6 +502,18 @@ function LineCard({
     else if (current?.type === 'live') form.clearErrors(path);
   }, [qtyInvalid, index, form]);
   const needSerials = qty * line.uomQuantity;
+  const caseWeight = useWatch({ control: form.control, name: `lines.${index}.caseWeightLb` });
+  // F-25: the receiving fee's weight band before the bill, from the client's rate card.
+  const caseWeightHint =
+    receivingFeeBandText({
+      caseWeightLb: caseWeight ?? null,
+      productWeightLb: line.productWeightLb ?? null,
+      uomQuantity: line.uomQuantity,
+      breaksLb: po.receivingWeightBreaksLb ?? [],
+    }) ??
+    (line.caseWeightLb === null || line.caseWeightLb === undefined
+      ? `Weight of one ${line.packType.toLowerCase()}. Saved to the product when it has none.`
+      : `Weight of one ${line.packType.toLowerCase()}.`);
 
   return (
     <section
@@ -651,7 +672,16 @@ function LineCard({
                 )}
               </FormField>
             ) : null}
-            <TextF name={p('note')} label="Note" maxLength={500} className="md:col-span-3" />
+            <NumF
+              name={p('caseWeightLb')}
+              label="Case weight (lb)"
+              decimals={2}
+              min={0}
+              max={MAX_CASE_WEIGHT_LB}
+              placeholder="Not set"
+              description={caseWeightHint}
+            />
+            <TextF name={p('note')} label="Note" maxLength={500} className="md:col-span-2" />
           </FormGrid>
         </div>
       ) : null}
@@ -714,6 +744,7 @@ function defaultsFor(po: PoDetail, onlyLineId?: string | null): ReceiveForm {
         damageImageName: null,
         serials: advised,
         note: null,
+        caseWeightLb: l.caseWeightLb ?? null,
         fromSuggestion: false,
         suggestBasis: null,
         suggestedIds: [],
@@ -725,6 +756,8 @@ function defaultsFor(po: PoDetail, onlyLineId?: string | null): ReceiveForm {
 export interface ReceiveSummary {
   readonly lines: number;
   readonly units: number;
+  /** "2,400 Case, 30 Each": the selected quantities in each line's pack type (F-19). */
+  readonly amount: string;
   /** What still needs an explicit confirm (over-receipt / expired lot), else null. */
   readonly needsConfirm: string | null;
 }
@@ -771,6 +804,14 @@ function ReceiveItemsForm({
   );
   const included = (values.lines ?? []).filter((l) => l.include);
   const totalUnits = included.reduce((s, l) => s + Math.max(0, l.quantity ?? 0), 0);
+  const amount = formatPackTotals(
+    sumByPack(
+      included.map((l) => ({
+        packType: byId.get(l.lineId ?? '')?.packType,
+        qty: Math.max(0, l.quantity ?? 0),
+      })),
+    ),
+  );
   const today = todayIn();
   const expiredLines = included.filter(
     (l) => byId.get(l.lineId ?? '')?.tracking.expiry && isExpired(l.expiryDate, today),
@@ -782,8 +823,8 @@ function ReceiveItemsForm({
         ? 'Confirm the expired lot'
         : null;
   React.useEffect(
-    () => onSummary({ lines: included.length, units: totalUnits, needsConfirm }),
-    [included.length, totalUnits, needsConfirm, onSummary],
+    () => onSummary({ lines: included.length, units: totalUnits, amount, needsConfirm }),
+    [included.length, totalUnits, amount, needsConfirm, onSummary],
   );
   const [pendingLines, setPendingLines] = React.useState<ReadonlySet<string>>(() => new Set());
   const reportPending = React.useCallback((lineId: string, pending: boolean) => {
@@ -829,6 +870,7 @@ function ReceiveItemsForm({
               damageImageFileId: l.damageReason ? l.damageImageFileId : null,
               serials: l.serials,
               note: l.note,
+              caseWeightLb: l.caseWeightLb ?? null,
               fromSuggestion: l.fromSuggestion,
               suggestBasis: l.suggestBasis,
             })),
@@ -1007,8 +1049,7 @@ export function ReceiveItemsDrawer({
             >
               <span className="flex items-center gap-2 whitespace-nowrap">
                 <PackageCheck className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                {summary.lines} line{summary.lines === 1 ? '' : 's'} · {summary.units.toLocaleString()} units
-                selected
+                {summary.lines} line{summary.lines === 1 ? '' : 's'} · {summary.amount} selected
               </span>
               {/* The reason Receive is disabled is always visible in full (wraps, never truncates). */}
               {!busy && (blocked ?? summary.needsConfirm) ? (

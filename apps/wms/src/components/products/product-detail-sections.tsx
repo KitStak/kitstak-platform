@@ -449,11 +449,18 @@ export function PackTypesTab({
 
 export function InventoryTab({ data }: { readonly data: D }) {
   const fmt = useFormat();
+  const isKit = data.product.productCategory === 'Kit' || data.product.isKit;
   return (
     <div className="flex flex-col gap-4">
       <Section
         title="Available to promise by warehouse"
-        description="Current ATP = undamaged on hand − open order demand (allocated or not). Planned ATP adds open purchase orders. The header's Unallocated figure is on hand − allocated − damaged, so it can be higher than ATP while orders wait for allocation."
+        description={
+          data.product.isKit && data.product.kitType === 'Kit to Order'
+            ? 'A Kit to Order kit has no stock of its own: ATP and Pickable are the whole kits its components cover after their own open orders. Buildable is the kits the free component stock builds now.'
+            : isKit
+              ? 'Current ATP = built kits on hand − open order demand. Buildable is the kits the free component stock builds now, so a negative ATP with Buildable above it can be covered by a work order.'
+              : "Current ATP = undamaged on hand − open order demand (allocated or not). Planned ATP adds open purchase orders. The header's Unallocated figure is on hand − allocated − damaged, so it can be higher than ATP while orders wait for allocation."
+        }
       >
         <MiniTable
           rows={data.atp}
@@ -484,6 +491,16 @@ export function InventoryTab({ data }: { readonly data: D }) {
             },
             { key: 'pickable', label: 'Pickable', align: 'right', render: (r) => fmt.quantity(r.pickable) },
             { key: 'openPo', label: 'Inbound (PO)', align: 'right', render: (r) => fmt.quantity(r.openPo) },
+            ...(isKit
+              ? [
+                  {
+                    key: 'buildable',
+                    label: 'Buildable',
+                    align: 'right' as const,
+                    render: (r: D['atp'][number]) => fmt.quantity(r.buildable ?? 0),
+                  },
+                ]
+              : []),
             {
               key: 'atp',
               label: 'Current ATP',
@@ -749,7 +766,9 @@ function KitLimitMessage({
     return (
       <p className={className}>
         {zero
-          ? 'No component has enough stock for one kit.'
+          ? components.some((c) => c.onHand > c.available)
+            ? 'No component has enough free stock for one kit. Stock that is allocated, damaged or in a locked location does not count.'
+            : 'No component has enough stock for one kit.'
           : 'Every component runs out at the same number of kits.'}
       </p>
     );
