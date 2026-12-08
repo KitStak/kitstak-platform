@@ -80,6 +80,16 @@ export const LEGACY_TAB_REDIRECTS: readonly LegacyTabRedirect[] = [
   { source: "/settings", tab: "audit", destination: "/settings/audit" },
 ];
 
+/**
+ * The menu calls the section Fulfillment, so people type `/fulfillment/orders`. Shipment orders live
+ * at `/orders` (F-59). Temporary, so a real Fulfillment route can take the path later.
+ */
+export const FULFILLMENT_REDIRECTS: readonly Redirect[] = [
+  { source: "/fulfillment", destination: "/orders", permanent: false },
+  { source: "/fulfillment/orders", destination: "/orders", permanent: false },
+  { source: "/fulfillment/orders/:path*", destination: "/orders/:path*", permanent: false },
+];
+
 const APP_DIR = path.join(process.cwd(), "src", "app");
 const ROUTE_ROOTS = [APP_DIR, path.join(APP_DIR, "(app)")];
 const PAGE_FILES = ["page.tsx", "page.ts", "page.jsx", "page.js"];
@@ -184,7 +194,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [...buildLegacyRedirects(), ...buildAliasRedirects()];
+    return [...buildLegacyRedirects(), ...FULFILLMENT_REDIRECTS, ...buildAliasRedirects()];
   },
 };
 

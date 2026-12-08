@@ -35,6 +35,7 @@ import { useShellStore } from './store';
 import { TopNav } from './top-nav/top-nav';
 import { UserMenu } from './user-menu';
 import { NotificationsRealtime } from '@/features/notifications';
+import { GUIDE_PARAM } from '@/features/home/format';
 import { useSetupGuideAction } from '@/features/home/use-setup-guide';
 
 /** Cross-app origins for the shared AppSwitcher (BLUEPRINT.md §6); dev defaults match the dev ports. */
@@ -67,7 +68,8 @@ function HelpMenu() {
           onSelect={() => {
             // Un-dismiss first so the card is visible when Home renders (org-level write).
             if (canManageGuide) setupGuide.mutate({ action: 'restore' });
-            router.push(routes.home(org.slug));
+            // ?guide=open shows the guide even when it is complete, as the finished checklist.
+            router.push(`${routes.home(org.slug)}?${GUIDE_PARAM}=open`);
           }}
         >
           Setup guide

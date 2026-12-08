@@ -5,7 +5,7 @@ section: Views
 order: 20
 ---
 
-The **Board** tab shows a project's tasks as cards in columns, one column per status, left to right. Drag a card to another column to change its status. Swimlanes split the board into rows by person, priority or label.
+The **Board** view shows a project's tasks as cards in columns, one column per status, left to right. Drag a card to another column to change its status. Swimlanes split the board into rows by person, priority or label.
 
 ## Before you start
 

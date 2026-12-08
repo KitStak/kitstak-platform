@@ -379,6 +379,8 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   );
   // Filters were just cleared: the old (empty) rows are not the answer yet.
   const bodyLoading = loading || (refreshing && data.length === 0 && !filtered);
+  // No row matches: the "no match" state stands alone, without a header row over it.
+  const noRows = !bodyLoading && !error && pageIds.length === 0;
   const exportMode = props.exportMode ?? 'auto';
   const excelKey = props.exportGridKey ?? gridKey;
   const excelQuery = props.exportQuery ?? props.queryString;
@@ -453,7 +455,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         />
         <HeaderDndContext table={table} onReorder={reorder}>
           <div className="relative flex min-h-0 flex-1 flex-col">
-            {props.hideToolbar ? (
+            {props.hideToolbar && !noRows ? (
               // External toolbar (useGrid + GridToolbar): pin the chooser to the header row's right end (Logiwa parity).
               <div
                 className={cn(
@@ -518,13 +520,15 @@ export function DataGrid<T>(props: DataGridProps<T>) {
                   refreshing && '[&>tbody]:opacity-60',
                 )}
               >
-                <DataGridHeader
-                  table={table}
-                  sort={sort}
-                  onSort={(field, additive) => setSort(nextSort(sort, field, additive))}
-                  onReorder={reorder}
-                  stickyRightOffset={stickyRightOffset}
-                />
+                {noRows ? null : (
+                  <DataGridHeader
+                    table={table}
+                    sort={sort}
+                    onSort={(field, additive) => setSort(nextSort(sort, field, additive))}
+                    onReorder={reorder}
+                    stickyRightOffset={stickyRightOffset}
+                  />
+                )}
                 <DataGridBody
                   table={table}
                   density={density}

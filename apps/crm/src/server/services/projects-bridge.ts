@@ -19,6 +19,7 @@ import {
   listOrgPeople,
   listWritableProjects,
   pmAvailability,
+  queueDealWonCheck,
   removeLink,
   rowsOf,
   type BridgeExecutor,
@@ -271,7 +272,8 @@ export async function unlinkItemWork(ctx: ServiceContext, itemId: string, linkId
 
 /**
  * Automation hook: a status-type stage/status/health column changed on an item. Refreshes the
- * cached stage on every Projects link to it and queues an event for Projects automations.
+ * cached stage on every Projects link to it and queues an event for Projects automations. A deal
+ * stage change also wakes the org's "Deal won" recipes in Projects (F-44).
  * Runs inside the CRM write's transaction (the bridge uses a SAVEPOINT) and never throws.
  */
 export async function notifyProjectsOfStageChange(
@@ -300,6 +302,15 @@ export async function notifyProjectsOfStageChange(
         title: item.name,
         status: status.label,
         url,
+        actorId: ctx.userId,
+      });
+    }
+    // A deal that moves stage may now be won: wake the org's "Deal won" recipes in Projects.
+    if (item.kind === 'deals' && change.columnKey === 'stage') {
+      await queueDealWonCheck(db, {
+        orgId: ctx.orgId,
+        dealId: change.itemId,
+        title: item.name,
         actorId: ctx.userId,
       });
     }

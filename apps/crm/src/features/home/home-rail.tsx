@@ -13,7 +13,7 @@ import { EntityIcon } from '@/features/shell/entity-icon';
 import { useCan, useOrg } from '@/features/shell/org-context';
 import { entityHref, routes } from '@/features/shell/routes';
 import { useShellStore } from '@/features/shell/store';
-import { formatRelativeTime, unusedTemplates } from './format';
+import { formatRelativeTime, homeTemplateOffers } from './format';
 
 /** Template center deep link (handled by WizardDeepLink in the app shell). */
 const templateCenterHref = routes.templates;
@@ -21,12 +21,12 @@ const templateCenterHref = routes.templates;
 const INBOX_PREVIEW = 4;
 const TEMPLATE_LIMIT = 4;
 
-/** Templates for boards this org does not have yet. */
+/** Templates for an org with no boards yet (none once a board exists). */
 function useTemplateOffers() {
   const templates = useBoardTemplates();
   const boards = useBoards();
   const list = useMemo(
-    () => unusedTemplates(templates.data ?? [], boards.data ?? []).slice(0, TEMPLATE_LIMIT),
+    () => homeTemplateOffers(templates.data ?? [], boards.data ?? []).slice(0, TEMPLATE_LIMIT),
     [boards.data, templates.data],
   );
   return { list, isPending: templates.isPending || boards.isPending };

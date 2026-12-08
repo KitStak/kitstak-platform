@@ -6,6 +6,7 @@ import {
   isSameLabel,
   NO_MATCH_HINT,
   noMatchTitle,
+  showAllChip,
   statusChips,
   visibleChips,
 } from '@/lib/list-state';
@@ -70,6 +71,27 @@ describe('statusChips', () => {
       { status: 'Completed', count: 4, active: false },
     ]);
     expect(statusChips(['Pending'], {}, [])).toEqual([]);
+  });
+});
+
+describe('showAllChip', () => {
+  it('hides All when one status chip already counts every row', () => {
+    expect(showAllChip([{ count: 7, active: false }], 7)).toBe(false);
+    expect(showAllChip([{ count: 5, active: true }], 5)).toBe(false);
+  });
+
+  it('keeps All when it adds a number, or when the total is unknown', () => {
+    expect(
+      showAllChip(
+        [
+          { count: 4, active: false },
+          { count: 3, active: false },
+        ],
+        7,
+      ),
+    ).toBe(true);
+    expect(showAllChip([{ count: 4, active: true }], 7)).toBe(true);
+    expect(showAllChip([{ count: 4, active: false }], undefined)).toBe(true);
   });
 });
 

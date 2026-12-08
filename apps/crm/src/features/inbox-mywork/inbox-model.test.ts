@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { collapseText, isUnreadForMe, needsCollapse, plainTextToDoc, splitMentions } from './inbox-model';
+import {
+  collapseText,
+  isUnreadForMe,
+  needsCollapse,
+  plainTextToDoc,
+  showBoardFilter,
+  splitMentions,
+} from './inbox-model';
 
 describe('plainTextToDoc', () => {
   it('turns lines into paragraphs and trims outer whitespace', () => {
@@ -66,5 +73,17 @@ describe('isUnreadForMe', () => {
   });
   it('ignores optimistic replies', () => {
     expect(isUnreadForMe({ id: 'temp-1', readByMe: false, author: author('ethan') }, 'me')).toBe(false);
+  });
+});
+
+describe('showBoardFilter (F-43)', () => {
+  it('hides a board filter with only one board to pick', () => {
+    expect(showBoardFilter(0, false)).toBe(false);
+    expect(showBoardFilter(1, false)).toBe(false);
+  });
+
+  it('shows it with two or more boards, or while a board is picked', () => {
+    expect(showBoardFilter(2, false)).toBe(true);
+    expect(showBoardFilter(1, true)).toBe(true);
   });
 });

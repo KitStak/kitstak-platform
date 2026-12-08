@@ -18,6 +18,11 @@ describe('salesDashboardWidgets', () => {
     expect([...covered.values()].every((count) => count === 1)).toBe(true);
   });
 
+  it('leaves lost deals out of the funnel (KS-07)', () => {
+    const funnel = widgets.find((widget) => widget.type === 'funnel');
+    expect(funnel?.config).toMatchObject({ excludeLabelIds: ['lost'] });
+  });
+
   it('shows the stages once', () => {
     const byStage = widgets.filter((widget) => 'groupByColumnKey' in widget.config && widget.config.groupByColumnKey === 'stage');
     expect(byStage.map((widget) => widget.type)).toEqual(['funnel']);

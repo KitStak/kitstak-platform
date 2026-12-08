@@ -143,12 +143,16 @@ test.describe('smoke', () => {
       await expect(page.getByTestId('board-card').first()).toBeVisible();
       // Warm each tab once (dev servers compile on first visit).
       for (const tab of ['list', 'table', 'board'] as const) {
+        // Views share one switcher: open it, then pick the view.
+        await page.getByTestId('project-view-menu').click();
         await page.getByTestId(`project-tab-${tab}`).click();
         await expect(page.getByTestId(tab === 'board' ? 'board-card' : tab === 'list' ? 'list-row' : 'table-row').first()).toBeVisible();
       }
       const budget = Number(process.env.E2E_TAB_BUDGET_MS ?? 1500);
       for (const tab of ['list', 'table', 'board'] as const) {
         const started = Date.now();
+        // Views share one switcher: open it, then pick the view.
+        await page.getByTestId('project-view-menu').click();
         await page.getByTestId(`project-tab-${tab}`).click();
         await expect(page.getByTestId(tab === 'board' ? 'board-card' : tab === 'list' ? 'list-row' : 'table-row').first()).toBeVisible();
         expect(Date.now() - started, `${tab} tab switch`).toBeLessThan(budget);
