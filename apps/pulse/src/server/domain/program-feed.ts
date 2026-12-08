@@ -23,6 +23,18 @@ export const isPrepRef = (ref: string | null | undefined): boolean => typeof ref
 export const isProgramRef = (ref: string | null | undefined): boolean => isBuildRef(ref) || isFeeRef(ref) || isPrepRef(ref);
 
 export const TYPED_UNITS_REFUSED = 'Units for this job come from builds in Projects.';
+export const TYPED_UNITS_FROM_WAREHOUSE = 'Units for this job come from what the warehouse ships.';
+
+/**
+ * Where a job's units come from when a person may not type them (F-27), or null when they may.
+ * Units are typed on every job Projects does not feed. On a job Projects feeds they come from
+ * builds, unless the job takes the warehouse bill: then the warehouse sync books what shipped.
+ * Pure, so the refusal and the Log work grid say the same thing.
+ */
+export function unitsSourceRefusal(fed: boolean, revenueSource: string | null | undefined): string | null {
+  if (!fed) return null;
+  return revenueSource === 'wms_bill' ? TYPED_UNITS_FROM_WAREHOUSE : TYPED_UNITS_REFUSED;
+}
 export const buildLineReadOnly = (buildKey: string | null): string =>
   `This line comes from build ${buildKey ?? 'a build'} in Projects. Change it there.`;
 export const feeReadOnly = (programKey: string | null): string =>

@@ -1424,9 +1424,11 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                   (parseTyped(line.values.unitsGood) ?? 0) > 0 ||
                   (parseTyped(line.values.unitsScrap) ?? 0) > 0 ||
                   (parseTyped(line.values.unitsRework) ?? 0) > 0;
+                // On a job Projects feeds, units are not typed: the cells say where they come from (F-27).
+                const unitsLocked = !origin && Boolean(row.unitsFrom);
                 const input = (
                   field: LineField,
-                  extra?: { placeholder?: string; className?: string; text?: boolean },
+                  extra?: { placeholder?: string; className?: string; text?: boolean; locked?: boolean },
                 ) => (
                   <label className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-xs text-fg-muted xl:sr-only">{FIELD_LABELS[field]}</span>
@@ -1437,7 +1439,8 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                       aria-invalid={line.status === 'error' || undefined}
                       inputMode={extra?.text ? 'text' : 'decimal'}
                       autoComplete="off"
-                      disabled={disabled}
+                      disabled={disabled || Boolean(extra?.locked)}
+                      title={extra?.locked ? (row.unitsFrom ?? undefined) : undefined}
                       value={line.values[field]}
                       placeholder={extra?.placeholder}
                       onChange={(event) => setField(line.key, field, event.target.value)}
@@ -1495,12 +1498,12 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                       )}
                     </div>
                     {showUnits ? (
-                      input('unitsGood', { placeholder: '0' })
+                      input('unitsGood', { placeholder: unitsLocked ? 'Synced' : '0', locked: unitsLocked })
                     ) : (
                       <span className="hidden xl:block" />
                     )}
-                    {showUnits ? input('unitsScrap') : <span className="hidden xl:block" />}
-                    {showUnits ? input('unitsRework') : <span className="hidden xl:block" />}
+                    {showUnits ? input('unitsScrap', { locked: unitsLocked }) : <span className="hidden xl:block" />}
+                    {showUnits ? input('unitsRework', { locked: unitsLocked }) : <span className="hidden xl:block" />}
                     <label className="flex min-w-0 flex-col gap-1 md:col-span-2 xl:col-span-1">
                       <span className="text-xs text-fg-muted xl:sr-only">Labor class</span>
                       <ClassSelect
@@ -1645,6 +1648,15 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                           in the pace, so a setup day does not make the job look slow.
                         </p>
                       </div>
+                    ) : null}
+                    {first && row.unitsFrom && !jobLines.some((item) => fromProjects(item)) ? (
+                      <p
+                        data-testid={`log-units-from-${row.jobNumber}`}
+                        className="col-span-full flex items-start gap-1.5 text-xs text-fg-muted xl:pl-[204px]"
+                      >
+                        <Repeat aria-hidden className="mt-px size-3.5 shrink-0" />
+                        <span>{row.unitsFrom} Type your crew’s hours here.</span>
+                      </p>
                     ) : null}
                     {firstFromProjects && origin ? (
                       <p
