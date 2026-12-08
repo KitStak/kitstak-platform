@@ -12,6 +12,7 @@ import { todayIn } from '@kitstak/programs-engine/schedule';
 import { monthOf } from '@kitstak/programs-engine/calendar';
 import type { Cents, IsoDate, IsoMonth, ProgramCalendar } from '@kitstak/programs-engine/types';
 import { db, type Executor } from '@/server/db';
+import { setProgramClockOverride } from '@/server/db/program-clock';
 import { orgCalendar, programSettings, projects, type Project, type ProgramSettingsRow } from '@/server/db/schema';
 import { DomainError, notFound } from '@/server/errors';
 import { DEFAULT_PROGRAM_TIMEZONE } from '@/lib/constants';
@@ -25,10 +26,12 @@ let clock: () => Date = () => new Date();
 /** Test and seed hook: make every program "now" read from `fn` (restore with `resetProgramClock`). */
 export function setProgramClock(fn: () => Date): void {
   clock = fn;
+  setProgramClockOverride(fn);
 }
 
 export function resetProgramClock(): void {
   clock = () => new Date();
+  setProgramClockOverride(null);
 }
 
 export function programNow(): Date {
