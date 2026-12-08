@@ -64,3 +64,11 @@ export function splitMentions(
 export function isUnreadForMe(update: Pick<UpdateDto, 'id' | 'readByMe' | 'author'>, meId: string): boolean {
   return !update.readByMe && update.author?.id !== meId && !update.id.startsWith('temp-');
 }
+
+/**
+ * A board filter is only worth showing with two or more boards to pick from. It stays while a
+ * board is picked, so the filter can always be cleared.
+ */
+export function showBoardFilter(boardCount: number, active: boolean): boolean {
+  return active || boardCount >= 2;
+}

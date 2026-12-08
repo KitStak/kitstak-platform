@@ -161,6 +161,32 @@ describe('computeInsight', () => {
     expect(result.series[2]?.value).toBe(900);
   });
 
+  it('leaves closed-lost deals out of the funnel even when the widget does not exclude them (KS-07)', () => {
+    // The onboarding Sales Dashboard funnel was saved without excludeLabelIds, so every lost deal
+    // was counted as having reached Won, and stage counts did not match the Deals board.
+    const result = run('funnel', { groupByColumnKey: 'stage', valueColumnKey: 'value', aggregate: 'sum' });
+    expect(result.series.map((point) => [point.key, point.count])).toEqual([['lead', 5], ['proposal', 4], ['won', 2]]);
+    // "Here now" matches the board's lanes: 1 lead, 2 proposals, 2 won.
+    expect(result.series.map((point) => point.stack?.current)).toEqual([1, 2, 2]);
+  });
+
+  it('keeps every stage in the funnel when no stage is marked done', () => {
+    const plain = column('stage', 'status', {
+      labels: [
+        { id: 'a', name: 'A', color: 'sky', position: 0 },
+        { id: 'b', name: 'B', color: 'blue', position: 1 },
+      ],
+    });
+    const result = computeInsight({
+      kind: 'funnel',
+      settings: parseWidgetSettings({ groupByColumnKey: 'stage' }),
+      filters: { personIds: [] },
+      dataset: { ...dataset, columns: [plain], items: [deal('a', 1, '2026-11-01', 'u1'), deal('b', 1, '2026-11-01', 'u1')] },
+      now: NOW,
+    });
+    expect(result.series.map((point) => [point.key, point.count])).toEqual([['a', 2], ['b', 1]]);
+  });
+
   it('forecasts pipeline, weighted and won value by close month with an overdue bucket', () => {
     const result = run('forecast', { groupByColumnKey: 'stage', valueColumnKey: 'value', probabilityColumnKey: 'probability', dateColumnKey: 'close', excludeLabelIds: ['lost'], months: 3 });
     expect(result.forecast.map((bucket) => bucket.key)).toEqual(['overdue', '2026-11', '2026-12', '2027-01']);
