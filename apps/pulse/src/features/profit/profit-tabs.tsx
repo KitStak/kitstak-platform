@@ -2,16 +2,21 @@
 /** The Profit tabs (Jobs, Clients, Job types, ...). Each is a URL that keeps the period and the filters. */
 import { useSearchParams } from 'next/navigation';
 import { RouteTabs } from '@/components/pulse/route-tabs';
-import { PROFIT_VIEWS, routes, type ProfitView } from '@/lib/routes';
+import { routes, type ProfitView } from '@/lib/routes';
 import { useShell } from '@/features/shell/shell-context';
-import { VIEW_LABELS } from './profit-model';
+import { VIEW_LABELS, profitTabs } from './profit-model';
 import { buildQuery } from './use-query-state';
 
-export function ProfitTabs({ active }: { readonly active: ProfitView }) {
+export interface ProfitTabsProps {
+  readonly active: ProfitView;
+  /** How many sites, job types and extra services there are; `null` when unknown. A tab with one row or none is left out. */
+  readonly counts: { readonly sites: number | null; readonly jobTypes: number | null; readonly services: number | null };
+}
+
+export function ProfitTabs({ active, counts }: ProfitTabsProps) {
   const params = useSearchParams();
   const shell = useShell();
-  // Programs come from KitStak Projects: the tab shows when Projects is connected.
-  const views = PROFIT_VIEWS.filter((id) => id !== 'program' || shell.integrations.projects || active === 'program');
+  const views = profitTabs({ active, projects: shell.integrations.projects, ...counts });
   return (
     <RouteTabs
       label="Profit views"

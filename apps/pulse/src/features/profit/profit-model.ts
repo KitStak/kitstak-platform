@@ -41,6 +41,34 @@ export const VIEW_NOUN: Readonly<Record<ProfitGroup, string>> = {
   day: 'day',
 };
 
+const PROFIT_TAB_ORDER: readonly ProfitGroup[] = ['job', 'client', 'type', 'service', 'site', 'program', 'month', 'week', 'day'];
+
+export interface ProfitTabsInput {
+  readonly active: ProfitGroup;
+  /** Programs come from KitStak Projects: the tab needs Projects connected. */
+  readonly projects: boolean;
+  /** How many sites, job types (archived too) and extra services (inactive too) the workspace has. `null` when the list could not be read. */
+  readonly sites: number | null;
+  readonly jobTypes: number | null;
+  readonly services: number | null;
+}
+
+/**
+ * The Profit tabs worth drawing (docs/design/UI-NOISE.md rule 4). A grouping with one thing in it
+ * is one row that repeats the total, and one with nothing is always empty, so neither gets a tab.
+ * The open tab always stays, so a saved link keeps its place.
+ */
+export function profitTabs(input: ProfitTabsInput): ProfitGroup[] {
+  const more = (count: number | null, least: number) => count === null || count >= least;
+  const shown: Partial<Record<ProfitGroup, boolean>> = {
+    type: more(input.jobTypes, 2),
+    service: more(input.services, 1),
+    site: more(input.sites, 2),
+    program: input.projects,
+  };
+  return PROFIT_TAB_ORDER.filter((id) => id === input.active || shown[id] !== false);
+}
+
 export const TIME_GROUPS: readonly ProfitGroup[] = ['month', 'week', 'day'];
 export const isTimeGroup = (by: ProfitGroup): boolean => TIME_GROUPS.includes(by);
 
