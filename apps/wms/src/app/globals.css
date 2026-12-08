@@ -445,8 +445,12 @@ html[data-route-pending] #main-content {
   }
 }
 /* One primary on screen (docs/design/UI-NOISE.md rule 3): while a list's empty state shows its
-   primary button, the page header hides its copy of the same action (PageHeader `primary`). */
-main:has([data-list-empty] .bg-primary) [data-slot='page-primary'] {
+   primary button, the page header hides its copy of the same action (PageHeader `primary`).
+   Only a primary button in the empty state's own action slot counts (not a badge or dot that
+   happens to use the brand colour), and a pinned header primary (PageHeader `pinPrimary`) is
+   never hidden: that page decides for itself (F-30). */
+main:has([data-list-empty] [data-slot='empty-action'] .bg-primary)
+  [data-slot='page-primary']:not([data-pinned]) {
   display: none;
 }
 /* Grid: a row the page points at (DataGrid `highlightRowId`) flashes once. */
