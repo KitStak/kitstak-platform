@@ -7,7 +7,7 @@ import { formatCompact, formatExact, formatPercent, resolveFormat } from '../lib
 import { Legend, NoDataState, TooFewState } from './shared';
 import type { WidgetRenderProps } from './types';
 import { useElementSize } from './use-element-size';
-import { rankedRows } from '../lib/quiet';
+import { funnelStageNow, rankedRows } from '../lib/quiet';
 
 export function BatteryWidget({ insight, settings, filtered, onConfigure }: WidgetRenderProps) {
   const [ref, size] = useElementSize<HTMLDivElement>();
@@ -107,6 +107,11 @@ export function FunnelWidget({ insight, settings, filtered, onConfigure }: Widge
           const color = seriesColor(stage.color, index, settings.colorOverrides, stage.key);
           const width = Math.max((stage.count / top) * 100, 6);
           const previous = stages[index - 1];
+          const now = funnelStageNow({
+            current: stage.stack?.current ?? 0,
+            value: stage.value,
+            hasValueColumn: Boolean(settings.valueColumnKey),
+          });
           return (
             <li key={stage.key} className="flex shrink-0 flex-col">
               {index > 0 ? (
@@ -128,7 +133,7 @@ export function FunnelWidget({ insight, settings, filtered, onConfigure }: Widge
                     tabIndex={0}
                     className="flex shrink-0 items-center justify-end rounded-sm px-2 text-sm font-semibold tabular-nums outline-none transition-[width,filter] duration-[var(--duration-slower)] ease-out hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     style={{ width: `calc((100% - 150px) * ${(width / 100).toFixed(4)})`, minWidth: 36, height: barHeight, background: cssColor(color), color: cssFg(color) }}
-                    aria-label={`${stage.label}: ${stage.count} reached, ${formatCompact(stage.value, format)} in stage now`}
+                    aria-label={`${stage.label}: ${stage.count} reached, ${now.count} here now`}
                   >
                     {stage.count}
                   </span>
@@ -137,8 +142,10 @@ export function FunnelWidget({ insight, settings, filtered, onConfigure }: Widge
                   <span className="truncate text-sm font-medium text-fg" title={stage.label}>
                     {stage.label}
                   </span>
-                  <span className="truncate text-xs text-fg-muted tabular-nums">
-                    <span className="font-medium text-fg-secondary">{formatCompact(stage.value, format)}</span> in stage now
+                  <span className="truncate text-xs text-fg-muted tabular-nums" data-testid="funnel-stage-now">
+                    {/* The count here now is what the board's lane shows; the bar is cumulative. */}
+                    <span className="font-medium text-fg-secondary">{now.count.toLocaleString('en-US')}</span> here now
+                    {now.value !== null ? <> · {formatCompact(now.value, format)}</> : null}
                   </span>
                 </span>
               </div>
