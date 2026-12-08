@@ -5,6 +5,7 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import { PO_TYPES } from '@/lib/enums';
+import { zonedToUtc } from '@/lib/grid-defs/jobs/schedule';
 import { AppError } from '@/server/api/errors';
 import * as schema from '@/server/db/schema';
 import { changeLog } from '@/server/domain';
@@ -21,6 +22,29 @@ const dateIso = (v: unknown): string | null => {
   if (Number.isNaN(t)) throw new AppError('VALIDATION', `"${s}" is not a valid date`);
   return new Date(t).toISOString();
 };
+
+/**
+ * A day typed in the file ("2026-12-15", "12/15/2026") as the start of that day in the
+ * warehouse's time zone, so the PO shows the same day the operator typed (a bare UTC midnight
+ * read as the day before in US warehouses). Cells with a time keep their instant.
+ */
+export function warehouseDayIso(v: unknown, timeZone: string): string | null {
+  const s = str(v);
+  if (!s) return null;
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  const ymd = day
+    ? [Number(day[1]), Number(day[2]), Number(day[3])]
+    : us
+      ? [Number(us[3]), Number(us[1]), Number(us[2])]
+      : null;
+  if (!ymd) return dateIso(s);
+  try {
+    return zonedToUtc(ymd[0] as number, ymd[1] as number, ymd[2] as number, 0, timeZone).toISOString();
+  } catch {
+    return dateIso(s);
+  }
+}
 
 /** Calendar-date cell (expiry): stored as YYYY-MM-DD, never an instant (no timezone drift). Excel serials and "5/28/2027" are read as that local day. */
 export const dayOf = (v: unknown): string | null => {
@@ -130,8 +154,9 @@ export const handler: ImportHandler = {
         clientId: client.id,
         code,
         poType: resolvePoType(str(row.poType)),
-        poDate: new Date().toISOString(),
-        plannedReceivingDate: dateIso(row.expectedDate),
+        // The file's PO date and expected receiving date are honored (F-17); a blank PO date is the import date.
+        poDate: warehouseDayIso(row.poDate, warehouse.timezone) ?? new Date().toISOString(),
+        plannedReceivingDate: warehouseDayIso(row.expectedDate, warehouse.timezone),
         receivedAt: null,
         plannedArrivalDate: null,
         actualArrivalDate: null,

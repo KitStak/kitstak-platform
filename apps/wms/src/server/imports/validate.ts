@@ -27,7 +27,11 @@ export function mapHeaders(columns: readonly ImportColumn[], headers: readonly s
   const mapping = new Map<string, string>();
   const used = new Set<string>();
   for (const column of columns) {
-    const wanted = new Set([normalizeHeader(column.header), column.key.toLowerCase()]);
+    const wanted = new Set([
+      normalizeHeader(column.header),
+      column.key.toLowerCase(),
+      ...(column.aliases ?? []).map(normalizeHeader),
+    ]);
     const found = headers.find((h) => !used.has(h) && wanted.has(normalizeHeader(h)));
     if (found !== undefined) {
       mapping.set(column.key, found);
@@ -188,13 +192,11 @@ export function buildPreview(def: ImportDefinition, validation: ImportValidation
     errorCount: validation.errorCount,
     missingColumns: validation.missingColumns,
     unknownColumns: validation.unknownColumns,
-    rows: ordered
-      .slice(0, PREVIEW_ROW_LIMIT)
-      .map((r) => ({
-        rowNumber: r.rowNumber,
-        valid: r.errors.length === 0,
-        errors: r.errors,
-        values: r.values,
-      })),
+    rows: ordered.slice(0, PREVIEW_ROW_LIMIT).map((r) => ({
+      rowNumber: r.rowNumber,
+      valid: r.errors.length === 0,
+      errors: r.errors,
+      values: r.values,
+    })),
   };
 }

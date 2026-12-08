@@ -2,14 +2,22 @@
 
 /**
  * DatePicker (`YYYY/MM/DD`) and the shared typed-input + calendar field used by
- * DateTimePicker (`YYYY/MM/DD HH:mm`). Users can type or pick; invalid text is
- * reverted on blur and flagged via `aria-invalid` while editing.
+ * DateTimePicker (`YYYY/MM/DD HH:mm`). Users can type or pick. A typed date counts as soon as
+ * it reads as a whole date (`2026/12/15`, `12/15/2026`, `12/15/2026 2:30 PM`), so Save enables
+ * and the value saves without first leaving the field or clicking the day (F-17). Text that is
+ * not a date yet is flagged via `aria-invalid` while editing.
  */
 import * as React from 'react';
 import { Popover as PopoverPrimitive } from 'radix-ui';
 import { CalendarDays, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { INPUT_DATE_FORMAT, INPUT_DATETIME_FORMAT, formatPattern, parseInputDateTime } from '@/lib/format';
+import {
+  INPUT_DATE_FORMAT,
+  INPUT_DATETIME_FORMAT,
+  formatPattern,
+  parseInputDateTime,
+  useFormat,
+} from '@/lib/format';
 import { Calendar } from './calendar';
 import { controlVariants, panelClass, type ControlSize } from './control-styles';
 
@@ -39,6 +47,35 @@ export function todayValue(includeTime: boolean, now: Date = new Date()): Date {
     : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
 }
 
+/** `12/15/2026`, `12-15-2026`, `12.15.2026`, each with an optional `14:30` or `2:30 PM`. */
+const SLASH_RE = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})\s*([AaPp][Mm])?)?\s*$/;
+
+/**
+ * Reads what a person types into a date field: the picker format (`YYYY/MM/DD[ HH:mm]`) or the
+ * way dates are shown across the app (`M/D/YYYY[ h:mm AM]`; day first when the person's date
+ * format starts with the day). Null until it is a whole, real date.
+ */
+export function parseTypedDate(text: string, dayFirst = false): Date | null {
+  const iso = parseInputDateTime(text);
+  if (iso) return iso;
+  const m = SLASH_RE.exec(text);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  const year = Number(m[3]);
+  const [month, day] = dayFirst ? [b, a] : [a, b];
+  let hour = m[4] === undefined ? 0 : Number(m[4]);
+  const minute = m[5] === undefined ? 0 : Number(m[5]);
+  const meridiem = m[6]?.toLowerCase();
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (meridiem === 'pm' ? 12 : 0);
+  }
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+  const d = new Date(year, month - 1, day, hour, minute, 0, 0);
+  return d.getMonth() === month - 1 && d.getDate() === day ? d : null;
+}
+
 const footerButton =
   'h-7 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30';
 
@@ -63,12 +100,17 @@ export function DateField({ includeTime, ...props }: DateFieldBaseProps & { read
     onBlur,
   } = props;
   const pattern = includeTime ? INPUT_DATETIME_FORMAT : INPUT_DATE_FORMAT;
+  const dayFirst = /^\s*d/i.test(useFormat().prefs.dateFormat);
+  const read = (t: string): Date | null => {
+    const d = parseTypedDate(t, dayFirst);
+    return d && !includeTime ? new Date(d.getFullYear(), d.getMonth(), d.getDate()) : d;
+  };
   const display = value ? formatPattern(value, pattern) : '';
   const [text, setText] = React.useState(display);
   const [editing, setEditing] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const shown = editing ? text : display;
-  const parsed = editing && text.trim() ? parseInputDateTime(text) : null;
+  const parsed = editing && text.trim() ? read(text) : null;
   const badText = editing && text.trim() !== '' && parsed === null;
 
   const commitText = () => {
@@ -77,7 +119,7 @@ export function DateField({ includeTime, ...props }: DateFieldBaseProps & { read
       if (value !== null) onChange(null);
       return;
     }
-    const next = parseInputDateTime(text);
+    const next = read(text);
     // Unparseable text stays visible (and flagged invalid) instead of silently vanishing.
     if (!next) return;
     setEditing(false);
@@ -129,6 +171,10 @@ export function DateField({ includeTime, ...props }: DateFieldBaseProps & { read
               // Typing after an Enter commit (focus never left) must show the new text.
               setText(e.target.value);
               setEditing(true);
+              // A whole date counts at once: the form sees it (Save enables, Save keeps it) even
+              // if the field is never left. The text stays as typed until the field is left.
+              const next = e.target.value.trim() ? read(e.target.value) : null;
+              if (next && (!value || next.getTime() !== value.getTime())) onChange(next);
             }}
             onBlur={() => {
               commitText();
