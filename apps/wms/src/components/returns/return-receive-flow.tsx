@@ -47,6 +47,7 @@ import {
   totals,
   updateItem,
   validateItems,
+  withPackMismatches,
   type CaptureItem,
   type ItemErrorField,
   type ItemErrors,
@@ -530,8 +531,11 @@ export function ReturnWithRma({
       setResult(data);
     } catch (e) {
       beepError();
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length)
-        cap.setErrors(mapServerItemErrors(cap.items, e.fieldErrors));
+      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
+        const mapped = mapServerItemErrors(cap.items, e.fieldErrors);
+        cap.setErrors(mapped);
+        cap.setItems((xs) => withPackMismatches(xs, mapped));
+      }
       if (e instanceof ApiError && e.fieldErrors.shortClose) {
         setShortReason('');
         setShortConfirm(shortAfterReceive(cap.items));
@@ -884,8 +888,11 @@ export function ReturnManually({
       setResult(data);
     } catch (e) {
       beepError();
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length)
-        cap.setErrors(mapServerItemErrors(cap.items, e.fieldErrors));
+      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
+        const mapped = mapServerItemErrors(cap.items, e.fieldErrors);
+        cap.setErrors(mapped);
+        cap.setItems((xs) => withPackMismatches(xs, mapped));
+      }
       setSubmitError(errorText(e, 'The manual return could not be saved.'));
     } finally {
       setSaving(false);
