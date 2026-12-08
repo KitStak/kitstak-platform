@@ -24,6 +24,7 @@ import type { DomainCtx } from '@/server/domain/types';
 import { recordCancelNotes, recordHoldReasons } from '@/server/repositories/orders-bulk';
 import { logOrderComment } from '@/server/repositories/orders-commands';
 import type { ChannelConnectionRow, ChannelOrder } from '../channel-adapter';
+import { resolveStoreSkus } from './sku-mapping';
 
 export type StoreChangeAction = 'cancelled' | 'updated' | 'held' | 'flagged';
 
@@ -270,18 +271,15 @@ async function lineChanges(
   }
   const want = new Map<string, { qty: number; unitPrice: number; sku: string }>();
   const storeLines = input.order.lines.filter((l) => l.requiresShipping && l.sku && !l.isCustom);
-  const skus = [...new Set(storeLines.map((l) => l.sku as string))];
+  // Same store SKU to product rule as the import, SKU mapping included (F-64).
+  const matches = await resolveStoreSkus(
+    tx,
+    input.connection,
+    storeLines.map((l) => l.sku as string),
+  );
   const p = s.products;
-  const products =
-    skus.length === 0
-      ? []
-      : await tx
-          .select({ id: p.id, sku: p.sku })
-          .from(p)
-          .where(and(eq(p.clientId, input.connection.clientId), inArray(p.sku, skus)));
-  const idBySku = new Map(products.map((x) => [x.sku, x.id]));
   for (const l of storeLines) {
-    const productId = idBySku.get(l.sku as string);
+    const productId = matches.get(l.sku as string)?.productId;
     if (!productId) continue;
     const prev = want.get(productId);
     want.set(productId, {

@@ -5,7 +5,7 @@ section: Views
 order: 60
 ---
 
-The **Calendar** tab shows a project's tasks on the days they happen, in a month or a week. Drag a task to another day to reschedule it, or click an empty spot to add a task due that day.
+The **Calendar** view shows a project's tasks on the days they happen, in a month or a week. Drag a task to another day to reschedule it, or click an empty spot to add a task due that day.
 
 ## Before you start
 

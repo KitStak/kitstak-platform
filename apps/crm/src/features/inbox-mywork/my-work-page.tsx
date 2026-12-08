@@ -46,6 +46,7 @@ import {
   type MyWorkSection,
 } from './my-work-model';
 import { countOf } from '@/lib/plural';
+import { showBoardFilter } from './inbox-model';
 import { allDoneText } from './my-work-model';
 
 const LEAVE_MS = 180;
@@ -431,13 +432,15 @@ export function MyWorkPage() {
             aria-label="Search my items"
             containerClassName="sm:w-72"
           />
-          <Select
-            value={boardId ?? 'all'}
-            onValueChange={(value) => setBoardId(value === 'all' ? null : value)}
-            options={boardOptions}
-            aria-label="Filter by board"
-            className="sm:w-56"
-          />
+          {showBoardFilter(myWork.data?.boards.length ?? 0, Boolean(boardId)) ? (
+            <Select
+              value={boardId ?? 'all'}
+              onValueChange={(value) => setBoardId(value === 'all' ? null : value)}
+              options={boardOptions}
+              aria-label="Filter by board"
+              className="sm:w-56"
+            />
+          ) : null}
           <span className="hidden flex-1 sm:block" />
           <div className="flex items-center justify-between gap-4 sm:justify-end">
             <span className="text-sm text-fg-muted tabular-nums" aria-live="polite">

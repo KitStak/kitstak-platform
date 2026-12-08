@@ -46,6 +46,7 @@ import { magentoAdapter } from '../magento';
 import { tiktokAdapter } from '../tiktok';
 import { forEachSeq, mapSeq, withWriteTx } from '@/server/db/sql';
 import { ordersForStoreOrder, syncStoreOrderChanges } from './order-sync';
+import { describeMappings, resolveStoreSkus } from './sku-mapping';
 
 export type ChannelMethod = (typeof CHANNEL_METHODS)[number];
 export type MethodRow = typeof s.channelMethods.$inferSelect;
@@ -168,10 +169,33 @@ function safeMessage(error: unknown): string {
 
 class OrderSkip extends Error {
   readonly code: string;
-  constructor(code: string, message?: string) {
+  /** Store SKUs with no WMS product, named on the run item (F-64). */
+  readonly unmatchedSkus: readonly string[];
+  constructor(code: string, message?: string, unmatchedSkus: readonly string[] = []) {
     super(message ?? code);
     this.code = code;
+    this.unmatchedSkus = unmatchedSkus;
   }
+}
+
+interface ImportResult {
+  readonly code: string;
+  readonly lines: number;
+  /** "STORE-SKU to WMS-SKU" for lines imported through a SKU mapping. */
+  readonly mappedSkus: readonly string[];
+  /** Store SKUs left off a partial order because no WMS product matched. */
+  readonly unmatchedSkus: readonly string[];
+}
+
+/** Run item fields that name mapped and unmatched store SKUs; empty when there are none. */
+function skuDetails(mapped: readonly string[], unmatched: readonly string[]) {
+  return {
+    properties: {
+      ...(mapped.length > 0 ? { mappedSkus: mapped.join(', ') } : {}),
+      ...(unmatched.length > 0 ? { unmatchedSkus: unmatched.join(', ') } : {}),
+    },
+    sellerSku: unmatched.length > 0 ? unmatched.join(', ') : null,
+  };
 }
 
 interface RunCounters {
@@ -254,7 +278,7 @@ async function importOrder(
   c: ChannelConnectionRow,
   settings: ChannelSettings,
   o: ChannelOrder,
-): Promise<{ code: string; lines: number }> {
+): Promise<ImportResult> {
   const so = s.shipmentOrders;
   const dup = (
     await db
@@ -286,19 +310,20 @@ async function importOrder(
     .where(eq(s.channelLocationMappings.connectionId, c.id));
   const mapping = o.locationId ? maps.find((m) => m.channelLocationId === o.locationId) : maps[0];
   if (!mapping) throw new OrderSkip('Fulfillment Orders not found in the specified location');
+  // Store SKU to WMS product: the connection's SKU mapping first, then the exact SKU (F-64).
+  const matches = await resolveStoreSkus(
+    db,
+    c,
+    open.map((l) => l.sku as string),
+  );
   const products = new Map<string, string>();
   const missing: string[] = [];
   for (const l of open) {
     const sku = l.sku as string;
-    const p = (
-      await db
-        .select({ id: s.products.id })
-        .from(s.products)
-        .where(and(eq(s.products.clientId, c.clientId), eq(s.products.sku, sku)))
-        .limit(1)
-    )[0];
-    if (p) {
-      products.set(sku, p.id);
+    if (products.has(sku) || missing.includes(sku)) continue;
+    const match = matches.get(sku);
+    if (match) {
+      products.set(sku, match.productId);
       continue;
     }
     if (settings.orders.createNonexistentProducts) {
@@ -318,14 +343,16 @@ async function importOrder(
         throw new OrderSkip(
           'One or more SKUs could not be created in KitStak',
           `'${sku}' could not be created`,
+          [sku],
         );
       }
     } else missing.push(sku);
   }
-  if (missing.length > 0 && (!settings.orders.partialOrders || missing.length === open.length)) {
+  if (missing.length > 0 && (!settings.orders.partialOrders || products.size === 0)) {
     throw new OrderSkip(
       'One or more SKUs in the order were not found in KitStak',
       `SKU not found: ${missing.join(', ')}`,
+      missing,
     );
   }
   const lines = open
@@ -372,7 +399,12 @@ async function importOrder(
     },
     { trigger: 'Shipment Order Imported' },
   );
-  return { code: created.code, lines: lines.length };
+  return {
+    code: created.code,
+    lines: lines.length,
+    mappedSkus: describeMappings(matches),
+    unmatchedSkus: missing,
+  };
 }
 
 async function downloadOrders(
@@ -414,12 +446,19 @@ async function downloadOrders(
       const res = await importWithRetry(db, ctx, c, settings, o);
       counters.success++;
       counters.total++;
+      const skus = skuDetails(res.mappedSkus, res.unmatchedSkus);
       await withWriteTx(db, async (tx) => {
         await resolveMissing(tx, c, o.number);
         await addItem(tx, runId, {
           success: true,
-          properties: { orderCode: res.code, storeOrderNumber: o.number, lines: res.lines },
+          properties: {
+            orderCode: res.code,
+            storeOrderNumber: o.number,
+            lines: res.lines,
+            ...skus.properties,
+          },
           storeOrderNumber: o.number,
+          sellerSku: skus.sellerSku,
         });
       });
     } catch (error) {
@@ -433,13 +472,15 @@ async function downloadOrders(
       counters.error++;
       counters.total++;
       failedCodes.push(code);
+      const skus = skuDetails([], error instanceof OrderSkip ? error.unmatchedSkus : []);
       await withWriteTx(db, async (tx) => {
         await upsertMissing(tx, c, o, code);
         await addItem(tx, runId, {
           success: false,
-          properties: { storeOrderNumber: o.number, channelOrderId: o.id },
+          properties: { storeOrderNumber: o.number, channelOrderId: o.id, ...skus.properties },
           error: message === code ? code : `${code}: ${message}`,
           storeOrderNumber: o.number,
+          sellerSku: skus.sellerSku,
         });
       });
     }
@@ -502,7 +543,7 @@ async function importWithRetry(
   c: ChannelConnectionRow,
   settings: ChannelSettings,
   o: ChannelOrder,
-): Promise<{ code: string; lines: number }> {
+): Promise<ImportResult> {
   let last: unknown = null;
   for (let attempt = 0; attempt < IMPORT_ATTEMPTS; attempt++) {
     try {

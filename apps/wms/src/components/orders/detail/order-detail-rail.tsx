@@ -22,6 +22,7 @@ import {
   PlayCircle,
   Plus,
   Printer,
+  ScanBarcode,
   Trash2,
   Truck,
   X,
@@ -53,6 +54,7 @@ import {
   fetchPrintRecords,
   openFiles,
   runBulk,
+  runLabels,
   useInvalidateOrders,
   type OrderDetail,
   type OrderRow,
@@ -64,6 +66,7 @@ import {
   SuccessResultDialog,
   type GuardState,
 } from '../bulk/order-modals';
+import { eligibility } from '../bulk/order-eligibility';
 import { RailCard } from '../wizard/order-summary';
 import { orderTotals } from '../wizard/order-form-model';
 
@@ -124,6 +127,7 @@ function Row({
 }
 
 const BUSY_LABEL: Readonly<Record<string, string>> = {
+  label: 'Creating label…',
   hold: 'Putting on hold…',
   release: 'Releasing…',
   duplicate: 'Duplicating…',
@@ -171,6 +175,11 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
   });
   const row = rowFromDetail(detail);
   const codes = new Map([[o.id, o.code]]);
+  // The list's "has label" means an active shipping label; an active return label does not block one.
+  const labelRow = {
+    ...row,
+    hasLabel: detail.shipments.some((s) => s.labelStatus === 'Active' && s.labelType === 'Shipping Label'),
+  };
 
   /** Runs inside the confirm dialog (its button shows progress); a failure keeps the dialog open with the reason. */
   const simple = async (action: 'hold' | 'release', verb: string) => {
@@ -201,6 +210,21 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
     } catch (error) {
       toast.error("Couldn't duplicate the order", errorMessage(error));
       throw error;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Same path, permission and eligibility as Shipment orders > Label > Create label (F-34). */
+  const createLabel = async () => {
+    setBusy('label');
+    try {
+      const outcome = await runLabels('create', [o.id]);
+      bulkToast(outcome, 'labeled', codes);
+      openFiles(outcome.fileIds);
+      onChanged();
+    } catch (error) {
+      toast.error('Label operation failed', errorMessage(error));
     } finally {
       setBusy(null);
     }
@@ -245,6 +269,18 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[260px]">
+          <DropdownMenuItem
+            icon={ScanBarcode}
+            {...why(
+              busy === 'label'
+                ? BUSY_LABEL.label
+                : gate(ORDER_PERMISSIONS.createLabel, eligibility.createLabel([labelRow])),
+              'Buys a label and opens the PDF in a new tab',
+            )}
+            onSelect={() => void createLabel()}
+          >
+            Create label
+          </DropdownMenuItem>
           <DropdownMenuItem
             icon={Truck}
             {...why(

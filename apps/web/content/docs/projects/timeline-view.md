@@ -5,7 +5,7 @@ section: Views
 order: 50
 ---
 
-The **Timeline** tab shows each task as a bar from its start date to its due date. Drag bars to plan, link tasks that wait on each other, and see which tasks decide when the project ends. A line marks today.
+The **Timeline** view shows each task as a bar from its start date to its due date. Drag bars to plan, link tasks that wait on each other, and see which tasks decide when the project ends. A line marks today.
 
 ## Before you start
 

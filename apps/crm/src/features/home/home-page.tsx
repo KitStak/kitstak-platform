@@ -5,7 +5,7 @@
  * due this week, the updates feed) with a rail of inbox, favorites and templates.
  * One aggregate request (`/shell/home`) feeds the main column.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Upload } from 'lucide-react';
 import { DashColumns, DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
@@ -18,6 +18,7 @@ import { routes } from '@/features/shell/routes';
 import { startRouteProgress } from '@/features/shell/route-progress';
 import { useShellStore } from '@/features/shell/store';
 import { weekWindow } from '@/server/services/shell-home-model';
+import { showWorkSection } from './format';
 import { FavoritesCard, InboxPreview, TemplatesRail, useRailCards } from './home-rail';
 import { MyWorkSection, RecentSection, UpdatesSection } from './home-sections';
 import { SetupGuideCard } from './setup-guide-card';
@@ -123,7 +124,10 @@ export function HomePage() {
             You are a guest. You see what your team adds you to.
           </p>
         ) : (
-          <SetupGuideCard workspaceId={workspaceId} />
+          // Suspense: the card reads ?guide=open (useSearchParams).
+          <Suspense fallback={null}>
+            <SetupGuideCard workspaceId={workspaceId} />
+          </Suspense>
         )}
 
         <RecentSection
@@ -136,13 +140,20 @@ export function HomePage() {
         <DashColumns
           main={
             <>
-              <MyWorkSection
-                work={home.data?.work ?? []}
-                today={window.today}
-                loading={loading}
-                error={home.isError}
-                onRetry={() => void home.refetch()}
-              />
+              {showWorkSection({
+                loading,
+                error: home.isError,
+                workCount: home.data?.work.length ?? 0,
+                updateCount: home.data?.updates.length ?? 0,
+              }) ? (
+                <MyWorkSection
+                  work={home.data?.work ?? []}
+                  today={window.today}
+                  loading={loading}
+                  error={home.isError}
+                  onRetry={() => void home.refetch()}
+                />
+              ) : null}
               <UpdatesSection
                 updates={home.data?.updates ?? []}
                 loading={loading}

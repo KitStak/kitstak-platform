@@ -404,6 +404,16 @@ describe('templates', () => {
       expect(new Set(keys).size).toBe(keys.length);
     }
   });
+
+  it('a new Deals board hides the extra columns in Main table, but keeps them on the board (F-43)', () => {
+    const deals = BOARD_TEMPLATES.find((template) => template.id === 'crm-deals');
+    const hidden = ['timeline', 'next_step', 'source', 'last_updated'];
+    const main = deals?.views.find((view) => view.name === 'Main table');
+    expect(main?.config).toMatchObject({ hiddenColumnKeys: hidden });
+    // Still columns of the board, so the column picker lists them.
+    const keys = deals?.columns.map((column) => column.key) ?? [];
+    expect(hidden.every((key) => keys.includes(key))).toBe(true);
+  });
 });
 
 describe('misc helpers', () => {

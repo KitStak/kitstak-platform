@@ -140,6 +140,12 @@ export interface CreatedExternalTask {
   readonly linkId: string;
 }
 
+/**
+ * `payload.wake` on a pm.integration_events row that only wakes the org's "Deal won" recipes in
+ * Projects (queueDealWonCheck). It is not a link status change.
+ */
+export const DEAL_WON_WAKE = 'crm_deal_won';
+
 export interface RecordStatusEvent {
   readonly orgId: string;
   readonly source: BridgeSource;

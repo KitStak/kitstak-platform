@@ -36,6 +36,8 @@ import {
   MODE_LABELS,
   PIVOT_MEASURES,
   PROFIT_COLUMNS,
+  TIME_GROUPS,
+  TIME_PICKER_LABELS,
   VIEW_LABELS,
   compareOne,
   compareRows,
@@ -45,6 +47,7 @@ import {
   COST_KNOWN_HEADER,
   defaultPivotBy,
   defaultSort,
+  isTimeGroup,
   modesFor,
   paretoView,
   parseSort,
@@ -58,6 +61,7 @@ import {
   type ExplorerMode,
   type PivotMeasure,
   type SortState,
+  type TimeGroup,
 } from './profit-model';
 import { LoadError, Section, TableSkeleton, comparable, moneyDelta, numberDelta, pointsDelta } from './profit-ui';
 import { CHART_MEASURES, ChartView, ContributionView, ParetoView, PivotView, ServeView, TableView, type ChartMeasure } from './profit-views';
@@ -389,6 +393,16 @@ export function ProfitExplorer({ by, today, weekStart, targetMarginBp, sites, cl
                       <DropdownMenuItem onSelect={() => set({ cols: null })}>Back to the usual columns</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                ) : null}
+                {isTimeGroup(by) ? (
+                  <ToggleGroup
+                    label="Group by"
+                    size="sm"
+                    value={by as TimeGroup}
+                    // Month, week and day are one tab: switching keeps the view and starts from that grouping's sort and columns.
+                    onValueChange={(value) => set({ by: value, sort: null, cols: null, entries: null, day: null, pivot: null })}
+                    options={(TIME_GROUPS as readonly TimeGroup[]).map((value) => ({ value, label: TIME_PICKER_LABELS[value] }))}
+                  />
                 ) : null}
                 <ScrollX label="How to show the numbers" tabStop={false} className="max-w-full">
                   <ToggleGroup label="How to show the numbers" size="sm" value={mode} onValueChange={(value) => set({ view: value === 'table' ? null : value })} options={modes.filter((value) => seesMoney || value === 'table' || value === 'chart' || value === 'pivot').map((value) => ({ value, label: MODE_LABELS[value] }))} />

@@ -336,9 +336,26 @@ export const mappingSchema = z.object({
   warehouseId: requiredId('Warehouse'),
 });
 
+/** Channel methods run at most every 5 minutes and at least once a week. */
+export const MIN_INTERVAL_MINUTES = 5;
+export const MAX_INTERVAL_MINUTES = 10_080;
+
+/** Why a run interval can't be saved, or null when it can. Shown under the field as the user types. */
+export function intervalError(minutes: number | null | undefined): string | null {
+  if (minutes === null || minutes === undefined) return null;
+  if (!Number.isInteger(minutes)) return 'Use whole minutes';
+  if (minutes < MIN_INTERVAL_MINUTES) return `Minimum is ${MIN_INTERVAL_MINUTES} minutes`;
+  if (minutes > MAX_INTERVAL_MINUTES) return 'Maximum is 10,080 minutes (once a week)';
+  return null;
+}
+
 export const intervalsSchema = z.partialRecord(
   z.enum(CHANNEL_METHODS),
-  z.number().int().min(5, 'At least every 5 minutes').max(10_080, 'At most once a week'),
+  z
+    .number()
+    .int('Use whole minutes')
+    .min(MIN_INTERVAL_MINUTES, `Minimum is ${MIN_INTERVAL_MINUTES} minutes`)
+    .max(MAX_INTERVAL_MINUTES, 'Maximum is 10,080 minutes (once a week)'),
 );
 
 export const editStoreSchema = z
