@@ -23,6 +23,7 @@ import {
   EOD_FIELDS,
   EOD_GRID_KEY,
   closeBlockReason,
+  eodSelection,
   openReportBlockReason,
   reprintBlockReason,
 } from '@/lib/grid-defs/shipping/end-of-day';
@@ -463,6 +464,10 @@ export function EndOfDayPage() {
       <div className="flex min-h-0 flex-1 flex-col">
         <DataGrid<EodRow>
           {...g.gridProps}
+          // The header checkbox ticks the open manifests, not old closed ones.
+          onSelectionChange={(next) =>
+            g.gridProps.onSelectionChange(eodSelection(g.gridProps.selection, next, g.rows))
+          }
           columns={COLUMNS}
           exportColumns={EXPORT_COLUMNS}
           getRowId={(r) => r.id}

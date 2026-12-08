@@ -281,6 +281,8 @@ export interface LocationPickerProps extends BasePickerProps {
   readonly areaTypes?: readonly AreaType[];
   readonly scan?: boolean;
   readonly onScanMiss?: (code: string) => void;
+  /** Characters typed before the search runs (default 3). Location codes can be 2 characters. */
+  readonly minChars?: number;
 }
 
 export function LocationPicker({

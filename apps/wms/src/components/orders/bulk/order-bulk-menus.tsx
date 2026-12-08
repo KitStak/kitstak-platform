@@ -62,7 +62,7 @@ import {
   bulkToast,
   errorMessage,
   fetchPrintRecords,
-  openFiles,
+  openLabelsWhenReady,
   ORDER_INVALIDATE,
   runBulk,
   runLabels,
@@ -287,12 +287,15 @@ export function OrderBulkMenus({
   ) => {
     setBusy(action);
     try {
-      const outcome = await runLabels(
-        action,
-        target.map((r) => r.id),
-      );
+      const run = () =>
+        runLabels(
+          action,
+          target.map((r) => r.id),
+        );
+      // New labels open as one merged file in a tab opened inside this click (never pop-up blocked).
+      const makesLabels = action === 'create' || action === 'reprint' || action === 'return';
+      const outcome = makesLabels ? await openLabelsWhenReady(run) : await run();
       report(outcome, verb);
-      openFiles(outcome.fileIds);
       done();
     } catch (error) {
       toast.error('Label operation failed', errorMessage(error));
@@ -362,15 +365,14 @@ export function OrderBulkMenus({
       async (target) => {
         setBusy(view === 'shipped' ? 'reprint-p' : 'reprint');
         try {
-          const res = await fetchPrintRecords(
-            'shipping-label',
-            target.map((r) => r.id),
+          const res = await openLabelsWhenReady(() =>
+            fetchPrintRecords(
+              'shipping-label',
+              target.map((r) => r.id),
+            ),
           );
           if (!res.fileIds?.length) setGuard({ title: 'Warning', message: LOGIWA_GUARDS.reprint });
-          else {
-            openFiles(res.fileIds);
-            done();
-          }
+          else done();
         } catch (error) {
           toast.error('Reprint failed', errorMessage(error));
         } finally {

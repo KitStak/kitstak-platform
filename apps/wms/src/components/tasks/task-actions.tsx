@@ -285,6 +285,8 @@ function ExecuteDrawer({
             onChange={(v) => setLocationId(v)}
             placeholder="Select target location"
             invalid={Boolean(locError)}
+            // Location codes can be 2 characters (A1), so search from the first one.
+            minChars={1}
           />
           {locError ? (
             <p className={errorTextClass}>{locError}</p>
@@ -446,6 +448,7 @@ function UpdateModal({
               value={locationId}
               onChange={(v) => setLocationId(v)}
               placeholder="Select inventory location"
+              minChars={1}
             />
           </div>
           <div className="flex flex-col gap-1.5">

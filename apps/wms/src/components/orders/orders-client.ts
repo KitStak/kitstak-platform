@@ -154,6 +154,60 @@ export function openFiles(fileIds: readonly string[]): void {
   });
 }
 
+/** One stored file holding every label (`POST /api/files/merge-labels`). */
+export async function mergeLabels(
+  fileIds: readonly string[],
+): Promise<{ readonly fileId: string; readonly count: number }> {
+  return apiFetch('/api/files/merge-labels', { method: 'POST', body: { ids: fileIds } });
+}
+
+/**
+ * Opens the tab synchronously (inside the click, so pop-up blockers allow it), runs `load`, then
+ * points the tab at all its labels as one merged file. The tab closes again when no label came
+ * back or the request failed (the error is re-thrown for the caller's toast). If the merge
+ * itself fails, the tab shows the first label and a toast says why.
+ */
+export async function openLabelsWhenReady<T extends { readonly fileIds?: readonly string[] }>(
+  load: () => Promise<T>,
+): Promise<T> {
+  const tab = typeof window === 'undefined' ? null : window.open('', '_blank');
+  if (tab) {
+    tab.opener = null;
+    try {
+      tab.document.title = 'Preparing labels…';
+      tab.document.body.textContent = 'Preparing labels…';
+    } catch {
+      /* cross-origin blank page: nothing to write */
+    }
+  }
+  let result: T;
+  try {
+    result = await load();
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+  const ids = result.fileIds ?? [];
+  if (ids.length === 0) {
+    tab?.close();
+    return result;
+  }
+  let fileId = ids[0] as string;
+  if (ids.length > 1) {
+    try {
+      fileId = (await mergeLabels(ids)).fileId;
+    } catch (error) {
+      toast.warning(
+        "Couldn't put the labels in one file",
+        `${errorMessage(error)} The first label is open; the rest are on each order.`,
+      );
+    }
+  }
+  if (tab) tab.location.href = fileUrl(fileId);
+  else openFiles([fileId]);
+  return result;
+}
+
 /** Inline URL of a stored file (label PDFs, printouts). */
 export function fileUrl(fileId: string): string {
   return `/api/files/${encodeURIComponent(fileId)}?inline=1`;
