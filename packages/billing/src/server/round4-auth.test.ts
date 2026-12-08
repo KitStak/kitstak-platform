@@ -45,6 +45,10 @@ const orgs: TestOrg[] = [];
 const loose: string[] = [];
 
 afterAll(async () => {
+  if (!available) {
+    await pool.end().catch(() => undefined);
+    return;
+  }
   for (const org of orgs) await removeTestOrg(pool, org);
   if (loose.length > 0) await pool.query(`delete from core."user" where id = any($1::uuid[])`, [loose]);
   await pool.query(`delete from core.rate_limit where key like '%kitstak-test.example%'`);
