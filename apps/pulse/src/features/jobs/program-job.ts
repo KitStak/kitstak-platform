@@ -8,11 +8,48 @@
 import { resolveUnitPrice } from '@kitstak/programs-engine/price';
 import type { CardVersion, IsoDate } from '@kitstak/programs-engine/types';
 import type { JobProgramRefDTO } from '@/lib/program-types';
+import { routes } from '@/lib/routes';
 
 /** The muted line under the Jobs list. Null when no program is tracked. */
 export function trackedProgramsLine(count: number): string | null {
   if (!Number.isFinite(count) || count <= 0) return null;
   return count === 1 ? '1 program is tracked under Programs.' : `${count} programs are tracked under Programs.`;
+}
+
+/** A tracked program and the job that holds it, as the Jobs page lists them under its list. */
+export interface TrackedProgramJob {
+  readonly key: string;
+  readonly jobNumber: string;
+}
+
+export interface TrackedProgramJobLink {
+  readonly key: string;
+  readonly jobNumber: string;
+  /** "GLOVE on J-1040". */
+  readonly label: string;
+  readonly programHref: string;
+  /** The job itself (`?view=job`), not the redirect to its program. */
+  readonly jobHref: string;
+}
+
+/** At most this many programs are named under the Jobs list; the rest are on Programs. */
+export const TRACKED_PROGRAM_JOBS_SHOWN = 5;
+
+/**
+ * The programs named under the Jobs list, each with its job (F-18): a program job is not in the
+ * list, so its number has to be findable here. Sorted by key, capped at `TRACKED_PROGRAM_JOBS_SHOWN`.
+ */
+export function trackedProgramJobLinks(jobs: readonly TrackedProgramJob[]): TrackedProgramJobLink[] {
+  return [...jobs]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .slice(0, TRACKED_PROGRAM_JOBS_SHOWN)
+    .map((job) => ({
+      key: job.key,
+      jobNumber: job.jobNumber,
+      label: `${job.key} on ${job.jobNumber}`,
+      programHref: routes.program(job.key),
+      jobHref: routes.programJob(job.jobNumber),
+    }));
 }
 
 /** The banner on the job page of a program job (`/jobs/J-1040?view=job`). */

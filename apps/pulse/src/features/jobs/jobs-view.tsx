@@ -104,7 +104,7 @@ import { DEFAULT_VIEW, GROUP_OPTIONS, type GroupKey, type JobsViewConfig } from 
 import { JobsViewsBar } from './jobs-views-bar';
 import { DeleteJobDialog } from './delete-job-dialog';
 import { QuickAddJob } from './quick-add';
-import { trackedProgramsLine } from './program-job';
+import { trackedProgramJobLinks, trackedProgramsLine, type TrackedProgramJob } from './program-job';
 import { STATUS_MOVES, statusMoveLabel, useJobActions } from './use-job-actions';
 
 const EMPTY: Readonly<
@@ -181,25 +181,43 @@ export interface JobsViewProps {
   readonly initialViewId?: string | null;
   /** Programs tracked under Programs. Their jobs are not in this list (PULSE_PROGRAMS_SPEC 5.4). */
   readonly trackedPrograms?: number;
+  /** Each tracked program and its job, so a program job's number is findable from here (F-18). */
+  readonly trackedProgramJobs?: readonly TrackedProgramJob[];
 }
 
-/** "3 programs are tracked under Programs." under the list, with a link to Programs. */
-function TrackedProgramsNote({ count }: { readonly count: number }) {
-  const line = trackedProgramsLine(count);
+const NOTE_LINK =
+  'rounded-sm font-medium text-fg-secondary underline-offset-2 hover:text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
+/**
+ * "3 programs are tracked under Programs." under the list, with a link to Programs, then each
+ * program and its job: "GLOVE on J-1040", so a program job left out of this list can be found.
+ */
+export function TrackedProgramsNote({ count, jobs = [] }: { readonly count: number; readonly jobs?: readonly TrackedProgramJob[] }) {
+  const line = trackedProgramsLine(Math.max(count, jobs.length));
   if (!line) return null;
   const [before] = line.split('Programs.');
+  const links = trackedProgramJobLinks(jobs);
   return (
     <p className="text-xs text-fg-muted" data-testid="jobs-programs-note">
       <Repeat aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
       {before}
-      <Link
-        href={routes.programs()}
-        className="rounded-sm font-medium text-fg-secondary underline-offset-2 hover:text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        data-testid="jobs-programs-link"
-      >
+      <Link href={routes.programs()} className={NOTE_LINK} data-testid="jobs-programs-link">
         Programs
       </Link>
       .
+      {links.map((link, index) => (
+        <span key={link.key} data-testid="jobs-program-job">
+          {index === 0 ? ' ' : ', '}
+          <Link href={link.programHref} className={NOTE_LINK}>
+            {link.key}
+          </Link>
+          {' on '}
+          <Link href={link.jobHref} className={NOTE_LINK} aria-label={`Job ${link.jobNumber}, which holds ${link.key}`}>
+            {link.jobNumber}
+          </Link>
+        </span>
+      ))}
+      {links.length > 0 ? '.' : null}
     </p>
   );
 }
@@ -215,6 +233,7 @@ export function JobsView({
   today,
   initialViewId,
   trackedPrograms = 0,
+  trackedProgramJobs,
 }: JobsViewProps) {
   const shell = useShell();
   const router = useRouter();
@@ -516,7 +535,7 @@ export function JobsView({
             }
           />
         </Panel>
-        <TrackedProgramsNote count={trackedPrograms} />
+        <TrackedProgramsNote count={trackedPrograms} jobs={trackedProgramJobs} />
       </div>
     );
   }
@@ -1180,7 +1199,7 @@ export function JobsView({
           : `${sorted.length} of ${all.length} jobs`}
         {trendQuery.isError ? '. Trends could not load.' : ''}
       </p>
-      <TrackedProgramsNote count={trackedPrograms} />
+      <TrackedProgramsNote count={trackedPrograms} jobs={trackedProgramJobs} />
       <DeleteJobDialog actions={actions} />
     </div>
   );
