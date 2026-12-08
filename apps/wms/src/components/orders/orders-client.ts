@@ -109,6 +109,59 @@ export async function runBulk(action: OrderBulkAction, body: Record<string, unkn
   return apiFetch<BulkOutcome>(`/api/orders/bulk/${action}`, { method: 'POST', body });
 }
 
+/** What the standalone Allocate action did (F-23). */
+export interface AllocateOutcome {
+  readonly allocated: readonly string[];
+  readonly shortage: readonly string[];
+  readonly failed: readonly { readonly id: string; readonly message: string }[];
+}
+
+/**
+ * Allocates orders through the warehouse allocation algorithm without creating a picking job.
+ * `/api/ops/allocate` works per warehouse, so the orders are sent one warehouse at a time.
+ */
+export async function allocateOrdersByWarehouse(
+  orders: readonly { readonly id: string; readonly warehouseId: string }[],
+): Promise<AllocateOutcome> {
+  const byWarehouse = new Map<string, string[]>();
+  for (const o of orders) byWarehouse.set(o.warehouseId, [...(byWarehouse.get(o.warehouseId) ?? []), o.id]);
+  const allocated: string[] = [];
+  const shortage: string[] = [];
+  const failed: AllocateOutcome['failed'][number][] = [];
+  for (const [warehouseId, orderIds] of byWarehouse) {
+    const res = await apiFetch<AllocateOutcome>('/api/ops/allocate', {
+      method: 'POST',
+      body: { action: 'allocate', orderIds, warehouseId },
+    });
+    allocated.push(...res.allocated);
+    shortage.push(...res.shortage);
+    failed.push(...res.failed);
+  }
+  return { allocated, shortage, failed };
+}
+
+/** The toast after Allocate: allocated, short of stock (marked Shortage, reason on the order), failed. */
+export function allocationSummary(
+  o: AllocateOutcome,
+  codes: ReadonlyMap<string, string>,
+): { readonly tone: 'success' | 'warning' | 'error'; readonly title: string; readonly body: string } {
+  const n = (k: number) => `${k} order${k === 1 ? '' : 's'}`;
+  const parts = [`${n(o.allocated.length)} allocated and ready to pick.`];
+  if (o.shortage.length)
+    parts.push(`${n(o.shortage.length)} short of stock and marked Shortage. The reason is on each order.`);
+  if (o.failed.length)
+    parts.push(
+      o.failed
+        .slice(0, 3)
+        .map((f) => `${codes.get(f.id) ?? 'Order'}: ${f.message}`)
+        .join(' · ') + (o.failed.length > 3 ? ` · +${o.failed.length - 3} more` : ''),
+    );
+  const clean = o.shortage.length === 0 && o.failed.length === 0;
+  const tone = clean ? 'success' : o.allocated.length ? 'warning' : 'error';
+  const title = clean ? 'Orders allocated' : o.allocated.length ? 'Allocated with exceptions' : 'Nothing allocated';
+  return { tone, title, body: parts.join(' ') };
+}
+
 /** Most orders one `/api/orders/bulk/labels` call takes (the server schema's cap). */
 export const LABEL_BATCH_SIZE = 200;
 

@@ -122,6 +122,45 @@ WHERE EXISTS (
   )
 ON CONFLICT DO NOTHING`;
 
+/**
+ * F-23: settings of the default ecommerce picking job type (every order, batches of up to 50).
+ * Frozen copy of `defaultPickingSettings()` in `src/server/domain/default-job-types.ts` (a test
+ * keeps them equal).
+ */
+export const DEFAULT_PICKING_SETTINGS_SQL_JSON =
+  '{"template":"Custom","orderScope":"All Orders","picking":{"overrideForLastJob":true,"onlyPick":false,' +
+  '"onlyPack":false,"createLoadingTask":false,"disableFullLpPicking":false,"autoCompletePickingTasks":false,' +
+  '"createSortingTask":false,"oneByOneSorting":false,"disableToteScanning":false,"enablePickerSelfAssign":false},' +
+  '"batch":{"method":"Nof Order","min":1,"max":50},"mobileScreens":{"pickAndSort":false,"pickToLocation":false},' +
+  '"count":{"oneByOneCount":false,"autoUpdateNoDifferenceLines":false,"instantCount":false,' +
+  '"lockLocationForInstantCount":false,"autoFillTrackingAttributes":false,"blindCount":false},' +
+  '"replenishment":{"algorithmMethod":"FEFO","flow":"Pick & Put","type":"Static","allowExceedTaskQuantity":false,' +
+  '"updateTaskQuantityIfLessPicked":false,"pickFullPack":false,"zoneBased":false,' +
+  '"allowHigherPackTypeConversion":false,"locationGroupBased":false,"onlyPickFullLp":false,' +
+  '"allowScanningAnotherPutLocation":false,"allowSuggestAnother":false,"enableLpSwap":false},' +
+  '"workOrder":{"pickingAndKitting":true}}';
+
+/**
+ * F-23: the default ecommerce picking job type (ECOM-PICK) for every existing warehouse that has
+ * no picking job type yet, so orders can be picked without the job type wizard. Data, not DDL:
+ * idempotent (a warehouse with any picking job type, or an ECOM-PICK code, gets nothing). New
+ * warehouses get it from `createWarehouse`.
+ */
+const DEFAULT_PICKING_JOB_TYPE = `
+INSERT INTO __TENANT__.job_types
+  (id, code, description, warehouse_id, operation_type, template, settings, conditions, is_active, created_at, updated_at)
+SELECT gen_random_uuid()::text, 'ECOM-PICK', 'Ecommerce picking (default)', w.id, 'Picking', 'Custom',
+  '${DEFAULT_PICKING_SETTINGS_SQL_JSON}'::jsonb, '[]'::jsonb, true, stamp.at, stamp.at
+FROM __TENANT__.warehouses w
+CROSS JOIN (SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at) stamp
+WHERE NOT EXISTS (
+    SELECT 1 FROM __TENANT__.job_types jt WHERE jt.warehouse_id = w.id AND jt.operation_type = 'Picking'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM __TENANT__.job_types jt WHERE jt.warehouse_id = w.id AND lower(jt.code) = 'ecom-pick'
+  )
+ON CONFLICT DO NOTHING`;
+
 /** Append-only. See the module comment. */
 export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
   { name: '0001_search_trgm_indexes', sql: SEARCH_TRGM_INDEXES },
@@ -175,6 +214,8 @@ ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note tex
     name: '0014_receipt_case_weight',
     sql: `ALTER TABLE __TENANT__.receipts ADD COLUMN IF NOT EXISTS case_weight_lb double precision`,
   },
+  // F-23: a default ecommerce picking job type for warehouses that have none.
+  { name: '0018_default_picking_job_type', sql: DEFAULT_PICKING_JOB_TYPE },
   {
     // F-26: the restock flag set at Create RMA, and RMA codes unique per client (a client's own
     // codes can be typed). Every existing code is already unique overall, so the new index fits.

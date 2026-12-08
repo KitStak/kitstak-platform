@@ -9,7 +9,8 @@ import { AppError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import * as s from '@/server/db/schema';
 import { runBulk } from '@/server/domain/bulk';
-import type { BulkResult } from '@/server/domain/types';
+import type { BulkResult, Tx } from '@/server/domain/types';
+import { ensureDefaultPickingJobType } from '@/server/domain/default-job-types';
 import { paginate } from '@/server/query/paginate';
 import type { GridQuery } from '@/server/query/grid-query';
 import {
@@ -444,6 +445,8 @@ export async function createWarehouse(
     entityId: row.id,
     entityCode: row.code,
   });
+  // A default ecommerce picking job type, so orders can be picked without the job type wizard (F-23).
+  await ensureDefaultPickingJobType(tx as unknown as Tx, domainCtxOf(actor, auth), row.id);
   const starterLocations: string[] = [];
   if (input.createStarterLocations) {
     // The request's scope was resolved before the warehouse existed; widen it for this transaction only.
