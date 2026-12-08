@@ -10,6 +10,7 @@ import type { AppDb } from '@/server/api/db';
 const mail = vi.hoisted(() => ({
   resendReady: vi.fn<() => boolean>(),
   sendWithResend: vi.fn(),
+  customerEmailAllowed: vi.fn<(to: string, audience?: string) => boolean>(),
 }));
 vi.mock('@kitstak/mail', () => mail);
 
@@ -43,11 +44,40 @@ function dbWith(stored: Record<string, unknown> | null): AppDb {
   return { select: () => chain } as unknown as AppDb;
 }
 
-const MESSAGE = { to: 'jo@acme.test', subject: 'Reset your KitStaks password', text: 'Open this link.' };
+const MESSAGE = {
+  to: 'jo@acme.test',
+  subject: 'Reset your KitStaks password',
+  text: 'Open this link.',
+  audience: 'account' as const,
+};
 
 beforeEach(() => {
   mail.resendReady.mockReturnValue(false);
   mail.sendWithResend.mockResolvedValue({ ok: true, messageId: 'msg_1' });
+  mail.customerEmailAllowed.mockImplementation(
+    (_to, audience) => audience === 'account' || audience === 'team',
+  );
+});
+
+describe('sendCompanyMail customer email hold', () => {
+  it('holds customer mail on every transport, SMTP included', async () => {
+    mail.resendReady.mockReturnValue(true);
+    const smtp = dbWith({ transport: 'smtp', host: 'smtp.acme.test', fromAddress: 'ops@acme.test' });
+    const result = await sendCompanyMail(smtp, { ...MESSAGE, audience: 'customer' });
+
+    expect(result).toEqual({ transport: 'log', delivered: false, held: true });
+    expect(mail.sendWithResend).not.toHaveBeenCalled();
+    expect(netConnect).not.toHaveBeenCalled();
+  });
+
+  it('holds mail that does not say who it is for', async () => {
+    mail.resendReady.mockReturnValue(true);
+    const { audience: _ignored, ...plain } = MESSAGE;
+    const result = await sendCompanyMail(dbWith(null), plain);
+
+    expect(result.held).toBe(true);
+    expect(mail.sendWithResend).not.toHaveBeenCalled();
+  });
 });
 
 describe('sendCompanyMail without company SMTP', () => {
@@ -59,6 +89,7 @@ describe('sendCompanyMail without company SMTP', () => {
     expect(mail.sendWithResend).toHaveBeenCalledTimes(1);
     expect(mail.sendWithResend).toHaveBeenCalledWith({
       to: 'jo@acme.test',
+      audience: 'account',
       subject: 'Reset your KitStaks password',
       text: 'Open this link.\n\n--\nAcme Warehouse, 1 Dock Rd\n',
       replyTo: 'ops@acme.test',
@@ -212,7 +243,13 @@ describe('designed WMS emails (KitStak layout)', () => {
 
   it('sends the HTML through KitStak email', async () => {
     mail.resendReady.mockReturnValue(true);
-    await sendCompanyMail(dbWith(null), { to: 'jo@acme.test', subject: '', text: '', content });
+    await sendCompanyMail(dbWith(null), {
+      to: 'jo@acme.test',
+      subject: '',
+      text: '',
+      content,
+      audience: 'account',
+    });
     const sent = mail.sendWithResend.mock.calls[0]![0] as { html?: string; text: string; subject: string };
     expect(sent.subject).toBe('Reset your KitStak password');
     expect(sent.html).toContain('Choose a new password');

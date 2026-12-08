@@ -108,7 +108,7 @@ export const emailStatement = scoped(async function emailStatement(ctx: DomainCo
   let error: string | null = null;
   let providerId: string | null = null;
   for (const to of doc.customer.emails) {
-    const sent = await sendWithResend({ to, subject: rendered.subject, text: rendered.text, html: rendered.html, dedupeKey: `statement:${customerId}:${today}:${doc.asOf}:${to.toLowerCase()}`, attachments: [{ filename: file, contentType: 'application/pdf', content: bytes }] });
+    const sent = await sendWithResend({ to, audience: 'customer', subject: rendered.subject, text: rendered.text, html: rendered.html, dedupeKey: `statement:${customerId}:${today}:${doc.asOf}:${to.toLowerCase()}`, attachments: [{ filename: file, contentType: 'application/pdf', content: bytes }] });
     if (sent.ok) providerId ??= sent.messageId;
     else if (!/^Resend answered 409[.]/.test(sent.error)) error = sent.error;
   }

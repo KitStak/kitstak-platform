@@ -131,6 +131,7 @@ describe.skipIf(!ready)('review findings on the database', () => {
     // The bad one points at a document that is gone.
     await org.query(`update ledger.emails set entity_id = $2 where id = $1`, [bad.emailId, randomUUID()]);
     vi.stubEnv('RESEND_API_KEY', 're_test_only');
+    vi.stubEnv('EMAIL_CUSTOMER_SENDS', 'on');
     vi.stubEnv('EMAIL_FROM', 'Ledger <ledger@example.test>');
     vi.stubEnv('EMAIL_PROVIDER', '');
     vi.stubGlobal('fetch', async () => new Response('{"id":"m"}', { status: 200 }));
@@ -228,6 +229,7 @@ describe.skipIf(!ready)('review findings on the database', () => {
   it('11: key, sender and rate problems never use up the tries; a refusal of the mail itself does', async () => {
     const invoice = await sent(true);
     vi.stubEnv('RESEND_API_KEY', 're_test_only');
+    vi.stubEnv('EMAIL_CUSTOMER_SENDS', 'on');
     vi.stubEnv('EMAIL_FROM', 'Ledger <ledger@example.test>');
     vi.stubEnv('EMAIL_PROVIDER', '');
     let status = 401;
@@ -259,6 +261,7 @@ describe.skipIf(!ready)('review findings on the database', () => {
     const invoice = await sent(true);
     await voidInvoice(owner, invoice.id, 'Wrong customer');
     vi.stubEnv('RESEND_API_KEY', 're_test_only');
+    vi.stubEnv('EMAIL_CUSTOMER_SENDS', 'on');
     vi.stubEnv('EMAIL_FROM', 'Ledger <ledger@example.test>');
     vi.stubEnv('EMAIL_PROVIDER', '');
     const calls = vi.fn(async () => new Response('{"id":"m"}', { status: 200 }));

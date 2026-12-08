@@ -76,6 +76,7 @@ describe.skipIf(!ready)('invoice delivery, public routes and properties', () => 
 
   it('emails each address with the PDF attached and the link, and retries a part delivery without a second email', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_test_only');
+    vi.stubEnv('EMAIL_CUSTOMER_SENDS', 'on');
     vi.stubEnv('EMAIL_FROM', 'Ledger <ledger@example.test>');
     vi.stubEnv('EMAIL_PROVIDER', '');
     const bodies: { to: string[]; text: string; attachments: { filename: string; content: string; content_type: string }[]; key: string }[] = [];

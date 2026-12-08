@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as NodeJS.ProcessEnv;
 const OUTBOX = env({ NODE_ENV: 'test' });
-const RESEND = env({ NODE_ENV: 'production', RESEND_API_KEY: 're_test_key', EMAIL_FROM: 'KitStak <billing@mail.example>' });
+const RESEND = env({ NODE_ENV: 'production', RESEND_API_KEY: 're_test_key', EMAIL_FROM: 'KitStak <billing@mail.example>', EMAIL_CUSTOMER_SENDS: 'on' });
 const NO_MAIL = env({ NODE_ENV: 'production' });
 const MINUTE = 60_000;
 

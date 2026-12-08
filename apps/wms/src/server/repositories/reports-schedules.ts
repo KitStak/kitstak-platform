@@ -10,7 +10,7 @@
  * scope and permissions at delivery time: a schedule never shows data its owner cannot see.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError, toAppError, validationError } from '@/server/api/errors';
@@ -494,10 +494,15 @@ export async function deliverSchedule(
     });
     const text = renderText(content);
     const mail = deps.mail ?? sendCompanyMail;
+    const staff = await staffEmails(db);
     let mailed = false;
+    let held = 0;
     for (const to of s.recipients) {
       try {
-        mailed = (await mail(db, { to, subject: content.subject, text, content })).delivered || mailed;
+        const audience = staff.has(to.trim().toLowerCase()) ? 'team' : 'customer';
+        const result = await mail(db, { to, subject: content.subject, text, content, audience });
+        mailed = result.delivered || mailed;
+        if (result.held) held += 1;
       } catch (e: unknown) {
         log.warn('scheduled report mail failed', { to, err: e });
       }
@@ -507,7 +512,7 @@ export async function deliverSchedule(
       rows: rows.length,
       mailed,
       status: 'ok',
-      message: `${rows.length} rows sent to ${s.recipients.length} recipient${s.recipients.length === 1 ? '' : 's'}${mailed ? '' : ' (email delivery not set up: logged on the server)'}`,
+      message: `${rows.length} rows sent to ${s.recipients.length} recipient${s.recipients.length === 1 ? '' : 's'}${held > 0 ? ` (${held} held: customer email is turned off)` : mailed ? '' : ' (email delivery not set up: logged on the server)'}`,
     };
   } catch (error: unknown) {
     const appError = toAppError(error);
@@ -516,6 +521,18 @@ export async function deliverSchedule(
     await set({ status: 'error', errorMessage: message, finishedAt: now.toISOString() });
     return { taskId: task.id, rows: 0, mailed: false, status: 'error', message };
   }
+}
+
+/**
+ * Active warehouse staff (not client users). A report to one of them is team mail; to anyone else
+ * it is customer mail, held while customer email is turned off.
+ */
+async function staffEmails(db: AppDb): Promise<Set<string>> {
+  const rows = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(and(eq(users.isActive, true), ne(users.userType, 'Client')));
+  return new Set(rows.map((row) => row.email.trim().toLowerCase()));
 }
 
 async function recordRun(

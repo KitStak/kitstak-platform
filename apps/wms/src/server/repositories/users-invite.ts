@@ -58,6 +58,7 @@ export async function sendUserInvite(
   });
   const result = await sendCompanyMail(db, {
     to: user.email,
+    audience: 'account',
     subject: content.subject,
     text: renderText(content),
     content,

@@ -172,7 +172,7 @@ export const deliverScheduleEmail = scoped(async function deliverScheduleEmail(o
         button: { label: 'Open My work', url: `${base}/me` },
         footer: 'You get this because your workplace runs its schedule in KitStak Crew.',
       });
-      const sent = await sendWithResend({ to, subject: rendered.subject, text: rendered.text, html: rendered.html, dedupeKey: entry.row.idempotencyKey }, { env });
+      const sent = await sendWithResend({ to, audience: 'team', subject: rendered.subject, text: rendered.text, html: rendered.html, dedupeKey: entry.row.idempotencyKey }, { env });
       if (sent.ok) {
         await db.update(outboxEmail).set({ status: 'sent', sentAt: new Date(), error: null, updatedAt: new Date() }).where(eq(outboxEmail.id, entry.row.id));
         result.sent += 1;
