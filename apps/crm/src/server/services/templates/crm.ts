@@ -369,12 +369,20 @@ export const DEALS_TEMPLATE: BoardTemplate = {
     {
       name: 'Fleet automation rollout',
       group: 'this_quarter',
-      values: { stage: { labelId: 'proposal' }, probability: 50 },
+      values: {
+        stage: { labelId: 'proposal' },
+        deal_value: { amount: 48000, currency: 'USD' },
+        probability: 50,
+      },
     },
     {
       name: 'Warehouse pilot',
       group: 'next_quarter',
-      values: { stage: { labelId: 'discovery' }, probability: 25 },
+      values: {
+        stage: { labelId: 'discovery' },
+        deal_value: { amount: 18000, currency: 'USD' },
+        probability: 25,
+      },
     },
   ],
 };

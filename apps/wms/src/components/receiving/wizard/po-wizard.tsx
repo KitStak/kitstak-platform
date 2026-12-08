@@ -25,10 +25,12 @@ import { ActionCards } from '@/components/ui/empty-state';
 import { toast } from '@/components/ui/toast';
 import { apiRequest, isApiError } from '@/lib/api-client';
 import { useFormat } from '@/lib/format';
+import { useMe } from '@/lib/permissions-client';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
 import { customFieldsQueryKey } from '@/components/shared/custom-fields-drawer';
 import { errorMessage, useInvalidateReceiving, type PoDetail } from '../receiving-shared';
 import {
+  clientNameOf,
   confirmStepSchema,
   detailsCanProceed,
   detailsStepSchema,
@@ -189,6 +191,7 @@ function EditablePoWizard({
   onCreated,
 }: PoWizardProps) {
   const fmt = useFormat();
+  const me = useMe();
   const invalidate = useInvalidateReceiving();
   const editing = po !== null;
   const closed = po ? CLOSED.has(po.status) : false;
@@ -369,7 +372,7 @@ function EditablePoWizard({
       {editing ? null : (
         <>
           <RailRow label="PO number">{v.code || 'None'}</RailRow>
-          <RailRow label="Client">{v.clientLabel || 'None'}</RailRow>
+          <RailRow label="Client">{clientNameOf(v, me.data?.data.contextOptions.clients)}</RailRow>
           <RailRow label="Vendor">{v.vendorLabel || 'None'}</RailRow>
         </>
       )}

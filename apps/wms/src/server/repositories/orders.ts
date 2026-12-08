@@ -9,6 +9,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { scopedWhere, type Scope } from '@/server/auth/scope';
 import { schema } from '@/server/db';
 import { stateMachines } from '@/server/domain';
+import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
 import { codeNameLabel } from '@/lib/utils';
 import type { SoStatus } from '@/lib/enums';
 import {
@@ -222,6 +223,10 @@ export interface OrderShipmentRef {
   readonly id: string;
   readonly trackingNumber: string;
   readonly carrierCode: string;
+  /** Setup name of the carrier account the label was bought on; null when the account is gone. */
+  readonly carrierName: string | null;
+  /** The label came from the KitStak Sandbox carrier, so it is a test label. */
+  readonly isSandbox: boolean;
   readonly serviceName: string;
   readonly labelType: string;
   readonly labelStatus: string;
@@ -464,11 +469,14 @@ async function orderJobs(db: AppDb, orderId: string, jobId: string | null): Prom
 
 async function orderShipments(db: AppDb, orderId: string): Promise<OrderShipmentRef[]> {
   const s = schema.shipments;
-  return await db
+  const cc = schema.carrierConnections;
+  const rows = await db
     .select({
       id: s.id,
       trackingNumber: s.trackingNumber,
       carrierCode: s.carrierCode,
+      carrierName: cc.setupName,
+      provider: cc.provider,
       serviceName: s.serviceName,
       labelType: s.labelType,
       labelStatus: s.labelStatus,
@@ -480,8 +488,10 @@ async function orderShipments(db: AppDb, orderId: string): Promise<OrderShipment
       actualShipmentAt: s.actualShipmentAt,
     })
     .from(s)
+    .leftJoin(cc, eq(cc.id, s.carrierConnectionId))
     .where(eq(s.orderId, orderId))
     .orderBy(desc(s.labelCreatedAt));
+  return rows.map(({ provider, ...r }) => ({ ...r, isSandbox: provider === SANDBOX_PROVIDER }));
 }
 
 async function tagsFor(db: AppDb, orderId: string): Promise<OrderTagChip[]> {

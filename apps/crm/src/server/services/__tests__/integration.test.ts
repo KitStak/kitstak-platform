@@ -19,7 +19,7 @@ describe.skipIf(!available)('services (integration)', async () => {
     await import('../boards');
   const { createItem, moveItem, setCellValue, updateItem } = await import('../items');
   const { getItem, listBoardItems } = await import('../item-reads');
-  const { createAutomation } = await import('../automations');
+  const { createAutomation, deleteAutomation } = await import('../automations');
   const { createUpdate } = await import('../updates');
   const { search } = await import('../search');
   const { listNotifications } = await import('../notifications');
@@ -203,6 +203,40 @@ describe.skipIf(!available)('services (integration)', async () => {
       .where(eq(schema.automationRuns.itemId, looping.id));
     expect(loopRuns.length).toBeGreaterThan(0);
     expect(loopRuns.length).toBeLessThanOrEqual(3);
+  });
+
+  it('Send email action stores an email for teammates only, linked to the item', async () => {
+    const owner = await ctxFor(orgA, 'owner');
+    const outsider = orgB.users.owner?.id as string;
+    const automation = await createAutomation(owner, boardId, {
+      name: 'Email on create',
+      enabled: true,
+      trigger: { type: 'item_created', config: {} },
+      conditions: [],
+      actions: [
+        {
+          type: 'send_email',
+          config: {
+            userIds: [orgA.users.owner?.id as string, outsider],
+            subject: '{name} is new',
+            body: 'Have a look at {name} on {board}.',
+          },
+        },
+      ],
+    });
+    const rep = await ctxFor(orgA, 'rep');
+    const item = await createItem(rep, boardId, { name: 'Email target' });
+    const rows = await rep.db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.itemId, item.id), eq(schema.notifications.kind, 'automation')));
+    expect(rows.map((row) => row.userId)).toEqual([orgA.users.owner?.id]);
+    expect(rows[0]?.payload).toMatchObject({
+      message: 'Email target is new',
+      email: { subject: 'Email target is new', body: expect.stringContaining('Have a look at Email target') },
+    });
+    expect(rows[0]?.emailHandledAt).toBeNull();
+    await deleteAutomation(owner, automation.id);
   });
 
   it('date-arrived scan is idempotent per day', async () => {

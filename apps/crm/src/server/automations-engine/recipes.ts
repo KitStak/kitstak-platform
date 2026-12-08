@@ -80,6 +80,24 @@ export const actionSchema = z.discriminatedUnion('type', [
         message: 'Choose who to notify',
       }),
   }),
+  /**
+   * Email teammates: org members picked in the recipe or in a people column of the item. Never an
+   * outside address. Subject and body take the same `{name}` and `{board}` placeholders as notify.
+   * The email goes out with the next notification email run and links to the item.
+   */
+  z.object({
+    type: z.literal('send_email'),
+    config: z
+      .object({
+        userIds: z.array(z.uuid()).max(50).default([]),
+        peopleColumnKey: columnKey.optional(),
+        subject: z.string().trim().min(1).max(200),
+        body: messageTemplate,
+      })
+      .refine((value) => value.userIds.length > 0 || value.peopleColumnKey, {
+        message: 'Choose who to email',
+      }),
+  }),
   z.object({
     type: z.literal('assign_person'),
     config: z.object({

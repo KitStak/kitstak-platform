@@ -173,6 +173,8 @@ export interface CarrierOption {
   readonly connectionId: string;
   readonly connectionName: string;
   readonly carrierCode: string;
+  /** The KitStak Sandbox account: its rates and labels are tests (F-61). */
+  readonly isSandbox?: boolean;
   readonly services: readonly CarrierServiceOption[];
 }
 

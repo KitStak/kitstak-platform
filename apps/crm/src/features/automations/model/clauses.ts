@@ -264,6 +264,40 @@ const ACTIONS: readonly ClauseDef[] = [
     }),
   },
   {
+    type: 'send_email',
+    role: 'action',
+    title: 'Send email',
+    menuGroup: 'Communicate',
+    segments: [
+      'email ',
+      { token: 'who' },
+      ' with the subject ',
+      { token: 'subject' },
+      ' and the message ',
+      { token: 'body' },
+    ],
+    tokens: {
+      who: { kind: 'people', allowColumn: true, allowActor: false, placeholder: 'a teammate' },
+      subject: { kind: 'text', maxLength: 200, placeholder: 'a subject' },
+      body: { kind: 'text', maxLength: 2_000, placeholder: 'a message' },
+    },
+    toConfig: (v, base) => {
+      const who = people(v.who);
+      return compact({
+        ...base,
+        userIds: [...who.userIds],
+        peopleColumnKey: who.columnKey ?? undefined,
+        subject: typeof v.subject === 'string' ? v.subject.trim() : undefined,
+        body: typeof v.body === 'string' ? v.body.trim() : undefined,
+      });
+    },
+    fromConfig: (c) => ({
+      who: { userIds: strings(c.userIds), columnKey: str(c.peopleColumnKey), actor: false },
+      subject: str(c.subject),
+      body: str(c.body),
+    }),
+  },
+  {
     type: 'create_update',
     role: 'action',
     title: 'Post an update',

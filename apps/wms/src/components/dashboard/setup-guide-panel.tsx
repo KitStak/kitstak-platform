@@ -12,7 +12,8 @@
  */
 import * as React from 'react';
 import Link from 'next/link';
-import { Check, EllipsisVertical, Lock, PartyPopper, Undo2 } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Check, EllipsisVertical, Lock, PartyPopper, Undo2, X } from 'lucide-react';
 import { Pill } from '@kitstak/ui/dashboard';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -27,6 +28,8 @@ import { useApiMutation, useApiQuery } from '@/lib/query-client';
 import { hasPermission, useMe } from '@/lib/permissions-client';
 import { cn } from '@/lib/utils';
 import {
+  SETUP_GUIDE_PARAM,
+  setupGuideMode,
   setupStepHref,
   setupSummaryLabel,
   type SetupGuide,
@@ -331,14 +334,36 @@ export function SetupGuidePanel({ initial = null }: { readonly initial?: SetupGu
     errorTitle: 'Setup guide',
   });
   const guide = q.data?.data;
-  const celebrate = useCelebrateOnce(Boolean(guide?.visible && guide.allDone), viewerId);
+  // Help > Setup guide opens the dashboard with ?guide=open: the guide shows even when it is
+  // complete or dismissed. Without it a visit is unchanged.
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const requested = searchParams.get(SETUP_GUIDE_PARAM) === 'open';
+  const celebrate = useCelebrateOnce(Boolean(guide?.visible && guide.allDone && !requested), viewerId);
+  const canManage = allowed(perms, [MANAGE_PERMISSION]);
+  // Reopening a dismissed, unfinished guide brings it back for everyone (the restore action).
+  const restored = React.useRef(false);
+  const { mutate } = mutation;
+  const restore = Boolean(requested && canManage && guide?.dismissed && !guide.allDone);
+  React.useEffect(() => {
+    if (!restore || restored.current) return;
+    restored.current = true;
+    mutate({ action: 'restore' });
+  }, [restore, mutate]);
   // No placeholder while loading: the server-rendered path always has `initial`, and the
   // guide must never reserve space once dismissed, hidden by the rollout guard, or on error.
-  if (!guide || !guide.visible || (guide.allDone && !celebrate)) return null;
+  const mode = guide ? setupGuideMode({ ...guide, celebrate, requested }) : 'hidden';
+  if (!guide || mode === 'hidden') return null;
 
-  const canManage = allowed(perms, [MANAGE_PERMISSION]);
   const busy = mutation.isPending;
   const onAction = (vars: GuideAction) => mutation.mutate(vars);
+  const close = () => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete(SETUP_GUIDE_PARAM);
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
   const currentKey = guide.steps.find((step) => step.status === 'ready')?.key ?? null;
 
   return (
@@ -347,7 +372,7 @@ export function SetupGuidePanel({ initial = null }: { readonly initial?: SetupGu
       data-testid="setup-guide"
       className="rounded-xl border border-border bg-surface shadow-xs"
     >
-      {guide.allDone ? (
+      {mode === 'celebrate' ? (
         <Celebration canManage={canManage} busy={busy} onDismiss={() => onAction({ action: 'dismiss' })} />
       ) : (
         <>
@@ -362,12 +387,14 @@ export function SetupGuidePanel({ initial = null }: { readonly initial?: SetupGu
               label="Setup progress"
             />
             <div className="min-w-0 flex-1">
-              <h2 className="text-base font-semibold text-foreground">Get set up</h2>
+              <h2 className="text-base font-semibold text-foreground">
+                {mode === 'finished' ? 'All set' : 'Get set up'}
+              </h2>
               <p className="mt-0.5 text-xs text-secondary tabular-nums" data-testid="setup-summary">
-                {setupSummaryLabel(guide)}
+                {mode === 'finished' ? `All ${guide.totalCount} steps are done.` : setupSummaryLabel(guide)}
               </p>
             </div>
-            {canManage ? (
+            {canManage && mode === 'checklist' ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button size="icon-sm" variant="ghost" aria-label="Setup guide options">
@@ -385,8 +412,13 @@ export function SetupGuidePanel({ initial = null }: { readonly initial?: SetupGu
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
+            {requested ? (
+              <Button size="icon-sm" variant="ghost" aria-label="Close setup guide" onClick={close}>
+                <X className="h-4 w-4" aria-hidden />
+              </Button>
+            ) : null}
           </header>
-          {guide.allSettled ? (
+          {guide.allSettled && mode !== 'finished' ? (
             <WrappedUp guide={guide} canManage={canManage} busy={busy} onAction={onAction} />
           ) : (
             <ol className="divide-y divide-border-subtle" aria-label="Setup steps in order">

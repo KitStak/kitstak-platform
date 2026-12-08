@@ -79,6 +79,7 @@ const CLAUSE_ICONS: Readonly<Record<string, LucideIcon>> = {
   person_is: Users,
   in_group: FolderInput,
   notify: Bell,
+  send_email: Mail,
   create_update: MessageSquareText,
   set_status: CircleDot,
   assign_person: UserPlus,

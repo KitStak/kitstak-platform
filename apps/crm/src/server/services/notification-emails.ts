@@ -21,6 +21,7 @@ import {
   type EmailFrequency,
   type SendResult,
 } from '@kitstak/mail';
+import { renderContent, type RenderedEmail } from '@kitstak/mail/layout';
 import { describeNotification, notificationHref } from '@/features/notifications/describe';
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
@@ -83,21 +84,68 @@ export function emailsKind(prefs: ProfilePrefs, kind: string): boolean {
   return (prefs.notifications[event] ?? defaultChannels(event)).email;
 }
 
-/** Splits locked rows into the ones to email and the ones to set aside. Pure, for tests. */
+/** The email a "Send email" automation asked for, carried on its notification row. */
+export interface AutomationEmail {
+  readonly subject: string;
+  readonly body: string;
+}
+
+export function automationEmailOf(row: Pick<PendingRow, 'kind' | 'payload'>): AutomationEmail | null {
+  if (row.kind !== 'automation') return null;
+  const email = row.payload?.email as { subject?: unknown; body?: unknown } | undefined;
+  if (!email || typeof email.subject !== 'string' || typeof email.body !== 'string') return null;
+  return { subject: email.subject, body: email.body };
+}
+
+/**
+ * Splits locked rows into the ones for the digest (`send`), the "Send email" automation emails that
+ * go out at once (`direct`), and the ones to set aside. A direct email was asked for by the
+ * recipe, so it ignores the digest timing and the per event Email switch, but still respects
+ * "Never email me" and goes only to active members. Pure, for tests.
+ */
 export function sortRows(
   rows: readonly PendingRow[],
   person: Pick<Person, 'email' | 'member' | 'active'>,
   prefs: ProfilePrefs,
-): { send: PendingRow[]; settle: PendingRow[] } {
+): { send: PendingRow[]; direct: PendingRow[]; settle: PendingRow[] } {
   const allowed = Boolean(person.email) && person.member && person.active && prefs.emailDigest !== 'off';
-  if (!allowed) return { send: [], settle: [...rows] };
+  if (!allowed) return { send: [], direct: [], settle: [...rows] };
   const send: PendingRow[] = [];
+  const direct: PendingRow[] = [];
   const settle: PendingRow[] = [];
   for (const row of rows) {
-    if (row.read_at || !emailsKind(prefs, row.kind)) settle.push(row);
+    if (automationEmailOf(row)) direct.push(row);
+    else if (row.read_at || !emailsKind(prefs, row.kind)) settle.push(row);
     else send.push(row);
   }
-  return { send, settle };
+  return { send, direct, settle };
+}
+
+/** One "Send email" automation email: the recipe's subject and body, and a button to the item. */
+export function renderAutomationEmail(input: {
+  readonly email: AutomationEmail;
+  readonly orgName: string;
+  readonly boardName: string | null;
+  readonly itemName: string | null;
+  readonly url: string | null;
+}): RenderedEmail {
+  const subject = input.email.subject.slice(0, 200);
+  const paragraphs = input.email.body
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const where = input.boardName ? `the ${input.boardName} board` : 'a board';
+  return renderContent({
+    subject,
+    preheader: paragraphs[0] ?? subject,
+    heading: subject,
+    blocks: paragraphs.map((text) => ({ kind: 'text' as const, text })),
+    button: input.url
+      ? { label: input.itemName ? `Open ${input.itemName}` : 'Open it', url: input.url }
+      : null,
+    footer: `An automation on ${where} in ${input.orgName} KitStak CRM sent you this email.`,
+    style: { tone: 'notice', eyebrow: 'Automation', area: 'CRM' },
+  });
 }
 
 function toDto(row: PendingRow): NotificationDto {
@@ -159,6 +207,7 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
     if (!prefsByOrg.has(orgId)) prefsByOrg.set(orgId, await readOrgMetadata(db, orgId));
     const prefs = profileFor(prefsByOrg.get(orgId)!, userId);
     const outcome = await db.transaction(async (tx) => {
+      // Automation emails first, so a backlog waiting for a weekly digest never holds them up.
       const locked = await tx.execute<PendingRow>(sql`
         select n.id::text as id, n.kind::text as kind, n.board_id::text as board_id, b.name as board_name,
           n.item_id::text as item_id, i.name as item_name, n.update_id::text as update_id,
@@ -168,7 +217,7 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
         left join crm.items i on i.id = n.item_id
         left join core."user" a on a.id = n.actor_id
         where n.org_id = ${orgId} and n.user_id = ${userId} and n.email_handled_at is null
-        order by n.created_at
+        order by (n.kind = 'automation' and n.payload ? 'email') desc, n.created_at
         limit ${ROWS_PER_EMAIL}
         for update of n skip locked`);
       if (locked.rows.length === 0) return null;
@@ -177,21 +226,63 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
           exists (select 1 from core.member m where m.organization_id = o.id and m.user_id = u.id and m.role not like 'deactivated:%') as member,
           (exists (select 1 from core.session s where s.user_id = u.id)
             or exists (select 1 from crm.notifications r where r.user_id = u.id and (r.read_at is not null or r.emailed_at is not null))) as active,
-          (select max(x.emailed_at) from crm.notifications x where x.org_id = o.id and x.user_id = u.id) as last_sent
+          (select max(x.emailed_at) from crm.notifications x
+            where x.org_id = o.id and x.user_id = u.id and not (x.payload ? 'email')) as last_sent
         from core."user" u, core.organization o
         where u.id = ${userId} and o.id = ${orgId}`);
       const person = people.rows[0];
       if (!person) {
         await markHandled(tx, locked.rows.map((row) => row.id), false);
-        return { handled: locked.rows.length } as const;
+        return { handled: locked.rows.length, sent: 0 } as const;
       }
-      const { send: toSend, settle } = sortRows(locked.rows, person, prefs);
+      const { send: toSend, direct, settle } = sortRows(locked.rows, person, prefs);
       await markHandled(tx, settle.map((row) => row.id), false);
-      if (toSend.length === 0) return { handled: settle.length } as const;
+      // "Send email" automations go out one by one, at once.
+      let directSent = 0;
+      let directHandled = 0;
+      for (const row of direct) {
+        const entry = toDto(row);
+        const href = notificationHref(person.org_slug, entry);
+        const message = renderAutomationEmail({
+          email: automationEmailOf(row)!,
+          orgName: person.org_name,
+          boardName: row.board_name,
+          itemName: row.item_name,
+          url: href ? `${base}${href}` : null,
+        });
+        const result = await send({
+          to: person.email ?? '',
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+          dedupeKey: `crm-automation-email:${row.id}`,
+        });
+        if (result.ok) {
+          await markHandled(tx, [row.id], true);
+          directSent += 1;
+          directHandled += 1;
+          await sleep(SEND_GAP_MS);
+          continue;
+        }
+        if (result.kind === 'fatal') {
+          await markHandled(tx, [row.id], false);
+          directHandled += 1;
+        }
+        console.warn('[crm] automation email failed', result.kind, result.error);
+        if (result.kind === 'config')
+          return {
+            handled: settle.length + directHandled,
+            sent: directSent,
+            failed: true,
+            config: result.error,
+          } as const;
+      }
+      const early = { handled: settle.length + directHandled, sent: directSent } as const;
+      if (toSend.length === 0) return early;
       const frequency: EmailFrequency = prefs.emailDigest;
       const lastSent = person.last_sent ? new Date(person.last_sent) : null;
       const due = emailDue({ frequency, now, lastSentAt: lastSent, timeZone: person.timezone, quietHours: prefs.quietHours });
-      if (!due) return { handled: settle.length } as const;
+      if (!due) return early;
 
       const email = renderNotificationEmail({
         app: 'CRM',
@@ -212,19 +303,22 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       });
       if (result.ok) {
         await markHandled(tx, ids, true);
-        return { handled: settle.length + ids.length, sent: true } as const;
+        return { handled: early.handled + ids.length, sent: directSent + 1, digest: true } as const;
       }
       // A bad address or message never works: set it aside. Retry and setup errors wait for the next run.
       if (result.kind === 'fatal') await markHandled(tx, ids, false);
       console.warn('[crm] notification email failed', result.kind, result.error);
-      return { handled: settle.length + (result.kind === 'fatal' ? ids.length : 0), failed: true, config: result.kind === 'config' ? result.error : undefined } as const;
+      return {
+        handled: early.handled + (result.kind === 'fatal' ? ids.length : 0),
+        sent: directSent,
+        failed: true,
+        config: result.kind === 'config' ? result.error : undefined,
+      } as const;
     });
     if (!outcome) continue;
     handled += outcome.handled;
-    if ('sent' in outcome) {
-      sent += 1;
-      await sleep(SEND_GAP_MS);
-    }
+    sent += outcome.sent;
+    if ('digest' in outcome) await sleep(SEND_GAP_MS);
     if ('failed' in outcome) {
       failed += 1;
       if (outcome.config) stopped = outcome.config;

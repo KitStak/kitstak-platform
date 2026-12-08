@@ -31,6 +31,7 @@ export const STATUS_META: Readonly<
 
 const ACTION_LABELS: Readonly<Record<string, string>> = {
   notify: 'Sent a notification',
+  send_email: 'Sent an email',
   set_status: 'Changed a status',
   set_column: 'Set a column',
   clear_column: 'Cleared a column',
@@ -183,6 +184,17 @@ export function OutcomeLine({ outcome, context }: { readonly outcome: Outcome; r
       ) : (
         <>
           Notified <Strong>{count === 1 ? '1 person' : `${count} people`}</Strong>
+        </>
+      );
+    }
+    case 'send_email': {
+      const count = typeof detail.emailed === 'number' ? detail.emailed : null;
+      if (count === null) break;
+      return count === 0 ? (
+        <>Nobody to email (the recipients list was empty)</>
+      ) : (
+        <>
+          Emailed <Strong>{count === 1 ? '1 person' : `${count} people`}</Strong>
         </>
       );
     }

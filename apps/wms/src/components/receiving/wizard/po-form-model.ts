@@ -133,6 +133,20 @@ export function nowRounded(now: Date = new Date()): string {
   return d.toISOString();
 }
 
+/**
+ * The client name the wizard shows. A client chosen in the picker carries its label; a client that
+ * came in as a default (a new PO opened for the current client) has only its id, so the name comes
+ * from the clients the person can see. The side rail showed "None" while the confirm step showed
+ * the client (F-46, KS-13). PURE.
+ */
+export function clientNameOf(
+  values: Pick<PoFormValues, 'clientId' | 'clientLabel'>,
+  clients: readonly { readonly id: string; readonly name: string }[] | undefined,
+): string {
+  const known = values.clientId ? clients?.find((c) => c.id === values.clientId) : undefined;
+  return known?.name || values.clientLabel || 'None';
+}
+
 export function emptyValues(
   defaults: { warehouseId?: string | null; clientId?: string | null } = {},
 ): PoFormValues {

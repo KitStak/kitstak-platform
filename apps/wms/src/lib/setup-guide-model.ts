@@ -209,6 +209,29 @@ export function setupSummaryLabel(guide: Pick<SetupGuide, 'completedCount' | 'to
   return guide.remainingMinutes > 0 ? `${base} · about ${guide.remainingMinutes} min left` : base;
 }
 
+/** Help > Setup guide opens the dashboard with `?guide=open`: the guide shows even when it is complete. */
+export const SETUP_GUIDE_PARAM = 'guide';
+export const SETUP_GUIDE_HREF = `/dashboard?${SETUP_GUIDE_PARAM}=open`;
+
+export type SetupGuideMode = 'hidden' | 'celebrate' | 'finished' | 'checklist';
+
+/**
+ * What the dashboard draws. Opened from Help (`requested`), the guide always shows, a complete one
+ * as the finished checklist ("All set"). A normal visit is unchanged: hidden when not `visible`,
+ * "Your warehouse is ready" once per viewer and browser (`celebrate`), else the checklist.
+ */
+export function setupGuideMode(input: {
+  readonly visible: boolean;
+  readonly allDone: boolean;
+  readonly celebrate: boolean;
+  readonly requested: boolean;
+}): SetupGuideMode {
+  if (input.requested) return input.allDone ? 'finished' : 'checklist';
+  if (!input.visible) return 'hidden';
+  if (input.allDone) return input.celebrate ? 'celebrate' : 'hidden';
+  return 'checklist';
+}
+
 /** Deep links carry the step so the destination shell can show the setup callout. */
 export function setupStepHref(href: string, key: SetupStepKey): string {
   return `${href}${href.includes('?') ? '&' : '?'}setup=${key}`;

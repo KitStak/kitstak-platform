@@ -9,7 +9,7 @@ import { COLUMN_TYPE_REGISTRY, defaultStoredWidth } from '@/server/db/schema/col
 import type { ServiceContext } from '../context';
 import { initialPositions, positionAfter } from '../positions';
 import { findTemplate } from './crm';
-import type { BoardTemplate } from './types';
+import type { BoardTemplate, TemplateSampleItem } from './types';
 
 export interface InstantiatedBoard {
   readonly board: typeof boards.$inferSelect;
@@ -27,6 +27,24 @@ export interface InstantiateOptions {
   readonly privacy?: 'main' | 'private' | 'shareable';
   readonly itemTerminology?: string;
   readonly withSampleData?: boolean;
+}
+
+/**
+ * The stored values of one sample row. A sample row that leaves its Owner empty is owned by the
+ * person who installed the template, so sample deals and contacts never show up with no owner
+ * (F-46, KS-06). PURE.
+ */
+export function sampleItemValues(
+  template: Pick<BoardTemplate, 'columns'>,
+  sample: TemplateSampleItem,
+  userId: string | null | undefined,
+): Record<string, unknown> {
+  const values: Record<string, unknown> = { ...(sample.values ?? {}) };
+  const owner = template.columns.find(
+    (column) => column.key === 'owner' && column.type === 'people' && column.scope !== 'subitem',
+  );
+  if (userId && owner && values[owner.key] === undefined) values[owner.key] = { ids: [userId] };
+  return values;
 }
 
 export async function instantiateTemplate(
@@ -141,7 +159,7 @@ export async function instantiateTemplate(
           groupId: (groupIds.get(sample.group) ?? groupRows[0]?.id) as string,
           name: sample.name,
           position: keys.get(sample.group)?.[index] as string,
-          values: (sample.values ?? {}) as Record<string, never>,
+          values: sampleItemValues(template, sample, ctx.userId) as Record<string, never>,
           createdBy: ctx.userId,
           updatedBy: ctx.userId,
         };
