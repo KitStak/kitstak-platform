@@ -105,6 +105,15 @@ export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
   },
   { name: '0003_damage_reason_quarantined', sql: QUARANTINED_DAMAGE_REASON },
   {
+    // Kit to Order: component lines exploded from a kit line at allocation (fix list F-01).
+    name: '0004_order_lines_kit_parent',
+    sql: [
+      'ALTER TABLE __TENANT__.order_lines ADD COLUMN IF NOT EXISTS kit_parent_line_id text',
+      'ALTER TABLE __TENANT__.order_lines ADD COLUMN IF NOT EXISTS kit_component_qty integer',
+      'CREATE INDEX IF NOT EXISTS order_lines_kit_parent_idx ON __TENANT__.order_lines (kit_parent_line_id)',
+    ].join('\n--> statement-breakpoint\n'),
+  },
+  {
     // F-07: a one-time fee's due day (null = the next bill).
     name: '0008_billing_fee_charge_on',
     sql: `ALTER TABLE __TENANT__.billing_fees ADD COLUMN IF NOT EXISTS charge_on text`,

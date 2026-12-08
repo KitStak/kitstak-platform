@@ -195,11 +195,14 @@ export async function packContext(
       )[0]
     : undefined;
   const pending = await pendingPackTasks(db, o.id);
-  const lines = await db
+  const orderLines = await db
     .select({ l: schema.orderLines, p: schema.products })
     .from(schema.orderLines)
     .innerJoin(schema.products, eq(schema.products.id, schema.orderLines.productId))
     .where(eq(schema.orderLines.orderId, o.id));
+  // A Kit to Order line is packed through its component lines (F-01).
+  const kitParents = new Set(orderLines.flatMap(({ l }) => (l.kitParentLineId ? [l.kitParentLineId] : [])));
+  const lines = orderLines.filter(({ l }) => !kitParents.has(l.id));
   const packLines: PackLine[] = (
     await mapSeq(lines, async ({ l, p }) => {
       const planned = pending

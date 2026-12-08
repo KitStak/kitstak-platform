@@ -24,8 +24,10 @@ import {
   type ProductFormValues,
 } from '@/lib/grid-defs/products/product-form';
 import { useApiQuery } from '@/lib/query-client';
+import { KIT_TYPE_CONFIRM_FIELD } from '@/lib/grid-defs/products/product-form';
 import { customFieldsQueryKey } from '@/components/shared/custom-fields-drawer';
 import { CustomFieldsSection, type CustomFieldValues } from '@/components/shared/custom-fields-section';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { Wizard, type WizardStep } from '@/components/ui/wizard';
 import { ProductWizardProvider } from './context';
@@ -265,7 +267,11 @@ export function ProductWizard({
     [category, mode, productId, clientName],
   );
 
-  const submit = async (values: Values) => {
+  // F-01: a kit type change with open orders on the kit asks for a confirmation first.
+  const [kitTypeConfirm, setKitTypeConfirm] = React.useState<{ message: string; values: Values } | null>(
+    null,
+  );
+  const submit = async (values: Values, confirmKitTypeChange = false) => {
     // In-flight guard: block tab close / reload while the POST is pending, and after 2 s tell the
     // user the save is still running so a slow server never looks like a dead button.
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -289,7 +295,9 @@ export function ProductWizard({
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
     try {
-      const payload = toPayload(values);
+      const payload = confirmKitTypeChange
+        ? { ...toPayload(values), [KIT_TYPE_CONFIRM_FIELD]: true }
+        : toPayload(values);
       const result =
         mode === 'create'
           ? await apiFetch<{ id: string; sku: string; version: number }>('/api/products', {
@@ -309,6 +317,12 @@ export function ProductWizard({
     } catch (error) {
       done();
       const ctx = ctxRef.current;
+      const kitTypeMessage =
+        !confirmKitTypeChange && isApiError(error) ? error.fieldMessage(KIT_TYPE_CONFIRM_FIELD) : undefined;
+      if (kitTypeMessage) {
+        setKitTypeConfirm({ message: kitTypeMessage, values });
+        throw error;
+      }
       if (isApiError(error) && error.code === 'CONFLICT') {
         toast.error(
           'This product changed since you opened it',
@@ -340,20 +354,36 @@ export function ProductWizard({
   };
 
   return (
-    <Wizard<Values>
-      steps={steps}
-      mode={mode === 'create' ? 'linear' : 'free'}
-      variant={variant}
-      // One stepper style everywhere: numbered "STEP n" steps on the page and in the drawers.
-      stepper="steps"
-      defaultValues={defaultValues as never}
-      onComplete={submit}
-      onCancel={onCancel}
-      submitLabel="Save"
-      draftScope={draftScope ?? (mode === 'create' ? `product-create:${category}` : false)}
-      guardUnsaved={guardUnsaved}
-      onDirtyChange={onDirtyChange}
-      className={className ?? (variant === 'drawer' ? DRAWER_WIZARD_CLASS : PAGE_WIZARD_CLASS)}
-    />
+    <>
+      <Wizard<Values>
+        steps={steps}
+        mode={mode === 'create' ? 'linear' : 'free'}
+        variant={variant}
+        // One stepper style everywhere: numbered "STEP n" steps on the page and in the drawers.
+        stepper="steps"
+        defaultValues={defaultValues as never}
+        onComplete={submit}
+        onCancel={onCancel}
+        submitLabel="Save"
+        draftScope={draftScope ?? (mode === 'create' ? `product-create:${category}` : false)}
+        guardUnsaved={guardUnsaved}
+        onDirtyChange={onDirtyChange}
+        className={className ?? (variant === 'drawer' ? DRAWER_WIZARD_CLASS : PAGE_WIZARD_CLASS)}
+      />
+      <ConfirmDialog
+        open={kitTypeConfirm !== null}
+        onOpenChange={(o) => (o ? null : setKitTypeConfirm(null))}
+        variant="attention"
+        title="Change kit type?"
+        description={kitTypeConfirm?.message}
+        confirmLabel="Change kit type"
+        cancelLabel="Keep it"
+        onConfirm={async () => {
+          if (!kitTypeConfirm) return;
+          await submit(kitTypeConfirm.values, true);
+          setKitTypeConfirm(null);
+        }}
+      />
+    </>
   );
 }

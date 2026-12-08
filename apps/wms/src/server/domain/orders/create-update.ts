@@ -244,12 +244,23 @@ async function replaceLines(
   tx: Tx,
   ctx: DomainCtx,
   order: OrderRow,
-  lines: NonNullable<ReturnType<typeof updateOrderSchema.parse>['lines']>,
+  submitted: NonNullable<ReturnType<typeof updateOrderSchema.parse>['lines']>,
 ): Promise<ReturnType<typeof totals>> {
-  const existing = await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id));
-  if (existing.some((l) => l.allocatedQuantity > 0 || l.pickedQuantity > 0)) {
+  let lines = submitted;
+  const current = await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id));
+  if (current.some((l) => l.allocatedQuantity > 0 || l.pickedQuantity > 0)) {
     throw new DomainError('INVALID_STATE', 'Deallocate the order before changing its lines.');
   }
+  // Component lines exploded from a Kit to Order line are rebuilt at the next allocation (F-01).
+  const children = current.filter((l) => l.kitParentLineId);
+  if (children.length > 0) {
+    const ids = children.map((l) => l.id);
+    await tx.delete(schema.orderLineShortages).where(inArray(schema.orderLineShortages.orderLineId, ids));
+    await tx.delete(schema.orderLines).where(inArray(schema.orderLines.id, ids));
+    const dropped = new Set(ids);
+    lines = lines.filter((l) => !l.id || !dropped.has(l.id));
+  }
+  const existing = current.filter((l) => !l.kitParentLineId);
   const products = await loadProducts(tx, order.clientId, [...lines, ...existing]);
   const keep = new Set(lines.flatMap((l) => (l.id ? [l.id] : [])));
   const byId = new Map(existing.map((l) => [l.id, l]));

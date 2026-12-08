@@ -15,12 +15,14 @@ import { assertInScope, hasClient, hasWarehouse } from '@/server/auth/scope';
 import { schema } from '@/server/db';
 import { recordCreate, recordDelete, recordUpdate } from '@/server/domain/change-log';
 import { OPEN_PO_STATUSES, OPEN_SO_STATUSES } from '@/server/domain/atp';
+import { openOrdersWithProduct } from '@/server/domain/kit-to-order';
 import type { DomainCtx } from '@/server/domain/types';
 import { CUSTOM_FIELD_SLOTS } from '@/lib/enums';
 import { toInches, toOunces } from '@/lib/grid-defs/products/catalog-options';
 import {
   derivedVolume,
   duplicateBarcodesWithin,
+  KIT_TYPE_CONFIRM_FIELD,
   normalizePackTypes,
   productImportSchema,
   productInputSchema,
@@ -561,11 +563,39 @@ export async function loadProduct(tx: AppDb, ctx: ScopedCtx, id: string): Promis
   return row as ProductRow;
 }
 
+export { KIT_TYPE_CONFIRM_FIELD };
+
+/**
+ * Changing a kit's type changes how its open orders allocate (F-01): Kit to Order uses component
+ * stock, Kit to Stock needs built kits. With open orders on the kit the change needs a confirmation.
+ */
+async function assertKitTypeChangeConfirmed(
+  tx: AppDb,
+  existing: ProductRow,
+  nextKitType: string | null,
+  confirmed: boolean,
+): Promise<void> {
+  if (confirmed || !existing.isKit || !existing.kitType || !nextKitType) return;
+  if (existing.kitType === nextKitType) return;
+  const n = await openOrdersWithProduct(tx, existing.id);
+  if (n === 0) return;
+  const effect =
+    nextKitType === 'Kit to Stock'
+      ? 'Orders not allocated yet will need built kits in stock instead of components.'
+      : 'Orders not allocated yet will use component stock instead of built kits.';
+  const message = `${plural(n, 'open order')} ${n === 1 ? 'contains' : 'contain'} this kit. ${effect}`;
+  throw new AppError('VALIDATION', message, {
+    fieldErrors: { kitType: [message], [KIT_TYPE_CONFIRM_FIELD]: [message] },
+    details: { reason: 'KIT_TYPE_OPEN_ORDERS', openOrders: n },
+  });
+}
+
 export async function updateProductFromWizard(
   tx: AppDb,
   ctx: ScopedCtx,
   id: string,
   raw: ProductInput,
+  opts: { readonly confirmKitTypeChange?: boolean } = {},
 ): Promise<ProductRow> {
   const existing = await loadProduct(tx, ctx, id);
   if (raw.version !== undefined && raw.version !== existing.version) throw conflictError();
@@ -576,6 +606,12 @@ export async function updateProductFromWizard(
     ctx,
     stored ? mergePartial(stored as unknown as Record<string, unknown>, raw as Record<string, unknown>) : raw,
     existing,
+  );
+  await assertKitTypeChangeConfirmed(
+    tx,
+    existing,
+    v.productCategory === 'Kit' ? (v.kitType ?? null) : null,
+    opts.confirmKitTypeChange === true,
   );
   const before = await productSnapshot(tx, id);
   await tx
