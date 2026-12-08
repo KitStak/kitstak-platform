@@ -15,7 +15,7 @@ import { dbAll, dbGet, withWriteTx } from '@/server/db/sql';
 import { buildTenantDb, currentWmsSchema, rewriteTenantSql, setPathSql, tenantSchemaOf } from '@/server/db/tenant';
 import { migrateTenantSchema, TENANT_MIGRATIONS } from '@/server/tenancy/migrations';
 import { provisionWarehouse } from '@/server/tenancy/provision';
-import { listWmsOrgs, pickWmsOrg, rankWmsOrgs, setupCandidates, type WmsOrgChoice } from '@/server/tenancy/registry';
+import { listWmsOrgs, pickWmsOrg, rankWmsOrgs, scopeToActiveOrg, setupCandidates, type WmsOrgChoice } from '@/server/tenancy/registry';
 import { loadWarehouseAccess } from '@/server/auth/session-store';
 import { createTestDb, type TestDb } from '../../setup/test-db';
 
@@ -333,13 +333,14 @@ describe('org choice', () => {
     entitled: true,
     ...over,
   });
-  it('prefers the switcher cookie, then the active org, then the platform org', () => {
+  it('prefers the active org, then the switcher cookie, then the platform org', () => {
     const plat = choice({ schemaName: 'wms', slug: 'kitstak' });
     const acme = choice({ schemaName: 'wms_0123456789abcdef0123456789abcdef' });
     const unprovisioned = choice({ memberRole: 'owner' });
     const all = [acme, plat, unprovisioned];
     expect(pickWmsOrg(all, { cookieOrgId: acme.orgId })).toBe(acme);
     expect(pickWmsOrg(all, { cookieOrgId: unprovisioned.orgId, activeOrgId: acme.orgId })).toBe(acme);
+    expect(pickWmsOrg([acme, plat], { cookieOrgId: plat.orgId, activeOrgId: acme.orgId })).toBe(acme);
     expect(pickWmsOrg(all, {})).toBe(plat);
     expect(pickWmsOrg([unprovisioned], {})).toBeNull();
     expect(setupCandidates(all)).toEqual([unprovisioned]);
@@ -353,6 +354,22 @@ describe('org choice', () => {
   it('falls back to a provisioned but unentitled org (the locked page) before "no warehouse"', () => {
     const locked = choice({ schemaName: 'wms_0123456789abcdef0123456789abcdef', entitled: false });
     expect(pickWmsOrg([locked], {})).toBe(locked);
+  });
+  it('keeps to the active org, so another org\'s warehouse never opens in its place', () => {
+    const plat = choice({ schemaName: 'wms', slug: 'kitstak' });
+    const blank = choice({ memberRole: 'admin' });
+    expect(scopeToActiveOrg([plat, blank], blank.orgId)).toEqual([blank]);
+    expect(rankWmsOrgs(scopeToActiveOrg([plat, blank], blank.orgId), { activeOrgId: blank.orgId })).toEqual([]);
+    expect(setupCandidates(scopeToActiveOrg([plat, blank], blank.orgId))).toEqual([blank]);
+    // No active org, or one the user is no longer in: every org is in play.
+    expect(scopeToActiveOrg([plat, blank], null)).toEqual([plat, blank]);
+    expect(scopeToActiveOrg([plat, blank], randomUUID())).toEqual([plat, blank]);
+  });
+  it('leaves out orgs where the member is switched off', async () => {
+    const onId = await addOrg('on-org');
+    const offId = await addOrg('off-org');
+    const userId = await addUser('switched@off.example', [[onId, 'admin'], [offId, 'deactivated:admin']]);
+    expect((await listWmsOrgs(platform, userId)).map((c) => c.orgId)).toEqual([onId]);
   });
   it('lists the platform org as owning wms even before it is registered', async () => {
     const orgId = await addOrg('kitstak');

@@ -29,6 +29,7 @@ import {
   listWmsOrgs,
   openableOrgs,
   rankWmsOrgs,
+  scopeToActiveOrg,
   setupCandidates,
   WMS_ORG_COOKIE,
   type WmsOrgChoice,
@@ -131,11 +132,9 @@ export async function resolveSession(db: AppDb, headers: Headers): Promise<Sessi
   }
   if (!resolved) return { ok: false, reason: 'unauthenticated' };
 
-  const choices = await listWmsOrgs(db, resolved.user.id);
-  const ranked = rankWmsOrgs(choices, {
-    cookieOrgId: cookieFrom(headers, WMS_ORG_COOKIE),
-    activeOrgId: (resolved.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null,
-  });
+  const activeOrgId = (resolved.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+  const choices = scopeToActiveOrg(await listWmsOrgs(db, resolved.user.id), activeOrgId);
+  const ranked = rankWmsOrgs(choices, { cookieOrgId: cookieFrom(headers, WMS_ORG_COOKIE), activeOrgId });
   const offers = setupCandidates(choices).map((c) => ({ orgId: c.orgId, orgName: c.name }));
   // Setup offers ride along only when there are some (callers compare results exactly).
   const setup = offers.length > 0 ? { setup: offers } : {};

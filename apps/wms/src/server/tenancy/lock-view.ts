@@ -16,7 +16,7 @@ import type { AppPlanView } from '@kitstak/billing/server';
 import { getPlatformDb } from '@/server/api/db';
 import { getWmsAuth } from '@/server/auth/auth';
 import { getPlanView } from '@/server/auth/plan';
-import { billingOnlyOrg, listWmsOrgs, openableOrgs, WMS_ORG_COOKIE, type WmsOrgChoice } from './registry';
+import { billingOnlyOrg, listWmsOrgs, openableOrgs, scopeToActiveOrg, WMS_ORG_COOKIE, type WmsOrgChoice } from './registry';
 
 export type LockView =
   | { readonly kind: 'signed_out' }
@@ -93,12 +93,13 @@ export async function loadLockView(): Promise<LockView> {
   if (!session) return { kind: 'signed_out' };
 
   const platformDb = await getPlatformDb();
-  const choices = await listWmsOrgs(platformDb, session.user.id);
+  const activeOrgId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
+  const choices = scopeToActiveOrg(await listWmsOrgs(platformDb, session.user.id), activeOrgId);
   // In no organization at all: one calm answer, the same in every app. Nothing to set up or lock.
   if (choices.length === 0) return { kind: 'no_org' };
   const preferred = [
     cookieValue(requestHeaders.get('cookie'), WMS_ORG_COOKIE),
-    (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null,
+    activeOrgId,
   ];
   // A person who only manages billing has no seat: the lock screen says that, whatever the plan holds.
   const billing = billingOnlyOrg(choices, preferred);
