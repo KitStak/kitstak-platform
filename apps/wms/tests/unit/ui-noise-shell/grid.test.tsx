@@ -51,6 +51,15 @@ describe('DataGrid empty states', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(clear).toHaveBeenCalledOnce();
   });
+
+  it('drops the header row when filters hide every row, and keeps it while rows load', () => {
+    const { rerender } = render(<DataGrid<Row> {...base} filtered onClearFilters={vi.fn()} />);
+    expect(screen.queryAllByRole('columnheader')).toHaveLength(0);
+    rerender(<DataGrid<Row> {...base} filtered loading />);
+    expect(screen.getAllByRole('columnheader').length).toBeGreaterThan(0);
+    rerender(<DataGrid<Row> {...base} data={[{ id: '1', name: 'A' }]} total={1} filtered />);
+    expect(screen.getByRole('columnheader', { name: /Name/ })).toBeTruthy();
+  });
 });
 
 describe('GridFooter', () => {
