@@ -10,6 +10,7 @@ import { scopedWhere, type Scope } from '@/server/auth/scope';
 import { schema } from '@/server/db';
 import { stateMachines } from '@/server/domain';
 import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
+import { effectiveWeightSql } from '@/server/domain/kit-weight';
 import { codeNameLabel } from '@/lib/utils';
 import type { SoStatus } from '@/lib/enums';
 import {
@@ -394,7 +395,8 @@ async function detailLines(db: AppDb, order: OrderRecord): Promise<OrderDetailLi
       imageUrl: p.imageUrl,
       isKit: p.isKit,
       uom: p.uom,
-      weightOz: p.weightOz,
+      // A kit with no weight of its own shows its components' weight (F-52).
+      weightOz: effectiveWeightSql(p),
       pinnedLocationCode: sql<
         string | null
       >`(SELECT loc.code FROM locations loc WHERE loc.id = ${l.pinnedLocationId})`,
@@ -420,7 +422,7 @@ async function detailLines(db: AppDb, order: OrderRecord): Promise<OrderDetailLi
     uomRatio: r.line.uomRatio,
     quantity: r.line.quantity,
     unitPrice: r.line.unitPrice,
-    weightOz: r.weightOz,
+    weightOz: Number(r.weightOz ?? 0),
     allocatedQuantity: r.line.allocatedQuantity,
     cancelledQuantity: r.line.cancelledQuantity,
     sortedQuantity: r.line.sortedQuantity,
