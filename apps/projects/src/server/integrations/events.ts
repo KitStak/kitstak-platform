@@ -5,6 +5,8 @@
  *                          → "When the linked deal changes stage" / "When the linked order ships"
  *                            automations (runLinkStatusAutomations) + an inbox note to the
  *                            assignees of open linked tasks
+ *   record_status_changed  with payload.wake 'crm_deal_won': a CRM deal moved stage
+ *                          → the org's "Deal won" recipes run now, not on the next 5 minute sweep
  *   task_created           a task was created from the CRM / WMS
  *                          → "When a task is created" automations, as if it was made here
  *
@@ -26,6 +28,7 @@ import { engineTaskFromSummary, runLinkStatusAutomations, type LinkStatusChange 
 import { runAutomationsForEvents } from '@/server/domain/automations';
 import { notify } from '@/server/domain/notifications';
 import { selectTaskSummaries } from '@/server/domain/task-queries';
+import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
 import { tableExists } from './detect';
 
 const THROTTLE_MS = 15_000;
@@ -63,6 +66,22 @@ async function release(ids: readonly string[], error: unknown): Promise<void> {
     .set({ processedAt: null, error: message.slice(0, 1000) })
     .where(inArray(integrationEvents.id, [...ids]))
     .catch(() => undefined);
+}
+
+/** A wake event from the CRM (queueDealWonCheck): run the deal won recipes, not link automations. */
+export function isDealWonWake(event: Pick<EventRow, 'kind' | 'payload'>): boolean {
+  return event.kind === 'record_status_changed' && event.payload.wake === DEAL_WON_WAKE;
+}
+
+/**
+ * Runs the org's cross-app recipes now (they find and claim each won deal once). Same gate as the
+ * sweep: a view only org gets no background writes.
+ */
+async function dealWonRecipes(ctx: DomainContext): Promise<void> {
+  const { orgProjectsAccess } = await import('@/server/entitlements');
+  if ((await orgProjectsAccess(ctx.orgId)) !== 'full') return;
+  const { runRecordTriggers } = await import('./record-triggers');
+  await runRecordTriggers(ctx, { force: true });
 }
 
 async function statusChanges(ctx: DomainContext, events: readonly EventRow[]): Promise<void> {
@@ -157,8 +176,9 @@ export async function drainIntegrationEvents(ctx: DomainContext, options: { read
       const batch = await claim(ctx.orgId);
       if (batch.length === 0) break;
       try {
-        await statusChanges(runCtx, batch.filter((event) => event.kind === 'record_status_changed'));
+        await statusChanges(runCtx, batch.filter((event) => event.kind === 'record_status_changed' && !isDealWonWake(event)));
         await createdTasks(runCtx, batch.filter((event) => event.kind === 'task_created'));
+        if (batch.some(isDealWonWake)) await dealWonRecipes(runCtx);
         handled += batch.length;
       } catch (error) {
         console.error('[integrations] event batch failed', error);
