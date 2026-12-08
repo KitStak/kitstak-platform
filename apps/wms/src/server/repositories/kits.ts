@@ -77,7 +77,11 @@ async function stockByKey(db: AppDb): Promise<Map<Key3, StockAgg>> {
   );
 }
 
-/** Open shipment order demand per warehouse/client/product. */
+/**
+ * Open shipment order demand not yet allocated, per warehouse/client/product. Kits already
+ * allocated to an order are spoken for on both sides (demand and kit stock), so they count in
+ * neither (F-20: Pending Order Qty used to equal the built kits allocated to the orders).
+ */
 async function pendingByKey(db: AppDb): Promise<Map<Key3, number>> {
   const so = schema.shipmentOrders;
   const ol = schema.orderLines;
@@ -86,7 +90,7 @@ async function pendingByKey(db: AppDb): Promise<Map<Key3, number>> {
       warehouseId: so.warehouseId,
       clientId: so.clientId,
       productId: ol.productId,
-      qty: sql<number>`COALESCE(SUM(GREATEST(${ol.quantity} - ${ol.cancelledQuantity} - ${ol.shippedQuantity}, 0)), 0)`,
+      qty: sql<number>`COALESCE(SUM(GREATEST(${ol.quantity} - ${ol.cancelledQuantity} - GREATEST(${ol.allocatedQuantity}, ${ol.shippedQuantity}), 0)), 0)`,
     })
     .from(ol)
     .innerJoin(so, eq(so.id, ol.orderId))
@@ -163,15 +167,17 @@ export async function computeKitStats(db: AppDb): Promise<KitStatsRow[]> {
         kit.components.some((c) => stock.has(key3(wh.id, kit.clientId, c.productId)));
       if (!present) continue;
       const current = kitStock?.onHand ?? 0;
+      // Built kits not allocated to an order: the ones still available (F-20).
+      const freeKits = Math.max(0, kitStock?.free ?? 0);
       const net = netKittingCapacity(lines);
       out.push({
         kitProductId: kit.id,
         warehouseId: wh.id,
         pendingOrderQty: pend,
         netKittingCapacity: net,
-        totalInventoryCapacity: net + current,
+        totalInventoryCapacity: net + freeKits,
         currentInventoryQty: current,
-        requiredKittingQty: requiredKittingQty(pend, current),
+        requiredKittingQty: requiredKittingQty(pend, freeKits),
       });
     }
   }

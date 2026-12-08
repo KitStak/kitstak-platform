@@ -19,6 +19,7 @@ import { evaluateConditions } from '@/server/domain/conditions';
 import { bucketFacts, orderFacts } from '@/server/domain/facts';
 import { splitAllocationPreferences } from '@/server/domain/allocation-preferences';
 import { countLockFor } from '@/server/domain/ledger/count-locks';
+import { KIT_TO_ORDER, kitParentIds } from '@/server/domain/kit-to-order';
 import { partialShipNote, type ShipLineFacts } from '@/lib/grid-defs/orders/ship-partial';
 import { bulkIdsSchema } from './platform-common';
 
@@ -134,13 +135,54 @@ export function describeLineShortage(s: LineShortage): string {
   });
   if (s.otherClientQty > 0) parts.push(`${s.otherClientQty} belong to another client`);
   const head = `${s.sku} needs ${s.need}, ${s.allocatable} allocatable`;
-  return parts.length ? `${head}: ${parts.join('; ')}.` : `${head}: no stock in this warehouse.`;
+  if (parts.length) return `${head}: ${parts.join('; ')}.`;
+  return s.allocatable > 0 ? `${head}, no more stock in this warehouse.` : `${head}: no stock in this warehouse.`;
 }
 
 export interface OrderShortage {
   readonly orderId: string;
   readonly lines: readonly LineShortage[];
   readonly summary: string;
+}
+
+type LineRow = typeof schema.orderLines.$inferSelect;
+
+/**
+ * What allocation looks for, per line: a Kit to Order kit line that is not exploded yet stands for
+ * its components (kit qty x component qty), and an exploded kit line is left out (its component
+ * lines carry the stock), so kit orders explain their component shortage, not "no stock" of the
+ * kit SKU (F-20).
+ */
+async function kitToOrderTargets(
+  db: AppDb,
+  rows: readonly { line: LineRow; sku: string; product: typeof schema.products.$inferSelect }[],
+): Promise<{ line: LineRow; sku: string; need: number }[]> {
+  const parents = kitParentIds(rows.map((r) => r.line));
+  const out: { line: LineRow; sku: string; need: number }[] = [];
+  for (const { line, sku, product } of rows) {
+    if (parents.has(line.id)) continue;
+    const need = line.quantity - line.cancelledQuantity - line.allocatedQuantity;
+    if (!(product.isKit && product.kitType === KIT_TO_ORDER) || line.kitParentLineId) {
+      out.push({ line, sku, need });
+      continue;
+    }
+    const bom = await db
+      .select({ c: schema.kitComponents, sku: schema.products.sku })
+      .from(schema.kitComponents)
+      .innerJoin(schema.products, eq(schema.products.id, schema.kitComponents.componentProductId))
+      .where(eq(schema.kitComponents.kitProductId, product.id));
+    if (bom.length === 0) {
+      out.push({ line, sku, need });
+      continue;
+    }
+    for (const b of bom.filter((x) => x.c.quantity > 0))
+      out.push({
+        line: { ...line, productId: b.c.componentProductId },
+        sku: `${b.sku} (kit ${sku})`,
+        need: need * b.c.quantity,
+      });
+  }
+  return out;
 }
 
 /** Why each order (Open / Shortage) can't be fully allocated. Orders that could be are omitted. */
@@ -163,14 +205,14 @@ export async function explainShortages(
     const facts = await orderFacts(db, order);
     const rule = algo.rules.find((r) => evaluateConditions(r.conditions, facts)) ?? null;
     const filters = rule ? splitAllocationPreferences(rule.inventoryConditions).conditions : [];
-    const lines = await db
-      .select({ line: schema.orderLines, sku: schema.products.sku })
+    const rows = await db
+      .select({ line: schema.orderLines, sku: schema.products.sku, product: schema.products })
       .from(schema.orderLines)
       .innerJoin(schema.products, eq(schema.products.id, schema.orderLines.productId))
       .where(eq(schema.orderLines.orderId, order.id));
+    const lines = await kitToOrderTargets(db, rows);
     const shortLines: LineShortage[] = [];
-    for (const { line, sku } of lines) {
-      const need = line.quantity - line.cancelledQuantity - line.allocatedQuantity;
+    for (const { line, sku, need } of lines) {
       if (need <= 0) continue;
       const i = schema.inventory;
       const l = schema.locations;

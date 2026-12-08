@@ -139,6 +139,31 @@ function HoldBanner({ detail }: { readonly detail: OrderDetail }) {
   );
 }
 
+/** Shortage: why allocation failed, on the order itself (F-20: it was only in the job dialog). */
+function ShortageBanner({ detail }: { readonly detail: OrderDetail }) {
+  const shortage = detail.shortage;
+  if (!shortage) return null;
+  const when = shortage.at ? new Date(shortage.at).toLocaleString() : null;
+  return (
+    <Callout variant="attention" title="Not enough stock to allocate this order">
+      {shortage.explanation ? <>{shortage.explanation}. </> : null}
+      {shortage.lines.length ? (
+        <ul className="my-1 list-disc pl-5">
+          {shortage.lines.map((l) => (
+            <li key={`${l.sku}-${l.kitSku ?? ''}`}>
+              <strong className="text-foreground">{l.sku}</strong>
+              {l.kitSku ? ` (component of kit ${l.kitSku})` : ''}: {l.shortQty} short, {l.freeQty} free to
+              allocate. {l.reason}.
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {when ? `Last tried ${when}. ` : ''}
+      Receive or move stock, then allocate again. Details are in Allocation exceptions.
+    </Callout>
+  );
+}
+
 function WorkflowBanner({
   detail,
   onChanged,
@@ -300,6 +325,7 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
       <div className="flex flex-col gap-4 px-6">
         <WorkflowBanner detail={detail} onChanged={onChanged} />
         <HoldBanner detail={detail} />
+        <ShortageBanner detail={detail} />
         {query.isError ? (
           <Callout
             variant="error"

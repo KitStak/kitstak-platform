@@ -60,7 +60,7 @@ export const KIT_INVENTORY_FIELDS: readonly WoGridField[] = [
   { field: 'currentInventoryQty', label: 'Current Inventory Quantity', type: 'number' },
   { field: 'kitType', label: 'Kit Type', type: 'enum', options: KIT_TYPES },
   { field: 'netKittingCapacity', label: 'Net Kitting Capacity', type: 'number' },
-  { field: 'pendingOrderQty', label: 'Open Shipment Order Quantity', type: 'number' },
+  { field: 'pendingOrderQty', label: 'Pending Order Quantity', type: 'number' },
   { field: 'packType', label: 'Pack Type', type: 'text' },
   { field: 'productGroup', label: 'Product Group', type: 'text' },
   { field: 'name', label: 'Product Name', type: 'text' },

@@ -3,7 +3,8 @@
  * Canceled views, and the order detail used by `/orders/[id]`. Every read is scoped.
  */
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { desc } from '@/server/db/order';
+import { alias } from 'drizzle-orm/pg-core';
+import { asc, desc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 import { scopedWhere, type Scope } from '@/server/auth/scope';
@@ -281,12 +282,74 @@ export interface OrderDetail {
     readonly at: string;
     readonly actions: readonly string[];
   } | null;
+  /** While Shortage: why allocation failed, per short line (F-20: the reason was only in the job dialog). */
+  readonly shortage: OrderShortageInfo | null;
   /** While On Hold: when, by whom and the optional reason (latest "Hold Reason" entry since the hold). */
   readonly hold: {
     readonly at: string | null;
     readonly by: string | null;
     readonly reason: string | null;
   } | null;
+}
+
+export interface OrderShortageInfo {
+  /** When allocation last failed. */
+  readonly at: string | null;
+  /** Order-level reason (no allocation rule matched, everything out of stock), when there is one. */
+  readonly explanation: string | null;
+  readonly lines: readonly {
+    readonly sku: string;
+    /** The Kit to Order kit this component line belongs to. */
+    readonly kitSku: string | null;
+    readonly shortQty: number;
+    readonly freeQty: number;
+    readonly reason: string;
+  }[];
+}
+
+/** Why a Shortage order could not be allocated: its open line shortages and the last run's order-level reason. */
+export async function shortageOf(
+  db: AppDb,
+  order: Pick<OrderRecord, 'id' | 'status'>,
+): Promise<OrderShortageInfo | null> {
+  if (order.status !== 'Shortage') return null;
+  const ols = schema.orderLineShortages;
+  const kit = alias(schema.products, 'kit');
+  const lines = await db
+    .select({
+      sku: schema.products.sku,
+      kitSku: kit.sku,
+      shortQty: ols.shortageQty,
+      freeQty: ols.freeQty,
+      reason: ols.reason,
+      at: ols.lastTrialAt,
+      need: sql<number>`${schema.orderLines.quantity} - ${schema.orderLines.cancelledQuantity} - ${schema.orderLines.allocatedQuantity}`,
+    })
+    .from(ols)
+    .innerJoin(schema.orderLines, eq(schema.orderLines.id, ols.orderLineId))
+    .innerJoin(schema.products, eq(schema.products.id, schema.orderLines.productId))
+    .leftJoin(kit, eq(kit.id, schema.orderLines.kitProductId))
+    .where(and(eq(ols.orderId, order.id), isNull(ols.resolvedAt)))
+    .orderBy(asc(schema.products.sku));
+  const ae = schema.allocationExceptions;
+  const last = (
+    await db
+      .select({ explanation: ae.explanation, at: ae.runAt, productId: ae.shortageProductId })
+      .from(ae)
+      .where(and(eq(ae.orderId, order.id), eq(ae.isRolledBack, false)))
+      .orderBy(sql`${ae.runAt} DESC`)
+      .limit(20)
+  ).filter((r, _i, all) => r.at === all[0]?.at);
+  const orderLevel = last.find((r) => !r.productId)?.explanation ?? null;
+  // A kit component with enough free stock is only short because another component caps the
+  // whole kits; the component that runs out is the one to show.
+  const shown = lines.filter((l) => !(l.kitSku && l.freeQty >= Number(l.need)));
+  if (shown.length === 0 && !orderLevel) return null;
+  return {
+    at: last[0]?.at ?? lines[0]?.at ?? null,
+    explanation: orderLevel,
+    lines: shown.map(({ at: _at, need: _need, ...l }) => l),
+  };
 }
 
 async function holdOf(db: AppDb, order: OrderRecord): Promise<OrderDetail['hold']> {
@@ -675,6 +738,7 @@ export async function getOrderDetail(
     lastUpdatedBy: updater?.email ?? null,
     actions: orderActionReasons(order, { hasActiveTask, hasLabel }),
     workflowBlock: await workflowBlockOf(db, order),
+    shortage: await shortageOf(db, order),
     hold: await holdOf(db, order),
   };
 }
