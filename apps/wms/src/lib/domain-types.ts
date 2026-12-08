@@ -239,6 +239,23 @@ export const channelSettingsSchema = z.object({
       partialOrders: off,
       createNonexistentProducts: off,
       skipAddressVerification: off,
+      /**
+       * Store shipping method (the checkout shipping line title, e.g. Shopify "Express") to the
+       * KitStak carrier service downloaded orders get (F-51). Matched without regard to case.
+       */
+      shippingMethods: z
+        .array(
+          z.object({
+            storeMethod: z
+              .string()
+              .trim()
+              .min(1, 'Enter the store shipping method')
+              .max(200, 'Use 200 characters or fewer'),
+            carrierServiceId: z.string().min(1, 'Choose a carrier service'),
+          }),
+        )
+        .max(100)
+        .default([]),
     })
     .prefault({}),
   inventory: z

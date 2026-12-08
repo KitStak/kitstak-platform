@@ -88,7 +88,7 @@ describe('F-55: Shopify token request errors', () => {
       'Shopify refused the app credentials. Check the Client ID and Secret and that the app is installed on the store.',
     );
     expect(text).not.toMatch(/DOCTYPE|<html|Couldn't validate the store: 400/);
-    const logged = warn.mock.calls.map((c) => c.join(' ')).join('\n');
+    const logged = warn.mock.calls.map((c: unknown[]) => c.join(' ')).join('\n');
     expect(logged).toContain('Oauth error invalid_request');
   });
 });

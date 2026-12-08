@@ -47,7 +47,7 @@ import { tiktokAdapter } from '../tiktok';
 import { forEachSeq, mapSeq, withWriteTx } from '@/server/db/sql';
 import { ordersForStoreOrder, syncStoreOrderChanges } from './order-sync';
 import { describeMappings, resolveStoreSkus } from './sku-mapping';
-import { storeMoney } from './store-order-fields';
+import { storeMoney, storeShipping } from './store-order-fields';
 
 export type ChannelMethod = (typeof CHANNEL_METHODS)[number];
 export type MethodRow = typeof s.channelMethods.$inferSelect;
@@ -364,6 +364,8 @@ async function importOrder(
       unitPrice: l.price,
     }));
   const type = settings.orders.shipmentOrderType.toUpperCase().includes('B2B') ? 'B2B' : 'D2C';
+  // The customer's shipping method, and the carrier service the connection maps it to (F-51).
+  const { problem: shippingProblem, ...shipping } = await storeShipping(db, settings, o, mapping.warehouseId);
   const created = await createOrder(
     db,
     ctx,
@@ -387,7 +389,11 @@ async function importOrder(
       priority: 'None',
       orderDate: o.createdAt,
       note:
-        [o.note, missing.length > 0 ? `Partial order: ${missing.join(', ')} not found` : null]
+        [
+          o.note,
+          missing.length > 0 ? `Partial order: ${missing.join(', ')} not found` : null,
+          shippingProblem ?? null,
+        ]
           .filter(Boolean)
           .join('\n') || null,
       skipAddressVerification: settings.orders.skipAddressVerification,
@@ -399,6 +405,7 @@ async function importOrder(
       channelPaymentStatus: o.financialStatus ? o.financialStatus.slice(0, 50) : null,
       // Shipping, discount and tax from the store, so the order total matches the store (F-50).
       ...storeMoney(o),
+      ...shipping,
     },
     { trigger: 'Shipment Order Imported' },
   );

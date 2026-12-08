@@ -42,9 +42,13 @@ import { DRAWER_DETAIL_STALE_MS, useWarehouseOptions } from '@/components/integr
 import { useQueryClient } from '@tanstack/react-query';
 import type { ChannelConnectionDetail } from '@/server/repositories/channels';
 import { SkuMappingPanel } from './sku-mapping-panel';
+import { ShippingMethodsPanel } from './shipping-methods-panel';
 
-type Tab = 'general' | 'warehouse' | 'advanced' | 'configuration' | 'skuMapping';
-const TAB_LABEL: Readonly<Partial<Record<Tab, string>>> = { skuMapping: 'SKU mapping' };
+type Tab = 'general' | 'warehouse' | 'advanced' | 'configuration' | 'skuMapping' | 'shippingMethods';
+const TAB_LABEL: Readonly<Partial<Record<Tab, string>>> = {
+  skuMapping: 'SKU mapping',
+  shippingMethods: 'Shipping methods',
+};
 interface Mapping {
   channelLocationId: string;
   channelLocationName: string;
@@ -66,13 +70,15 @@ interface FormState {
 const TAB_OF = (path: string): Tab =>
   path.startsWith('mappings')
     ? 'warehouse'
-    : path.startsWith('settings.paymentStatuses') ||
-        path.startsWith('settings.tagFilter') ||
-        path.startsWith('settings.taxIdMapping')
-      ? 'advanced'
-      : path.startsWith('settings') || path.startsWith('intervals')
-        ? 'configuration'
-        : 'general';
+    : path.startsWith('settings.orders.shippingMethods')
+      ? 'shippingMethods'
+      : path.startsWith('settings.paymentStatuses') ||
+          path.startsWith('settings.tagFilter') ||
+          path.startsWith('settings.taxIdMapping')
+        ? 'advanced'
+        : path.startsWith('settings') || path.startsWith('intervals')
+          ? 'configuration'
+          : 'general';
 const locList = z.array(z.object({ id: z.string(), name: z.string() }));
 
 function Row({
@@ -323,7 +329,9 @@ function Body({
         ariaLabel="Connection sections"
         active={tab}
         onChange={(k) => setTab(k as Tab)}
-        tabs={(['general', 'warehouse', 'advanced', 'configuration', 'skuMapping'] as const).map((k) => ({
+        tabs={(
+          ['general', 'warehouse', 'advanced', 'configuration', 'skuMapping', 'shippingMethods'] as const
+        ).map((k) => ({
           key: k,
           label: TAB_LABEL[k] ?? k[0]?.toUpperCase() + k.slice(1),
           count: tabErrors(k) || undefined,
@@ -869,6 +877,17 @@ function Body({
           connectionId={detail.id}
           clientId={detail.clientId}
           downloadProductsMethodId={detail.methods.find((m) => m.method === 'Download Products')?.id ?? null}
+        />
+      ) : null}
+
+      {tab === 'shippingMethods' ? (
+        <ShippingMethodsPanel
+          clientId={detail.clientId}
+          value={st.orders.shippingMethods}
+          errors={errors}
+          onChange={(next) =>
+            setSettings((cur) => ({ ...cur, orders: { ...cur.orders, shippingMethods: next } }))
+          }
         />
       ) : null}
 

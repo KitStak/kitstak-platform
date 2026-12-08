@@ -129,6 +129,8 @@ export const orderHeaderSchema = z.object({
   // Channel downloads (docs/requests/automation-integrations.md REQ-3).
   channelConnectionId: z.string().max(64).nullish(),
   channelPaymentStatus: z.string().max(50).nullish(),
+  /** The shipping method the customer chose on the store, e.g. Shopify "Express" (F-51). */
+  requestedShippingOption: optText(200),
 });
 
 export const createOrderSchema = orderHeaderSchema.extend({

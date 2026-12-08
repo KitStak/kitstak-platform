@@ -384,6 +384,17 @@ export const editStoreSchema = z
         });
       seen.add(m.channelLocationId);
     });
+    const methods = new Set<string>();
+    v.settings.orders.shippingMethods.forEach((m, i) => {
+      const key = m.storeMethod.trim().toLowerCase();
+      if (methods.has(key))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['settings', 'orders', 'shippingMethods', i, 'storeMethod'],
+          message: 'This shipping method is already mapped',
+        });
+      methods.add(key);
+    });
     const anyMethod =
       v.settings.orders.download || v.settings.inventory.sync || v.settings.shipments.sendShipmentInfo;
     if (anyMethod && v.mappings.length === 0)
