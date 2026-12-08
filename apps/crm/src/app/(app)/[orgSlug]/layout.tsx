@@ -60,6 +60,7 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
       name: session.user.name,
       email: session.user.email,
       image: session.user.image ?? null,
+      timeZone: session.user.timezone ?? null,
     },
     role: membership.role,
     permissions: membership.permissions,

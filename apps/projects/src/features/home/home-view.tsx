@@ -23,14 +23,13 @@ import { CustomersCard } from './customers-card';
 import { ProgramsTodayCard } from './programs-today-card';
 import { GettingStartedCard } from './getting-started';
 import { GoalsSnapshot, InboxPreview, RecentProjects } from './home-rail';
-import { useGreeting } from '@kitstak/ui/text';
+import { useGreeting, useTodayLabel } from '@kitstak/ui/text';
 import { homeBuckets, homeStats } from './home-model';
 
 type Bucket = 'today' | 'overdue' | 'week';
 
 const BUCKET_LABEL: Readonly<Record<Bucket, string>> = { today: 'Today', overdue: 'Overdue', week: 'This week' };
 
-const DATE = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
 /** The My work filter that shows the same tasks as each Home tab. */
 const BUCKET_WHEN = { today: 'today', overdue: 'overdue', week: 'upcoming' } as const;
@@ -46,6 +45,7 @@ export function HomeView({
   createdTaskCount,
   gettingStartedDismissed,
   forceGettingStarted,
+  timeZone = null,
 }: {
   readonly initialTasks: TaskSummary[];
   readonly initialProjects: ProjectSummary[];
@@ -54,6 +54,8 @@ export function HomeView({
   readonly createdTaskCount: number;
   readonly gettingStartedDismissed: boolean;
   readonly forceGettingStarted: boolean;
+  /** The IANA time zone saved on the account; the browser's zone when null (F-69). */
+  readonly timeZone?: string | null;
 }) {
   const router = useRouter();
   const { user, org, can } = useShell();
@@ -66,6 +68,8 @@ export function HomeView({
   const today = todayIso();
   const firstName = user.name.trim().split(/\s+/)[0] || 'there';
   const greeting = useGreeting();
+  // Decided in the browser only, never by the UTC server (F-69).
+  const dateLine = useTodayLabel(timeZone);
   const list = useMemo(() => tasks.data ?? [], [tasks.data]);
 
   // Tasks you finish while looking at Home stay in place (struck through) until you leave.
@@ -98,9 +102,7 @@ export function HomeView({
       <DashboardFrame app="projects">
         <DashboardHeader
           eyebrow={
-            <span suppressHydrationWarning>
-              {DATE.format(new Date())} · {org.name}
-            </span>
+            <span data-testid="home-date-line">{dateLine ? `${dateLine} · ${org.name}` : org.name}</span>
           }
           title={
             <span className={cn('transition-opacity', greeting ? 'opacity-100' : 'opacity-0')} data-testid="home-greeting">

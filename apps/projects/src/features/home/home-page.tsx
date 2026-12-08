@@ -3,7 +3,7 @@ import { pageContext } from '@/server/page';
 import { HomeView } from './home-view';
 
 export async function HomePage({ searchParams }: { readonly searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
-  const { ctx } = await pageContext('/');
+  const { ctx, context } = await pageContext('/');
   const params = (await searchParams) ?? {};
   const [tasks, created, projects, inbox, goals, prefs] = await Promise.all([
     listMyTasks(ctx, { scope: 'assigned' }),
@@ -23,6 +23,7 @@ export async function HomePage({ searchParams }: { readonly searchParams?: Promi
       createdTaskCount={created.length}
       gettingStartedDismissed={Boolean(home.gettingStartedDismissed)}
       forceGettingStarted={params.tour === '1'}
+      timeZone={context.session?.user.timezone ?? null}
     />
   );
 }
