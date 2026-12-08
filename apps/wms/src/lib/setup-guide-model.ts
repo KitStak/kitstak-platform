@@ -114,6 +114,8 @@ export interface SetupGuideInput {
   readonly counts: Readonly<Record<SetupStepKey, number>>;
   /** Org-level `core.onboarding_progress` rows for scope 'wms' (user_id IS NULL). */
   readonly rows: readonly SetupProgressRow[];
+  /** An order has shipped: the warehouse is live and setup is behind it. */
+  readonly shipped: boolean;
 }
 
 export interface SetupGuide {
@@ -136,8 +138,9 @@ export interface SetupGuide {
   /** Minutes of work still ahead (steps neither done nor skipped). */
   readonly remainingMinutes: number;
   /**
-   * Render the panel at all: `!dismissed && (!allDone || seen)`. An install that was
-   * already fully set up before the guide shipped never sees it (or its celebration).
+   * Render the panel at all: `!dismissed && (!allDone || (seen && !shipped))`. An install that
+   * was already fully set up before the guide shipped never sees it (or its celebration). A
+   * live warehouse (an order has shipped) is past setup, so "Your warehouse is ready" goes away.
    */
   readonly visible: boolean;
 }
@@ -196,7 +199,7 @@ export function deriveSetupGuide(input: SetupGuideInput): SetupGuide {
     dismissed,
     seen,
     remainingMinutes,
-    visible: !dismissed && (!allDone || seen),
+    visible: !dismissed && (!allDone || (seen && !input.shipped)),
   };
 }
 

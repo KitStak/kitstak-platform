@@ -150,10 +150,8 @@ export function UserDetailDrawer({
                 { label: 'Last name', value: d.lastName },
                 { label: 'User type', value: d.userType },
                 { label: 'API user', value: d.isApiUser ? 'Yes' : 'No' },
-                {
-                  label: 'Last sign-in',
-                  value: d.lastLoginAt ? fmt.gridDateTime(d.lastLoginAt) : 'Never signed in',
-                },
+                // No row until there is a real sign-in (F-40).
+                ...(d.lastLoginAt ? [{ label: 'Last sign-in', value: fmt.gridDateTime(d.lastLoginAt) }] : []),
                 {
                   label: 'Password changed',
                   value: d.passwordChangedAt ? (

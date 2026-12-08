@@ -22,7 +22,8 @@ const counts = (overrides: Partial<Record<SetupStepKey, number>> = {}): SetupGui
 const derive = (
   c: Partial<Record<SetupStepKey, number>> = {},
   rows: SetupGuideInput['rows'] = [],
-) => deriveSetupGuide({ counts: counts(c), rows });
+  shipped = false,
+) => deriveSetupGuide({ counts: counts(c), rows, shipped });
 
 const statusOf = (guide: ReturnType<typeof derive>, key: SetupStepKey) =>
   guide.steps.find((s) => s.key === key)?.status;
@@ -208,6 +209,16 @@ describe('deriveSetupGuide', () => {
 
     // Incomplete installs are visible with or without the marker.
     expect(derive({ wms_warehouse: 1 }).visible).toBe(true);
+  });
+
+  it('drops "Your warehouse is ready" once an order has shipped (F-37)', () => {
+    const seen = [{ stepKey: SETUP_GUIDE_KEY, status: 'completed' }];
+    // Setup just finished: the first order exists but nothing has shipped yet.
+    expect(derive(ALL_DONE_COUNTS, seen, false).visible).toBe(true);
+    // A live warehouse is past setup.
+    expect(derive(ALL_DONE_COUNTS, seen, true).visible).toBe(false);
+    // Open steps keep the checklist.
+    expect(derive({ ...ALL_DONE_COUNTS, wms_client: 0 }, seen, true).visible).toBe(true);
   });
 
   it('ignores unknown step keys and unknown statuses', () => {

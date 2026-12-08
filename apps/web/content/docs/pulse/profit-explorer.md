@@ -19,11 +19,11 @@ Go to **Profit** and pick a tab:
 | --- | --- |
 | **Jobs** | Job. |
 | **Clients** | Client. Select a client to open its page. See [Set up and review clients](/docs/pulse/clients). |
-| **Job types** | Kind of work. |
-| **Extra services** | Extra service. Work with no service rolls up under **Core job work**, so the total equals the company total. |
-| **Sites** | Site, side by side: margin, pace and time not on a job. |
+| **Job types** | Kind of work. Shown when you have more than one job type. |
+| **Extra services** | Extra service. Work with no service rolls up under **Core job work**, so the total equals the company total. Shown when you have an extra service. |
+| **Sites** | Site, side by side: margin, pace and time not on a job. Shown when you have more than one site. |
 | **Programs** | KitStak Projects program. Shown when Projects is connected. |
-| **Months**, **Weeks**, **Days** | Period. Closed months are locked so the numbers stay put. |
+| **Time** | Month, week or day. Pick one with **Month**, **Week** or **Day** next to the view picker. Closed months are locked so the numbers stay put. |
 
 ## Pick the period and filters
 
