@@ -117,7 +117,37 @@ async function lookupId(
   return row?.id ?? (await createLookup(db, ctx, type, { name, clientId, isActive: true, sortOrder: 0 })).id;
 }
 
-/** Template "Product Type": Simple → standard product; Kit → a kit shell (components come from the kit-components import). */
+/**
+ * Template "Kit Components" (F-24): "WIDGET-RED x2; WIDGET-BLUE x1". Entries are separated by
+ * semicolons or new lines; a quantity follows " x", ":" or "*" and defaults to 1 ("BOX-X2" is a SKU,
+ * not BOX- times 2). The same SKU twice adds up. PURE; throws a row error on a bad entry.
+ */
+export function parseKitComponents(raw: string): { sku: string; quantity: number }[] {
+  const out = new Map<string, { sku: string; quantity: number }>();
+  for (const part of raw.split(/[;\n]+/)) {
+    const entry = part.trim();
+    if (!entry) continue;
+    const m = /^(.+?)(?:\s+[x×]\s*(\d+)|\s*[*:]\s*(\d+))?$/i.exec(entry);
+    const sku = m?.[1]?.trim() ?? '';
+    const quantity = Number(m?.[2] ?? m?.[3] ?? 1);
+    if (!sku || /\s/.test(sku) || !Number.isInteger(quantity) || quantity < 1)
+      throw new AppError(
+        'VALIDATION',
+        `Kit Components entry "${entry}" is not valid. Use SKU x quantity, for example WIDGET-RED x2.`,
+      );
+    const key = sku.toLowerCase();
+    const prev = out.get(key);
+    out.set(key, { sku: prev?.sku ?? sku, quantity: (prev?.quantity ?? 0) + quantity });
+  }
+  return [...out.values()];
+}
+
+/** Template "Kit Type": Kit to Stock (default) or Kit to Order. */
+function kitTypeOf(raw: string): 'Kit to Stock' | 'Kit to Order' {
+  return raw.trim().toLowerCase() === 'kit to order' ? 'Kit to Order' : 'Kit to Stock';
+}
+
+/** Template "Product Type": Simple → standard product; Kit → a kit, with its components when the row lists them. */
 function categoryOf(raw: string): 'Product' | 'Kit' {
   const value = raw.trim().toLowerCase();
   if (!value || value === 'simple' || value === 'product') return 'Product';
@@ -170,11 +200,26 @@ export async function applyProductImport(
     weight: numOr(row.weight, null),
     barcodes: has(row.barcode) ? [str(row.barcode)] : [],
   };
+  const listed = parseKitComponents(str(row.kitComponents));
+  if (category !== 'Kit' && (listed.length > 0 || has(row.kitType)))
+    throw new AppError('VALIDATION', 'Kit Type and Kit Components are for kits. Set Product Type to Kit.');
+  const components = [];
+  for (const c of listed) {
+    const component = await findProduct(db, client.id, client.code, c.sku);
+    components.push({
+      productId: component.id,
+      sku: component.sku,
+      name: component.name,
+      imageUrl: component.imageUrl,
+      quantity: c.quantity,
+    });
+  }
   const values = withTracking(
     {
       ...base,
-      // Finished kits that are built and stocked. Kit to Order stays a wizard choice.
-      kitType: category === 'Kit' ? 'Kit to Stock' : base.kitType,
+      // Kit to Stock unless the row says Kit to Order.
+      kitType: category === 'Kit' ? kitTypeOf(str(row.kitType)) : base.kitType,
+      components: category === 'Kit' ? components : base.components,
       sku: str(row.sku),
       name: str(row.name),
       description: str(row.description),
@@ -187,14 +232,17 @@ export async function applyProductImport(
     row,
   );
   const created = await createProductFromWizard(db, dctx, values as ProductInput, {
-    allowEmptyKit: category === 'Kit',
+    allowEmptyKit: category === 'Kit' && components.length === 0,
   });
+  const kitType = values.kitType ?? 'Kit to Stock';
   return {
     entityId: created.id,
     message:
-      category === 'Kit'
-        ? `Created ${created.sku} as Kit to Stock. Add components with the Kit-components import.`
-        : `Created ${created.sku}`,
+      category !== 'Kit'
+        ? `Created ${created.sku}`
+        : components.length > 0
+          ? `Created ${created.sku} as ${kitType} with ${components.length} component${components.length === 1 ? '' : 's'}`
+          : `Created ${created.sku} as ${kitType}. Add components in Kit Components or with the Kit-components import.`,
   };
 }
 

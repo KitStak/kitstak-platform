@@ -16,6 +16,7 @@ import type { ImportApplyContext, ImportApplyResult, ImportRowValues } from '@/s
 import { AREA_TYPES, LOCATION_TYPES } from '@/lib/enums';
 import {
   LOCATION_INFO_DEFAULTS,
+  REPLENISHMENT_TYPES,
   locationSaveSchema,
   type LocationInfoInput,
   type LocationSaveInput,
@@ -44,6 +45,29 @@ const LOCATION_TYPE_ALIASES: Readonly<Record<string, (typeof LOCATION_TYPES)[num
   station: 'BusinessStation',
   ramp: 'Ramps',
   ramps: 'Ramps',
+  // F-24: words a warehouse uses for these. A pallet position is a rack slot; a staging lane is floor.
+  pallet: 'Racks',
+  pallets: 'Racks',
+  palletrack: 'Racks',
+  palletracks: 'Racks',
+  palletracking: 'Racks',
+  palletposition: 'Racks',
+  staging: 'Floor',
+  stage: 'Floor',
+  staginglane: 'Floor',
+  stagingarea: 'Floor',
+};
+
+const REPLENISHMENT_ALIASES: Readonly<Record<string, (typeof REPLENISHMENT_TYPES)[number] | null>> = {
+  target: 'Target',
+  pickface: 'Target',
+  forward: 'Target',
+  forwardpick: 'Target',
+  source: 'Source',
+  reserve: 'Source',
+  overstock: 'Source',
+  bulk: 'Source',
+  none: null,
 };
 
 const AREA_TYPE_ALIASES: Readonly<Record<string, (typeof AREA_TYPES)[number]>> = {
@@ -74,7 +98,7 @@ export function normalizeLocationType(raw: string): (typeof LOCATION_TYPES)[numb
   if (!hit)
     throw new AppError(
       'VALIDATION',
-      `Location type "${raw}" is not valid. Use one of: ${LOCATION_TYPES.join(', ')}`,
+      `Location type "${raw}" is not valid. Use one of: ${LOCATION_TYPES.join(', ')} (Pallet counts as Racks, Staging as Floor)`,
     );
   return hit;
 }
@@ -85,6 +109,20 @@ export function normalizeAreaType(raw: string): (typeof AREA_TYPES)[number] {
   if (!hit)
     throw new AppError('VALIDATION', `Area type "${raw}" is not valid. Use one of: ${AREA_TYPES.join(', ')}`);
   return hit;
+}
+
+/**
+ * Maps a template "Replenishment Type" cell (F-24): Target (a pick face that gets refilled), Source
+ * (stock it is refilled from) or None to clear. Throws a row error when unknown.
+ */
+export function normalizeReplenishmentType(raw: string): (typeof REPLENISHMENT_TYPES)[number] | null {
+  const key = squash(raw);
+  if (!(key in REPLENISHMENT_ALIASES))
+    throw new AppError(
+      'VALIDATION',
+      `Replenishment type "${raw}" is not valid. Use Target (pick face), Source (reserve) or None.`,
+    );
+  return REPLENISHMENT_ALIASES[key] ?? null;
 }
 
 /** Template Column / Level are text ("01"); the wizard stores whole numbers. */
@@ -298,6 +336,8 @@ async function overlayInfo(
   if (has(row.position)) next.position = cell(row.position);
   if (has(row.locationType)) next.locationType = normalizeLocationType(cell(row.locationType));
   if (has(row.areaType)) next.areaType = normalizeAreaType(cell(row.areaType));
+  if (has(row.replenishmentType))
+    next.replenishmentType = normalizeReplenishmentType(cell(row.replenishmentType));
   if (has(row.walkingPathPriority)) next.walkingPathPriority = Number(row.walkingPathPriority);
   if (has(row.clientCode)) {
     next.singleClient = true;
