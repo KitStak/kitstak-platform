@@ -1,6 +1,6 @@
 # KitStak Master Fix List
 
-**Statuses updated through Dec 8, 2026 (P0 and P1 pass)**, America/Chicago. The list was built on Dec 1, 2026, and F-71 to F-75 were added Dec 7, 2026. Fixes are listed by day in [Fixed Dec 8, 2026: P0 and P1 pass](#fixed-dec-8-2026-p0-and-p1-pass), [Fixed Dec 8, 2026: P2 pass](#fixed-dec-8-2026-p2-pass) and [Fixed Dec 7, 2026](#fixed-dec-7-2026).
+**Statuses updated through Dec 8, 2026 (P0 and P1 pass, and F-32 closed)**, America/Chicago. The list was built on Dec 1, 2026, and F-71 to F-75 were added Dec 7, 2026. Fixes are listed by day in [Fixed Dec 8, 2026: P0 and P1 pass](#fixed-dec-8-2026-p0-and-p1-pass), [Fixed Dec 8, 2026: P2 pass](#fixed-dec-8-2026-p2-pass) and [Fixed Dec 7, 2026](#fixed-dec-7-2026).
 
 Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from the Glow Co. trial, the Nov 28 E2E, the noise audit, the PR #87 review plus live check, the live Shopify order-inflow test, and the Dec 1 cross-app check after linking. Verified fixes are marked closed. Status is a snapshot as of Dec 8, 2026, America/Chicago.
 
@@ -8,9 +8,9 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 ## What's still open
 
-**7 items are still open (2 open, 5 partly fixed), and 66 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed.
+**6 items are still open (1 open, 5 partly fixed), and 66 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed.
 
-The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-32 (CI, moved to its own PR) and F-33 (needs a live repro). Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
+The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-33 (needs a live repro). F-32 (CI) is closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged with every check green. Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
 ### Totals
 
@@ -40,10 +40,10 @@ The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. N
 
 | Status | Count |
 | --- | ---: |
-| open | 2 |
+| open | 1 |
 | partly fixed | 5 |
 | needs retest | 66 |
-| closed | 2 |
+| closed | 3 |
 
 Eighteen items (F-47 to F-64) come from the live Shopify test, and six (F-65 to F-70) from the cross-app check after linking, both on Dec 1, 2026. Test data changed during the link-up: project BTGC is now linked to the WMS client, and Pulse job J-1004 was created from the CRM deal. Two items were regressions from PR #87 (F-10, F-30); both are fixed in the P0 and P1 pass and need a retest. Five are partly fixed (F-24, F-25, F-27, F-28, F-29). Several E2E items are marked not re-verified since Nov 28, 2026. Five items (F-71 to F-75) come from the bug list check on Dec 7, 2026.
 
@@ -51,7 +51,7 @@ Where money should live, from the trial: WMS owns the contract, the rate card, a
 
 ## Fixed Dec 8, 2026: P0 and P1 pass
 
-Merged to main on Dec 8, 2026: the P0 fixes in [#176](https://github.com/KitStak/kitstak-platform/pull/176) and the P1 fixes in [#178](https://github.com/KitStak/kitstak-platform/pull/178). Every item needs a retest live before it is marked closed, and partly fixed items say what is still to do. These migrations run on deploy: WMS tenant 0004, 0008, 0009, 0010, 0011, 0013, 0014, 0018, 0020 and 0021, and Pulse 0021. F-32 stays open: the CI workflow is written but moved to its own PR, because several database test suites need a migrated and seeded Postgres in CI, and 4 Projects DB tests (money.db.test.ts and safety.db.test.ts) already fail on main.
+Merged to main on Dec 8, 2026: the P0 fixes in [#176](https://github.com/KitStak/kitstak-platform/pull/176) and the P1 fixes in [#178](https://github.com/KitStak/kitstak-platform/pull/178). Every item needs a retest live before it is marked closed, and partly fixed items say what is still to do. These migrations run on deploy: WMS tenant 0004, 0008, 0009, 0010, 0011, 0013, 0014, 0018, 0020 and 0021, and Pulse 0021. F-32 moved to its own PR and is now closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged on Dec 8, 2026 (see F-32 in the full list). It adds Ledger migration 0017 and Projects migration 0010, which run on deploy.
 
 | ID | Pri | App | Screen | PR | Still to do in production |
 | --- | --- | --- | --- | --- | --- |
@@ -314,7 +314,7 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | F-29 | P1 | Suite | Missing | partly fixed | CRM Won → WMS / Projects / Pulse | The same client, name and price were typed into CRM, WMS, Projects and Pulse. Pulse can only create a client by saving a job. A WMS client (BGGLOW) had to be created by hand after the deal was Won. |
 | F-30 | P1 | WMS | Bug | needs retest | Locations | The "New location" button is missing; only a "More" menu shows. Likely hidden by the PR #87 CSS rule that hides [data-slot='page-primary'] when main:has([data-list-empty] .bg-primary). That :has() rule is fragile if the empty-state class appears on a non-empty page, or if a primary uses a different class. |
 | F-31 | P1 | Pulse | Bug | needs retest | Alerts | On Nov 28 an alert stayed stale until "Check now" (KS-23). The margin rule still compares against the rule threshold (thresholdBp), not the job target; PR #87 only stores targetBp in new alert params. Home no longer claims all-clear while an alert is open, and on Dec 1 two J-1003 alerts were visible at −13%, so the old Alerts empty state "Nothing needs you right now" is not the current failure (see F-10). |
-| F-32 | P1 | Suite | Infra | open | GitHub / CI | No GitHub Actions workflows exist (no .github/workflows). Green on PR #87 meant only that Vercel builds passed. The PR notes Pulse 1 and Projects 4 failing unit tests (also failing on main), WMS time-budget or seed-timeout failures, and 4 CRM lint errors. Playwright e2e selectors were updated but not run. |
+| F-32 | P1 | Suite | Infra | closed | GitHub / CI | No GitHub Actions workflows exist (no .github/workflows). Green on PR #87 meant only that Vercel builds passed. The PR notes Pulse 1 and Projects 4 failing unit tests (also failing on main), WMS time-budget or seed-timeout failures, and 4 CRM lint errors. Playwright e2e selectors were updated but not run. |
 | F-33 | P2 | WMS | Bug | open | Work order create toast / Cancel order | The create toast showed the previous code ("WO000003 created" twice). After a cancel, the header still said Open until reload ("1 of 1 order cancelled"). |
 | F-34 | P2 | WMS | Bug | needs retest | Shipment orders / completed job | On Nov 28, Ship order said SO000002 had no active shipping label. Create label was greyed out on the finished job, so the label was made under Shipments. Web pick and pack were force-completed under Job > Tasks. |
 | F-35 | P2 | WMS | Noise | needs retest | Return orders / Work orders lists | Duplicate counts remain after PR #87: Return orders shows "All lines 7" next to "Completed 7"; Work orders shows "All 5" next to "Completed 5". Other list rules on the 11 checked pages passed (one header, no zero chips, pager only when needed, one primary). |
@@ -753,13 +753,13 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-32: No GitHub Actions workflows exist (no .github/workflows)
 
-- [ ] **F-32** · **P1** · Suite · Infra · status: open
+- [x] **F-32** · **P1** · Suite · Infra · status: closed
 
 - **Screen:** GitHub / CI
 - **What's wrong / repro:** No GitHub Actions workflows exist (no .github/workflows). Green on PR #87 meant only that Vercel builds passed. The PR notes Pulse 1 and Projects 4 failing unit tests (also failing on main), WMS time-budget or seed-timeout failures, and 4 CRM lint errors. Playwright e2e selectors were updated but not run.
 - **Why it matters:** Regressions such as the Pulse Home risk line can merge without a test run.
 - **Suggested fix:** Add typecheck, lint, and unit tests in CI; stabilize the known failures; run e2e on PRs.
-- **Source / status notes:** PR #87 review, Dec 1; Dec 8, 2026: still open. The CI workflow is written but moved to its own PR, because several database test suites need a migrated and seeded Postgres in CI. 4 Projects DB tests in money.db.test.ts and safety.db.test.ts already fail on main.
+- **Source / status notes:** PR #87 review, Dec 1; closed Dec 8, 2026 by [#180](https://github.com/KitStak/kitstak-platform/pull/180), merged with every check green. Every pull request and push to main runs typecheck and unit tests per app against a migrated, seeded Postgres 16. The known failures are fixed: Projects and Pulse date-bound tests now freeze the clock (Projects migration 0010 lets build finish dates follow the test clock), a Ledger grant was missing on a fresh database (Ledger migration 0017), a billing test still expected the old Crew price, and a Crew test failed after 4 PM Eastern. WMS perf budgets are doubled on CI runners only (PERF_BUDGET_SCALE=2). Lint and Playwright e2e are not run in CI yet.
 
 ### F-33: The create toast showed the previous code ("WO000003 created" twice)
 
