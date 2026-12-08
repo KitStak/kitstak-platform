@@ -442,6 +442,8 @@ async function downloadOrders(
         continue;
       }
     }
+    // A refund on an order that was fulfilled outside KitStak: nothing to import (F-49).
+    if (o.refunds?.length && o.lines.every((l) => l.quantity - l.fulfilledQuantity <= 0)) continue;
     // Never create an order the store has already cancelled; a stale missing-order row is moot.
     if (o.cancelledAt) {
       await resolveMissing(db, c, o.number);

@@ -69,7 +69,23 @@ export interface ChannelOrder {
   readonly taxAmount?: number;
   /** The shipping method the customer chose at checkout, e.g. Shopify "Express" (F-51). */
   readonly shippingMethod?: string | null;
+  /** Refunds on the store order that cover shipped units (F-49). Unset when the adapter cannot tell. */
+  readonly refunds?: readonly ChannelRefund[];
   readonly raw: unknown;
+}
+
+export interface ChannelRefund {
+  /** The store's refund id; one refund is handled once. */
+  readonly id: string;
+  readonly createdAt: string;
+  readonly note: string | null;
+  readonly lines: readonly {
+    readonly sku: string | null;
+    readonly title: string;
+    readonly quantity: number;
+    /** The store restocks the units, so they are expected back at the warehouse. */
+    readonly restock: boolean;
+  }[];
 }
 
 export interface ChannelProduct {
