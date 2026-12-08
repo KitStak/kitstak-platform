@@ -12,6 +12,7 @@ import {
   PUTAWAY_GRID_FIELDS,
   PUTAWAY_SEARCH_FIELDS,
   PUTAWAY_SORT_FIELDS,
+  type PutawayPackGroup,
   type PutawayTaskRow,
 } from '@/lib/grid-defs/receiving/putaway';
 import type { AppDb } from '@/server/api/db';
@@ -38,6 +39,9 @@ const RECEIVING_LOCATION_SQL = sql`(${loc.areaType} = 'Receiving' OR ${loc.type}
   OR ${loc.id} IN (SELECT w.default_receiving_location_id FROM warehouses w WHERE w.default_receiving_location_id IS NOT NULL))`;
 
 const sub = (q: SQL): SQL => sql`(${q})`;
+/** Units in one pack of the bucket's pack type (1 when the pack is not set up on the product). */
+const UNITS_PER_PACK_SQL = sql`COALESCE((SELECT GREATEST(ppt.uom_qty, 1) FROM product_pack_types ppt
+  WHERE ppt.product_id = ${inv.productId} AND ppt.pack_type = ${inv.packType} LIMIT 1), 1)`;
 const LOCKED_SQL = sql`(CASE WHEN ${loc.isLocked} = true OR NOT ${notCountLocked(inv.locationId)} THEN 1 ELSE 0 END)`;
 const DWELL_SQL = sql`trunc(GREATEST(0, ROUND((EXTRACT(EPOCH FROM (now() - (${inv.receivedAt})::timestamptz)) / 3600.0::float8)::numeric)))::int`;
 
@@ -89,6 +93,8 @@ const SELECT = {
   allocated: inv.allocated,
   damaged: inv.damaged,
   packType: inv.packType,
+  unitsPerPack: sql<number>`${UNITS_PER_PACK_SQL}`,
+  baseUnit: p.uom,
   lotNumber: inv.lotNumber,
   expiryDate: inv.expiryDate,
   lpId: inv.lpId,
@@ -116,7 +122,7 @@ export async function listPutawayTasks(
   db: AppDb,
   auth: AuthContext,
   query: GridQuery,
-): Promise<{ rows: PutawayTaskRow[]; total: number; units: number }> {
+): Promise<{ rows: PutawayTaskRow[]; total: number; units: number; packs: PutawayPackGroup[] }> {
   const base = [
     scopedWhere(inv, auth.viewScope),
     sql`${inv.onHand} > 0`,
@@ -133,6 +139,30 @@ export async function listPutawayTasks(
       .where(where)
       .limit(1)
   )[0];
+  // "N tasks · 240 Case, 12 Each waiting": units per pack type, so cases never read as units (F-19).
+  const ppt = schema.productPackTypes;
+  const per = sql<number>`COALESCE(GREATEST(${ppt.uomQty}, 1), 1)`;
+  const packs = (
+    await db
+      .select({
+        packType: inv.packType,
+        unitsPerPack: per,
+        baseUnit: p.uom,
+        units: sql<number>`COALESCE(SUM(${inv.onHand}), 0)`,
+      })
+      .from(inv)
+      .innerJoin(loc, eq(loc.id, inv.locationId))
+      .innerJoin(p, eq(p.id, inv.productId))
+      .leftJoin(ppt, and(eq(ppt.productId, inv.productId), eq(ppt.packType, inv.packType)))
+      .where(where)
+      .groupBy(inv.packType, ppt.uomQty, p.uom)
+      .orderBy(sql`SUM(${inv.onHand}) DESC`)
+  ).map((g) => ({
+    packType: g.packType,
+    unitsPerPack: Number(g.unitsPerPack) || 1,
+    baseUnit: g.baseUnit,
+    units: Number(g.units) || 0,
+  }));
   const raw = await db
     .select(SELECT)
     .from(inv)
@@ -157,16 +187,19 @@ export async function listPutawayTasks(
           }),
         );
       }
+      const unitsPerPack = Number(r.unitsPerPack) || 1;
       return {
         ...r,
         qty: onHand,
+        unitsPerPack,
+        packQty: Math.trunc(onHand / unitsPerPack),
         available: Math.max(0, onHand - allocated - damaged),
         dwellHours: Number(r.dwellHours) || 0,
         blockedReason: lockByLocation.get(r.fromLocationId) ?? null,
       };
     },
   );
-  return { rows, total: agg?.n ?? 0, units: agg?.units ?? 0 };
+  return { rows, total: agg?.n ?? 0, units: agg?.units ?? 0, packs };
 }
 
 async function bucketInScope(db: AppDb, auth: AuthContext, id: string) {
@@ -217,18 +250,23 @@ export const confirmPutawaySchema = z
       .trim()
       .min(1, 'Scan or enter a location')
       .max(80),
-    /** Required unless `wholeLp` moves the LP with everything on it. */
+    /**
+     * Whole packs of the bucket's pack type to move (F-19: a Case bucket moves in cases). Required
+     * unless `wholeLp` moves the LP; internal full putaways leave it out to move every unit.
+     */
     qty: z
       .number({ message: 'Enter a quantity' })
       .int('Use a whole number')
       .min(1, 'Enter a quantity of at least 1')
       .optional(),
+    /** Move the whole bucket, every unit (a part case included), instead of `qty` packs. */
+    all: z.boolean().optional(),
     /** Move the bucket's whole LP (every SKU on it) in one scan. */
     wholeLp: z.boolean().optional(),
     version: z.number().int().min(1).optional(),
   })
   .superRefine((v, ctx) => {
-    if (!v.wholeLp && v.qty === undefined)
+    if (!v.wholeLp && !v.all && v.qty === undefined)
       ctx.addIssue({ code: 'custom', path: ['qty'], message: 'Enter a quantity' });
   });
 
@@ -332,13 +370,19 @@ export async function confirmPutaway(
       remaining: null,
     };
   }
-  const result = await transferProduct(db, ctx, {
-    inventoryId: b.id,
-    qty: input.qty ?? b.onHand,
-    target: { kind: 'location', id: target.id },
-    version: input.version,
-    note: 'Putaway',
-  });
+  const result = await transferProduct(
+    db,
+    ctx,
+    {
+      inventoryId: b.id,
+      qty: input.qty ?? b.onHand,
+      target: { kind: 'location', id: target.id },
+      version: input.version,
+      note: 'Putaway',
+    },
+    // The whole bucket (or no quantity): every unit, loose units of a part case included.
+    input.all || input.qty === undefined ? { units: b.onHand } : {},
+  );
   return { ...result, locationCode: target.code, remaining: await remainingOf(db, b.id) };
 }
 
@@ -397,10 +441,10 @@ export async function bulkPutaway(
         '';
       const sku =
         (await tx.select({ sku: p.sku }).from(p).where(eq(p.id, b.productId)).limit(1))[0]?.sku ?? '';
+      // In full: every unit of the bucket, whatever its pack type.
       const r = await confirmPutaway(tx, auth, ctx, {
         inventoryId: id,
         locationCode: target,
-        qty: b.onHand,
         version: versions.get(id),
       });
       moved.push({ id, sku, qty: r.totalQty, from, to: r.locationCode });

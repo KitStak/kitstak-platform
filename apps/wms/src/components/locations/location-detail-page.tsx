@@ -23,7 +23,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query-client';
 import { useFormat } from '@/lib/format';
 import { capacityRulesSummary, positionTriple, splitCamel } from '@/lib/grid-defs/facility/common';
-import { LOCATION_RULES } from '@/lib/grid-defs/facility/locations';
+import { LOCATION_RULES, locationCapacityLabel } from '@/lib/grid-defs/facility/locations';
+import { formatPackQty } from '@/lib/pack-qty';
 import { cn } from '@/lib/utils';
 import type { LocationDetail } from '@/server/repositories/locations';
 import { PageHeader } from '@/components/layout/page-header';
@@ -440,8 +441,12 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
                             <td className="px-3 py-2">{p.productName}</td>
                             <td className="px-3 py-2">{p.clientName}</td>
                             <td className="px-3 py-2">{p.packType}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{p.minQty}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{p.maxQty}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {formatPackQty(p.minQty, p.packType)}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {formatPackQty(p.maxQty, p.packType)}
+                            </td>
                           </tr>
                         ))}
                       </Table>
@@ -543,10 +548,7 @@ export function LocationDetailPage({ id }: { readonly id: string }) {
                 {
                   key: 'cap',
                   label: 'Location capacity type',
-                  value:
-                    d.capacityType === 'None'
-                      ? 'None (unit limit off)'
-                      : `${d.capacityType}: ${d.maxCapacityQty}`,
+                  value: locationCapacityLabel(d.capacityType, d.maxCapacityQty),
                 },
                 {
                   key: 'capRules',

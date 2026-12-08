@@ -52,6 +52,7 @@ export function ProductCapacityModal({
   const clients = useClientOptions();
   const clientId = form.watch('clientId');
   const productId = form.watch('productId');
+  const packType = form.watch('packType');
   // Logiwa's UOM model: only the selected product's own pack types are offered.
   const packTypes = useApiQuery<unknown>(
     ['product-pack-types', productId || ''],
@@ -142,8 +143,15 @@ export function ProductCapacityModal({
                 info="The product's own units of measure"
               />
               <div />
-              <NumberField<z.input<typeof productCapacitySchema>> name="minQty" label="Min qty" />
-              <NumberField<z.input<typeof productCapacitySchema>> name="maxQty" label="Max qty" required />
+              <NumberField<z.input<typeof productCapacitySchema>>
+                name="minQty"
+                label={packType ? `Min qty (${packType})` : 'Min qty'}
+              />
+              <NumberField<z.input<typeof productCapacitySchema>>
+                name="maxQty"
+                label={packType ? `Max qty (${packType})` : 'Max qty'}
+                required
+              />
             </FormGrid>
             {isKit ? (
               <Callout variant="attention" className="mt-4" title={`${sku ?? 'This product'} is a kit`}>

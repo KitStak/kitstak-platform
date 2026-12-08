@@ -601,6 +601,8 @@ export async function transferProduct(
   tx: AppDb,
   ctx: DomainCtx,
   input: z.infer<typeof transferProductSchema>,
+  /** `units`: move exactly this many units instead of `input.qty` packs (a whole putaway). */
+  opts: { readonly units?: number } = {},
 ): Promise<TransferResult> {
   const bucket = await getBucket(tx, input.inventoryId);
   checkScope(ctx, bucket, 'Inventory');
@@ -618,7 +620,7 @@ export async function transferProduct(
     productId: bucket.productId,
     excludeInventoryId: bucket.id,
   });
-  const moveUnits = await toUom(tx, bucket, input.qty);
+  const moveUnits = opts.units ?? (await toUom(tx, bucket, input.qty));
   if (moveUnits > bucket.onHand) {
     throw new DomainError(
       'INSUFFICIENT_STOCK',

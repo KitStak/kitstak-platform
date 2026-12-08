@@ -125,6 +125,17 @@ export function normalizeReplenishmentType(raw: string): (typeof REPLENISHMENT_T
   return REPLENISHMENT_ALIASES[key] ?? null;
 }
 
+/**
+ * Says when a template "Area Type" cell is saved under another name (F-19), so the mapping is
+ * visible in the import results instead of a silent rename: "Area type Pick saved as Picking".
+ * Null when the cell already is the area type's name (any letter case).
+ */
+export function areaTypeMappingNote(raw: string): string | null {
+  const saved = normalizeAreaType(raw);
+  const typed = raw.trim();
+  return typed.toLowerCase() === saved.toLowerCase() ? null : `Area type ${typed} saved as ${saved}`;
+}
+
 /** Template Column / Level are text ("01"); the wizard stores whole numbers. */
 export function wholeNumber(raw: unknown, label: string): number {
   const text = cell(raw);
@@ -350,6 +361,12 @@ async function overlayInfo(
 
 /* ---------------- location rows ---------------- */
 
+/** "Created location A-01. Area type Pick saved as Picking." when the cell was mapped. */
+function withAreaNote(message: string, row: ImportRowValues): string {
+  const note = has(row.areaType) ? areaTypeMappingNote(cell(row.areaType)) : null;
+  return note ? `${message}. ${note}.` : message;
+}
+
 export async function applyLocationImport(
   ctx: ImportApplyContext,
   row: ImportRowValues,
@@ -375,7 +392,7 @@ export async function applyLocationImport(
     actorOf(ctx),
     parseSave({ info, productCapacities: [], lpCapacities: [] }),
   );
-  return { entityId: created.id, message: `Created location ${created.code}` };
+  return { entityId: created.id, message: withAreaNote(`Created location ${created.code}`, row) };
 }
 
 export async function applyLocationUpdateImport(
@@ -388,7 +405,7 @@ export async function applyLocationUpdateImport(
   const current = saveInputOf(await getLocation(db, auth, id));
   const info = await overlayInfo(db, ctx, wh.id, current.info, row);
   const saved = await updateLocation(db, auth, actorOf(ctx), id, parseSave({ ...current, info }));
-  return { entityId: id, message: `Updated location ${saved.code}` };
+  return { entityId: id, message: withAreaNote(`Updated location ${saved.code}`, row) };
 }
 
 /* ---------------- product capacity rows ---------------- */

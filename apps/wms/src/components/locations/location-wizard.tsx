@@ -22,7 +22,9 @@ import {
   VOLUME_UNITS,
 } from '@/lib/enums';
 import { ERROR_TOAST_MS, withSavedOption } from '@/lib/grid-defs/facility/common';
+import { formatPackQty } from '@/lib/pack-qty';
 import {
+  capacityUnit,
   LOCATION_INFO_DEFAULTS,
   LOCATION_OPTIONAL_SECTIONS,
   LOCATION_RULES,
@@ -239,7 +241,7 @@ function InformationStep({
           />
           <NumberField<F>
             name="info.maxCapacityQty"
-            label="Maximum capacity quantity"
+            label={`Maximum capacity quantity${capacityUnit(capacityType ?? 'None') ? ` (${capacityUnit(capacityType ?? 'None')})` : ''}`}
             disabled={capacityType === 'None'}
             required={capacityType !== 'None'}
           />
@@ -426,8 +428,8 @@ function ProductCapacityStep({ form }: { readonly form: UseFormReturn<F> }) {
           { label: 'Product', render: (r) => <span className="font-medium">{r.sku ?? 'None'}</span> },
           { label: 'Client', render: (r) => r.clientName ?? 'None' },
           { label: 'Pack type', render: (r) => r.packType },
-          { label: 'Min qty', render: (r) => r.minQty, align: 'right' },
-          { label: 'Max qty', render: (r) => r.maxQty, align: 'right' },
+          { label: 'Min qty', render: (r) => formatPackQty(r.minQty ?? 0, r.packType), align: 'right' },
+          { label: 'Max qty', render: (r) => formatPackQty(r.maxQty ?? 0, r.packType), align: 'right' },
         ]}
         onAdd={() => setEditing('new')}
         addLabel="Add capacity"

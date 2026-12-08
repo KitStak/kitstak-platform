@@ -100,7 +100,10 @@ export const LOCATION_COLUMNS: readonly ImportColumn[] = [
   text('level', 'Level', '01'),
   text('position', 'Position', '01'),
   text('locationType', 'Location Type', 'Shelf'),
-  text('areaType', 'Area Type', 'Pick'),
+  text('areaType', 'Area Type', 'Picking', {
+    description:
+      'Picking, Storage, Receiving, Returns, Packing, Shipment, Kitting or Loading. Pick is saved as Picking and Reserve or Bulk as Storage; the import result says so.',
+  }),
   text('replenishmentType', 'Replenishment Type', 'Target', {
     description: 'Target: a pick face that gets refilled. Source: reserve stock it is refilled from. None clears it.',
   }),

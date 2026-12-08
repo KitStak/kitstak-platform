@@ -45,6 +45,7 @@ import {
 } from './receiving-shared';
 import { humanReasons, putawayAlgorithmLabel, shortReason } from './wizard/po-form-model';
 import { DisabledReason } from '@/components/ui/tooltip';
+import { formatPackTotals, sumByPack } from '@/lib/pack-qty';
 
 const lineSchema = z.object({
   include: z.boolean(),
@@ -755,6 +756,8 @@ function defaultsFor(po: PoDetail, onlyLineId?: string | null): ReceiveForm {
 export interface ReceiveSummary {
   readonly lines: number;
   readonly units: number;
+  /** "2,400 Case, 30 Each": the selected quantities in each line's pack type (F-19). */
+  readonly amount: string;
   /** What still needs an explicit confirm (over-receipt / expired lot), else null. */
   readonly needsConfirm: string | null;
 }
@@ -801,6 +804,14 @@ function ReceiveItemsForm({
   );
   const included = (values.lines ?? []).filter((l) => l.include);
   const totalUnits = included.reduce((s, l) => s + Math.max(0, l.quantity ?? 0), 0);
+  const amount = formatPackTotals(
+    sumByPack(
+      included.map((l) => ({
+        packType: byId.get(l.lineId ?? '')?.packType,
+        qty: Math.max(0, l.quantity ?? 0),
+      })),
+    ),
+  );
   const today = todayIn();
   const expiredLines = included.filter(
     (l) => byId.get(l.lineId ?? '')?.tracking.expiry && isExpired(l.expiryDate, today),
@@ -812,8 +823,8 @@ function ReceiveItemsForm({
         ? 'Confirm the expired lot'
         : null;
   React.useEffect(
-    () => onSummary({ lines: included.length, units: totalUnits, needsConfirm }),
-    [included.length, totalUnits, needsConfirm, onSummary],
+    () => onSummary({ lines: included.length, units: totalUnits, amount, needsConfirm }),
+    [included.length, totalUnits, amount, needsConfirm, onSummary],
   );
   const [pendingLines, setPendingLines] = React.useState<ReadonlySet<string>>(() => new Set());
   const reportPending = React.useCallback((lineId: string, pending: boolean) => {
@@ -1038,8 +1049,7 @@ export function ReceiveItemsDrawer({
             >
               <span className="flex items-center gap-2 whitespace-nowrap">
                 <PackageCheck className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                {summary.lines} line{summary.lines === 1 ? '' : 's'} · {summary.units.toLocaleString()} units
-                selected
+                {summary.lines} line{summary.lines === 1 ? '' : 's'} · {summary.amount} selected
               </span>
               {/* The reason Receive is disabled is always visible in full (wraps, never truncates). */}
               {!busy && (blocked ?? summary.needsConfirm) ? (
