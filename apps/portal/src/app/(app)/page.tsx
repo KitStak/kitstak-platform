@@ -265,7 +265,7 @@ export default async function LauncherPage() {
     );
   }
 
-  // A new greeting each visit, in the organization's time zone ("Good morning" only in the morning).
+  // A new greeting each visit, in the person's own time zone ("Good morning" only in the morning).
   const greeting = pickGreeting(new Date(), timeZone);
 
   // Questions about the team's own customers and job types, picked on the server like the greeting.

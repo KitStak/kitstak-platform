@@ -2,16 +2,20 @@
 /**
  * "My account" writes (review round 4): the person's name, and a first password for an account
  * that has none ("Email me a code instead", or an account whose never confirmed password was
- * removed at the first code sign in). Every action works on the signed in person only.
+ * removed at the first code sign in), and the time zone of an account that has none. Every action
+ * works on the signed in person only.
  */
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { APIError } from 'better-auth/api';
 import { DEFAULT_PASSWORD_POLICY, validatePassword } from '@kitstak/auth/password-policy';
 import { enforceRateLimit } from '@kitstak/billing/server';
+import { user } from '@kitstak/db/schema';
 import { nameIssue } from '@/features/signup/fields';
 import { passwordIssue } from '@/features/signup/password-rules';
+import { validTimeZone } from '@/lib/time-zone';
 import { getAccountFacts, isFreshSession } from '@/server/account';
 import { auth } from '@/server/auth';
 import { db } from '@/server/db';
@@ -100,4 +104,30 @@ export async function setPasswordAction(input: unknown): Promise<AccountActionRe
   }
   revalidatePath('/settings/account');
   return { ok: true };
+}
+
+const timeZoneSchema = z.object({ timeZone: z.string().max(100) });
+
+/**
+ * Saves the browser's time zone on an account that has none, so greetings and dates use the
+ * person's own day instead of UTC. Accounts made before signup sent the time zone have none. A
+ * time zone already saved is never replaced. `saved` is true only when this call wrote it.
+ */
+export async function saveMissingTimeZoneAction(input: unknown): Promise<{ readonly saved: boolean }> {
+  const session = await getSession();
+  if (!session) return { saved: false };
+  const parsed = timeZoneSchema.safeParse(input);
+  const timeZone = parsed.success ? validTimeZone(parsed.data.timeZone) : null;
+  if (!timeZone) return { saved: false };
+  if (!(await enforceRateLimit(db, { key: `portal:account:timezone:${session.user.id}`, windowSeconds: 600, max: 10 }))) {
+    return { saved: false };
+  }
+  const written = await db
+    .update(user)
+    .set({ timezone: timeZone, updatedAt: new Date() })
+    .where(and(eq(user.id, session.user.id), or(isNull(user.timezone), eq(user.timezone, ''))))
+    .returning({ id: user.id });
+  if (written.length === 0) return { saved: false };
+  revalidatePath('/', 'layout');
+  return { saved: true };
 }

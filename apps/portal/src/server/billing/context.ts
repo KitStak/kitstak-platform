@@ -14,6 +14,7 @@ import {
   type BillingActor,
   type BillingRuntime,
 } from '@kitstak/billing/server';
+import { validTimeZone } from '@/lib/time-zone';
 import { billingRuntime } from '@/server/billing/runtime';
 import { db } from '@/server/db';
 import { resolveActiveOrg, type OrgSummary } from '@/server/orgs';
@@ -32,13 +33,7 @@ export interface BillingContext {
 }
 
 function safeTimeZone(value: unknown): string {
-  if (typeof value !== 'string' || value.trim() === '') return 'UTC';
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value });
-    return value;
-  } catch {
-    return 'UTC';
-  }
+  return validTimeZone(value) ?? 'UTC';
 }
 
 /** null when signed out or when the user has no org. React cache()d per request. */
