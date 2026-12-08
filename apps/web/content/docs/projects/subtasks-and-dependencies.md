@@ -68,7 +68,7 @@ While a task waits on open tasks, its panel shows **Waiting on another task.** (
 
 ## Draw a dependency on the timeline
 
-1. Open the project's **Timeline** tab.
+1. Open the project's **Timeline** view.
 2. Drag the dot at the end of a bar onto another bar. The tip reads **Release to make** that task **wait on this one**.
 3. Let go. The link draws as an arrow.
 

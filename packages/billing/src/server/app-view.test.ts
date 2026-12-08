@@ -12,7 +12,8 @@ import { billingOrganizationOptions, inviteEmailStatus } from './auth-hooks';
 import { createCheckout } from './checkout';
 import { completeSignupIntent, getOpenSignupIntent, upsertSignupIntent } from './intents';
 import { getBillingProfile, updateBillingProfile, validateBillingProfile } from './profile';
-import { clearPlanCache, getAppPlanView } from './state';
+import { formatDayShort } from '../catalog';
+import { clearPlanCache, getAppPlanView, getPlanState } from './state';
 import { startTrial } from './trial';
 
 const { pool, db, available } = await openTestDb();
@@ -136,6 +137,23 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     const dev = await view(org, 'projects', owner!, true);
     expect(dev).toMatchObject({ access: 'full', lock: null });
     expect((await view(org, 'crm', owner!, true, later)).notice?.kind).toBe('trial');
+  });
+
+  it("the trial banner writes the end date in the person's own time zone (F-46, KS-04)", async () => {
+    const owner = org.people[0]!;
+    // UTC+14: the trial end falls on a different calendar day than in UTC for most of the day.
+    const zone = 'Pacific/Kiritimati';
+    await pool.query(`update core."user" set timezone = $1 where id = $2`, [zone, owner.id]);
+    try {
+      const later = new Date(Date.now() + 25 * 60 * 60 * 1000);
+      const state = await getPlanState(rt, org.orgId);
+      const endsAt = state.trial?.endsAt;
+      expect(endsAt).toBeInstanceOf(Date);
+      const shown = await view(org, 'crm', owner, false, later);
+      expect(shown.notice?.text).toContain(`Ends ${formatDayShort(endsAt!, zone)}.`);
+    } finally {
+      await pool.query(`update core."user" set timezone = null where id = $1`, [owner.id]);
+    }
   });
 
   it('after the trial: view only with a danger banner for everyone; a manual grant stays full', async () => {

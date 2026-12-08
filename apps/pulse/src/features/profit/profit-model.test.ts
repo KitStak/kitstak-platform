@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfitPivotDTO, ProfitRowDTO } from '@/lib/types';
 import { parsePeriod, periodQuery } from './period';
-import { compareRows, contribution, csvValue, defaultSort, drillTarget, formatValue, modesFor, noCostTotalNote, noCostWords, paretoView, parseSort, pivotCsv, rowLabel, rowScope, sortParam, sortRows, viewToQuery, visibleColumns } from './profit-model';
+import { compareRows, contribution, csvValue, defaultSort, drillTarget, formatValue, modesFor, noCostTotalNote, profitTabs, tabOf, noCostWords, paretoView, parseSort, pivotCsv, rowLabel, rowScope, sortParam, sortRows, viewToQuery, visibleColumns } from './profit-model';
 
 const row = (key: string, label: string, patch: Partial<ProfitRowDTO> = {}): ProfitRowDTO =>
   ({ key, label, sublabel: null, revenueCents: 100000, baseRevenueCents: 100000, vasRevenueCents: 0, otherRevenueCents: 0, laborCents: 40000, materialCents: 20000, otherCents: 5000, sharedCents: 5000, costCents: 70000, profitCents: 30000, marginBp: 3000, marginBeforeSharedBp: 3500, laborPctBp: 4000, billedCents: 0, unitsGood: '1000.000', unitsScrap: '0.000', hours: '25.00', uph: '40.000', costPerUnitCents: 70, profitPerUnitCents: 30, jobCount: 1, prior: null, trend: null, laborMissing: false, costMissing: false, riskStatus: null, ...patch }) as ProfitRowDTO;
@@ -95,6 +95,38 @@ describe('drilling down', () => {
     expect(rowLabel('month', { key: '2026-11-01', label: '2026-11-01' })).toBe('November 2026');
     expect(rowLabel('week', { key: '2026-11-16', label: '' })).toBe('Week of Nov 16, 2026');
     expect(rowLabel('client', { key: 'c1', label: 'Acme' })).toBe('Acme');
+  });
+});
+
+describe('the Profit tabs', () => {
+  const all = { active: 'job' as const, projects: true, sites: 3, jobTypes: 4, services: 2 };
+
+  it('shows every grouping when each has more than one thing to compare', () => {
+    expect(profitTabs(all)).toEqual(['job', 'client', 'type', 'service', 'site', 'program', 'time']);
+  });
+
+  it('drops a tab that could only show one row, or none', () => {
+    expect(profitTabs({ ...all, sites: 1, jobTypes: 1, services: 0 })).toEqual(['job', 'client', 'program', 'time']);
+    expect(profitTabs({ ...all, projects: false })).not.toContain('program');
+  });
+
+  it('keeps the open tab, so a link to it never loses its place', () => {
+    expect(profitTabs({ ...all, active: 'site', sites: 1 })).toContain('site');
+    expect(profitTabs({ ...all, active: 'type', jobTypes: 1 })).toContain('type');
+    expect(profitTabs({ ...all, active: 'service', services: 0 })).toContain('service');
+    expect(profitTabs({ ...all, active: 'program', projects: false })).toContain('program');
+  });
+
+  it('puts months, weeks and days in one Time tab, and old links still open their grouping there', () => {
+    expect(tabOf('month')).toBe('time');
+    expect(tabOf('week')).toBe('time');
+    expect(tabOf('day')).toBe('time');
+    expect(tabOf('client')).toBe('client');
+    expect(profitTabs({ ...all, active: 'week' }).filter((id) => id === 'time')).toEqual(['time']);
+  });
+
+  it('keeps a tab when the list behind it could not be read', () => {
+    expect(profitTabs({ ...all, sites: null, jobTypes: null, services: null })).toEqual(profitTabs(all));
   });
 });
 

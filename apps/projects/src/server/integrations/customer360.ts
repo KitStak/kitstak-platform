@@ -10,7 +10,8 @@
  *
  * CRM part: headline deal (name, stage, value, close date, owner), its contacts, last touch.
  * WMS part: SKUs received, open orders, shipped in 7 days, the latest receipt, inventory
- * exceptions. Every number carries a deep link into the sibling app.
+ * exceptions, and the newest orders with tracking (wms-recent-orders.ts). Every number carries a
+ * deep link into the sibling app.
  * Risks: cross-app facts that put the project at risk (deal closes before the work is due,
  * late receipts, inventory exceptions, lost deal).
  *
@@ -29,6 +30,9 @@ import type { ProgramListItemDTO } from '@/lib/program-types';
 import { crmItemUrl } from './crm';
 import { getCustomers } from './customers';
 import { integrationAvailability, tableExists, wmsSchemaFor, wmsTableExists } from './detect';
+import { canSeeCarrierCost, readRecentOrders, toRecentOrder, type Customer360Order } from './wms-recent-orders';
+
+export type { Customer360Order } from './wms-recent-orders';
 
 export interface Customer360Person {
   readonly id: string;
@@ -115,6 +119,10 @@ export interface Customer360 {
     /** Orders in an exception status + open line shortages + allocation exceptions (30 days). */
     readonly exceptions: number;
     readonly lastReceipt: Customer360Receipt | null;
+    /** Newest orders (last 30 days, at most 5) with carrier and tracking; empty when not read. */
+    readonly recentOrders: readonly Customer360Order[];
+    /** The viewer may see label cost (WMS carrier cost permission); when false no order has `labelCost`. */
+    readonly costVisible: boolean;
   } | null;
   readonly risks: readonly Customer360Risk[];
   /** Programs for this customer (docs/programs/SPEC.md 4.1), same numbers as the program directory. */
@@ -397,8 +405,25 @@ const OPEN_RECEIPT = ['Pending', 'Started', 'Open', 'In Progress', 'Receiving'];
 /** WMS stores timestamps as ISO text; empty strings read as null. */
 const ts = (column: string) => sql.raw(`nullif(${column}, '')::timestamptz`);
 
+/**
+ * The client's recent orders for the card, with label cost only for a viewer the WMS shows carrier
+ * cost to. Fails soft to an empty list (an older warehouse without labels, a read error).
+ */
+async function recentOrdersPart(ctx: DomainContext, schema: string, clientId: string): Promise<{ recentOrders: Customer360Order[]; costVisible: boolean }> {
+  try {
+    if (!(await wmsTableExists(schema, 'shipments'))) return { recentOrders: [], costVisible: false };
+    const costVisible = await canSeeCarrierCost(schema, ctx.userId, clientId);
+    const rows = await readRecentOrders(schema, clientId, costVisible);
+    const wmsOrigin = appUrls().wms;
+    return { recentOrders: rows.map((row) => toRecentOrder(row, { includeCost: costVisible, wmsOrigin })), costVisible };
+  } catch (error) {
+    console.error('[projects] customer 360 recent orders read failed', error);
+    return { recentOrders: [], costVisible: false };
+  }
+}
+
 /** WMS side of the strip, read from the request org's own warehouse schema (null without one). */
-async function wmsPart(ctx: DomainContext, customer: { id: string; code: string }): Promise<Customer360['wms']> {
+async function wmsPart(ctx: DomainContext, customer: { id: string; code: string }, options: { readonly recentOrders: boolean }): Promise<Customer360['wms']> {
   try {
     const schema = await wmsSchemaFor(ctx);
     if (!schema) return null;
@@ -461,6 +486,7 @@ async function wmsPart(ctx: DomainContext, customer: { id: string; code: string 
         } as skus_30`);
     const row = result.rows[0];
     if (!row) return null;
+    const recent = options.recentOrders ? await recentOrdersPart(ctx, schema, clientId) : { recentOrders: [], costVisible: false };
     // The receipt to watch: the oldest late one, else the newest.
     const receipt = (
       await db.execute<{ id: string; code: string; status: string; expected: string | null; received: string | null; late: boolean }>(sql`
@@ -502,6 +528,7 @@ async function wmsPart(ctx: DomainContext, customer: { id: string; code: string 
             url: `${origin}/receiving/${encodeURIComponent(receipt.id)}`,
           }
         : null,
+      ...recent,
     };
   } catch (error) {
     console.error('[projects] customer 360 WMS read failed', error);
@@ -576,6 +603,8 @@ async function risksFor(projectId: string, crm: Customer360['crm'], wms: Custome
 export async function customer360(
   ctx: DomainContext,
   project: { readonly id: string; readonly crmCustomerId: string | null; readonly crmItemId: string | null },
+  /** `recentOrders: false` skips the per-order read (the customer pulse reads many projects at once). */
+  options: { readonly recentOrders?: boolean } = {},
 ): Promise<Customer360> {
   const checkedAt = new Date().toISOString();
   const availability = await integrationAvailability(ctx);
@@ -595,7 +624,7 @@ export async function customer360(
   ]);
   customerId = customerId ?? crm.customerFromAccount;
   const customer = customerId ? ((await getCustomers(ctx, [customerId])).get(customerId) ?? null) : null;
-  const wms = customer && availability.wms ? await wmsPart(ctx, customer) : null;
+  const wms = customer && availability.wms ? await wmsPart(ctx, customer, { recentOrders: options.recentOrders ?? true }) : null;
   const [risks, programs] = await Promise.all([
     risksFor(project.id, crm.crm, wms, checkedAt.slice(0, 10)),
     programsForCustomer(ctx, { customerId: customer?.id ?? null, accountId: crm.account?.id ?? null }),
