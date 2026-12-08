@@ -18,6 +18,7 @@ import { KvList } from '@/components/shared/kv-list';
 import { StatusPill } from '@/components/ui/status-pill';
 import type { ShipmentDetail } from '@/server/repositories/shipping';
 import { LabelStatusPill, LabelTypePill } from './column-kit';
+import { TestLabelTag } from './test-label-tag';
 import type { ShipmentRow } from './shipments-columns';
 
 export interface ShipmentActions {
@@ -158,7 +159,16 @@ function Body({ d, actions }: { readonly d: Detail; readonly actions: ShipmentAc
                 </Link>
               ),
             },
-            { key: 'carrier', label: 'Carrier', value: d.carrier },
+            {
+              key: 'carrier',
+              label: 'Carrier',
+              value: (
+                <span className="inline-flex items-center gap-1.5">
+                  {d.carrier}
+                  {d.isSandbox ? <TestLabelTag /> : null}
+                </span>
+              ),
+            },
             { key: 'service', label: 'Shipment method', value: d.serviceName as string },
             {
               key: 'tracking',

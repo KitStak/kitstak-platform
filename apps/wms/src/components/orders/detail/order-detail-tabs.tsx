@@ -9,6 +9,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Truck } from 'lucide-react';
 import { useFormat } from '@/lib/format';
+import { shipmentCarrierText } from '@/lib/carrier-label';
+import { TestLabelTag } from '@/components/shipping/test-label-tag';
 import { countryName } from '@/lib/countries';
 import { effectiveRank, priorityFromRank } from '@/lib/grid-defs/orders/priority';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -448,7 +450,10 @@ export function OrderShipmentsTab({ detail }: { readonly detail: OrderDetail }) 
                     <td className="px-3 py-2 tabular-nums">{s.packageSeq}</td>
                     <td className="px-3 py-2 font-mono text-xs">{s.trackingNumber}</td>
                     <td className="px-3 py-2">
-                      {s.carrierCode} · {s.serviceName}
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        {shipmentCarrierText(s)}
+                        {s.isSandbox ? <TestLabelTag /> : null}
+                      </span>
                     </td>
                     <td className="px-3 py-2">
                       <StatusPill status={s.labelStatus} size="sm" />
