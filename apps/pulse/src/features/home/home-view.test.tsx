@@ -23,7 +23,7 @@ function fixtures(money: boolean) {
   const total = row('total', 'Total', money);
   const trend: ProfitResponse = { by: 'day', from: '2026-11-01', to: '2026-11-17', rows: [row('2026-11-16', '', money), row('2026-11-17', '', money)], total, moneyHidden: !money };
   const bridge: CompanyBridgeDTO = { from: '2026-11-01', to: '2026-11-17', workProfitCents: m(1494500), sharedGapCents: m(115000), missingCostCents: m(236000), companyCostCents: m(0), overheadAbsorbedCents: m(0), overheadGapCents: null, companyProfitCents: m(1143500), indirectCents: m(0), sharedAppliedCents: m(0), directHours: '312.00', indirectHours: '20.00', paidHours: '340.00', missingHours: '8.00', utilizationBp: 9176, paidCents: null, grossPayCents: m(0), payrollGapCents: null, overLoggedDays: 0, hasCompanyCosts: false, companyCostPartial: false, companyCostNote: null, companyCostSpread: 'calendar', companyCostParts: [], moneyHidden: !money };
-  const summary: SummaryDTO = { from: '2026-11-01', to: '2026-11-17', openJobs: 9, atRisk: 2, losing: 1, headsUp: 1, onTrack: 5, noData: 0, total, prior: null, bridge, entryProgress: { activeJobs: 9, loggedToday: 7, date: '2026-11-17', daysReviewedThisWeek: 1, workDaysThisWeek: 1 }, notBilledYetCents: m(2500000), openAlerts: 0, thingsToFix: { needsRate: 2, noPrice: 1, unitsNoHours: 3, serviceNoPrice: 0 }, moneyHidden: !money };
+  const summary: SummaryDTO = { from: '2026-11-01', to: '2026-11-17', openJobs: 9, atRisk: 2, losing: 1, headsUp: 1, onTrack: 5, noData: 0, programsLosing: 0, programsAtRisk: 0, total, prior: null, bridge, entryProgress: { activeJobs: 9, loggedToday: 7, date: '2026-11-17', daysReviewedThisWeek: 1, workDaysThisWeek: 1 }, notBilledYetCents: m(2500000), openAlerts: 0, thingsToFix: { needsRate: 2, noPrice: 1, unitsNoHours: 3, serviceNoPrice: 0 }, moneyHidden: !money };
   const job = { id: 'j1', number: 'J-1026', name: 'Chew toy 3 pack', clientName: 'Orchard Pet Supply', stats: { riskStatus: 'losing', headline: money ? 'At this pace the job ends in the red.' : 'The crew is running behind the target pace.', projectedProfitCents: m(-463200), confidence: 'solid' } } as unknown as JobListItemDTO;
   const byClient: ProfitResponse = { ...trend, by: 'client', rows: [row('c1', 'Lumen Skincare', money), row('c2', 'Orchard Pet Supply', money, { profitCents: m(-212400) })] };
   return { trend, summary, job, byClient };
@@ -72,6 +72,15 @@ describe('Home', () => {
     expect(html).toContain('of 30% target');
     programList = { available: true, reason: null, month: '2026-11', programs: [], notTracked: [], totals: {}, canTrack: true, moneyHidden: false };
     expect(render()).not.toContain('Programs this month');
+  });
+
+  it('says a program is losing money instead of "No job is losing money" (F-10)', () => {
+    data.summary = { ...data.summary, losing: 0, atRisk: 0, noData: 0, openAlerts: 2, programsLosing: 1 };
+    const html = topOf(render());
+    expect(html).toContain('1 program is losing money or at risk.');
+    expect(html).toContain('href="/programs"');
+    expect(html).not.toContain('No job is losing money or at risk.');
+    expect(html).toContain('2 alerts are open.');
   });
 
   it('gives a money reader the two line answer, the money tiles and the bridge', () => {

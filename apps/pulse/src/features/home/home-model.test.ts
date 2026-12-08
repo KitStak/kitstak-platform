@@ -5,18 +5,18 @@ const none = { losing: 0, atRisk: 0, headsUp: 0, noData: 0, openAlerts: 0, fixes
 
 describe('homeAttention', () => {
   it('is all clear only when nothing is waiting', () => {
-    expect(homeAttention(none)).toEqual({ jobs: null, alerts: null, calm: 'No job needs you right now.', allClear: true });
+    expect(homeAttention(none)).toEqual({ jobs: null, programs: null, alerts: null, calm: 'No job needs you right now.', allClear: true });
   });
 
   it('never says all clear while an alert is open', () => {
     const words = homeAttention({ ...none, openAlerts: 1 });
-    expect(words).toEqual({ jobs: null, alerts: '1 alert is open.', calm: 'No job is losing money or at risk.', allClear: false });
+    expect(words).toEqual({ jobs: null, programs: null, alerts: '1 alert is open.', calm: 'No job is losing money or at risk.', allClear: false });
     expect(homeEmptyJobs({ headsUp: 0, openAlerts: 1 }).title).not.toContain('on track');
   });
 
   it('counts the jobs the list shows: losing money, at risk and not enough data', () => {
-    expect(homeAttention({ ...none, losing: 1, atRisk: 2, openAlerts: 4 })).toEqual({ jobs: '3 jobs need you.', alerts: '4 alerts are open.', calm: null, allClear: false });
-    expect(homeAttention({ ...none, noData: 1 })).toEqual({ jobs: '1 job needs you.', alerts: null, calm: null, allClear: false });
+    expect(homeAttention({ ...none, losing: 1, atRisk: 2, openAlerts: 4 })).toEqual({ jobs: '3 jobs need you.', programs: null, alerts: '4 alerts are open.', calm: null, allClear: false });
+    expect(homeAttention({ ...none, noData: 1 })).toEqual({ jobs: '1 job needs you.', programs: null, alerts: null, calm: null, allClear: false });
   });
 
   it('is not all clear while anything on the page is waiting', () => {

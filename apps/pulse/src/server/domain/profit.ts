@@ -557,9 +557,11 @@ export const getSummary = scoped(async function getSummary(ctx: DomainContext, f
     getProfit(ctx, 'month', filters, { comparePrior: true }),
     getCompanyBridge(ctx, filters),
     // `listed` are the jobs of the Jobs list and "Jobs that need you": program jobs live under Programs.
-    rows<{ risk: string | null; n: number; listed: number }>(
+    // `programs` are the program jobs left out of that list: Home still says when one loses money (F-10).
+    rows<{ risk: string | null; n: number; listed: number; programs: number }>(
       db,
-      sql`SELECT st.risk_status AS risk, count(*)::int AS n, (count(*) FILTER (WHERE NOT (j.program_job AND ${hidePrograms})))::int AS listed FROM pulse.jobs j LEFT JOIN pulse.job_stats st ON st.job_id = j.id
+      sql`SELECT st.risk_status AS risk, count(*)::int AS n, (count(*) FILTER (WHERE NOT (j.program_job AND ${hidePrograms})))::int AS listed,
+                 (count(*) FILTER (WHERE j.program_job AND ${hidePrograms}))::int AS programs FROM pulse.jobs j LEFT JOIN pulse.job_stats st ON st.job_id = j.id
            WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.archived_at IS NULL AND j.status IN ('active', 'on_hold') ${siteFilter} GROUP BY st.risk_status`,
     ),
     rows<{ active: number; logged: number; reviewed: number; unbilled: string }>(
@@ -590,6 +592,7 @@ export const getSummary = scoped(async function getSummary(ctx: DomainContext, f
     countServiceEntriesNoPrice(db, ctx.orgId, { siteId: filters.siteId ?? null }),
   ]);
   const byRisk = new Map(counts.map((row) => [row.risk ?? 'none', row.listed]));
+  const programsBy = (risk: string) => counts.find((row) => row.risk === risk)?.programs ?? 0;
   const totalPrior = profit.total.prior;
   return {
     from: filters.from,
@@ -600,6 +603,8 @@ export const getSummary = scoped(async function getSummary(ctx: DomainContext, f
     headsUp: byRisk.get('heads_up') ?? 0,
     onTrack: byRisk.get('on_track') ?? 0,
     noData: byRisk.get('no_data') ?? 0,
+    programsLosing: programsBy('losing'),
+    programsAtRisk: programsBy('at_risk'),
     total: { ...profit.total, prior: totalPrior },
     prior: null,
     bridge,

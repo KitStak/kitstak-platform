@@ -186,7 +186,8 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
         { count: fix.serviceNoPrice, one: 'extra service entry has no price', many: 'extra service entries have no price', href: routes.servicesNoPrice(), action: fix.serviceNoPrice === 1 ? 'Price the entry' : 'Price the entries' },
       ].filter((item) => item.count > 0 && (seesMoney || item.one.includes('hours')))
     : [];
-  const needs = data ? homeAttention({ ...data, fixes: fixes.length, missingHours: num(bridge?.missingHours) ?? 0, notBilledCents: seesMoney ? data.notBilledYetCents : null }) : null;
+  const programsAtRisk = data ? (data.programsLosing ?? 0) + (data.programsAtRisk ?? 0) : 0;
+  const needs = data ? homeAttention({ ...data, programsAtRisk, fixes: fixes.length, missingHours: num(bridge?.missingHours) ?? 0, notBilledCents: seesMoney ? data.notBilledYetCents : null }) : null;
   const loadingTiles = !total;
   // Zero stays when it is bad news: cost with no revenue, or hours with no units. Only "nothing yet" goes.
   const showRevenue = worthACard(total?.revenueCents) || worthACard(total?.costCents);
@@ -201,7 +202,7 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
   const typeRows = ranking(byType.data?.rows ?? [], (row) => (seesMoney ? row.profitCents : num(row.unitsGood)));
   const cost = total && seesMoney ? [{ id: 'labor', label: 'Labor', value: total.laborCents ?? 0 }, { id: 'material', label: 'Material', value: total.materialCents ?? 0 }, { id: 'other', label: 'Other costs', value: total.otherCents ?? 0 }, { id: 'shared', label: 'Time not on a job', value: total.sharedCents ?? 0 }].filter((slice) => slice.value > 0) : [];
 
-  const emptyJobs = homeEmptyJobs({ headsUp: data?.headsUp ?? 0, openAlerts: data?.openAlerts ?? 0 });
+  const emptyJobs = homeEmptyJobs({ headsUp: data?.headsUp ?? 0, openAlerts: data?.openAlerts ?? 0, programsAtRisk });
   // Rule 4 of UI-NOISE.md: no chart of one point, no split of one slice, no ranking of one row.
   const showTrend = trend.isError || !trend.data || hasTrend(points.map((row) => (seesMoney ? row.revenueCents || row.costCents : num(row.unitsGood)) || null));
   const hoursSplit = bridge
@@ -296,6 +297,11 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
                       {needs.calm}
                     </span>
                   )}
+                  {needs.programs ? (
+                    <Link href={routes.programs()} className={cn(ANSWER_LINK, 'text-danger-text')} data-testid="home-programs-at-risk">
+                      {needs.programs}
+                    </Link>
+                  ) : null}
                   {needs.alerts ? (
                     <Link href={routes.alerts()} className={cn(ANSWER_LINK, 'text-fg')} data-testid="home-open-alerts">
                       {needs.alerts}

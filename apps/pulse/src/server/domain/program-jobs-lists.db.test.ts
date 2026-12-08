@@ -137,6 +137,16 @@ describe.skipIf(!ready)('program jobs leave the Jobs list and lead search', () =
     expect(await domain.listProgramJobLinks(viewer)).toEqual([{ programId: glove.programId, key: 'GLOVE', name: 'Glove program', jobId: programJob.id, jobNumber: programJob.number }]);
   });
 
+  it('Home still counts the program job when it loses money or is at risk (F-10)', async () => {
+    await q(`update pulse.job_stats set risk_status = 'losing' where job_id = $1`, [programJob.id]);
+    await q(`update pulse.job_stats set risk_status = 'on_track' where job_id = $1`, [normalJob.id]);
+    const summary = await domain.getSummary(owner, { from: '2026-11-01', to: '2026-11-30' });
+    expect(summary.losing).toBe(0);
+    expect(summary.programsLosing).toBe(1);
+    expect(summary.programsAtRisk).toBe(0);
+    await q(`update pulse.job_stats set risk_status = 'at_risk' where job_id in ($1, $2)`, [programJob.id, normalJob.id]);
+  });
+
   it('finds GLOVE behind its job: /jobs/J-... goes to /programs/GLOVE, a normal job stays', async () => {
     const [detail, normal, builds] = await Promise.all([domain.getJob(owner, programJob.number), domain.getJob(owner, normalJob.number), domain.getJob(owner, buildsJob.number)]);
     const ref = await jobProgramRef(owner, detail);

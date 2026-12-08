@@ -1058,6 +1058,9 @@ export interface SummaryDTO {
   readonly headsUp: number;
   readonly onTrack: number;
   readonly noData: number;
+  /** Program jobs (they live under Programs, not in the counts above) losing money and at risk. */
+  readonly programsLosing: number;
+  readonly programsAtRisk: number;
   readonly total: ProfitRowDTO;
   readonly prior: ProfitRowDTO | null;
   readonly bridge: CompanyBridgeDTO;
