@@ -31,7 +31,7 @@ import {
 } from '@/lib/grid-defs/products/kit-buildability';
 import { ProductThumb, type ProductDetailData } from './catalog-shared';
 import { PackHierarchy, PackTypesEditor, hierarchyFromView } from './product-pack-types-editor';
-import { nonZero, setItems } from './product-set-values';
+import { dimensionsText, nonZero, setItems } from './product-set-values';
 
 type D = ProductDetailData;
 
@@ -136,6 +136,7 @@ export function MiniTable<T>({
 
 const yes = (v: boolean) => <YesNoPill value={v} />;
 const n = (v: number | null | undefined, d = 2) => (v ?? 0).toFixed(d);
+const notSet = <span className="text-faint">Not set</span>;
 
 export function OverviewTab({ data }: { readonly data: D }) {
   const fmt = useFormat();
@@ -398,20 +399,17 @@ export function PackTypesTab({
               <dl className="grid grid-cols-3 gap-3 px-4 py-3 text-sm">
                 <div>
                   <dt className="text-2xs text-faint">L × W × H</dt>
-                  <dd>
-                    {n(pt.length)} × {n(pt.width)} × {n(pt.height)} {pt.dimensionUnit.toLowerCase()}
-                  </dd>
+                  {/* A pack type nobody measured reads "Not set", not "0.00 × 0.00 × 0.00". */}
+                  <dd>{dimensionsText(pt.length, pt.width, pt.height, pt.dimensionUnit) ?? notSet}</dd>
                 </div>
                 <div>
                   <dt className="text-2xs text-faint">Weight</dt>
-                  <dd>
-                    {n(pt.weight)} {pt.weightUnit.toLowerCase()}
-                  </dd>
+                  <dd>{nonZero(pt.weight, (w) => `${n(w)} ${pt.weightUnit.toLowerCase()}`) ?? notSet}</dd>
                 </div>
                 <div>
                   <dt className="text-2xs text-faint">Volume</dt>
                   <dd>
-                    {formatVolume(pt.volume)} {pt.volumeUnit.toLowerCase()}
+                    {nonZero(pt.volume, (v) => `${formatVolume(v)} ${pt.volumeUnit.toLowerCase()}`) ?? notSet}
                   </dd>
                 </div>
               </dl>

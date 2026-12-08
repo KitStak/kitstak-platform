@@ -306,6 +306,60 @@ export const LOCATION_INFO_DEFAULTS: LocationInfoInput = {
   autoRemoveLpAfterTransfer: false,
 };
 
+/** The collapsed sections of the location form and the fields each one holds. */
+export const LOCATION_OPTIONAL_SECTIONS = {
+  capacity: ['capacityType', 'maxCapacityQty', 'maxSkuQty'],
+  dimensions: [
+    'mezzanine',
+    'aisle',
+    'rack',
+    'column',
+    'level',
+    'position',
+    'dimensionUnit',
+    'height',
+    'width',
+    'length',
+    'volumeUnit',
+    'volume',
+  ],
+  other: [
+    'displayMember',
+    'barcode',
+    'abcCode',
+    'colorCode',
+    'singleClient',
+    'isLocked',
+    'dedicatedClientId',
+    'printApplyOnPacking',
+  ],
+} as const satisfies Record<string, readonly (keyof LocationInfoInput)[]>;
+
+export type LocationOptionalSection = keyof typeof LOCATION_OPTIONAL_SECTIONS;
+
+/** Units only describe the numbers next to them, so on their own they never open a section. */
+const UNIT_FIELDS: ReadonlySet<string> = new Set(['dimensionUnit', 'volumeUnit']);
+
+/**
+ * True when a collapsed section of the location form holds a value someone set, so it opens
+ * to show it. Defaults, blanks and a barcode equal to the code count as unset.
+ */
+export function locationSectionInUse(
+  section: LocationOptionalSection,
+  info: Partial<LocationInfoInput>,
+): boolean {
+  return LOCATION_OPTIONAL_SECTIONS[section].some((field) => {
+    if (UNIT_FIELDS.has(field)) return false;
+    const value = info[field];
+    if (value === undefined || value === null || value === '') return false;
+    if (field === 'barcode') {
+      const code = (info.code ?? '').trim().toUpperCase();
+      return String(value).trim().toUpperCase() !== code;
+    }
+    return value !== LOCATION_INFO_DEFAULTS[field];
+  });
+}
+
 /** Legacy role column, derived from the authoritative area type. */
 export function legacyRoleFor(
   areaType: (typeof AREA_TYPES)[number],

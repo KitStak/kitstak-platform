@@ -92,6 +92,28 @@ export const DEFAULT_PUTAWAY_RULES: readonly PutawayRule[] = [
   },
 ];
 
+/** Area types that stage stock on its way in or out. Putaway never sends stock there. */
+const STAGING_AREA_TYPES: ReadonlySet<string> = new Set([
+  'Receiving',
+  'Packing',
+  'Shipment',
+  'Loading',
+  'Returns',
+]);
+/** Legacy roles with the same meaning, for rows whose area type was never set apart. */
+const STAGING_ROLES: ReadonlySet<string> = new Set(['Receiving', 'Shipping', 'Returns']);
+
+/**
+ * True when a location can take put-away stock: its area type and role (not its code) say it
+ * is not a receiving, packing, shipping, loading or returns staging location.
+ */
+export function isPutawayDestination(location: {
+  readonly areaType: string | null;
+  readonly type: string;
+}): boolean {
+  return !STAGING_AREA_TYPES.has(location.areaType ?? '') && !STAGING_ROLES.has(location.type);
+}
+
 async function loadRules(
   tx: Tx,
   warehouseId: string,
@@ -387,6 +409,7 @@ export async function suggestLocations(tx: Tx, input: SuggestInput): Promise<Sug
     (s) =>
       s.location.id !== input.fromLocationId &&
       !s.location.isLocked &&
+      isPutawayDestination(s.location) &&
       zoneSpreadAllows(s, productLocationIds, productLocationsByZone),
   );
   const trace: TraceEntry[] = [];
