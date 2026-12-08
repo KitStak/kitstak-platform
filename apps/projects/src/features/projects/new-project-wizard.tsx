@@ -39,11 +39,12 @@ import { clipProgramKey, suggestProjectKey } from '@/lib/task-key';
 import { describeTemplateTaskCounts, startingStatusKey, templateDayText } from '@/lib/template-math';
 import type { TemplatePayload } from '@/lib/template-types';
 import type { TemplateDTO } from '@/lib/types';
-import { addLinkAction } from '@/server/actions/links';
+import { addLinkAction, crmRecordPrefillAction } from '@/server/actions/links';
 import { createProjectAction } from '@/server/actions/projects';
 import { useShell } from '@/features/shell/shell-context';
 import { AppearancePicker } from './appearance-picker';
 import { RecordPicker } from './record-picker';
+import { crmPrefillPatch } from './crm-prefill';
 
 export interface NewProjectPrefill {
   readonly templateId?: string;
@@ -354,6 +355,15 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   const crmAvailable = integrations.data?.crm === true;
   const memberIds = members.map((m) => m.userId);
   const peopleById = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, p])), [people.data]);
+
+  // F-29: a picked CRM deal or account fills in the name (when untyped) and its linked client (when none is picked).
+  const prefillFromCrm = async (itemId: string) => {
+    const result = await crmRecordPrefillAction({ itemId });
+    if (!result.ok) return;
+    const patch = crmPrefillPatch({ nameInput, customer }, result.data);
+    if (patch.name) setName(patch.name);
+    if (patch.customer) setCustomer(patch.customer);
+  };
 
   const goTo = (next: number) => {
     setStep(next);
@@ -676,7 +686,10 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
                   <RecordPicker
                     type={crmKind}
                     value={crmRecord}
-                    onChange={setCrmRecord}
+                    onChange={(record) => {
+                      setCrmRecord(record);
+                      if (record) void prefillFromCrm(record.id);
+                    }}
                     placeholder={crmKind === 'crm_item' ? 'Pick a deal' : 'Pick an account'}
                     emptyActions={({ close }) => (
                       <>

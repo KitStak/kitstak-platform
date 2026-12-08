@@ -105,3 +105,35 @@ export async function dealFactsFor(ctx: DomainContext, itemId: string): Promise<
     return null;
   }
 }
+
+/** What a new project can take from a CRM deal or account (fix list F-29). */
+export interface CrmRecordPrefill {
+  /** The deal or account name. */
+  readonly name: string;
+  /** The client (core customer) the account is linked to, with its name. Null when it has none. */
+  readonly customer: { readonly id: string; readonly title: string } | null;
+}
+
+/**
+ * The name and linked client of a CRM deal or account, so a project started from it does not need
+ * them typed again: a deal's account, and that account's linked WMS client (`crm.customer_links`).
+ * Null when CRM is not available or the record is not in this org.
+ */
+export async function crmRecordPrefill(ctx: DomainContext, itemId: string): Promise<CrmRecordPrefill | null> {
+  if (!(await integrationAvailability(ctx)).crm) return null;
+  const facts = await dealFactsFor(ctx, itemId);
+  if (!facts) return null;
+  let customer: CrmRecordPrefill['customer'] = null;
+  if (facts.coreCustomerId) {
+    try {
+      const result = await db.execute<{ name: string }>(
+        sql`select name from core.customers where id = ${facts.coreCustomerId}::uuid and org_id = ${ctx.orgId}::uuid and deleted_at is null`,
+      );
+      const name = result.rows[0]?.name;
+      if (name) customer = { id: facts.coreCustomerId, title: name };
+    } catch (error) {
+      console.error('[projects] CRM client lookup failed', error);
+    }
+  }
+  return { name: facts.name, customer };
+}
