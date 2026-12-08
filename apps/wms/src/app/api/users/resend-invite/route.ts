@@ -2,6 +2,8 @@
  * `POST /api/users/resend-invite` `{ email }`: Resend invite, from the Add user refusal for an
  * address with an open invite to the organization (F-46). Issues that invite again with a fresh
  * expiry and emails it through the shared invite sender. POST keeps the address out of URLs.
+ * The same check as sending: a billing invite only by an owner (403), and it counts toward the
+ * organization's daily invite cap (429). The person who resends it becomes the inviter.
  */
 import { z } from 'zod';
 import { defineRoute } from '@/server/api/define-route';
@@ -14,8 +16,11 @@ export const POST = defineRoute({
   // A resend is an email to someone else's mailbox: a few per window, like a password reset.
   rateLimit: { name: 'org-invite-resend', limit: 5, windowMs: 15 * 60_000 },
   transaction: false,
-  handler: async ({ db, body, audit }) => {
-    const result = await resendPendingOrgInvite(db, body.email, { send: orgInviteDoor(db).send });
+  handler: async ({ db, auth, body, audit }) => {
+    const result = await resendPendingOrgInvite(db, body.email, {
+      door: orgInviteDoor,
+      actorUserId: auth.user.id,
+    });
     await audit({
       action: 'user.org_invite_resent',
       entity: 'user',

@@ -116,6 +116,13 @@ export const PENDING_INVITE_MESSAGE =
   'This person has an invite to your organization that they have not accepted yet. Once they accept it, add them here.';
 
 /**
+ * The same refusal for a billing invite, read by someone who is not an owner. Only an owner may
+ * send a billing invite, so only an owner may send it again: this message offers no Resend (F-46).
+ */
+export const PENDING_BILLING_INVITE_MESSAGE =
+  'This person has a billing invite to your organization that they have not accepted yet. Only an owner can resend it. Once they accept it, add them here.';
+
+/**
  * The words for an address the server refused. The server says why (already a user here, an
  * account outside the organization, an invite not accepted yet); only with no reason is it
  * "already exists". A billing only invite read as "already exists" before (F-46, KS-09). PURE.
