@@ -3,7 +3,8 @@
 /**
  * `/integrations/channels/[provider]` — Connection List (spec 06 §7a): Store name · Client ·
  * Warehouse · Status · Connection · Methods, row ⋯ Show details · Edit · Change log · Run download ·
- * Delete; Connect store drawer; Edit Store Connection drawer.
+ * Delete; Connect store drawer; Edit Store Connection drawer. The store name opens the read-only
+ * details drawer (with recent runs, each opening its run detail); Edit is its own action.
  */
 import * as React from 'react';
 import { pauseLabel } from '@/lib/grid-defs/integrations/monitoring';
@@ -38,6 +39,7 @@ import {
   DateTimeText,
   DetailList,
   EntityChangeLogDrawer,
+  integrationDomain,
   Muted,
   NO_PERMISSION,
   StatRow,
@@ -53,6 +55,8 @@ import type {
   ChannelConnectionRow,
 } from '@/server/repositories/channels';
 import type { RunSummary } from '@/server/integrations/runtime/channel-runtime';
+import type { RunRow } from '@/server/repositories/integration-logs';
+import { RunDetailDialog } from '@/components/integrations/logs/logs-pages';
 import { ConnectStoreDrawer } from './connect-store-drawer';
 import { EditStoreDrawer } from './edit-store-drawer';
 
@@ -174,9 +178,71 @@ function DetailsDrawer({
               ))}
             </ul>
           </section>
+          <RecentRuns connectionId={d.id} storeName={d.storeName} />
         </div>
       )}
     </Drawer>
+  );
+}
+
+const RECENT_RUNS = 10;
+
+/** The connection's latest method runs. Each opens its run detail. */
+function RecentRuns({
+  connectionId,
+  storeName,
+}: {
+  readonly connectionId: string;
+  readonly storeName: string;
+}) {
+  const dates = useModuleDates();
+  const [open, setOpen] = React.useState<RunRow | null>(null);
+  const q = useApiQuery<RunRow[]>(['channel-runs', connectionId], '/api/integration-logs/history', {
+    query: { connectionId, ps: RECENT_RUNS },
+    staleTime: 0,
+  });
+  const runs = q.data?.data ?? [];
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs font-semibold text-secondary">Recent runs</h3>
+        <Link
+          href={`/integrations/logs/history?f.storeName=eq:${encodeURIComponent(storeName)}`}
+          className="text-xs font-medium text-primary hover:underline"
+        >
+          All channel history
+        </Link>
+      </div>
+      {q.isPending ? (
+        <Skeleton className="h-24 w-full" />
+      ) : q.isError ? (
+        <p className="text-xs text-secondary">{q.error.message}</p>
+      ) : runs.length === 0 ? (
+        <p className="text-xs text-secondary">No runs yet. Runs appear here each time a method runs.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {runs.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-surface-sunken/50 focus-visible:bg-surface-sunken/50 focus-visible:outline-none"
+                aria-label={`Run details: ${r.method}, ${dates.dateTime(r.startedAt)}`}
+                onClick={() => setOpen(r)}
+              >
+                <span className="flex-1 font-medium">{r.method}</span>
+                <span className="w-36 text-2xs text-secondary">{dates.dateTime(r.startedAt)}</span>
+                <span className="w-24 text-right text-2xs tabular-nums text-secondary">
+                  {r.successCount} ok
+                  {r.errorCount > 0 ? <span className="text-danger"> · {r.errorCount} failed</span> : null}
+                </span>
+                <StatusPill status={r.status} domain={integrationDomain(r.status)} size="sm" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <RunDetailDialog run={open} onClose={() => setOpen(null)} />
+    </section>
   );
 }
 
@@ -396,7 +462,7 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
                       <button
                         type="button"
                         className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:underline"
-                        onClick={() => (perms.edit_setup ? setEditing({ id: r.id }) : setDetails(r.id))}
+                        onClick={() => setDetails(r.id)}
                       >
                         {r.storeName}
                       </button>
