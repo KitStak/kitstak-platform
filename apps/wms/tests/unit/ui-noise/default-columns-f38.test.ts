@@ -36,10 +36,10 @@ describe('products default columns', () => {
       'barcode',
       'name',
       'status',
-      'salesPrice',
       'uom',
-      'productType',
       'createdAt',
+      'onHand',
+      'available',
     ]);
   });
 
@@ -58,6 +58,8 @@ describe('products default columns', () => {
       'description',
       'taxRate',
       'fnsku',
+      'salesPrice',
+      'productType',
     ]) {
       expect(ids(cols)).toContain(id);
       expect(shown(cols)).not.toContain(id);

@@ -4,8 +4,9 @@ import * as React from 'react';
 /**
  * Products grid: the 29 Logiwa columns in Logiwa order (Image … Production date
  * tracking), plus KitStaks extras (category, on hand, available, serial tracking).
- * Only the columns a standard ecommerce program reads every day show by default. The
- * Yes/No flags, tracking settings and rarely filled fields stay in the column chooser.
+ * Only the columns a standard ecommerce program reads every day show by default, stock
+ * (On hand, Available) included. The Yes/No flags, tracking settings, prices and rarely
+ * filled fields stay in the column chooser.
  */
 import type { ColumnDef } from '@tanstack/react-table';
 import { DateCell, LinkCell, MoneyCell, QtyCell, YesNoPill } from '@/components/grid/cells';
@@ -160,7 +161,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'salesPrice',
       header: 'Sales price',
       size: 112,
-      meta: { align: 'right' },
+      meta: { align: 'right', ...rare },
       cell: ({ row }) => <MoneyCell value={row.original.salesPrice} currency={row.original.currency} />,
     },
     {
@@ -192,6 +193,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'productType',
       header: 'Product type',
       size: 140,
+      meta: rare,
       cell: ({ getValue }) => text(getValue()),
     },
     {
@@ -234,7 +236,7 @@ export function buildProductColumns(): Col[] {
       cell: ({ getValue }) => <DateCell value={getValue() as string} />,
     },
     flag('trackProductionDate', 'Production date tracking'),
-    /* KitStaks extras (hidden until enabled in the column chooser). */
+    /* KitStaks extras: On hand and Available show by default, the rest are in the column chooser. */
     {
       id: 'productCategory',
       accessorKey: 'productCategory',
@@ -256,7 +258,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'onHand',
       header: 'On hand',
       size: 100,
-      meta: { align: 'right', defaultVisible: false, headerTip: 'Units on hand in your warehouses' },
+      meta: { align: 'right', headerTip: 'Units on hand in your warehouses' },
       cell: ({ getValue }) => <QtyCell value={getValue() as number} muteZero />,
     },
     {
@@ -264,7 +266,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'available',
       header: 'Available',
       size: 100,
-      meta: { align: 'right', defaultVisible: false, headerTip: 'On hand minus allocated and damaged' },
+      meta: { align: 'right', headerTip: 'On hand minus allocated and damaged' },
       cell: ({ getValue }) => <QtyCell value={getValue() as number} muteZero />,
     },
   ];
