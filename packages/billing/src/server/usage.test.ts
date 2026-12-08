@@ -228,7 +228,7 @@ describe.skipIf(!available)('seats, warehouses and billing roles (database)', ()
     await expect(checkPeopleAvailable(db, { orgId: crewOrg.orgId, adding: 3 })).resolves.toEqual({
       ok: false,
       code: 'people_limit',
-      message: `Your plan covers ${paidFor} people. Add one more for $4.00 more per month.`,
+      message: `Your plan covers ${paidFor} people. Add one more for $7.00 more per month.`,
       paid: paidFor,
       used: today,
     });
