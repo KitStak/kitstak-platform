@@ -23,6 +23,9 @@ env:
   NEXT_TELEMETRY_DISABLED: '1'
   # Dates in tests are read in UTC, the same as the servers.
   TZ: UTC
+  # Shared runners are slower and noisier than a dev machine. This doubles the WMS perf test
+  # budgets on CI only (apps/wms/tests/unit/perf-budget.ts); the committed targets stay as they are.
+  PERF_BUDGET_SCALE: '2'
 
 jobs:
   check:

@@ -16,7 +16,7 @@
     "test": {
       "dependsOn": [],
       "env": ["CI", "REQUIRE_DB"],
-      "passThroughEnv": ["DATABASE_URL", "DIRECT_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "TZ"]
+      "passThroughEnv": ["DATABASE_URL", "DIRECT_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "TZ", "PERF_BUDGET_SCALE"]
     },
     "e2e": {
       "cache": false
