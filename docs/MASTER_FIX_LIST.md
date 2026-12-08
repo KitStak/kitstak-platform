@@ -54,6 +54,8 @@ Where money should live, from the trial: WMS owns the contract, the rate card, a
 
 The P2 pass, merged to main on Dec 8, 2026. Each item is marked needs retest until it is checked live. None of these PRs adds a migration. F-45 is closed with no change needed. F-33 stays open: it could not be reproduced from the code and needs a live repro.
 
+Customer email is held ([#174](https://github.com/KitStak/kitstak-platform/pull/174)). Ledger invoices, estimates, statements and reminders, WMS reports to anyone who is not warehouse staff, and trial, plan and payment mail do not send until `EMAIL_CUSTOMER_SENDS=on` is set in deploy/secrets.env and `deploy/push-env.mjs` is run. Sign-in codes, resets, invites, welcome and teammate mail still go. `EMAIL_CUSTOMER_ALLOWLIST` lets test addresses through. Resend showed no customer email sent as of Dec 8, 2026.
+
 | ID | Pri | App | Screen | PR | Still to do in production |
 | --- | --- | --- | --- | --- | --- |
 | F-34 | P2 | WMS | Shipment orders / completed job | [#162](https://github.com/KitStak/kitstak-platform/pull/162) | None. Create label is also on the order page's Other actions menu. |
@@ -67,13 +69,13 @@ The P2 pass, merged to main on Dec 8, 2026. Each item is marked needs retest unt
 | F-42 | P2 | WMS | Location edit, kit detail, Receive, bill detail, Order Operations, EOD, nav | [#167](https://github.com/KitStak/kitstak-platform/pull/167), [#168](https://github.com/KitStak/kitstak-platform/pull/168) | None. Putaway Best skips staging locations, and bulk labels open as one file. |
 | F-43 | P2 | Suite | CRM boards and dashboards; Projects detail; remaining WMS lists | [#149](https://github.com/KitStak/kitstak-platform/pull/149), [#155](https://github.com/KitStak/kitstak-platform/pull/155) | None. New Deals boards only; existing boards keep their columns. |
 | F-44 | P2 | Projects | Automations / Forms / notification email | [#159](https://github.com/KitStak/kitstak-platform/pull/159), [#165](https://github.com/KitStak/kitstak-platform/pull/165) | Check that Projects task saves feel instant; slow saves log as `[projects] slow action` in Vercel. A separate notification email (KS-31) was left out by decision. |
-| F-46 | P2 | Suite | E2E leftovers from Nov 28 | [#152](https://github.com/KitStak/kitstak-platform/pull/152), [#157](https://github.com/KitStak/kitstak-platform/pull/157), [#169](https://github.com/KitStak/kitstak-platform/pull/169) | KS-10, KS-15, KS-19 and KS-21 could not be reproduced from code; recheck them live. |
+| F-46 | P2 | Suite | E2E leftovers from Nov 28 | [#152](https://github.com/KitStak/kitstak-platform/pull/152), [#157](https://github.com/KitStak/kitstak-platform/pull/157), [#169](https://github.com/KitStak/kitstak-platform/pull/169), [#175](https://github.com/KitStak/kitstak-platform/pull/175), [#173](https://github.com/KitStak/kitstak-platform/pull/173) (open) | KS-10, KS-15, KS-19 and KS-21 could not be reproduced from code; recheck them live. Portal now has Resend on pending invites and the billing team list (#175). #173 limits WMS resend of a billing-only invite to owners; it merges once checks pass. |
 | F-56 | P2 | WMS | Integrations > Shopify channel row | [#151](https://github.com/KitStak/kitstak-platform/pull/151) | None. |
 | F-57 | P2 | WMS | Shopify channel history | [#166](https://github.com/KitStak/kitstak-platform/pull/166) | None. |
 | F-58 | P2 | WMS | Integrations > Shopify channel list | [#166](https://github.com/KitStak/kitstak-platform/pull/166) | None. |
 | F-59 | P2 | WMS | Fulfillment nav / /fulfillment/orders | [#164](https://github.com/KitStak/kitstak-platform/pull/164) | None. |
 | F-60 | P2 | WMS | Shipped orders list | [#161](https://github.com/KitStak/kitstak-platform/pull/161) | Reset the grid layout if the tracking column was resized before. |
-| F-61 | P2 | WMS | Shipment / label panels | [#163](https://github.com/KitStak/kitstak-platform/pull/163) | None. Real carrier quotes now also show the account name. |
+| F-61 | P2 | WMS | Shipment / label panels | [#163](https://github.com/KitStak/kitstak-platform/pull/163), [#172](https://github.com/KitStak/kitstak-platform/pull/172) | None. Real carrier quotes now also show the account name. The Test label tag also shows on End of Day rows and in the return label carrier picker. |
 | F-62 | P2 | WMS | Connect Shopify store / connection settings | [#158](https://github.com/KitStak/kitstak-platform/pull/158) | None. |
 | F-63 | P2 | WMS | Shopify connection > download interval | [#154](https://github.com/KitStak/kitstak-platform/pull/154) | None. |
 | F-64 | P2 | WMS | Shopify connection settings | [#156](https://github.com/KitStak/kitstak-platform/pull/156) | Map store SKUs on the store's SKU mapping tab after Download Products. |
@@ -170,7 +172,7 @@ Trackable list:
 - [ ] **F-58** · P2 · WMS · Bug · open — Integrations > Shopify channel list: Clicking the store row opens the Edit dialog directly, instead of a channel detail or history view.
 - [ ] **F-59** · P2 · WMS · Bug · open — Fulfillment nav / /fulfillment/orders: `/fulfillment/orders` returns a 404, and the Fulfillment nav dropdown did not render.
 - [ ] **F-60** · P2 · WMS · Bug · open — Shipped orders list: The shipped list truncates tracking.
-- [ ] **F-61** · P2 · WMS · Misleading · open — Shipment / label panels: The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier.
+- [ ] **F-61** · P2 · WMS · Misleading · needs retest — Shipment / label panels: The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier.
 - [ ] **F-62** · P2 · WMS · Misleading · open — Connect Shopify store / connection settings: Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front.
 - [ ] **F-63** · P2 · WMS · Misleading · open — Shopify connection > download interval: The minimum download interval is 5 minutes.
 - [ ] **F-64** · P2 · WMS · Missing · open — Shopify connection settings: There is no SKU-mapping setting in the Shopify connection.
@@ -851,7 +853,7 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 - **What's wrong / repro:** Still-relevant E2E items not already covered above, not re-verified since Nov 28: trial banners said Dec 9 while billing and Stripe said Dec 8 (KS-04); sample deals installed with no owners and $0 values (KS-06); a billing-only invite blocked Add user in WMS with "A user with this email already exists" (KS-09); Deals selection bar said "2 Deals selected" after renaming one (KS-10); Getting started stayed at 0% after a toast that the workspace was ready (KS-11); 28 CRM automation recipes have no email action (KS-12); PO side panel showed Client None while order details showed BG-TEST Client (KS-13); vendor shipping and billing read "No address on file" (KS-14); a PO draft disappeared and came back with one product, not cleanly reproduced (KS-15); contact delete had no confirm, then an empty-state banner over still-visible group headers (KS-17); /returns returned 404 (KS-18; Return station did work in the trial); the app catalog stayed on "Loading the app catalog…" (KS-19); Excel export did not download immediately and appeared later in history (KS-20); automations badges flickered 3 vs 1 in CRM and 0 then 1 in Projects (KS-21, KS-27).
 - **Why it matters:** These are lower severity, but several still confuse setup, invites, or exports if they remain.
 - **Suggested fix:** Re-verify each, then fix the ones that still reproduce, starting with the live Stripe date mismatch (if the trial is still active), the invite conflict, and the app catalog load.
-- **Source / status notes:** E2E KS-04, KS-06, KS-09 to KS-15, KS-17 to KS-21, KS-27, not re-verified; fixed in PR #152 and PR #157 and PR #169, merged Dec 8, 2026, needs a live retest. Still to do: KS-10, KS-15, KS-19 and KS-21 could not be reproduced from code; recheck them live.
+- **Source / status notes:** E2E KS-04, KS-06, KS-09 to KS-15, KS-17 to KS-21, KS-27, not re-verified; fixed in PR #152 and PR #157 and PR #169, merged Dec 8, 2026, needs a live retest. Still to do: KS-10, KS-15, KS-19 and KS-21 could not be reproduced from code; recheck them live. PR #175 (merged Dec 8, 2026) adds Resend to Portal pending invites and the billing team list, and fixes billing team Send invite not emailing again. PR #173 (open) limits WMS resend of a billing-only invite to owners; a resend names the person who pressed it and counts toward the daily invite cap.
 
 ### F-47 — Shopify cancellations are not synced
 
@@ -1001,7 +1003,7 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 - **What's wrong / repro:** The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier.
 - **Why it matters:** The label looks like a real UPS shipment.
 - **Suggested fix:** Show the sandbox carrier name, and keep any UPS look-alike clearly marked as a test label.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #163, merged Dec 8, 2026, needs a live retest. Real carrier quotes now also show the account name.
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #163, merged Dec 8, 2026, needs a live retest. Real carrier quotes now also show the account name. PR #172 (merged Dec 8, 2026) adds the Test label tag to End of Day rows and the return label carrier picker.
 
 ### F-62 — Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front
 
