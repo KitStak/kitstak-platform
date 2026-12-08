@@ -131,7 +131,7 @@ function RatesDialog({
 export function StepShipping() {
   const { mode, options, locks, detail } = useOrderWizard();
   const { control, setValue, getValues } = useFormContext<OrderFormValues>();
-  const [connectionId, presetId, returnConnectionId, useCustomShip, useCustomTax, lines] = useWatch({
+  const [connectionId, presetId, returnConnectionId, useCustomShip, useCustomTax, lines, pickup] = useWatch({
     control,
     name: [
       'carrierConnectionId',
@@ -140,6 +140,7 @@ export function StepShipping() {
       'useCustomShippingAccount',
       'useCustomTaxAccount',
       'lines',
+      'customerPickup',
     ],
   });
   const [rates, setRates] = React.useState<DraftRatesResult | null>(null);
@@ -216,13 +217,15 @@ export function StepShipping() {
 
   const ratesReason = lock
     ? locks.header
-    : carriers.length === 0
-      ? 'This warehouse has no active carrier connections'
-      : (lines ?? []).length === 0
-        ? 'Add products first so the package weight is known'
-        : !getValues('shipAddress')
-          ? 'Enter the ship-to address in Step 2 first'
-          : null;
+    : pickup
+      ? 'Customer pickup orders need no carrier'
+      : carriers.length === 0
+        ? 'This warehouse has no active carrier connections'
+        : (lines ?? []).length === 0
+          ? 'Add products first so the package weight is known'
+          : !getValues('shipAddress')
+            ? 'Enter the ship-to address in Step 2 first'
+            : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -252,12 +255,30 @@ export function StepShipping() {
         }
       >
         <FormGrid columns={3}>
+          <FormGridFull>
+            <YesNoF
+              name="customerPickup"
+              label="Customer pickup (will call)"
+              description={
+                pickup
+                  ? 'The customer collects this order. It needs no label, stays off the End of Day manifest and bills as a pickup.'
+                  : 'Turn on when the customer collects the order from the warehouse.'
+              }
+              disabled={lock}
+              onValue={(v) => {
+                if (!v) return;
+                setValue('carrierConnectionId', null, opts);
+                setValue('carrierServiceId', null, opts);
+                setValue('rateShoppingPresetId', null, opts);
+              }}
+            />
+          </FormGridFull>
           <ComboF
             name="carrierConnectionId"
             label="Carrier"
             options={carrierOptions}
             clearable
-            disabled={lock}
+            disabled={lock || pickup}
             emptyText="No carrier found for this warehouse"
             onValue={() => setValue('carrierServiceId', null, opts)}
           />
@@ -266,8 +287,8 @@ export function StepShipping() {
             label="Shipping service"
             options={serviceOptions}
             clearable
-            disabled={lock || !connectionId}
-            description={!connectionId ? 'Choose a carrier first' : undefined}
+            disabled={lock || pickup || !connectionId}
+            description={pickup ? undefined : !connectionId ? 'Choose a carrier first' : undefined}
             onValue={(v) => v && setValue('rateShoppingPresetId', null, opts)}
           />
           <SelectF
@@ -279,7 +300,7 @@ export function StepShipping() {
               description: p.description ?? undefined,
             }))}
             clearable
-            disabled={lock || (options?.presets ?? []).length === 0}
+            disabled={lock || pickup || (options?.presets ?? []).length === 0}
             description={
               (options?.presets ?? []).length === 0
                 ? 'No presets for this warehouse and client'

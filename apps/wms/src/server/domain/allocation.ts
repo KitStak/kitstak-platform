@@ -25,6 +25,7 @@ import { stateMachines } from './state-machines';
 import { orderTypeFlags } from './so-type-flags';
 // Runtime-only use (inside allocateOne), so the orders ⇄ allocation module cycle is safe.
 import { createBackorder } from './orders/commands';
+import { explodeKitLines, kitParentIds, removeIdleKitChildren, syncKitParents } from './kit-to-order';
 import { checkScope, nowIso, type BulkResult, type DomainCtx, type Tx } from './types';
 import { dbGet, findSeq, mapSeq, withWriteTx } from '@/server/db/sql';
 
@@ -223,6 +224,38 @@ async function planLine(
   const plan = await planCandidates(tx, line, rule, await candidates(tx, order, line, exclude), need, used);
   const slices = plan.takes.map((t) => ({ line, inventoryId: t.candidate.bucket.id, qty: t.qty }));
   return { line, need, slices, short: plan.short };
+}
+
+/**
+ * Kit to Order component lines keep whole kits only: when one component falls short, the others
+ * give back what would not complete a kit, so the kit line and its components always agree.
+ */
+function wholeKitPlans(plans: readonly LinePlan[]): LinePlan[] {
+  const groups = new Map<string, LinePlan[]>();
+  for (const p of plans)
+    if (p.line.kitParentLineId)
+      groups.set(p.line.kitParentLineId, [...(groups.get(p.line.kitParentLineId) ?? []), p]);
+  if (groups.size === 0) return [...plans];
+  const keep = new Map<string, number>();
+  for (const group of groups.values()) {
+    const per = (p: LinePlan) => Math.max(1, p.line.kitComponentQty ?? 1);
+    const planned = (p: LinePlan) => p.slices.reduce((s, x) => s + x.qty, 0);
+    const kits = Math.min(...group.map((p) => Math.floor((p.line.allocatedQuantity + planned(p)) / per(p))));
+    for (const p of group) keep.set(p.line.id, Math.max(0, kits * per(p) - p.line.allocatedQuantity));
+  }
+  return plans.map((p) => {
+    const limit = keep.get(p.line.id);
+    if (limit === undefined) return p;
+    let left = limit;
+    const slices: PlannedSlice[] = [];
+    for (const x of p.slices) {
+      if (left <= 0) break;
+      const qty = Math.min(x.qty, left);
+      slices.push({ ...x, qty });
+      left -= qty;
+    }
+    return { ...p, slices, short: p.need - (limit - left) };
+  });
 }
 
 /** Free undamaged stock of a product in the warehouse, ignoring rule filters. */
@@ -553,10 +586,16 @@ async function allocateOne(tx: Tx, ctx: DomainCtx, run: RunInfo, orderId: string
   }
   if (order.workflowBlocked === 'Fully')
     throw new DomainError('INVALID_STATE', `Order ${order.code} is blocked by a workflow.`);
-  const lines = (
-    await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id))
-  ).filter((l) => remainingNeed(l) > 0);
-  const facts = await orderFacts(tx, order);
+  // Kit to Order lines allocate through their component lines (F-01).
+  const allLines = await explodeKitLines(
+    tx,
+    ctx,
+    order,
+    await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id)),
+  );
+  const parents = kitParentIds(allLines);
+  const lines = allLines.filter((l) => !parents.has(l.id) && remainingNeed(l) > 0);
+  const facts = await orderFacts(tx, order, allLines);
   const rule = run.algo.rules.find((r) => evaluateConditions(r.conditions, facts));
   if (!rule) {
     await writeException(tx, run, order, eliminatedBy(run.algo.rules.map((r) => r.name)), null);
@@ -564,7 +603,9 @@ async function allocateOne(tx: Tx, ctx: DomainCtx, run: RunInfo, orderId: string
     return 'shortage';
   }
   const used = new Map<string, number>();
-  const plans = await mapSeq(lines, async (line) => await planLine(tx, order, line, rule, used));
+  const plans = wholeKitPlans(
+    await mapSeq(lines, async (line) => await planLine(tx, order, line, rule, used)),
+  );
   const short = plans.some((p) => p.short > 0);
   const meta = {
     algorithmId: run.algo.id,
@@ -579,7 +620,10 @@ async function allocateOne(tx: Tx, ctx: DomainCtx, run: RunInfo, orderId: string
     typeFlags.has('allowPartialAllocation') ||
     typeFlags.has('createBackOrder');
   const slices = plans.flatMap((p) => p.slices);
-  if (!short || keepPartial) await commitSlices(tx, ctx, order, slices, meta);
+  if (!short || keepPartial) {
+    await commitSlices(tx, ctx, order, slices, meta);
+    if (parents.size > 0) await syncKitParents(tx, ctx, order.id);
+  }
   if (short) {
     await recordShortages(tx, run, order, plans, rule.name);
     await setOrderStatus(tx, ctx, order, 'Shortage');
@@ -653,6 +697,7 @@ export async function reallocateLine(
     ruleName: rule.name,
     jobId: input.jobId,
   });
+  if (line.kitParentLineId) await syncKitParents(tx, ctx, order.id);
   return plan.slices.reduce((s, x) => s + x.qty, 0);
 }
 
@@ -691,6 +736,9 @@ export async function deallocateOrder(tx: Tx, ctx: DomainCtx, order: OrderRow): 
     await logLineAllocation(tx, ctx, order, lineId, prev, Math.max(prev - qty, 0));
   }
   await resolveShortages(tx, order.id);
+  // Kit to Order: kit lines follow their components; unused component lines go away.
+  await syncKitParents(tx, ctx, order.id);
+  await removeIdleKitChildren(tx, ctx, order.id);
   const stillHeld = (
     await tx
       .select({ id: schema.inventoryAllocations.id })

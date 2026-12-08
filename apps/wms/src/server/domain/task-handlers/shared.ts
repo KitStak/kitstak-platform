@@ -2,6 +2,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
 import { DomainError } from '../errors';
+import { syncKitParents } from '../kit-to-order';
 import { stateMachines } from '../state-machines';
 import { nowIso, type DomainCtx, type Tx } from '../types';
 import type { TaskRow } from './types';
@@ -57,10 +58,15 @@ export async function bumpLine(
 ): Promise<void> {
   if (qty === 0) return;
   const col = schema.orderLines[column];
-  await tx
-    .update(schema.orderLines)
-    .set({ [column]: sql`${col} + ${qty}`, updatedBy: ctx.userId })
-    .where(eq(schema.orderLines.id, lineId));
+  const row = (
+    await tx
+      .update(schema.orderLines)
+      .set({ [column]: sql`${col} + ${qty}`, updatedBy: ctx.userId })
+      .where(eq(schema.orderLines.id, lineId))
+      .returning({ orderId: schema.orderLines.orderId, parent: schema.orderLines.kitParentLineId })
+  )[0];
+  // A Kit to Order line's progress follows its component lines.
+  if (row?.parent) await syncKitParents(tx, ctx, row.orderId);
 }
 
 export async function markOrderShort(

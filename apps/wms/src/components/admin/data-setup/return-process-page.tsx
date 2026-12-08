@@ -3,8 +3,10 @@
 /**
  * Return Process (`/settings/data-setup/return-process`), Logiwa layout on one page:
  *   1. RMA Code Generation Preferences — prefix + next number with a live preview (the `rma` sequence)
- *   2. Return Parameters — 8 switches with descriptions (company `returnRules`, enforced by M04)
- *   One Save for both cards; then
+ *      with its own Save right under the fields;
+ *   2. Return Parameters — 8 switches with descriptions (company `returnRules`, enforced by M04).
+ *      Each switch saves as soon as it is flipped (toast), so a switch never looks changed unsaved;
+ *   then
  *   3. Return Reasons — the return_reason lookup grid embedded with Add new / Edit / Delete.
  */
 import * as React from 'react';
@@ -19,9 +21,10 @@ import {
   countOn,
   RETURN_RULE_DEFS,
   RETURN_RULE_KEYS,
-  returnRulesShape,
+  toggleReturnRule,
   type ReturnRuleKey,
   type ReturnRules,
+  type ReturnRulesInput,
 } from '@/lib/grid-defs/admin/return-rules';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -52,12 +55,11 @@ const pageSchema = z.object({
     .int('Whole number')
     .min(1, 'At least 1')
     .max(999_999_999),
-  ...returnRulesShape,
 });
 type V = z.input<typeof pageSchema>;
 
-function toValues(rma: SequenceRow, rules: ReturnRules): V {
-  return { rmaPrefix: rma.prefix, rmaNextValue: rma.nextValue, ...rules };
+function toValues(rma: SequenceRow): V {
+  return { rmaPrefix: rma.prefix, rmaNextValue: rma.nextValue };
 }
 
 function Card({
@@ -85,7 +87,17 @@ function Card({
   );
 }
 
-function RulesList({ canEdit }: { readonly canEdit: boolean }) {
+function RulesList({
+  rules,
+  canEdit,
+  saving,
+  onToggle,
+}: {
+  readonly rules: ReturnRules;
+  readonly canEdit: boolean;
+  readonly saving: boolean;
+  readonly onToggle: (key: ReturnRuleKey, on: boolean) => void;
+}) {
   const groups = [
     { key: 'match', title: 'Match what was shipped' },
     { key: 'limits', title: 'Limits and warehouses' },
@@ -96,30 +108,29 @@ function RulesList({ canEdit }: { readonly canEdit: boolean }) {
         <div key={g.key}>
           <p className="mb-1 text-2xs font-bold text-faint">{g.title}</p>
           <ul className="divide-y divide-border rounded-lg border border-border">
-            {RETURN_RULE_DEFS.filter((d) => d.group === g.key).map((d) => (
-              <li key={d.key}>
-                <FormField<V> name={d.key as ReturnRuleKey}>
-                  {(c) => (
-                    <label
-                      htmlFor={c.id}
-                      className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3 hover:bg-surface-sunken/60"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-foreground">{d.label}</span>
-                        <span className="block text-xs text-secondary">{d.description}</span>
-                      </span>
-                      <Switch
-                        id={c.id}
-                        checked={Boolean(c.value)}
-                        disabled={!canEdit}
-                        onCheckedChange={(on) => c.onChange(on)}
-                        aria-label={d.label}
-                      />
-                    </label>
-                  )}
-                </FormField>
-              </li>
-            ))}
+            {RETURN_RULE_DEFS.filter((d) => d.group === g.key).map((d) => {
+              const id = `return-rule-${d.key}`;
+              return (
+                <li key={d.key}>
+                  <label
+                    htmlFor={id}
+                    className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3 hover:bg-surface-sunken/60"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-foreground">{d.label}</span>
+                      <span className="block text-xs text-secondary">{d.description}</span>
+                    </span>
+                    <Switch
+                      id={id}
+                      checked={rules[d.key]}
+                      disabled={!canEdit || saving}
+                      onCheckedChange={(on) => onToggle(d.key, on)}
+                      aria-label={d.label}
+                    />
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}
@@ -127,80 +138,47 @@ function RulesList({ canEdit }: { readonly canEdit: boolean }) {
   );
 }
 
-function Editor({
-  rma,
-  state,
-  canEdit,
-  onLog,
-}: {
-  readonly rma: SequenceRow;
-  readonly state: ReturnRulesState;
-  readonly canEdit: boolean;
-  readonly onLog: () => void;
-}) {
+/** Return parameters: every switch saves on change, with a toast; a failed save puts it back. */
+function RulesCard({ state, canEdit }: { readonly state: ReturnRulesState; readonly canEdit: boolean }) {
   const qc = useQueryClient();
-  const initial = React.useMemo(() => toValues(rma, state.rules), [rma, state.rules]);
-  const form = useZodForm(pageSchema, initial);
-  const w = useWatch({ control: form.control });
+  const [saved, setSaved] = React.useState({ rules: state.rules, version: state.version });
+  const [shown, setShown] = React.useState<ReturnRules>(state.rules);
+  const [saving, setSaving] = React.useState(false);
   const [conflict, setConflict] = React.useState(false);
-  const prefix = (w.rmaPrefix ?? '').toUpperCase();
-  const next = Number(w.rmaNextValue) || 1;
-  const on = RETURN_RULE_KEYS.filter((k) => w[k] === true).length;
-  const submit = async (values: V) => {
-    const parsed = pageSchema.parse(values);
-    const rmaChanged =
-      parsed.rmaPrefix.toUpperCase() !== rma.prefix ||
-      parsed.rmaNextValue !== rma.nextValue ||
-      !rma.autoGenerate;
-    const rules = Object.fromEntries(RETURN_RULE_KEYS.map((k) => [k, parsed[k]])) as ReturnRules;
-    const rulesChanged = RETURN_RULE_KEYS.some((k) => rules[k] !== state.rules[k]);
+  const on = countOn(shown);
+  const save = async (next: ReturnRules, body: ReturnRulesInput, message: string) => {
+    setShown(next);
+    setSaving(true);
     try {
-      if (rmaChanged) {
-        await apiRequest<SequenceRow>('/api/company/code-generation', {
-          method: 'PUT',
-          body: {
-            key: 'rma',
-            autoGenerate: true,
-            prefix: parsed.rmaPrefix.toUpperCase(),
-            nextValue: parsed.rmaNextValue,
-            padding: rma.padding,
-          },
-        }).catch((error: unknown) => {
-          // The sequence API names its fields prefix / nextValue; map them onto this form.
-          if (isApiError(error)) {
-            if (error.fieldErrors.prefix?.[0])
-              form.setError('rmaPrefix', { type: 'server', message: error.fieldErrors.prefix[0] });
-            if (error.fieldErrors.nextValue?.[0])
-              form.setError('rmaNextValue', { type: 'server', message: error.fieldErrors.nextValue[0] });
-          }
-          throw error;
-        });
-      }
-      if (rulesChanged)
-        await apiRequest<ReturnRulesState>('/api/company/return-rules', {
-          method: 'PUT',
-          body: { ...rules, version: state.version },
-        });
+      const { data } = await apiRequest<ReturnRulesState>('/api/company/return-rules', {
+        method: 'PUT',
+        body,
+      });
+      setSaved({ rules: data.rules, version: data.version });
+      setShown(data.rules);
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ['code-generation'] }),
         qc.invalidateQueries({ queryKey: ['return-rules'] }),
+        qc.invalidateQueries({ queryKey: ['returns', 'rules'] }),
       ]);
-      toast.success(
-        'Return process saved',
-        `${countOn(rules)} of ${RETURN_RULE_KEYS.length} return parameters on · next RMA ${sequencePreview(parsed.rmaPrefix.toUpperCase(), parsed.rmaNextValue, rma.padding)}.`,
-      );
-      form.reset(values);
+      toast.success(message, `${countOn(data.rules)} of ${RETURN_RULE_KEYS.length} return parameters on.`);
     } catch (error) {
+      setShown(saved.rules);
       if (isApiError(error) && error.code === 'CONFLICT') setConflict(true);
-      applyServerFieldErrors(form, error);
       toast.error(
-        "Couldn't save the return process",
+        "Couldn't save the return parameters",
         isApiError(error) ? error.message : 'Something went wrong',
       );
+    } finally {
+      setSaving(false);
     }
   };
+  const onToggle = (key: ReturnRuleKey, value: boolean) => {
+    const change = toggleReturnRule(shown, saved.version, key, value);
+    void save(change.rules, change.body, change.toast);
+  };
+  const allOn = Object.fromEntries(RETURN_RULE_KEYS.map((k) => [k, true])) as ReturnRules;
   return (
-    <Form form={form} onSubmit={submit} guardUnsaved className="flex flex-col gap-5">
+    <>
       {conflict ? (
         <Callout
           variant="attention"
@@ -214,6 +192,86 @@ function Editor({
           Someone else saved the return process. Reload to see their changes.
         </Callout>
       ) : null}
+      <Card
+        title="Return parameters"
+        description="Return receiving enforces these rules on every return order. A change saves as soon as you switch it."
+        aside={
+          <span className="flex items-center gap-2">
+            {canEdit && on < RETURN_RULE_KEYS.length ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={saving}
+                onClick={() =>
+                  void save(allOn, { ...allOn, version: saved.version }, 'All return parameters turned on')
+                }
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                Turn all on
+              </Button>
+            ) : null}
+            <Badge tone={on === RETURN_RULE_KEYS.length ? 'success' : 'neutral'}>
+              {on}/{RETURN_RULE_KEYS.length} on
+            </Badge>
+          </span>
+        }
+      >
+        <RulesList rules={shown} canEdit={canEdit} saving={saving} onToggle={onToggle} />
+      </Card>
+    </>
+  );
+}
+
+function Editor({
+  rma,
+  canEdit,
+  onLog,
+}: {
+  readonly rma: SequenceRow;
+  readonly canEdit: boolean;
+  readonly onLog: () => void;
+}) {
+  const qc = useQueryClient();
+  const initial = React.useMemo(() => toValues(rma), [rma]);
+  const form = useZodForm(pageSchema, initial);
+  const w = useWatch({ control: form.control });
+  const prefix = (w.rmaPrefix ?? '').toUpperCase();
+  const next = Number(w.rmaNextValue) || 1;
+  const submit = async (values: V) => {
+    const parsed = pageSchema.parse(values);
+    try {
+      await apiRequest<SequenceRow>('/api/company/code-generation', {
+        method: 'PUT',
+        body: {
+          key: 'rma',
+          autoGenerate: true,
+          prefix: parsed.rmaPrefix.toUpperCase(),
+          nextValue: parsed.rmaNextValue,
+          padding: rma.padding,
+        },
+      }).catch((error: unknown) => {
+        // The sequence API names its fields prefix / nextValue; map them onto this form.
+        if (isApiError(error)) {
+          if (error.fieldErrors.prefix?.[0])
+            form.setError('rmaPrefix', { type: 'server', message: error.fieldErrors.prefix[0] });
+          if (error.fieldErrors.nextValue?.[0])
+            form.setError('rmaNextValue', { type: 'server', message: error.fieldErrors.nextValue[0] });
+        }
+        throw error;
+      });
+      await qc.invalidateQueries({ queryKey: ['code-generation'] });
+      toast.success(
+        'RMA codes saved',
+        `Next RMA ${sequencePreview(parsed.rmaPrefix.toUpperCase(), parsed.rmaNextValue, rma.padding)}.`,
+      );
+      form.reset(values);
+    } catch (error) {
+      applyServerFieldErrors(form, error);
+      toast.error("Couldn't save the RMA codes", isApiError(error) ? error.message : 'Something went wrong');
+    }
+  };
+  return (
+    <Form form={form} onSubmit={submit} guardUnsaved className="flex flex-col gap-5">
       <Card
         title="RMA code generation preferences"
         description="Every new return order gets the next code."
@@ -274,46 +332,17 @@ function Editor({
             RMA codes are entered by hand today. Saving turns automatic RMA codes on.
           </p>
         ) : null}
-      </Card>
-      <Card
-        title="Return parameters"
-        description="Return receiving enforces these rules on every return order."
-        aside={
-          <span className="flex items-center gap-2">
-            {canEdit && on < RETURN_RULE_KEYS.length ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  form.reset(
-                    { ...form.getValues(), ...Object.fromEntries(RETURN_RULE_KEYS.map((k) => [k, true])) },
-                    { keepDefaultValues: true },
-                  )
-                }
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                Turn all on
-              </Button>
-            ) : null}
-            <Badge tone={on === RETURN_RULE_KEYS.length ? 'success' : 'neutral'}>
-              {on}/{RETURN_RULE_KEYS.length} on
-            </Badge>
-          </span>
-        }
-      >
-        <RulesList canEdit={canEdit} />
-      </Card>
-      {/* The save bar only takes space while there is something to save (no dead band above Return reasons). */}
-      {canEdit && form.formState.isDirty ? (
-        <div className="sticky bottom-0 z-10 -mx-6 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur">
+        {/* Save sits right under the fields it saves, not below the fold. */}
+        {canEdit && (form.formState.isDirty || !rma.autoGenerate) ? (
           <SubmitBar
+            className="mt-4 border-t border-border pt-3"
             submitLabel="Save"
             cancelLabel="Discard changes"
-            requireDirty
-            onCancel={() => form.reset(initial)}
+            requireDirty={rma.autoGenerate}
+            onCancel={form.formState.isDirty ? () => form.reset(initial) : undefined}
           />
-        </div>
-      ) : null}
+        ) : null}
+      </Card>
     </Form>
   );
 }
@@ -356,13 +385,15 @@ export function ReturnProcessPage() {
             <Skeleton className="h-96 w-full rounded-xl" />
           </>
         ) : (
-          <Editor
-            key={`${state.version}-${rma.prefix}-${rma.nextValue}`}
-            rma={rma}
-            state={state}
-            canEdit={perms.view}
-            onLog={() => setLog(true)}
-          />
+          <>
+            <Editor
+              key={`${rma.prefix}-${rma.nextValue}-${rma.autoGenerate}`}
+              rma={rma}
+              canEdit={perms.view}
+              onLog={() => setLog(true)}
+            />
+            <RulesCard state={state} canEdit={perms.view} />
+          </>
         )}
         {reasonDef ? (
           <LookupPage

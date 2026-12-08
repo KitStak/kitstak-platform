@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { RETURN_SOURCES, RETURN_STATUSES, type ReturnStatus } from '@/lib/enums';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
+import { can } from '@/server/auth/permissions';
 import type { Scope } from '@/server/auth/scope';
 import { assertInScope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
@@ -30,6 +31,17 @@ export const RETURN_PERMISSIONS = {
   /** Receiving at the Return Station posts inventory: dedicated key (viewers lack it). REQ-1. */
   receive: 'inventory.return_station.receive_return',
 } as const;
+
+/** Key that saves the Return Process settings (`PUT /api/company/return-rules`). */
+export const RETURN_SETTINGS_PERMISSION = 'settings.data_setup.view';
+
+/**
+ * "Receive anyway" on a pack type mismatch (Return Process › Pack type match): allowed for whoever
+ * can receive returns or change the Return Process settings, so nobody has to turn the
+ * company-wide rule off for one receipt.
+ */
+export const canOverridePackType = (auth: AuthContext): boolean =>
+  can(auth, RETURN_PERMISSIONS.receive) || can(auth, RETURN_SETTINGS_PERMISSION);
 
 /** Domain ctx carrying the caller's full scope (cross-scope -> 404). */
 export type ScopedCtx = DomainCtx & { readonly scope: Scope };

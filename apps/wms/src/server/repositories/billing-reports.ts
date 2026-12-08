@@ -456,17 +456,21 @@ const addDay = (d: string): string =>
  * period after it has closed).
  */
 export function periodFor(
-  contract: { calcStartDate: string; frequency: Parameters<typeof periodContaining>[1] },
+  contract: {
+    calcStartDate: string;
+    frequency: Parameters<typeof periodContaining>[1];
+    billDay?: number | null;
+  },
   input: Pick<CalculateInput, 'mode' | 'start' | 'end'>,
   today: string,
 ): { start: string; end: string } | null {
   if (input.mode === 'custom' && input.start && input.end)
     return { start: input.start, end: addDay(input.end) };
   if (input.mode === 'current') {
-    const current = periodContaining(contract.calcStartDate, contract.frequency, today);
+    const current = periodContaining(contract.calcStartDate, contract.frequency, today, contract.billDay);
     return { start: current.start, end: addDay(today) < current.end ? addDay(today) : current.end };
   }
-  const closed = lastClosedPeriod(contract.calcStartDate, contract.frequency, today);
+  const closed = lastClosedPeriod(contract.calcStartDate, contract.frequency, today, contract.billDay);
   return closed && closed.end <= addDay(today) ? closed : null;
 }
 
@@ -533,7 +537,7 @@ async function previewOne(
   const resolved = periodFor(contract, input, today);
   if (!resolved) {
     // First period still open: show it, but block the run.
-    const open = periodContaining(contract.calcStartDate, contract.frequency, today);
+    const open = periodContaining(contract.calcStartDate, contract.frequency, today, contract.billDay);
     return {
       contractId: id,
       contractName: contract.name,
@@ -837,7 +841,7 @@ export async function autoCalculateDue(
   let skipped = 0;
   for (const contract of contracts) {
     const today = await warehouseToday(db, contract.warehouseId, now);
-    const period = lastClosedPeriod(contract.calcStartDate, contract.frequency, today);
+    const period = lastClosedPeriod(contract.calcStartDate, contract.frequency, today, contract.billDay);
     if (!period || period.end > today) {
       skipped += 1;
       continue;
@@ -977,6 +981,7 @@ export async function nextAutoRun(
     readonly warehouseId: string;
     readonly calcStartDate: string;
     readonly frequency: Parameters<typeof periodContaining>[1];
+    readonly billDay?: number | null;
     readonly approvalStatus: string;
   },
   now: Date = new Date(),
@@ -987,6 +992,7 @@ export async function nextAutoRun(
     contract.calcStartDate,
     contract.frequency,
     today < contract.calcStartDate ? contract.calcStartDate : today,
+    contract.billDay,
   );
   // periodContaining returns an exclusive end: the first day after the period is the run day.
   return { periodStart: open.start, periodEnd: lastDayOf(open.end), runDay: open.end };

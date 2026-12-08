@@ -225,29 +225,32 @@ export async function createBackorder(tx: Tx, ctx: DomainCtx, input: { orderId: 
         packShortStatus: 'None',
         createdBy: ctx.userId,
         updatedBy: ctx.userId,
-        totalQuantity: remainder.reduce((s, r) => s + r.qty, 0),
+        totalQuantity: remainder.filter((r) => !r.line.kitParentLineId).reduce((s, r) => s + r.qty, 0),
       })
       .returning()
   )[0];
   for (const { line, qty } of remainder) {
-    await tx.insert(schema.orderLines).values({
-      orderId: child.id,
-      productId: line.productId,
-      quantity: qty,
-      unitPrice: line.unitPrice,
-      packType: line.packType,
-      uomRatio: line.uomRatio,
-      lotNumber: line.lotNumber,
-      expiryDate: line.expiryDate,
-      productionDate: line.productionDate,
-      damageReason: line.damageReason,
-      lineNote1: line.lineNote1,
-      lineNote2: line.lineNote2,
-      lineNote3: line.lineNote3,
-      originalOrderCode: parent.code,
-      createdBy: ctx.userId,
-      updatedBy: ctx.userId,
-    });
+    // Kit to Order component lines are trimmed with their kit line; the back order gets the kit line
+    // and explodes it again when it is allocated.
+    if (!line.kitParentLineId)
+      await tx.insert(schema.orderLines).values({
+        orderId: child.id,
+        productId: line.productId,
+        quantity: qty,
+        unitPrice: line.unitPrice,
+        packType: line.packType,
+        uomRatio: line.uomRatio,
+        lotNumber: line.lotNumber,
+        expiryDate: line.expiryDate,
+        productionDate: line.productionDate,
+        damageReason: line.damageReason,
+        lineNote1: line.lineNote1,
+        lineNote2: line.lineNote2,
+        lineNote3: line.lineNote3,
+        originalOrderCode: parent.code,
+        createdBy: ctx.userId,
+        updatedBy: ctx.userId,
+      });
     if (line.allocatedQuantity === 0) {
       await tx.delete(schema.orderLineShortages).where(eq(schema.orderLineShortages.orderLineId, line.id));
       await tx.delete(schema.orderLines).where(eq(schema.orderLines.id, line.id));

@@ -26,6 +26,7 @@ import { packingWarningOf, type PackingWarning } from './packing-warnings';
 import { packLock, packLockMessage, type CountLockInfo } from './packing-locks';
 import { clearPackDraft, draftFits, readPackDraft, type PackDraft } from './packing-drafts';
 import { dbGet, filterSeq, mapSeq, withWriteTx } from '@/server/db/sql';
+import { isCustomerPickup, pickupLabelMessage } from '@/lib/customer-pickup';
 
 type Ctx = DomainCtx & { readonly scope: Scope };
 type OrderRow = typeof schema.shipmentOrders.$inferSelect;
@@ -90,6 +91,8 @@ export interface PackContext {
     readonly defaultPackageId: string | null;
     readonly jobCode: string | null;
     readonly priority: string;
+    /** Customer pickup (will call): packed without a label, then shipped as picked up (F-06). */
+    readonly customerPickup: boolean;
   };
   readonly lines: readonly PackLine[];
   readonly packages: readonly PackPackageType[];
@@ -195,11 +198,14 @@ export async function packContext(
       )[0]
     : undefined;
   const pending = await pendingPackTasks(db, o.id);
-  const lines = await db
+  const orderLines = await db
     .select({ l: schema.orderLines, p: schema.products })
     .from(schema.orderLines)
     .innerJoin(schema.products, eq(schema.products.id, schema.orderLines.productId))
     .where(eq(schema.orderLines.orderId, o.id));
+  // A Kit to Order line is packed through its component lines (F-01).
+  const kitParents = new Set(orderLines.flatMap(({ l }) => (l.kitParentLineId ? [l.kitParentLineId] : [])));
+  const lines = orderLines.filter(({ l }) => !kitParents.has(l.id));
   const packLines: PackLine[] = (
     await mapSeq(lines, async ({ l, p }) => {
       const planned = pending
@@ -304,6 +310,7 @@ export async function packContext(
       defaultPackageId: o.shipmentPackageId ?? productPackage,
       jobCode: job?.code ?? null,
       priority: o.priority,
+      customerPickup: isCustomerPickup(o),
       retailerName: o.retailerId
         ? ((
             await db
@@ -318,7 +325,8 @@ export async function packContext(
     lines: packLines,
     packages,
     carriers: await carrierOptions(db, o.warehouseId, o.clientId),
-    settings,
+    // A pickup is always packed without a label, whatever the client's packing setting says.
+    settings: isCustomerPickup(o) ? { ...settings, disablePackingWithoutLabel: false } : settings,
     activeLabels: labels.map((l) => ({ trackingNumber: l.t, labelFileId: l.f })),
     packingWarning: await packingWarningOf(db, o.packingWarningTypeId),
     countLock: await (async () => {
@@ -637,6 +645,8 @@ export async function completePacking(
       'INVALID_STATE',
       `${order.code} has an open pack short issue. Resolve the pack short on the order before packing it.`,
     );
+  if (input.withLabel && context.order.customerPickup)
+    throw new DomainError('INVALID_STATE', pickupLabelMessage(order.code));
   if (!input.withLabel && context.settings.disablePackingWithoutLabel)
     throw new DomainError(
       'INVALID_STATE',

@@ -379,7 +379,7 @@ export function StepGeneral() {
             <p className="text-xs text-secondary">
               {kitType === 'Kit to Stock'
                 ? 'Assembled ahead of demand through work orders and stocked as its own SKU.'
-                : 'Assembled per order from its components at pick time.'}
+                : 'Assembled per order: its components are allocated, picked and packed for each order.'}
             </p>
           </div>
         </FormGridFull>

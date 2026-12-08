@@ -10,6 +10,7 @@ import { Camera, CheckCircle2, Minus, Package as PackageIcon, Plus, Trash2, X } 
 import type { ReturnRules } from '@/lib/grid-defs/admin/return-rules';
 import { useApiQuery } from '@/lib/query-client';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { NumberInput } from '@/components/ui/number-input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Select } from '@/components/ui/select';
@@ -191,6 +192,9 @@ export function ReturnItemList({
                 {e.disposition}
               </p>
             ) : null}
+            {i.packOverride || e?.packType ? (
+              <PackTypeOverride item={i} error={e?.packType} onChange={(patch) => onChange(i.key, patch)} />
+            ) : null}
             <TrackingCapture item={i} errors={e} rules={rules} onChange={(patch) => onChange(i.key, patch)} />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <div className="min-w-[200px] flex-1">
@@ -233,6 +237,60 @@ export function useReturnRules(): ReturnRules | null {
 }
 
 const LABEL = 'text-2xs font-semibold text-secondary';
+
+/**
+ * Pack type mismatch (Return Process › Pack type match) with a per-item "Receive anyway" and a
+ * required reason, so one odd receipt never needs the company-wide rule turned off.
+ */
+function PackTypeOverride({
+  item: i,
+  error,
+  onChange,
+}: {
+  readonly item: CaptureItem;
+  readonly error: string | undefined;
+  readonly onChange: (patch: Partial<CaptureItem>) => void;
+}) {
+  const o = i.packOverride ?? { message: error ?? '', on: false, reason: '' };
+  const reasonError = o.on && error && error !== o.message ? error : undefined;
+  return (
+    <div
+      className="mt-3 flex flex-col gap-2 rounded-md border border-warning/40 bg-warning-soft/40 p-2.5"
+      data-testid={`return-pack-override-${i.sku}`}
+    >
+      <p role="alert" className="text-xs font-medium text-danger">
+        {o.message || error}
+      </p>
+      <Checkbox
+        checked={o.on}
+        onCheckedChange={(v) => onChange({ packOverride: { ...o, on: v === true } })}
+        label="Receive anyway"
+        aria-label={`Receive ${i.sku} anyway`}
+      />
+      {o.on ? (
+        <div className="flex flex-col gap-1">
+          <span className={LABEL}>
+            Reason <span className="text-danger">*</span>
+          </span>
+          <TextField
+            aria-label={`Reason to receive ${i.sku} anyway`}
+            className="h-9 w-full"
+            value={o.reason}
+            maxLength={300}
+            invalid={Boolean(reasonError)}
+            placeholder="Why this pack type is received"
+            onChange={(ev) => onChange({ packOverride: { ...o, reason: ev.target.value } })}
+          />
+          {reasonError ? (
+            <span className="text-2xs font-medium text-danger">{reasonError}</span>
+          ) : (
+            <span className="text-2xs text-secondary">Saved on the receipt and the change log.</span>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * Lot / expiry / production date / serial capture for a tracked SKU. Required marks follow the

@@ -18,18 +18,18 @@ export type CalculationType = (typeof BILLING_CALCULATION_TYPES)[number];
 export type Frequency = (typeof BILLING_FREQUENCIES)[number];
 
 /** Fee pricing modes (see priceQuantity). Declared first: feeSchema uses it at module load. */
-export const PRICING_MODES = ['perUnit', 'fromQuantity', 'tierBase', 'graduated'] as const;
+export const PRICING_MODES = ['perUnit', 'fromQuantity', 'tierBase', 'graduated', 'additionalPiece'] as const;
 export type PricingMode = (typeof PRICING_MODES)[number];
 
 export const OPERATION_META: Readonly<Record<OperationType, { readonly description: string }>> = {
   Shipment: { description: 'Shipped orders, labels, LPs and packages' },
-  Recurring: { description: 'A flat charge once per billing period' },
+  Recurring: { description: 'A flat charge each billing period, or once (setup, programming)' },
   VAS: { description: 'Value-added services logged as VAS operations' },
   'Pick & Pack': { description: 'Completed picking and packing tasks' },
   Receiving: { description: 'Received units, LPs, POs and lines' },
   Storage: { description: 'Inventory held, from daily snapshots' },
   Return: { description: 'Received returns (RMAs)' },
-  'Work Order': { description: 'Completed work orders and kits' },
+  'Work Order': { description: 'Kitting: kit builds and completed work orders' },
 };
 
 export const FEE_BY: Readonly<Record<OperationType, readonly string[]>> = {
@@ -40,7 +40,7 @@ export const FEE_BY: Readonly<Record<OperationType, readonly string[]>> = {
   Receiving: ['Per Product', 'Per LP', 'Per PO', 'Per SKU', 'Per Volume', 'Per Receiving Line'],
   Storage: ['Location', 'LP', 'Product', 'Total Volume', 'Parent LP'],
   Return: ['Per RMA', 'Per SO', 'Per Product', 'Per SKU'],
-  'Work Order': ['Per WorkOrder', 'Per Kit', 'Per Component'],
+  'Work Order': ['Per WorkOrder', 'Per Kit', 'Per Component', 'Per Build'],
 };
 
 const PRODUCT_QTY = ['Product (UOM Quantity)', 'Product (Pack Quantity)'] as const;
@@ -48,7 +48,7 @@ const PRODUCT_QTY = ['Product (UOM Quantity)', 'Product (Pack Quantity)'] as con
 /** Charge By per `${operation}|${feeBy}`. */
 export const CHARGE_BY: Readonly<Record<string, readonly string[]>> = {
   'Shipment|Per SO': ['SO'],
-  'Shipment|Per Label': ['Label'],
+  'Shipment|Per Label': ['Label', 'Label Cost'],
   'Shipment|Per LP': ['LP'],
   'Shipment|Shipment Package': ['Shipment Package'],
   'Shipment|Per Product': [...PRODUCT_QTY, 'SKU', 'Kit (UOM Quantity)', 'Component (UOM Quantity)'],
@@ -74,6 +74,7 @@ export const CHARGE_BY: Readonly<Record<string, readonly string[]>> = {
   'Work Order|Per WorkOrder': ['Work Order'],
   'Work Order|Per Kit': ['Kit (UOM Quantity)'],
   'Work Order|Per Component': ['Component (UOM Quantity)'],
+  'Work Order|Per Build': ['Build', 'Kit (UOM Quantity)'],
 };
 
 /** Fee By options for an operation, narrowed by storage calculation type. */
@@ -112,6 +113,8 @@ export const CALC_TYPE_TIPS: Readonly<Record<CalculationType, string>> = {
     'Charges each distinct location, LP or parent LP used at any time in the period once.',
   'Average Calculation': "Charges the average daily count across the period's snapshots.",
   'Split Month Storage': 'Standard rate through the split day, alternate rate for first receipts after it.',
+  'On Bill Day':
+    "Charges the count on the snapshot taken on the period's first day, the contract's bill day (for example the 1st).",
 };
 
 export const SPLIT_TIPS = {
@@ -260,6 +263,7 @@ export const CHARGE_IF_FIELDS: readonly ChargeIfField[] = [
   t('Shipment Order', 'shipState', 'Ship To State'),
   b('Shipment Order', 'isGift', 'SO - Is Gift'),
   b('Shipment Order', 'isPrime', 'SO - Is Prime'),
+  b('Shipment Order', 'isCustomerPickup', 'SO - Is Customer Pickup'),
   t('SO Detail', 'lineNote1', 'SO DETAIL - Line Note 1'),
   t('SO Detail', 'lineNote2', 'SO DETAIL - Line Note 2'),
   t('SO Detail', 'lineNote3', 'SO DETAIL - Line Note 3'),
@@ -438,16 +442,38 @@ export const BILLING_SEARCH_FIELDS = ['name', 'clientName'] as const;
 
 /* ---------------- schemas ---------------- */
 
-export const contractSchema = z.object({
-  name: requiredText('Billing form name', 100),
-  clientId: requiredId('Client'),
-  warehouseId: requiredId('Warehouse'),
-  calcStartDate: z
-    .string({ error: 'Calc. start date is required' })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Calc. start date is required'),
-  frequency: z.enum(BILLING_FREQUENCIES, { error: 'Billing frequency is required' }),
-  version: versionField,
-});
+/** Frequencies a contract bill day applies to: periods of whole months. */
+export const BILL_DAY_FREQUENCIES: ReadonlySet<Frequency> = new Set(['Monthly', 'BiMonthly']);
+export const usesBillDay = (frequency: Frequency | null | undefined): boolean =>
+  Boolean(frequency && BILL_DAY_FREQUENCIES.has(frequency));
+
+export const contractSchema = z
+  .object({
+    name: requiredText('Billing form name', 100),
+    clientId: requiredId('Client'),
+    warehouseId: requiredId('Warehouse'),
+    calcStartDate: z
+      .string({ error: 'Calc. start date is required' })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Calc. start date is required'),
+    frequency: z.enum(BILLING_FREQUENCIES, { error: 'Billing frequency is required' }),
+    /** Day of the month each monthly period starts on (1 to 28); null keeps periods on the calc start day. */
+    billDay: z
+      .number({ error: 'Bill day must be a number' })
+      .int('Bill day must be a whole day')
+      .min(1, 'Bill day must be between 1 and 28')
+      .max(28, 'Bill day must be between 1 and 28')
+      .nullable()
+      .optional(),
+    version: versionField,
+  })
+  .superRefine((v, ctx) => {
+    if (v.billDay && !usesBillDay(v.frequency))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['billDay'],
+        message: 'A bill day applies to monthly and every-2-months billing only',
+      });
+  });
 export type ContractInput = z.input<typeof contractSchema>;
 export type ContractSave = z.output<typeof contractSchema>;
 
@@ -457,6 +483,7 @@ export const CONTRACT_DEFAULTS: ContractInput = {
   warehouseId: '',
   calcStartDate: '',
   frequency: 'Monthly',
+  billDay: null,
 };
 
 const money = (label: string) =>
@@ -485,6 +512,18 @@ export const feeConditionSchema = z.object({
   value: conditionValue,
 });
 
+/** Charge By that passes each label's carrier cost through to the bill (plus an optional markup). */
+export const LABEL_COST = 'Label Cost';
+
+/** Operations whose activity belongs to an order (SO, PO, RMA, work order): "each additional piece" counts within it. */
+export const ADDITIONAL_PIECE_OPERATIONS: ReadonlySet<OperationType> = new Set([
+  'Shipment',
+  'Pick & Pack',
+  'Receiving',
+  'Return',
+  'Work Order',
+]);
+
 export const feeSchema = z
   .object({
     name: requiredText('Fee name', 100),
@@ -501,6 +540,19 @@ export const feeSchema = z
     standardRate: money('Standard rate').nullable().optional(),
     alternateRate: money('Alternate rate').nullable().optional(),
     chargeOneTime: z.boolean().default(false),
+    /** One-time fees: bill on the first bill whose period covers this day; null = the next bill. */
+    chargeOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date')
+      .nullable()
+      .optional(),
+    /** Label cost pass-through: markup percent added to each label's carrier cost. */
+    markupPct: z
+      .number({ error: 'Markup must be a number' })
+      .min(0, "Markup can't be negative")
+      .max(1000, 'Markup is too large')
+      .nullable()
+      .optional(),
     pricingMode: z.enum(PRICING_MODES).default('graduated'),
     conditions: z.array(feeConditionSchema).max(20).default([]),
     tiers: z.array(tierSchema).max(20).default([]),
@@ -515,6 +567,10 @@ export const feeSchema = z
       issue('chargeBy', 'Choose a Charge By for this Fee By');
     if (f.chargeOneTime && f.operationType !== 'Recurring')
       issue('chargeOneTime', 'Charge one time applies only to Recurring fees');
+    if (f.chargeOn && !(f.operationType === 'Recurring' && f.chargeOneTime))
+      issue('chargeOn', 'A charge date applies only to one-time fees');
+    if (f.pricingMode === 'additionalPiece' && !ADDITIONAL_PIECE_OPERATIONS.has(f.operationType))
+      issue('pricingMode', `Each additional piece doesn't apply to ${f.operationType} fees`);
     const allowed = new Set(chargeIfFieldsFor(f.operationType, { includeUnused: true }).map((x) => x.key));
     f.conditions.forEach((c, i) => {
       if (!allowed.has(c.field))
@@ -551,6 +607,8 @@ export const feeSchema = z
         issue('standardRate', 'Enter a rate greater than 0');
       return;
     }
+    // Label cost pass-through bills each label at its own carrier cost: no rate to validate.
+    if (f.chargeBy === LABEL_COST) return;
     const tierError = validatePricing(f.pricingMode, f.tiers);
     if (tierError) issue('tiers', tierError);
     else if (f.tiers.length > 0 && f.tiers.every((t) => t.rate <= 0))
@@ -663,6 +721,8 @@ export const FEE_DEFAULTS: FeeInput = {
   useMaxPrice: false,
   maxPrice: null,
   chargeOneTime: false,
+  chargeOn: null,
+  markupPct: null,
   pricingMode: 'perUnit',
   splitDay: 15,
   standardRate: null,
@@ -700,12 +760,35 @@ export function periodEnd(start: string, frequency: Frequency): string {
   return end.toISOString().slice(0, 10);
 }
 
-/** The period [start, end) that contains `day` (YYYY-MM-DD), stepping from the contract start. */
+/**
+ * The first bill day on or after the calc start date (YYYY-MM-DD): with bill day 1 and a start on
+ * 11/30 the schedule lines up on 12/01. Without a bill day (or for non-monthly frequencies) the
+ * schedule is anchored on the calc start date itself.
+ */
+export function billDayAnchor(calcStartDate: string, frequency: Frequency, billDay?: number | null): string {
+  if (!billDay || !usesBillDay(frequency)) return calcStartDate;
+  const [y, m, d] = calcStartDate.split('-').map(Number) as [number, number, number];
+  const at = d <= billDay ? Date.UTC(y, m - 1, billDay) : Date.UTC(y, m, billDay);
+  return new Date(at).toISOString().slice(0, 10);
+}
+
+/**
+ * The period [start, end) that contains `day` (YYYY-MM-DD), stepping from the contract start.
+ * With a bill day, monthly periods run from the bill day to the day before it a month later; a
+ * calc start date before the first bill day opens with a short first period that ends there
+ * (11/30 then 12/01 to 12/31 for bill day 1).
+ */
 export function periodContaining(
   calcStartDate: string,
   frequency: Frequency,
   day: string,
+  billDay?: number | null,
 ): { start: string; end: string } {
+  const anchor = billDayAnchor(calcStartDate, frequency, billDay);
+  if (anchor !== calcStartDate) {
+    if (day < anchor) return { start: calcStartDate, end: anchor };
+    return periodContaining(anchor, frequency, day);
+  }
   let start = calcStartDate;
   if (frequency === 'Monthly' || frequency === 'BiMonthly') {
     const [sy, sm, sd] = calcStartDate.split('-').map(Number) as [number, number, number];
@@ -730,11 +813,38 @@ export function lastClosedPeriod(
   calcStartDate: string,
   frequency: Frequency,
   today: string,
+  billDay?: number | null,
 ): { start: string; end: string } | null {
-  const current = periodContaining(calcStartDate, frequency, today);
+  const current = periodContaining(calcStartDate, frequency, today, billDay);
   if (current.start <= calcStartDate) return today >= current.end ? current : null;
   const prevDay = new Date(Date.parse(`${current.start}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  return periodContaining(calcStartDate, frequency, prevDay);
+  return periodContaining(calcStartDate, frequency, prevDay, billDay);
+}
+
+/** The contract's first period (its end is the first "next period start"). */
+export function firstPeriod(
+  calcStartDate: string,
+  frequency: Frequency,
+  billDay?: number | null,
+): { start: string; end: string } {
+  return billDay && usesBillDay(frequency)
+    ? periodContaining(calcStartDate, frequency, calcStartDate, billDay)
+    : { start: calcStartDate, end: periodEnd(calcStartDate, frequency) };
+}
+
+/** True when [start, end) is exactly one of the contract's scheduled periods. */
+export function isScheduledPeriod(
+  contract: {
+    readonly calcStartDate: string;
+    readonly frequency: Frequency;
+    readonly billDay?: number | null;
+  },
+  period: { readonly start: string; readonly end: string },
+): boolean {
+  if (!contract.billDay || !usesBillDay(contract.frequency))
+    return periodEnd(period.start, contract.frequency) === period.end;
+  const p = periodContaining(contract.calcStartDate, contract.frequency, period.start, contract.billDay);
+  return p.start === period.start && p.end === period.end;
 }
 
 /** Graduated tier pricing: each unit is charged at the rate of the tier it falls in. */
@@ -802,7 +912,15 @@ export const PRICING_MODE_META: Readonly<
     description: 'All units are priced at the rate of the tier the total lands in.',
   },
   graduated: { title: 'Graduated', description: 'Each unit is priced at the rate of the range it falls in.' },
+  additionalPiece: {
+    title: 'Each additional piece',
+    description: 'The first pieces of each order are included; each piece after them is charged.',
+  },
 };
+
+/** Pieces of each order included free under "Each additional piece" (the charge starts at the next one). */
+export const includedPieces = (tiers: readonly { readonly fromQty: number | null }[]): number =>
+  Math.max(0, Math.max(1, tiers[0]?.fromQty ?? 2) - 1);
 
 type PriceTier = { readonly fromQty: number | null; readonly toQty: number | null; readonly rate: number };
 export interface PricePart {
@@ -834,8 +952,9 @@ export function priceQuantity(
     const amount = cents(quantity * first.rate);
     return { total: amount, parts: [{ fromQty: 1, toQty: null, quantity, rate: first.rate, amount }] };
   }
-  if (mode === 'fromQuantity') {
-    const from = Math.max(1, first.fromQty ?? 1);
+  if (mode === 'fromQuantity' || mode === 'additionalPiece') {
+    // additionalPiece prices one order this way; the engine sums it order by order.
+    const from = Math.max(1, first.fromQty ?? (mode === 'additionalPiece' ? 2 : 1));
     const billable = Math.max(0, Math.round((quantity - (from - 1)) * 10_000) / 10_000);
     if (billable <= 0) return { total: 0, parts: [] };
     const amount = cents(billable * first.rate);
@@ -861,10 +980,16 @@ export function priceQuantity(
 export function priceFormula(quantity: number, tiers: readonly PriceTier[], mode: PricingMode): string {
   const { total, parts } = priceQuantity(quantity, tiers, mode);
   if (parts.length === 0)
-    return mode === 'fromQuantity' ? `Below the threshold: nothing charged` : 'Nothing charged';
+    return mode === 'fromQuantity'
+      ? `Below the threshold: nothing charged`
+      : mode === 'additionalPiece'
+        ? 'All pieces included: nothing charged'
+        : 'Nothing charged';
   const rate = (r: number) => r.toFixed((r * 100) % 1 ? 4 : 2);
   if (mode === 'fromQuantity')
     return `${quantity} − ${parts[0]!.fromQty - 1} free = ${parts[0]!.quantity} × ${rate(parts[0]!.rate)} = ${total.toFixed(2)}`;
+  if (mode === 'additionalPiece')
+    return `${quantity} in one order − ${parts[0]!.fromQty - 1} included = ${parts[0]!.quantity} × ${rate(parts[0]!.rate)} = ${total.toFixed(2)}`;
   if (mode === 'tierBase')
     return `${quantity} lands in ${parts[0]!.fromQty} to ${parts[0]!.toQty ?? '∞'}: ${quantity} × ${rate(parts[0]!.rate)} = ${total.toFixed(2)}`;
   return `${parts.map((p) => `${p.quantity} × ${rate(p.rate)}`).join(' + ')} = ${total.toFixed(2)}`;
@@ -877,6 +1002,10 @@ export function validatePricing(
 ): string | null {
   if (tiers.length === 0) return 'Add a rate';
   if (mode === 'perUnit') return tiers.length === 1 ? null : 'For each unit uses a single rate';
+  if (mode === 'additionalPiece') {
+    if (tiers.length !== 1) return 'Each additional piece uses a single rate';
+    return (tiers[0]?.fromQty ?? 0) >= 2 ? null : 'Include at least 1 piece per order';
+  }
   if (mode === 'fromQuantity') {
     if (tiers.length !== 1) return 'From quantity uses a single threshold and rate';
     return (tiers[0]?.fromQty ?? 0) >= 1 ? null : 'Charge from quantity must be 1 or more';

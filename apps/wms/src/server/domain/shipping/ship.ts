@@ -8,6 +8,7 @@ import * as schema from '@/server/db/schema';
 import { runBulk } from '../bulk';
 import { recordUpdate } from '../change-log';
 import { DomainError } from '../errors';
+import { syncKitParents } from '../kit-to-order';
 import type { OrderRow } from '../facts';
 import { consume } from '../ledger/operations';
 import { shipSerials } from '../ledger/serials';
@@ -17,6 +18,7 @@ import { runWorkflows } from '../workflows';
 import { orderTypeFlags } from '../so-type-flags';
 import { localDate } from './common';
 import { dbGet } from '@/server/db/sql';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 
 type ShipmentRow = typeof schema.shipments.$inferSelect;
 export type EodRow = typeof schema.endOfDayManifests.$inferSelect;
@@ -220,8 +222,10 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
       ),
     );
   // Shipment Order Type "Allow shipment without label": Ship Order never requires a carrier label for this type.
+  // A customer pickup (will call) never has one: Ship marks it picked up (F-06).
   const requireLabel =
     (input.requireLabel ?? true) &&
+    !isCustomerPickup(order) &&
     !(await orderTypeFlags(tx, order.orderTypeId)).has('allowShipWithoutLabel');
   if (requireLabel && labels.length === 0)
     throw new DomainError('INVALID_STATE', `Order ${order.code} has no active shipping label.`);
@@ -276,6 +280,8 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
       .where(eq(schema.orderLines.id, lineId));
     await shipSerials(tx, ctx, { orderLineId: lineId, shipmentId, txnId });
   }
+  // Kit to Order lines ship as whole kits of their component lines.
+  await syncKitParents(tx, ctx, order.id);
   const lines = await tx.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id));
   const complete = lines.every((l) => l.shippedQuantity >= l.quantity - l.cancelledQuantity);
   const status = stateMachines.shipmentOrder.transition(

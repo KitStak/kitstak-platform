@@ -34,6 +34,7 @@ import {
   type ShippingOptions,
 } from './common';
 import { mapSeq, withWriteTx } from '@/server/db/sql';
+import { isCustomerPickup, pickupLabelMessage } from '@/lib/customer-pickup';
 
 export type ShipmentRow = typeof schema.shipments.$inferSelect;
 
@@ -411,6 +412,7 @@ export async function createLabel(
       'INVALID_STATE',
       `A shipping label can't be created for an order in ${order.status} status.`,
     );
+  if (isCustomerPickup(order)) throw new DomainError('INVALID_STATE', pickupLabelMessage(order.code));
   const active = (
     await db
       .select({ id: schema.shipments.id })

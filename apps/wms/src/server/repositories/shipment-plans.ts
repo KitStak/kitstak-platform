@@ -38,6 +38,7 @@ import type { BulkResult, DomainCtx, Tx } from '@/server/domain/types';
 import { assertVersion, bulkIdsSchema, idSchema } from './platform-common';
 import { loadPlanRow, sumOrderLines, type PlanRow } from './shipment-plans-lists';
 import { dbAll, dbRun, mapSeq, withWriteTx } from '@/server/db/sql';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 
 const ENTITY = 'shipment_plan';
 const MAX_ORDERS = 500;
@@ -987,6 +988,8 @@ export async function shipPlan(
       id: schema.shipmentOrders.id,
       code: schema.shipmentOrders.code,
       status: schema.shipmentOrders.status,
+      carrier: schema.shipmentOrders.carrier,
+      shippingService: schema.shipmentOrders.shippingService,
     })
     .from(schema.shipmentPlanOrders)
     .innerJoin(schema.shipmentOrders, eq(schema.shipmentOrders.id, schema.shipmentPlanOrders.orderId))
@@ -998,7 +1001,10 @@ export async function shipPlan(
     tx,
     readyAll.map((o) => o.id),
   );
-  const unlabeled = readyAll.filter((o) => (labels.get(o.id)?.active ?? 0) === 0);
+  // A customer pickup needs no label (F-06).
+  const hasLabel = (o: (typeof readyAll)[number]): boolean =>
+    isCustomerPickup(o) || (labels.get(o.id)?.active ?? 0) > 0;
+  const unlabeled = readyAll.filter((o) => !hasLabel(o));
   const blocked = planShipBlockReason(
     plan.status,
     orders.length,
@@ -1008,7 +1014,7 @@ export async function shipPlan(
     unlabeled.map((o) => o.code).join(','),
   );
   if (blocked) throw new AppError('INVALID_STATE', `${plan.code}: ${blocked}.`);
-  const ready = readyAll.filter((o) => (labels.get(o.id)?.active ?? 0) > 0);
+  const ready = readyAll.filter(hasLabel);
   const failed: { orderCode: string; message: string }[] = orders
     .filter((o) => !DONE.has(o.status) && o.status !== 'Ready to Ship')
     .map((o) => ({

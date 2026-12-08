@@ -700,15 +700,18 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
 
   const withLabelDisabledByClient = Boolean(ctx?.settings.disablePackingWithoutLabel);
   const useUploaded = Boolean(uploaded);
+  // Customer pickup (will call): packed with no label, then shipped as picked up (F-06).
+  const pickup = Boolean(ctx?.order.customerPickup);
+  const buyLabel = !useUploaded && !pickup;
   const lockReason = ctx?.countLock?.reason ?? null;
   const blocker =
     lockReason ??
     (state
-      ? completeBlocker(lines, state, { withLabel: !useUploaded, carrierServiceId: choice.carrierServiceId })
+      ? completeBlocker(lines, state, { withLabel: buyLabel, carrierServiceId: choice.carrierServiceId })
       : 'Scan an order first');
   const executeReason = canExecute ? null : 'You need the Execute Task permission to pack orders';
   const labelPermReason =
-    executeReason ?? (!useUploaded && !canCreateLabel ? 'You need the Create Label permission' : null);
+    executeReason ?? (buyLabel && !canCreateLabel ? 'You need the Create Label permission' : null);
 
   const complete = async (withLabel: boolean) => {
     if (!ctx || !state || !station) return;
@@ -973,7 +976,7 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
         toast.error('Not completed', labelPermReason);
         return;
       }
-      void complete(!useUploaded);
+      void complete(buyLabel);
     },
     { allowInInputs: true, description: 'Complete packing', group: 'Packing' },
   );
@@ -1600,7 +1603,11 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
               )}
             >
               <Truck className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {useUploaded ? (
+              {pickup ? (
+                <>
+                  <strong className="font-semibold text-foreground">Customer pickup</strong> · no label needed
+                </>
+              ) : useUploaded ? (
                 <>
                   Uploaded label · <strong className="truncate">{uploaded}</strong>
                 </>
@@ -1643,20 +1650,22 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
               variant="primary"
               size="lg"
               disabled={Boolean(blocker ?? labelPermReason) || completing || rating}
-              onClick={() => void complete(!useUploaded)}
+              onClick={() => void complete(buyLabel)}
             >
               {completing || rating ? (
                 <Spinner className="h-4 w-4" label={rating ? 'Getting rate' : 'Completing'} />
               ) : (
                 <PackageCheck className="h-4 w-4" aria-hidden />
               )}
-              {useUploaded
-                ? 'Complete packing (uploaded label)'
-                : state && completeStep({ withLabel: true, hasRate: Boolean(rate), quoteTried }) === 'quote'
-                  ? 'Get rate and review'
-                  : rate
-                    ? `Buy label (${fmt.money(rate.price, rate.currency, 'summary')}) and complete`
-                    : 'Complete packing and create label'}
+              {pickup
+                ? 'Complete packing for pickup'
+                : useUploaded
+                  ? 'Complete packing (uploaded label)'
+                  : state && completeStep({ withLabel: true, hasRate: Boolean(rate), quoteTried }) === 'quote'
+                    ? 'Get rate and review'
+                    : rate
+                      ? `Buy label (${fmt.money(rate.price, rate.currency, 'summary')}) and complete`
+                      : 'Complete packing and create label'}
               <Kbd className="ml-1 border-white/30 bg-white/15 text-white shadow-none">F9</Kbd>
             </Button>
           </DisabledReason>

@@ -46,6 +46,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { usePermissionSet } from '@/lib/permissions-client';
 import { TERMINAL_ORDER_STATUSES } from './order-detail-tabs';
 import { TestLabelTag } from '@/components/shipping/test-label-tag';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason, Tooltip } from '@/components/ui/tooltip';
 import { ChangeLogDrawer, PrintOptionsModal } from '@/components/shared';
@@ -276,7 +277,9 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
             {...why(
               busy === 'label'
                 ? BUSY_LABEL.label
-                : gate(ORDER_PERMISSIONS.createLabel, eligibility.createLabel([labelRow])),
+                : isCustomerPickup(o)
+                  ? 'Customer pickup orders need no label. Ship the order when it is picked up.'
+                  : gate(ORDER_PERMISSIONS.createLabel, eligibility.createLabel([labelRow])),
               'Buys a label and opens the PDF in a new tab',
             )}
             onSelect={() => void createLabel()}

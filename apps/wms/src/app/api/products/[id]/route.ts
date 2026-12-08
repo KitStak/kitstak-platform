@@ -11,7 +11,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { AppError, notFoundError } from '@/server/api/errors';
 import { requirePermission } from '@/server/auth/permissions';
 import { domainCtx, idParamsSchema } from '@/server/repositories/platform-common';
-import { updateProductFromWizard } from '@/server/repositories/products-commands';
+import { KIT_TYPE_CONFIRM_FIELD, updateProductFromWizard } from '@/server/repositories/products-commands';
 import { getProductDetail, getProductForm } from '@/server/repositories/products-detail';
 import type { ProductInput } from '@/lib/grid-defs/products/product-form';
 
@@ -43,11 +43,14 @@ export const PATCH = defineRoute({
         fieldErrors: { version: ['Required'] },
         details: { reason: 'VERSION_REQUIRED' },
       });
+    // `confirmKitTypeChange`: the person saw how many open orders hold the kit and changes its type anyway.
+    const { [KIT_TYPE_CONFIRM_FIELD]: confirm, ...fields } = body;
     const row = await updateProductFromWizard(
       db,
       { ...domainCtx(actor, auth), scope: auth.scope },
       params.id,
-      { ...body, version } as ProductInput,
+      { ...fields, version } as ProductInput,
+      { confirmKitTypeChange: confirm === true },
     );
     return { id: row.id, sku: row.sku, version: row.version };
   },

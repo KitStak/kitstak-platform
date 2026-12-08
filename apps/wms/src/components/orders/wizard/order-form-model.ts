@@ -10,6 +10,7 @@ import { COUNTRIES, countryName, subdivisionsFor } from '@/lib/countries';
 import { ADDRESS_TYPES, BILLING_PARTY_TYPES, EXPORT_REASONS, TAX_TYPES } from '@/lib/enums';
 import type { OrderDetail } from '@/server/repositories/orders';
 import { effectiveRank, priorityFromRank } from '@/lib/grid-defs/orders/priority';
+import { isCustomerPickup, PICKUP_CARRIER, PICKUP_SERVICE } from '@/lib/customer-pickup';
 
 export const ORDER_CODE_MAX = 50;
 export const NOTE_MAX = 500;
@@ -116,6 +117,8 @@ export interface OrderFormValues {
   /* Step 3 — products */
   lines: OrderLineValue[];
   /* Step 4 — shipping */
+  /** Customer pickup (will call): no carrier or label; Ship marks it picked up (F-06). */
+  customerPickup: boolean;
   carrierConnectionId: string | null;
   carrierServiceId: string | null;
   rateShoppingPresetId: string | null;
@@ -213,6 +216,7 @@ export function defaultOrderValues(now: Date = new Date()): OrderFormValues {
     useShipAsBilling: true,
     billing: { ...EMPTY_BILLING },
     lines: [],
+    customerPickup: false,
     carrierConnectionId: null,
     carrierServiceId: null,
     rateShoppingPresetId: null,
@@ -566,6 +570,7 @@ export function valuesFromDetail(detail: OrderDetail): OrderFormValues {
       companyName: s(b.companyName),
     },
     lines: detail.lines.map(lineFromDetail),
+    customerPickup: isCustomerPickup(o),
     carrierConnectionId: o.carrierConnectionId,
     carrierServiceId: o.carrierServiceId,
     rateShoppingPresetId: o.rateShoppingPresetId,
@@ -642,11 +647,21 @@ export function headerBody(v: OrderFormValues, carriers?: CarrierLookup): Record
     orderTypeId: v.orderTypeId || null,
     priority: priorityFromRank(v.priorityRank),
     priorityRank: v.priorityRank,
-    carrier: carriers?.carrierCode(v.carrierConnectionId) ?? null,
-    shippingService: carriers?.serviceName(v.carrierServiceId) ?? null,
-    carrierConnectionId: v.carrierConnectionId,
-    carrierServiceId: v.carrierServiceId,
-    rateShoppingPresetId: v.rateShoppingPresetId,
+    ...(v.customerPickup
+      ? {
+          carrier: PICKUP_CARRIER,
+          shippingService: PICKUP_SERVICE,
+          carrierConnectionId: null,
+          carrierServiceId: null,
+          rateShoppingPresetId: null,
+        }
+      : {
+          carrier: carriers?.carrierCode(v.carrierConnectionId) ?? null,
+          shippingService: carriers?.serviceName(v.carrierServiceId) ?? null,
+          carrierConnectionId: v.carrierConnectionId,
+          carrierServiceId: v.carrierServiceId,
+          rateShoppingPresetId: v.rateShoppingPresetId,
+        }),
     orderDate: v.orderDate ?? undefined,
     expectedShipDate: v.expectedShipDate,
     expectedDeliveryDate: v.expectedDeliveryDate,

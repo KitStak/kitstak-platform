@@ -11,6 +11,7 @@ import { findInventoryHygieneIssues } from '@/server/repositories/inventory-hygi
 import { jobsInvariants } from '@/server/repositories/jobs-invariants';
 import { poStatusDrift } from '@/server/repositories/purchase-orders-integrity';
 import { dbAll, dbGet, flatMapSeq, mapSeq } from '@/server/db/sql';
+import { pickupSqlText } from '@/lib/customer-pickup';
 
 export interface VerifyIssue {
   readonly check: string;
@@ -103,7 +104,9 @@ const EXTRA_CHECKS: readonly RawCheck[] = [
   },
   {
     check: 'shipped_without_label',
+    // A customer pickup (will call) is shipped with no label (F-06).
     sql: `SELECT o.id FROM shipment_orders o WHERE o.status IN ('Shipped','Delivered','Partially Shipped')
+      AND NOT ${pickupSqlText('o')}
       AND NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active')`,
     message: () => 'shipped order has no active shipping label',
   },

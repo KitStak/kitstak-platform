@@ -8,6 +8,7 @@ import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 import { scopeSql } from './shipping-grid';
 import { dbAll } from '@/server/db/sql';
+import { pickupSqlText } from '@/lib/customer-pickup';
 
 /** Statuses the label domain accepts (`shipping.createLabel`). */
 export const LABELABLE_ORDER_STATUSES = [
@@ -39,9 +40,14 @@ export interface LabelCandidate {
 const raw = (s: string): SQL => sql.raw(s);
 
 /** Why an order can't get a label (PURE). */
-export function labelBlockReason(status: string, activeLabels: number): string | null {
+export function labelBlockReason(
+  status: string,
+  activeLabels: number,
+  customerPickup = false,
+): string | null {
   if (!(LABELABLE_ORDER_STATUSES as readonly string[]).includes(status))
     return `A label can't be created for a ${status} order`;
+  if (customerPickup) return 'Customer pickup orders need no label';
   if (activeLabels > 0) return 'The order already has an active label. Void it first to relabel.';
   return null;
 }
@@ -66,11 +72,12 @@ export async function labelCandidates(
         LABELABLE_ORDER_STATUSES.map((s) => sql`${s}`),
         sql`, `,
       )})`;
-  const rows = await dbAll<Omit<LabelCandidate, 'blockedReason'>>(
+  const rows = await dbAll<Omit<LabelCandidate, 'blockedReason'> & { readonly customerPickup: boolean }>(
     db,
     sql`
     SELECT o.id AS id, o.code AS code, o.status AS status, w.code AS "warehouseCode", c.name AS "clientName", o.customer_name AS "customerName",
       CASE WHEN cs.id IS NOT NULL THEN COALESCE(cc.setup_name || ' - ', '') || cs.name END AS "carrierService", o.total_weight_oz AS "weightOz",
+      ${sql.raw(pickupSqlText('o'))} AS "customerPickup",
       (SELECT COUNT(*) FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active') AS "activeLabels"
     FROM shipment_orders o
     JOIN warehouses w ON w.id = o.warehouse_id
@@ -81,10 +88,10 @@ export async function labelCandidates(
     ORDER BY CASE WHEN (SELECT COUNT(*) FROM shipments s WHERE s.order_id = o.id AND s.label_type = 'Shipping Label' AND s.label_status = 'Active') = 0 THEN 0 ELSE 1 END, o.code DESC
     LIMIT 50`,
   );
-  return rows.map((r) => ({
+  return rows.map(({ customerPickup, ...r }) => ({
     ...r,
     activeLabels: Number(r.activeLabels),
     weightOz: Number(r.weightOz ?? 0),
-    blockedReason: labelBlockReason(r.status, Number(r.activeLabels)),
+    blockedReason: labelBlockReason(r.status, Number(r.activeLabels), Boolean(customerPickup)),
   }));
 }

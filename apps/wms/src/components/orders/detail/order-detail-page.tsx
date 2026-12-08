@@ -17,7 +17,9 @@ import { useCan, usePermissionSet } from '@/lib/permissions-client';
 import { CHECKING_PERMISSIONS, useOrderPermissions } from '../use-order-permissions';
 import { ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Callout } from '@/components/ui/callout';
+import { isCustomerPickup } from '@/lib/customer-pickup';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
 import { ActivityTimeline, DocumentsViewer, NotesPanel } from '@/components/shared';
@@ -281,7 +283,19 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
             <CopyWarehouse label={detail.warehouseLabel} />
           </span>
         }
-        actions={<OrderStatusPill status={detail.order.status} />}
+        actions={
+          <span className="inline-flex items-center gap-2">
+            {isCustomerPickup(detail.order) ? (
+              <Badge
+                tone="info"
+                title="Customer pickup (will call): no carrier label, not on the End of Day manifest"
+              >
+                Pickup
+              </Badge>
+            ) : null}
+            <OrderStatusPill status={detail.order.status} />
+          </span>
+        }
       />
       <div className="flex flex-col gap-4 px-6">
         <WorkflowBanner detail={detail} onChanged={onChanged} />

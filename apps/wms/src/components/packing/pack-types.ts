@@ -107,6 +107,8 @@ export interface PackContext {
     readonly defaultPackageId: string | null;
     readonly jobCode: string | null;
     readonly priority: string;
+    /** Customer pickup (will call): packed without a label (F-06). Older responses omit it. */
+    readonly customerPickup?: boolean;
   };
   readonly lines: readonly PackLine[];
   readonly packages: readonly PackPackageType[];

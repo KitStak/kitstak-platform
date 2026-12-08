@@ -195,7 +195,15 @@ export const SHIPMENT_PLAN_STATUSES = [
 ] as const;
 
 /* ---------------------------------------------------------------- facility */
-export const LOCATION_TYPES = ['Racks', 'Shelves', 'Bins', 'Floor', 'Virtual', 'BusinessStation', 'Ramps'] as const;
+export const LOCATION_TYPES = [
+  'Racks',
+  'Shelves',
+  'Bins',
+  'Floor',
+  'Virtual',
+  'BusinessStation',
+  'Ramps',
+] as const;
 /** Legacy `locations.type` role (kept; `location_type` + `area_type` are authoritative). */
 export const LEGACY_LOCATION_ROLES = [
   'Picking',
@@ -509,6 +517,7 @@ export const BILLING_CALCULATION_TYPES = [
   'Distinct Period Count',
   'Average Calculation',
   'Split Month Storage',
+  'On Bill Day',
 ] as const;
 export const BILLING_CALC_STATUSES = ['Successful', 'Failed'] as const;
 export const BILL_STATUSES = ['Draft', 'Approved', 'Canceled'] as const;

@@ -31,6 +31,8 @@ export const DESCRIPTION_MAX = 500;
 export const INSTRUCTIONS_MAX = 250;
 export const BARCODE_MAX = 100;
 export const MAX_BARCODES_PER_PACK = 20;
+/** Body flag (and field error key) for "change the kit type even though open orders hold the kit" (F-01). */
+export const KIT_TYPE_CONFIRM_FIELD = 'confirmKitTypeChange';
 export const MAX_PACK_TYPES = 20;
 export const MAX_COMPONENTS = 200;
 
