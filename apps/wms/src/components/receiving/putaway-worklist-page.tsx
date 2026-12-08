@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason } from '@/components/ui/tooltip';
-import { apiRequest } from '@/lib/api-client';
+import { apiRequest, isApiError } from '@/lib/api-client';
 import { calendarDay } from '@/lib/grid-defs/receiving/po-schemas';
 import {
   formatDwell,
@@ -49,6 +49,51 @@ import {
 } from './receiving-shared';
 
 export type { PutawayTaskRow } from '@/lib/grid-defs/receiving/putaway';
+
+/** What is left of a task after a confirm (`/api/putaway/confirm` → `remaining`); null = it left in full. */
+export interface PutawayRemaining {
+  readonly id: string;
+  readonly qty: number;
+  readonly version: number;
+}
+
+/**
+ * Patches a cached worklist page with a confirm's result before the refetch lands: the row keeps
+ * its new quantity and version, or leaves the list when nothing is left. The next confirm on the
+ * same row then sends the current version instead of a stale one (F-15: 409 until Refresh).
+ */
+export function applyPutawayResult<L>(list: L, id: string, remaining: PutawayRemaining | null): L {
+  const old = list as { readonly data?: unknown; readonly meta?: { readonly total?: number } } | undefined;
+  if (!old || !Array.isArray(old.data)) return list;
+  const rows = old.data as PutawayTaskRow[];
+  if (!rows.some((r) => r?.id === id)) return list;
+  if (remaining) {
+    return {
+      ...old,
+      data: rows.map((r) =>
+        r?.id === id
+          ? {
+              ...r,
+              qty: remaining.qty,
+              version: remaining.version,
+              available: Math.max(0, r.available - (r.qty - remaining.qty)),
+            }
+          : r,
+      ),
+    } as L;
+  }
+  const total = old.meta?.total;
+  return {
+    ...old,
+    data: rows.filter((r) => r?.id !== id),
+    ...(old.meta
+      ? { meta: { ...old.meta, total: typeof total === 'number' ? Math.max(0, total - 1) : total } }
+      : {}),
+  } as L;
+}
+
+const STALE_MESSAGE =
+  'This stock changed since the list loaded. The row is up to date now: check the quantity and confirm again.';
 
 interface SuggestResponse {
   readonly algorithm: string | null;
@@ -78,10 +123,14 @@ function PutawayDialog({
   row,
   onClose,
   onDone,
+  onStale,
 }: {
+  /** The task as the grid has it now (kept current while the dialog is open). */
   readonly row: PutawayTaskRow | null;
   readonly onClose: () => void;
-  readonly onDone: () => void;
+  readonly onDone: (id: string, remaining: PutawayRemaining | null) => void;
+  /** Someone else changed the stock: reload the list so the row carries its current version. */
+  readonly onStale?: () => void;
 }) {
   const [code, setCode] = React.useState('');
   const [qtyText, setQtyText] = React.useState(row ? String(row.qty) : '');
@@ -117,7 +166,11 @@ function PutawayDialog({
       const body = wholeLp
         ? { inventoryId: row.id, locationCode: code.trim(), wholeLp: true, version: row.version }
         : { inventoryId: row.id, locationCode: code.trim(), qty: Number(qtyText), version: row.version };
-      const { data } = await apiRequest<{ totalQty: number; locationCode: string }>('/api/putaway/confirm', {
+      const { data } = await apiRequest<{
+        totalQty: number;
+        locationCode: string;
+        remaining?: PutawayRemaining | null;
+      }>('/api/putaway/confirm', {
         method: 'POST',
         body,
       });
@@ -127,9 +180,12 @@ function PutawayDialog({
           ? `LP ${row.lpNumber ?? ''} (${data.totalQty.toLocaleString()} units) moved from ${row.fromLocationCode} to ${data.locationCode}.`
           : `${data.totalQty.toLocaleString()} × ${row.sku} moved from ${row.fromLocationCode} to ${data.locationCode}.`,
       );
-      onDone();
+      onDone(row.id, data.remaining ?? null);
     } catch (e) {
-      setError(errorMessage(e));
+      if (isApiError(e) && e.code === 'CONFLICT') {
+        setError(STALE_MESSAGE);
+        onStale?.();
+      } else setError(errorMessage(e));
       scanRef.current?.select();
     } finally {
       setBusy(false);
@@ -594,6 +650,8 @@ export function PutawayWorklistPage() {
   const can = useCan('inventory.inventory_by_location.transfer_product');
   const canMove = can.allowed;
   const [active, setActive] = React.useState<PutawayTaskRow | null>(null);
+  // The dialog always reads the row as the grid has it now (new qty and version after each confirm).
+  const activeRow = active ? (g.rows.find((r) => r.id === active.id) ?? active) : null;
   const [bulkRows, setBulkRows] = React.useState<readonly PutawayTaskRow[] | null>(null);
   const units = useWaitingUnits(g.rows);
   usePrefetchSuggestions(g.rows, canMove);
@@ -604,6 +662,13 @@ export function PutawayWorklistPage() {
     g.clearSelection();
     g.refetch();
     void qc.invalidateQueries({ queryKey: ['grid'] });
+  };
+  /** One confirm: patch the row at once (new qty and version), then refetch as usual (F-15). */
+  const confirmed = (id: string, remaining: PutawayRemaining | null) => {
+    qc.setQueriesData({ queryKey: ['grid', PUTAWAY_GRID_KEY] }, (old: unknown) =>
+      applyPutawayResult(old, id, remaining),
+    );
+    done();
   };
   const byId = new Map(g.rows.map((r) => [r.id, r]));
   const selectedRows = (ids: readonly string[]) =>
@@ -687,9 +752,13 @@ export function PutawayWorklistPage() {
       {/* Distinct key namespaces: both dialogs are siblings and must never share a key. */}
       <PutawayDialog
         key={active ? `single-${active.id}` : 'single-none'}
-        row={active}
+        row={activeRow}
         onClose={() => setActive(null)}
-        onDone={done}
+        onDone={confirmed}
+        onStale={() => {
+          g.refetch();
+          void qc.invalidateQueries({ queryKey: ['grid', PUTAWAY_GRID_KEY] });
+        }}
       />
       <BulkPutawayDialog
         key={bulkRows ? `bulk-${bulkRows.map((r) => r.id).join(',')}` : 'bulk-none'}

@@ -279,12 +279,37 @@ async function assertMovable(db: AppDb, locationId: string): Promise<void> {
   if (reason) throw validationError(reason, { locationCode: [reason] });
 }
 
+/**
+ * What is left of the task after a confirm: the bucket's new quantity and version (the next
+ * confirm on the same row sends this version), or null when the task left the receiving
+ * location in full. The worklist patches its row with it, so a container can be put away
+ * pallet after pallet without a stale-version 409 (F-15).
+ */
+export interface PutawayRemaining {
+  readonly id: string;
+  readonly qty: number;
+  readonly version: number;
+}
+
+async function remainingOf(db: AppDb, id: string): Promise<PutawayRemaining | null> {
+  const row = (
+    await db
+      .select({ id: inv.id, qty: inv.onHand, version: inv.version, status: inv.status })
+      .from(inv)
+      .where(eq(inv.id, id))
+      .limit(1)
+  )[0];
+  return row && row.qty > 0 && row.status === 'Stock'
+    ? { id: row.id, qty: row.qty, version: row.version }
+    : null;
+}
+
 export async function confirmPutaway(
   db: AppDb,
   auth: AuthContext,
   ctx: DomainCtx,
   input: z.infer<typeof confirmPutawaySchema>,
-): Promise<TransferResult & { readonly locationCode: string }> {
+): Promise<TransferResult & { readonly locationCode: string; readonly remaining: PutawayRemaining | null }> {
   const b = await bucketInScope(db, auth, input.inventoryId);
   await assertMovable(db, b.locationId);
   const target = await resolveTarget(db, b.warehouseId, input.locationCode, b.locationId);
@@ -304,6 +329,7 @@ export async function confirmPutaway(
         note: 'Putaway',
       })),
       locationCode: target.code,
+      remaining: null,
     };
   }
   const result = await transferProduct(db, ctx, {
@@ -313,7 +339,7 @@ export async function confirmPutaway(
     version: input.version,
     note: 'Putaway',
   });
-  return { ...result, locationCode: target.code };
+  return { ...result, locationCode: target.code, remaining: await remainingOf(db, b.id) };
 }
 
 /* ----------------------------------------------------------------- bulk putaway */
