@@ -31,8 +31,10 @@ import {
   availabilityByKey,
   availabilityKey,
   componentAvailability,
+  locationsHeldForOrders,
   type ComponentAvailability,
 } from './work-orders-availability';
+import { isPickFace } from '@/lib/grid-defs/work-orders/source-suggest';
 import type { Tx } from '@/server/domain/types';
 import { withWriteTx } from '@/server/db/sql';
 
@@ -539,6 +541,12 @@ export interface StockBucket {
   readonly status: string;
   /** Code of the open count plan that locks the bucket's location (stock can't move out), or null. */
   readonly lockedBy: string | null;
+  /** The location is a pick face (Auto-assign uses storage first, F-16). */
+  readonly pickFace: boolean;
+  /** The location holds stock allocated to open orders (Auto-assign uses it last, F-16). */
+  readonly heldForOrders: boolean;
+  /** The location is locked, inactive or flagged "prevent allocation" (never auto-assigned). */
+  readonly blocked: boolean;
 }
 
 export const MAX_SOURCE_PRODUCTS = 50;
@@ -556,7 +564,7 @@ export async function listStockBucketsFor(
   if (ids.length === 0) return out;
   const i = schema.inventory;
   const rows = await db
-    .select({ i, code: schema.locations.code, lp: schema.licensePlates.number })
+    .select({ i, loc: schema.locations, lp: schema.licensePlates.number })
     .from(i)
     .innerJoin(schema.locations, eq(schema.locations.id, i.locationId))
     .leftJoin(schema.licensePlates, eq(schema.licensePlates.id, i.lpId))
@@ -575,11 +583,12 @@ export async function listStockBucketsFor(
   const locks = new Map<string, string | null>();
   for (const r of rows)
     if (!locks.has(r.i.locationId)) locks.set(r.i.locationId, await countLockFor(db, r.i.locationId));
+  const held = await locationsHeldForOrders(db as unknown as Tx, [...locks.keys()]);
   for (const r of rows) {
     (out[r.i.productId] ??= []).push({
       id: r.i.id,
       locationId: r.i.locationId,
-      locationCode: r.code,
+      locationCode: r.loc.code,
       lpId: r.i.lpId,
       lpNumber: r.lp ?? null,
       lotNumber: r.i.lotNumber,
@@ -589,6 +598,9 @@ export async function listStockBucketsFor(
       freeQty: r.i.onHand - r.i.allocated,
       status: r.i.status,
       lockedBy: locks.get(r.i.locationId) ?? null,
+      pickFace: isPickFace(r.loc),
+      heldForOrders: held.has(r.i.locationId),
+      blocked: r.loc.isLocked || r.loc.preventAllocation || !r.loc.isActive,
     });
   }
   return out;

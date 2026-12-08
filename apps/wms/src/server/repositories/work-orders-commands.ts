@@ -40,7 +40,8 @@ import {
   type DisassembleStockInput,
 } from '@/lib/grid-defs/work-orders/work-order-model';
 import { recordWorkOrderException, transitionWorkOrder } from './work-orders-adapters';
-import { classifyFree, freeStockRows } from './work-orders-availability';
+import { classifyFree, freeStockRows, locationsHeldForOrders } from './work-orders-availability';
+import { isPickFace, sourceTier } from '@/lib/grid-defs/work-orders/source-suggest';
 import {
   defaultKittingLocation,
   patchWorkOrder,
@@ -111,12 +112,29 @@ interface SourceFilter {
   readonly expiryDate: string | null;
 }
 
+/** A free component bucket and its sourcing tier (0 storage ... 3 pick face holding order stock, F-16). */
+interface SourcedCandidate extends AllocationCandidate {
+  readonly tier: number;
+}
+
+/** Stable sort by tier: the order within a tier (FEFO, or the allocation rule's) is kept. */
+const byTier = <C extends SourcedCandidate>(list: readonly C[]): C[] =>
+  list
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => a.c.tier - b.c.tier || a.i - b.i)
+    .map((x) => x.c);
+
+/**
+ * Free buckets of a component. Without a chosen location, storage and reserve stock comes before
+ * pick faces, and locations holding stock allocated to open orders come last, so a build does not
+ * drain the pick faces open orders rely on (F-16). Allocated units are never free.
+ */
 async function candidatesFor(
   tx: Tx,
   wo: WorkOrderRecord,
   productId: string,
   f: SourceFilter,
-): Promise<AllocationCandidate[]> {
+): Promise<SourcedCandidate[]> {
   const i = schema.inventory;
   const rows = await tx
     .select({ bucket: i, location: schema.locations, lpNumber: schema.licensePlates.number })
@@ -140,7 +158,20 @@ async function candidatesFor(
     )
     .orderBy(asc(i.expiryDate), asc(i.receivedAt), asc(schema.locations.walkingPathPriority));
   // A chosen source location is honoured even when it is flagged "prevent allocation".
-  return rows.filter((r) => !r.location.isLocked && (f.locationId ? true : !r.location.preventAllocation));
+  const usable = rows.filter(
+    (r) => !r.location.isLocked && (f.locationId ? true : !r.location.preventAllocation),
+  );
+  if (f.locationId) return usable.map((r) => ({ ...r, tier: 0 }));
+  const held = await locationsHeldForOrders(
+    tx,
+    usable.map((r) => r.bucket.locationId),
+  );
+  return byTier(
+    usable.map((r) => ({
+      ...r,
+      tier: sourceTier({ pickFace: isPickFace(r.location), heldForOrders: held.has(r.bucket.locationId) }),
+    })),
+  );
 }
 
 /**
@@ -222,7 +253,7 @@ export async function candidateBuckets(
     const all = await candidatesFor(tx, wo, c.componentProductId, c);
     if (!ruled(c, rule)) return all.map((x) => x.bucket);
     const plan = await planCandidates(tx, targetOf(c), rule.rule, all, 0, new Map());
-    return plan.ranked.map((x) => x.bucket);
+    return byTier(plan.ranked).map((x) => x.bucket);
   }
   const seen = new Set<string>();
   const out: Bucket[] = [];
@@ -258,12 +289,21 @@ export async function planComponentSources(
   used: Map<string, number> = new Map(),
 ): Promise<{ slices: Slice[]; free: number }> {
   if (ruled(c, rule)) {
+    // The rule ranks within each tier: storage is used before pick faces (F-16).
     const all = await candidatesFor(tx, wo, c.componentProductId, c);
-    const plan = await planCandidates(tx, targetOf(c), rule.rule, all, need, used);
-    return {
-      slices: plan.takes.map((t) => ({ bucket: t.candidate.bucket, qty: t.qty })),
-      free: plan.ranked.reduce((s, x) => s + freeOf(x.bucket), 0),
-    };
+    const slices: Slice[] = [];
+    let free = 0;
+    let left = need;
+    for (const tier of [...new Set(all.map((x) => x.tier))].sort((a, b) => a - b)) {
+      const group = all.filter((x) => x.tier === tier);
+      const plan = await planCandidates(tx, targetOf(c), rule.rule, group, Math.max(0, left), used);
+      for (const t of plan.takes) {
+        slices.push({ bucket: t.candidate.bucket, qty: t.qty });
+        left -= t.qty;
+      }
+      free += plan.ranked.reduce((s, x) => s + freeOf(x.bucket), 0);
+    }
+    return { slices, free };
   }
   const buckets = await candidateBuckets(tx, wo, c);
   const free = buckets.reduce((s, b) => s + freeOf(b), 0);
@@ -642,10 +682,12 @@ async function consumeComponent(
     }
   }
   if (left > 0) {
-    for (const b of await candidateBuckets(tx, wo, c)) {
+    // Same plan as picking: chosen rows, else the job type's allocation rule, else FEFO (F-74).
+    const rule = await componentRuleFor(tx, wo);
+    for (const s of (await planComponentSources(tx, wo, c, left, rule)).slices) {
       if (left <= 0) break;
-      const take = Math.min(left, freeOf(b));
-      await ledger.consume(tx, ctx, { inventoryId: b.id, qty: take, type: 'Kitting', refs });
+      const take = Math.min(left, s.qty);
+      await ledger.consume(tx, ctx, { inventoryId: s.bucket.id, qty: take, type: 'Kitting', refs });
       left -= take;
     }
   }
