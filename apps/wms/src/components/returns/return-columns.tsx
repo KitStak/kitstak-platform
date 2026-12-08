@@ -2,8 +2,9 @@
 
 /**
  * Return Orders grid: one row per RMA line. Default order leads with RMA code, status and
- * SKU (so multi-line RMAs read as lines, not duplicates), then the Logiwa columns (Company
- * name included); the KitStaks extras are hidden by default.
+ * SKU (so multi-line RMAs read as lines, not duplicates), then the Logiwa columns. Only the
+ * columns read every day show by default; the rest (Company name, addresses, carrier and
+ * extra dates included) and the KitStaks extras stay in the column chooser.
  */
 import type { ColumnDef } from '@tanstack/react-table';
 import { ChannelCell, DATE_TIME_COLUMN_WIDTH, DateCell, LinkCell } from '@/components/grid/cells';
@@ -32,12 +33,13 @@ const plain = (id: keyof ReturnLineRow & string, header: string, size = 150, hid
   ...(hidden ? { meta: { defaultVisible: false } } : {}),
   cell: ({ getValue }) => text(getValue()),
 });
-const date = (id: keyof ReturnLineRow & string, header: string, dateOnly = false): Col => ({
+const date = (id: keyof ReturnLineRow & string, header: string, dateOnly = false, hidden = false): Col => ({
   id,
   accessorKey: id,
   header,
   size: DATE_TIME_COLUMN_WIDTH,
   minSize: DATE_TIME_COLUMN_WIDTH,
+  ...(hidden ? { meta: { defaultVisible: false } } : {}),
   // Date-only values ("2026-11-20") are local calendar dates: never parsed as UTC midnight.
   cell: ({ getValue }) => (
     <DateCell
@@ -150,22 +152,22 @@ export function buildReturnColumns(): Col[] {
       meta: { clip: false },
       cell: ({ row }) => (row.original.store ? <ChannelCell channel={row.original.store} /> : dash),
     },
-    { ...plain('returnAddress', 'Return address', 240), enableSorting: false },
-    plain('fromCountry', 'From country name', 170),
+    { ...plain('returnAddress', 'Return address', 240, true), enableSorting: false },
+    plain('fromCountry', 'From country name', 170, true),
     qty('requestedQty', 'Requested quantity'),
     qty('returnedQty', 'Returned quantity'),
-    plain('packType', 'Pack type', 100),
+    plain('packType', 'Pack type', 100, true),
     plain('customerName', 'Customer name', 160),
-    plain('carrierName', 'Carrier name', 120),
-    plain('carrierServiceName', 'Carrier shipping option name', 200),
+    plain('carrierName', 'Carrier name', 120, true),
+    plain('carrierServiceName', 'Carrier shipping option name', 200, true),
     plain('trackingNumber', 'Tracking number', 170),
     date('createdAt', 'Return order created date'),
-    plain('createdByName', 'Created by', 140),
-    date('shipmentOrderDate', 'Shipment order date'),
-    date('deliveryDate', 'Shipment order delivery date'),
-    date('expectedReturnDate', 'Expected return date', true),
-    date('actualReturnDate', 'Actual return date'),
-    plain('warehouseCode', 'Warehouse', 110),
+    plain('createdByName', 'Created by', 140, true),
+    date('shipmentOrderDate', 'Shipment order date', false, true),
+    date('deliveryDate', 'Shipment order delivery date', false, true),
+    date('expectedReturnDate', 'Expected return date', true, true),
+    date('actualReturnDate', 'Actual return date', false, true),
+    plain('warehouseCode', 'Warehouse', 110, true),
     plain('clientName', 'Client', 160),
     {
       id: 'tagNames',
@@ -173,6 +175,7 @@ export function buildReturnColumns(): Col[] {
       header: 'Tags',
       size: 150,
       enableSorting: false,
+      meta: { defaultVisible: false },
       cell: ({ getValue }) => {
         const v = getValue() as string | null;
         if (!v) return dash;
@@ -201,8 +204,8 @@ export function buildReturnColumns(): Col[] {
       meta: { clip: false, defaultVisible: false },
       cell: ({ row }) => <StatusPill status={row.original.lineStatus} domain="return" size="sm" />,
     },
-    // Logiwa default column set includes Company name (blank for most B2C returns).
-    plain('companyName', 'Company name', 150),
+    // Logiwa's default column set includes Company name; it is blank for most B2C returns.
+    plain('companyName', 'Company name', 150, true),
     // Available in the column chooser, hidden by default.
     plain('source', 'Source', 110, true),
     plain('disposition', 'Disposition', 120, true),
