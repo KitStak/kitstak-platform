@@ -299,6 +299,22 @@ function Body({
           Someone else saved this connection. Reload to see their changes.
         </Callout>
       ) : null}
+      {form.mappings.length === 0 ? (
+        <Callout
+          variant="attention"
+          title="Link a store location to a warehouse"
+          action={
+            tab === 'warehouse' ? undefined : (
+              <Button size="sm" onClick={() => setTab('warehouse')}>
+                Link a location
+              </Button>
+            )
+          }
+        >
+          KitStak downloads orders, syncs inventory and sends fulfillments by store location. Link at least
+          one location on the Warehouse tab before you can save with orders, inventory or shipments turned on.
+        </Callout>
+      ) : null}
       <UnderlineTabs
         ariaLabel="Connection sections"
         active={tab}
@@ -672,13 +688,6 @@ function Body({
 
       {tab === 'configuration' ? (
         <div className="flex flex-col gap-4">
-          {(st.orders.download || st.inventory.sync || st.shipments.sendShipmentInfo) &&
-          form.mappings.length === 0 ? (
-            <Callout variant="attention" title="Link a location first">
-              Orders, inventory and shipments need at least one store location linked to a warehouse
-              (Warehouse tab).
-            </Callout>
-          ) : null}
           {err('mappings')}
           <Section title="Products" required>
             <Row label="Download products" hint="Creates missing SKUs and links listings.">
