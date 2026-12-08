@@ -237,9 +237,8 @@ export function WorkOrdersPage() {
   React.useEffect(() => {
     setSeen((prev) => new Map([...prev, ...g.rows.map((r) => [r.id, r] as const)]));
   }, [rowsKey]);
-  const selected = g.selectedIds
-    .map((id) => g.rows.find((r) => r.id === id) ?? seen.get(id))
-    .filter((r): r is WorkOrderRow => Boolean(r));
+  // Includes every matching row after "Select all N matching" (F-13).
+  const selected = g.selectedRows;
   const codeOf = (id: string) => seen.get(id)?.code ?? 'work order';
 
   // Deep link: /work-orders?create=1 opens the wizard, but only once permissions say the viewer may

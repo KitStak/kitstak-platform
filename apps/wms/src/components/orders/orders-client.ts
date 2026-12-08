@@ -109,11 +109,42 @@ export async function runBulk(action: OrderBulkAction, body: Record<string, unkn
   return apiFetch<BulkOutcome>(`/api/orders/bulk/${action}`, { method: 'POST', body });
 }
 
+/** Most orders one `/api/orders/bulk/labels` call takes (the server schema's cap). */
+export const LABEL_BATCH_SIZE = 200;
+
+/** Splits ids into runs of at most `size`, in order. */
+export function inBatches<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/**
+ * Labels for any number of orders: "Select all 220 matching" sends them in batches of 200, one
+ * after the other, and returns one merged result (one PDF tab, one result window) (F-13).
+ */
 export async function runLabels(
   action: 'create' | 'void' | 'reprint' | 'return' | 'void-return',
   ids: readonly string[],
 ): Promise<LabelBulkResult> {
-  return apiFetch<LabelBulkResult>('/api/orders/bulk/labels', { method: 'POST', body: { action, ids } });
+  const batches = inBatches(ids, LABEL_BATCH_SIZE);
+  if (batches.length <= 1)
+    return apiFetch<LabelBulkResult>('/api/orders/bulk/labels', { method: 'POST', body: { action, ids } });
+  const succeeded: string[] = [];
+  const failed: LabelBulkResult['failed'][number][] = [];
+  const outcomes: LabelBulkResult['outcomes'][number][] = [];
+  const fileIds: string[] = [];
+  for (const batch of batches) {
+    const part = await apiFetch<LabelBulkResult>('/api/orders/bulk/labels', {
+      method: 'POST',
+      body: { action, ids: batch },
+    });
+    succeeded.push(...part.succeeded);
+    failed.push(...part.failed);
+    outcomes.push(...(part.outcomes ?? []));
+    fileIds.push(...(part.fileIds ?? []));
+  }
+  return { succeeded, failed, outcomes, fileIds };
 }
 
 export async function fetchPrintRecords(type: string, ids: readonly string[]): Promise<PrintRecordsResult> {

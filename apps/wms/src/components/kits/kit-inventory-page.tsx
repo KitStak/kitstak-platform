@@ -214,9 +214,8 @@ export function KitInventoryPage() {
   React.useEffect(() => {
     setSeen((prev) => new Map([...prev, ...g.rows.map((r) => [r.id, r] as const)]));
   }, [rowsKey]);
-  const selected = g.selectedIds
-    .map((id) => g.rows.find((r) => r.id === id) ?? seen.get(id))
-    .filter((r): r is KitInventoryRow => Boolean(r));
+  // Includes every matching row after "Select all N matching" (F-13).
+  const selected = g.selectedRows;
   const reason = createWoReason(selected);
   const updatedAt = stamp.data?.data.updatedAt ?? g.rows[0]?.updatedAt ?? null;
   // One time-zone policy: the warehouse zone with a suffix (the listed warehouse when there is one).

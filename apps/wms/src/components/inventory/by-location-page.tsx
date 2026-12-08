@@ -115,7 +115,8 @@ export function ByLocationPage() {
   const can = usePermissions();
   const fields = useInventoryFilterFields(BY_LOCATION_DEF.fields);
   const g = useGrid<BucketRow>({ gridKey: BY_LOCATION_GRID_KEY, path: '/api/inventory/by-location', fields });
-  const rowsFor = useRowCache(g.rows);
+  // The cache also holds every matching row after "Select all N matching" (F-13).
+  const rowsFor = useRowCache([...g.rows, ...g.selectedRows]);
 
   const [details, setDetails] = React.useState<BucketRow | null>(null);
   const [quantity, setQuantity] = React.useState<{ row: BucketRow; mode: QuantityMode } | null>(null);
