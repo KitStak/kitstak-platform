@@ -74,6 +74,7 @@ import { RailCard } from '../wizard/order-summary';
 import { orderTotals } from '../wizard/order-form-model';
 
 import { CHECKING_PERMISSIONS, useOrderPermissions } from '../use-order-permissions';
+import { downloadOrderCharges } from './billing-charges-download';
 
 export function rowFromDetail(d: OrderDetail): OrderRow {
   const o = d.order;
@@ -656,17 +657,6 @@ export function JobsCard({ detail, onChanged }: OrderDetailRailProps) {
   );
 }
 
-interface Charge {
-  readonly feeName: string;
-  readonly operationType: string;
-  readonly sku: string | null;
-  readonly quantity: number;
-  readonly unitPrice: number;
-  readonly totalPrice: number;
-  readonly activityDate: string | null;
-  readonly reportCode: string;
-}
-
 /** The papers KitStak prints for an order, under the uploaded documents. Only what can be printed now. */
 export function OrderPrintouts({ detail }: { readonly detail: OrderDetail }) {
   const perms = useOrderPermissions();
@@ -806,49 +796,7 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
   const downloadCharges = async () => {
     setBusy('billing');
     try {
-      const rows = await apiFetch<readonly Charge[]>(`/api/orders/${o.id}/billing-charges`);
-      if (rows.length === 0) {
-        toast.info(
-          'No billing charges yet',
-          `No billing report has charged ${o.code} so far. Charges appear after the next billing calculation.`,
-        );
-        return;
-      }
-      const head = [
-        'Bill number',
-        'Fee',
-        'Operation',
-        'SKU',
-        'Quantity',
-        'Unit price',
-        'Total',
-        'Activity date',
-      ];
-      const body = rows.map((r) => [
-        r.reportCode,
-        r.feeName,
-        r.operationType,
-        r.sku ?? '',
-        r.quantity,
-        r.unitPrice.toFixed(2),
-        r.totalPrice.toFixed(2),
-        r.activityDate ?? '',
-      ]);
-      const csv = [head, ...body]
-        .map((r) =>
-          r
-            .map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v)))
-            .join(','),
-        )
-        .join('\r\n');
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${o.code}-billing-charges.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      toast.error('Download failed', errorMessage(error));
+      await downloadOrderCharges(o);
     } finally {
       setBusy(null);
     }
