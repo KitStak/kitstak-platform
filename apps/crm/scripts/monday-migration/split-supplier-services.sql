@@ -1,6 +1,9 @@
 -- One-off (2026-12-08): give Lauren Sage her own organization, "Team 1 Supplier Services".
 --
 -- Runs as ONE transaction (a single DO block): either every step lands or none does.
+-- Ran on production 2026-12-08, split in two calls (steps 1-3, then steps 4-5) because the
+-- database tool asks for confirmation on UPDATE/DELETE. Verified after: 17 boards, 163 items,
+-- 1 task copied; Lauren is deactivated:admin in Team1 and admin in the new org.
 --  1. Creates the org (slug team-1-supplier-services) with CRM + Projects (manual entitlements).
 --     Members: Mike (owner), Lauren (admin). Bryan, Franky, Chris and Tyler are added as
 --     SWITCHED OFF members ('deactivated:member'): they cannot sign in to this org and use no seat,
