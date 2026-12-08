@@ -14,6 +14,7 @@ import { encryptCredentials } from '@/server/integrations/crypto';
 import { runChannelMethod } from '@/server/integrations/runtime/channel-runtime';
 import type { AuthContext } from '@/server/auth/context';
 import { getChannelConnection, listChannelConnections } from '@/server/repositories/channels';
+import { getRun } from '@/server/repositories/integration-logs';
 import { createWorld, type World } from '../foundation/domain/fixtures';
 
 let w: World;
@@ -493,5 +494,38 @@ describe('F-56: Last order on the channel row', () => {
       .where(eq(schema.shipmentOrders.storeOrderNumber, '#1024'));
     expect((await row(c.id))?.lastOrderAt).toBeNull();
     expect((await getChannelConnection(w.db, auth(), c.id)).counts.orders).toBe(0);
+  });
+});
+
+describe('F-57: run detail', () => {
+  const auth = () => {
+    const scope = { warehouseIds: [w.warehouseId], clientIds: 'all' as const };
+    return {
+      scope,
+      viewScope: scope,
+      permissions: new Set<string>(),
+      restrictions: [],
+      user: { id: w.userId },
+      context: { warehouseId: null, clientId: null },
+    } as unknown as AuthContext;
+  };
+
+  it('splits a download into imported, store changes applied and failed', async () => {
+    const { method } = await shopifyStore();
+    feed = [shopifyOrder(5031, '#1031', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 3 }])];
+    await download(method.id);
+
+    feed = [
+      shopifyOrder(5031, '#1031', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 3, current: 2 }], {
+        updated_at: '2026-12-05T18:35:00-06:00',
+      }),
+      shopifyOrder(5032, '#1032', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }]),
+      shopifyOrder(5033, '#1033', [{ id: 1, sku: 'NOT-A-SKU', quantity: 1 }]),
+    ];
+    const run = await download(method.id);
+    expect(run.runId).toBeTruthy();
+    const d = await getRun(w.db, auth(), run.runId as string, 1, 50, false);
+    expect(d.breakdown).toEqual({ imported: 1, storeChanges: 1, failed: 1 });
+    expect(d.items.map((i) => i.storeOrderNumber).sort()).toEqual(['#1031', '#1032', '#1033']);
   });
 });

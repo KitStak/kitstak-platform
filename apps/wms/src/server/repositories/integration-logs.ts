@@ -271,6 +271,17 @@ export interface RunItemRow {
   readonly orderId: string | null;
 }
 
+/**
+ * What a run did, from its items. Store changes are orders downloaded before that the store
+ * cancelled or edited (Download Orders writes `storeChange` on those items); imported is every
+ * other successful item.
+ */
+export interface RunBreakdown {
+  readonly imported: number;
+  readonly storeChanges: number;
+  readonly failed: number;
+}
+
 export async function getRun(
   db: AppDb,
   auth: AuthContext,
@@ -278,7 +289,7 @@ export async function getRun(
   page: number,
   pageSize: number,
   onlyErrors: boolean,
-): Promise<{ run: RunRow; items: RunItemRow[]; total: number }> {
+): Promise<{ run: RunRow; items: RunItemRow[]; total: number; breakdown: RunBreakdown }> {
   const row = assertFound(
     (
       await db
@@ -300,6 +311,17 @@ export async function getRun(
         .where(where)
         .limit(1)
     )[0]?.n ?? 0;
+  const storeChange = sql`((${it.properties})::jsonb ->> 'storeChange') IS NOT NULL`;
+  const counts = (
+    await db
+      .select({
+        storeChanges: sql<number>`count(*) FILTER (WHERE ${it.success} AND ${storeChange})`,
+        imported: sql<number>`count(*) FILTER (WHERE ${it.success} AND NOT ${storeChange})`,
+        failed: sql<number>`count(*) FILTER (WHERE NOT ${it.success})`,
+      })
+      .from(it)
+      .where(eq(it.runId, id))
+  )[0];
   const orderIdSql = sql<
     string | null
   >`(SELECT o.id FROM shipment_orders o WHERE o.code = ((${it.properties})::jsonb ->> 'orderCode') LIMIT 1)`;
@@ -313,6 +335,11 @@ export async function getRun(
   return {
     run: toRunRow(row),
     total: Number(total),
+    breakdown: {
+      imported: Number(counts?.imported ?? 0),
+      storeChanges: Number(counts?.storeChanges ?? 0),
+      failed: Number(counts?.failed ?? 0),
+    },
     items: items.map(({ i, orderId }) => ({
       id: i.id,
       success: i.success,
