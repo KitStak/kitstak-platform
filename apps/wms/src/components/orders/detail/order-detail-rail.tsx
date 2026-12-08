@@ -28,6 +28,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
+import { shipmentCarrierText } from '@/lib/carrier-label';
 import { useFormat } from '@/lib/format';
 import { ORDER_BULK_PERMISSIONS, ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
 import { Button } from '@/components/ui/button';
@@ -42,7 +43,7 @@ import {
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spinner } from '@/components/ui/spinner';
 import { usePermissionSet } from '@/lib/permissions-client';
-import { TERMINAL_ORDER_STATUSES } from './order-detail-tabs';
+import { TERMINAL_ORDER_STATUSES, TestLabelTag } from './order-detail-tabs';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason, Tooltip } from '@/components/ui/tooltip';
 import { ChangeLogDrawer, PrintOptionsModal } from '@/components/shared';
@@ -842,8 +843,11 @@ export function DocumentsCards({ detail, onChanged }: OrderDetailRailProps) {
                   <StatusPill status={s.labelStatus} size="sm" />
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs text-secondary">
-                  <span className="truncate">
-                    {s.carrierCode} · {s.serviceName} · Pkg {s.packageSeq}
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate" title={shipmentCarrierText(s)}>
+                      {shipmentCarrierText(s)} · Pkg {s.packageSeq}
+                    </span>
+                    {s.isSandbox ? <TestLabelTag /> : null}
                   </span>
                   <span className="flex shrink-0 items-center">
                     <Button
