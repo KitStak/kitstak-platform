@@ -20,9 +20,16 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+// Every action is granted, except Integration Logs view when a test turns it off.
+const access = vi.hoisted(() => ({ logs: true }));
 vi.mock('@/components/integrations/shared/shared', async (importActual) => ({
   ...(await importActual<typeof import('@/components/integrations/shared/shared')>()),
-  usePagePerms: () => ({ create_setup: true, edit_setup: true, delete_setup: true, loading: false }),
+  usePagePerms: (page: string, actions: readonly string[]) => ({
+    ...Object.fromEntries(
+      actions.map((a) => [a, page === 'integrations.integration_logs' ? access.logs : true]),
+    ),
+    loading: false,
+  }),
 }));
 
 import { ChannelConnectionsPage } from '@/components/integrations/channels/channel-connections-page';
@@ -81,6 +88,7 @@ const run: RunRow = {
 };
 
 beforeEach(() => {
+  access.logs = true;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL) => {
@@ -151,5 +159,18 @@ describe('F-57: channel history runs open their detail', () => {
       '1 imported · 1 updated from store changes · 1 failed',
     );
     expect(within(dialog).getByText('SKU not found: NOT-A-SKU')).toBeTruthy();
+  });
+
+  it('hides recent runs, and does not ask for them, without Integration Logs view', async () => {
+    access.logs = false;
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'bluebird-main' }));
+    expect(await screen.findByText('Channel methods')).toBeTruthy();
+    expect(screen.queryByText('Recent runs')).toBeNull();
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => new URL(String(input), 'http://localhost').pathname);
+    expect(asked).not.toContain('/api/integration-logs/history');
   });
 });

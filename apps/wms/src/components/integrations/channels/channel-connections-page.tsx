@@ -61,6 +61,7 @@ import { ConnectStoreDrawer } from './connect-store-drawer';
 import { EditStoreDrawer } from './edit-store-drawer';
 
 const PERMS = ['create_setup', 'edit_setup', 'delete_setup'] as const;
+const LOG_PERMS = ['view'] as const;
 
 function DetailsDrawer({
   id,
@@ -74,6 +75,9 @@ function DetailsDrawer({
   readonly canEdit: boolean;
 }) {
   const dates = useModuleDates();
+  // Runs come from the Integration Logs API: without its view permission the section is hidden.
+  // Wait for permissions to load, so a user without access never sees a failed request.
+  const logs = usePagePerms('integrations.integration_logs', LOG_PERMS);
   const q = useApiQuery<ChannelConnectionDetail>(
     ['channel-connection', id ?? ''],
     id ? `/api/channels/${id}` : null,
@@ -178,7 +182,7 @@ function DetailsDrawer({
               ))}
             </ul>
           </section>
-          <RecentRuns connectionId={d.id} storeName={d.storeName} />
+          {logs.view && !logs.loading ? <RecentRuns connectionId={d.id} storeName={d.storeName} /> : null}
         </div>
       )}
     </Drawer>
