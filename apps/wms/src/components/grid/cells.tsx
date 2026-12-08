@@ -83,6 +83,11 @@ export function ExternalFilterLink({
 export const DATE_TIME_COLUMN_WIDTH = 172;
 /** Fits the widest priority pill ("⇈ Urgent") plus padding. */
 export const PRIORITY_COLUMN_WIDTH = 104;
+/**
+ * Fits the longest tracking number in full: a 22 digit USPS IMpb or an 18 character UPS 1Z number
+ * at 13px, plus cell padding. A cut-off tracking number can't be read off or compared (F-60).
+ */
+export const TRACKING_COLUMN_WIDTH = 220;
 
 export function DateCell({
   value,

@@ -5,7 +5,7 @@ section: Views
 order: 40
 ---
 
-The **Table** tab shows a project's tasks as a spreadsheet. Every field is a column, custom fields included. Edit any cell in place, sort and group by columns, and download what you see as a CSV file.
+The **Table** view shows a project's tasks as a spreadsheet. Every field is a column, custom fields included. Edit any cell in place, sort and group by columns, and download what you see as a CSV file.
 
 ## Before you start
 

@@ -115,6 +115,16 @@ export function MegaMenuBar({
   const activeKey = activeMenuKey(menus, pathname);
   const dashboardActive = pathname === dashboardHref || pathname.startsWith(`${dashboardHref}/`);
   const [value, setValue] = React.useState('');
+  // How the open menu was opened. Hover opens a menu after MENU_OPEN_DELAY_MS, and Radix toggles on
+  // click, so the click that followed a hover used to close the menu it meant to open (F-59).
+  const openedByHover = React.useRef(false);
+  const clicking = React.useRef(false);
+  const changeValue = (next: string): void => {
+    // The hover timer can fire after a click already opened the same menu; that is not a hover open.
+    if (next !== value) openedByHover.current = Boolean(next) && !clicking.current;
+    clicking.current = false;
+    setValue(next);
+  };
   const [lastPath, setLastPath] = React.useState(pathname);
   if (lastPath !== pathname) {
     // Close any open menu after navigation (state adjusted during render, no effect).
@@ -125,7 +135,7 @@ export function MegaMenuBar({
   return (
     <NavigationMenu.Root
       value={value}
-      onValueChange={setValue}
+      onValueChange={changeValue}
       delayDuration={MENU_OPEN_DELAY_MS}
       skipDelayDuration={300}
       aria-label="Main navigation"
@@ -150,6 +160,16 @@ export function MegaMenuBar({
             <NavigationMenu.Item key={menu.key} value={menu.key} className="relative">
               <NavigationMenu.Trigger
                 className={cn(triggerClass, active ? 'text-fg' : 'text-fg-secondary hover:text-fg')}
+                onClick={(event) => {
+                  if (value === menu.key && openedByHover.current) {
+                    // The panel is already open from hover: this click opens it, so keep it open.
+                    // A second click closes it as usual.
+                    event.preventDefault();
+                    openedByHover.current = false;
+                    return;
+                  }
+                  clicking.current = true;
+                }}
               >
                 {menu.label}
                 <ChevronDown
