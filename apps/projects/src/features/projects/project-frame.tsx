@@ -18,6 +18,7 @@ import { routes } from '@/lib/routes';
 import { starProjectAction } from '@/server/actions/projects';
 import { ProjectHealthBadge } from './health';
 import { useCustomer360 } from '@/features/integrations/customer-360-strip';
+import { headerShowsMembers } from './frame-chrome';
 import { useCurrentProject } from './project-context';
 import { VIEW_LABELS, frameLocation, frameTabs, type FrameTab } from './project-tabs-model';
 import { VIEW_ICONS, ViewSwitcher, tabClass, useLastView } from './view-switcher';
@@ -260,7 +261,10 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
             </div>
           </div>
           <div className="flex items-center gap-2 max-sm:hidden">
-            <AvatarGroup className="hidden -space-x-1 sm:flex" people={project.members.map((m) => ({ id: m.userId, name: m.person.name, src: m.person.image }))} max={4} size="md" />
+            {/* Overview lists the members in its People panel, so the avatars are not drawn twice. */}
+            {headerShowsMembers(tab) ? (
+              <AvatarGroup className="hidden -space-x-1 sm:flex" people={project.members.map((m) => ({ id: m.userId, name: m.person.name, src: m.person.image }))} max={4} size="md" />
+            ) : null}
             {capabilities['project:update'] ? (
               <Link href={`${routes.projectTab(project.key, 'settings')}?section=members`} className="hidden sm:block">
                 <Button variant="secondary" size="sm" leadingIcon={<Users aria-hidden />}>
