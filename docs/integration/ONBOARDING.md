@@ -49,6 +49,9 @@ celebration.
 **WMS live warehouse:** once an order has shipped, the warehouse is past setup, so the WMS
 hides the finished guide and its "Your warehouse is ready" line:
 `visible = !dismissed && (!allDone || (seenRow && !shipped))`. Open steps still show.
+Help > Setup guide opens `/dashboard?guide=open`, which shows the guide whatever `visible` says:
+a complete guide as the finished checklist ("All set", every step ticked, a close button). For
+admins it also restores a dismissed, unfinished guide.
 
 **Portal exception:** the Portal's guide lives only in Organization settings
 (`/settings/organization#setup`), where it always shows, with no dismiss control and no
