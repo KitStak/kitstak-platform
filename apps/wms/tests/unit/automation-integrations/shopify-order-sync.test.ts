@@ -12,6 +12,9 @@ import { allocateOrders } from '@/server/domain/allocation';
 import { ledger } from '@/server/domain/ledger';
 import { encryptCredentials } from '@/server/integrations/crypto';
 import { runChannelMethod } from '@/server/integrations/runtime/channel-runtime';
+import type { AuthContext } from '@/server/auth/context';
+import { getChannelConnection, listChannelConnections } from '@/server/repositories/channels';
+import { getRun } from '@/server/repositories/integration-logs';
 import { createWorld, type World } from '../foundation/domain/fixtures';
 
 let w: World;
@@ -433,5 +436,96 @@ describe('F-48: Shopify order edits', () => {
     ];
     await download(method.id);
     expect((await notesOf(o.id)).filter((n) => /price changed/.test(n))).toHaveLength(2);
+  });
+});
+
+describe('F-56: Last order on the channel row', () => {
+  const auth = () => {
+    const scope = { warehouseIds: [w.warehouseId], clientIds: 'all' as const };
+    return {
+      scope,
+      viewScope: scope,
+      permissions: new Set<string>(),
+      restrictions: [],
+      user: { id: w.userId },
+      context: { warehouseId: null, clientId: null },
+    } as unknown as AuthContext;
+  };
+  const row = async (id: string) =>
+    (await listChannelConnections(w.db, auth(), 'shopify')).find((r) => r.id === id);
+
+  it('shows the newest imported order', async () => {
+    const { c, method } = await shopifyStore();
+    expect((await row(c.id))?.lastOrderAt).toBeNull();
+    feed = [
+      shopifyOrder(5021, '#1021', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }]),
+      shopifyOrder(5022, '#1022', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }], {
+        created_at: '2026-12-05T19:30:00-06:00',
+      }),
+    ];
+    expect((await download(method.id)).success).toBe(2);
+    expect((await row(c.id))?.lastOrderAt).toBe('2026-12-05T19:30:00-06:00');
+  });
+
+  it('counts orders the download matched by store name when they are not linked to this connection', async () => {
+    // The store was connected before, and that connection was deleted: its orders stay but lose the link.
+    const { c, method } = await shopifyStore();
+    feed = [shopifyOrder(5023, '#1023', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }])];
+    await download(method.id);
+    await w.db
+      .update(schema.shipmentOrders)
+      .set({ channelConnectionId: null })
+      .where(eq(schema.shipmentOrders.storeOrderNumber, '#1023'));
+
+    const run = await download(method.id);
+    expect(run.error).toBe(0);
+    expect(await w.db.select().from(schema.shipmentOrders)).toHaveLength(1);
+    expect((await row(c.id))?.lastOrderAt).toBe('2026-12-05T18:00:00-06:00');
+    expect((await getChannelConnection(w.db, auth(), c.id)).counts.orders).toBe(1);
+  });
+
+  it('ignores unlinked orders from another store', async () => {
+    const { c, method } = await shopifyStore();
+    feed = [shopifyOrder(5024, '#1024', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }])];
+    await download(method.id);
+    await w.db
+      .update(schema.shipmentOrders)
+      .set({ channelConnectionId: null, storeName: 'other-store' })
+      .where(eq(schema.shipmentOrders.storeOrderNumber, '#1024'));
+    expect((await row(c.id))?.lastOrderAt).toBeNull();
+    expect((await getChannelConnection(w.db, auth(), c.id)).counts.orders).toBe(0);
+  });
+});
+
+describe('F-57: run detail', () => {
+  const auth = () => {
+    const scope = { warehouseIds: [w.warehouseId], clientIds: 'all' as const };
+    return {
+      scope,
+      viewScope: scope,
+      permissions: new Set<string>(),
+      restrictions: [],
+      user: { id: w.userId },
+      context: { warehouseId: null, clientId: null },
+    } as unknown as AuthContext;
+  };
+
+  it('splits a download into imported, store changes applied and failed', async () => {
+    const { method } = await shopifyStore();
+    feed = [shopifyOrder(5031, '#1031', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 3 }])];
+    await download(method.id);
+
+    feed = [
+      shopifyOrder(5031, '#1031', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 3, current: 2 }], {
+        updated_at: '2026-12-05T18:35:00-06:00',
+      }),
+      shopifyOrder(5032, '#1032', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }]),
+      shopifyOrder(5033, '#1033', [{ id: 1, sku: 'NOT-A-SKU', quantity: 1 }]),
+    ];
+    const run = await download(method.id);
+    expect(run.runId).toBeTruthy();
+    const d = await getRun(w.db, auth(), run.runId as string, 1, 50, false);
+    expect(d.breakdown).toEqual({ imported: 1, storeChanges: 1, failed: 1 });
+    expect(d.items.map((i) => i.storeOrderNumber).sort()).toEqual(['#1031', '#1032', '#1033']);
   });
 });

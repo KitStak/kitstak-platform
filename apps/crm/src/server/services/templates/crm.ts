@@ -332,7 +332,13 @@ export const DEALS_TEMPLATE: BoardTemplate = {
     { key: 'closed_lost', title: 'Closed lost', color: 'red', collapsedDefault: true },
   ],
   views: [
-    { type: 'table', name: 'Main table', config: {}, isDefault: true },
+    {
+      type: 'table',
+      name: 'Main table',
+      // Fewer columns on a new board. They stay on the board, so the Hide menu brings them back.
+      config: { hiddenColumnKeys: ['timeline', 'next_step', 'source', 'last_updated'] },
+      isDefault: true,
+    },
     {
       type: 'kanban',
       name: 'Pipeline',
