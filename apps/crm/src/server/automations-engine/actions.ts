@@ -81,6 +81,28 @@ export async function executeAction(
       });
       return { type: action.type, detail: { notified: notified.length } };
     }
+    case 'send_email': {
+      // Stored as an automation notification that carries the email. The notification email run
+      // sends it on its own, so nothing is mailed if this request rolls back.
+      const recipients = new Set(action.config.userIds);
+      if (action.config.peopleColumnKey)
+        for (const id of peopleIn(item.values[action.config.peopleColumnKey])) recipients.add(id);
+      const subject = renderTemplate(action.config.subject, vars);
+      const emailed = await notify(ctx, {
+        kind: 'automation',
+        recipients: [...recipients],
+        boardId: board.id,
+        itemId: item.id,
+        includeActor: true,
+        payload: {
+          message: subject,
+          itemName: item.name,
+          boardName: board.name,
+          email: { subject, body: renderTemplate(action.config.body, vars) },
+        },
+      });
+      return { type: action.type, detail: { emailed: emailed.length } };
+    }
     case 'assign_person': {
       const additions = new Set(action.config.userIds);
       if (action.config.assignActor && input.triggeredBy) additions.add(input.triggeredBy);
