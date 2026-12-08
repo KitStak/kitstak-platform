@@ -386,7 +386,7 @@ export function ReturnWithRma({
       const { data } = await apiRequest<ReturnDetail>(`/api/returns/${id}`);
       setRma(data);
       setCandidates(null);
-      cap.reset(itemsFromRma(data.lines));
+      cap.reset(itemsFromRma(data.lines, { restock: data.restock }));
       beepOk();
       requestAnimationFrame(() => itemRef.current?.focus());
     },

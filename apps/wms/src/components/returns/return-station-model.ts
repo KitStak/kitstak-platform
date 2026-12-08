@@ -100,8 +100,16 @@ function trackingOf(l: {
   };
 }
 
-/** Capture rows for the open lines of an RMA (quantity starts at 0 until scanned). */
-export function itemsFromRma(lines: readonly RmaLineInput[]): CaptureItem[] {
+/**
+ * Capture rows for the open lines of an RMA (quantity starts at 0 until scanned). Each row starts
+ * as Restock, or as Quarantine (held for inspection) when the RMA was created with Restock off
+ * (F-26). The operator can still change the disposition per item.
+ */
+export function itemsFromRma(
+  lines: readonly RmaLineInput[],
+  opts: { readonly restock?: boolean } = {},
+): CaptureItem[] {
+  const disposition: ReturnDisposition = opts.restock === false ? 'Quarantine' : 'Restock';
   return lines
     .filter((l) => l.requestedQty - l.returnedQty > 0)
     .map((l) => ({
@@ -114,7 +122,7 @@ export function itemsFromRma(lines: readonly RmaLineInput[]): CaptureItem[] {
       scanCodes: [l.sku.toLowerCase()],
       remaining: l.requestedQty - l.returnedQty,
       quantity: 0,
-      disposition: 'Restock',
+      disposition,
       damageReasonId: null,
       actualReturnReasonId: null,
       note: '',

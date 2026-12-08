@@ -95,6 +95,33 @@ WHERE EXISTS (SELECT 1 FROM __TENANT__.lookup_values)
   )
 ON CONFLICT DO NOTHING`;
 
+/**
+ * F-26: eight more customer return reasons (the starter list had six). Data, not DDL, added like
+ * 0003: only to a schema whose global return reasons were seeded (an empty schema gets them from
+ * the seed), and a name already there in any letter case is skipped. Admins edit the list in
+ * Settings > Data setup > Return process. Kept in step with RETURN_REASONS_ADDED in the seed.
+ */
+const MORE_RETURN_REASONS = `
+INSERT INTO __TENANT__.lookup_values (id, type, name, sort_order, is_active, created_at, updated_at)
+SELECT gen_random_uuid()::text, 'return_reason', r.name,
+  (SELECT coalesce(max(sort_order), -1) FROM __TENANT__.lookup_values WHERE type = 'return_reason') + r.ord,
+  true, stamp.at, stamp.at
+FROM (VALUES
+  ('Wrong item sent', 1), ('Missing parts or accessories', 2), ('Arrived too late', 3),
+  ('No longer needed', 4), ('Quality not as expected', 5), ('Better price elsewhere', 6),
+  ('Duplicate order', 7), ('Refused or undeliverable', 8)
+) AS r(name, ord)
+CROSS JOIN (SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at) stamp
+WHERE EXISTS (
+    SELECT 1 FROM __TENANT__.lookup_values
+    WHERE type = 'return_reason' AND client_id IS NULL AND warehouse_id IS NULL
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM __TENANT__.lookup_values x
+    WHERE x.type = 'return_reason' AND lower(x.name) = lower(r.name)
+  )
+ON CONFLICT DO NOTHING`;
+
 /** Append-only. See the module comment. */
 export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
   { name: '0001_search_trgm_indexes', sql: SEARCH_TRGM_INDEXES },
@@ -148,6 +175,17 @@ ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note tex
     name: '0014_receipt_case_weight',
     sql: `ALTER TABLE __TENANT__.receipts ADD COLUMN IF NOT EXISTS case_weight_lb double precision`,
   },
+  {
+    // F-26: the restock flag set at Create RMA, and RMA codes unique per client (a client's own
+    // codes can be typed). Every existing code is already unique overall, so the new index fits.
+    name: '0020_return_orders_restock_client_code',
+    sql: [
+      'ALTER TABLE __TENANT__.return_orders ADD COLUMN IF NOT EXISTS restock boolean',
+      'CREATE UNIQUE INDEX IF NOT EXISTS return_orders_client_rma_code_idx ON __TENANT__.return_orders (client_id, rma_code)',
+      'DROP INDEX IF EXISTS __TENANT__.rma_code_idx',
+    ].join('\n--> statement-breakpoint\n'),
+  },
+  { name: '0021_more_return_reasons', sql: MORE_RETURN_REASONS },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';
