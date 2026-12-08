@@ -13,7 +13,8 @@ import { AppError } from '@/server/api/errors';
 import { users } from '@/server/db/schema';
 import { PENDING_BILLING_INVITE_MESSAGE, PENDING_INVITE_MESSAGE } from '@/lib/grid-defs/admin/users';
 import { showsResendInvite } from '@/components/admin/users/resend-invite-button';
-import { assignRole, seededDb, type SeededDb } from '../foundation-f3/fixtures';
+import { assignRole, type SeededDb } from '../foundation-f3/fixtures';
+import { seededWithBilling, testInviteDoor } from './test-invite-door';
 
 let current: SeededDb;
 vi.mock('@/server/api/db', () => {
@@ -62,11 +63,11 @@ describe('Resend invite follows the owner only rule for billing invites', () => 
   });
 
   it('refuses a non-owner with a 403 and a clear reason, and changes nothing', async () => {
-    current = await seededDb();
+    current = await seededWithBilling();
     const { orgId, row } = await openInvite('billing@team.example', 'billing');
     const send = vi.fn(async () => {});
     const refused = await resendPendingOrgInvite(current.db, 'billing@team.example', {
-      send,
+      door: testInviteDoor(send),
       actorUserId: current.ids.admin,
       now: NOW,
     }).catch((error: unknown) => error);
@@ -81,12 +82,12 @@ describe('Resend invite follows the owner only rule for billing invites', () => 
   });
 
   it('also refuses a role that names billing next to another role', async () => {
-    current = await seededDb();
+    current = await seededWithBilling();
     await openInvite('both@team.example', 'member,billing');
     const send = vi.fn(async () => {});
     await expect(
       resendPendingOrgInvite(current.db, 'both@team.example', {
-        send,
+        door: testInviteDoor(send),
         actorUserId: current.ids.admin,
         now: NOW,
       }),
@@ -95,12 +96,12 @@ describe('Resend invite follows the owner only rule for billing invites', () => 
   });
 
   it('lets an owner resend a billing invite', async () => {
-    current = await seededDb();
+    current = await seededWithBilling();
     await makeOwner(current.ids.admin);
     await openInvite('billing@team.example', 'billing');
     const send = vi.fn(async () => {});
     const result = await resendPendingOrgInvite(current.db, 'billing@team.example', {
-      send,
+      door: testInviteDoor(send),
       actorUserId: current.ids.admin,
       now: NOW,
     });
@@ -109,11 +110,11 @@ describe('Resend invite follows the owner only rule for billing invites', () => 
   });
 
   it('lets a non-owner resend an invite without the billing role', async () => {
-    current = await seededDb();
+    current = await seededWithBilling();
     await openInvite('member@team.example', 'member');
     const send = vi.fn(async () => {});
     await resendPendingOrgInvite(current.db, 'member@team.example', {
-      send,
+      door: testInviteDoor(send),
       actorUserId: current.ids.admin,
       now: NOW,
     });
@@ -175,14 +176,14 @@ describe('Add user offers Resend for a billing invite to owners only', () => {
   }
 
   it('a non-owner reads that only an owner can resend it, with no Resend button', async () => {
-    current = await seededDb();
+    current = await seededWithBilling();
     const message = await addBillingInvitee('billing@team.example');
     expect(message).toContain(PENDING_BILLING_INVITE_MESSAGE);
     expect(showsResendInvite(PENDING_BILLING_INVITE_MESSAGE)).toBe(false);
   });
 
   it('an owner gets the usual refusal, with the Resend button', async () => {
-    current = await seededDb();
+    current = await seededWithBilling();
     await makeOwner(current.ids.admin);
     const message = await addBillingInvitee('billing@team.example');
     expect(message).toContain(PENDING_INVITE_MESSAGE);

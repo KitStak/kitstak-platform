@@ -137,7 +137,7 @@ let billingTablesSeen = false;
  * with `to_regclass`, which never fails, because a failed statement would abort a caller's open
  * transaction. A yes is remembered for the life of the process.
  */
-async function hasBillingTables(db: AppDb): Promise<boolean> {
+export async function hasBillingTables(db: AppDb): Promise<boolean> {
   if (billingTablesSeen) return true;
   const result = await billingDb(db).execute(
     sql`SELECT to_regclass('core.billing_subscriptions') IS NOT NULL AND to_regclass('core.invitation') IS NOT NULL AS "ok"`,
