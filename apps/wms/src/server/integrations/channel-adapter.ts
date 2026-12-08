@@ -59,6 +59,16 @@ export interface ChannelOrder {
    * currency. Adapters that cannot tell leave it unset.
    */
   readonly priceEdit?: { readonly from: number; readonly to: number } | null;
+  /**
+   * Order money beyond the line prices, in store currency (F-50): shipping the customer paid,
+   * the order's discounts and tax (0 when tax is already inside the prices). Unset when the
+   * adapter cannot tell; the WMS total is then the line prices alone.
+   */
+  readonly shippingAmount?: number;
+  readonly discountAmount?: number;
+  readonly taxAmount?: number;
+  /** The shipping method the customer chose at checkout, e.g. Shopify "Express" (F-51). */
+  readonly shippingMethod?: string | null;
   readonly raw: unknown;
 }
 

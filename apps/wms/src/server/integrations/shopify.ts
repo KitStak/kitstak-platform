@@ -118,6 +118,30 @@ function priceEdit(o: Record<string, unknown>): { from: number; to: number } | n
   return from === to ? null : { from, to };
 }
 
+const cents = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * Shipping, discount and tax of the order as it stands now (F-50). Shopify's total is item
+ * subtotal - discounts + shipping + tax; discounts include any shipping discount, so shipping is
+ * the shipping lines' full price. With tax-inclusive prices the tax is already in the item
+ * prices, so it is not added again.
+ */
+function orderMoney(o: Record<string, unknown>) {
+  const shippingLines = arr(o.shipping_lines)
+    .map(rec)
+    .filter((l) => l.is_removed !== true);
+  return {
+    shippingAmount: cents(shippingLines.reduce((sum, l) => sum + num(l.price), 0)),
+    discountAmount: cents(num(o.current_total_discounts, num(o.total_discounts))),
+    taxAmount: o.taxes_included === true ? 0 : cents(num(o.current_total_tax, num(o.total_tax))),
+    shippingMethod:
+      shippingLines
+        .map((l) => strOrNull(l.title) ?? strOrNull(l.code))
+        .filter(Boolean)
+        .join(' + ') || null,
+  };
+}
+
 function toOrder(o: Record<string, unknown>): ChannelOrder {
   const ship = rec(o.shipping_address);
   const lines = arr(o.line_items)
@@ -173,6 +197,7 @@ function toOrder(o: Record<string, unknown>): ChannelOrder {
     cancelledAt: strOrNull(o.cancelled_at),
     cancelReason: strOrNull(o.cancel_reason),
     priceEdit: priceEdit(o),
+    ...orderMoney(o),
     raw: o,
   };
 }

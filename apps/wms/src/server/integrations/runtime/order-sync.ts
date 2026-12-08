@@ -25,6 +25,7 @@ import { recordCancelNotes, recordHoldReasons } from '@/server/repositories/orde
 import { logOrderComment } from '@/server/repositories/orders-commands';
 import type { ChannelConnectionRow, ChannelOrder } from '../channel-adapter';
 import { resolveStoreSkus } from './sku-mapping';
+import { storeMoney } from './store-order-fields';
 
 export type StoreChangeAction = 'cancelled' | 'updated' | 'held' | 'flagged';
 
@@ -193,7 +194,7 @@ async function applyEdits(
   const [only] = live;
   if (live.length === 1 && only && canReplaceLines(only, lines, changes)) {
     if (await alreadyNoted(tx, only.id, summary)) return [];
-    await replaceWithStoreLines(tx, input.ctx, only, lines, changes);
+    await replaceWithStoreLines(tx, input.ctx, input.order, only, lines, changes);
     const detail = `${summary}. KitStak updated the lines and totals.`;
     await logOrderComment(tx, input.ctx, {
       orderId: only.id,
@@ -332,6 +333,7 @@ function canReplaceLines(
 async function replaceWithStoreLines(
   tx: AppDb,
   ctx: DomainCtx,
+  storeOrder: ChannelOrder,
   order: OrderRow,
   lines: readonly OrderLineRow[],
   changes: readonly LineChange[],
@@ -364,7 +366,13 @@ async function replaceWithStoreLines(
   const added = changes
     .filter((ch) => !existing.has(ch.productId) && ch.to > 0)
     .map((ch) => ({ productId: ch.productId, quantity: ch.to, unitPrice: ch.unitPrice }));
-  await updateOrder(tx, ctx, { id: order.id, version: order.version, lines: [...kept, ...added] });
+  // Store shipping, discount and tax move with the edit too, so the total still matches (F-50).
+  await updateOrder(tx, ctx, {
+    id: order.id,
+    version: order.version,
+    lines: [...kept, ...added],
+    patch: storeMoney(storeOrder),
+  });
 }
 
 /* ------------------------------------------------------------ review helpers */

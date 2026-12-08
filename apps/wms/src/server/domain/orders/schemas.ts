@@ -106,6 +106,8 @@ export const orderHeaderSchema = z.object({
   shipmentPackageId: z.string().max(64).nullish(),
   totalShippingCost: z.number().min(0).max(1_000_000).optional(),
   discount: z.number().min(0).max(1_000_000).optional(),
+  shippingPaid: z.number().min(0).max(1_000_000).optional(),
+  taxAmount: z.number().min(0).max(1_000_000).optional(),
   trackingNumber: optText(100),
   trackingNumbers: z.array(z.string().trim().min(1).max(100)).max(50).nullish(),
   reasonForExport: z.enum(EXPORT_REASONS).nullish(),

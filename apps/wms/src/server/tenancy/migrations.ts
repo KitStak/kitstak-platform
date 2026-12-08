@@ -128,6 +128,14 @@ export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
     name: '0010_billing_fee_markup_pct',
     sql: `ALTER TABLE __TENANT__.billing_fees ADD COLUMN IF NOT EXISTS markup_pct double precision`,
   },
+  {
+    // What the customer paid for shipping and tax on a store order (F-50). The order total is
+    // item price - discount + shipping paid + tax. Existing orders keep 0, their total is unchanged.
+    name: '0011_orders_shipping_paid_tax',
+    sql: `ALTER TABLE __TENANT__.shipment_orders ADD COLUMN IF NOT EXISTS shipping_paid double precision NOT NULL DEFAULT 0
+--> statement-breakpoint
+ALTER TABLE __TENANT__.shipment_orders ADD COLUMN IF NOT EXISTS tax_amount double precision NOT NULL DEFAULT 0`,
+  },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

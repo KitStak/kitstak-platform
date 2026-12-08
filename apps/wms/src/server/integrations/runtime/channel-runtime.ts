@@ -47,6 +47,7 @@ import { tiktokAdapter } from '../tiktok';
 import { forEachSeq, mapSeq, withWriteTx } from '@/server/db/sql';
 import { ordersForStoreOrder, syncStoreOrderChanges } from './order-sync';
 import { describeMappings, resolveStoreSkus } from './sku-mapping';
+import { storeMoney } from './store-order-fields';
 
 export type ChannelMethod = (typeof CHANNEL_METHODS)[number];
 export type MethodRow = typeof s.channelMethods.$inferSelect;
@@ -396,6 +397,8 @@ async function importOrder(
       lines,
       channelConnectionId: c.id,
       channelPaymentStatus: o.financialStatus ? o.financialStatus.slice(0, 50) : null,
+      // Shipping, discount and tax from the store, so the order total matches the store (F-50).
+      ...storeMoney(o),
     },
     { trigger: 'Shipment Order Imported' },
   );

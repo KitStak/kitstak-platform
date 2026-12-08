@@ -441,6 +441,9 @@ export interface OrderTotals {
   readonly totalQuantity: number;
   readonly price: number;
   readonly discount: number;
+  /** Shipping the customer paid on a store order (F-50). */
+  readonly shipping: number;
+  readonly tax: number;
   readonly total: number;
   readonly weightOz: number;
 }
@@ -450,15 +453,21 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export function orderTotals(
   lines: readonly Pick<OrderLineValue, 'productId' | 'isKit' | 'quantity' | 'unitPrice' | 'weightOz'>[],
   discount = 0,
+  extra: { readonly shipping?: number; readonly tax?: number } = {},
 ): OrderTotals {
   const price = round2(lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0));
+  const shipping = round2(extra.shipping ?? 0);
+  const tax = round2(extra.tax ?? 0);
   return {
     skuCount: new Set(lines.map((l) => l.productId)).size,
     kitCount: lines.filter((l) => l.isKit).length,
     totalQuantity: lines.reduce((sum, l) => sum + l.quantity, 0),
     price,
     discount: round2(discount),
-    total: round2(Math.max(0, price - discount)),
+    shipping,
+    tax,
+    // Store orders: item price - discount + shipping paid + tax, as the store computes it (F-50).
+    total: round2(Math.max(0, price - discount) + shipping + tax),
     weightOz: round2(lines.reduce((sum, l) => sum + l.quantity * l.weightOz, 0)),
   };
 }

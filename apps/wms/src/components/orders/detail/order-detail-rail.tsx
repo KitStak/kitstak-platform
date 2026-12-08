@@ -440,24 +440,33 @@ export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
   );
 }
 
-/** Price and discount only when they differ from the total; nothing for an order without prices. */
-function OrderTotals({
+/**
+ * Price, discount, shipping and tax only when they make the total differ from the price; nothing
+ * for an order without prices. Store orders carry the shipping and tax the customer paid (F-50).
+ */
+export function OrderTotals({
   price,
   discount,
+  shipping = 0,
+  tax = 0,
   total,
 }: {
   readonly price: number;
   readonly discount: number;
+  readonly shipping?: number;
+  readonly tax?: number;
   readonly total: number;
 }) {
   const fmt = useFormat();
-  if (price === 0 && discount === 0 && total === 0) return null;
+  if (price === 0 && discount === 0 && shipping === 0 && tax === 0 && total === 0) return null;
   const rows: readonly (readonly [string, number])[] =
-    discount === 0
+    discount === 0 && shipping === 0 && tax === 0
       ? []
       : [
           ['Price', price],
-          ['Discount', discount],
+          ...(discount !== 0 ? [['Discount', discount] as const] : []),
+          ...(shipping !== 0 ? [['Shipping', shipping] as const] : []),
+          ...(tax !== 0 ? [['Tax', tax] as const] : []),
         ];
   return (
     <dl className="flex flex-col gap-1.5 border-t border-border pt-2 text-sm">
@@ -489,6 +498,7 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
       weightOz: l.weightOz,
     })),
     o.discount,
+    { shipping: o.shippingPaid, tax: o.taxAmount },
   );
   const { permissions } = usePermissionSet();
   // Read-only history: the same rule as the grid row kebab (anyone who can see the order).
@@ -542,7 +552,7 @@ export function SummaryCard({ detail }: { readonly detail: OrderDetail }) {
           Show change log
         </Button>
       </DisabledReason>
-      <OrderTotals price={t.price} discount={t.discount} total={t.total} />
+      <OrderTotals price={t.price} discount={t.discount} shipping={t.shipping} tax={t.tax} total={t.total} />
       <ChangeLogDrawer
         open={logOpen}
         onOpenChange={setLogOpen}
