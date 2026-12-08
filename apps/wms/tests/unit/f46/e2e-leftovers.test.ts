@@ -14,7 +14,7 @@ import { users } from '@/server/db/schema';
 import { EMAIL_TAKEN_MESSAGE, refusedEmailMessage, userInfoSchemaFor } from '@/lib/grid-defs/admin/users';
 import { clientNameOf } from '@/components/receiving/wizard/po-form-model';
 import { hasAddress } from '@/components/shared/address-model';
-import { buildAliasRedirects, PATH_ALIASES } from '../../../next.config';
+import nextConfig, { buildAliasRedirects, PATH_ALIASES } from '../../../next.config';
 import { assignRole, seededDb, type SeededDb } from '../foundation-f3/fixtures';
 
 let current: SeededDb;
@@ -178,5 +178,10 @@ describe('KS-18: /returns goes to the returns list', () => {
 
   it('the real app has the returns page', () => {
     expect(buildAliasRedirects().map((r) => r.source)).toEqual(['/returns', '/returns/:path*']);
+  });
+
+  it('the app serves /returns next to the /fulfillment redirects', async () => {
+    const sources = ((await nextConfig.redirects?.()) ?? []).map((rule) => rule.source);
+    expect(sources).toEqual(expect.arrayContaining(['/returns', '/returns/:path*', '/fulfillment/orders']));
   });
 });
