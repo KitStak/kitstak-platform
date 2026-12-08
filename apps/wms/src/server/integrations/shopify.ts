@@ -28,23 +28,36 @@ export function shopDomain(storeName: string): string {
   return s.includes('.') ? s : `${s}.myshopify.com`;
 }
 
+export const SHOPIFY_CREDENTIALS_REFUSED =
+  'Shopify refused the app credentials. Check the Client ID and Secret and that the app is installed on the store.';
+
 async function accessToken(domain: string, creds: Credentials | null): Promise<string> {
   if (creds?.accessToken) return creds.accessToken;
   if (creds?.clientId && creds.clientSecret) {
-    const body = rec(
-      await fetchJson(`https://${domain}/admin/oauth/access_token`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          client_id: creds.clientId,
-          client_secret: creds.clientSecret,
-          grant_type: 'client_credentials',
+    let body: Record<string, unknown>;
+    try {
+      body = rec(
+        await fetchJson(`https://${domain}/admin/oauth/access_token`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            client_id: creds.clientId,
+            client_secret: creds.clientSecret,
+            grant_type: 'client_credentials',
+          }),
         }),
-      }),
-    );
+      );
+    } catch (error) {
+      // Shopify answers a bad Client ID / Secret (or an app that is not installed) with a 4xx
+      // HTML page. Operators get one plain sentence; the raw reply stays in the server log (F-55).
+      if (error instanceof ChannelApiError && error.status >= 400 && error.status < 500) {
+        console.warn(`[shopify] token request for ${domain} failed: ${error.message}`);
+        throw new ChannelApiError(SHOPIFY_CREDENTIALS_REFUSED, 401, { plain: true });
+      }
+      throw error;
+    }
     const token = strOrNull(body.access_token);
-    if (!token)
-      throw new ChannelApiError('Shopify did not return an access token for these client credentials', 401);
+    if (!token) throw new ChannelApiError(SHOPIFY_CREDENTIALS_REFUSED, 401, { plain: true });
     return token;
   }
   throw new ChannelApiError(

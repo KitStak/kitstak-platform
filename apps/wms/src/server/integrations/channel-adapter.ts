@@ -136,11 +136,19 @@ export interface ChannelAdapter {
 /** HTTP failure from a store API; 401/403 mark the run Unauthorized. */
 export class ChannelApiError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  /** The message is written for operators and can be shown as is (no generic rewording). */
+  readonly plain: boolean;
+  constructor(message: string, status: number, opts: { readonly plain?: boolean } = {}) {
     super(message);
     this.name = 'ChannelApiError';
     this.status = status;
+    this.plain = opts.plain ?? false;
   }
+}
+
+/** True when an error body is a web page (an HTML error screen), not an API message. */
+export function isHtmlBody(text: string): boolean {
+  return /^\s*<(?:!doctype|html|head|body)\b/i.test(text);
 }
 
 export async function fetchJson(
@@ -159,8 +167,17 @@ export async function fetchJson(
       body = text;
     }
     if (!res.ok) {
-      const detail =
-        typeof body === 'object' && body && 'errors' in body
+      // A store that answers with an HTML error page: keep the page out of the message operators
+      // see (F-55) and log it here instead.
+      const html = typeof body === 'string' && isHtmlBody(body);
+      if (html)
+        console.warn(
+          `[channels] ${res.status} error page from ${new URL(url).host}${new URL(url).pathname}`,
+          text.slice(0, 2000),
+        );
+      const detail = html
+        ? 'the store returned an error page'
+        : typeof body === 'object' && body && 'errors' in body
           ? JSON.stringify((body as { errors: unknown }).errors).slice(0, 300)
           : String(text).slice(0, 300);
       throw new ChannelApiError(`${res.status} ${res.statusText}${detail ? `: ${detail}` : ''}`, res.status);

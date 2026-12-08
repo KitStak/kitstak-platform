@@ -454,9 +454,11 @@ export async function validateConnection(
   } catch (error) {
     const status = error instanceof ChannelApiError ? error.status : 500;
     const message =
-      status === 401 || status === 403
-        ? "The store rejected these credentials. Check the token (or client ID and secret) and the app's API scopes."
-        : `Couldn't validate the store: ${describeError(error).message}`;
+      error instanceof ChannelApiError && error.plain
+        ? error.message
+        : status === 401 || status === 403
+          ? "The store rejected these credentials. Check the token (or client ID and secret) and the app's API scopes."
+          : `Couldn't validate the store: ${describeError(error).message}`;
     throw fieldError(row.authMethod === 'Client ID & Secret' ? 'apiClientId' : 'accessToken', message);
   }
 }
