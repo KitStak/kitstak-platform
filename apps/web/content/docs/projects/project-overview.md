@@ -11,7 +11,7 @@ Every project opens on its **Overview** tab. It shows how the work is going, the
 
 The header sits above every tab. It shows the project name, a star (**Star this project**), the health chip, and the key. On the other tabs it also shows how many tasks are done, such as `OPS · 12 of 30 tasks done`, and the latest note. Owners and editors also see **Share**, which opens the people settings. To add a task, select **New task** in the top bar; it goes into the open project.
 
-The tabs are **Overview**, **Board**, **List**, **Table**, **Timeline**, **Calendar**, **Workload**, **Cycles**, **Triage**, **Files**, **Activity** and, for owners and editors, **Settings**. Tabs that do not fit fold into **More**. The **Triage** tab shows how many requests are waiting.
+The tabs are **Overview**, the view switcher, **Cycles**, **Triage**, **Files**, **Activity** and, for owners and editors, **Settings**. The view switcher shows the task view you are in, or the last one you used. Select its arrow to pick **Board**, **List**, **Table**, **Timeline**, **Calendar** or **Workload**. Tabs that do not fit fold into **More**. The **Triage** tab shows how many requests are waiting.
 
 ## What the Overview shows
 
