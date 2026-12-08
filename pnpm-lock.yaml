@@ -993,6 +993,9 @@ importers:
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
+      '@kitstak/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../../packages/programs-engine

@@ -2,7 +2,7 @@
 /**
  * "Build on a schedule": pick how often, at what hour, which days each build covers and who is
  * told. Pulse builds the report on time, keeps the CSV and a page to print, and tells the people
- * picked here inside Pulse. It does not send email.
+ * picked here: an email with the CSV attached and a note in Pulse (F-21).
  */
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -109,7 +109,7 @@ function ScheduleForm({ onOpenChange, schedule, reportSlug, filters, onSaved }: 
             void submit();
           }}
         >
-          <DialogHeader title={schedule ? 'Edit the schedule' : 'Build on a schedule'} description="Pulse builds the report for you and tells the people you pick, inside Pulse. No email is sent." />
+          <DialogHeader title={schedule ? 'Edit the schedule' : 'Build on a schedule'} description="Pulse builds the report for you and emails it to the people you pick, with a note in Pulse." />
           <DialogBody className="flex flex-col gap-4">
             <Field label="Name" required error={nameError ?? save.fieldErrors.name ?? null}>
               {({ inputId, describedBy, invalid }) => <Input id={inputId} aria-describedby={describedBy} invalid={invalid} value={form.name} onChange={(event) => set('name', event.target.value)} maxLength={80} autoFocus data-testid="schedule-name" />}
@@ -141,7 +141,7 @@ function ScheduleForm({ onOpenChange, schedule, reportSlug, filters, onSaved }: 
             <Field label="Each build covers" hint={scope.siteId || scope.clientId || scope.jobTypeId ? `Keeps the filters ${filters?.words ? `on screen: ${filters.words}` : 'it was saved with'}.` : 'All sites, clients and job types.'}>
               {({ inputId, describedBy }) => <Select id={inputId} aria-describedby={describedBy} value={form.range} onValueChange={(value) => set('range', value as ScheduleRange)} options={SCHEDULE_RANGES.map((value) => ({ value, label: SCHEDULE_RANGE_LABELS[value] }))} />}
             </Field>
-            <Field label="Who is told" hint="They get a note in Pulse with a link to the files.">
+            <Field label="Who is told" hint="They get an email with the CSV and a note in Pulse with a link to the files.">
               {() => <UserPicker multiple people={people.data ?? []} meId={user.id} value={form.recipients} onChange={(ids) => set('recipients', ids.length > 0 ? ids : [user.id])} aria-label="Who is told" placeholder="Pick people" />}
             </Field>
             {seesMoney ? (
