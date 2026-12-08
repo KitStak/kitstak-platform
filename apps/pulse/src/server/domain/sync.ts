@@ -24,7 +24,7 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
 import { orgModuleFlags } from '@/server/entitlements';
-import { integrationAvailability } from '@/server/integrations/detect';
+import { integrationAvailability, tableExists } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
 import { listBilledRevenue, listBillWorkOrderLines, listShippedByDay, listWorkOrders, workOrderBuildsByDay } from '@/server/integrations/wms';
@@ -683,6 +683,18 @@ async function syncCrm(ctx: DomainContext, tally: Tally): Promise<void> {
     }
   }
   const linkedDeals = new Set(links.filter((link) => link.target_type === 'crm_deal').map((link) => link.target_id));
+  // A deal linked from the CRM to a job that already existed (`core.record_links`, F-11) has its job too.
+  if (await tableExists('core.record_links')) {
+    const edges = await rows<{ deal_id: string }>(
+      db,
+      sql`SELECT CASE WHEN r.from_type = 'crm_deal' THEN r.from_id ELSE r.to_id END AS deal_id
+            FROM core.record_links r JOIN pulse.jobs j ON j.org_id = r.org_id AND j.deleted_at IS NULL
+                 AND j.id::text = CASE WHEN r.from_type = 'crm_deal' THEN r.to_id ELSE r.from_id END
+           WHERE r.org_id = ${ctx.orgId}
+             AND ((r.from_type = 'crm_deal' AND r.to_type = 'pulse_job') OR (r.from_type = 'pulse_job' AND r.to_type = 'crm_deal'))`,
+    );
+    for (const edge of edges) linkedDeals.add(edge.deal_id);
+  }
   tally.counts.wonDeals = won.length;
   tally.counts.wonDealsWithJob = won.filter((deal) => linkedDeals.has(deal.id)).length;
   tally.counts.wonDealsNoJob = won.filter((deal) => !linkedDeals.has(deal.id)).length;
