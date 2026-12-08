@@ -54,6 +54,7 @@ import {
   type ColumnSpec,
 } from './column-kit';
 import { CustomReportDialog } from './custom-report-dialog';
+import { TestLabelTag } from './test-label-tag';
 import {
   bulkToast,
   useHydratedPermissions,
@@ -100,6 +101,40 @@ export function voidedHref(
   ]);
 }
 
+/**
+ * Carrier mark + code never truncate; only the carrier setup name ellipsizes (full text in the title).
+ * A manifest of the KitStak Sandbox account carries the "Test label" tag (F-61).
+ */
+export function EodCarrierCell({
+  row: r,
+}: {
+  readonly row: Pick<EodRow, 'carrierCode' | 'carrierName' | 'isSandbox'>;
+}) {
+  return (
+    <span
+      className="flex min-w-0 items-center gap-1.5"
+      title={
+        r.carrierName && r.carrierName !== r.carrierCode
+          ? `${carrierLabel(r.carrierCode)} · ${r.carrierName}`
+          : carrierLabel(r.carrierCode)
+      }
+    >
+      <span className="shrink-0">
+        <CarrierMark code={r.carrierCode} />
+      </span>
+      {r.carrierName && r.carrierName !== r.carrierCode ? (
+        <>
+          <span aria-hidden className="shrink-0 text-faint">
+            ·
+          </span>
+          <span className="min-w-0 truncate text-xs text-secondary">{r.carrierName}</span>
+        </>
+      ) : null}
+      {r.isSandbox ? <TestLabelTag /> : null}
+    </span>
+  );
+}
+
 const SPECS: readonly ColumnSpec<EodRow>[] = [
   {
     id: 'carrierPrefix',
@@ -108,34 +143,12 @@ const SPECS: readonly ColumnSpec<EodRow>[] = [
     always: true,
     cell: (r) => <span className="font-semibold">{r.carrierPrefix || 'None'}</span>,
   },
-  // Carrier mark + code never truncate; only the carrier setup name ellipsizes (full text in the title).
   {
     id: 'carrierCode',
     label: 'Carrier',
     width: 240,
     minWidth: 200,
-    cell: (r) => (
-      <span
-        className="flex min-w-0 items-center gap-1.5"
-        title={
-          r.carrierName && r.carrierName !== r.carrierCode
-            ? `${carrierLabel(r.carrierCode)} · ${r.carrierName}`
-            : carrierLabel(r.carrierCode)
-        }
-      >
-        <span className="shrink-0">
-          <CarrierMark code={r.carrierCode} />
-        </span>
-        {r.carrierName && r.carrierName !== r.carrierCode ? (
-          <>
-            <span aria-hidden className="shrink-0 text-faint">
-              ·
-            </span>
-            <span className="min-w-0 truncate text-xs text-secondary">{r.carrierName}</span>
-          </>
-        ) : null}
-      </span>
-    ),
+    cell: (r) => <EodCarrierCell row={r} />,
   },
   {
     id: 'status',
