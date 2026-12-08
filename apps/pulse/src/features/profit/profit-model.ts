@@ -41,7 +41,24 @@ export const VIEW_NOUN: Readonly<Record<ProfitGroup, string>> = {
   day: 'day',
 };
 
-const PROFIT_TAB_ORDER: readonly ProfitGroup[] = ['job', 'client', 'type', 'service', 'site', 'program', 'month', 'week', 'day'];
+export const TIME_GROUPS: readonly ProfitGroup[] = ['month', 'week', 'day'];
+export const isTimeGroup = (by: ProfitGroup): boolean => TIME_GROUPS.includes(by);
+
+/** A Profit tab: one per grouping, with months, weeks and days sharing the Time tab. */
+export type ProfitTab = Exclude<ProfitGroup, 'month' | 'week' | 'day'> | 'time';
+export type TimeGroup = 'month' | 'week' | 'day';
+
+const PROFIT_TAB_ORDER: readonly ProfitTab[] = ['job', 'client', 'type', 'service', 'site', 'program', 'time'];
+
+export const TAB_LABELS: Readonly<Record<ProfitTab, string>> = { job: 'Jobs', client: 'Clients', type: 'Job types', service: 'Extra services', site: 'Sites', program: 'Programs', time: 'Time' };
+
+/** Inside the Time tab, the picker words. */
+export const TIME_PICKER_LABELS: Readonly<Record<TimeGroup, string>> = { month: 'Month', week: 'Week', day: 'Day' };
+
+/** The tab a grouping lives in. Old links with `?by=month`, `week` or `day` land on Time with that grouping. */
+export function tabOf(by: ProfitGroup): ProfitTab {
+  return isTimeGroup(by) ? 'time' : (by as ProfitTab);
+}
 
 export interface ProfitTabsInput {
   readonly active: ProfitGroup;
@@ -58,19 +75,17 @@ export interface ProfitTabsInput {
  * is one row that repeats the total, and one with nothing is always empty, so neither gets a tab.
  * The open tab always stays, so a saved link keeps its place.
  */
-export function profitTabs(input: ProfitTabsInput): ProfitGroup[] {
+export function profitTabs(input: ProfitTabsInput): ProfitTab[] {
   const more = (count: number | null, least: number) => count === null || count >= least;
-  const shown: Partial<Record<ProfitGroup, boolean>> = {
+  const shown: Partial<Record<ProfitTab, boolean>> = {
     type: more(input.jobTypes, 2),
     service: more(input.services, 1),
     site: more(input.sites, 2),
     program: input.projects,
   };
-  return PROFIT_TAB_ORDER.filter((id) => id === input.active || shown[id] !== false);
+  const active = tabOf(input.active);
+  return PROFIT_TAB_ORDER.filter((id) => id === active || shown[id] !== false);
 }
-
-export const TIME_GROUPS: readonly ProfitGroup[] = ['month', 'week', 'day'];
-export const isTimeGroup = (by: ProfitGroup): boolean => TIME_GROUPS.includes(by);
 
 export const EXPLORER_MODES = ['table', 'chart', 'contribution', 'pareto', 'pivot', 'serve'] as const;
 export type ExplorerMode = (typeof EXPLORER_MODES)[number];
