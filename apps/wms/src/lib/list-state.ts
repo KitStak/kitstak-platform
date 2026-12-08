@@ -62,6 +62,16 @@ export function statusChips<S extends string>(
   );
 }
 
+/**
+ * The "All" chip says a number no status chip says. When one status chip already counts every row
+ * ("All 5" next to "Completed 5"), All is the same number twice and is left out. Picking the one
+ * chip again still takes its filter off. With no total (the counts did not load), All stays.
+ */
+export function showAllChip(chips: readonly CountedChip[], total: number | undefined): boolean {
+  if (total === undefined) return true;
+  return !(chips.length === 1 && chips[0]?.count === total);
+}
+
 /** True when the tab strip already says the title, so the strip is the header. */
 export function isSameLabel(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();

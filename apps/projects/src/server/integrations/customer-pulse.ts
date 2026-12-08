@@ -126,7 +126,7 @@ export async function customerPulse(ctx: DomainContext): Promise<CustomerPulse> 
   const candidates = projects.filter((project) => project.crmCustomerId || project.crmItemId || linkedIds.has(project.id)).slice(0, MAX_PROJECTS);
 
   const pictures = await Promise.all(
-    candidates.map(async (project) => ({ project, c360: await customer360(ctx, project).catch((): Customer360 | null => null) })),
+    candidates.map(async (project) => ({ project, c360: await customer360(ctx, project, { recentOrders: false }).catch((): Customer360 | null => null) })),
   );
 
   const byCustomer = new Map<string, { -readonly [K in keyof CustomerPulseRow]: CustomerPulseRow[K] }>();

@@ -46,6 +46,10 @@ Visibility rule: `visible = !dismissed && (!allDone || seenRow)`. An install/org
 already fully set up before this feature shipped never sees the guide or a surprise
 celebration.
 
+**WMS live warehouse:** once an order has shipped, the warehouse is past setup, so the WMS
+hides the finished guide and its "Your warehouse is ready" line:
+`visible = !dismissed && (!allDone || (seenRow && !shipped))`. Open steps still show.
+
 **Portal exception:** the Portal's guide lives only in Organization settings
 (`/settings/organization#setup`), where it always shows, with no dismiss control and no
 confetti. The Portal home page (the app launcher) carries no setup card, so the Portal no

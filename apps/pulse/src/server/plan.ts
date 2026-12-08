@@ -11,7 +11,7 @@
 import 'server-only';
 import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { billingLink } from '@kitstak/billing/links';
-import { billingMode, getAppPlanView, getBillingAccess, getPlanState, type AppPlanView } from '@kitstak/billing/server';
+import { billingMode, getAppPlanView, getBillingAccess, getPlanState, userTimeZone, type AppPlanView } from '@kitstak/billing/server';
 import { planSummaryFor, type PlanSummaryView } from '@kitstak/ui/plan-summary-model';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -69,6 +69,10 @@ export const PULSE_INCLUDED_SEATS = CATALOG.products.pulse.includedSeats ?? 0;
 /** The "Plan and payment" row in Pulse settings (SPEC 9.5), with the Pulse seat rule. */
 export async function getPlanSummary(input: PlanViewInput): Promise<PlanSummaryView> {
   const now = new Date();
+  // The same day as the banner and the Portal: the person's own zone, not UTC (F-46).
+  const timeZone =
+    input.timeZone ??
+    (await asSystem('time zones live on the core user row, read for the signed in person', () => userTimeZone(db, input.userId)));
   const [view, state, access] = await Promise.all([
     getPlanView(input),
     asSystem('plan state lives in core billing tables, read for the active workspace', () =>
@@ -88,6 +92,6 @@ export async function getPlanSummary(input: PlanViewInput): Promise<PlanSummaryV
     billingHref: pulseBillingLink({ to: 'home' }, input.orgId),
     pulseIncludedSeats: PULSE_INCLUDED_SEATS,
     contactHref: `${siteUrl()}/contact`,
-    format: { money: (cents) => formatMoney(cents), day: (date) => formatDay(date, input.timeZone) },
+    format: { money: (cents) => formatMoney(cents), day: (date) => formatDay(date, timeZone ?? undefined) },
   });
 }
