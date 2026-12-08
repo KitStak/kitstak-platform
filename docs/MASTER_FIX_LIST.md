@@ -1,6 +1,6 @@
 # KitStak Master Fix List
 
-**As of Dec 1, 2026**, America/Chicago. F-71 to F-75 added Dec 7, 2026. Statuses updated Dec 7, 2026 for the fixes merged that day (see [Fixed Dec 7, 2026](#fixed-dec-7-2026)).
+**As of Dec 1, 2026**, America/Chicago. F-71 to F-75 added Dec 7, 2026. Statuses updated Dec 7, 2026 for the fixes merged that day (see [Fixed Dec 7, 2026](#fixed-dec-7-2026)), and on Dec 8, 2026 for the P2 pass (see [Fixed Dec 8, 2026](#fixed-dec-8-2026)).
 
 Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from the Glow Co. trial, the Nov 28 E2E, the noise audit, the PR #87 review plus live check, the live Shopify order-inflow test, and the Dec 1 cross-app check after linking. Verified fixes are removed. Status is a snapshot as of Dec 1, 2026, America/Chicago.
 
@@ -8,7 +8,7 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 ## What's still open
 
-**62 items are still open, and 12 are fixed but need a retest. 4 open items are P0:** they block a real program or bill the wrong amount.
+**39 items are still open, and 34 are fixed but need a retest. 4 open items are P0:** they block a real program or bill the wrong amount.
 
 PR #87 cleaned WMS list chrome, Pulse Home wording, and Projects setup copy. It did not fix kit allocation, billing dates, returns, pickups, fee rules, or the four-way revenue split. The live Shopify test on Dec 1 added 18 WMS items, including two P0s: cancellations and edits do not sync. The cross-app check after linking added 6 more, including a P0: WMS shipments still never reach Pulse or CRM. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
@@ -40,15 +40,44 @@ PR #87 cleaned WMS list chrome, Pulse Home wording, and Projects setup copy. It 
 
 | Status | Count |
 | --- | ---: |
-| open | 59 |
+| open | 36 |
 | regression | 2 |
 | partly fixed | 1 |
-| needs retest | 12 |
-| closed | 1 |
+| needs retest | 34 |
+| closed | 2 |
 
 Eighteen items (F-47 to F-64) come from the live Shopify test, and six (F-65 to F-70) from the cross-app check after linking, both on Dec 1, 2026. Test data changed during the link-up: project BTGC is now linked to the WMS client, and Pulse job J-1004 was created from the CRM deal. Two items are regressions from PR #87 (F-10, F-30). One is partly fixed (F-31). Several E2E items are still listed as open and marked not re-verified since Nov 28, 2026. Five items (F-71 to F-75) come from the bug list check on Dec 7, 2026.
 
 Where money should live, from the trial: WMS owns the contract, the rate card, and the bill. Pulse owns internal labor and margin, with revenue fed from the WMS bill. Projects owns onboarding tasks, not revenue. CRM owns the relationship and a deal value labelled monthly or projected.
+
+## Fixed Dec 8, 2026
+
+The P2 pass, merged to main on Dec 8, 2026. Each item is marked needs retest until it is checked live. None of these PRs adds a migration. F-45 is closed with no change needed. F-33 stays open: it could not be reproduced from the code and needs a live repro.
+
+| ID | Pri | App | Screen | PR | Still to do in production |
+| --- | --- | --- | --- | --- | --- |
+| F-34 | P2 | WMS | Shipment orders / completed job | [#162](https://github.com/KitStak/kitstak-platform/pull/162) | None. Create label is also on the order page's Other actions menu. |
+| F-35 | P2 | WMS | Return orders / Work orders lists | [#143](https://github.com/KitStak/kitstak-platform/pull/143) | None. |
+| F-36 | P2 | WMS | Work orders search | [#145](https://github.com/KitStak/kitstak-platform/pull/145) | None. |
+| F-37 | P2 | WMS | Dashboard | [#147](https://github.com/KitStak/kitstak-platform/pull/147), [#170](https://github.com/KitStak/kitstak-platform/pull/170) | None. Help > Setup guide reopens the finished checklist. |
+| F-38 | P2 | WMS | Products / Work orders / Return orders columns; kit wizard | [#160](https://github.com/KitStak/kitstak-platform/pull/160) | Anyone who saved column choices keeps them; reset the grid layout to see the new defaults. |
+| F-39 | P2 | CRM | CRM Home | [#146](https://github.com/KitStak/kitstak-platform/pull/146) | None. |
+| F-40 | P2 | WMS | Users | [#150](https://github.com/KitStak/kitstak-platform/pull/150) | None. |
+| F-41 | P2 | Pulse | Job detail / Profit tabs; Projects view tabs | [#144](https://github.com/KitStak/kitstak-platform/pull/144), [#153](https://github.com/KitStak/kitstak-platform/pull/153) | None. |
+| F-42 | P2 | WMS | Location edit, kit detail, Receive, bill detail, Order Operations, EOD, nav | [#167](https://github.com/KitStak/kitstak-platform/pull/167), [#168](https://github.com/KitStak/kitstak-platform/pull/168) | None. Putaway Best skips staging locations, and bulk labels open as one file. |
+| F-43 | P2 | Suite | CRM boards and dashboards; Projects detail; remaining WMS lists | [#149](https://github.com/KitStak/kitstak-platform/pull/149), [#155](https://github.com/KitStak/kitstak-platform/pull/155) | None. New Deals boards only; existing boards keep their columns. |
+| F-44 | P2 | Projects | Automations / Forms / notification email | [#159](https://github.com/KitStak/kitstak-platform/pull/159), [#165](https://github.com/KitStak/kitstak-platform/pull/165) | Check that Projects task saves feel instant; slow saves log as `[projects] slow action` in Vercel. A separate notification email (KS-31) was left out by decision. |
+| F-46 | P2 | Suite | E2E leftovers from Nov 28 | [#152](https://github.com/KitStak/kitstak-platform/pull/152), [#157](https://github.com/KitStak/kitstak-platform/pull/157), [#169](https://github.com/KitStak/kitstak-platform/pull/169) | KS-10, KS-15, KS-19 and KS-21 could not be reproduced from code; recheck them live. |
+| F-56 | P2 | WMS | Integrations > Shopify channel row | [#151](https://github.com/KitStak/kitstak-platform/pull/151) | None. |
+| F-57 | P2 | WMS | Shopify channel history | [#166](https://github.com/KitStak/kitstak-platform/pull/166) | None. |
+| F-58 | P2 | WMS | Integrations > Shopify channel list | [#166](https://github.com/KitStak/kitstak-platform/pull/166) | None. |
+| F-59 | P2 | WMS | Fulfillment nav / /fulfillment/orders | [#164](https://github.com/KitStak/kitstak-platform/pull/164) | None. |
+| F-60 | P2 | WMS | Shipped orders list | [#161](https://github.com/KitStak/kitstak-platform/pull/161) | Reset the grid layout if the tracking column was resized before. |
+| F-61 | P2 | WMS | Shipment / label panels | [#163](https://github.com/KitStak/kitstak-platform/pull/163) | None. Real carrier quotes now also show the account name. |
+| F-62 | P2 | WMS | Connect Shopify store / connection settings | [#158](https://github.com/KitStak/kitstak-platform/pull/158) | None. |
+| F-63 | P2 | WMS | Shopify connection > download interval | [#154](https://github.com/KitStak/kitstak-platform/pull/154) | None. |
+| F-64 | P2 | WMS | Shopify connection settings | [#156](https://github.com/KitStak/kitstak-platform/pull/156) | Map store SKUs on the store's SKU mapping tab after Download Products. |
+| F-67 | P2 | Projects | Project Client 360 > Warehouse | [#148](https://github.com/KitStak/kitstak-platform/pull/148) | None. |
 
 ## Fixed Dec 7, 2026
 
@@ -111,15 +140,15 @@ Recorded status from the storefront-to-WMS run on Dec 1, 2026, America/Chicago. 
 | F-53 | P1 | Bug | open | Shipment order package weight | Weight units flip between the item and the package. On SO000006 (#1003), GLW-1001 imported at 9.92 oz, but the package weight showed 9.92 lb. |
 | F-54 | P1 | Bug | open | Shipment order > Download billing charges | The "Download billing charges" button on the order does nothing: no file, no toast, no message. Billing capture for shipped SO000006 (#1003) could not be verified. |
 | F-55 | P1 | Bug | open | Connect Shopify store dialog | A failed Shopify token request shows Shopify's raw HTML error page in the toast: "Couldn't validate the store: 400 : <!DOCTYPE html>...Oauth error invalid_request". |
-| F-56 | P2 | Bug | open | Integrations > Shopify channel row | The channel row still says Last order "None yet" after #1003 through #1011 were imported. |
-| F-57 | P2 | Missing | open | Shopify channel history | Channel history rows are not clickable and have no run detail. |
-| F-58 | P2 | Bug | open | Integrations > Shopify channel list | Clicking the store row opens the Edit dialog directly, instead of a channel detail or history view. |
-| F-59 | P2 | Bug | open | Fulfillment nav / /fulfillment/orders | `/fulfillment/orders` returns a 404, and the Fulfillment nav dropdown did not render. |
-| F-60 | P2 | Bug | open | Shipped orders list | The shipped list truncates tracking. SO000006 showed 1ZKS156203236324, missing the last two digits of 1ZKS15620323632438. |
-| F-61 | P2 | Misleading | open | Shipment / label panels | The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier. |
-| F-62 | P2 | Misleading | open | Connect Shopify store / connection settings | Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front. Shop location had to be linked to TEAM21, the only option, before settings would save. |
-| F-63 | P2 | Misleading | open | Shopify connection > download interval | The minimum download interval is 5 minutes. Entering 1 is silently corrected to 5. |
-| F-64 | P2 | Missing | open | Shopify connection settings | There is no SKU-mapping setting in the Shopify connection. |
+| F-56 | P2 | Bug | needs retest | Integrations > Shopify channel row | The channel row still says Last order "None yet" after #1003 through #1011 were imported. |
+| F-57 | P2 | Missing | needs retest | Shopify channel history | Channel history rows are not clickable and have no run detail. |
+| F-58 | P2 | Bug | needs retest | Integrations > Shopify channel list | Clicking the store row opens the Edit dialog directly, instead of a channel detail or history view. |
+| F-59 | P2 | Bug | needs retest | Fulfillment nav / /fulfillment/orders | `/fulfillment/orders` returns a 404, and the Fulfillment nav dropdown did not render. |
+| F-60 | P2 | Bug | needs retest | Shipped orders list | The shipped list truncates tracking. SO000006 showed 1ZKS156203236324, missing the last two digits of 1ZKS15620323632438. |
+| F-61 | P2 | Misleading | needs retest | Shipment / label panels | The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier. |
+| F-62 | P2 | Misleading | needs retest | Connect Shopify store / connection settings | Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front. Shop location had to be linked to TEAM21, the only option, before settings would save. |
+| F-63 | P2 | Misleading | needs retest | Shopify connection > download interval | The minimum download interval is 5 minutes. Entering 1 is silently corrected to 5. |
+| F-64 | P2 | Missing | needs retest | Shopify connection settings | There is no SKU-mapping setting in the Shopify connection. |
 
 Store `w2raum-8j` was connected to WMS as a Custom App (Client ID and Secret) under BG-TEST Glow Co., warehouse TEAM21. Nine paid Bogus Gateway orders (`#1003`–`#1011`) plus one declined card were placed. What worked: the connection (after a fresh secret), the scheduled 5-minute download (the 6:32 PM run imported all six new orders with no manual click), address, SKU, and quantity import, and the allocate, pick, pack, and ship of `SO000006` (`#1003`) on BG-TEST Sandbox Carrier. Tracking `1ZKS15620323632438` was pushed back to Shopify at 6:18 PM (Send Shipment Info 1/1). Shopify marked the order Fulfilled and sent a ship-confirm email to mike@team-01.com.
 
@@ -156,7 +185,7 @@ Recorded after linking project BTGC to the WMS client and creating Pulse job J-1
 | --- | --- | --- | --- | --- | --- | --- |
 | F-65 | P0 | Suite | Money | needs retest | WMS to Pulse / CRM after linking | WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal. Pulse J-1004, program BTGC2, and Pulse Home all show $0 revenue, $0 cost, and 0 orders. Missing from Pulse and CRM: the 9 imported Shopify orders (SO000004 to SO000012), the SO000006 shipment, tracking 1ZKS15620323632438, and the $13.70 label cost. The CRM deal Updates and Activity tabs have no WMS entries. Revenue for today's work may also wait on the next automatic bill run (see F-07); the gap is not only missing links. Related money-model issue: F-08. |
 | F-66 | P1 | Projects | Missing | open | Project Client 360 | Client 360 copy says "Link a Pulse job to see what this work earns…", but there is no Link a Pulse job control. The only button is "Track profit for this project", which opens Pulse. |
-| F-67 | P2 | Projects | Missing | open | Project Client 360 > Warehouse | After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001. There is no per-order or shipment detail (SO000006, tracking, or the $13.70 label), and no tasks were generated from WMS orders. |
+| F-67 | P2 | Projects | Missing | needs retest | Project Client 360 > Warehouse | After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001. There is no per-order or shipment detail (SO000006, tracking, or the $13.70 label), and no tasks were generated from WMS orders. |
 | F-68 | P1 | Suite | Missing | open | WMS client / app links | Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects. After the Projects link, the WMS client shows only the Projects chip, with no CRM or Pulse link. Nothing notifies or prompts the user to link the apps after a Shopify connection or a Won deal. See also F-29 (create the client once). |
 | F-69 | P1 | Suite | Bug | open | CRM Home / Projects Home | At about 7 PM CT on Dec 1, 2026, the CRM and Projects home pages showed "Wednesday, December 2", which is the UTC date rather than America/Chicago. |
 | F-70 | P1 | Suite | Bug | open | WMS app switcher | The WMS app switcher sends WMS to http://localhost:3000 and CRM to crm-kitstakllc.vercel.app instead of the production domains (wms.kitstak.app and crm.kitstak.app). |
@@ -239,19 +268,19 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | F-31 | P1 | Pulse | Bug | partly fixed | Alerts | On Nov 28 an alert stayed stale until "Check now" (KS-23). The margin rule still compares against the rule threshold (thresholdBp), not the job target; PR #87 only stores targetBp in new alert params. Home no longer claims all-clear while an alert is open, and on Dec 1 two J-1003 alerts were visible at −13%, so the old Alerts empty state "Nothing needs you right now" is not the current failure (see F-10). |
 | F-32 | P1 | Suite | Infra | open | GitHub / CI | No GitHub Actions workflows exist (no .github/workflows). Green on PR #87 meant only that Vercel builds passed. The PR notes Pulse 1 and Projects 4 failing unit tests (also failing on main), WMS time-budget or seed-timeout failures, and 4 CRM lint errors. Playwright e2e selectors were updated but not run. |
 | F-33 | P2 | WMS | Bug | open | Work order create toast / Cancel order | The create toast showed the previous code ("WO000003 created" twice). After a cancel, the header still said Open until reload ("1 of 1 order cancelled"). |
-| F-34 | P2 | WMS | Bug | open | Shipment orders / completed job | On Nov 28, Ship order said SO000002 had no active shipping label. Create label was greyed out on the finished job, so the label was made under Shipments. Web pick and pack were force-completed under Job > Tasks. |
-| F-35 | P2 | WMS | Noise | open | Return orders / Work orders lists | Duplicate counts remain after PR #87: Return orders shows "All lines 7" next to "Completed 7"; Work orders shows "All 5" next to "Completed 5". Other list rules on the 11 checked pages passed (one header, no zero chips, pager only when needed, one primary). |
-| F-36 | P2 | WMS | Noise | open | Work orders search | A search for zzzz correctly shows "No work orders match" with a Clear filters button, but the table header still shows above it, slightly misaligned. |
-| F-37 | P2 | WMS | Noise | open | Dashboard | The "Your warehouse is ready" setup banner is still on the Dashboard. PR #87 left setup banners undone. The Dashboard itself is much quieter (donuts gone). |
-| F-38 | P2 | WMS | Noise | open | Products / Work orders / Return orders columns; kit wizard | Products still shows about 37 columns, mostly empty flags (Fragile, Oversized, Poster, Foldable, Digital product). PR #87 left default column sets unchanged: Work orders 22 columns, including a Pulse panel "Create Pulse job from this work order"; Return orders 29 columns, plus "Counts are lines" and "Return rules in force" with 8 toggles. The kit wizard asks Currency (20 options), Tax rate, FNSKU, and "Digital?". |
-| F-39 | P2 | CRM | Noise | open | CRM Home | Home still has the "All set" banner, Recently visited count tiles, and "Start from a template" after boards already exist. Other Home noise from the Nov 28 audit (four empty-state cards linking to My work, an empty Favorites card, a date line plus greeting, competing New board vs Import) was not all re-listed on Dec 1, but Home was confirmed still noisy. |
-| F-40 | P2 | WMS | Noise | open | Users | PR #87 explicitly left "Last sign-in: Never" unchanged. |
-| F-41 | P2 | Pulse | Noise | open | Job detail / Profit tabs; Projects view tabs | PR #87 left Projects view tabs and Pulse Profit tabs unchanged. The Nov 28 Pulse job-detail audit (score 5) had 8 KPI cards that repeated margin, profit and cost, plus chart blurbs. Pulse Profit was score 4. |
-| F-42 | P2 | WMS | Noise | open | Location edit, kit detail, Receive, bill detail, Order Operations, EOD, nav | Location edit still offers Mezzanine/Aisle/Rack, Cell display member, ABC code, Color code, Print & apply on packing, and Location capacity type; location group "Pick zone" repeats zone chip PICK. Kit detail showed on-hand, ATP and related cards at 0, and "Incomplete dimensions 0.00 × 0.00 × 0.00". Receiving defaulted to TEAM21-RECV; putaway Best chips pointed at TEAM21-PACK/SHIP/RET; 60 stacked green putaway toasts appeared. Bill detail listed unused fees at 0.00, "Detailed 0", and "Exported to integration: No - approve first". Order Operations showed 622 tasks (311 pick + 311 pack) for 218 orders. Execute required at least 3 characters for a target. The End of Day header checkbox also selects old manifests; a "Manifests not closed" banner remains for an 11/28 manifest; "100 label files are ready" was pop-up blocked. Task Management, Putaway & reports, and Receiving History overlap; Shipment History, Carrier Shipment Details, and EOD show the same shipments. |
-| F-43 | P2 | Suite | Noise | open | CRM boards and dashboards; Projects detail; remaining WMS lists | UI noise on pages not re-checked after PR #87's five rules. CRM: My work, Inbox, and Workspace header stacks and empty filters; Deals board five bands, 14 columns, overlapping Pipeline tabs, and six header controls; Sales Dashboard $0 KPIs and stage counts that do not match the Deals board (KS-07); Contacts, Accounts, and Activities similar stacks. Projects: project detail repeats identity; dashboard was not customizable (KS-30). Cross-app: detail pages repeat identity 3-5 times; mixed Create / Add / New verbs. WMS pages outside the Dec 1 11-list check (Job management, Count Plan, Packing Station, which had contradictory today counts) may still have leftover patterns. |
-| F-44 | P2 | Projects | Bug | open | Automations / Forms / notification email | Deal-won automation ran on a poll or after Check now, not instantly; it did then create project New deal (key ND) with 8 tasks (KS-26). A public form created a task with SO000001 in the description, but Linked records stayed empty (KS-28). Notification emails can only go to the account email (KS-31). Saves took 9-20 seconds (KS-25). |
-| F-45 | P2 | Suite | Infra | open | Pulse alerts CSV / WMS scheduled-report subjects | PR #87 renamed Pulse alerts CSV severity from "Heads up" to "Warning", sentence-cased WMS scheduled-report email subjects, and renamed "End Of The Day" to "End of the day". Existing BG-TEST schedule subjects will change. |
-| F-46 | P2 | Suite | Bug | open | E2E leftovers from Nov 28 | Still-relevant E2E items not already covered above, not re-verified since Nov 28: trial banners said Dec 9 while billing and Stripe said Dec 8 (KS-04); sample deals installed with no owners and $0 values (KS-06); a billing-only invite blocked Add user in WMS with "A user with this email already exists" (KS-09); Deals selection bar said "2 Deals selected" after renaming one (KS-10); Getting started stayed at 0% after a toast that the workspace was ready (KS-11); 28 CRM automation recipes have no email action (KS-12); PO side panel showed Client None while order details showed BG-TEST Client (KS-13); vendor shipping and billing read "No address on file" (KS-14); a PO draft disappeared and came back with one product, not cleanly reproduced (KS-15); contact delete had no confirm, then an empty-state banner over still-visible group headers (KS-17); /returns returned 404 (KS-18; Return station did work in the trial); the app catalog stayed on "Loading the app catalog…" (KS-19); Excel export did not download immediately and appeared later in history (KS-20); automations badges flickered 3 vs 1 in CRM and 0 then 1 in Projects (KS-21, KS-27). |
+| F-34 | P2 | WMS | Bug | needs retest | Shipment orders / completed job | On Nov 28, Ship order said SO000002 had no active shipping label. Create label was greyed out on the finished job, so the label was made under Shipments. Web pick and pack were force-completed under Job > Tasks. |
+| F-35 | P2 | WMS | Noise | needs retest | Return orders / Work orders lists | Duplicate counts remain after PR #87: Return orders shows "All lines 7" next to "Completed 7"; Work orders shows "All 5" next to "Completed 5". Other list rules on the 11 checked pages passed (one header, no zero chips, pager only when needed, one primary). |
+| F-36 | P2 | WMS | Noise | needs retest | Work orders search | A search for zzzz correctly shows "No work orders match" with a Clear filters button, but the table header still shows above it, slightly misaligned. |
+| F-37 | P2 | WMS | Noise | needs retest | Dashboard | The "Your warehouse is ready" setup banner is still on the Dashboard. PR #87 left setup banners undone. The Dashboard itself is much quieter (donuts gone). |
+| F-38 | P2 | WMS | Noise | needs retest | Products / Work orders / Return orders columns; kit wizard | Products still shows about 37 columns, mostly empty flags (Fragile, Oversized, Poster, Foldable, Digital product). PR #87 left default column sets unchanged: Work orders 22 columns, including a Pulse panel "Create Pulse job from this work order"; Return orders 29 columns, plus "Counts are lines" and "Return rules in force" with 8 toggles. The kit wizard asks Currency (20 options), Tax rate, FNSKU, and "Digital?". |
+| F-39 | P2 | CRM | Noise | needs retest | CRM Home | Home still has the "All set" banner, Recently visited count tiles, and "Start from a template" after boards already exist. Other Home noise from the Nov 28 audit (four empty-state cards linking to My work, an empty Favorites card, a date line plus greeting, competing New board vs Import) was not all re-listed on Dec 1, but Home was confirmed still noisy. |
+| F-40 | P2 | WMS | Noise | needs retest | Users | PR #87 explicitly left "Last sign-in: Never" unchanged. |
+| F-41 | P2 | Pulse | Noise | needs retest | Job detail / Profit tabs; Projects view tabs | PR #87 left Projects view tabs and Pulse Profit tabs unchanged. The Nov 28 Pulse job-detail audit (score 5) had 8 KPI cards that repeated margin, profit and cost, plus chart blurbs. Pulse Profit was score 4. |
+| F-42 | P2 | WMS | Noise | needs retest | Location edit, kit detail, Receive, bill detail, Order Operations, EOD, nav | Location edit still offers Mezzanine/Aisle/Rack, Cell display member, ABC code, Color code, Print & apply on packing, and Location capacity type; location group "Pick zone" repeats zone chip PICK. Kit detail showed on-hand, ATP and related cards at 0, and "Incomplete dimensions 0.00 × 0.00 × 0.00". Receiving defaulted to TEAM21-RECV; putaway Best chips pointed at TEAM21-PACK/SHIP/RET; 60 stacked green putaway toasts appeared. Bill detail listed unused fees at 0.00, "Detailed 0", and "Exported to integration: No - approve first". Order Operations showed 622 tasks (311 pick + 311 pack) for 218 orders. Execute required at least 3 characters for a target. The End of Day header checkbox also selects old manifests; a "Manifests not closed" banner remains for an 11/28 manifest; "100 label files are ready" was pop-up blocked. Task Management, Putaway & reports, and Receiving History overlap; Shipment History, Carrier Shipment Details, and EOD show the same shipments. |
+| F-43 | P2 | Suite | Noise | needs retest | CRM boards and dashboards; Projects detail; remaining WMS lists | UI noise on pages not re-checked after PR #87's five rules. CRM: My work, Inbox, and Workspace header stacks and empty filters; Deals board five bands, 14 columns, overlapping Pipeline tabs, and six header controls; Sales Dashboard $0 KPIs and stage counts that do not match the Deals board (KS-07); Contacts, Accounts, and Activities similar stacks. Projects: project detail repeats identity; dashboard was not customizable (KS-30). Cross-app: detail pages repeat identity 3-5 times; mixed Create / Add / New verbs. WMS pages outside the Dec 1 11-list check (Job management, Count Plan, Packing Station, which had contradictory today counts) may still have leftover patterns. |
+| F-44 | P2 | Projects | Bug | needs retest | Automations / Forms / notification email | Deal-won automation ran on a poll or after Check now, not instantly; it did then create project New deal (key ND) with 8 tasks (KS-26). A public form created a task with SO000001 in the description, but Linked records stayed empty (KS-28). Notification emails can only go to the account email (KS-31). Saves took 9-20 seconds (KS-25). |
+| F-45 | P2 | Suite | Infra | closed | Pulse alerts CSV / WMS scheduled-report subjects | PR #87 renamed Pulse alerts CSV severity from "Heads up" to "Warning", sentence-cased WMS scheduled-report email subjects, and renamed "End Of The Day" to "End of the day". Existing BG-TEST schedule subjects will change. |
+| F-46 | P2 | Suite | Bug | needs retest | E2E leftovers from Nov 28 | Still-relevant E2E items not already covered above, not re-verified since Nov 28: trial banners said Dec 9 while billing and Stripe said Dec 8 (KS-04); sample deals installed with no owners and $0 values (KS-06); a billing-only invite blocked Add user in WMS with "A user with this email already exists" (KS-09); Deals selection bar said "2 Deals selected" after renaming one (KS-10); Getting started stayed at 0% after a toast that the workspace was ready (KS-11); 28 CRM automation recipes have no email action (KS-12); PO side panel showed Client None while order details showed BG-TEST Client (KS-13); vendor shipping and billing read "No address on file" (KS-14); a PO draft disappeared and came back with one product, not cleanly reproduced (KS-15); contact delete had no confirm, then an empty-state banner over still-visible group headers (KS-17); /returns returned 404 (KS-18; Return station did work in the trial); the app catalog stayed on "Loading the app catalog…" (KS-19); Excel export did not download immediately and appeared later in history (KS-20); automations badges flickered 3 vs 1 in CRM and 0 then 1 in Projects (KS-21, KS-27). |
 | F-47 | P0 | WMS | Bug | needs retest | Shopify channel > order download | Shopify cancellations are not synced. #1011 was cancelled and fully refunded at 6:34 PM Chicago; SO000007 stayed Open and allocatable after two scheduled downloads (6:37 and 6:43). |
 | F-48 | P0 | WMS | Bug | needs retest | Shopify channel > order download | Shopify order edits are not synced. #1009 was edited from qty 3 to 2 ($144 to $96) at 6:35 PM Chicago; SO000009 still showed qty 3 and $144 after the same download runs. |
 | F-49 | P1 | WMS | Missing | open | Shopify channel / Returns | A post-ship refund in Shopify creates no RMA, return, or alert in WMS. #1003 (SO000006), already shipped, had its $24 item refunded with restock on in Shopify. |
@@ -261,18 +290,18 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 | F-53 | P1 | WMS | Bug | open | Shipment order package weight | Weight units flip between the item and the package. On SO000006 (#1003), GLW-1001 imported at 9.92 oz, but the package weight showed 9.92 lb. |
 | F-54 | P1 | WMS | Bug | open | Shipment order > Download billing charges | The "Download billing charges" button on the order does nothing: no file, no toast, no message. Billing capture for shipped SO000006 (#1003) could not be verified. |
 | F-55 | P1 | WMS | Bug | open | Connect Shopify store dialog | A failed Shopify token request shows Shopify's raw HTML error page in the toast: "Couldn't validate the store: 400 : <!DOCTYPE html>...Oauth error invalid_request". |
-| F-56 | P2 | WMS | Bug | open | Integrations > Shopify channel row | The channel row still says Last order "None yet" after #1003 through #1011 were imported. |
-| F-57 | P2 | WMS | Missing | open | Shopify channel history | Channel history rows are not clickable and have no run detail. |
-| F-58 | P2 | WMS | Bug | open | Integrations > Shopify channel list | Clicking the store row opens the Edit dialog directly, instead of a channel detail or history view. |
-| F-59 | P2 | WMS | Bug | open | Fulfillment nav / /fulfillment/orders | `/fulfillment/orders` returns a 404, and the Fulfillment nav dropdown did not render. |
-| F-60 | P2 | WMS | Bug | open | Shipped orders list | The shipped list truncates tracking. SO000006 showed 1ZKS156203236324, missing the last two digits of 1ZKS15620323632438. |
-| F-61 | P2 | WMS | Misleading | open | Shipment / label panels | The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier. |
-| F-62 | P2 | WMS | Misleading | open | Connect Shopify store / connection settings | Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front. Shop location had to be linked to TEAM21, the only option, before settings would save. |
-| F-63 | P2 | WMS | Misleading | open | Shopify connection > download interval | The minimum download interval is 5 minutes. Entering 1 is silently corrected to 5. |
-| F-64 | P2 | WMS | Missing | open | Shopify connection settings | There is no SKU-mapping setting in the Shopify connection. |
+| F-56 | P2 | WMS | Bug | needs retest | Integrations > Shopify channel row | The channel row still says Last order "None yet" after #1003 through #1011 were imported. |
+| F-57 | P2 | WMS | Missing | needs retest | Shopify channel history | Channel history rows are not clickable and have no run detail. |
+| F-58 | P2 | WMS | Bug | needs retest | Integrations > Shopify channel list | Clicking the store row opens the Edit dialog directly, instead of a channel detail or history view. |
+| F-59 | P2 | WMS | Bug | needs retest | Fulfillment nav / /fulfillment/orders | `/fulfillment/orders` returns a 404, and the Fulfillment nav dropdown did not render. |
+| F-60 | P2 | WMS | Bug | needs retest | Shipped orders list | The shipped list truncates tracking. SO000006 showed 1ZKS156203236324, missing the last two digits of 1ZKS15620323632438. |
+| F-61 | P2 | WMS | Misleading | needs retest | Shipment / label panels | The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier. |
+| F-62 | P2 | WMS | Misleading | needs retest | Connect Shopify store / connection settings | Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front. Shop location had to be linked to TEAM21, the only option, before settings would save. |
+| F-63 | P2 | WMS | Misleading | needs retest | Shopify connection > download interval | The minimum download interval is 5 minutes. Entering 1 is silently corrected to 5. |
+| F-64 | P2 | WMS | Missing | needs retest | Shopify connection settings | There is no SKU-mapping setting in the Shopify connection. |
 | F-65 | P0 | Suite | Money | needs retest | WMS to Pulse / CRM after linking | WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal. Pulse J-1004, program BTGC2, and Pulse Home all show $0 revenue, $0 cost, and 0 orders. Missing from Pulse and CRM: the 9 imported Shopify orders (SO000004 to SO000012), the SO000006 shipment, tracking 1ZKS15620323632438, and the $13.70 label cost. The CRM deal Updates and Activity tabs have no WMS entries. Revenue for today's work may also wait on the next automatic bill run (see F-07); the gap is not only missing links. Related money-model issue: F-08. |
 | F-66 | P1 | Projects | Missing | open | Project Client 360 | Client 360 copy says "Link a Pulse job to see what this work earns…", but there is no Link a Pulse job control. The only button is "Track profit for this project", which opens Pulse. |
-| F-67 | P2 | Projects | Missing | open | Project Client 360 > Warehouse | After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001. There is no per-order or shipment detail (SO000006, tracking, or the $13.70 label), and no tasks were generated from WMS orders. |
+| F-67 | P2 | Projects | Missing | needs retest | Project Client 360 > Warehouse | After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001. There is no per-order or shipment detail (SO000006, tracking, or the $13.70 label), and no tasks were generated from WMS orders. |
 | F-68 | P1 | Suite | Missing | open | WMS client / app links | Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects. After the Projects link, the WMS client shows only the Projects chip, with no CRM or Pulse link. Nothing notifies or prompts the user to link the apps after a Shopify connection or a Won deal. See also F-29 (create the client once). |
 | F-69 | P1 | Suite | Bug | open | CRM Home / Projects Home | At about 7 PM CT on Dec 1, 2026, the CRM and Projects home pages showed "Wednesday, December 2", which is the UTC date rather than America/Chicago. |
 | F-70 | P1 | Suite | Bug | open | WMS app switcher | The WMS app switcher sends WMS to http://localhost:3000 and CRM to crm-kitstakllc.vercel.app instead of the production domains (wms.kitstak.app and crm.kitstak.app). |
@@ -692,137 +721,137 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 - **What's wrong / repro:** The create toast showed the previous code ("WO000003 created" twice). After a cancel, the header still said Open until reload ("1 of 1 order cancelled").
 - **Why it matters:** Operators can think the wrong work order was created, or that a cancel failed.
 - **Suggested fix:** Toast the new code, and refresh the order header after cancel.
-- **Source / status notes:** Trial
+- **Source / status notes:** Trial; Dec 8, 2026: could not be reproduced from the code on main; needs a live repro (create a work order, delete it, create another).
 
 ### F-34 — On Nov 28, Ship order said SO000002 had no active shipping label
 
-- [ ] **F-34** · **P2** · WMS · Bug · status: open
+- [ ] **F-34** · **P2** · WMS · Bug · status: needs retest
 
 - **Screen:** Shipment orders / completed job
 - **What's wrong / repro:** On Nov 28, Ship order said SO000002 had no active shipping label. Create label was greyed out on the finished job, so the label was made under Shipments. Web pick and pack were force-completed under Job > Tasks.
 - **Why it matters:** The natural ship path failed after force-complete, which is how web batches were done in both tests.
 - **Suggested fix:** Allow Create label from a completed job, or keep a label action on the order.
-- **Source / status notes:** E2E KS-05, not re-verified (the trial created labels from Shipment orders)
+- **Source / status notes:** E2E KS-05, not re-verified (the trial created labels from Shipment orders); fixed in PR #162, merged Dec 8, 2026, needs a live retest. Create label is also on the order page's Other actions menu.
 
 ### F-35 — Duplicate counts remain after PR #87: Return orders shows "All lines 7" next to "Completed 7"; Work orders shows "All 5" next to "Completed 5"
 
-- [ ] **F-35** · **P2** · WMS · Noise · status: open
+- [ ] **F-35** · **P2** · WMS · Noise · status: needs retest
 
 - **Screen:** Return orders / Work orders lists
 - **What's wrong / repro:** Duplicate counts remain after PR #87: Return orders shows "All lines 7" next to "Completed 7"; Work orders shows "All 5" next to "Completed 5". Other list rules on the 11 checked pages passed (one header, no zero chips, pager only when needed, one primary).
 - **Why it matters:** The "no number twice" rule still fails when every row is in one status.
 - **Suggested fix:** Hide the duplicate All chip when it matches a single status count.
-- **Source / status notes:** PR #87 live check Dec 1
+- **Source / status notes:** PR #87 live check Dec 1; fixed in PR #143, merged Dec 8, 2026, needs a live retest
 
 ### F-36 — A search for zzzz correctly shows "No work orders match" with a Clear filters button, but the table header still shows above it, slightly misaligned
 
-- [ ] **F-36** · **P2** · WMS · Noise · status: open
+- [ ] **F-36** · **P2** · WMS · Noise · status: needs retest
 
 - **Screen:** Work orders search
 - **What's wrong / repro:** A search for zzzz correctly shows "No work orders match" with a Clear filters button, but the table header still shows above it, slightly misaligned.
 - **Why it matters:** The empty state is right; the leftover header looks broken.
 - **Suggested fix:** Hide the table header when there are no matching rows.
-- **Source / status notes:** PR #87 live check Dec 1
+- **Source / status notes:** PR #87 live check Dec 1; fixed in PR #145, merged Dec 8, 2026, needs a live retest
 
 ### F-37 — The "Your warehouse is ready" setup banner is still on the Dashboard
 
-- [ ] **F-37** · **P2** · WMS · Noise · status: open
+- [ ] **F-37** · **P2** · WMS · Noise · status: needs retest
 
 - **Screen:** Dashboard
 - **What's wrong / repro:** The "Your warehouse is ready" setup banner is still on the Dashboard. PR #87 left setup banners undone. The Dashboard itself is much quieter (donuts gone).
 - **Why it matters:** A live warehouse with 218 shipped orders still looks like a setup screen.
 - **Suggested fix:** Dismiss the banner once the warehouse has locations, products, or orders.
-- **Source / status notes:** PR #87 review item 7; live check Dec 1
+- **Source / status notes:** PR #87 review item 7; live check Dec 1; fixed in PR #147 and PR #170, merged Dec 8, 2026, needs a live retest. Help > Setup guide reopens the finished checklist.
 
 ### F-38 — Products still shows about 37 columns, mostly empty flags (Fragile, Oversized, Poster, Foldable, Digital product)
 
-- [ ] **F-38** · **P2** · WMS · Noise · status: open
+- [ ] **F-38** · **P2** · WMS · Noise · status: needs retest
 
 - **Screen:** Products / Work orders / Return orders columns; kit wizard
 - **What's wrong / repro:** Products still shows about 37 columns, mostly empty flags (Fragile, Oversized, Poster, Foldable, Digital product). PR #87 left default column sets unchanged: Work orders 22 columns, including a Pulse panel "Create Pulse job from this work order"; Return orders 29 columns, plus "Counts are lines" and "Return rules in force" with 8 toggles. The kit wizard asks Currency (20 options), Tax rate, FNSKU, and "Digital?".
 - **Why it matters:** CTA screens show flags and columns that are not used for a standard ecommerce program.
 - **Suggested fix:** Ship sensible default visible columns, move rare flags behind Hide or Show, and simplify the kit wizard.
-- **Source / status notes:** Trial; PR #87 live check (Products ~37 columns)
+- **Source / status notes:** Trial; PR #87 live check (Products ~37 columns); fixed in PR #160, merged Dec 8, 2026, needs a live retest. Still to do: Anyone who saved column choices keeps them; reset the grid layout to see the new defaults.
 
 ### F-39 — Home still has the "All set" banner, Recently visited count tiles, and "Start from a template" after boards already exist
 
-- [ ] **F-39** · **P2** · CRM · Noise · status: open
+- [ ] **F-39** · **P2** · CRM · Noise · status: needs retest
 
 - **Screen:** CRM Home
 - **What's wrong / repro:** Home still has the "All set" banner, Recently visited count tiles, and "Start from a template" after boards already exist. Other Home noise from the Nov 28 audit (four empty-state cards linking to My work, an empty Favorites card, a date line plus greeting, competing New board vs Import) was not all re-listed on Dec 1, but Home was confirmed still noisy.
 - **Why it matters:** The first CRM screen is still a setup page after the workspace is in use.
 - **Suggested fix:** Remove All set, hide template tiles once boards exist, drop zero count bars, and collapse empty cards.
-- **Source / status notes:** Noise audit; live check Dec 1
+- **Source / status notes:** Noise audit; live check Dec 1; fixed in PR #146, merged Dec 8, 2026, needs a live retest
 
 ### F-40 — PR #87 explicitly left "Last sign-in: Never" unchanged
 
-- [ ] **F-40** · **P2** · WMS · Noise · status: open
+- [ ] **F-40** · **P2** · WMS · Noise · status: needs retest
 
 - **Screen:** Users
 - **What's wrong / repro:** PR #87 explicitly left "Last sign-in: Never" unchanged.
 - **Why it matters:** A Never value on the users list is noise and can look like a problem.
 - **Suggested fix:** Hide Last sign-in until there is a real sign-in, or show an em dash without the word Never.
-- **Source / status notes:** PR #87 review item 7, not re-verified live
+- **Source / status notes:** PR #87 review item 7, not re-verified live; fixed in PR #150, merged Dec 8, 2026, needs a live retest
 
 ### F-41 — PR #87 left Projects view tabs and Pulse Profit tabs unchanged
 
-- [ ] **F-41** · **P2** · Pulse · Noise · status: open
+- [ ] **F-41** · **P2** · Pulse · Noise · status: needs retest
 
 - **Screen:** Job detail / Profit tabs; Projects view tabs
 - **What's wrong / repro:** PR #87 left Projects view tabs and Pulse Profit tabs unchanged. The Nov 28 Pulse job-detail audit (score 5) had 8 KPI cards that repeated margin, profit and cost, plus chart blurbs. Pulse Profit was score 4.
 - **Why it matters:** Profit screens still repeat the same numbers several times.
 - **Suggested fix:** Cut job and profit KPIs to Revenue, Cost, Profit, and Margin, and simplify leftover view tabs.
-- **Source / status notes:** PR #87 review item 7; noise audit; not re-verified after PR #87
+- **Source / status notes:** PR #87 review item 7; noise audit; not re-verified after PR #87; fixed in PR #144 and PR #153, merged Dec 8, 2026, needs a live retest
 
 ### F-42 — Location edit still offers Mezzanine/Aisle/Rack, Cell display member, ABC code, Color code, Print & apply on packing, and Location capacity type; location group "Pick zone" repeats zone chip PICK
 
-- [ ] **F-42** · **P2** · WMS · Noise · status: open
+- [ ] **F-42** · **P2** · WMS · Noise · status: needs retest
 
 - **Screen:** Location edit, kit detail, Receive, bill detail, Order Operations, EOD, nav
 - **What's wrong / repro:** Location edit still offers Mezzanine/Aisle/Rack, Cell display member, ABC code, Color code, Print & apply on packing, and Location capacity type; location group "Pick zone" repeats zone chip PICK. Kit detail showed on-hand, ATP and related cards at 0, and "Incomplete dimensions 0.00 × 0.00 × 0.00". Receiving defaulted to TEAM21-RECV; putaway Best chips pointed at TEAM21-PACK/SHIP/RET; 60 stacked green putaway toasts appeared. Bill detail listed unused fees at 0.00, "Detailed 0", and "Exported to integration: No - approve first". Order Operations showed 622 tasks (311 pick + 311 pack) for 218 orders. Execute required at least 3 characters for a target. The End of Day header checkbox also selects old manifests; a "Manifests not closed" banner remains for an 11/28 manifest; "100 label files are ready" was pop-up blocked. Task Management, Putaway & reports, and Receiving History overlap; Shipment History, Carrier Shipment Details, and EOD show the same shipments.
 - **Why it matters:** Daily CTA screens are crowded with zeros, leftover manifests, and duplicate navigation.
 - **Suggested fix:** Hide zero kit cards and unused bill lines, default putaway to the client's staging, cap toasts, do not select old EOD manifests, and tighten fulfillment nav.
-- **Source / status notes:** Trial
+- **Source / status notes:** Trial; fixed in PR #167 and PR #168, merged Dec 8, 2026, needs a live retest. Putaway Best skips staging locations, and bulk labels open as one file.
 
 ### F-43 — UI noise on pages not re-checked after PR #87's five rules
 
-- [ ] **F-43** · **P2** · Suite · Noise · status: open
+- [ ] **F-43** · **P2** · Suite · Noise · status: needs retest
 
 - **Screen:** CRM boards and dashboards; Projects detail; remaining WMS lists
 - **What's wrong / repro:** UI noise on pages not re-checked after PR #87's five rules. CRM: My work, Inbox, and Workspace header stacks and empty filters; Deals board five bands, 14 columns, overlapping Pipeline tabs, and six header controls; Sales Dashboard $0 KPIs and stage counts that do not match the Deals board (KS-07); Contacts, Accounts, and Activities similar stacks. Projects: project detail repeats identity; dashboard was not customizable (KS-30). Cross-app: detail pages repeat identity 3-5 times; mixed Create / Add / New verbs. WMS pages outside the Dec 1 11-list check (Job management, Count Plan, Packing Station, which had contradictory today counts) may still have leftover patterns.
 - **Why it matters:** Residual chrome still slows daily use on boards and dashboards.
 - **Suggested fix:** Re-run the noise audit after the five rules, and finish Deals, Sales Dashboard, Pulse job detail, and any WMS list not in the 11-page check.
-- **Source / status notes:** Noise audit Nov 28; E2E KS-07 and KS-30; not re-verified after PR #87
+- **Source / status notes:** Noise audit Nov 28; E2E KS-07 and KS-30; not re-verified after PR #87; fixed in PR #149 and PR #155, merged Dec 8, 2026, needs a live retest. New Deals boards only; existing boards keep their columns.
 
 ### F-44 — Deal-won automation ran on a poll or after Check now, not instantly; it did then create project New deal (key ND) with 8 tasks (KS-26)
 
-- [ ] **F-44** · **P2** · Projects · Bug · status: open
+- [ ] **F-44** · **P2** · Projects · Bug · status: needs retest
 
 - **Screen:** Automations / Forms / notification email
 - **What's wrong / repro:** Deal-won automation ran on a poll or after Check now, not instantly; it did then create project New deal (key ND) with 8 tasks (KS-26). A public form created a task with SO000001 in the description, but Linked records stayed empty (KS-28). Notification emails can only go to the account email (KS-31). Saves took 9-20 seconds (KS-25).
 - **Why it matters:** Onboarding can lag, WMS links are missed, and mail may go to the wrong inbox.
 - **Suggested fix:** Run deal-won immediately, auto-link the WMS order from the form, allow a chosen notification address, and speed up saves.
-- **Source / status notes:** E2E KS-25, KS-26, KS-28, KS-31, Nov 28, not re-verified
+- **Source / status notes:** E2E KS-25, KS-26, KS-28, KS-31, Nov 28, not re-verified; fixed in PR #159 and PR #165, merged Dec 8, 2026, needs a live retest. Still to do: Check that Projects task saves feel instant; slow saves log as `[projects] slow action` in Vercel. A separate notification email (KS-31) was left out by decision.
 
 ### F-45 — PR #87 renamed Pulse alerts CSV severity from "Heads up" to "Warning", sentence-cased WMS scheduled-report email subjects, and renamed "End Of The Day" to "End of the day"
 
-- [ ] **F-45** · **P2** · Suite · Infra · status: open
+- [x] **F-45** · **P2** · Suite · Infra · status: closed
 
 - **Screen:** Pulse alerts CSV / WMS scheduled-report subjects
 - **What's wrong / repro:** PR #87 renamed Pulse alerts CSV severity from "Heads up" to "Warning", sentence-cased WMS scheduled-report email subjects, and renamed "End Of The Day" to "End of the day". Existing BG-TEST schedule subjects will change.
 - **Why it matters:** Anyone filtering on the old subject or CSV severity can miss mail or rows.
 - **Suggested fix:** Keep the old values, or document the new strings and migrate saved filters.
-- **Source / status notes:** PR #87 review finding 6
+- **Source / status notes:** PR #87 review finding 6; Closed Dec 8, 2026: no code change needed. Report subjects are built at send time and the Pulse CSV is download only.
 
 ### F-46 — Still-relevant E2E items not already covered above, not re-verified since Nov 28: trial banners said Dec 9 while billing and Stripe said Dec 8 (KS-04); sample deals installed with no owners and $0 values (KS-06); a billing-only invite blocked Add user in WMS with "A user with this email already exists" (KS-09); Deals selection bar said "2 Deals selected" after renaming one (KS-10); Getting started stayed at 0% after a toast that the workspace was ready (KS-11); 28 CRM automation recipes have no email action (KS-12); PO side panel showed Client None while order details showed BG-TEST Client (KS-13); vendor shipping and billing read "No address on file" (KS-14); a PO draft disappeared and came back with one product, not cleanly reproduced (KS-15); contact delete had no confirm, then an empty-state banner over still-visible group headers (KS-17); /returns returned 404 (KS-18; Return station did work in the trial); the app catalog stayed on "Loading the app catalog…" (KS-19); Excel export did not download immediately and appeared later in history (KS-20); automations badges flickered 3 vs 1 in CRM and 0 then 1 in Projects (KS-21, KS-27)
 
-- [ ] **F-46** · **P2** · Suite · Bug · status: open
+- [ ] **F-46** · **P2** · Suite · Bug · status: needs retest
 
 - **Screen:** E2E leftovers from Nov 28
 - **What's wrong / repro:** Still-relevant E2E items not already covered above, not re-verified since Nov 28: trial banners said Dec 9 while billing and Stripe said Dec 8 (KS-04); sample deals installed with no owners and $0 values (KS-06); a billing-only invite blocked Add user in WMS with "A user with this email already exists" (KS-09); Deals selection bar said "2 Deals selected" after renaming one (KS-10); Getting started stayed at 0% after a toast that the workspace was ready (KS-11); 28 CRM automation recipes have no email action (KS-12); PO side panel showed Client None while order details showed BG-TEST Client (KS-13); vendor shipping and billing read "No address on file" (KS-14); a PO draft disappeared and came back with one product, not cleanly reproduced (KS-15); contact delete had no confirm, then an empty-state banner over still-visible group headers (KS-17); /returns returned 404 (KS-18; Return station did work in the trial); the app catalog stayed on "Loading the app catalog…" (KS-19); Excel export did not download immediately and appeared later in history (KS-20); automations badges flickered 3 vs 1 in CRM and 0 then 1 in Projects (KS-21, KS-27).
 - **Why it matters:** These are lower severity, but several still confuse setup, invites, or exports if they remain.
 - **Suggested fix:** Re-verify each, then fix the ones that still reproduce, starting with the live Stripe date mismatch (if the trial is still active), the invite conflict, and the app catalog load.
-- **Source / status notes:** E2E KS-04, KS-06, KS-09 to KS-15, KS-17 to KS-21, KS-27, not re-verified
+- **Source / status notes:** E2E KS-04, KS-06, KS-09 to KS-15, KS-17 to KS-21, KS-27, not re-verified; fixed in PR #152 and PR #157 and PR #169, merged Dec 8, 2026, needs a live retest. Still to do: KS-10, KS-15, KS-19 and KS-21 could not be reproduced from code; recheck them live.
 
 ### F-47 — Shopify cancellations are not synced
 
@@ -916,93 +945,93 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-56 — The channel row still says Last order "None yet" after #1003 through #1011 were imported
 
-- [ ] **F-56** · **P2** · WMS · Bug · status: open
+- [ ] **F-56** · **P2** · WMS · Bug · status: needs retest
 
 - **Screen:** Integrations > Shopify channel row
 - **What's wrong / repro:** The channel row still says Last order "None yet" after #1003 through #1011 were imported.
 - **Why it matters:** The channel list looks as if no orders have arrived.
 - **Suggested fix:** Update Last order when a download imports or matches orders.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #151, merged Dec 8, 2026, needs a live retest
 
 ### F-57 — Channel history rows are not clickable and have no run detail
 
-- [ ] **F-57** · **P2** · WMS · Missing · status: open
+- [ ] **F-57** · **P2** · WMS · Missing · status: needs retest
 
 - **Screen:** Shopify channel history
 - **What's wrong / repro:** Channel history rows are not clickable and have no run detail.
 - **Why it matters:** There is no way to inspect what a scheduled or manual download fetched.
 - **Suggested fix:** Open a run detail from each history row (counts, errors, order numbers).
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #166, merged Dec 8, 2026, needs a live retest
 
 ### F-58 — Clicking the store row opens the Edit dialog directly, instead of a channel detail or history view
 
-- [ ] **F-58** · **P2** · WMS · Bug · status: open
+- [ ] **F-58** · **P2** · WMS · Bug · status: needs retest
 
 - **Screen:** Integrations > Shopify channel list
 - **What's wrong / repro:** Clicking the store row opens the Edit dialog directly, instead of a channel detail or history view.
 - **Why it matters:** Easy to change connection settings when you only meant to inspect the channel.
 - **Suggested fix:** Open a read-only channel page from the row, and keep Edit as its own action.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #166, merged Dec 8, 2026, needs a live retest
 
 ### F-59 — `/fulfillment/orders` returns a 404, and the Fulfillment nav dropdown did not render
 
-- [ ] **F-59** · **P2** · WMS · Bug · status: open
+- [ ] **F-59** · **P2** · WMS · Bug · status: needs retest
 
 - **Screen:** Fulfillment nav / /fulfillment/orders
 - **What's wrong / repro:** `/fulfillment/orders` returns a 404, and the Fulfillment nav dropdown did not render.
 - **Why it matters:** A primary fulfillment path is missing, so operators have to hunt for orders.
 - **Suggested fix:** Restore the Fulfillment menu and either serve `/fulfillment/orders` or redirect to the working orders list.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #164, merged Dec 8, 2026, needs a live retest
 
 ### F-60 — The shipped list truncates tracking
 
-- [ ] **F-60** · **P2** · WMS · Bug · status: open
+- [ ] **F-60** · **P2** · WMS · Bug · status: needs retest
 
 - **Screen:** Shipped orders list
 - **What's wrong / repro:** The shipped list truncates tracking. SO000006 showed 1ZKS156203236324, missing the last two digits of 1ZKS15620323632438.
 - **Why it matters:** A copied or compared tracking number will not match Shopify or the carrier.
 - **Suggested fix:** Show the full tracking number, or truncate visually but copy the full value.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #161, merged Dec 8, 2026, needs a live retest. Still to do: Reset the grid layout if the tracking column was resized before.
 
 ### F-61 — The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier
 
-- [ ] **F-61** · **P2** · WMS · Misleading · status: open
+- [ ] **F-61** · **P2** · WMS · Misleading · status: needs retest
 
 - **Screen:** Shipment / label panels
 - **What's wrong / repro:** The sandbox carrier displays as "UPS · UPS Ground" on the order and label panels, even though the carrier is BG-TEST Sandbox Carrier.
 - **Why it matters:** The label looks like a real UPS shipment.
 - **Suggested fix:** Show the sandbox carrier name, and keep any UPS look-alike clearly marked as a test label.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #163, merged Dec 8, 2026, needs a live retest. Real carrier quotes now also show the account name.
 
 ### F-62 — Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front
 
-- [ ] **F-62** · **P2** · WMS · Misleading · status: open
+- [ ] **F-62** · **P2** · WMS · Misleading · status: needs retest
 
 - **Screen:** Connect Shopify store / connection settings
 - **What's wrong / repro:** Saving the connection requires linking a Shopify location to a warehouse, but the dialog does not say so up front. Shop location had to be linked to TEAM21, the only option, before settings would save.
 - **Why it matters:** The save appears to fail for no reason until a location is linked.
 - **Suggested fix:** State the location-to-warehouse requirement in the connect or settings dialog, and prompt for it before Save.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #158, merged Dec 8, 2026, needs a live retest
 
 ### F-63 — The minimum download interval is 5 minutes
 
-- [ ] **F-63** · **P2** · WMS · Misleading · status: open
+- [ ] **F-63** · **P2** · WMS · Misleading · status: needs retest
 
 - **Screen:** Shopify connection > download interval
 - **What's wrong / repro:** The minimum download interval is 5 minutes. Entering 1 is silently corrected to 5.
 - **Why it matters:** Operators can think downloads will run every minute.
 - **Suggested fix:** Show the 5-minute minimum in the field, and say when a value is raised.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #154, merged Dec 8, 2026, needs a live retest
 
 ### F-64 — There is no SKU-mapping setting in the Shopify connection
 
-- [ ] **F-64** · **P2** · WMS · Missing · status: open
+- [ ] **F-64** · **P2** · WMS · Missing · status: needs retest
 
 - **Screen:** Shopify connection settings
 - **What's wrong / repro:** There is no SKU-mapping setting in the Shopify connection.
 - **Why it matters:** Store SKUs that do not match WMS SKUs have to be fixed by hand, or orders will miss products.
 - **Suggested fix:** Add a SKU-mapping setting on the Shopify connection.
-- **Source / status notes:** Live Shopify test, Dec 1, 2026
+- **Source / status notes:** Live Shopify test, Dec 1, 2026; fixed in PR #156, merged Dec 8, 2026, needs a live retest. Still to do: Map store SKUs on the store's SKU mapping tab after Download Products.
 
 ### F-65 — WMS activity still never reaches Pulse or CRM after the Projects-to-WMS client link and a new Pulse job J-1004 created from the CRM deal
 
@@ -1026,13 +1055,13 @@ Every open item, F-01 through F-75, with priority, app, type, status, screen, re
 
 ### F-67 — After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001
 
-- [ ] **F-67** · **P2** · Projects · Missing · status: open
+- [ ] **F-67** · **P2** · Projects · Missing · status: needs retest
 
 - **Screen:** Project Client 360 > Warehouse
 - **What's wrong / repro:** After the WMS client was linked, the Warehouse section shows aggregates only: 8 open orders, 219 shipped in the last 7 days, and the latest receipt BGT-PO-GLOW-001. There is no per-order or shipment detail (SO000006, tracking, or the $13.70 label), and no tasks were generated from WMS orders.
 - **Why it matters:** Projects can confirm that warehouse work exists, but cannot be used to follow a specific order or shipment.
 - **Suggested fix:** Show recent orders and shipments with links into WMS, or generate tasks from WMS orders when that is the intended workflow.
-- **Source / status notes:** Cross-app check, Dec 1, 2026
+- **Source / status notes:** Cross-app check, Dec 1, 2026; fixed in PR #148, merged Dec 8, 2026, needs a live retest
 
 ### F-68 — Before linking, the WMS client (Glow Co. LLC / BGGLOW) had no links to CRM, Pulse, or Projects
 
