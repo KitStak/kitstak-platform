@@ -3,8 +3,9 @@ import * as React from 'react';
 
 /**
  * Products grid: the 29 Logiwa columns in Logiwa order (Image … Production date
- * tracking), plus KitStaks extras hidden by default (category, on hand, available,
- * serial tracking, pack types).
+ * tracking), plus KitStaks extras (category, on hand, available, serial tracking).
+ * Only the columns a standard ecommerce program reads every day show by default. The
+ * Yes/No flags, tracking settings and rarely filled fields stay in the column chooser.
  */
 import type { ColumnDef } from '@tanstack/react-table';
 import { DateCell, LinkCell, MoneyCell, QtyCell, YesNoPill } from '@/components/grid/cells';
@@ -24,16 +25,16 @@ const text = (v: unknown) =>
     </span>
   );
 
-const flag = (
-  id: keyof ProductListRow & string,
-  header: string,
-  opts: { defaultVisible?: boolean } = {},
-): Col => ({
+/** Hidden until the user turns it on in the column chooser. */
+const rare = { defaultVisible: false } as const;
+
+/** Yes/No product flags are mostly No, so they start hidden (column chooser). */
+const flag = (id: keyof ProductListRow & string, header: string): Col => ({
   id,
   accessorKey: id,
   header,
   size: Math.max(104, header.length * 8 + 36),
-  meta: { clip: false, ...(opts.defaultVisible === false ? { defaultVisible: false } : {}) },
+  meta: { clip: false, ...rare },
   // Yes is the exception: show it as a pill; No is a muted dash so the grid isn't a wall of pills.
   cell: ({ getValue }) =>
     getValue() ? (
@@ -167,7 +168,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'purchasePrice',
       header: 'Purchase price',
       size: 124,
-      meta: { align: 'right' },
+      meta: { align: 'right', ...rare },
       cell: ({ row }) => <MoneyCell value={row.original.purchasePrice} currency={row.original.currency} />,
     },
     {
@@ -198,6 +199,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'productGroup',
       header: 'Product group',
       size: 140,
+      meta: rare,
       cell: ({ getValue }) => text(getValue()),
     },
     {
@@ -205,6 +207,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'description',
       header: 'Description',
       size: 220,
+      meta: rare,
       cell: ({ getValue }) => text(getValue()),
     },
     {
@@ -212,7 +215,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'taxRate',
       header: 'Tax rate',
       size: 90,
-      meta: { align: 'right' },
+      meta: { align: 'right', ...rare },
       cell: ({ getValue }) => <span className="tabular-nums">{Number(getValue() ?? 0)}</span>,
     },
     {
@@ -220,6 +223,7 @@ export function buildProductColumns(): Col[] {
       accessorKey: 'fnsku',
       header: 'FNSKU',
       size: 130,
+      meta: rare,
       cell: ({ getValue }) => text(getValue()),
     },
     {
@@ -246,7 +250,7 @@ export function buildProductColumns(): Col[] {
         </span>
       ),
     },
-    flag('trackSerial', 'Serial number tracking', { defaultVisible: false }),
+    flag('trackSerial', 'Serial number tracking'),
     {
       id: 'onHand',
       accessorKey: 'onHand',

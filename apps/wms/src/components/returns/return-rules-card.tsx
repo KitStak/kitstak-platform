@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useApiQuery } from '@/lib/query-client';
-import { RETURN_RULE_DEFS, type ReturnRules } from '@/lib/grid-defs/admin/return-rules';
+import { RETURN_RULE_DEFS, countOn, type ReturnRules } from '@/lib/grid-defs/admin/return-rules';
 
 export function dispositionTargets(
   stationCode: string | null,
@@ -22,6 +22,11 @@ export function dispositionTargets(
     { disposition: 'Quarantine', where: `Held at ${station} (not allocatable until released)` },
     { disposition: 'Dispose', where: `Received at ${station}, then written off` },
   ];
+}
+
+/** "8 of 8 rules on": the collapsed line that stands in for the full list of switches. */
+export function rulesSummary(rules: ReturnRules): string {
+  return `${countOn(rules)} of ${RETURN_RULE_DEFS.length} rules on`;
 }
 
 export function ReturnRulesCard({
@@ -44,16 +49,20 @@ export function ReturnRulesCard({
           {q.isError ? 'Could not load the return rules.' : 'Loading…'}
         </p>
       ) : (
-        <ul className="flex flex-col gap-1 text-xs">
-          {RETURN_RULE_DEFS.map((d) => (
-            <li key={d.key} className="flex items-start justify-between gap-2" title={d.description}>
-              <span className="text-body">{d.label}</span>
-              <span className={rules[d.key] ? 'font-semibold text-success' : 'text-secondary'}>
-                {rules[d.key] ? 'On' : 'Off'}
-              </span>
-            </li>
-          ))}
-        </ul>
+        // One summary line; the eight switches open on demand so the station stays quiet.
+        <details className="text-xs" data-testid="return-rules-list">
+          <summary className="cursor-pointer text-body">{rulesSummary(rules)}</summary>
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {RETURN_RULE_DEFS.map((d) => (
+              <li key={d.key} className="flex items-start justify-between gap-2" title={d.description}>
+                <span className="text-body">{d.label}</span>
+                <span className={rules[d.key] ? 'font-semibold text-success' : 'text-secondary'}>
+                  {rules[d.key] ? 'On' : 'Off'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       <div className="mt-1 border-t border-border pt-2">
         <p className="mb-1 text-xs font-semibold text-body">Where stock goes</p>
