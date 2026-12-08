@@ -1,8 +1,9 @@
 # Typecheck and unit tests on every pull request and on every push to main (fix list F-32).
 #
 # One job per app (and one for the shared packages), so a failure names the app and the apps run
-# side by side. No deploy step and no secrets: tests that need a real database skip when
-# DATABASE_URL is not reachable, and the WMS tests run on an in-memory PGlite database.
+# side by side. No deploy step and no secrets. Each job that has DB tests gets its own Postgres
+# service, migrated and seeded by deploy/ci/db-setup.sh; with CI=true a DB test that finds no
+# database fails instead of skipping. Most WMS tests run on an in-memory PGlite database.
 name: CI
 
 on:
@@ -32,15 +33,34 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: wms, filter: kitstak-wms, timeout: 40 }
-          - { name: crm, filter: kitstak-crm, timeout: 30 }
-          - { name: projects, filter: kitstak-projects, timeout: 30 }
-          - { name: pulse, filter: kitstak-pulse, timeout: 30 }
-          - { name: portal, filter: kitstak-portal, timeout: 30 }
-          - { name: crew, filter: kitstak-crew, timeout: 30 }
-          - { name: ledger, filter: kitstak-ledger, timeout: 30 }
-          - { name: web, filter: kitstak-web, timeout: 20 }
-          - { name: packages, filter: './packages/*', timeout: 20 }
+          - { name: wms, filter: kitstak-wms, db: true, timeout: 40 }
+          - { name: crm, filter: kitstak-crm, db: true, timeout: 30 }
+          - { name: projects, filter: kitstak-projects, db: true, timeout: 30 }
+          - { name: pulse, filter: kitstak-pulse, db: true, timeout: 30 }
+          - { name: portal, filter: kitstak-portal, db: true, timeout: 30 }
+          - { name: crew, filter: kitstak-crew, db: true, timeout: 30 }
+          - { name: ledger, filter: kitstak-ledger, db: true, timeout: 30 }
+          - { name: web, filter: kitstak-web, db: false, timeout: 20 }
+          - { name: packages, filter: './packages/*', db: true, timeout: 20 }
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Test-only database and values. Not secrets: nothing here reaches a real service.
+      DATABASE_URL: ${{ matrix.db && 'postgres://postgres:postgres@127.0.0.1:5432/kitstak' || '' }}
+      DIRECT_URL: ${{ matrix.db && 'postgres://postgres:postgres@127.0.0.1:5432/kitstak' || '' }}
+      BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-real
+      BETTER_AUTH_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
 
@@ -62,6 +82,11 @@ jobs:
           key: turbo-${{ matrix.name }}-${{ github.sha }}
           restore-keys: |
             turbo-${{ matrix.name }}-
+
+      # Migrations in the documented order, then the demo data the DB tests read.
+      - name: Database
+        if: ${{ matrix.db }}
+        run: deploy/ci/db-setup.sh
 
       # --continue: one failing package does not hide the results of the others.
       - name: Typecheck
