@@ -170,6 +170,7 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       const ids = toSend.map((row) => row.id);
       const result = await send({
         to: person.email ?? '',
+        audience: 'team',
         subject: email.subject,
         html: email.html,
         text: email.text,

@@ -19,7 +19,7 @@ import type { AuthContext } from '@/server/auth/context';
 import * as s from '@/server/db/schema';
 import { decryptCredentials, encryptCredentials } from '@/server/integrations/crypto';
 import { log } from '@/server/log';
-import { resendReady, sendWithResend } from '@kitstak/mail';
+import { customerEmailAllowed, resendReady, sendWithResend, type MailAudience } from '@kitstak/mail';
 import { renderContent, type EmailContent } from '@kitstak/mail/layout';
 import type {
   MailDelivery,
@@ -162,6 +162,11 @@ export interface OutboundMail {
    * rendered from it in the KitStak layout and `text` is only the fallback for an old caller.
    */
   readonly content?: EmailContent;
+  /**
+   * Who the mail is for (`@kitstak/mail` MailAudience). Left out, it counts as customer mail, which
+   * is held on every transport, SMTP included, until EMAIL_CUSTOMER_SENDS is on.
+   */
+  readonly audience?: MailAudience;
 }
 
 /** What actually goes out: plain text always, HTML when the mail was designed. */
@@ -196,6 +201,8 @@ export interface MailResult {
    */
   readonly transport: MailDelivery;
   readonly delivered: boolean;
+  /** True when customer email is turned off and the mail was held (not sent anywhere). */
+  readonly held?: boolean;
 }
 
 const SMTP_TIMEOUT_MS = 15_000;
@@ -417,9 +424,14 @@ async function smtpSend(m: StoredMail, password: string, mail: RenderedMail): Pr
  * Sends through KitStak's own mail service (Resend, `@kitstak/mail`). A refused send throws, the
  * same as a refused SMTP send, so callers never report a delivery that did not happen.
  */
-async function platformSend(mail: RenderedMail, replyTo: string): Promise<MailResult> {
+async function platformSend(
+  mail: RenderedMail,
+  replyTo: string,
+  audience: MailAudience | undefined,
+): Promise<MailResult> {
   const result = await sendWithResend({
     to: mail.to,
+    ...(audience ? { audience } : {}),
     subject: mail.subject,
     text: mail.text,
     ...(mail.html ? { html: mail.html } : {}),
@@ -445,10 +457,18 @@ async function platformSend(mail: RenderedMail, replyTo: string): Promise<MailRe
  * EMAIL_FROM, else the server log (development).
  */
 export async function sendCompanyMail(db: AppDb, input: OutboundMail): Promise<MailResult> {
+  if (!customerEmailAllowed(input.to, input.audience)) {
+    log.info('mail held: customer email is turned off', {
+      component: 'mail',
+      to: input.to,
+      subject: input.subject,
+    });
+    return { transport: 'log', delivered: false, held: true };
+  }
   const m = await readStored(db);
   const mail = renderOutbound(input, (await getBranding(db))?.emailFooter);
   const smtpReady = m.transport === 'smtp' && Boolean(m.host && m.fromAddress);
-  if (!smtpReady && resendReady()) return platformSend(mail, m.fromAddress);
+  if (!smtpReady && resendReady()) return platformSend(mail, m.fromAddress, input.audience);
   if (!smtpReady) {
     log.info('mail (server log; email delivery not set up)', {
       component: 'mail',

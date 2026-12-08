@@ -74,6 +74,7 @@ export const deliverEstimateEmail = scoped(async function deliverEstimateEmail(
   for (const to of email.to) {
     const sent = await sendWithResend({
       to,
+      audience: 'customer',
       subject: rendered.subject,
       text: rendered.text,
       html: rendered.html,
