@@ -9,6 +9,7 @@ import * as React from 'react';
 import { Download, ExternalLink, Printer, RefreshCw, XCircle } from 'lucide-react';
 import { useApiQuery } from '@/lib/query-client';
 import { formatGridDateTime as formatDateTime } from '@/lib/format';
+import { shipmentMailText } from '@/lib/grid-defs/shipping/shipments';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -260,7 +261,14 @@ function Body({ d, actions }: { readonly d: Detail; readonly actions: ShipmentAc
             {
               key: 'ship-mail',
               label: 'Shipment mail sent',
-              value: d.shipmentMailSentAt ? formatDateTime(String(d.shipmentMailSentAt)) : 'No',
+              value: shipmentMailText(
+                {
+                  shipmentMailSentAt: d.shipmentMailSentAt ? String(d.shipmentMailSentAt) : null,
+                  shipmentMailStatus: d.shipmentMailStatus ? String(d.shipmentMailStatus) : null,
+                  shipmentMailNote: d.shipmentMailNote ? String(d.shipmentMailNote) : null,
+                },
+                formatDateTime,
+              ).text,
             },
             {
               key: 'delivery-mail',

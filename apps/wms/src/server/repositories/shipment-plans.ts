@@ -37,6 +37,7 @@ import { stateMachines } from '@/server/domain/state-machines';
 import type { BulkResult, DomainCtx, Tx } from '@/server/domain/types';
 import { assertVersion, bulkIdsSchema, idSchema } from './platform-common';
 import { loadPlanRow, sumOrderLines, type PlanRow } from './shipment-plans-lists';
+import { notifyShipped } from './shipment-mail';
 import { dbAll, dbRun, mapSeq, withWriteTx } from '@/server/db/sql';
 import { isCustomerPickup } from '@/lib/customer-pickup';
 
@@ -1030,6 +1031,8 @@ export async function shipPlan(
       : { succeeded: [], failed: [] };
   for (const f of result.failed)
     failed.push({ orderCode: ready.find((o) => o.id === f.id)?.code ?? 'Order', message: f.message });
+  // The customer's shipment email (F-22); its outcome is recorded on the shipments.
+  await notifyShipped(tx, result.succeeded);
   const shippedIds = new Set([
     ...orders.filter((o) => DONE.has(o.status)).map((o) => o.id),
     ...result.succeeded,

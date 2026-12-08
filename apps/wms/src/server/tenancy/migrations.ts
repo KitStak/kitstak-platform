@@ -136,6 +136,13 @@ export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
 --> statement-breakpoint
 ALTER TABLE __TENANT__.shipment_orders ADD COLUMN IF NOT EXISTS tax_amount double precision NOT NULL DEFAULT 0`,
   },
+  {
+    // F-22: why a shipment email was not sent (held while customer email is off, no address, ...).
+    name: '0013_shipment_mail_status',
+    sql: `ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_status text
+--> statement-breakpoint
+ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note text`,
+  },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

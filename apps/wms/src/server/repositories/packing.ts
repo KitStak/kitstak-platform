@@ -26,6 +26,7 @@ import { carrierOptions, type CarrierOption } from './returns-carriers';
 import { packingWarningOf, type PackingWarning } from './packing-warnings';
 import { packLock, packLockMessage, type CountLockInfo } from './packing-locks';
 import { clearPackDraft, draftFits, readPackDraft, type PackDraft } from './packing-drafts';
+import { notifyShipped } from './shipment-mail';
 import { dbGet, filterSeq, mapSeq, withWriteTx } from '@/server/db/sql';
 import { isCustomerPickup, pickupLabelMessage } from '@/lib/customer-pickup';
 
@@ -742,6 +743,7 @@ export async function completePacking(
       async (tx) => await shipping.shipOrders(tx, ctx, { orderIds: [order.id], requireLabel: true }),
     );
     shipped = r.succeeded.length > 0;
+    if (shipped) await notifyShipped(db, r.succeeded);
     if (!shipped) warnings.push(`Auto-ship failed: ${r.failed[0]?.message ?? 'unknown error'}`);
   }
   const final = await loadPackOrder(db, ctx.scope, order.id);
