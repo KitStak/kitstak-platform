@@ -194,6 +194,7 @@ export const deliverInvoiceEmail = scoped(async function deliverInvoiceEmail(
   for (const to of email.to) {
     const sent = await sendWithResend({
       to,
+      audience: 'customer',
       subject: rendered.subject,
       text: rendered.text,
       html: rendered.html,

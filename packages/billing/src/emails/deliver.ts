@@ -18,7 +18,7 @@ import type { EmailTemplateId } from '../email-types';
 import { recordAudit } from '../server/audit';
 import { SYSTEM_ACTOR, errorText, logBilling, rows, type BillingDb, type BillingReadDb } from '../server/db';
 import { payloadWithOrg } from '../server/outbox';
-import { resolveEmailProvider, sendWithResend, type EmailProvider, type FetchLike } from './provider';
+import { audienceForTemplate, resolveEmailProvider, sendWithResend, type EmailProvider, type FetchLike } from './provider';
 import { CODE_TEMPLATES, emailAuditSummary, isEmailTemplateId, renderEmail } from './render';
 import type { RenderedEmail } from './layout';
 
@@ -207,7 +207,7 @@ async function deliverClaimed(
   }
 
   const result = await sendWithResend(
-    { to: row.to_email, email, dedupeKey: row.dedupe_key },
+    { to: row.to_email, email, dedupeKey: row.dedupe_key, audience: audienceForTemplate(template) },
     { ...(options.env ? { env: options.env } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) },
   );
   if (result.ok) {

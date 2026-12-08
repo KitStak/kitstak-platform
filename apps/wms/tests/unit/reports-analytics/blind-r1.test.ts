@@ -246,6 +246,43 @@ describe('scheduled report delivery', () => {
     expect(after.lastStatus).toBe('ok');
     expect(after.nextRunAt).toBe('2026-11-12T11:00:00.000Z');
   });
+  it('sends reports to staff as team mail and to anyone else as customer mail', async () => {
+    const now = new Date('2026-11-10T12:00:00Z');
+    const staff = auth.user.email;
+    const s = await createSchedule(
+      w.db,
+      auth,
+      {
+        gridKey: 'report-location-utilization',
+        name: 'Daily space',
+        query: '',
+        frequency: 'daily',
+        time: '06:00',
+        timeZone: 'America/New_York',
+        format: 'csv',
+        recipients: [staff.toUpperCase(), 'buyer@client.example'],
+      },
+      now,
+    );
+    const seen: { to: string; audience?: string }[] = [];
+    const mail = async (_db: unknown, m: { to: string; audience?: string }) => {
+      seen.push({ to: m.to.toLowerCase(), audience: m.audience });
+      return m.audience === 'customer'
+        ? { transport: 'log' as const, delivered: false, held: true }
+        : { transport: 'resend' as const, delivered: true };
+    };
+    const r = await deliverSchedule(
+      w.db,
+      auth.user.id,
+      { ...s },
+      { now, store: w.files, mail: mail as never, baseUrl: 'https://wms.test' },
+    );
+    expect(seen).toEqual([
+      { to: staff.toLowerCase(), audience: 'team' },
+      { to: 'buyer@client.example', audience: 'customer' },
+    ]);
+    expect(r.message).toContain('1 held: customer email is turned off');
+  });
   it('rejects unknown reports, bad times and empty recipients', async () => {
     await expect(
       async () =>

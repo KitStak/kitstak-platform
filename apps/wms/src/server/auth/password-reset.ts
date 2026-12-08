@@ -63,7 +63,9 @@ export function setMailAdapter(adapter: MailAdapter | null): void {
 }
 
 function adapterFor(db: AppDb): MailAdapter {
-  return mailAdapter ?? { send: (m) => sendCompanyMail(db, m).then(() => undefined) };
+  return (
+    mailAdapter ?? { send: (m) => sendCompanyMail(db, { ...m, audience: 'account' }).then(() => undefined) }
+  );
 }
 
 export function hashResetToken(token: string): string {

@@ -279,7 +279,7 @@ export const deliverReminder = scoped(async function deliverReminder(ctx: Domain
   let error: string | null = null;
   let providerId: string | null = null;
   for (const to of ready.to) {
-    const sent = await sendWithResend({ to, subject: rendered.subject, text: rendered.text, html: rendered.html, dedupeKey: `${ready.dedupeKey}:${to.toLowerCase()}` });
+    const sent = await sendWithResend({ to, audience: 'customer', subject: rendered.subject, text: rendered.text, html: rendered.html, dedupeKey: `${ready.dedupeKey}:${to.toLowerCase()}` });
     if (sent.ok) providerId ??= sent.messageId;
     else if (!/^Resend answered 409[.]/.test(sent.error)) error = sent.error;
   }

@@ -37,7 +37,8 @@
  * Platform mail (packages/mail). RESEND_API_KEY, EMAIL_FROM and EMAIL_REPLY_TO also go to the
  * CRM, WMS, Projects and Pulse projects (production only, when in deploy/secrets.env): invites
  * sent from those apps leave at once, and WMS sends password resets, welcome emails and report
- * links through Resend whenever a company has no SMTP server of its own.
+ * links through Resend whenever a company has no SMTP server of its own. EMAIL_CUSTOMER_SENDS and
+ * EMAIL_CUSTOMER_ALLOWLIST go with them: customer mail is held until EMAIL_CUSTOMER_SENDS=on.
  *
  * ENTITLEMENTS_DEV_ALLOW_ALL stays `1` in all five product projects until billing is enforced.
  * To enforce it (GO-LIVE.md step 11) add `ENFORCE_ENTITLEMENTS=1` to deploy/secrets.env and run
@@ -150,6 +151,10 @@ const platformMail = [
   ...optional('RESEND_API_KEY', true, PRODUCTION_ONLY),
   ...optional('EMAIL_FROM', false, PRODUCTION_ONLY),
   ...optional('EMAIL_REPLY_TO', false, PRODUCTION_ONLY),
+  // Customer mail (invoices, statements, reminders, client reports, trial and payment mail) is held
+  // until this is on. Account and team mail always goes.
+  ...optional('EMAIL_CUSTOMER_SENDS', false, PRODUCTION_ONLY),
+  ...optional('EMAIL_CUSTOMER_ALLOWLIST', false, PRODUCTION_ONLY),
 ];
 
 /** Signup and billing, portal only. Payment, mail and sign in secrets: production target only. */

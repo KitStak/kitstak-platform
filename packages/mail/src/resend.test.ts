@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CUSTOMER_EMAIL_HELD,
+  customerEmailAllowed,
   encodeAttachments,
   idempotencyKeyFor,
   MAX_ATTACHMENT_BYTES,
@@ -11,7 +13,7 @@ import {
 
 const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as NodeJS.ProcessEnv;
 const READY = env({ RESEND_API_KEY: 're_test_123', EMAIL_FROM: 'KitStak <onboarding@resend.dev>' });
-const MESSAGE = { to: 'ana@example.com', subject: 'Reset your password', text: 'Open this link.' };
+const MESSAGE = { to: 'ana@example.com', subject: 'Reset your password', text: 'Open this link.', audience: 'account' as const };
 
 interface Call {
   readonly url: string;
@@ -206,5 +208,53 @@ describe('attachments', () => {
     const big = new Uint8Array(MAX_ATTACHMENT_BYTES + 3);
     expect(encodeAttachments([{ filename: 'big.pdf', content: big }])).toMatchObject({ ok: false });
     expect(encodeAttachments(undefined)).toEqual({ ok: true, value: [] });
+  });
+});
+
+describe('customer email hold', () => {
+  it('lets account and team mail through and holds customer mail by default', () => {
+    expect(customerEmailAllowed('ana@example.com', 'account', env({}))).toBe(true);
+    expect(customerEmailAllowed('ana@example.com', 'team', env({}))).toBe(true);
+    expect(customerEmailAllowed('ana@example.com', 'customer', env({}))).toBe(false);
+    expect(customerEmailAllowed('ana@example.com', undefined, env({}))).toBe(false);
+  });
+
+  it.each(['on', 'true', '1', 'YES'])('sends customer mail when EMAIL_CUSTOMER_SENDS is %s', (value) => {
+    expect(customerEmailAllowed('ana@example.com', 'customer', env({ EMAIL_CUSTOMER_SENDS: value }))).toBe(true);
+  });
+
+  it('keeps holding for any other EMAIL_CUSTOMER_SENDS value', () => {
+    expect(customerEmailAllowed('ana@example.com', 'customer', env({ EMAIL_CUSTOMER_SENDS: 'off' }))).toBe(false);
+  });
+
+  it('lets allowlisted addresses and domains through while customer mail is off', () => {
+    const allow = env({ EMAIL_CUSTOMER_ALLOWLIST: ' Me@Team.test , @kitstak.test,example.org' });
+    expect(customerEmailAllowed('me@team.test', 'customer', allow)).toBe(true);
+    expect(customerEmailAllowed('bo@kitstak.test', 'customer', allow)).toBe(true);
+    expect(customerEmailAllowed('bo@example.org', 'customer', allow)).toBe(true);
+    expect(customerEmailAllowed('you@team.test', 'customer', allow)).toBe(false);
+    expect(customerEmailAllowed('bo@notkitstak.test', 'customer', allow)).toBe(false);
+  });
+
+  it('never calls Resend for held customer mail', async () => {
+    const { fetch, calls } = fakeResend(200, '{"id":"x"}');
+    const result = await sendWithResend({ ...MESSAGE, audience: 'customer' }, { env: READY, fetch });
+    expect(result).toEqual({ ok: false, kind: 'fatal', error: CUSTOMER_EMAIL_HELD });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('treats mail with no audience as customer mail', async () => {
+    const { fetch, calls } = fakeResend(200, '{"id":"x"}');
+    const { audience: _ignored, ...plain } = MESSAGE;
+    const result = await sendWithResend(plain, { env: READY, fetch });
+    expect(result.ok).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('sends customer mail once EMAIL_CUSTOMER_SENDS is on', async () => {
+    const { fetch, calls } = fakeResend(200, '{"id":"x"}');
+    const result = await sendWithResend({ ...MESSAGE, audience: 'customer' }, { env: env({ ...READY, EMAIL_CUSTOMER_SENDS: 'on' } as Record<string, string>), fetch });
+    expect(result).toEqual({ ok: true, messageId: 'x' });
+    expect(calls).toHaveLength(1);
   });
 });
