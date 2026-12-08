@@ -833,7 +833,13 @@ function Body({
         </div>
       ) : null}
 
-      {tab === 'skuMapping' ? <SkuMappingPanel connectionId={detail.id} clientId={detail.clientId} /> : null}
+      {tab === 'skuMapping' ? (
+        <SkuMappingPanel
+          connectionId={detail.id}
+          clientId={detail.clientId}
+          downloadProductsMethodId={detail.methods.find((m) => m.method === 'Download Products')?.id ?? null}
+        />
+      ) : null}
 
       <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t border-border bg-surface px-1 pt-3">
         <Button variant="secondary" onClick={onCancel}>

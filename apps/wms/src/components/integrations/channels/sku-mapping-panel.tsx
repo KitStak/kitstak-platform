@@ -10,7 +10,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import { apiFetch, isApiError } from '@/lib/api-client';
+import { apiFetch, apiRequest, isApiError } from '@/lib/api-client';
 import { useApiQuery } from '@/lib/query-client';
 import { useCan } from '@/lib/permissions-client';
 import { Badge } from '@/components/ui/badge';
@@ -21,22 +21,43 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
+import type { RunSummary } from '@/server/integrations/runtime/channel-runtime';
 import type { ListingRow } from '@/server/repositories/listings';
 import type { LinkSearchOption } from '@/server/repositories/products-options';
 
 const PAGE_SIZE = 200;
 type Show = 'unmapped' | 'all';
 
+/** Same permission as the Run now command (`POST /api/integration-logs/methods/[id]/run`). */
+const RUN_METHOD_PERMISSIONS = [
+  'integrations.integrations.edit_setup',
+  'integrations.integrations.create_setup',
+] as const;
+
 export function SkuMappingPanel({
   connectionId,
   clientId,
+  downloadProductsMethodId,
 }: {
   readonly connectionId: string;
   readonly clientId: string;
+  /** The store's Download Products method; null hides the Download products button. */
+  readonly downloadProductsMethodId: string | null;
 }) {
   const qc = useQueryClient();
   const canMap = useCan('settings.product_listing.search_a_product').allowed;
+  const canRun = useCan(RUN_METHOD_PERMISSIONS, 'any').allowed;
   const [show, setShow] = React.useState<Show>('unmapped');
+  // Any listing on the store at all? None means Download Products has not run yet.
+  const storeListings = useApiQuery<ListingRow[]>(
+    ['channel-sku-mapping', connectionId, 'any'],
+    '/api/listings',
+    {
+      query: { 'f.channelConnectionId': `in:${connectionId}`, ps: 1 },
+    },
+  );
+  const noListings =
+    !storeListings.isPending && !storeListings.isError && (storeListings.data?.meta?.total ?? 0) === 0;
   const key = ['channel-sku-mapping', connectionId, show];
   const listings = useApiQuery<ListingRow[]>(key, '/api/listings', {
     query: {
@@ -49,6 +70,46 @@ export function SkuMappingPanel({
   const rows = listings.data?.data ?? [];
   const total = listings.data?.meta?.total ?? rows.length;
   const refresh = () => void qc.invalidateQueries({ queryKey: ['channel-sku-mapping', connectionId] });
+  const [downloading, setDownloading] = React.useState(false);
+  const downloadProducts = async () => {
+    if (!downloadProductsMethodId) return;
+    setDownloading(true);
+    try {
+      const { data: res } = await apiRequest<RunSummary>(
+        `/api/integration-logs/methods/${downloadProductsMethodId}/run`,
+        { method: 'POST', body: {} },
+      );
+      (res.status === 'Successful' || res.status === 'No Data'
+        ? toast.success
+        : res.status === 'Partially Successful'
+          ? toast.warning
+          : toast.error)(
+        `Download Products · ${res.status}`,
+        res.message ?? `${res.success} downloaded · ${res.error} failed`,
+      );
+      void storeListings.refetch();
+      void listings.refetch();
+    } catch (error) {
+      toast.error("Couldn't download products", isApiError(error) ? error.message : 'Something went wrong');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  if (noListings)
+    return (
+      <EmptyState
+        title="Download products first"
+        description="This store has no SKUs in KitStak yet. Download its products, then map any store SKU that differs from the KitStak SKU."
+        action={
+          canRun && downloadProductsMethodId ? (
+            <Button onClick={() => void downloadProducts()} disabled={downloading}>
+              {downloading ? 'Downloading…' : 'Download products'}
+            </Button>
+          ) : undefined
+        }
+      />
+    );
 
   return (
     <div className="flex flex-col gap-4">
