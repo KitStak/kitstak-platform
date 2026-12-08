@@ -5,7 +5,7 @@
  * not late, with "Edit time" on their clock in; correcting it supersedes the first fix. A lead and a viewer
  * see no override and the server refuses them. Runs with the database guard on. Skipped with no database.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { weekStartOf } from '@/lib/time/zone';
@@ -68,7 +68,14 @@ describe.skipIf(!ready)('Crew: manager override on the today board', { timeout: 
     }
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('a supervisor clocks someone in from the board, then corrects it, with who and why on record', async () => {
+    // The fix clocks Ana in at 00:00, and an in punch open over 16 hours reads as a forgotten clock out.
+    // Read the board at midday UTC (early morning in New York) so the run never depends on the hour.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T12:00:00Z`) });
     const [before] = await readTodayBoard(supervisor, { siteId: site });
     expect(before!.canEditTime).toBe(true);
     const row = find(notHere(before!), ana);
@@ -84,6 +91,7 @@ describe.skipIf(!ready)('Crew: manager override on the today board', { timeout: 
     expect(onFloor?.lateMinutes).toBeNull();
     expect(onFloor?.fix).toMatchObject({ action: 'change', workDate: today, punch: { id: added.newPunchId, clock24: '00:00' } });
 
+    vi.setSystemTime(new Date(`${today}T12:01:00Z`)); // the correction lands after the first fix
     const suggested = row!.fix!.action === 'add' ? row!.fix!.suggestedTime : '00:00';
     const fixed = await editPunch(supervisor, { personId: ana, workDate: today, action: 'change', punchId: added.newPunchId, kind: 'in', time: suggested === '00:00' ? '00:01' : suggested, reasonCode: 'wrong_time', reason: 'Came in later than that' });
     const [last] = await readTodayBoard(supervisor, { siteId: site });

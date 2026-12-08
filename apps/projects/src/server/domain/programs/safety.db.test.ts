@@ -221,14 +221,20 @@ describe.skipIf(!ready)('programs: undo tokens, lock order, time locks, Pulse lo
     } finally {
       await reopenNovember(ids.LOCK!);
     }
+    // A timer reads the wall clock: run it on the program day, so it starts and stops in November.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-25T15:00:00Z') });
     try {
-      await time.startTimer(owner, build!);
-      const stop = (await raceAgainstClose(ids.LOCK!, () => time.stopTimer(owner))) as { ok: boolean; error?: unknown };
-      expect(stop.error).toMatchObject({ code: 'LOCKED' });
+      try {
+        await time.startTimer(owner, build!);
+        const stop = (await raceAgainstClose(ids.LOCK!, () => time.stopTimer(owner))) as { ok: boolean; error?: unknown };
+        expect(stop.error).toMatchObject({ code: 'LOCKED' });
+      } finally {
+        await reopenNovember(ids.LOCK!);
+      }
+      await time.stopTimer(owner);
     } finally {
-      await reopenNovember(ids.LOCK!);
+      vi.useRealTimers();
     }
-    await time.stopTimer(owner);
     const rows = await org.query<{ minutes: number | null; running: boolean }>(`select duration_minutes as minutes, ended_at is null as running from pm.time_entries where task_id = $1 and deleted_at is null order by started_at`, [build]);
     expect(rows.some((r) => r.minutes === 30)).toBe(true);
     expect(rows.some((r) => r.minutes === 45 || r.minutes === 90)).toBe(false);

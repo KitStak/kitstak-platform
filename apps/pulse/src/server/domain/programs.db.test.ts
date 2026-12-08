@@ -103,6 +103,8 @@ describe.skipIf(!ready)('the program tracker reads a program the way Projects do
   };
 
   beforeAll(async () => {
+    // The glove fixture is built through 2026-11-24 with open builds to month end: read it on 2026-11-25.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-25T15:00:00Z') });
     org = await createTestOrg('pulse-program-tracker');
     owner = await org.member('owner', 'Program Owner');
     viewer = await org.member('member', 'Vera Viewer');
@@ -131,6 +133,7 @@ describe.skipIf(!ready)('the program tracker reads a program the way Projects do
   }, 180_000);
 
   afterAll(async () => {
+    vi.useRealTimers();
     await pool?.end().catch(() => undefined);
     await org?.destroy();
   });
