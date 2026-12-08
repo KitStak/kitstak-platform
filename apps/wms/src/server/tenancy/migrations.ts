@@ -104,6 +104,21 @@ export const TENANT_MIGRATIONS: readonly TenantMigration[] = [
     sql: `ALTER TABLE __TENANT__.work_order_components ADD COLUMN IF NOT EXISTS sources jsonb NOT NULL DEFAULT '[]'::jsonb`,
   },
   { name: '0003_damage_reason_quarantined', sql: QUARANTINED_DAMAGE_REASON },
+  {
+    // F-07: a one-time fee's due day (null = the next bill).
+    name: '0008_billing_fee_charge_on',
+    sql: `ALTER TABLE __TENANT__.billing_fees ADD COLUMN IF NOT EXISTS charge_on text`,
+  },
+  {
+    // F-07: the day of the month a contract's monthly periods start on (null = the calc start day).
+    name: '0009_billing_contract_bill_day',
+    sql: `ALTER TABLE __TENANT__.billing_contracts ADD COLUMN IF NOT EXISTS bill_day integer`,
+  },
+  {
+    // F-07: markup percent on a carrier label cost pass-through fee.
+    name: '0010_billing_fee_markup_pct',
+    sql: `ALTER TABLE __TENANT__.billing_fees ADD COLUMN IF NOT EXISTS markup_pct double precision`,
+  },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

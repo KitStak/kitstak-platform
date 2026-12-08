@@ -8,8 +8,14 @@ import * as React from 'react';
 import { CalendarRange, Building2, Receipt } from 'lucide-react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { BILLING_FREQUENCIES } from '@/lib/enums';
-import { periodEnd, type ContractInput, type Frequency } from '@/lib/grid-defs/organization/billing';
+import {
+  periodContaining,
+  usesBillDay,
+  type ContractInput,
+  type Frequency,
+} from '@/lib/grid-defs/organization/billing';
 import { DatePicker } from '@/components/ui/date-picker';
+import { Select } from '@/components/ui/select';
 import { FormField, FormGrid } from '@/components/ui/form';
 import { ComboField, SelectField, TextInput } from '@/components/facility/form-controls';
 import { useWarehouseOptions } from '@/components/facility/facility-shared';
@@ -26,12 +32,36 @@ const fromDay = (s: string | null | undefined): Date | null => {
   const [y, m, d] = s.split('-').map(Number) as [number, number, number];
   return new Date(y, m - 1, d);
 };
+/** "1st", "2nd", "23rd" for the bill day picker. */
+export const ordinalDay = (n: number): string => {
+  const tail =
+    n % 10 === 1 && n !== 11
+      ? 'st'
+      : n % 10 === 2 && n !== 12
+        ? 'nd'
+        : n % 10 === 3 && n !== 13
+          ? 'rd'
+          : 'th';
+  return `${n}${tail}`;
+};
+const BILL_DAY_OPTIONS = Array.from({ length: 28 }, (_, i) => ({
+  value: String(i + 1),
+  label: `${ordinalDay(i + 1)} of the month`,
+}));
+
 const addDays = (s: string, n: number) =>
   new Date(Date.parse(`${s}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export function ContractFields({ lockedScope }: { readonly lockedScope?: string | null }) {
   const clients = useActiveClients();
   const warehouses = useWarehouseOptions();
+  const { control, setValue } = useFormContext<F>();
+  const frequency = useWatch({ control, name: 'frequency' }) as Frequency | undefined;
+  const monthly = usesBillDay(frequency);
+  React.useEffect(() => {
+    // Only monthly schedules keep a bill day.
+    if (!monthly) setValue('billDay', null);
+  }, [monthly]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <FormGrid>
       <TextInput<F>
@@ -95,6 +125,33 @@ export function ContractFields({ lockedScope }: { readonly lockedScope?: string 
         info={lockedScope ? `${lockedScope}: the billing schedule is fixed` : undefined}
         options={BILLING_FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] ?? f }))}
       />
+      {monthly ? (
+        <FormField<F>
+          name="billDay"
+          label="Bill day"
+          disabled={Boolean(lockedScope)}
+          info={
+            lockedScope
+              ? `${lockedScope}: the billing schedule is fixed`
+              : 'Each period starts on this day and is billed on it the next month. Leave empty to start periods on the calc. start day.'
+          }
+        >
+          {(c) => (
+            <Select
+              id={c.id}
+              aria-label="Bill day"
+              value={c.value ? String(c.value) : null}
+              onChange={(v) => c.onChange(v ? Number(v) : null)}
+              onBlur={c.onBlur}
+              invalid={c.invalid}
+              disabled={c.disabled}
+              placeholder="Calc. start day"
+              clearable
+              options={BILL_DAY_OPTIONS}
+            />
+          )}
+        </FormField>
+      ) : null}
     </FormGrid>
   );
 }
@@ -116,11 +173,11 @@ export function ContractSummary({
   const wh = warehouses.options.find((o) => o.value === v.warehouseId)?.label;
   const periods: { start: string; end: string }[] = [];
   if (v.calcStartDate && v.frequency) {
-    let start = v.calcStartDate;
+    let day = v.calcStartDate;
     for (let i = 0; i < 3; i += 1) {
-      const end = periodEnd(start, v.frequency as Frequency);
-      periods.push({ start, end: addDays(end, -1) });
-      start = end;
+      const p = periodContaining(v.calcStartDate, v.frequency as Frequency, day, v.billDay ?? null);
+      periods.push({ start: p.start, end: addDays(p.end, -1) });
+      day = p.end;
     }
   }
   const row = (icon: React.ReactNode, label: string, value: React.ReactNode) => (

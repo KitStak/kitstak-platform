@@ -32,6 +32,8 @@ export const billingContracts = wmsSchema.table(
     approvalStatus: text('approval_status', { enum: BILLING_APPROVAL_STATUSES }).notNull().default('Draft'),
     lastCalculatedAt: text('last_calculated_at'),
     nextPeriodStart: text('next_period_start'),
+    /** Day of the month (1 to 28) monthly periods start on; null = the calc start day (tenant migration 0009). */
+    billDay: integer('bill_day'),
     ...stamps(),
   },
   (t) => [index('billing_contracts_client_idx').on(t.clientId, t.warehouseId)],
@@ -59,8 +61,14 @@ export const billingFees = wmsSchema.table(
     alternateRate: doublePrecision('alternate_rate'),
     /** Logiwa "Charge One Time" (Recurring only): billed on the first successful bill, then skipped. */
     chargeOneTime: bool('charge_one_time').notNull().default(false),
+    /** One-time fees: the day it is due (YYYY-MM-DD); null = the next bill (tenant migration 0008). */
+    chargeOn: text('charge_on'),
+    /** Label Cost pass-through: percent added to each label's carrier cost (tenant migration 0010). */
+    markupPct: doublePrecision('markup_pct'),
     /** Logiwa Charge radio: For Each Unit / From Quantity / Tier Base / graduated tiers (organization-billing R2-8). */
-    pricingMode: text('pricing_mode', { enum: ['perUnit', 'fromQuantity', 'tierBase', 'graduated'] })
+    pricingMode: text('pricing_mode', {
+      enum: ['perUnit', 'fromQuantity', 'tierBase', 'graduated', 'additionalPiece'],
+    })
       .notNull()
       .default('graduated'),
     conditions: json<RuleCondition[]>('conditions').notNull().default(EMPTY_JSON_ARRAY),

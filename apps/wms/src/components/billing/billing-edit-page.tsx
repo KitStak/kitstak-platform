@@ -72,7 +72,7 @@ import {
   moneyRail,
   printContract,
 } from './billing-shared';
-import { ContractFields } from './contract-form';
+import { ContractFields, ordinalDay } from './contract-form';
 import { FeeForm } from './fee-form';
 
 const PERMS = ['view', 'edit', 'delete', 'change_log', 'calculate', 'copy'] as const;
@@ -97,6 +97,7 @@ function EditInfoDialog({
     warehouseId: contract.warehouseId,
     calcStartDate: contract.calcStartDate,
     frequency: contract.frequency,
+    billDay: contract.billDay ?? null,
   };
   const form = useZodForm(contractSchema, initial, { mode: 'onSubmit' });
   const [conflict, setConflict] = React.useState(false);
@@ -161,7 +162,13 @@ function priceLines(f: FeeView, currency: string): string[] {
       `${moneyGrid(f.standardRate, currency)} per ${unit} through day ${f.splitDay}`,
       `${moneyGrid(f.alternateRate, currency)} per ${unit} after (first receipts)`,
     ];
+  if (f.chargeBy === 'Label Cost') return [`Carrier label cost${f.markupPct ? ` + ${f.markupPct}%` : ''}`];
   const first = f.tiers[0];
+  if (f.pricingMode === 'additionalPiece' && first)
+    return [
+      `First ${Math.max(0, (first.fromQty ?? 2) - 1)} per order included`,
+      `${moneyGrid(first.rate, currency)} per additional ${unit}`,
+    ];
   if (f.pricingMode === 'perUnit' && first) return [`${moneyGrid(first.rate, currency)} per ${unit}`];
   if (f.pricingMode === 'fromQuantity' && first)
     return [`${moneyGrid(first.rate, currency)} per ${unit} from ${first.fromQty ?? 1}`];
@@ -182,8 +189,17 @@ function FeeBadges({ fee }: { readonly fee: FeeView }) {
         <Badge tone="outline">{PRICING_MODE_META[fee.pricingMode].title}</Badge>
       ) : null}
       {fee.chargeOneTime ? (
-        <Badge tone="info" title="Billed on the next successful bill only, then skipped">
-          One-time
+        <Badge
+          tone="info"
+          title={
+            fee.chargeOn
+              ? `Billed once, on the first bill whose period includes ${fee.chargeOn}, then skipped`
+              : 'Billed on the next successful bill only, then skipped'
+          }
+        >
+          {fee.chargeOn
+            ? `One-time · ${fee.chargeOn.slice(5, 7)}/${fee.chargeOn.slice(8, 10)}/${fee.chargeOn.slice(0, 4)}`
+            : 'One-time'}
         </Badge>
       ) : null}
     </>
@@ -527,7 +543,10 @@ export function BillingEditPage({ id }: { readonly id: string }) {
           <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4 text-sm md:grid-cols-3 lg:grid-cols-6">
             {[
               ['Calc. start date', dates.day(c.calcStartDate)],
-              ['Billing period', FREQUENCY_LABELS[c.frequency] ?? c.frequency],
+              [
+                'Billing period',
+                `${FREQUENCY_LABELS[c.frequency] ?? c.frequency}${c.billDay ? ` · bills on the ${ordinalDay(c.billDay)}` : ''}`,
+              ],
               [
                 'Next auto-run',
                 c.nextAutoRun
