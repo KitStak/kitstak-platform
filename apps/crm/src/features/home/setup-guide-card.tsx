@@ -13,7 +13,7 @@
  * page keeps one crimson button ("New board"). Done steps carry a positive Pill.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Pill } from '@kitstak/ui/dashboard';
 import { Check, EllipsisVertical, Lock, PartyPopper, RotateCcw, X } from 'lucide-react';
 import {
@@ -35,7 +35,7 @@ import { useOpenWizard } from '@/features/wizards/use-open-wizard';
 import { useHydrated } from '@/lib/hooks';
 import type { SetupGuideStepDto, SetupStepKey } from '@/server/services/setup-guide-model';
 import { ConfettiBurst } from './confetti-burst';
-import { claimCelebration } from './format';
+import { GUIDE_PARAM, claimCelebration, guideMode } from './format';
 import { ProgressRing } from './progress-ring';
 import { useSetupGuide, useSetupGuideAction } from './use-setup-guide';
 
@@ -218,6 +218,10 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
   const openers = useOpenWizard();
   const requestCreate = useShellStore((state) => state.requestCreate);
   const celebrate = useCelebrateOnce(Boolean(guide.data?.visible && guide.data.allDone), user.id);
+  // Help > Setup guide opens Home with ?guide=open: the guide shows even when it is complete.
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const requested = searchParams.get(GUIDE_PARAM) === 'open';
 
   if (!hydrated || guide.isPending) {
     return (
@@ -235,12 +239,12 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
   if (guide.isError || !guide.data) return null;
   const { steps, doneCount, skippedCount, totalCount, percent, allDone, allSettled, remainingMinutes, visible } =
     guide.data;
-  if (!visible) return null;
-
   // Celebration ONLY when every step is genuinely done (skips never celebrate), and only once
   // per viewer and browser: after that a set-up org's Home has no setup card at all (F-39).
-  if (allDone) {
-    if (!celebrate) return null;
+  // Opened from Help, a complete guide shows as the finished checklist instead.
+  const mode = guideMode({ visible, allDone, celebrate, requested });
+  if (mode === 'hidden') return null;
+  if (mode === 'celebrate') {
     return (
       <CardShell>
         <Celebration
@@ -272,9 +276,13 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
         <ProgressRing percent={percent} />
         <div className="min-w-0 flex-1">
           <h2 id="home-setup-guide" className="text-md font-semibold text-fg">
-            Getting started
+            {mode === 'finished' ? 'All set' : 'Getting started'}
           </h2>
-          {allSettled ? (
+          {mode === 'finished' ? (
+            <p className="text-xs text-fg-muted" data-testid="setup-guide-finished">
+              All {totalCount} steps are done.
+            </p>
+          ) : allSettled ? (
             <p className="text-xs text-fg-muted" data-testid="setup-guide-wrapped-up">
               Wrapped up: {skippedCount} skipped. Undo a skip below to pick it back up.
             </p>
@@ -286,7 +294,19 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
             </p>
           )}
         </div>
-        {canManage ? (
+        {mode === 'finished' ? (
+          <IconButton
+            label="Close setup guide"
+            icon={<X aria-hidden />}
+            data-testid="setup-guide-close"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete(GUIDE_PARAM);
+              const query = next.toString();
+              router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+            }}
+          />
+        ) : canManage ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <IconButton label="Setup guide options" icon={<EllipsisVertical aria-hidden />} data-testid="setup-guide-menu" />

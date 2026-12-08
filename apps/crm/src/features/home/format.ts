@@ -124,6 +124,26 @@ export function claimCelebration(storage: Pick<Storage, 'getItem' | 'setItem'> |
   return true;
 }
 
+/** Home address that opens the setup guide on purpose (Help > Setup guide). */
+export const GUIDE_PARAM = 'guide';
+
+/**
+ * What the setup card draws. Opened from Help (`requested`), the guide always shows: a complete
+ * one as the finished checklist. On a normal visit a complete guide shows "All set" once, then
+ * nothing, and a dismissed guide shows nothing.
+ */
+export function guideMode(input: {
+  readonly visible: boolean;
+  readonly allDone: boolean;
+  readonly celebrate: boolean;
+  readonly requested: boolean;
+}): 'hidden' | 'celebrate' | 'finished' | 'checklist' {
+  if (input.requested) return input.allDone ? 'finished' : 'checklist';
+  if (!input.visible) return 'hidden';
+  if (input.allDone) return input.celebrate ? 'celebrate' : 'hidden';
+  return 'checklist';
+}
+
 /** How many cards of at least `minWidth` fit side by side in `width` with `gap` between them. */
 export function columnsThatFit(width: number, minWidth: number, gap: number): number {
   if (!Number.isFinite(width) || width <= 0 || minWidth <= 0) return 1;

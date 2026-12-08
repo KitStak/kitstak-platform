@@ -5,7 +5,7 @@
  * due this week, the updates feed) with a rail of inbox, favorites and templates.
  * One aggregate request (`/shell/home`) feeds the main column.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Upload } from 'lucide-react';
 import { DashColumns, DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
@@ -124,7 +124,10 @@ export function HomePage() {
             You are a guest. You see what your team adds you to.
           </p>
         ) : (
-          <SetupGuideCard workspaceId={workspaceId} />
+          // Suspense: the card reads ?guide=open (useSearchParams).
+          <Suspense fallback={null}>
+            <SetupGuideCard workspaceId={workspaceId} />
+          </Suspense>
         )}
 
         <RecentSection

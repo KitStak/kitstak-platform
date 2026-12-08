@@ -5,6 +5,7 @@ import {
   formatDueLabel,
   formatRelativeTime,
   greetingFor,
+  guideMode,
   homeTemplateOffers,
   pluralize,
   proportions,
@@ -149,5 +150,25 @@ describe('unusedTemplates', () => {
 
   it('offers everything but the blank board to a new org', () => {
     expect(unusedTemplates(templates, []).map((template) => template.name)).toEqual(['Deals', 'Projects', 'Hiring']);
+  });
+});
+
+describe('guideMode (F-39 follow-up)', () => {
+  const base = { visible: true, allDone: false, celebrate: false, requested: false };
+
+  it('shows the finished checklist when Help asks for a complete guide', () => {
+    expect(guideMode({ ...base, allDone: true, requested: true })).toBe('finished');
+    expect(guideMode({ ...base, visible: false, allDone: true, requested: true })).toBe('finished');
+  });
+
+  it('shows the checklist when Help asks for an unfinished or dismissed guide', () => {
+    expect(guideMode({ ...base, visible: false, requested: true })).toBe('checklist');
+  });
+
+  it('keeps normal Home quiet once the guide is complete', () => {
+    expect(guideMode({ ...base, allDone: true })).toBe('hidden');
+    expect(guideMode({ ...base, allDone: true, celebrate: true })).toBe('celebrate');
+    expect(guideMode({ ...base, visible: false })).toBe('hidden');
+    expect(guideMode(base)).toBe('checklist');
   });
 });
