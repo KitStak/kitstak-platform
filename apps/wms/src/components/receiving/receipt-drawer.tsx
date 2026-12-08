@@ -103,6 +103,12 @@ export function ReceiptDrawer({
             label: 'Quantity',
             value: `${r.quantity.toLocaleString()} ${r.packType}${r.uomQuantity !== r.quantity ? ` (${r.uomQuantity.toLocaleString()} ${r.uomPackType})` : ''}`,
           },
+          {
+            label: 'Case weight',
+            value: r.caseWeightLb
+              ? `${r.caseWeightLb.toLocaleString('en-US', { maximumFractionDigits: 2 })} lb`
+              : 'None',
+          },
           { label: 'Location', value: r.locationCode },
           { label: 'LPN', value: r.lpNumber ? `${r.lpNumber}${r.lpType ? ` · ${r.lpType}` : ''}` : 'None' },
           { label: 'Lot/batch number', value: r.lotNumber ?? 'None' },

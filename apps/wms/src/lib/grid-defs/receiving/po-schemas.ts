@@ -4,6 +4,7 @@
  * and every inline message.
  */
 import { z } from 'zod';
+import { MAX_CASE_WEIGHT_LB } from './case-weight';
 import { PO_STATUSES, PO_TYPES } from '@/lib/enums';
 
 export const PO_CODE_MAX = 50;
@@ -198,6 +199,16 @@ export const receiveLineSchema = z.object({
   damageImageFileId: z.string().trim().max(64).optional().nullable(),
   serials: z.array(receiveSerialSchema).max(MAX_LINE_QTY).default([]),
   note: optionalText(500),
+  /**
+   * Weight of one received pack (a case) in pounds (F-25). Left out, the receipt keeps the pack
+   * type's weight. When the pack type has none, this weight is saved to it.
+   */
+  caseWeightLb: z
+    .number({ message: 'Enter the case weight in pounds' })
+    .positive('Case weight must be more than 0')
+    .max(MAX_CASE_WEIGHT_LB, `Case weight can be at most ${MAX_CASE_WEIGHT_LB.toLocaleString('en-US')} lb`)
+    .nullable()
+    .optional(),
   /**
    * Directed putaway. `true`: the location came from the putaway suggestion. `false`: the user
    * overrode it. Omitted (API callers): the server checks whether the algorithm directs to the

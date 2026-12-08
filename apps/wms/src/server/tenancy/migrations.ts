@@ -143,6 +143,11 @@ ALTER TABLE __TENANT__.shipment_orders ADD COLUMN IF NOT EXISTS tax_amount doubl
 --> statement-breakpoint
 ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note text`,
   },
+  {
+    // F-25: weight of one received pack (a case), in pounds, as captured at receive.
+    name: '0014_receipt_case_weight',
+    sql: `ALTER TABLE __TENANT__.receipts ADD COLUMN IF NOT EXISTS case_weight_lb double precision`,
+  },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';
