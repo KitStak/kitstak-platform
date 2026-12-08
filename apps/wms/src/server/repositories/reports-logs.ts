@@ -595,6 +595,7 @@ export const EXPORT_SOURCE_PAGES: Readonly<Record<string, string>> = {
   'report-inventory-aging': '/reports/inventory-aging',
   'report-location-utilization': '/reports/location-utilization',
   'report-order-lines': '/reports/order-lines',
+  'report-billing-lines': '/reports/billing-lines',
   'report-export-history': '/reports/export-history',
   'report-channel-sales': '/reports/channel-sales',
   'report-serial-numbers': '/reports/serial-numbers',

@@ -57,6 +57,7 @@ describe('nav-config (F4.7)', () => {
         'Logs:8',
         'Receiving:2',
         'Warehouse efficiency:1',
+        'Billing:1',
       ],
       Analytics: ['Labor analytics:5', 'Operational analytics:4'],
       Settings: ['Master data:6', 'Configuration:9', 'Client setup:4', 'Company:2', 'Users:3'],

@@ -345,6 +345,7 @@ describe('Report hub catalog', () => {
       'Logs',
       'Receiving',
       'Warehouse efficiency',
+      'Billing',
       'Labor analytics',
       'Operational analytics',
     ]);

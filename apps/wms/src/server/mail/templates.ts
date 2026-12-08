@@ -84,6 +84,8 @@ export function scheduledReportEmail(input: {
   readonly cadence: string;
   readonly downloadUrl: string;
   readonly reportUrl: string;
+  /** Set when the schedule is limited to one client (F-21). */
+  readonly client?: string | null;
 }): EmailContent {
   const rows = input.rows.toLocaleString('en-US');
   return {
@@ -96,6 +98,7 @@ export function scheduledReportEmail(input: {
         kind: 'facts',
         rows: [
           { label: 'Report', value: input.reportTitle },
+          ...(input.client ? [{ label: 'Client', value: input.client }] : []),
           { label: 'Rows', value: rows },
           { label: 'Format', value: input.format.toUpperCase() },
           { label: 'Runs', value: input.cadence },

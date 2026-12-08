@@ -200,6 +200,7 @@ const ANY_REPORT: readonly string[] = [
   P.exportHistory,
   P.poReceiving,
   P.userPerformance,
+  P.billingReport,
 ];
 
 /* ------------------------------------------------------------------ items */
@@ -743,6 +744,19 @@ export const NAV_MENUS: readonly NavMenu[] = [
             permission: P.userPerformance,
             owner: 'M13',
             aliases: ['productivity'],
+          }),
+        ],
+      },
+      {
+        heading: 'Billing',
+        icon: 'client-setup',
+        items: [
+          item({
+            label: 'Billing lines report',
+            href: '/reports/billing-lines',
+            permission: P.billingReport,
+            owner: 'M13',
+            aliases: ['billing', 'bill lines', 'invoice', 'charges', '3pl billing'],
           }),
         ],
       },
