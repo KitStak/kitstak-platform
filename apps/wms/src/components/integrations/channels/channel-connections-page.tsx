@@ -259,8 +259,10 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
     staleTime: 15_000,
   });
   const card = catalog.data?.data.find((c) => c.kind === 'channel' && c.key === provider);
+  // Scheduled downloads run in the background, so poll to keep Last order and status current.
   const list = useApiQuery<ChannelConnectionRow[]>(['channel-connections', provider], `/api/channels`, {
     query: { provider },
+    refetchInterval: 60_000,
   });
   const [connect, setConnect] = React.useState(params.get('connect') === '1');
   // Back from the Shopify Public App install: ?connected=<id> opens Warehouse mapping; ?oauthError= explains what failed.

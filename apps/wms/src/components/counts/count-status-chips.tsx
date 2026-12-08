@@ -7,7 +7,7 @@
  */
 import * as React from 'react';
 import { Lock } from 'lucide-react';
-import { statusChips } from '@/lib/list-state';
+import { showAllChip, statusChips } from '@/lib/list-state';
 import { statusLabel } from '@/lib/status-colors';
 import { countToneOf } from './count-status-pill';
 import { FilterChip } from '@/components/ui/filter-chip';
@@ -89,12 +89,14 @@ export function CountStatusChips({
   if (chips.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-6 pt-3" role="group" aria-label="Filter by status">
-      <StatusChip
-        status={null}
-        value={data.total.toLocaleString()}
-        active={!current}
-        onClick={() => grid.removeFilter('status')}
-      />
+      {showAllChip(chips, data.total) ? (
+        <StatusChip
+          status={null}
+          value={data.total.toLocaleString()}
+          active={!current}
+          onClick={() => grid.removeFilter('status')}
+        />
+      ) : null}
       {chips.map((chip) => (
         <StatusChip
           key={chip.status}

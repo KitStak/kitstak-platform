@@ -13,6 +13,7 @@ import { ledger } from '@/server/domain/ledger';
 import { encryptCredentials } from '@/server/integrations/crypto';
 import { runChannelMethod } from '@/server/integrations/runtime/channel-runtime';
 import type { AuthContext } from '@/server/auth/context';
+import { getChannelConnection, listChannelConnections } from '@/server/repositories/channels';
 import { getRun } from '@/server/repositories/integration-logs';
 import { createWorld, type World } from '../foundation/domain/fixtures';
 
@@ -435,6 +436,64 @@ describe('F-48: Shopify order edits', () => {
     ];
     await download(method.id);
     expect((await notesOf(o.id)).filter((n) => /price changed/.test(n))).toHaveLength(2);
+  });
+});
+
+describe('F-56: Last order on the channel row', () => {
+  const auth = () => {
+    const scope = { warehouseIds: [w.warehouseId], clientIds: 'all' as const };
+    return {
+      scope,
+      viewScope: scope,
+      permissions: new Set<string>(),
+      restrictions: [],
+      user: { id: w.userId },
+      context: { warehouseId: null, clientId: null },
+    } as unknown as AuthContext;
+  };
+  const row = async (id: string) =>
+    (await listChannelConnections(w.db, auth(), 'shopify')).find((r) => r.id === id);
+
+  it('shows the newest imported order', async () => {
+    const { c, method } = await shopifyStore();
+    expect((await row(c.id))?.lastOrderAt).toBeNull();
+    feed = [
+      shopifyOrder(5021, '#1021', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }]),
+      shopifyOrder(5022, '#1022', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }], {
+        created_at: '2026-12-05T19:30:00-06:00',
+      }),
+    ];
+    expect((await download(method.id)).success).toBe(2);
+    expect((await row(c.id))?.lastOrderAt).toBe('2026-12-05T19:30:00-06:00');
+  });
+
+  it('counts orders the download matched by store name when they are not linked to this connection', async () => {
+    // The store was connected before, and that connection was deleted: its orders stay but lose the link.
+    const { c, method } = await shopifyStore();
+    feed = [shopifyOrder(5023, '#1023', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }])];
+    await download(method.id);
+    await w.db
+      .update(schema.shipmentOrders)
+      .set({ channelConnectionId: null })
+      .where(eq(schema.shipmentOrders.storeOrderNumber, '#1023'));
+
+    const run = await download(method.id);
+    expect(run.error).toBe(0);
+    expect(await w.db.select().from(schema.shipmentOrders)).toHaveLength(1);
+    expect((await row(c.id))?.lastOrderAt).toBe('2026-12-05T18:00:00-06:00');
+    expect((await getChannelConnection(w.db, auth(), c.id)).counts.orders).toBe(1);
+  });
+
+  it('ignores unlinked orders from another store', async () => {
+    const { c, method } = await shopifyStore();
+    feed = [shopifyOrder(5024, '#1024', [{ id: 1, sku: 'MLT-WIDGET-01', quantity: 1 }])];
+    await download(method.id);
+    await w.db
+      .update(schema.shipmentOrders)
+      .set({ channelConnectionId: null, storeName: 'other-store' })
+      .where(eq(schema.shipmentOrders.storeOrderNumber, '#1024'));
+    expect((await row(c.id))?.lastOrderAt).toBeNull();
+    expect((await getChannelConnection(w.db, auth(), c.id)).counts.orders).toBe(0);
   });
 });
 

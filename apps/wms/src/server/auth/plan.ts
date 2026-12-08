@@ -22,6 +22,7 @@ import {
   getBillingAccess,
   getPlanState,
   rows,
+  userTimeZone,
   type AppPlanView,
   type BillingDb,
   type BillingReadDb,
@@ -106,6 +107,8 @@ export async function getPlanView(platformDb: AppDb, input: PlanViewInput): Prom
 export async function getPlanSummary(platformDb: AppDb, input: PlanViewInput): Promise<PlanSummaryView> {
   const now = new Date();
   const role = input.role ?? (await memberRole(platformDb, input.orgId, input.userId));
+  // The same day as the banner and the Portal: the person's own zone, not UTC (F-46).
+  const timeZone = input.timeZone ?? (await userTimeZone(billingDb(platformDb), input.userId));
   const [view, state, access] = await Promise.all([
     getPlanView(platformDb, { ...input, role }),
     // `getPlanState` only reads; its parameter type is the wider write seam.
@@ -122,7 +125,7 @@ export async function getPlanSummary(platformDb: AppDb, input: PlanViewInput): P
     billingHref: wmsPlanLink({ to: 'home' }, input.orgId),
     pulseIncludedSeats: CATALOG.products.pulse.includedSeats ?? 0,
     contactHref: `${siteUrl()}/contact`,
-    format: { money: (cents) => formatMoney(cents), day: (date) => formatDay(date, input.timeZone) },
+    format: { money: (cents) => formatMoney(cents), day: (date) => formatDay(date, timeZone ?? undefined) },
   });
 }
 

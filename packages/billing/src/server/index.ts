@@ -14,7 +14,7 @@ export {
   type StripeGatewayFactory,
 } from './config';
 export { createBillingRuntime } from './runtime';
-export { clearPlanCache, getAppPlanView, getPlanState, type AppPlanView } from './state';
+export { clearPlanCache, getAppPlanView, getPlanState, userTimeZone, type AppPlanView } from './state';
 export {
   addBillingManager,
   checkBillingInvite,

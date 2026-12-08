@@ -2,7 +2,8 @@
 /**
  * "Client 360" card for the project Overview: the live CRM picture (headline deal with stage,
  * value, close date and owner, the customer's contacts, last touch) and the live WMS picture
- * (SKUs received, open orders, shipped this week, the receipt to watch, inventory exceptions)
+ * (SKUs received, open orders, shipped this week, the receipt to watch, inventory exceptions,
+ * and the newest orders with carrier, tracking and, for viewers allowed to see it, label cost)
  * for the customer this project serves, plus risks that only show up across apps ("Deal close
  * date is Nov 30 but 3 open tasks are due after it"). Every number deep links into its app.
  *
@@ -31,10 +32,10 @@ import { diffDays, formatRelative, todayIso } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { qk } from '@/lib/query-keys';
 import type { IntegrationTargetType } from '@/lib/constants';
-import type { Customer360, Customer360Contact, Customer360Deal, Customer360Risk } from '@/server/integrations/customer360';
+import type { Customer360, Customer360Contact, Customer360Deal, Customer360Order, Customer360Risk } from '@/server/integrations/customer360';
 import { LinkRecordDialog } from './link-record-dialog';
 import { RecordStatus, SiblingAppMark } from './record-chip';
-import { warehouseFacts, type WarehouseFact } from './warehouse-facts';
+import { recentOrderLine, warehouseFacts, type WarehouseFact } from './warehouse-facts';
 
 export const customer360Key = (projectKey: string) => ['project', projectKey, 'customer-360'] as const;
 
@@ -397,7 +398,7 @@ function WmsStrip({
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="c360-wms">
       <StripHeading app="wms" label="Warehouse" href={wms.clientUrl} linkLabel="Open client in WMS" />
-      {facts.length === 0 && !receipt ? <p className="px-2.5 py-1 text-sm text-fg-muted">Nothing is open in the warehouse right now.</p> : null}
+      {facts.length === 0 && !receipt && (wms.recentOrders ?? []).length === 0 ? <p className="px-2.5 py-1 text-sm text-fg-muted">Nothing is open in the warehouse right now.</p> : null}
       <div className="grid grid-cols-2 gap-1 empty:hidden sm:grid-cols-4">
         {facts.map((fact) => (
           <Metric key={fact.id} label={fact.label} icon={FACT_ICON[fact.id]} value={fact.value} hint={fact.hint} href={fact.href} tone={fact.id === 'exceptions' ? 'danger' : 'default'} testId={`c360-${fact.id}`} />
@@ -424,6 +425,59 @@ function WmsStrip({
           <ArrowUpRight aria-hidden className="ml-auto size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover/receipt:opacity-100" />
         </a>
       ) : null}
+      <RecentOrders orders={wms.recentOrders ?? []} ordersUrl={wms.ordersUrl} />
+    </div>
+  );
+}
+
+/** One recent order: code and status open it in WMS; the tracking number opens the carrier's page. */
+function RecentOrderRow({ order }: { readonly order: Customer360Order }) {
+  const line = recentOrderLine(order);
+  return (
+    <li className="flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2.5 py-1 text-sm hover:bg-hover" data-testid="c360-order">
+      <a href={order.url} {...external} className="shrink-0 font-medium text-fg tabular-nums slashed-zero hover:underline" aria-label={`${order.code}, ${order.status}. Opens in WMS`}>
+        {order.code}
+      </a>
+      <RecordStatus status={order.status} />
+      <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-fg-secondary">
+        {line.carrier ? <span className="shrink-0">{line.carrier}</span> : null}
+        {line.tracking ? (
+          line.tracking.url ? (
+            <a href={line.tracking.url} {...external} className="min-w-0 truncate font-key text-fg-link hover:underline" data-testid="c360-order-tracking">
+              {line.tracking.number}
+            </a>
+          ) : (
+            <span className="min-w-0 truncate font-key" data-testid="c360-order-tracking">
+              {line.tracking.number}
+            </span>
+          )
+        ) : null}
+        {line.moreTracking ? <span className="shrink-0 text-fg-muted">{line.moreTracking}</span> : null}
+      </span>
+      {line.cost ? (
+        <span className="shrink-0 text-xs text-fg-secondary tabular-nums" data-testid="c360-order-cost">
+          {line.cost}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+function RecentOrders({ orders, ordersUrl }: { readonly orders: readonly Customer360Order[]; readonly ordersUrl: string }) {
+  if (orders.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-0.5 border-t border-border-subtle pt-2" data-testid="c360-recent-orders">
+      <div className="flex items-baseline justify-between gap-2 px-2.5">
+        <span className="text-2xs font-semibold tracking-[0.06em] text-fg-muted uppercase">Recent orders</span>
+        <a href={ordersUrl} {...external} className="text-xs font-medium text-fg-secondary hover:text-fg hover:underline">
+          All orders
+        </a>
+      </div>
+      <ul className="flex flex-col" aria-label="Recent orders">
+        {orders.map((order) => (
+          <RecentOrderRow key={order.id} order={order} />
+        ))}
+      </ul>
     </div>
   );
 }
