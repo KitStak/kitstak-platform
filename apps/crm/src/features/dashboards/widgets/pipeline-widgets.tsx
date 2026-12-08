@@ -99,6 +99,10 @@ export function FunnelWidget({ insight, settings, filtered, onConfigure }: Widge
   const scrollable = size.height > 0 && stages.length * rowHeight + connectorCount * connectorHeight > size.height;
   return (
     <div className="flex h-full min-h-0 flex-col gap-2" data-testid="funnel-widget">
+      {/* Names the number on each bar: it adds up as you go (a deal in stage 3 counts in 1 and 2). */}
+      <p className="text-2xs font-medium text-fg-muted" data-testid="funnel-reached-label">
+        Reached this stage
+      </p>
       <ol
         ref={ref}
         className={cn('flex min-h-0 flex-1 flex-col', scrollable ? 'justify-start overflow-y-auto' : 'justify-center overflow-hidden')}
@@ -128,12 +132,12 @@ export function FunnelWidget({ insight, settings, filtered, onConfigure }: Widge
                 </span>
               ) : null}
               <div className="flex min-w-0 items-center gap-3" style={{ height: rowHeight }}>
-                <Tooltip content={`${stage.label}: ${stage.count} reached · ${(stage.stack?.current ?? 0).toLocaleString('en-US')} here now · ${formatExact(stage.value, format)}`}>
+                <Tooltip content={`${stage.label}: ${stage.count} reached this stage · ${now.count.toLocaleString('en-US')} here now · ${formatExact(stage.value, format)}`}>
                   <span
                     tabIndex={0}
                     className="flex shrink-0 items-center justify-end rounded-sm px-2 text-sm font-semibold tabular-nums outline-none transition-[width,filter] duration-[var(--duration-slower)] ease-out hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     style={{ width: `calc((100% - 150px) * ${(width / 100).toFixed(4)})`, minWidth: 36, height: barHeight, background: cssColor(color), color: cssFg(color) }}
-                    aria-label={`${stage.label}: ${stage.count} reached, ${now.count} here now`}
+                    aria-label={`${stage.label}: ${stage.count} reached this stage, ${now.count} here now`}
                   >
                     {stage.count}
                   </span>
@@ -155,9 +159,6 @@ export function FunnelWidget({ insight, settings, filtered, onConfigure }: Widge
       </ol>
       {last && top > 0 ? (
         <p className="border-t border-border-subtle pt-2 text-xs text-fg-muted" data-testid="funnel-note">
-          {/* The counts add up as you go: an item in stage 3 also counts in stages 1 and 2. */}
-          Each bar counts everything that got that far, not what is there now.
-          <br />
           Overall conversion <span className="font-semibold text-fg tabular-nums">{formatPercent(last.count / top, 1)}</span> from {stages[0]?.label} to {last.label}
         </p>
       ) : null}
