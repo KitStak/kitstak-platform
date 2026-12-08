@@ -8,6 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import * as schema from '@/server/db/schema';
 import { getCarrierAdapter } from '@/server/domain/carriers';
+import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
 
 export interface CarrierServiceOption {
   readonly id: string;
@@ -22,6 +23,8 @@ export interface CarrierOption {
   readonly connectionId: string;
   readonly connectionName: string;
   readonly carrierCode: string;
+  /** The KitStak Sandbox account: its rates and labels are tests (F-61). */
+  readonly isSandbox: boolean;
   readonly services: readonly CarrierServiceOption[];
 }
 
@@ -78,6 +81,7 @@ export async function carrierOptions(
         connectionId: conn.id,
         connectionName: conn.setupName,
         carrierCode,
+        isSandbox: conn.provider === SANDBOX_PROVIDER,
         services: [...list].sort((a, b) => a.name.localeCompare(b.name)),
       });
     }

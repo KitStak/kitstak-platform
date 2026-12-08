@@ -1,5 +1,6 @@
 /** Client shapes of the packing APIs (mirror `src/server/repositories/packing*.ts`). PURE. */
 import type { CarrierOption } from '@/components/returns/return-types';
+import { shipmentCarrierText } from '@/lib/carrier-label';
 import type { PackDraftSnapshot, PackLine, PackPackageType } from './pack-model';
 import type { PackWarningInfo } from './pack-warning-model';
 
@@ -168,6 +169,25 @@ export interface ReadyOrderRow {
   readonly unitsToPack: number;
   readonly priority: string;
   readonly countLock?: CountLockSummary | null;
+}
+
+/**
+ * "BG-TEST Sandbox Carrier · UPS Ground" for a rate quote: the carrier account it came from, then the
+ * service, and whether that account is the KitStak Sandbox (F-61).
+ */
+export function quoteCarrier(
+  quote: Pick<RateQuote, 'carrierConnectionId' | 'carrierCode' | 'serviceName'>,
+  carriers: readonly Pick<CarrierOption, 'connectionId' | 'connectionName' | 'isSandbox'>[],
+): { readonly text: string; readonly isSandbox: boolean } {
+  const account = carriers.find((c) => c.connectionId === quote.carrierConnectionId);
+  return {
+    text: shipmentCarrierText({
+      carrierCode: quote.carrierCode,
+      carrierName: account?.connectionName,
+      serviceName: quote.serviceName,
+    }),
+    isSandbox: Boolean(account?.isSandbox),
+  };
 }
 
 export interface RateQuote {

@@ -4,6 +4,7 @@
 import { Pill } from '@kitstak/ui/dashboard';
 import { LinkCell } from '@/components/grid/cells';
 import { StatusPill } from '@/components/ui/status-pill';
+import { TestLabelTag } from './test-label-tag';
 import type { ShipmentListRow } from '@/server/repositories/shipping';
 import {
   LabelStatusPill,
@@ -140,7 +141,17 @@ export const SHIPMENT_COLUMN_SPECS: readonly ColumnSpec<ShipmentRow>[] = [
         dash
       ),
   },
-  { id: 'carrier', label: 'Carrier', width: 150 },
+  {
+    id: 'carrier',
+    label: 'Carrier',
+    width: 190,
+    cell: (r) => (
+      <span className="flex min-w-0 items-center gap-1.5" title={r.carrier}>
+        <span className="truncate">{r.carrier}</span>
+        {r.isSandbox ? <TestLabelTag /> : null}
+      </span>
+    ),
+  },
   { id: 'serviceName', label: 'Shipment method', width: 150 },
   { id: 'rate', label: 'Rate', kind: 'money' },
   {

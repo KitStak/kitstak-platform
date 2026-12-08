@@ -19,6 +19,7 @@ import { redactFor } from '@/server/auth/permissions';
 import { assertInScope, type Scope } from '@/server/auth/scope';
 import { recordUpdate } from '@/server/domain/change-log';
 import { shipping } from '@/server/domain';
+import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
 import type { BulkResult, DomainCtx } from '@/server/domain/types';
 import { fileStore, type FileStore } from '@/server/files';
 import type { GridQuery } from '@/server/query/grid-query';
@@ -145,7 +146,7 @@ const SELECT = sql.raw(`
   COALESCE((SELECT string_agg((p.sku || ' × ' || si.quantity)::text, ', ') FROM shipment_items si JOIN products p ON p.id = si.product_id WHERE si.shipment_id = s.id),
     (SELECT 'Order: ' || string_agg((p.sku || ' × ' || ol.quantity)::text, ', ') FROM order_lines ol JOIN products p ON p.id = ol.product_id WHERE ol.order_id = s.order_id)) AS products,
   s.label_created_at AS "labelCreatedAt", s.carrier_expected_delivery_at AS "carrierExpectedDeliveryAt",
-  s.carrier_code AS "carrierCode", s.carrier_connection_id AS "carrierConnectionId", s.carrier_service_id AS "carrierServiceId", cc.account_prefix AS "carrierPrefix", cc.setup_name AS "carrierSetupName",
+  s.carrier_code AS "carrierCode", s.carrier_connection_id AS "carrierConnectionId", s.carrier_service_id AS "carrierServiceId", cc.account_prefix AS "carrierPrefix", cc.setup_name AS "carrierSetupName", cc.provider AS "carrierProvider",
   s.service_name AS "serviceName", s.is_rate_shopped AS "isRateShopped", rp.name AS "rateShoppingName", s.rate AS rate,
   s.label_type AS "labelType", s.label_status AS "labelStatus", s.label_format AS "labelFormat", s.label_file_id AS "labelFileId",
   s.master_tracking_number AS "masterTrackingNumber", s.tracking_number AS "trackingNumber",
@@ -179,6 +180,8 @@ type RawShipmentRow = Readonly<Record<string, unknown>> & {
   readonly shipCountry: string;
   readonly carrierCode: string;
   readonly carrierPrefix: string | null;
+  readonly carrierSetupName: string | null;
+  readonly carrierProvider: string | null;
   readonly isRateShopped: number;
   readonly allowSaturdayDelivery: number;
   readonly labelStatus: string;
@@ -197,6 +200,8 @@ export type ShipmentListRow = Readonly<Record<string, unknown>> & {
   readonly labelStatus: string;
   readonly customerAddress: string;
   readonly carrier: string;
+  /** Label bought on the KitStak Sandbox account: a test label (F-61). */
+  readonly isSandbox: boolean;
   readonly isRateShopped: boolean;
   readonly allowSaturdayDelivery: boolean;
   readonly syncedToStore: boolean;
@@ -219,6 +224,7 @@ export function formatAddress(parts: readonly (string | null | undefined)[]): st
 }
 
 function toRow(r: RawShipmentRow, auth: AuthContext | null, now: Date): ShipmentListRow {
+  const sandbox = r.carrierProvider === SANDBOX_PROVIDER;
   const row = {
     ...r,
     customerAddress: formatAddress([
@@ -229,7 +235,14 @@ function toRow(r: RawShipmentRow, auth: AuthContext | null, now: Date): Shipment
       r.shipZip,
       r.shipCountry,
     ]),
-    carrier: r.carrierPrefix ? `${r.carrierCode} - ${r.carrierPrefix}` : r.carrierCode,
+    // A sandbox label names its account ("BG-TEST Sandbox Carrier"), never a real carrier (F-61).
+    carrier:
+      sandbox && r.carrierSetupName
+        ? r.carrierSetupName
+        : r.carrierPrefix
+          ? `${r.carrierCode} - ${r.carrierPrefix}`
+          : r.carrierCode,
+    isSandbox: sandbox,
     isRateShopped: Boolean(r.isRateShopped),
     allowSaturdayDelivery: Boolean(r.allowSaturdayDelivery),
     syncedToStore: Boolean(r.syncedToStore),

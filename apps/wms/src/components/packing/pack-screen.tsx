@@ -92,6 +92,7 @@ import {
   isScanMiss,
   MODE_LABELS,
   PACK_MODES,
+  quoteCarrier,
   type CompleteResult,
   type PackContext,
   type PackMode,
@@ -878,7 +879,7 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
     staleRate();
     toast.success(
       'Service selected',
-      `${q.carrierCode} ${q.serviceName} · ${fmt.money(q.price, q.currency, 'summary')} · ${q.transitDays} day${q.transitDays === 1 ? '' : 's'}`,
+      `${quoteCarrier(q, ctx.carriers).text}${quoteCarrier(q, ctx.carriers).isSandbox ? ' (test rate)' : ''} · ${fmt.money(q.price, q.currency, 'summary')} · ${q.transitDays} day${q.transitDays === 1 ? '' : 's'}`,
     );
   };
 
@@ -1467,6 +1468,7 @@ export function PackScreen({ stationId, mode }: { readonly stationId: string; re
                   shopping={shopping}
                   disabledReason={rateBlocker(state)}
                   accounts={new Set(ctx.carriers.map((c) => c.connectionId)).size}
+                  carriers={ctx.carriers}
                   selectedServiceId={rate ? choice.carrierServiceId : null}
                   onShop={() => void rateShop()}
                   onPick={pickQuote}

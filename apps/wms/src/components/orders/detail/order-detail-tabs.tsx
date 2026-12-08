@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { Truck } from 'lucide-react';
 import { useFormat } from '@/lib/format';
 import { shipmentCarrierText } from '@/lib/carrier-label';
+import { TestLabelTag } from '@/components/shipping/test-label-tag';
 import { countryName } from '@/lib/countries';
 import { effectiveRank, priorityFromRank } from '@/lib/grid-defs/orders/priority';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -103,18 +104,6 @@ export function linesFootnote(
 
 /** Statuses after which the order can't get a job, labels or printouts any more. */
 export const TERMINAL_ORDER_STATUSES: ReadonlySet<string> = new Set(['Shipped', 'Delivered', 'Cancelled']);
-
-/** Marks a KitStak Sandbox label, so a UPS look-alike service name never passes for a real shipment (F-61). */
-export function TestLabelTag() {
-  return (
-    <span
-      className="inline-flex shrink-0 rounded-full bg-warning-soft px-1.5 py-px text-2xs font-semibold leading-4 text-warning"
-      title="Made with the KitStak Sandbox carrier. It is not a real carrier label."
-    >
-      Test label
-    </span>
-  );
-}
 
 /**
  * Horizontal scroll container with edge scrims: when a table is wider than its card (768 px

@@ -43,7 +43,8 @@ import {
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spinner } from '@/components/ui/spinner';
 import { usePermissionSet } from '@/lib/permissions-client';
-import { TERMINAL_ORDER_STATUSES, TestLabelTag } from './order-detail-tabs';
+import { TERMINAL_ORDER_STATUSES } from './order-detail-tabs';
+import { TestLabelTag } from '@/components/shipping/test-label-tag';
 import { toast } from '@/components/ui/toast';
 import { DisabledReason, Tooltip } from '@/components/ui/tooltip';
 import { ChangeLogDrawer, PrintOptionsModal } from '@/components/shared';
