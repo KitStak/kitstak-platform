@@ -4,6 +4,8 @@ import {
   SETUP_GUIDE_KEY,
   SETUP_STEP_KEYS,
   SETUP_STEPS,
+  SETUP_GUIDE_HREF,
+  setupGuideMode,
   setupStepHref,
   setupSummaryLabel,
   type SetupGuideInput,
@@ -267,5 +269,29 @@ describe('setupStepHref', () => {
     expect(setupStepHref('/orders?view=open', 'wms_first_order')).toBe(
       '/orders?view=open&setup=wms_first_order',
     );
+  });
+});
+
+describe('setupGuideMode (Help > Setup guide)', () => {
+  const base = { visible: true, allDone: false, celebrate: false, requested: false };
+
+  it('keeps a normal visit as it was', () => {
+    expect(setupGuideMode(base)).toBe('checklist');
+    expect(setupGuideMode({ ...base, visible: false })).toBe('hidden');
+    expect(setupGuideMode({ ...base, allDone: true, celebrate: true })).toBe('celebrate');
+    expect(setupGuideMode({ ...base, allDone: true })).toBe('hidden');
+    // A live warehouse (an order shipped) or a dismissed guide is not visible.
+    expect(setupGuideMode({ ...base, visible: false, allDone: true, celebrate: true })).toBe('hidden');
+  });
+
+  it('opened from Help, shows the guide even when complete or dismissed', () => {
+    const asked = { ...base, requested: true };
+    expect(setupGuideMode({ ...asked, visible: false, allDone: true })).toBe('finished');
+    expect(setupGuideMode({ ...asked, allDone: true, celebrate: true })).toBe('finished');
+    expect(setupGuideMode({ ...asked, visible: false })).toBe('checklist');
+  });
+
+  it('links Help to the dashboard with the guide open', () => {
+    expect(SETUP_GUIDE_HREF).toBe('/dashboard?guide=open');
   });
 });
