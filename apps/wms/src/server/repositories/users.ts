@@ -19,11 +19,12 @@ import {
   switchOffSignIn,
   switchOnSignIn,
   findCoreUserIdByEmail,
-  hasPendingWarehouseOrgInvite,
   identityManagedHere,
   isWarehouseOrgMember,
+  pendingWarehouseOrgInviteRole,
   setCredentialPassword,
   upsertCoreIdentity,
+  warehouseOrgId,
 } from '@/server/auth/credentials';
 import { hashPassword } from '@/server/auth/password';
 import { getPasswordPolicy, validatePassword } from '@/server/auth/password-policy';
@@ -40,7 +41,9 @@ import { runBulk } from '@/server/domain/bulk';
 import type { BulkResult } from '@/server/domain/types';
 import { paginate } from '@/server/query/paginate';
 import type { GridQuery } from '@/server/query/grid-query';
+import { mayResendInvite } from '@/server/repositories/users-org-invite';
 import {
+  PENDING_BILLING_INVITE_MESSAGE,
   PENDING_INVITE_MESSAGE,
   USER_FIELDS,
   USER_SEARCH_FIELDS,
@@ -399,12 +402,21 @@ const displayName = (first: string, last: string): string => `${first.trim()} ${
  * example a billing only invite from the Portal) the fix is for them to accept it; the wizard
  * offers to resend that invite (F-46, KS-09).
  */
-export { PENDING_INVITE_MESSAGE };
+export { PENDING_BILLING_INVITE_MESSAGE, PENDING_INVITE_MESSAGE };
 export const OUTSIDE_ACCOUNT_MESSAGE =
   'This email already has a KitStak account outside your organization. Invite them to your organization first, then add them here.';
 
-async function outsideAccountMessage(db: AppDb, email: string): Promise<string> {
-  return (await hasPendingWarehouseOrgInvite(db, email)) ? PENDING_INVITE_MESSAGE : OUTSIDE_ACCOUNT_MESSAGE;
+/**
+ * A billing invite can only be resent by an owner (as it can only be sent by one), so anyone else
+ * reads a refusal that offers no Resend (F-46).
+ */
+async function outsideAccountMessage(db: AppDb, email: string, viewerId: string): Promise<string> {
+  const role = await pendingWarehouseOrgInviteRole(db, email);
+  if (role === null) return OUTSIDE_ACCOUNT_MESSAGE;
+  const orgId = await warehouseOrgId(db);
+  return (await mayResendInvite(db, { orgId, actorUserId: viewerId, role }))
+    ? PENDING_INVITE_MESSAGE
+    : PENDING_BILLING_INVITE_MESSAGE;
 }
 
 /* ---------------- commands ---------------- */
@@ -431,7 +443,7 @@ export async function createUser(
   // its id, name and credential; one that belongs only to other organizations is refused.
   const existingId = await findCoreUserIdByEmail(tx, input.email);
   if (existingId && !(await isWarehouseOrgMember(tx, existingId)))
-    throw fieldError('email', await outsideAccountMessage(tx, input.email));
+    throw fieldError('email', await outsideAccountMessage(tx, input.email, auth.user.id));
   // ...and one whose owner has proven the mailbox keeps its own password (review round 5).
   const ownCredential =
     !existingId || ((await identityManagedHere(tx, existingId)) && !(await mailboxProven(tx, existingId)));

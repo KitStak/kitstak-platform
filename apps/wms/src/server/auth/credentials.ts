@@ -10,7 +10,7 @@
  * shared `passwordCompat` verifier (`$2a$/$2b$/$2y$` → bcryptjs).
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import { blockSignIn, isBcryptHash, unblockSignIn, type RawSqlExecutor } from '@kitstak/auth';
 import { BILLING_ONLY_ROLE, WAREHOUSE_ONLY_ROLE } from '@kitstak/auth/access-control';
 import {
@@ -208,18 +208,19 @@ export async function isWarehouseOrgMember(db: AppDb, userId: string): Promise<b
 }
 
 /**
- * Whether `email` has an open invite to the organization owning this warehouse (sent in the Portal
- * or the CRM, for example to manage billing only). Such a person is not a member until they accept.
+ * The role of the newest open invite of `email` to the organization owning this warehouse (sent
+ * in the Portal or the CRM, for example to manage billing only), or null with none. Such a person
+ * is not a member until they accept.
  */
-export async function hasPendingWarehouseOrgInvite(
+export async function pendingWarehouseOrgInviteRole(
   db: AppDb,
   email: string,
   now: Date = new Date(),
-): Promise<boolean> {
+): Promise<string | null> {
   const orgId = await warehouseOrgId(db);
   const row = (
     await db
-      .select({ id: invitation.id })
+      .select({ role: invitation.role })
       .from(invitation)
       .where(
         and(
@@ -229,9 +230,10 @@ export async function hasPendingWarehouseOrgInvite(
           gt(invitation.expiresAt, now),
         ),
       )
+      .orderBy(desc(invitation.createdAt))
       .limit(1)
   )[0];
-  return Boolean(row);
+  return row ? (row.role ?? 'member') : null;
 }
 
 export interface CoreIdentityInput {

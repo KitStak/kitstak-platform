@@ -7,10 +7,14 @@
  *
  * A new invitation id, as the CRM's Resend does: the shared sender sends each invitation id once,
  * so mailing the same id again would be skipped as already sent.
+ *
+ * Only an owner may send a billing invite (the shared rule every invite door runs), so only an
+ * owner may send one again. The check is that same rule, `guardBillingRoleChange`.
  */
+import { APIError } from 'better-auth/api';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { invitation, organization, user } from '@kitstak/db/schema';
-import type { InviteDoor } from '@kitstak/billing/server';
+import { guardBillingRoleChange, type BillingDb, type InviteDoor } from '@kitstak/billing/server';
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import { warehouseOrgId } from '@/server/auth/credentials';
@@ -22,6 +26,47 @@ const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const NO_OPEN_INVITE_MESSAGE =
   'There is no open invite for this email any more. They may have accepted it, or it was canceled.';
 
+/** A non-owner tried to resend a billing invite. */
+export const BILLING_INVITE_OWNER_ONLY_MESSAGE =
+  'Only an owner can resend a billing invite. Ask an owner of your organization to resend it.';
+
+/**
+ * Throws a 403 unless `actorUserId` may send an invite with this role: the rule of the send path
+ * (`beforeCreateInvitation` in @kitstak/billing), which lets only an owner hand out the billing
+ * role. Any other role passes untouched.
+ */
+export async function requireMayResendInvite(
+  db: AppDb,
+  input: { readonly orgId: string; readonly actorUserId: string | null; readonly role: string | null },
+): Promise<void> {
+  try {
+    await guardBillingRoleChange(db as unknown as BillingDb, input.actorUserId, {
+      door: 'invite',
+      orgId: input.orgId,
+      role: input.role ?? 'member',
+    });
+  } catch (error: unknown) {
+    const code = error instanceof APIError ? (error.body as { code?: unknown } | undefined)?.code : undefined;
+    if (code === 'BILLING_ROLE_OWNER_ONLY')
+      throw new AppError('FORBIDDEN', BILLING_INVITE_OWNER_ONLY_MESSAGE);
+    throw error;
+  }
+}
+
+/** True when `actorUserId` may resend an invite with this role (see `requireMayResendInvite`). */
+export async function mayResendInvite(
+  db: AppDb,
+  input: { readonly orgId: string; readonly actorUserId: string | null; readonly role: string | null },
+): Promise<boolean> {
+  try {
+    await requireMayResendInvite(db, input);
+    return true;
+  } catch (error: unknown) {
+    if (error instanceof AppError && error.code === 'FORBIDDEN') return false;
+    throw error;
+  }
+}
+
 export interface ResentOrgInvite {
   readonly email: string;
   readonly expiresAt: Date;
@@ -30,7 +75,12 @@ export interface ResentOrgInvite {
 export async function resendPendingOrgInvite(
   db: AppDb,
   rawEmail: string,
-  deps: { readonly send: InviteDoor['send']; readonly now?: Date },
+  deps: {
+    readonly send: InviteDoor['send'];
+    /** The person asking. Only an owner may resend a billing invite. */
+    readonly actorUserId: string | null;
+    readonly now?: Date;
+  },
 ): Promise<ResentOrgInvite> {
   const email = rawEmail.trim().toLowerCase();
   const now = deps.now ?? new Date();
@@ -49,6 +99,8 @@ export async function resendPendingOrgInvite(
       .orderBy(desc(invitation.createdAt));
     const latest = open[0];
     if (!latest) throw new AppError('NOT_FOUND', NO_OPEN_INVITE_MESSAGE);
+    // Before anything is written, so a refusal leaves the open invite as it was.
+    await requireMayResendInvite(tx, { orgId, actorUserId: deps.actorUserId, role: latest.role });
     await tx
       .update(invitation)
       .set({ status: 'canceled' })

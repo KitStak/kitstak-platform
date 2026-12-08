@@ -6,9 +6,9 @@
  *   KS-18  /returns was a 404.
  */
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { invitation, user } from '@kitstak/db/schema';
+import { invitation, member, user } from '@kitstak/db/schema';
 import type { AppDb } from '@/server/api/db';
 import { users } from '@/server/db/schema';
 import { EMAIL_TAKEN_MESSAGE, refusedEmailMessage, userInfoSchemaFor } from '@/lib/grid-defs/admin/users';
@@ -84,8 +84,14 @@ describe('KS-09: Add user says why an address with its own account cannot be add
     const auth = await adminAuth(current.db, current.ids.admin);
     await assignRole(current, current.ids.viewer, 'f46-a', []);
     await outsideAccount('billing@team.example');
+    // An owner, who may resend it. Anyone else reads that only an owner can (resend-billing-invite-owner.test.ts).
+    const orgId = await warehouseOrgId(current.db);
+    await current.db
+      .update(member)
+      .set({ role: 'owner' })
+      .where(and(eq(member.organizationId, orgId), eq(member.userId, current.ids.admin)));
     await current.db.insert(invitation).values({
-      organizationId: await warehouseOrgId(current.db),
+      organizationId: orgId,
       email: 'Billing@Team.example',
       role: 'billing',
       status: 'pending',
