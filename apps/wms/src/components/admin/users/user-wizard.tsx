@@ -7,7 +7,7 @@
  */
 import * as React from 'react';
 import { Building2, KeyRound, ShieldCheck, UserRound, Users2 } from 'lucide-react';
-import { useWatch, type UseFormReturn } from 'react-hook-form';
+import { useFormState, useWatch, type UseFormReturn } from 'react-hook-form';
 import { apiRequest, isApiError } from '@/lib/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { applyServerFieldErrors, useApiQuery } from '@/lib/query-client';
@@ -42,6 +42,7 @@ import { AccessGrid } from '../access-grid';
 import { useAdminOptions, type AdminOptions } from '../admin-shared';
 import { SelectField, TextInput, YesNoField } from '../form-controls';
 import { PasswordMeter, usePasswordPolicy } from '../password-meter';
+import { ResendInviteButton, showsResendInvite } from './resend-invite-button';
 import { describeSaveError, needsRetryPanel, SAVE_TIMEOUT_MS } from './save-error';
 import type { UserDetail } from '@/server/repositories/users';
 
@@ -99,6 +100,7 @@ function InfoStep({
   const policy = usePasswordPolicy();
   const password = useWatch({ control: form.control, name: 'password' }) ?? '';
   const email = useWatch({ control: form.control, name: 'email' }) ?? '';
+  const emailError = useFormState({ control: form.control, name: 'email' }).errors.email?.message;
   const typeOptions = (isOwner ? USER_TYPES : CREATABLE_USER_TYPES).map((t) => ({ value: t, label: t }));
   // Debounced uniqueness check, so a used address is flagged on the field before Next.
   React.useEffect(() => {
@@ -139,6 +141,7 @@ function InfoStep({
               autoComplete="off"
               transform={(v) => v.trim()}
             />
+            {!isEdit && showsResendInvite(emailError) ? <ResendInviteButton email={email} /> : null}
             <p aria-live="polite" className="min-h-4 text-2xs text-faint">
               {isChecking ? "Checking that this email isn't already used…" : ''}
             </p>

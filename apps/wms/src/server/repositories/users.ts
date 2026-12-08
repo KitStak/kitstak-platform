@@ -41,6 +41,7 @@ import type { BulkResult } from '@/server/domain/types';
 import { paginate } from '@/server/query/paginate';
 import type { GridQuery } from '@/server/query/grid-query';
 import {
+  PENDING_INVITE_MESSAGE,
   USER_FIELDS,
   USER_SEARCH_FIELDS,
   USER_SORT_FIELDS,
@@ -395,11 +396,10 @@ const displayName = (first: string, last: string): string => `${first.trim()} ${
 
 /**
  * Why an address with its own KitStak account cannot be added yet. With an open invite (for
- * example a billing only invite from the Portal) the fix is for them to accept it, not to invite
- * them again (F-46, KS-09).
+ * example a billing only invite from the Portal) the fix is for them to accept it; the wizard
+ * offers to resend that invite (F-46, KS-09).
  */
-export const PENDING_INVITE_MESSAGE =
-  'This person has an invite to your organization that they have not accepted yet. Once they accept it, add them here.';
+export { PENDING_INVITE_MESSAGE };
 export const OUTSIDE_ACCOUNT_MESSAGE =
   'This email already has a KitStak account outside your organization. Invite them to your organization first, then add them here.';
 

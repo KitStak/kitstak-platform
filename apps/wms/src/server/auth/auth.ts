@@ -25,7 +25,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { burnDummyPasswordVerify, createAuth, ipAddressFromTrustProxy, type KitstakAuth } from '@kitstak/auth';
-import { billingOrganizationOptions, type BillingDb } from '@kitstak/billing/server';
+import {
+  billingOrganizationOptions,
+  inviteDoor,
+  type BillingDb,
+  type InviteDoor,
+} from '@kitstak/billing/server';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import {
   account,
@@ -210,6 +215,25 @@ function wmsSignInGate(db: AppDb) {
   });
 }
 
+/** The shared billing rules and invite mailer, bound to this database. */
+function billingOrganizationInput(db: AppDb): Parameters<typeof billingOrganizationOptions>[0] {
+  return {
+    db: db as unknown as BillingDb,
+    portalUrl: (process.env.NEXT_PUBLIC_PORTAL_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, ''),
+    allowAll: entitlementsAllowAll,
+    // Lets the invite link prove the mailbox, so an invited person is not asked for a code.
+    inviteSecret: betterAuthSecret(),
+  };
+}
+
+/**
+ * The shared invite sender (the same email and link as the Portal and the CRM), for an invite
+ * WMS issues again itself: Resend invite in the Add user refusal (F-46).
+ */
+export function orgInviteDoor(db: AppDb): InviteDoor {
+  return inviteDoor(billingOrganizationInput(db));
+}
+
 function buildAuth(db: AppDb): KitstakAuth {
   const ipAddress = ipAddressFromTrustProxy(process.env.TRUST_PROXY);
   return createAuth({
@@ -229,13 +253,7 @@ function buildAuth(db: AppDb): KitstakAuth {
     // Billing rules for the shared organization endpoints (docs/billing/CONTRACTS.md section
     // 15.2): the seat limit on invites and joins, and no deleting an org with a running plan.
     // The platform handle serves the `core` tables these read.
-    organization: billingOrganizationOptions({
-      db: db as unknown as BillingDb,
-      portalUrl: (process.env.NEXT_PUBLIC_PORTAL_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, ''),
-      allowAll: entitlementsAllowAll,
-      // Lets the invite link prove the mailbox, so an invited person is not asked for a code.
-      inviteSecret: betterAuthSecret(),
-    }),
+    organization: billingOrganizationOptions(billingOrganizationInput(db)),
     passwordPolicy: {
       loadPolicy: async () => await getPasswordPolicy(db),
       onAuditEvent: async (event) => {
