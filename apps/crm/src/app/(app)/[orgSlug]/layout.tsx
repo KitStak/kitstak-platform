@@ -7,6 +7,7 @@ import { orgModuleFlags } from '@/server/entitlements';
 import { env } from '@/server/env';
 import { ledgerBase } from '@/server/services/ledger-bridge';
 import { crmBillingLink, getPlanView, portalUrl } from '@/server/plan';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 import { ShellClient } from './shell-client';
 
 interface OrgLayoutProps {
@@ -63,15 +64,17 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
     role: membership.role,
     permissions: membership.permissions,
     apps: {
+      // A production build never falls back to localhost, and a Vercel production deployment never
+      // links to a vercel.app host (F-70).
       urls: {
         portal: portalUrl(),
-        crm: env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3100',
-        wms: process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000',
-        projects: env.NEXT_PUBLIC_PROJECTS_URL,
-        pulse: env.NEXT_PUBLIC_PULSE_URL,
+        crm: resolveAppOrigin('crm', env.NEXT_PUBLIC_APP_URL, buildAppOriginOptions()),
+        wms: resolveAppOrigin('wms', process.env.NEXT_PUBLIC_WMS_URL, buildAppOriginOptions()),
+        projects: resolveAppOrigin('projects', env.NEXT_PUBLIC_PROJECTS_URL, buildAppOriginOptions()),
+        pulse: resolveAppOrigin('pulse', env.NEXT_PUBLIC_PULSE_URL, buildAppOriginOptions()),
         // Crew and Ledger are paid apps: always listed, and `entitled` plus the plan badges say whether they open.
-        crew: env.NEXT_PUBLIC_CREW_URL.replace(/\/+$/, ''),
-        ledger: ledgerBase(),
+        crew: resolveAppOrigin('crew', env.NEXT_PUBLIC_CREW_URL, buildAppOriginOptions()),
+        ledger: resolveAppOrigin('ledger', ledgerBase(), buildAppOriginOptions()),
       },
       entitled,
       // Plan state per app (Trial, Active, Payment due, View only, Not in your plan, Included).

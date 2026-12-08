@@ -4,6 +4,7 @@
  * use fails fast listing every invalid variable.
  */
 import { z } from 'zod';
+import { defaultAppOrigin, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 const commaList = z
   .string()
@@ -30,12 +31,12 @@ const envSchema = z.object({
   BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   TRUSTED_ORIGINS: commaList,
-  NEXT_PUBLIC_PORTAL_URL: z.url().default('http://localhost:3300'),
-  NEXT_PUBLIC_CRM_URL: z.url().default('http://localhost:3100'),
-  NEXT_PUBLIC_WMS_URL: z.url().default('http://localhost:3000'),
-  NEXT_PUBLIC_PROJECTS_URL: z.url().default('http://localhost:3400'),
-  NEXT_PUBLIC_PULSE_URL: z.url().default('http://localhost:3500'),
-  NEXT_PUBLIC_LEDGER_URL: z.url().default('http://localhost:3700'),
+  NEXT_PUBLIC_PORTAL_URL: z.url().default(defaultAppOrigin('portal')),
+  NEXT_PUBLIC_CRM_URL: z.url().default(defaultAppOrigin('crm')),
+  NEXT_PUBLIC_WMS_URL: z.url().default(defaultAppOrigin('wms')),
+  NEXT_PUBLIC_PROJECTS_URL: z.url().default(defaultAppOrigin('projects')),
+  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
+  NEXT_PUBLIC_LEDGER_URL: z.url().default(defaultAppOrigin('ledger')),
   AUTH_COOKIE_DOMAIN: z
     .string()
     .regex(
@@ -125,18 +126,18 @@ export interface AppUrls {
   readonly crew: string;
 }
 
-const trim = (url: string): string => url.replace(/\/+$/, '');
-
 /** Absolute URLs of every KitStak app (app switcher, deep links). */
 export function appUrls(): AppUrls {
   const current = getEnv();
+  // A Vercel production deployment never links to localhost or a vercel.app host (F-70).
+  const siblingOptions = { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV };
   return {
-    portal: trim(current.NEXT_PUBLIC_PORTAL_URL),
-    crm: trim(current.NEXT_PUBLIC_CRM_URL),
-    wms: trim(current.NEXT_PUBLIC_WMS_URL),
-    projects: trim(current.NEXT_PUBLIC_PROJECTS_URL),
-    pulse: trim(current.NEXT_PUBLIC_PULSE_URL),
-    ledger: trim(current.NEXT_PUBLIC_LEDGER_URL),
+    portal: resolveAppOrigin('portal', current.NEXT_PUBLIC_PORTAL_URL, siblingOptions),
+    crm: resolveAppOrigin('crm', current.NEXT_PUBLIC_CRM_URL, siblingOptions),
+    wms: resolveAppOrigin('wms', current.NEXT_PUBLIC_WMS_URL, siblingOptions),
+    projects: resolveAppOrigin('projects', current.NEXT_PUBLIC_PROJECTS_URL, siblingOptions),
+    pulse: resolveAppOrigin('pulse', current.NEXT_PUBLIC_PULSE_URL, siblingOptions),
+    ledger: resolveAppOrigin('ledger', current.NEXT_PUBLIC_LEDGER_URL, siblingOptions),
     crew: appUrl(),
   };
 }

@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AppSwitcher } from '@kitstak/ui/app-switcher';
+import { appOriginsFromEnv, buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 import {
   CountBadge,
   DropdownMenu,
@@ -38,16 +39,14 @@ import { NotificationsRealtime } from '@/features/notifications';
 import { GUIDE_PARAM } from '@/features/home/format';
 import { useSetupGuideAction } from '@/features/home/use-setup-guide';
 
-/** Cross-app origins for the shared AppSwitcher (BLUEPRINT.md §6); dev defaults match the dev ports. */
+/**
+ * Cross-app origins for the shared AppSwitcher (BLUEPRINT.md §6), used before the org context loads.
+ * The CRM's own origin is NEXT_PUBLIC_APP_URL. Production builds never fall back to localhost (F-70).
+ */
 const APP_URLS = {
-  portal: process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300',
-  crm: process.env.NEXT_PUBLIC_CRM_URL ?? 'http://localhost:3100',
-  wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
-  projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
-  pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
-  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
-  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
-} as const;
+  ...appOriginsFromEnv(),
+  crm: resolveAppOrigin('crm', process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_CRM_URL, buildAppOriginOptions()),
+};
 
 function HelpMenu() {
   const openPanel = useShellStore((state) => state.openPanel);

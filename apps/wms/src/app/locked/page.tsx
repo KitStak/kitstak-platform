@@ -8,6 +8,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { loadLockView } from '@/server/tenancy/lock-view';
 import { LockedSwitcher } from './locked-switcher';
+import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 export const metadata: Metadata = {
   title: 'KitStak WMS',
@@ -27,7 +28,7 @@ async function LockedContent() {
   if (view.kind === 'setup') redirect('/setup-warehouse');
   if (view.kind === 'no_org' || view.kind === 'no_warehouse') {
     // One calm screen with one button to the Portal, the same answer Projects and Pulse give.
-    const portal = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300';
+    const portal = resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions());
     const noOrg = view.kind === 'no_org';
     return (
       <main className="flex flex-1 items-center justify-center px-4 py-10" data-testid={noOrg ? 'wms-no-organization' : 'wms-no-warehouse'}>
@@ -51,7 +52,7 @@ async function LockedContent() {
   }
   if (view.kind === 'billing_only') {
     // A person who only manages billing: no seat in any app. The same frame, with a way back to Billing.
-    const portal = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300';
+    const portal = resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions());
     return (
       <PlanLockFrame logo={<BrandLogo tone="light" height={20} showProduct />} orgName={view.orgName} switcher={<LockedSwitcher billingOnly />}>
         <PlanLockScreen app="wms" lock={billingOnlyLock(view.orgName, portal)} hidePoints />

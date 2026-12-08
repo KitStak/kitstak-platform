@@ -1,15 +1,12 @@
 'use client';
 /** The app switcher on the CRM lock screen, so a person can go to an app that is in their plan. */
 import { AppSwitcher, type AppSwitcherPlanBadge } from '@kitstak/ui/app-switcher';
+import { appOriginsFromEnv, buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
+/** The CRM is NEXT_PUBLIC_APP_URL here. Production builds never fall back to localhost (F-70). */
 const URLS = {
-  portal: (process.env.NEXT_PUBLIC_PORTAL_URL || 'http://localhost:3300').replace(/\/+$/, ''),
-  crm: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3100',
-  wms: process.env.NEXT_PUBLIC_WMS_URL || 'http://localhost:3000',
-  projects: process.env.NEXT_PUBLIC_PROJECTS_URL || 'http://localhost:3400',
-  pulse: (process.env.NEXT_PUBLIC_PULSE_URL || 'http://localhost:3500').replace(/\/+$/, ''),
-  crew: (process.env.NEXT_PUBLIC_CREW_URL || 'http://localhost:3800').replace(/\/+$/, ''),
-  ledger: process.env.NEXT_PUBLIC_LEDGER_URL,
+  ...appOriginsFromEnv(),
+  crm: resolveAppOrigin('crm', process.env.NEXT_PUBLIC_APP_URL, buildAppOriginOptions()),
 };
 
 export function LockedSwitcher({

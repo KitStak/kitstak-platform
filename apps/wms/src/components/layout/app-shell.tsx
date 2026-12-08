@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AppSwitcher, type AppSwitcherPlanBadge } from '@kitstak/ui/app-switcher';
+import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 import { PlanBanner, type PlanBannerNotice } from '@kitstak/ui/plan-banner';
 import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
 import { PRODUCT_NAME } from '@/config/brand';
@@ -74,16 +75,11 @@ function Logo() {
   );
 }
 
-/** Cross-app origins for the shared AppSwitcher (BLUEPRINT.md §6); dev defaults match the dev ports. */
-const APP_URLS = {
-  portal: process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300',
-  crm: process.env.NEXT_PUBLIC_CRM_URL ?? 'http://localhost:3100',
-  wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
-  projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
-  pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
-  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
-  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
-} as const;
+/**
+ * Cross-app origins for the shared AppSwitcher (BLUEPRINT.md §6). A production build with a missing
+ * variable points at the real domains, never localhost (fix list F-70).
+ */
+const APP_URLS = appOriginsFromEnv();
 
 type ProductId = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 

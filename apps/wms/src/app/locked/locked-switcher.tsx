@@ -1,16 +1,10 @@
 'use client';
 /** The app switcher on the WMS lock screen, so a person can go to an app that is in their plan. */
 import { AppSwitcher, type AppSwitcherPlanBadge } from '@kitstak/ui/app-switcher';
+import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 
-const URLS = {
-  portal: (process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300').replace(/\/+$/, ''),
-  crm: process.env.NEXT_PUBLIC_CRM_URL ?? 'http://localhost:3100',
-  wms: process.env.NEXT_PUBLIC_WMS_URL ?? 'http://localhost:3000',
-  projects: process.env.NEXT_PUBLIC_PROJECTS_URL ?? 'http://localhost:3400',
-  pulse: process.env.NEXT_PUBLIC_PULSE_URL ?? 'http://localhost:3500',
-  crew: process.env.NEXT_PUBLIC_CREW_URL ?? 'http://localhost:3800',
-  ledger: process.env.NEXT_PUBLIC_LEDGER_URL ?? 'http://localhost:3700',
-};
+/** Production builds never fall back to localhost (fix list F-70). */
+const URLS = appOriginsFromEnv();
 
 export function LockedSwitcher({
   badges,
