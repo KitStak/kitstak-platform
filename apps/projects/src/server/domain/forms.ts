@@ -11,6 +11,7 @@ import { db } from '@/server/db';
 import { orgProjectsAccess } from '@/server/entitlements';
 import { formSubmissions, forms, projects, tasks, type Form } from '@/server/db/schema';
 import { DomainError, invalid, notFound } from '@/server/errors';
+import { resolveWmsCodes, wmsCodesIn, type WmsCodeTarget } from '@/server/integrations/wms-code-links';
 import { PRIORITIES, type Priority } from '@/lib/constants';
 import { isIsoDate } from '@/lib/dates';
 import type { FormField, FormSettings } from '@/lib/form-types';
@@ -20,6 +21,7 @@ import type { FormDTO, PublicFormDTO } from '@/lib/types';
 import { cleanText, isoRequired, type DomainContext } from './_shared';
 import { requireProject } from './access';
 import { logActivity } from './activity';
+import { addLink } from './links';
 import { notify } from './notifications';
 import { insertTask } from './tasks';
 
@@ -238,6 +240,18 @@ function answerText(field: FormField, value: unknown): string {
   return String(value);
 }
 
+/** The WMS records named in the answers. Never throws: a lookup failure links nothing. */
+async function formWmsTargets(ctx: DomainContext, texts: readonly string[]): Promise<WmsCodeTarget[]> {
+  const matches = wmsCodesIn(texts);
+  if (matches.length === 0) return [];
+  try {
+    return await resolveWmsCodes(ctx, matches);
+  } catch (error) {
+    console.error('[forms] WMS code lookup failed', error);
+    return [];
+  }
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -311,6 +325,8 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
     orgRole: 'owner',
     actorKind: input.viewer ? 'integration' : 'system',
   };
+  // WMS codes in the answers ("SO000001") become linked records, like Quick add (F-44, KS-28).
+  const wmsTargets = await formWmsTargets(ctx, [title, ...form.fields.map((field) => answerText(field, answers[field.id]))]);
   if (form.settings.sendToTriage) {
     // The answer waits in the project's Triage queue; someone accepts it into a task.
     const { insertTriageItem } = await import('./triage');
@@ -325,6 +341,8 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
         formId: form.id,
         requesterName: submitter,
         requesterEmail: email,
+        // A triage item carries one link; accepting it links the task.
+        link: wmsTargets[0] ? { targetType: wmsTargets[0].targetType, targetId: wmsTargets[0].targetId } : null,
       });
       await tx.insert(formSubmissions).values({
         orgId: form.orgId,
@@ -415,6 +433,11 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
     });
     return created;
   });
+  for (const target of wmsTargets) {
+    await addLink(ctx, { taskId: task.id, targetType: target.targetType, targetId: target.targetId }).catch((error: unknown) => {
+      console.error('[forms] could not link', target.code, error);
+    });
+  }
   // Rules like "When a task is created, assign it to…" also apply to form submissions.
   try {
     const { selectTaskSummary } = await import('./task-queries');

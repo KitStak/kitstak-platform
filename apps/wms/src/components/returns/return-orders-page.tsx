@@ -41,7 +41,7 @@ import { useApiQuery } from '@/lib/query-client';
 import { RETURN_STATUSES, type ReturnStatus } from '@/lib/enums';
 import { RETURN_ORDERS_GRID_KEY, RETURN_STATUS_HELP } from '@/lib/grid-defs/returns/return-orders';
 import { StatusChipsError, StatusChipsLoading } from '@/components/ui/status-chip-row';
-import { statusChips } from '@/lib/list-state';
+import { showAllChip, statusChips } from '@/lib/list-state';
 import { statusLabel, statusTone } from '@/lib/status-colors';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { BulkReturnInfoModal } from './bulk-return-info-modal';
@@ -96,17 +96,19 @@ function StatusPills({
       aria-label="Filter by status"
       className="flex flex-wrap items-center gap-1.5 px-6 pt-3"
     >
-      <FilterChip
-        active={active.length === 0}
-        title="Counts are return lines: one grid row per RMA line"
-        onClick={() => onPick(null)}
-        label={
-          <>
-            <span className="sr-only">Counts are lines. </span>All lines
-          </>
-        }
-        count={total.toLocaleString()}
-      />
+      {showAllChip(chips, total) ? (
+        <FilterChip
+          active={active.length === 0}
+          title="Counts are return lines: one grid row per RMA line"
+          onClick={() => onPick(null)}
+          label={
+            <>
+              <span className="sr-only">Counts are lines. </span>All lines
+            </>
+          }
+          count={total.toLocaleString()}
+        />
+      ) : null}
       {chips.map((chip) => (
         <FilterChip
           key={chip.status}

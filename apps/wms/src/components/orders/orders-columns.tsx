@@ -15,6 +15,7 @@ import {
   MoneyCell,
   PRIORITY_COLUMN_WIDTH,
   QtyCell,
+  TRACKING_COLUMN_WIDTH,
   TagsCell,
   YesNoPill,
 } from '@/components/grid/cells';
@@ -59,7 +60,7 @@ const WIDTH: Readonly<Record<string, number>> = {
   customerName: 180,
   carrier: 100,
   shippingService: 150,
-  trackingNumber: 170,
+  trackingNumber: TRACKING_COLUMN_WIDTH,
   salesPrice: 112,
   rate: 96,
   orderTypeName: 140,

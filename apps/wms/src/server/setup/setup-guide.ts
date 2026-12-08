@@ -39,19 +39,20 @@ function auditId(userId: string | null | undefined): string | null {
 }
 
 /** EXISTS per master table, one round trip; the model only needs "> 0". */
-async function loadCounts(db: AppDb): Promise<SetupGuideInput['counts']> {
-  const row = await dbGet<Record<SetupStepKey, boolean | number | null>>(
+async function loadCounts(db: AppDb): Promise<Pick<SetupGuideInput, 'counts' | 'shipped'>> {
+  const row = await dbGet<Record<SetupStepKey | 'shipped', boolean | number | null>>(
     db,
     sql`select
       exists(select 1 from ${warehouses}) as "wms_warehouse",
       exists(select 1 from ${locations}) as "wms_locations",
       exists(select 1 from ${clients}) as "wms_client",
       exists(select 1 from ${products}) as "wms_catalog",
-      exists(select 1 from ${shipmentOrders}) as "wms_first_order"`,
+      exists(select 1 from ${shipmentOrders}) as "wms_first_order",
+      exists(select 1 from ${shipmentOrders} where shipped_at is not null) as "shipped"`,
   );
   const counts = {} as Record<SetupStepKey, number>;
   for (const key of SETUP_STEP_KEYS) counts[key] = row?.[key] ? 1 : 0;
-  return counts;
+  return { counts, shipped: Boolean(row?.shipped) };
 }
 
 async function loadProgressRows(db: AppDb, orgId: string): Promise<SetupGuideInput['rows']> {
@@ -68,8 +69,8 @@ async function loadProgressRows(db: AppDb, orgId: string): Promise<SetupGuideInp
 }
 
 async function deriveFresh(db: AppDb, orgId: string): Promise<SetupGuide> {
-  const [counts, rows] = await Promise.all([loadCounts(db), loadProgressRows(db, orgId)]);
-  return deriveSetupGuide({ counts, rows });
+  const [live, rows] = await Promise.all([loadCounts(db), loadProgressRows(db, orgId)]);
+  return deriveSetupGuide({ ...live, rows });
 }
 
 /**

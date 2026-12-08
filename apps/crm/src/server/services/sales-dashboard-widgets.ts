@@ -66,6 +66,8 @@ export function salesDashboardWidgets({ deals, leads, activities }: SalesBoards)
         groupByColumnKey: 'stage',
         valueColumnKey: 'deal_value',
         aggregate: 'sum',
+        // A lost deal did not reach Won: keep it out of every stage (KS-07).
+        excludeLabelIds: ['lost'],
       },
       x: 0,
       y: 3,

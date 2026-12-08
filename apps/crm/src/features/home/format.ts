@@ -70,6 +70,80 @@ export function unusedTemplates<T extends TemplateOffer>(
   );
 }
 
+/**
+ * Templates the home rail offers. Only an org with no boards yet gets them: once a board exists,
+ * Home is a place to work, and New board still opens the template center.
+ */
+export function homeTemplateOffers<T extends TemplateOffer>(
+  templates: readonly T[],
+  boards: readonly { readonly name: string; readonly kind: string }[],
+): T[] {
+  if (boards.length > 0) return [];
+  return unusedTemplates(templates, boards);
+}
+
+/** Groups drawn on a recent card's bar: only groups that hold something, with their widths. */
+export function barSegments<T extends { readonly count: number }>(
+  groups: readonly T[],
+): { readonly group: T; readonly width: number }[] {
+  const filled = groups.filter((group) => group.count > 0);
+  const widths = proportions(filled.map((group) => group.count));
+  return filled.map((group, index) => ({ group, width: widths[index] ?? 0 }));
+}
+
+/**
+ * Whether "My work due this week" is drawn. An empty list collapses when the updates feed has
+ * something to show. It stays, as the one empty note, when the main column would otherwise be blank.
+ */
+export function showWorkSection(input: {
+  readonly loading: boolean;
+  readonly error: boolean;
+  readonly workCount: number;
+  readonly updateCount: number;
+}): boolean {
+  if (input.loading || input.error || input.workCount > 0) return true;
+  return input.updateCount === 0;
+}
+
+const CELEBRATED_KEY = 'kitstak.crm.setup-celebrated';
+
+/**
+ * The "All set" line shows once per viewer and browser, the first time the guide is complete.
+ * Returns true only that first time, and remembers it. Blocked storage shows it, as the WMS
+ * guide does (it cannot be remembered).
+ */
+export function claimCelebration(storage: Pick<Storage, 'getItem' | 'setItem'> | null, viewerId: string): boolean {
+  if (!storage) return true;
+  const key = `${CELEBRATED_KEY}.${viewerId}`;
+  try {
+    if (storage.getItem(key)) return false;
+    storage.setItem(key, '1');
+  } catch {
+    // Storage is blocked: the line cannot be remembered, so it is shown.
+  }
+  return true;
+}
+
+/** Home address that opens the setup guide on purpose (Help > Setup guide). */
+export const GUIDE_PARAM = 'guide';
+
+/**
+ * What the setup card draws. Opened from Help (`requested`), the guide always shows: a complete
+ * one as the finished checklist. On a normal visit a complete guide shows "All set" once, then
+ * nothing, and a dismissed guide shows nothing.
+ */
+export function guideMode(input: {
+  readonly visible: boolean;
+  readonly allDone: boolean;
+  readonly celebrate: boolean;
+  readonly requested: boolean;
+}): 'hidden' | 'celebrate' | 'finished' | 'checklist' {
+  if (input.requested) return input.allDone ? 'finished' : 'checklist';
+  if (!input.visible) return 'hidden';
+  if (input.allDone) return input.celebrate ? 'celebrate' : 'hidden';
+  return 'checklist';
+}
+
 /** How many cards of at least `minWidth` fit side by side in `width` with `gap` between them. */
 export function columnsThatFit(width: number, minWidth: number, gap: number): number {
   if (!Number.isFinite(width) || width <= 0 || minWidth <= 0) return 1;

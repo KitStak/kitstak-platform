@@ -5,7 +5,7 @@ section: Views
 order: 30
 ---
 
-The **List** tab shows a project's tasks as rows, grouped into sections by default. It is the best place to plan the order of work, split a project into phases and edit many tasks quickly.
+The **List** view shows a project's tasks as rows, grouped into sections by default. It is the best place to plan the order of work, split a project into phases and edit many tasks quickly.
 
 ## Before you start
 

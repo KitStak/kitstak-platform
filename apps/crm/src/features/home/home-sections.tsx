@@ -13,7 +13,7 @@ import type { HomeRecentDto, HomeUpdateDto, HomeWorkItemDto } from '@/features/s
 import { EntityIcon } from '@/features/shell/entity-icon';
 import { useOrg } from '@/features/shell/org-context';
 import { routes } from '@/features/shell/routes';
-import { columnsThatFit, formatDueLabel, formatRelativeTime, pluralize, proportions } from './format';
+import { barSegments, columnsThatFit, formatDueLabel, formatRelativeTime, pluralize } from './format';
 
 /** Shared error state for every section fed by the home query (never a false "all clear"). */
 export function SectionError({ what, onRetry }: { readonly what: string; readonly onRetry: () => void }) {
@@ -39,8 +39,9 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
   const { org } = useOrg();
   const isBoard = recent.entityType === 'board';
   const href = isBoard ? routes.board(org.slug, recent.id) : routes.dashboard(org.slug, recent.id);
-  const widths = proportions(recent.groups.map((group) => group.count));
-  const noun = isBoard ? (recent.itemTerminology ?? 'Item') : 'widget';
+  // Only boards carry a count and a bar. A dashboard's widget count says nothing worth a line.
+  const segments = isBoard ? barSegments(recent.groups) : [];
+  const noun = recent.itemTerminology ?? 'Item';
   return (
     <li className="min-w-0">
       <Link
@@ -69,28 +70,29 @@ function RecentCard({ recent }: { readonly recent: HomeRecentDto }) {
           </span>
           <span className="mt-auto flex flex-col gap-1.5">
             {/* Nothing at zero: an empty board is a plain link, with no "0 deals" and no empty track. */}
-            {recent.count > 0 ? (
+            {isBoard && recent.count > 0 ? (
               <span className="text-sm text-fg-secondary tabular-nums">
                 <span className="font-semibold text-fg">{recent.count.toLocaleString()}</span>{' '}
                 {pluralize(noun.toLowerCase(), recent.count)}
               </span>
             ) : null}
-            <span className={cn('flex h-1.5 w-full overflow-hidden rounded-full', isBoard && recent.count > 0 && 'bg-sunken')} aria-hidden>
-              {isBoard
-                ? recent.groups.map((group, index) => (
-                    <span
-                      key={`${group.title}-${index}`}
-                      // Each group's own label color: visible on the track in both themes and
-                      // matching the dots in the hover breakdown.
-                      className="border-r border-panel last:border-r-0"
-                      style={{ width: `${widths[index] ?? 0}%`, background: `var(--label-${toLabelColor(group.color)})` }}
-                    />
-                  ))
-                : null}
-            </span>
+            {/* Empty groups are left off the bar (they used to draw as thin dividers). */}
+            {segments.length > 0 ? (
+              <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-sunken" aria-hidden data-testid="home-recent-bar">
+                {segments.map(({ group, width }, index) => (
+                  <span
+                    key={`${group.title}-${index}`}
+                    // Each group's own label color: visible on the track in both themes and
+                    // matching the dots in the hover breakdown.
+                    className="border-r border-panel last:border-r-0"
+                    style={{ width: `${width}%`, background: `var(--label-${toLabelColor(group.color)})` }}
+                  />
+                ))}
+              </span>
+            ) : null}
           </span>
         </span>
-        {isBoard && recent.count > 0 && recent.groups.length > 0 ? (
+        {segments.length > 0 ? (
           <span
             aria-hidden
             className={cn(

@@ -4,7 +4,7 @@
  * Connection (general · warehouse mapping · advanced · configuration → the 4 channel methods),
  * guarded delete. Credentials are AES-GCM encrypted and only ever returned as last-4 hints.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { asc, desc } from '@/server/db/order';
 import { channelSettingsSchema, type ChannelSettings } from '@/lib/domain-types';
 import { CHANNEL_METHODS } from '@/lib/enums';
@@ -261,6 +261,16 @@ function scopeWhere(auth: AuthContext) {
   return cl === 'all' ? undefined : inArray(c.clientId, cl.length > 0 ? [...cl] : ['-']);
 }
 
+/**
+ * Shipment orders that belong to a store connection: linked by id, or unlinked with the same store
+ * name (the connection was deleted and the store connected again). Download Orders matches orders
+ * it downloaded before by the same rule, so Last order and the order count follow what it matched.
+ */
+function storeOrdersOf(id: SQLWrapper | string, storeName: SQLWrapper | string): SQL {
+  const so = s.shipmentOrders;
+  return sql`(${so.channelConnectionId} = ${id} OR (${so.channelConnectionId} IS NULL AND ${so.storeName} = ${storeName}))`;
+}
+
 async function enrich(db: AppDb, rows: readonly ConnRow[]): Promise<ChannelConnectionRow[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
@@ -293,13 +303,11 @@ async function enrich(db: AppDb, rows: readonly ConnRow[]): Promise<ChannelConne
     .where(and(inArray(s.channelMethods.connectionId, ids), eq(s.channelMethods.status, 'Active')))
     .groupBy(s.channelMethods.connectionId);
   const lastOrder = await db
-    .select({
-      cid: s.shipmentOrders.channelConnectionId,
-      at: sql<string>`MAX(${s.shipmentOrders.orderDate})`,
-    })
-    .from(s.shipmentOrders)
-    .where(inArray(s.shipmentOrders.channelConnectionId, ids))
-    .groupBy(s.shipmentOrders.channelConnectionId);
+    .select({ cid: c.id, at: sql<string>`MAX(${s.shipmentOrders.orderDate})` })
+    .from(c)
+    .innerJoin(s.shipmentOrders, storeOrdersOf(c.id, c.storeName))
+    .where(inArray(c.id, ids))
+    .groupBy(c.id);
   const missing = await db
     .select({ cid: s.channelMissingOrders.connectionId, n: sql<number>`COUNT(*)` })
     .from(s.channelMissingOrders)
@@ -391,7 +399,14 @@ export async function getChannelConnection(
       lastSuccessAt: m.lastSuccessAt,
     })),
     counts: {
-      orders: await n(sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE channel_connection_id = ${id}`),
+      orders: Number(
+        (
+          await db
+            .select({ n: sql<number>`COUNT(*)` })
+            .from(s.shipmentOrders)
+            .where(storeOrdersOf(id, r.storeName))
+        )[0]?.n ?? 0,
+      ),
       listings: await n(sql`SELECT COUNT(*) AS n FROM product_listings WHERE channel_connection_id = ${id}`),
       runs: await n(sql`SELECT COUNT(*) AS n FROM channel_runs WHERE connection_id = ${id}`),
     },

@@ -173,7 +173,7 @@ export function ConnectStoreDrawer({
         'Store connected',
         mode === 'API'
           ? `${data.storeName} is ready. Link its locations, then turn on the methods you want.`
-          : `${data.storeName} accepted the credentials.`,
+          : `${data.storeName} accepted the credentials. Next, link a store location to a warehouse.`,
       );
       onConnected(data);
     } catch (error) {
@@ -467,6 +467,10 @@ export function ConnectStoreDrawer({
                 />
               </Field>
             ) : null}
+            <Callout variant="info" title="Next: link a location to a warehouse">
+              After the store connects, link at least one of its locations to a warehouse. KitStak needs that
+              before it can download orders, sync inventory or send shipments.
+            </Callout>
           </>
         ) : null}
       </div>

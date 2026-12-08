@@ -50,7 +50,7 @@ Each cycle is **Current**, **Upcoming** or done. The current cycle shows:
 
 The **Burndown** chart shows **Work left** against an **On-time pace** line. Staying under the dashed line means the cycle is on pace. When the scope changed, the **Scope changes** chart shows tasks added (up) or taken out (down) after the cycle started.
 
-On the **Board** and **List** tabs, a slim strip shows the current cycle, its dates, days left, progress and goal, with **Open cycle**.
+On the **Board** and **List** views, a slim strip shows the current cycle, its dates, days left, progress and goal, with **Open cycle**.
 
 ## Close a cycle
 

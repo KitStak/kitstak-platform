@@ -8,6 +8,7 @@
  * runAction: zod-validates the input, resolves the signed-in context + plan gate, calls the
  * domain function (which checks permissions), converts DomainErrors into a typed failure and
  * revalidates the app layout so server components refresh. Actions never throw to the client.
+ * A save slower than SLOW_ACTION_MS logs its name and duration (console.info) for the Vercel logs.
  */
 import 'server-only';
 import { revalidatePath } from 'next/cache';
@@ -34,6 +35,17 @@ export interface RunActionOptions {
    * section 9.4). Every other action is refused in view only with code `plan.read_only`.
    */
   readonly read?: boolean;
+  /** Short action name for the slow save log ("updateTask"). Never put user data here. */
+  readonly name?: string;
+}
+
+/** A save slower than this is logged with console.info, so slow saves show in the Vercel logs. */
+export const SLOW_ACTION_MS = 1000;
+
+/** One line per slow save: the action name, how long it took and whether it worked. No user data. */
+function logSlowAction(name: string | undefined, started: number, ok: boolean): void {
+  const ms = Math.round(performance.now() - started);
+  if (ms > SLOW_ACTION_MS) console.info('[projects] slow action', { action: name ?? 'unnamed', ms, ok });
 }
 
 function zodFields(error: z.ZodError): Record<string, string> {
@@ -60,6 +72,8 @@ export async function runAction<S extends z.ZodType, T>(
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
   options: RunActionOptions = {},
 ): Promise<ActionResult<T>> {
+  const started = performance.now();
+  let ok = false;
   try {
     const parsed = schema.safeParse(input);
     if (!parsed.success) {
@@ -69,9 +83,12 @@ export async function runAction<S extends z.ZodType, T>(
     await assertPlanAllows(context.org.id, { write: options.read !== true });
     const data = await handler(parsed.data, toDomainContext(context));
     if (options.revalidate !== false) revalidatePath('/', 'layout');
+    ok = true;
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: toActionError(error) };
+  } finally {
+    logSlowAction(options.name, started, ok);
   }
 }
 
