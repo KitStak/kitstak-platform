@@ -2,7 +2,7 @@
 
 /** Carrier Shipment Details columns: the 41 Logiwa columns, one row per package / label. */
 import { Pill } from '@kitstak/ui/dashboard';
-import { LinkCell } from '@/components/grid/cells';
+import { LinkCell, TRACKING_COLUMN_WIDTH } from '@/components/grid/cells';
 import { StatusPill } from '@/components/ui/status-pill';
 import type { ShipmentListRow } from '@/server/repositories/shipping';
 import {
@@ -101,7 +101,7 @@ export const SHIPMENT_COLUMN_SPECS: readonly ColumnSpec<ShipmentRow>[] = [
       </span>
     ),
   },
-  { id: 'trackingNumber', label: 'Tracking number', width: 220, cell: trackingCell },
+  { id: 'trackingNumber', label: 'Tracking number', width: TRACKING_COLUMN_WIDTH, cell: trackingCell },
   {
     id: 'labelStatus',
     label: 'Label status',
