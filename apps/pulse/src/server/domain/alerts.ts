@@ -168,6 +168,8 @@ interface JobSignal {
   risk_reasons: { rule: string; params: Record<string, unknown>; impactCents: number | null; nextStep: string | null }[];
   projected_margin_bp: number | null;
   target_margin_bp: number | null;
+  /** The target margin typed on the job itself (not its type, client or workspace default). */
+  own_target_bp: number | null;
   not_billed: string;
   last_entry_date: string | null;
 }
@@ -188,6 +190,15 @@ const RULES_FOR_KIND: Readonly<Record<string, readonly string[]>> = {
 /** Kinds this module evaluates. Others (imports, sync, deals) are raised by their own modules with `raiseAlert`. */
 const EVALUATED_KINDS: readonly string[] = ['job_losing', 'job_at_risk', 'margin_below', 'unbilled_above', 'client_margin_below', 'vas_margin_below', 'missing_time_above', 'overhead_rate_off', 'month_ready_to_close', ...Object.keys(RULES_FOR_KIND)];
 
+/**
+ * The line a "Margin under a number" rule holds a job to (F-31): the target margin typed on the job
+ * itself when it has one, else the rule's number. A job is judged against its own target, so it
+ * never misses it quietly because the rule's number is lower. Pure.
+ */
+export function marginLine(ruleBp: number, jobTargetBp: number | null | undefined): { readonly bp: number; readonly from: 'job' | 'rule' } {
+  return typeof jobTargetBp === 'number' && Number.isFinite(jobTargetBp) ? { bp: jobTargetBp, from: 'job' } : { bp: ruleBp, from: 'rule' };
+}
+
 const inScope = (rule: RuleRow, job: JobSignal): boolean => {
   const scope = (rule.scope ?? {}) as { clientId?: string; jobTypeId?: string; siteId?: string };
   return (!scope.clientId || scope.clientId === job.client_id) && (!scope.jobTypeId || scope.jobTypeId === job.job_type_id) && (!scope.siteId || scope.siteId === job.site_id);
@@ -200,7 +211,7 @@ async function collect(executor: Executor, ctx: DomainContext, rules: readonly R
   const jobs = await rows<JobSignal>(
     executor,
     sql`SELECT j.id, j.number, j.name, j.unit_label, j.client_id, j.job_type_id, j.site_id, st.risk_status, st.risk_reasons, st.projected_margin_bp, st.target_margin_bp,
-               (st.revenue_cents - st.billed_cents)::text AS not_billed, to_char(st.last_entry_date, 'YYYY-MM-DD') AS last_entry_date
+               j.target_margin_bp AS own_target_bp, (st.revenue_cents - st.billed_cents)::text AS not_billed, to_char(st.last_entry_date, 'YYYY-MM-DD') AS last_entry_date
           FROM pulse.jobs j JOIN pulse.job_stats st ON st.job_id = j.id
          WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.archived_at IS NULL AND j.status IN ('active', 'completed')`,
   );
@@ -228,7 +239,11 @@ async function collect(executor: Executor, ctx: DomainContext, rules: readonly R
       }
     } else if (rule.kind === 'margin_below' && threshold !== null) {
       const bp = Math.round(threshold * 100);
-      for (const job of jobs) if (inScope(rule, job) && job.projected_margin_bp !== null && job.projected_margin_bp < bp) out.push(jobCandidate(rule, job, undefined, { marginBp: job.projected_margin_bp, thresholdBp: bp, targetBp: job.target_margin_bp }));
+      for (const job of jobs) {
+        if (!inScope(rule, job) || job.projected_margin_bp === null) continue;
+        const line = marginLine(bp, job.own_target_bp);
+        if (job.projected_margin_bp < line.bp) out.push(jobCandidate(rule, job, undefined, { marginBp: job.projected_margin_bp, thresholdBp: line.bp, ruleThresholdBp: bp, lineFrom: line.from, targetBp: job.target_margin_bp }));
+      }
     } else if (rule.kind === 'unbilled_above') {
       const limit = threshold !== null ? BigInt(Math.round(threshold * 100)) : settings.unbilledAlertCents;
       const cutoff = addDays(today, -settings.unbilledAlertDays);
@@ -338,8 +353,42 @@ export const evaluateAlerts = scoped(async function evaluateAlerts(ctx: DomainCo
     if (cleared.length > 0) await tx.update(alerts).set({ status: 'resolved', resolution: 'cleared', resolvedAt: new Date(), updatedAt: new Date() }).where(inArray(alerts.id, cleared));
     // Snoozes that ran out wake up again.
     await tx.update(alerts).set({ status: 'open', snoozedUntil: null, updatedAt: new Date() }).where(and(eq(alerts.orgId, ctx.orgId), eq(alerts.status, 'snoozed'), sql`${alerts.snoozedUntil} <= CURRENT_DATE`));
+    // Pages read this to know when the numbers moved on since (refreshAlertsIfStale).
+    await tx.execute(sql`UPDATE pulse.settings SET alerts_checked_at = now() WHERE org_id = ${ctx.orgId}`);
     return { created, updated, resolved: cleared.length };
   });
+});
+
+/**
+ * True when a job's numbers or an alert rule changed after the last alert check, or no check ran
+ * yet. One cheap read.
+ */
+async function alertsStale(orgId: string): Promise<boolean> {
+  const [row] = await rows<{ stale: boolean }>(
+    db,
+    sql`SELECT (s.alerts_checked_at IS NULL
+                OR EXISTS (SELECT 1 FROM pulse.job_stats st WHERE st.org_id = s.org_id AND st.computed_at > s.alerts_checked_at)
+                OR EXISTS (SELECT 1 FROM pulse.alert_rules r WHERE r.org_id = s.org_id AND r.updated_at > s.alerts_checked_at)) AS stale
+          FROM pulse.settings s WHERE s.org_id = ${orgId}`,
+  );
+  return row?.stale === true;
+}
+
+/**
+ * Checks the alert rules again when the numbers moved on since the last check (F-31), so Home and
+ * the Alerts page never show an alert that a job's new numbers already cleared, or miss one they
+ * raised, while they wait for the tick or "Check now". Never throws: a failed check leaves the
+ * alerts as they were and the page still loads. Returns true when it checked.
+ */
+export const refreshAlertsIfStale = scoped(async function refreshAlertsIfStale(ctx: DomainContext): Promise<boolean> {
+  try {
+    if (!(await alertsStale(ctx.orgId))) return false;
+    await evaluateAlerts(ctx);
+    return true;
+  } catch (error) {
+    console.error('[pulse] alert refresh on load failed', { orgId: ctx.orgId, error: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
 });
 
 /** Raises (or refreshes) one alert for an event another module saw: a failed import, a failed sync, a won deal with no job. */
@@ -422,6 +471,7 @@ const SEVERITY_ORDER = sql`CASE ${alerts.severity} WHEN 'critical' THEN 0 WHEN '
 
 export const listAlerts = scoped(async function listAlerts(ctx: DomainContext, filters: { status?: AlertStatus | 'all' | null; entityType?: AlertEntityType | null; entityId?: string | null; assignedTo?: string | null; limit?: number } = {}): Promise<AlertDTO[]> {
   const access = await requirePulse(ctx, 'pulse:read');
+  await refreshAlertsIfStale(ctx);
   const status = filters.status ?? 'open';
   const where: (SQL | undefined)[] = [
     eq(alerts.orgId, ctx.orgId),

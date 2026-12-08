@@ -23,7 +23,7 @@ import { ruleHasLine } from '@/features/alerts/rule-kinds';
 import type { AlertDTO, AlertRuleDTO } from '@/lib/types';
 import { isUuid, rows, todayInZone, type DomainContext } from './_shared';
 import { requirePulse } from './access';
-import { createAlertRule, toRuleDTO, updateAlert, updateAlertRule, type AlertChange, type AlertRuleInput } from './alerts';
+import { createAlertRule, marginLine, toRuleDTO, updateAlert, updateAlertRule, type AlertChange, type AlertRuleInput } from './alerts';
 import { loadSettings } from './settings';
 
 /* ---------------------------------------------------------------- rules with quiet hours */
@@ -142,6 +142,8 @@ interface JobBase {
   start_date: string | null;
   completed_date: string | null;
   target_margin_bp: number | null;
+  /** The target typed on the job itself: the margin rule's line for this job when set (F-31). */
+  own_target_bp: number | null;
   standard_uph: string | null;
   plan_units: string | null;
   plan_labor: string | null;
@@ -299,7 +301,7 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
   const jobs = await rows<JobBase>(
     db,
     sql`SELECT j.id, j.number, j.name, j.client_id, j.job_type_id, j.site_id, j.status, to_char(j.start_date, 'YYYY-MM-DD') AS start_date, to_char(j.completed_date, 'YYYY-MM-DD') AS completed_date,
-               st.target_margin_bp, st.standard_uph::text, p.units::text AS plan_units, p.labor_cents::text AS plan_labor, p.material_cents::text AS plan_material
+               st.target_margin_bp, j.target_margin_bp AS own_target_bp, st.standard_uph::text, p.units::text AS plan_units, p.labor_cents::text AS plan_labor, p.material_cents::text AS plan_material
           FROM pulse.jobs j JOIN pulse.job_stats st ON st.job_id = j.id
           LEFT JOIN LATERAL (SELECT units, labor_cents, material_cents FROM pulse.job_plans jp WHERE jp.job_id = j.id ORDER BY (jp.plan = 'budget') DESC LIMIT 1) p ON true
          WHERE j.org_id = ${ctx.orgId} AND j.deleted_at IS NULL AND j.archived_at IS NULL AND j.status IN ('active', 'completed')
@@ -377,7 +379,12 @@ export const previewAlertRule = scoped(async function previewAlertRule(ctx: Doma
           return marginBp !== null && marginBp >= 0 && marginBp < target - settings.atRiskGapBp ? (money ? `Margin was ${pct(marginBp)} against a ${pct(target)} target.` : 'Margin was well under the target.') : null;
         case 'margin_below':
           if (threshold === null) return null;
-          return marginBp !== null && marginBp < Math.round(threshold * 100) ? (money ? `Margin was ${pct(marginBp)}. Your line is ${pct(Math.round(threshold * 100))}.` : 'Margin was under your line.') : null;
+          {
+            const line = marginLine(Math.round(threshold * 100), job.own_target_bp);
+            if (marginBp === null || marginBp >= line.bp) return null;
+            if (line.from === 'job') return money ? `Margin was ${pct(marginBp)}. This job's own target is ${pct(line.bp)}.` : "Margin was under the job's own target.";
+            return money ? `Margin was ${pct(marginBp)}. Your line is ${pct(line.bp)}.` : 'Margin was under your line.';
+          }
         case 'labor_over_budget': {
           const plan = Number(job.plan_labor ?? 0);
           if (!(plan > 0) || share === null || share <= 0) return null;

@@ -49,6 +49,8 @@ export const settings = pulseSchema.table('settings', {
   crmSuggestJobs: boolean('crm_suggest_jobs').notNull().default(true),
   projectsTimeImport: boolean('projects_time_import').notNull().default(true),
   recalcStartedAt: tstz('recalc_started_at'),
+  /** When the alert rules were last checked (migration 0021). Pages check again when numbers changed after it. */
+  alertsCheckedAt: tstz('alerts_checked_at'),
   onboarding: jsonb('onboarding').$type<Record<string, unknown>>().notNull().default({}),
   sampleLoadedAt: tstz('sample_loaded_at'),
   createdAt: createdAt(),

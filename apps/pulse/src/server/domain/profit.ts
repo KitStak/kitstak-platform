@@ -16,6 +16,7 @@ import { addDays, companyBridge, daysBetween, payrollGap, profitSummary, sharedG
 import type { BadgesDTO, CompanyBridgeDTO, FactRowDTO, LaborSummaryDTO, ProfitFilters, ProfitResponse, ProfitRowDTO, SummaryDTO, TrendPointDTO } from '@/lib/types';
 import { centsOut, countServiceEntriesNoPrice, isUuid, moneyOut, rows, todayInZone, type DomainContext } from './_shared';
 import { requirePulse, type PulseAccess } from './access';
+import { refreshAlertsIfStale } from './alerts';
 import { resolveSite } from './catalog';
 import { loadSettings } from './settings';
 
@@ -543,6 +544,8 @@ export const getBadges = scoped(async function getBadges(ctx: DomainContext): Pr
 export const getSummary = scoped(async function getSummary(ctx: DomainContext, filters: { from: string; to: string; siteId?: string | null }): Promise<SummaryDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   checkRange(filters);
+  // The open alert count below follows the numbers, not the last tick (F-31).
+  await refreshAlertsIfStale(ctx);
   const settings = await loadSettings(ctx.orgId);
   const site = await resolveSite(ctx, filters.siteId);
   const today = todayInZone(site.timezone);

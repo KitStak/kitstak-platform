@@ -1,0 +1,11 @@
+-- When the alert rules were last checked for a workspace (fix list F-31).
+--
+--   settings.alerts_checked_at  set by every alert check (the 15 minute tick, "Check now", and the
+--                               check that now runs when Home or the Alerts page loads after a job's
+--                               numbers changed). A page load checks again only when a job's numbers
+--                               (job_stats.computed_at) or a rule changed after this time, so alerts
+--                               follow the numbers without waiting for the tick or "Check now".
+--
+-- Null on every existing row: the first page load after the deploy checks once. No row is touched.
+-- Safe to run again.
+ALTER TABLE "pulse"."settings" ADD COLUMN IF NOT EXISTS "alerts_checked_at" timestamptz;

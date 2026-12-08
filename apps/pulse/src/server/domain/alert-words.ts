@@ -54,7 +54,16 @@ export function renderAlertWords(kind: string, params: Params, seesMoney: boolea
   if (kind in TITLES && job) {
     let body = reasonSentence(params, seesMoney);
     if (kind === 'unbilled_above') body = seesMoney ? `${money(number(params, 'notBilledCents'))} of finished work is not on an invoice yet.` : 'Finished work on this job is not on an invoice yet.';
-    if (kind === 'margin_below') body = seesMoney ? `Margin is heading for ${percent(number(params, 'marginBp'))}. Alert below ${percent(number(params, 'thresholdBp'))}${typeof params.targetBp === 'number' ? `, target ${percent(params.targetBp)}` : ''}.` : 'This job is under the level set in your alert rule.';
+    if (kind === 'margin_below') {
+      const own = params.lineFrom === 'job';
+      body = seesMoney
+        ? own
+          ? `Margin is heading for ${percent(number(params, 'marginBp'))}. This job's own target is ${percent(number(params, 'thresholdBp'))}.`
+          : `Margin is heading for ${percent(number(params, 'marginBp'))}. Alert below ${percent(number(params, 'thresholdBp'))}${typeof params.targetBp === 'number' ? `, target ${percent(params.targetBp)}` : ''}.`
+        : own
+          ? "This job is under its own target margin."
+          : 'This job is under the level set in your alert rule.';
+    }
     return { title: `${job} ${TITLES[kind]}`, body: body || 'Open the job to see why.', nextStep: step ?? (kind === 'unbilled_above' ? 'Send the invoice' : null) };
   }
   switch (kind) {
