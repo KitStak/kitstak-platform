@@ -10,10 +10,11 @@ import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { NumberInput } from '@/components/ui/number-input';
-import { Select } from '@/components/ui/select';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { TestLabelTag } from '@/components/shipping/test-label-tag';
 import { carrierLabel } from '@/lib/carrier-label';
 import { apiRequest } from '@/lib/api-client';
 import { useApiQuery } from '@/lib/query-client';
@@ -62,6 +63,25 @@ function Field({
       ) : null}
     </div>
   );
+}
+
+/**
+ * "UPS · BG-TEST Sandbox Carrier" with the "Test label" tag when the account is the KitStak Sandbox,
+ * so a return label from it never passes for a real carrier label (F-61). The tag also shows on the
+ * chosen value, so the sandbox option has no plain-text trigger value.
+ */
+function carrierSelectOption(c: CarrierOption): SelectOption {
+  const text = `${carrierLabel(c.carrierCode)} · ${c.connectionName}`;
+  if (!c.isSandbox) return { value: c.key, label: text, textValue: text };
+  return {
+    value: c.key,
+    label: (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate">{text}</span>
+        <TestLabelTag />
+      </span>
+    ),
+  };
 }
 
 export function ReturnLabelFields({
@@ -133,11 +153,7 @@ export function ReturnLabelFields({
             id={`${idPrefix}-carrier`}
             value={value.carrierKey}
             invalid={Boolean(errors.carrierKey)}
-            options={list.map((c) => ({
-              value: c.key,
-              label: `${carrierLabel(c.carrierCode)} · ${c.connectionName}`,
-              textValue: `${carrierLabel(c.carrierCode)} · ${c.connectionName}`,
-            }))}
+            options={list.map(carrierSelectOption)}
             onChange={(k) =>
               onChange({
                 ...value,
