@@ -86,6 +86,18 @@ export const EMPTY_ADDRESS: AddressInput = {
 };
 
 /** Multi-line display form (used by AddressCard and print previews). */
+/**
+ * True when an address has anything worth showing. A vendor address may be saved with a city and
+ * state but no street line; the card must show it rather than "No address on file", as the vendor
+ * details do (F-46, KS-14). A country on its own is a default, not an address. PURE.
+ */
+export function hasAddress(a: Partial<Address> | null | undefined): boolean {
+  if (!a) return false;
+  return [a.name, a.company, a.line1, a.line2, a.city, a.state, a.postalCode].some((v) =>
+    Boolean(v && v.trim()),
+  );
+}
+
 export function formatAddressLines(a: Partial<Address>): readonly string[] {
   const cityLine = [a.city, [a.state, a.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return [a.company, a.line1, a.line2, cityLine, a.country].filter((l): l is string =>
