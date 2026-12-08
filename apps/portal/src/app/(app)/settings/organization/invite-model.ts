@@ -3,6 +3,7 @@
  * that says what sending does to the plan before anything is sent (docs/billing/SPEC.md 6.9).
  */
 import { z } from 'zod';
+import { BILLING_ONLY_ROLE } from '@kitstak/auth/access-control';
 import { formatMoney } from '@kitstak/billing/catalog';
 
 /**
@@ -32,6 +33,27 @@ export const ROLE_DESCRIPTION: Readonly<Partial<Record<InviteRole, string>>> = {
 /** True when a person with this role does not use a seat (`CATALOG.freeRoles` in @kitstak/billing). */
 export function isFreeInviteRole(role: InviteRole): boolean {
   return role === 'guest' || role === 'warehouse';
+}
+
+/** A `core.member.role` or invite role as its parts: 'admin, billing' is ['admin', 'billing']. */
+function roleParts(role: string): string[] {
+  return role
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Whether this person sees Resend on a pending invite (F-46). The rule is the one for sending it:
+ * owners and admins invite, and only an owner may hand out the billing role (the shared rule in
+ * @kitstak/billing). The server checks it again when the invite goes out. PURE.
+ */
+export function canResendInvite(input: { readonly viewerRoles: string; readonly inviteRole: string }): boolean {
+  if (input.viewerRoles.trim().toLowerCase().startsWith('deactivated:')) return false;
+  const viewer = roleParts(input.viewerRoles);
+  const isOwner = viewer.includes('owner');
+  if (!isOwner && !viewer.includes('admin')) return false;
+  return isOwner || !roleParts(input.inviteRole).includes(BILLING_ONLY_ROLE);
 }
 
 export const MAX_INVITES_AT_ONCE = 20;

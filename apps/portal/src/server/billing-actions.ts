@@ -60,6 +60,8 @@ import {
   type ChangePreview,
 } from '@kitstak/billing/server';
 import { auth } from '@/server/auth';
+import { db } from '@/server/db';
+import { retireResentInvite } from '@/server/invite-resend';
 import { getBillingContext, type BillingContext } from '@/server/billing/context';
 import { sameOrganization, type RenderedOrgId } from '@/server/billing/org-scope';
 import { billingRuntime } from '@/server/billing/runtime';
@@ -390,16 +392,47 @@ export async function removeBillingManagerAction(renderedOrgId: RenderedOrgId, i
   );
 }
 
+type InviteDelivery = 'sent' | 'queued';
+
+/**
+ * Sends a billing only invite through the same Better Auth endpoint as every other invite, so the
+ * owner only rule, the verified email rule, the daily cap and the invite email all apply. No
+ * `resend` flag (F-46): an open invite to the same address is canceled and a new one, with a new
+ * id and a fresh 7 day expiry, takes its place. With the flag Better Auth kept the old id, and the
+ * shared invite sender sends each id once, so the email never went out again.
+ */
+async function issueBillingInvite(ctx: BillingContext, email: string): Promise<BillingResult<{ invitationId: string | null; delivery: InviteDelivery }>> {
+  let invitationId: string | null = null;
+  try {
+    const created = await auth.api.createInvitation({
+      body: { email, role: BILLING_ONLY_ROLE, organizationId: ctx.org.id },
+      headers: await headers(),
+    });
+    invitationId = typeof (created as { id?: unknown } | null)?.id === 'string' ? (created as { id: string }).id : null;
+  } catch (error) {
+    // The auth layer's own plain answers (verify your email first, the daily cap) are shown as they are.
+    const body = (error as { body?: { code?: unknown; message?: unknown } } | null)?.body;
+    const code = typeof body?.code === 'string' ? body.code : '';
+    const message = typeof body?.message === 'string' ? body.message : '';
+    if (code === 'EMAIL_NOT_VERIFIED') return billingError('email_unverified', message || undefined);
+    if (code === 'INVITE_LIMIT_REACHED') return billingError('rate_limited', message || undefined);
+    console.error('[billing] invite billing manager failed', code || (error instanceof Error ? error.message : error));
+    return billingError('gateway_error', 'We could not send the invite. Nothing changed. Please try again.');
+  }
+  // The invite email goes out at once. "Sent" is only said when the mail provider took it.
+  const delivery = invitationId !== null && (await inviteEmailStatus(ctx.rt.db, invitationId)) === 'sent' ? 'sent' : 'queued';
+  return billingOk({ invitationId, delivery });
+}
+
 /**
  * Invites a person by email to manage billing only (review round 2). They get Billing and nothing
- * else: no seat is used, and they have no access to CRM, WMS, Projects or Pulse. The invite goes
- * through the same Better Auth endpoint as every other invite, so the verified email rule, the
- * daily cap and the invite email all apply. Only an owner can do this.
+ * else: no seat is used, and they have no access to CRM, WMS, Projects or Pulse. Only an owner can
+ * do this.
  */
 export async function inviteBillingManagerAction(
   renderedOrgId: RenderedOrgId,
   input: { email: string },
-): Promise<BillingResult<{ email: string; /** 'sent': the invite email has left. 'queued': it waits for the one minute job. */ delivery: 'sent' | 'queued' }>> {
+): Promise<BillingResult<{ email: string; /** 'sent': the invite email has left. 'queued': it waits for the one minute job. */ delivery: InviteDelivery }>> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -409,23 +442,8 @@ export async function inviteBillingManagerAction(
     const checked = await checkBillingInvite(ctx.rt.db, { orgId: ctx.org.id, email: parsed.data.email });
     if (!checked.ok) return checked;
     const { email } = checked.data;
-    let invitationId: string | null = null;
-    try {
-      const created = await auth.api.createInvitation({
-        body: { email, role: BILLING_ONLY_ROLE, organizationId: ctx.org.id, resend: true },
-        headers: await headers(),
-      });
-      invitationId = typeof (created as { id?: unknown } | null)?.id === 'string' ? (created as { id: string }).id : null;
-    } catch (error) {
-      // The auth layer's own plain answers (verify your email first, the daily cap) are shown as they are.
-      const body = (error as { body?: { code?: unknown; message?: unknown } } | null)?.body;
-      const code = typeof body?.code === 'string' ? body.code : '';
-      const message = typeof body?.message === 'string' ? body.message : '';
-      if (code === 'EMAIL_NOT_VERIFIED') return billingError('email_unverified', message || undefined);
-      if (code === 'INVITE_LIMIT_REACHED') return billingError('rate_limited', message || undefined);
-      console.error('[billing] invite billing manager failed', code || (error instanceof Error ? error.message : error));
-      return billingError('gateway_error', 'We could not send the invite. Nothing changed. Please try again.');
-    }
+    const issued = await issueBillingInvite(ctx, email);
+    if (!issued.ok) return issued;
     await recordAudit(ctx.rt.db, {
       orgId: ctx.org.id,
       actor: ctx.actor,
@@ -433,9 +451,39 @@ export async function inviteBillingManagerAction(
       summary: `${ctx.actor.label} invited ${email} to manage billing. Billing only: no seat and no access to the apps.`,
       data: { email, billingOnly: true, invited: true },
     });
-    // The invite email goes out at once. "Sent" is only said when the mail provider took it.
-    const delivery = invitationId !== null && (await inviteEmailStatus(ctx.rt.db, invitationId)) === 'sent' ? 'sent' : 'queued';
-    return billingOk({ email, delivery });
+    return billingOk({ email, delivery: issued.data.delivery });
+  });
+}
+
+/**
+ * Sends an open billing only invite again (F-46), as Resend does in the CRM and the WMS: a new
+ * invite with a fresh 7 day expiry and a new email, and the old one is canceled. The same rights
+ * and rules as sending it. Only invites of that kind can be reached from here.
+ */
+export async function resendBillingInviteAction(
+  renderedOrgId: RenderedOrgId,
+  input: { invitationId: string },
+): Promise<BillingResult<{ email: string; delivery: InviteDelivery }>> {
+  const found = await contextFor('assign', renderedOrgId);
+  if (!found.ok) return found.error;
+  const { ctx } = found;
+  const parsed = z.object({ invitationId: z.string().min(1).max(200) }).safeParse(input);
+  if (!parsed.success) return billingError('invalid_input');
+  return guarded('resend billing invite', async () => {
+    const open = await listBillingInvites(ctx.rt.db, ctx.org.id);
+    const invite = open.find((row) => row.invitationId === parsed.data.invitationId);
+    if (!invite) return billingError('not_found', 'That invite is no longer open. Reload the page.');
+    const issued = await issueBillingInvite(ctx, invite.email);
+    if (!issued.ok) return issued;
+    await retireResentInvite(db, { previousId: invite.invitationId, organizationId: ctx.org.id, freshId: issued.data.invitationId });
+    await recordAudit(ctx.rt.db, {
+      orgId: ctx.org.id,
+      actor: ctx.actor,
+      action: 'manager.added',
+      summary: `${ctx.actor.label} sent the billing invite to ${invite.email} again.`,
+      data: { email: invite.email, billingOnly: true, invited: true, resent: true },
+    });
+    return billingOk({ email: invite.email, delivery: issued.data.delivery });
   });
 }
 
