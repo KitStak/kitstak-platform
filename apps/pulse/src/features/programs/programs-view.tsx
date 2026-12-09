@@ -17,7 +17,7 @@ import { SearchInput } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/components/ui/cn';
 import { formatMoney, formatPace, formatPercentBp } from '@/lib/format';
-import type { ProgramListDTO, ProgramListRowDTO, ProgramNotTrackedDTO } from '@/lib/program-types';
+import { needsALook, type ProgramListDTO, type ProgramListRowDTO, type ProgramNotTrackedDTO } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import type { ClientDTO } from '@/lib/types';
 import { LoadError, SortHeader } from '@/features/profit/profit-ui';
@@ -131,7 +131,7 @@ export function ProgramsView({ initialList, initialMonth, currentMonth, clients 
     );
   }
 
-  const needLook = list.programs.filter((row) => row.health === 'at_risk' || row.health === 'losing');
+  const needLook = list.programs.filter((row) => needsALook(row.health));
   const forecast = sumMoney(list.programs.map((row) => row.forecastRevenueCents));
   const allUnits = list.totals.unitsByLabel.map((item) => `${units(item.units)} ${item.unitPlural}`).join(', ');
   const planned = list.programs.reduce((sum, row) => sum + Number(row.plannedUnits ?? 0), 0);

@@ -7,7 +7,7 @@
  * Edit · Change log · Activate/Deactivate · Delete.
  */
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronDown,
   CircleCheck,
@@ -167,11 +167,18 @@ export function ClientsPage() {
     [],
   );
   const g = useGrid<ClientListRow>({ gridKey: CLIENTS_GRID_KEY, path: '/api/clients', fields });
-  const [wizard, setWizard] = React.useState<{ open: boolean; editId: string | null }>({
-    open: false,
+  // F-29: the CRM's "Add client" on a won deal opens /clients?new=1&crmAccount=<account id>.
+  const searchParams = useSearchParams();
+  const openedNew = searchParams.get('new') === '1';
+  const [wizard, setWizard] = React.useState<{ open: boolean; editId: string | null }>(() => ({
+    open: openedNew,
     editId: null,
-  });
+  }));
   const [log, setLog] = React.useState<ClientListRow | null>(null);
+  const [startAccountId, setStartAccountId] = React.useState<string | null>(() => (openedNew ? searchParams.get('crmAccount') : null));
+  React.useEffect(() => {
+    if (openedNew) router.replace('/clients');
+  }, [openedNew, router]);
   const [pending, setPending] = React.useState<Pending>(null);
   const action = useAction([['grid', CLIENTS_GRID_KEY], ['me']]);
   const selected = (ids: readonly string[]) => g.rows.filter((r) => ids.includes(r.id));
@@ -329,9 +336,13 @@ export function ClientsPage() {
         emptyAction={newClient}
       />
       <ClientWizardDrawer
-        open={wizard.open}
+        open={wizard.open && (wizard.editId !== null || perms.create)}
         editId={wizard.editId}
-        onOpenChange={(o) => setWizard((w) => ({ ...w, open: o }))}
+        startAccountId={wizard.editId ? null : startAccountId}
+        onOpenChange={(o) => {
+          if (!o) setStartAccountId(null);
+          setWizard((w) => ({ ...w, open: o }));
+        }}
         onSaved={(id) => {
           g.refetch();
           if (!wizard.editId && id) router.push(`/clients/${id}`);

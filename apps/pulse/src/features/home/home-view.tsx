@@ -22,7 +22,7 @@ import { formatHours, formatMoney, formatMoneyWhole, formatNumber, formatPace, f
 import { useAlerts, useJobsNeedingAttention, useProfit, useSummary } from '@/lib/hooks/use-data';
 import { CONFIDENCE_LABELS } from '@/lib/profit/types';
 import { companyMarginBp, companySentence, companyWords } from './company-margin';
-import { homeAttention, homeEmptyJobs } from './home-model';
+import { homeAttention, homeEmptyJobs, programsNeedingYou } from './home-model';
 import { HomeProgramsCard } from './home-programs-card';
 import { hasRanking, hasTrend, worthACard } from '@/lib/noise';
 import { suggestBucket } from '@/lib/profit/trends';
@@ -36,6 +36,7 @@ import { rowLabel } from '@/features/profit/profit-model';
 import { LoadError, Section, comparable, moneyDelta, numberDelta, pointsDelta } from '@/features/profit/profit-ui';
 import { useQueryState } from '@/features/profit/use-query-state';
 import { useShell } from '@/features/shell/shell-context';
+import { useProgramList } from '@/features/programs/use-programs';
 
 const PERIOD_WORDS: Readonly<Record<RangePreset, string>> = {
   this_week: 'this week',
@@ -104,7 +105,7 @@ export interface HomeViewProps {
 }
 
 export function HomeView({ today, weekStart, targetMarginBp, initialSummary, initialTrend, initialBefore, initialAttention, initialPrograms, initialRange }: HomeViewProps) {
-  const { seesMoney, can } = useShell();
+  const { seesMoney, can, programs: programsOn } = useShell();
   const { get } = useQueryState();
   const period = useMemo(() => parsePeriod(get, today, weekStart), [get, today, weekStart]);
   const prior = useMemo(() => compareRange('prior', period) as { from: string; to: string }, [period]);
@@ -120,6 +121,8 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
   const attention = useJobsNeedingAttention(HOME_ATTENTION_LIMIT, { initialData: initialAttention });
   // More than are shown: alerts about a job already under "Jobs that need you" are left out here.
   const alerts = useAlerts({ status: 'open', limit: 12 });
+  // The same query as "Programs this month", so the header and the card read one list.
+  const programList = useProgramList('', { initialData: initialPrograms, enabled: Boolean(programsOn) });
 
   const total = trend.data?.total ?? summary.data?.total ?? null;
   const previous = comparable(before.data);
@@ -186,7 +189,7 @@ export function HomeView({ today, weekStart, targetMarginBp, initialSummary, ini
         { count: fix.serviceNoPrice, one: 'extra service entry has no price', many: 'extra service entries have no price', href: routes.servicesNoPrice(), action: fix.serviceNoPrice === 1 ? 'Price the entry' : 'Price the entries' },
       ].filter((item) => item.count > 0 && (seesMoney || item.one.includes('hours')))
     : [];
-  const programsAtRisk = data ? (data.programsLosing ?? 0) + (data.programsAtRisk ?? 0) : 0;
+  const programsAtRisk = data ? programsNeedingYou(programsOn ? programList.data?.programs : undefined, (data.programsLosing ?? 0) + (data.programsAtRisk ?? 0)) : 0;
   const needs = data ? homeAttention({ ...data, programsAtRisk, fixes: fixes.length, missingHours: num(bridge?.missingHours) ?? 0, notBilledCents: seesMoney ? data.notBilledYetCents : null }) : null;
   const loadingTiles = !total;
   // Zero stays when it is bad news: cost with no revenue, or hours with no units. Only "nothing yet" goes.

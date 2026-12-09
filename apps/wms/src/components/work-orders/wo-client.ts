@@ -108,6 +108,8 @@ export interface ComponentRow {
   readonly sourceLockedBy?: string | null;
   /** Every chosen stock row, in consumption order (several when one lot or bin is too small). */
   readonly sources?: readonly ComponentSourceRow[];
+  /** Allocation algorithm the stock was reserved with; null = default FEFO. */
+  readonly allocatedBy?: string | null;
 }
 
 export interface ComponentSourceRow {
@@ -167,6 +169,7 @@ export interface WorkOrderDetail {
     readonly quantity: number;
     readonly locationCode: string;
     readonly lotNumber: string | null;
+    readonly expiryDate?: string | null;
     readonly receivedAt: string;
     readonly receivedBy: string;
     readonly cancelledAt: string | null;

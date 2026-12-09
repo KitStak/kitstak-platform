@@ -32,3 +32,18 @@ describe('Home with a losing program job (F-10)', () => {
     expect(empty.detail).toContain('Programs');
   });
 });
+
+describe('Home and Programs use one rule for program risk (F-10 retest)', () => {
+  it('counts the programs the Programs page calls Need a look', async () => {
+    const { programsNeedingYou } = await import('./home-model');
+    const list = [{ health: 'at_risk' as const }, { health: 'on_track' as const }, { health: 'losing' as const }, { health: 'heads_up' as const }];
+    // Job stats said no program job was at risk (J-1042 on_track), but MAHCO's alerts say at risk.
+    expect(programsNeedingYou(list, 0)).toBe(2);
+    expect(programsNeedingYou([{ health: 'on_track' }], 3)).toBe(0);
+  });
+  it('falls back to the program jobs’ stats without a program list', async () => {
+    const { programsNeedingYou } = await import('./home-model');
+    expect(programsNeedingYou(undefined, 1)).toBe(1);
+    expect(programsNeedingYou(undefined, -1)).toBe(0);
+  });
+});

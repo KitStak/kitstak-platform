@@ -44,7 +44,7 @@ import { SelectField, TextInput } from '@/components/facility/form-controls';
 import { AddressesField } from '@/components/organization/addresses-editor';
 import type { ClientDetail } from '@/server/repositories/clients';
 import type { CrmAccountRef } from '@/server/crm/accounts';
-import { CrmAccountPicker, useCrmAccountSearch } from '@/components/crm/crm-account-picker';
+import { CrmAccountPicker, useCrmAccountById, useCrmAccountSearch } from '@/components/crm/crm-account-picker';
 import { clientFormFromCrmAccount } from '@/lib/client-from-crm';
 
 type F = ClientInput;
@@ -684,11 +684,14 @@ export function ClientWizardDrawer({
   onOpenChange,
   editId,
   onSaved,
+  startAccountId = null,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (o: boolean) => void;
   readonly editId: string | null;
   readonly onSaved: (id: string) => void;
+  /** A CRM account to start a new client from (the CRM's "Add client" link on a won deal, F-29). */
+  readonly startAccountId?: string | null;
 }) {
   const [dirty, setDirty] = React.useState(false);
   const detail = useApiQuery<ClientDetail>(
@@ -709,6 +712,15 @@ export function ClientWizardDrawer({
   const [fromAccount, setFromAccount] = React.useState<CrmAccountRef | null>(null);
   const crmSearch = useCrmAccountSearch('', open && !editId);
   const crmAvailable = !editId && crmSearch.data?.data.available === true;
+  const startAccount = useCrmAccountById(startAccountId, open && !editId);
+  const startedFrom = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const account = startAccount.data?.data.accounts[0];
+    // Once per account; an account already linked to a client is not moved to a new one.
+    if (!account || account.linkedClientId || startedFrom.current === account.id) return;
+    startedFrom.current = account.id;
+    setFromAccount(account);
+  }, [startAccount.data]);
   const initial = editId
     ? snap.data
       ? detailToClientForm(snap.data)

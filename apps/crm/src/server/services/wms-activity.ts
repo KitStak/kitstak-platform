@@ -100,7 +100,7 @@ function dealAccountId(values: unknown): string | null {
 }
 
 /** The live core customer linked to a live account item of the caller's org. */
-async function linkedCustomer(ctx: ServiceContext, accountItemId: string): Promise<CoreCustomerDto | null> {
+export async function linkedCustomer(ctx: ServiceContext, accountItemId: string): Promise<CoreCustomerDto | null> {
   const [row] = await ctx.db
     .select({
       id: coreCustomers.id,
@@ -396,7 +396,7 @@ async function readOrders(
 }
 
 /** Whether the caller can read an item (same rule as `requireItem`), without throwing for a miss. */
-async function canReadItem(ctx: ServiceContext, itemId: string): Promise<boolean> {
+export async function canReadItem(ctx: ServiceContext, itemId: string): Promise<boolean> {
   try {
     await requireItem(ctx, itemId, 'read');
     return true;

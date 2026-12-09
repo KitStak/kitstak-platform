@@ -83,6 +83,7 @@ import {
   LINE_FIELDS,
   applyField,
   crewQuestion,
+  extraCells,
   freeSlot,
   lineSlot,
   missingLaborWords,
@@ -788,6 +789,9 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
     );
   }, [filter, grid.rows, onlyJobs]);
 
+  // With every shown job fed, Scrap, Rework and Overtime have no header either (F-27).
+  const allFed = filtered.length > 0 && filtered.every((row) => Boolean(row.unitsFrom));
+
   const visibleLines = useMemo(
     () => filtered.flatMap((row) => lines.filter((line) => line.jobId === row.jobId)),
     [filtered, lines],
@@ -808,7 +812,14 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       const order = visibleLines.map((line) => line.key);
       let r = order.indexOf(key) + rows;
       const fields = LINE_FIELDS as readonly string[];
-      const c = (field === 'setup' ? fields.indexOf('overtime') : fields.indexOf(field)) + cols;
+      let c = (field === 'setup' ? fields.indexOf('overtime') : fields.indexOf(field)) + cols;
+      // Sideways, step over a cell a row hides (Scrap, Rework or Overtime on a fed job).
+      if (rows === 0) {
+        for (let target = LINE_FIELDS[c]; target; c += cols, target = LINE_FIELDS[c]) {
+          if (focusCell(order[r]!, target)) return true;
+        }
+        return false;
+      }
       const target = LINE_FIELDS[c];
       if (!target) return false;
       while (r >= 0 && r < order.length) {
@@ -1376,13 +1387,13 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
       >
         <span>Job</span>
         <span className="pr-2 text-right">Units good</span>
-        <span className="pr-2 text-right">Scrap</span>
-        <span className="pr-2 text-right">Rework</span>
+        <span className="pr-2 text-right">{allFed ? '' : 'Scrap'}</span>
+        <span className="pr-2 text-right">{allFed ? '' : 'Rework'}</span>
         <span className="pl-2">Labor class</span>
         <span className="pr-2 text-right">People</span>
         <span className="pr-2 text-right">Hours each</span>
         <span className="pr-2 text-right">Labor hours</span>
-        <span className="pr-2 text-right">Overtime</span>
+        <span className="pr-2 text-right">{allFed ? '' : 'Overtime'}</span>
         <span className="pl-2">Note</span>
         <span className="pl-1">Today</span>
         <span className="sr-only">Saved</span>
@@ -1426,6 +1437,8 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                   (parseTyped(line.values.unitsRework) ?? 0) > 0;
                 // On a job Projects feeds, units are not typed: the cells say where they come from (F-27).
                 const unitsLocked = !origin && Boolean(row.unitsFrom);
+                const extras = extraCells(Boolean(row.unitsFrom), line.values, line.saved);
+                const blank = <span className="hidden xl:block" />;
                 const input = (
                   field: LineField,
                   extra?: { placeholder?: string; className?: string; text?: boolean; locked?: boolean },
@@ -1502,8 +1515,8 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                     ) : (
                       <span className="hidden xl:block" />
                     )}
-                    {showUnits ? input('unitsScrap', { locked: unitsLocked }) : <span className="hidden xl:block" />}
-                    {showUnits ? input('unitsRework', { locked: unitsLocked }) : <span className="hidden xl:block" />}
+                    {showUnits && extras.scrap ? input('unitsScrap', { locked: unitsLocked }) : blank}
+                    {showUnits && extras.rework ? input('unitsRework', { locked: unitsLocked }) : blank}
                     <label className="flex min-w-0 flex-col gap-1 md:col-span-2 xl:col-span-1">
                       <span className="text-xs text-fg-muted xl:sr-only">Labor class</span>
                       <ClassSelect
@@ -1523,7 +1536,7 @@ export const LogGrid = forwardRef<LogGridHandle, LogGridProps>(function LogGrid(
                     {/* No grey number here: a placeholder that looks like 8 reads as 8 hours typed in. */}
                     {input('hoursEach')}
                     {input('hours', { className: 'font-medium' })}
-                    {input('overtime')}
+                    {extras.overtime ? input('overtime') : blank}
                     <div
                       className={cn('col-span-1 xl:col-span-1', first ? 'sm:col-span-3 md:col-span-4' : 'sm:col-span-2')}
                     >

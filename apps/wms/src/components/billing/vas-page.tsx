@@ -63,7 +63,7 @@ import { permitted, permittedRowActions } from '@/components/organization/permit
 import { ComboField, SelectField, TextInput } from '@/components/facility/form-controls';
 import { KvList } from '@/components/shared/kv-list';
 import { At, PickerLoadError, useActiveClients, useVasTypes } from './billing-shared';
-import { formatGridDateTime } from '@/lib/format';
+import { formatGridDateTime, toDate } from '@/lib/format';
 
 type F = VasInput;
 const PERMS = ['view', 'create', 'edit', 'delete', 'import_file'] as const;
@@ -299,7 +299,7 @@ function VasForm({
             {(c) => (
               <DateTimePicker
                 id={c.id}
-                value={c.value ? new Date(c.value as string) : null}
+                value={toDate(c.value as string | null)}
                 onChange={(d) => c.onChange(d ? d.toISOString() : '')}
                 onBlur={c.onBlur}
                 invalid={c.invalid}

@@ -160,6 +160,8 @@ export function sourceLabel(
     readonly lotNumber: string | null;
     readonly allocatedQty: number;
     readonly consumedQty: number;
+    /** Allocation algorithm the stock was reserved with; null / absent = default FEFO. */
+    readonly allocatedBy?: string | null;
     /** Every chosen stock row when the component draws from several lots / bins. */
     readonly sources?: readonly {
       readonly locationCode: string | null;
@@ -188,5 +190,7 @@ export function sourceLabel(
     .join(' · ');
   if (chosen) return chosen;
   if (!withPicking) return 'FEFO at build';
-  return c.allocatedQty > 0 || c.consumedQty > 0 ? 'Allocated FEFO' : 'FEFO at allocation';
+  if (c.allocatedQty > 0 || c.consumedQty > 0) return `Allocated ${c.allocatedBy?.trim() || 'FEFO'}`;
+  // Before allocation the job type's algorithm decides (FEFO only when it has none).
+  return 'Chosen at allocation';
 }

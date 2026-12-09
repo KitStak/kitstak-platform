@@ -535,3 +535,34 @@ export const lockBodySchema = z.object({
   ids: z.array(z.string().trim().min(1).max(64)).min(1, 'Select at least one location').max(1000),
   locked: z.boolean(),
 });
+
+/** A rarely used location attribute someone set, for "More attributes" on the detail page. */
+export interface RareLocationAttribute {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+/**
+ * Logiwa carry overs most warehouses never use (F-42): mezzanine, cell display member, ABC code,
+ * color code and print and apply on packing. The detail page keeps them out of Attributes and lists
+ * only the ones set to something other than their default, under a closed "More attributes".
+ */
+export function rareLocationAttributes(d: {
+  /** The location code: a display member equal to it is the default and is left out. */
+  readonly code?: string | null;
+  readonly mezzanine: string | null;
+  readonly displayMember: string | null;
+  readonly abcCode: string | null;
+  readonly colorCode?: string | null;
+  readonly printApplyOnPacking: boolean;
+}): RareLocationAttribute[] {
+  const text = (value: string | null | undefined) => (value ?? '').trim();
+  const out: RareLocationAttribute[] = [];
+  if (text(d.mezzanine)) out.push({ key: 'mezz', label: 'Mezzanine', value: text(d.mezzanine) });
+  if (text(d.displayMember) && text(d.displayMember) !== text(d.code)) out.push({ key: 'display', label: 'Cell display member', value: text(d.displayMember) });
+  if (text(d.abcCode) && text(d.abcCode) !== LOCATION_INFO_DEFAULTS.abcCode) out.push({ key: 'abc', label: 'ABC code', value: text(d.abcCode) });
+  if (text(d.colorCode)) out.push({ key: 'color', label: 'Color code', value: text(d.colorCode) });
+  if (d.printApplyOnPacking) out.push({ key: 'pap', label: 'Print & apply on packing', value: 'Yes' });
+  return out;
+}

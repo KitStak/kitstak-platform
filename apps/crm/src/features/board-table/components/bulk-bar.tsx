@@ -2,6 +2,7 @@
 import { forwardRef, useMemo, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Archive, CopyPlus, Download, FolderInput, MoreHorizontal, PenLine, Trash2, X } from 'lucide-react';
 import {
+  ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -18,7 +19,7 @@ import {
 import { Cell, ColumnTypeIcon } from '@/features/cells';
 import { COLUMN_TYPE_REGISTRY } from '@/server/db/schema/column-types';
 import type { ColumnDto, ItemDto } from '@/server/services/contracts/dto';
-import { plural } from '../lib/terminology';
+import { countLabel, plural } from '../lib/terminology';
 import { useTableStore } from '../state/table-store';
 import { groupColorVar, useTable } from '../table-context';
 
@@ -73,6 +74,7 @@ export function BulkBar({ items }: { readonly items: readonly ItemDto[] }) {
   const selected = useTableStore((state) => state.selected);
   const clearSelection = useTableStore((state) => state.clearSelection);
   const chosen = useMemo(() => items.filter((item) => selected.has(item.id)), [items, selected]);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   if (selected.size === 0) return null;
   const ids = [...selected];
   const noun = plural(terminology.toLowerCase(), ids.length);
@@ -143,7 +145,17 @@ export function BulkBar({ items }: { readonly items: readonly ItemDto[] }) {
             label="Delete"
             danger
             testId="bulk-delete"
-            onClick={() => {
+            onClick={() => setConfirmingDelete(true)}
+          />
+          <ConfirmDialog
+            open={confirmingDelete}
+            onOpenChange={setConfirmingDelete}
+            title={`Delete ${countLabel(ids.length, terminology.toLowerCase())}?`}
+            description="You can undo right after, or restore them from Trash for 30 days."
+            confirmLabel={`Delete ${countLabel(ids.length, terminology.toLowerCase())}`}
+            destructive
+            onConfirm={() => {
+              setConfirmingDelete(false);
               actions.removeItems(ids, 'delete');
               clearSelection();
             }}

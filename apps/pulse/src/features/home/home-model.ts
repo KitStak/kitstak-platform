@@ -1,3 +1,15 @@
+import { needsALook, type ProgramHealth } from '@/lib/program-types';
+
+/**
+ * How many programs need you on Home. With the program list loaded it uses the same rule as the
+ * Programs page (its health dot, from the program's alerts), so Home and Programs agree (F-10).
+ * Without it (programs off, or the list still loading) it falls back to the program jobs' stats.
+ */
+export function programsNeedingYou(programs: readonly { readonly health: ProgramHealth }[] | undefined, fromJobStats: number): number {
+  if (programs === undefined) return Math.max(0, fromJobStats);
+  return programs.filter((row) => needsALook(row.health)).length;
+}
+
 /**
  * The words under the two line answer on Home. They agree with the alerts: Home never says that
  * nothing needs you while an alert is open.
