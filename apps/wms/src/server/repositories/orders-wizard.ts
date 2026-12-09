@@ -11,6 +11,9 @@ import { hasClient, hasWarehouse } from '@/server/auth/scope';
 import { schema } from '@/server/db';
 import { shipping } from '@/server/domain';
 import { DomainError } from '@/server/domain/errors';
+import { KIT_TO_ORDER } from '@/server/domain/kit-to-order';
+import type { Tx } from '@/server/domain/types';
+import { buildableKitsIn } from './kit-buildable';
 import type { OrderRow } from '@/server/domain/facts';
 
 /* ------------------------------------------------------- customer prefill */
@@ -448,6 +451,13 @@ export async function productFacts(
       )
       .groupBy(i.productId)) {
       allocatable.set(r.productId, Math.max(0, Number(r.n)));
+    }
+    // A Kit to Order kit has no stock of its own: allocation builds it from its components, so its
+    // ATP is the kits those components can make, the product page's Buildable.
+    const kto = rows.filter((r) => r.isKit && r.kitType === KIT_TO_ORDER).map((r) => r.id);
+    for (const [kitId, n] of await buildableKitsIn(db as unknown as Tx, wh, kto)) {
+      atp.set(kitId, n);
+      allocatable.set(kitId, n);
     }
   }
   return rows.map((r) => ({

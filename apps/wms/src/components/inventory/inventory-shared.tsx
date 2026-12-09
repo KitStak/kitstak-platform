@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { Pill } from '@kitstak/ui/dashboard';
 import { TonePill } from '@/components/ui/status-pill';
 import { statusLabel, TONES, type StatusTone } from '@/lib/status-colors';
+import { displayInventoryStatus } from '@/lib/quarantine';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { FilterFieldDef } from '@/components/grid';
 import type { InventoryGridField } from '@/lib/grid-defs/inventory/fields';
@@ -104,18 +105,30 @@ const STATUS_TONE: Readonly<Record<string, StatusTone>> = {
   Loaded: TONES.purple,
 };
 
+/** Inventory status pill. A quarantined Stock bucket reads "Quarantined" (amber): it is held, not sellable (F-04). */
 export function InventoryStatusPill({
   status,
+  damageReason,
   className,
 }: {
   readonly status: string;
+  readonly damageReason?: string | null;
   readonly className?: string;
 }) {
-  const tone = STATUS_TONE[status] ?? TONES.grey;
-  return (
-    <TonePill status={status} tone={tone} className={className}>
-      {statusLabel(status)}
+  const shown = displayInventoryStatus(status, damageReason);
+  const held = shown !== status;
+  const tone = held ? TONES.amber : (STATUS_TONE[status] ?? TONES.grey);
+  const pill = (
+    <TonePill status={shown} tone={tone} className={className}>
+      {statusLabel(shown)}
     </TonePill>
+  );
+  return held ? (
+    <span title="Held for inspection: not allocatable until the damage reason is cleared (Change attributes).">
+      {pill}
+    </span>
+  ) : (
+    pill
   );
 }
 
