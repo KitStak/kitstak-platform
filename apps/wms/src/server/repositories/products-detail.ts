@@ -16,6 +16,7 @@ import {
 } from '@/lib/grid-defs/products/product-form';
 import { kitsUsing } from './products-options';
 import { classifyFree, freeStockRows } from './work-orders-availability';
+import { buildableFrom } from './kit-buildable';
 import type { Tx } from '@/server/domain/types';
 import { dbAll, dbGet, mapSeq } from '@/server/db/sql';
 
@@ -295,16 +296,10 @@ export async function getProductDetail(
     }
   }
   const buildableIn = (warehouseId: string): number =>
-    comp.length === 0
-      ? 0
-      : Math.max(
-          0,
-          Math.min(
-            ...comp.map((c) =>
-              c.quantity > 0 ? Math.floor((usable.get(usableKey(warehouseId, c.id)) ?? 0) / c.quantity) : 0,
-            ),
-          ),
-        );
+    buildableFrom(
+      comp.map((c) => ({ productId: c.id, quantity: c.quantity })),
+      (productId) => usable.get(usableKey(warehouseId, productId)) ?? 0,
+    );
 
   const atp = (await getAtp(db, { productIds: [id], warehouseIds: whIds })).map((a) => ({
     warehouseId: a.warehouseId,

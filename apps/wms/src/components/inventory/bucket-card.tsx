@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { displayInventoryStatus } from '@/lib/quarantine';
 import { DamagePill, InventoryStatusPill, ProductThumb, formatQty } from './inventory-shared';
 import type { BucketRow } from './by-location-types';
 import { useInventoryDates } from './inventory-dates';
@@ -51,8 +52,10 @@ export function BucketCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-foreground">{row.sku}</span>
-            <InventoryStatusPill status={row.status} />
-            {row.damageReason ? <DamagePill reason={row.damageReason} /> : null}
+            <InventoryStatusPill status={row.status} damageReason={row.damageReason} />
+            {row.damageReason && displayInventoryStatus(row.status, row.damageReason) === row.status ? (
+              <DamagePill reason={row.damageReason} />
+            ) : null}
             {row.countLockPlan ? (
               <span
                 className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-2xs font-semibold leading-4 text-warning"

@@ -8,6 +8,7 @@ import { getTableColumns, sql, type SQL } from 'drizzle-orm';
 import { asc, desc } from '@/server/db/order';
 import { schema } from '@/server/db';
 import { AppError } from '@/server/api/errors';
+import { SANDBOX_PROVIDER } from '@/server/domain/carriers/sandbox';
 import { compileFilters, compileQuickSearch, type FilterFieldDef } from '@/server/query/filters';
 import { parseGridQuery, type GridQuery } from '@/server/query/grid-query';
 import {
@@ -64,7 +65,8 @@ export const ORDER_SQL: Readonly<Record<string, SQL>> = {
   jobCode: sql`(SELECT j.code FROM jobs j WHERE j.id = ${q.jobId})`,
   customerName: sql`${q.customerName}`,
   requestedShippingOption: sql`${q.requestedShippingOption}`,
-  carrier: sql`${q.carrier}`,
+  // A KitStak Sandbox label names its account ("BG-TEST Sandbox Carrier"), never a real carrier (F-61).
+  carrier: sql`COALESCE((SELECT NULLIF(cc.setup_name, '') FROM carrier_connections cc WHERE cc.id = ${q.carrierConnectionId} AND cc.provider = ${SANDBOX_PROVIDER}), ${q.carrier})`,
   carrierSetupName: sql`(SELECT cc.setup_name FROM carrier_connections cc WHERE cc.id = ${q.carrierConnectionId})`,
   shippingService: sql`${q.shippingService}`,
   isAutoShip: sql`${q.isAutoShip}`,
@@ -166,10 +168,13 @@ function tagFilterDef(): FilterFieldDef {
 /**
  * Filter SQL that differs from the column SQL:
  * - `priority` (saved views: "High or Urgent") speaks in levels;
+ * - `carrier`: the cell names a sandbox account, the filter's options are carrier codes;
  * - `shippedAt`: the Shipped & Canceled default chip ("Actual Shipment Date: Last 7 days")
  *   also matches orders cancelled in the window, while the cell shows only a real ship date.
  */
 const FILTER_SQL: Readonly<Record<string, SQL>> = {
+  // The Carrier filter offers carrier codes, so it matches the stored code, not the sandbox account name.
+  carrier: sql`${q.carrier}`,
   priority: sql`${q.priority}`,
   shippedAt: sql`COALESCE(${q.shippedAt}, ${q.cancelledAt})`,
 };

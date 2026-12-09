@@ -4,6 +4,7 @@
  * Quarantine / Dispose) through `ledger.recordReceipt` (type Return → ledger Return
  * Receiving), Manual RMA creation, status roll-up, client notifications and KPIs.
  */
+import { QUARANTINE_DAMAGE_REASON } from '@/lib/quarantine';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { trackingTokenSql } from './returns-grid';
 import { z } from 'zod';
@@ -659,8 +660,9 @@ export async function placementLockErrors(
  * Damage reason a Quarantine receive carries. KitStak models holds as damage reasons (like Logiwa's
  * OnHold / Quarantined): the unit counts as damaged, so every allocator (orders, work orders, ATP,
  * channel sync) skips it. Releasing it means clearing the damage reason (Inventory, Change attributes).
+ * Defined in `@/lib/quarantine` so the inventory screens can name the hold too.
  */
-export const QUARANTINE_DAMAGE_REASON = 'Quarantined';
+export { QUARANTINE_DAMAGE_REASON };
 
 /** Quarantine and Dispose are received at the station; Restock and Damaged land in the target. */
 const atStation = (disposition: string): boolean => disposition === 'Quarantine' || disposition === 'Dispose';
