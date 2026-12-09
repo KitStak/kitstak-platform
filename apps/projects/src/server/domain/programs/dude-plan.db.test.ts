@@ -315,6 +315,18 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
     expect(already.title).toBe('DW-FP-18-10 · WO1462 · 12/4');
   });
 
+  // Plan builds has a Title note too, so a WO goes on planned builds without a rename.
+  it('keeps the planner title note in every planned build title', async () => {
+    const result = await programs.createBuilds(owner, 'DUDE', [
+      { variantId: variant.DWFP1810!, buildDate: '2026-12-04', plannedQty: '817', titleNote: 'WO1462' },
+      { variantId: variant.DW302!, buildDate: '2026-12-03', plannedQty: '10', titleNote: 'WO1462' },
+    ]);
+    expect(result.createdIds).toHaveLength(2);
+    const titles = (await org.query<{ title: string }>(`select title from pm.tasks where id = any($1::uuid[])`, [result.createdIds])).map((row) => row.title);
+    expect(titles).toContain('DW-FP-18-10 · WO1462 · Dec 4');
+    expect(titles.every((title) => title.includes('WO1462'))).toBe(true);
+  });
+
   // Production DUDE: the last task's position is 'z00023', which is not a valid rank key.
   // "invalid order key: z00023" made every Create build return INTERNAL (2026-12-03).
   it('creates builds after a task whose position is not a valid rank key', async () => {

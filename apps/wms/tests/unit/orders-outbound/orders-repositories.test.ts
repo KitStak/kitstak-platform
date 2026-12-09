@@ -514,6 +514,21 @@ describe('imports', () => {
       async () => await applyShipmentOrderUpdateRow(ctxFor('u1'), { orderCode: 'UPD-1' }),
     ).rejects.toThrow(/no columns/);
   });
+
+  it('bulk update can change the Order Type of an existing order', async () => {
+    const lv = schema.lookupValues;
+    await w.db.insert(lv).values([{ type: 'so_type', name: 'B2B Order', sortOrder: 1 }]);
+    const b2b = (await w.db.select().from(lv).where(and(eq(lv.type, 'so_type'), eq(lv.name, 'B2B Order'))))[0];
+    await mk(1, { code: 'UPD-T1' });
+    await applyShipmentOrderUpdateRow(ctxFor('u2'), { orderCode: 'UPD-T1', orderType: 'B2B' });
+    const o = (
+      await w.db.select().from(schema.shipmentOrders).where(eq(schema.shipmentOrders.code, 'UPD-T1')).limit(1)
+    )[0];
+    expect(o).toMatchObject({ orderType: 'B2B', orderTypeId: b2b?.id });
+    await expect(
+      async () => await applyShipmentOrderUpdateRow(ctxFor('u2'), { orderCode: 'UPD-T1', orderType: 'Wholesale' }),
+    ).rejects.toThrow(/Order Type "Wholesale" not found/);
+  });
 });
 
 describe('global search', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addTenPercent, applySchedule, cellKey, cellQtys, copyFrom, dayInfo, daysFor, existingByCell, fillDown, fillRight, rowsToCreate, suggestFromHistory, totalsOf, fillDefaultQty, type DayInfo, type ExistingBuild, type PlannerVariant } from './planner-model';
+import { addTenPercent, applySchedule, cellKey, cellQtys, copyFrom, dayInfo, daysFor, existingByCell, fillDown, fillRight, rowsToCreate, suggestFromHistory, titlePreview, totalsOf, fillDefaultQty, type DayInfo, type ExistingBuild, type PlannerVariant } from './planner-model';
 
 const calendar = { workingDays: [1, 2, 3, 4, 5], daysOff: [] as string[], extraWorkDays: [] as string[] };
 const holidays = new Map([['2026-11-26', 'Thanksgiving']]);
@@ -103,5 +103,19 @@ describe('totals and rows', () => {
     expect(totalsOf(cells, variants, week).builds).toBe(2);
     expect(totalsOf(cells, variants, week).units).toBe('30.000');
     expect(cellQtys('10+nope').ok).toBe(false);
+  });
+
+  it('puts the typed title note (a WO) on every new build and in the preview after the variant', () => {
+    const cells = new Map([
+      [cellKey('a', '2026-11-23'), '100'],
+      [cellKey('a', '2026-11-24'), '50'],
+    ]);
+    const made = rowsToCreate(cells, variants, infos, existingByCell([]), { onePerDay: false, assigneeId: null, titleNote: '  WO1462 ' });
+    expect(made.rows.map((row) => row.titleNote)).toEqual(['WO1462', 'WO1462']);
+    const blank = rowsToCreate(cells, variants, infos, existingByCell([]), { onePerDay: false, assigneeId: null, titleNote: '  ' });
+    expect(blank.rows.every((row) => !('titleNote' in row))).toBe(true);
+    expect(titlePreview('{variant} · {date}', 'DW-FP-18-10', 'Dec 4', 'DUDE', 'WO1462')).toBe('DW-FP-18-10 · WO1462 · Dec 4');
+    expect(titlePreview('{program} {date}', 'DW-FP-18-10', 'Dec 4', 'DUDE', 'WO1462')).toBe('DUDE Dec 4 · WO1462');
+    expect(titlePreview('{variant} · {date}', 'DW-FP-18-10', 'Dec 4', 'DUDE')).toBe('DW-FP-18-10 · Dec 4');
   });
 });

@@ -2,7 +2,7 @@
  * Import handlers for shipment orders (BUILD_PLAN M01 §11):
  *   - shipment-orders: rows sharing an Order Code form one order (the first row creates
  *     it, later rows of the same batch add lines);
- *   - shipment-orders-update: keyed by code, only the filled columns change;
+ *   - shipment-orders-update: keyed by code, only the filled columns change (Order Type too);
  *   - so-serials: assigns a registered serial number to an order line.
  * Each row runs in its own savepoint (pipeline), so a bad row fails alone.
  */
@@ -271,6 +271,11 @@ export async function applyShipmentOrderUpdateRow(
   const priority = priorityOf(row.priority);
   if (priority) patch.priority = priority;
   if (str(row.shipToCountry)) patch.shipCountry = importCountry(row.shipToCountry);
+  const type = await resolveImportOrderType(c.db, order.clientId, row.orderType);
+  if (type) {
+    patch.orderType = type.orderType;
+    patch.orderTypeId = type.orderTypeId;
+  }
   const count = Object.keys(patch).length;
   if (count === 0) throw new DomainError('VALIDATION', 'The row has no columns to update');
   await updateOrder(c.db, ctx, order.id, updateOrderBodySchema.parse({ version: order.version, patch }));

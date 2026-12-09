@@ -178,6 +178,7 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
   const [editing, setEditing] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(true);
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [titleNote, setTitleNote] = useState('');
   const [onePerDay, setOnePerDay] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bringIn, setBringIn] = useState<'paste' | 'csv' | null>(null);
@@ -199,7 +200,7 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
     () => totalsOf(onePerDay ? new Map([...cells].filter(([key]) => !existing.has(key))) : cells, variants, days),
     [cells, days, existing, onePerDay, variants],
   );
-  const plan = useMemo(() => rowsToCreate(cells, variants, infos, existing, { onePerDay, assigneeId }), [assigneeId, cells, existing, infos, onePerDay, variants]);
+  const plan = useMemo(() => rowsToCreate(cells, variants, infos, existing, { onePerDay, assigneeId, titleNote }), [assigneeId, cells, existing, infos, onePerDay, titleNote, variants]);
   const capacityHours = orgCalendar.data?.dailyCapacityHours ?? null;
   const shortRows = useMemo(() => {
     const map = new Map<string, string>();
@@ -391,7 +392,7 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
 
   const scheduleList = schedules.data?.filter((schedule) => schedule.status === 'active') ?? [];
   const firstNew = plan.rows[0];
-  const preview = firstNew ? titlePreview(program.settings.buildTitlePattern, variantMeta.get(firstNew.variantId)?.name ?? '', dayLabel(firstNew.buildDate).slice(4), program.key) : null;
+  const preview = firstNew ? titlePreview(program.settings.buildTitlePattern, variantMeta.get(firstNew.variantId)?.name ?? '', dayLabel(firstNew.buildDate).slice(4), program.key, titleNote) : null;
   const dayMax = Math.max(1, ...days.map((day) => Number(fromScaled(totals.byDay.get(day) ?? BigInt(0), 3))));
   const invalidCells = totals.invalid;
 
@@ -733,12 +734,20 @@ function PlannerBody({ programKey, initialMode, initialFrom, onClose }: { readon
                 Assign to
                 <UserPicker value={assigneeId} onChange={setAssigneeId} people={(people.data ?? []).map((person) => ({ id: person.id, name: person.name, email: person.email, image: person.image }))} placeholder="No one" />
               </label>
-              <div className="text-xs text-fg-secondary">
+              <label className="flex flex-col gap-1 text-xs text-fg-secondary">
                 Title
-                <p className="mt-0.5 truncate rounded-md border border-border-subtle bg-panel px-2 py-1.5 text-sm text-fg" title={preview ?? undefined}>
+                <Input
+                  value={titleNote}
+                  onChange={(event) => setTitleNote(event.target.value)}
+                  maxLength={100}
+                  placeholder="Add a WO or note, like WO1462"
+                  aria-describedby="planner-title-preview"
+                  data-testid="planner-title-note"
+                />
+                <span id="planner-title-preview" className="truncate text-fg-muted" title={preview ?? undefined}>
                   {preview ?? 'Type a qty to see a title'}
-                </p>
-              </div>
+                </span>
+              </label>
               <label className="flex items-center justify-between gap-3 text-sm text-fg">
                 <span>
                   One build per variant per day

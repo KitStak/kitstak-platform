@@ -317,11 +317,15 @@ export interface CreateRow {
   readonly buildDate: IsoDate;
   readonly plannedQty: string;
   readonly assigneeId: string | null;
+  /** Text every new build's title carries after the variant, like a WO number. */
+  readonly titleNote?: string;
 }
 
 /** Rows for `createBuildsAction`; with one per variant per day on, cells that already have a build are skipped and counted. */
-export function rowsToCreate(cells: Cells, variants: readonly PlannerVariant[], days: readonly DayInfo[], existing: ReadonlyMap<string, ExistingBuild[]>, options: { readonly onePerDay: boolean; readonly assigneeId: string | null }): { rows: CreateRow[]; alreadyExisted: number } {
+export function rowsToCreate(cells: Cells, variants: readonly PlannerVariant[], days: readonly DayInfo[], existing: ReadonlyMap<string, ExistingBuild[]>, options: { readonly onePerDay: boolean; readonly assigneeId: string | null; readonly titleNote?: string | null }): { rows: CreateRow[]; alreadyExisted: number } {
   const rows: CreateRow[] = [];
+  const titleNote = options.titleNote?.trim();
+  const note = titleNote ? { titleNote } : {};
   let alreadyExisted = 0;
   for (const day of days) {
     if (day.locked) continue;
@@ -333,13 +337,19 @@ export function rowsToCreate(cells: Cells, variants: readonly PlannerVariant[], 
         alreadyExisted += parts.qtys.length;
         continue;
       }
-      for (const qty of parts.qtys) rows.push({ variantId: variant.id, buildDate: day.date, plannedQty: qty, assigneeId: options.assigneeId });
+      for (const qty of parts.qtys) rows.push({ variantId: variant.id, buildDate: day.date, plannedQty: qty, assigneeId: options.assigneeId, ...note });
     }
   }
   return { rows, alreadyExisted };
 }
 
-/** Title pattern preview: "{variant} · {date}" style patterns with the first new build. */
-export function titlePreview(pattern: string, variant: string, date: string, key: string): string {
-  return pattern.replace(/\{variant\}/gi, variant).replace(/\{date\}/gi, date).replace(/\{program\}/gi, key).replace(/\{sku\}/gi, variant);
+/**
+ * Title pattern preview: "{variant} · {date}" style patterns with the first new build. A title note
+ * (a WO number) goes after the variant, or at the end when the pattern has no variant, as the
+ * server writes it ("DW-FP-18-10 · WO1462 · Dec 4").
+ */
+export function titlePreview(pattern: string, variant: string, date: string, key: string, note?: string | null): string {
+  const extra = note?.trim();
+  const base = extra ? (/\{variant\}/i.test(pattern) ? pattern.replace(/\{variant\}/i, `{variant} · ${extra}`) : `${pattern} · ${extra}`) : pattern;
+  return base.replace(/\{variant\}/gi, variant).replace(/\{date\}/gi, date).replace(/\{program\}/gi, key).replace(/\{sku\}/gi, variant);
 }
