@@ -15,8 +15,8 @@ import {
   Truck,
 } from 'lucide-react';
 import { useApiQuery } from '@/lib/query-client';
-import { CARRIERS, monogramSvg, svgDataUri } from '@/lib/channel-catalog';
-import { brandMarkSvg } from '@/components/integrations/shared/brand-marks';
+import { CARRIERS, monogramSvg } from '@/lib/channel-catalog';
+import { BrandLogo } from '@/components/integrations/shared/logos';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -122,12 +122,11 @@ export function CarrierConnectionsPage({ provider: slug }: { readonly provider: 
       />
       <div className="flex flex-col gap-3 px-6 pb-6">
         <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={svgDataUri(sandbox ? entry.logoSvg : brandMarkSvg('carrier', slug, entry.logoSvg))}
-            alt=""
-            width={40}
-            height={40}
+          <BrandLogo
+            kind="carrier"
+            brandKey={sandbox ? null : slug}
+            fallbackSvg={entry.logoSvg}
+            size={40}
             className="rounded-lg"
           />
           <div className="min-w-0 flex-1">

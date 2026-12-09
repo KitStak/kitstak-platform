@@ -14,8 +14,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, Eye, History, MoreHorizontal, Pencil, Play, Plus, Store, Trash2 } from 'lucide-react';
 import { apiRequest } from '@/lib/api-client';
 import { useApiQuery } from '@/lib/query-client';
-import { CHANNELS, svgDataUri } from '@/lib/channel-catalog';
-import { brandMarkSvg } from '@/components/integrations/shared/brand-marks';
+import { CHANNELS } from '@/lib/channel-catalog';
+import { BrandLogo } from '@/components/integrations/shared/logos';
 import { maskSecret } from '@/lib/grid-defs/integrations/common';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -375,12 +375,11 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
           </Callout>
         ) : null}
         <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={svgDataUri(brandMarkSvg('channel', entry.key, entry.logoSvg))}
-            alt=""
-            width={40}
-            height={40}
+          <BrandLogo
+            kind="channel"
+            brandKey={entry.key}
+            fallbackSvg={entry.logoSvg}
+            size={40}
             className="rounded-lg"
           />
           <div className="min-w-0 flex-1">

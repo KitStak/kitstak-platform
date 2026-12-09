@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { healthStatus } from '@/lib/grid-defs/integrations/monitoring';
 import { servedClientOptions } from '@/lib/grid-defs/integrations/rate-shopping';
-import { brandMarkSvg } from '@/components/integrations/shared/brand-marks';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { BRAND_LOGO_KEYS, brandLogoAsset, brandMarkSvg } from '@/components/integrations/shared/brand-marks';
 import { CARRIERS, CHANNELS } from '@/lib/channel-catalog';
 
 describe('healthStatus', () => {
@@ -46,5 +48,19 @@ describe('brand marks', () => {
       expect(new Set(marks).size).toBe(list.length);
       for (const [i, e] of list.entries()) expect(marks[i], e.key).not.toBe(e.logoSvg);
     }
+  });
+});
+
+describe('official brand logos', () => {
+  it('ships a file under public/ for every mapped logo', () => {
+    for (const k of BRAND_LOGO_KEYS) {
+      const [kind, key] = k.split(':') as ['channel' | 'carrier', string];
+      const asset = brandLogoAsset(kind, key);
+      expect(asset, k).not.toBeNull();
+      expect(existsSync(path.join(__dirname, '../../../public', asset!.src)), asset!.src).toBe(true);
+    }
+  });
+  it('covers every channel in the catalog', () => {
+    for (const c of CHANNELS) expect(brandLogoAsset('channel', c.key), c.key).not.toBeNull();
   });
 });
