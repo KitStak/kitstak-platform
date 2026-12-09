@@ -523,6 +523,8 @@ export interface CreateBuildsRow {
   readonly plannedQty: string | number;
   readonly assigneeId?: string | null;
   readonly title?: string | null;
+  /** Text the title carries after the variant (the planner's Title note, like a WO number). */
+  readonly titleNote?: string | null;
 }
 
 /** Planner and imports: up to 500 rows in one transaction. Rows on locked days are skipped. */
@@ -558,7 +560,7 @@ async function insertBuildBatch(
   const locks = await containerLocks(ctx, container, tx);
   const status = defaultStatus(await projectStatuses(tx, container.project.id));
   const skipped: { reason: string; variantId: string | null; date: IsoDate }[] = [];
-  const ready: { variantId: string | null; buildDate: IsoDate; plannedQty: string; assigneeId: string | null; title: string | null }[] = [];
+  const ready: { variantId: string | null; buildDate: IsoDate; plannedQty: string; assigneeId: string | null; title: string | null; titleNote: string | null }[] = [];
   for (const row of rows) {
     const plannedQty = asQty(row.plannedQty);
     if (!isIsoDate(row.buildDate)) throw invalid(`${row.buildDate} is not a real date. Pick a valid build date.`, { buildDate: 'Pick a valid date.' });
@@ -574,7 +576,7 @@ async function insertBuildBatch(
       skipped.push({ reason: `${dayText(row.buildDate)} is in a closed month.`, variantId: row.variantId, date: row.buildDate });
       continue;
     }
-    ready.push({ variantId: row.variantId, buildDate: row.buildDate, plannedQty, assigneeId: row.assigneeId ?? null, title: row.title ?? null });
+    ready.push({ variantId: row.variantId, buildDate: row.buildDate, plannedQty, assigneeId: row.assigneeId ?? null, title: row.title ?? null, titleNote: row.titleNote ?? null });
   }
   if (ready.length === 0) return { createdIds: [], skipped };
 
@@ -597,17 +599,14 @@ async function insertBuildBatch(
   }
 
   const titles = ready.map((row) => {
-    const custom = cleanText(row.title);
     const variant = row.variantId ? variants.get(row.variantId) : undefined;
-    const title =
-      custom ||
-      buildTitle(container.settings?.buildTitlePattern, {
-        variant: variant?.name ?? null,
-        date: row.buildDate,
-        qty: row.plannedQty,
-        program: container.project.key,
-        sku: variant?.sku ?? null,
-      });
+    const title = titleWithNote(cleanText(row.title), cleanText(row.titleNote), container.settings?.buildTitlePattern, {
+      variant: variant?.name ?? null,
+      date: row.buildDate,
+      qty: row.plannedQty,
+      program: container.project.key,
+      sku: variant?.sku ?? null,
+    });
     if (title.length > 500) throw invalid('Build titles can be up to 500 characters. Shorten the title or the title pattern.', { title: 'Too long.' });
     return title;
   });

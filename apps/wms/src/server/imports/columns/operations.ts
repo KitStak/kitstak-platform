@@ -50,6 +50,9 @@ export const SHIPMENT_ORDER_COLUMNS: readonly ImportColumn[] = [
 
 export const SHIPMENT_ORDER_UPDATE_COLUMNS: readonly ImportColumn[] = [
   req('orderCode', 'Order Code', 'SO000123'),
+  text('orderType', 'Order Type', 'B2B', {
+    description: 'B2B, D2C or an order type name from Data Setup (such as "B2B Order"). Blank = unchanged.',
+  }),
   oneOf('priority', 'Priority', PRIORITY),
   date('expectedShipDate', 'Expected Shipment Date', '2026-11-07'),
   text('carrier', 'Carrier', 'UPS'),

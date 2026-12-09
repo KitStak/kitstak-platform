@@ -19,7 +19,7 @@ export const createSchema = z.object({
 });
 export const createManySchema = z.object({
   key: programKey,
-  rows: z.array(z.object({ variantId: uuid.nullable(), buildDate: isoDate, plannedQty: qty, assigneeId: uuid.nullable().optional(), title: z.string().max(500).nullable().optional() })).max(500),
+  rows: z.array(z.object({ variantId: uuid.nullable(), buildDate: isoDate, plannedQty: qty, assigneeId: uuid.nullable().optional(), title: z.string().max(500).nullable().optional(), titleNote: z.string().max(100).nullable().optional() })).max(500),
 });
 export const idsSchema = z.object({ ids: z.array(uuid).min(1).max(500) });
 export const updateSchema = z.object({
