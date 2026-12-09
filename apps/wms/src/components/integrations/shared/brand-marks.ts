@@ -1,6 +1,6 @@
 /**
  * Distinct brand tiles for the integration hubs and grid cells. KitStaks draws these itself in each
- * brand's colour; no third-party trademark artwork ships (catalog policy in `lib/channel-catalog`).
+ * brand's colour, used where no official artwork has been supplied (see `BRAND_LOGOS` below).
  * Each tile has its own shape, so two brands never read the same at a glance (WooCommerce vs Walmart,
  * Amazon vs Amazon FBA). Unknown keys fall back to the catalog monogram.
  */
@@ -127,3 +127,41 @@ export function brandMarkSvg(kind: 'channel' | 'carrier', key: string, fallback:
 
 /** Keys with a dedicated tile (used by the unit test that keeps every catalog entry distinct). */
 export const BRAND_MARK_KEYS: readonly string[] = Object.keys(BRAND_MARKS);
+
+/**
+ * Official brand artwork under `public/logos/channels/` (supplied by KitStak). Where present it takes
+ * the place of the drawn tile. `bleed` logos are already a full square tile; the rest are marks on a
+ * transparent background that sit on a white tile (`wide` wordmarks get less padding).
+ */
+const BRAND_LOGOS: Readonly<
+  Record<string, { readonly src: string; readonly bleed?: boolean; readonly wide?: boolean }>
+> = {
+  'channel:shopify': { src: '/logos/channels/shopify.svg' },
+  'channel:shipstation': { src: '/logos/channels/shipstation.png', bleed: true },
+  'channel:amazon': { src: '/logos/channels/amazon.svg' },
+  'channel:amazon-fba': { src: '/logos/channels/amazon-fba.svg' },
+  'channel:woocommerce': { src: '/logos/channels/woocommerce.svg', wide: true },
+  'channel:tiktok': { src: '/logos/channels/tiktok.svg' },
+  'channel:magento': { src: '/logos/channels/magento.svg' },
+  'channel:walmart': { src: '/logos/channels/walmart.svg', wide: true },
+  'channel:loop-returns': { src: '/logos/channels/loop-returns.png', bleed: true },
+  'channel:quickbooks-online': { src: '/logos/channels/quickbooks-online.svg' },
+  'channel:cartrover': { src: '/logos/channels/cartrover.png', wide: true },
+  'channel:squarespace': { src: '/logos/channels/squarespace.svg' },
+  'channel:ebay': { src: '/logos/channels/ebay.svg' },
+  'channel:bigcommerce': { src: '/logos/channels/bigcommerce.svg' },
+  'channel:etsy': { src: '/logos/channels/etsy.svg' },
+  'carrier:shipstation': { src: '/logos/channels/shipstation.png', bleed: true },
+};
+
+/** Official logo asset for a catalog entry, or null when only the drawn tile exists. */
+export function brandLogoAsset(
+  kind: 'channel' | 'carrier',
+  key: string,
+): { readonly src: string; readonly bleed: boolean; readonly wide: boolean } | null {
+  const hit = BRAND_LOGOS[`${kind}:${key}`];
+  return hit ? { src: hit.src, bleed: hit.bleed === true, wide: hit.wide === true } : null;
+}
+
+/** Keys with official artwork (the unit test checks each file exists under `public/`). */
+export const BRAND_LOGO_KEYS: readonly string[] = Object.keys(BRAND_LOGOS);
