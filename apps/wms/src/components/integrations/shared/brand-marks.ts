@@ -90,9 +90,11 @@ const BRAND_MARKS: Readonly<Record<string, string>> = {
     '#0B3D5C',
     `<path d="M10 28h28l-5 6H15z" stroke="none"/><path d="M16 26V16h10l6 10" fill="none" stroke-width="2.4" stroke-linejoin="round"/>`,
   ),
+  // Custom Carrier is KitStak's own (no third-party brand), so it wears the KitStak navy and red.
   'carrier:custom-carrier': tile(
-    '#475467',
-    `<path d="M9 18h18v12H9zM27 22h7l4 4v4H27z" fill="none" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="32" r="2.6" stroke="none"/><circle cx="32" cy="32" r="2.6" stroke="none"/>`,
+    '#0A1628',
+    `<path d="M9 18h18v12H9zM27 22h7l4 4v4H27z" fill="none" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="32" r="2.6" fill="#D65A6E" stroke="none"/><circle cx="32" cy="32" r="2.6" fill="#D65A6E" stroke="none"/>`,
+    '#C8102E',
   ),
   'carrier:ehub': tile(
     '#00A0DF',
@@ -150,6 +152,17 @@ const BRAND_LOGOS: Readonly<Record<string, { readonly src: string; readonly blee
   'channel:bigcommerce': { src: '/logos/channels/bigcommerce.svg' },
   'channel:etsy': { src: '/logos/channels/etsy.svg' },
   'carrier:shipstation': { src: '/logos/channels/shipstation.png', bleed: true },
+  'carrier:ups': { src: '/logos/carriers/ups.svg' },
+  'carrier:fedex': { src: '/logos/carriers/fedex.svg' },
+  'carrier:stamps-com': { src: '/logos/carriers/stamps-com.svg', bleed: true },
+  'carrier:easypost': { src: '/logos/carriers/easypost.svg' },
+  'carrier:techship': { src: '/logos/carriers/techship.png' },
+  'carrier:ehub': { src: '/logos/carriers/ehub.png', bleed: true },
+  'carrier:shipium': { src: '/logos/carriers/shipium.png', bleed: true },
+  'carrier:eshipper': { src: '/logos/carriers/eshipper.svg' },
+  'carrier:buku': { src: '/logos/carriers/buku.png' },
+  'carrier:shippo': { src: '/logos/carriers/shippo.png' },
+  'carrier:idrive-logistics': { src: '/logos/carriers/idrive-logistics.png', bleed: true },
   // KitStak Sandbox (the built-in test carrier, and sandbox stores in channel grids): the KitStak mark.
   'carrier:kitstaks-sandbox': { src: '/logos/kitstak-sandbox.svg' },
   'channel:kitstaks-sandbox': { src: '/logos/kitstak-sandbox.svg' },
