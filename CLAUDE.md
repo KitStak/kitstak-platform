@@ -53,4 +53,4 @@ check. All of them must pass before a merge. Run them for the apps you touched b
 - The body has a Summary and a Test plan. Tick a test plan item only after it ran. A step that needs the Vercel
   preview is done before the merge, not after.
 - Don't commit screenshots or QA output under `docs/`; attach them to the PR.
-- After the Prettier format commit, add its hash to `.git-blame-ignore-revs`.
+- A bulk formatting commit goes in `.git-blame-ignore-revs` (its hash on `main`, after the merge).
