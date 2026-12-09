@@ -63,4 +63,10 @@ describe('official brand logos', () => {
   it('covers every channel in the catalog', () => {
     for (const c of CHANNELS) expect(brandLogoAsset('channel', c.key), c.key).not.toBeNull();
   });
+  it('covers every third-party carrier (Custom Carrier keeps the KitStak truck)', () => {
+    for (const c of CARRIERS) {
+      if (c.key === 'custom-carrier') expect(brandLogoAsset('carrier', c.key)).toBeNull();
+      else expect(brandLogoAsset('carrier', c.key), c.key).not.toBeNull();
+    }
+  });
 });
