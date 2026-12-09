@@ -91,7 +91,7 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
       </span>
       <BrandLogo
         kind={card.kind}
-        brandKey={card.key === 'kitstaks-sandbox' ? null : card.key}
+        brandKey={card.key}
         fallbackSvg={card.logoSvg}
         size={56}
         className="rounded-xl"

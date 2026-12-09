@@ -129,7 +129,7 @@ export function brandMarkSvg(kind: 'channel' | 'carrier', key: string, fallback:
 export const BRAND_MARK_KEYS: readonly string[] = Object.keys(BRAND_MARKS);
 
 /**
- * Official brand artwork under `public/logos/channels/` (supplied by KitStak). Where present it takes
+ * Official brand artwork under `public/logos/` (supplied by KitStak). Where present it takes
  * the place of the drawn tile. `bleed` logos are already a full square tile; the rest are marks on a
  * transparent background that sit on a white tile.
  */
@@ -150,6 +150,9 @@ const BRAND_LOGOS: Readonly<Record<string, { readonly src: string; readonly blee
   'channel:bigcommerce': { src: '/logos/channels/bigcommerce.svg' },
   'channel:etsy': { src: '/logos/channels/etsy.svg' },
   'carrier:shipstation': { src: '/logos/channels/shipstation.png', bleed: true },
+  // KitStak Sandbox (the built-in test carrier, and sandbox stores in channel grids): the KitStak mark.
+  'carrier:kitstaks-sandbox': { src: '/logos/kitstak-sandbox.svg' },
+  'channel:kitstaks-sandbox': { src: '/logos/kitstak-sandbox.svg' },
 };
 
 /** Official logo asset for a catalog entry, or null when only the drawn tile exists. */
