@@ -90,11 +90,12 @@ const BRAND_MARKS: Readonly<Record<string, string>> = {
     '#0B3D5C',
     `<path d="M10 28h28l-5 6H15z" stroke="none"/><path d="M16 26V16h10l6 10" fill="none" stroke-width="2.4" stroke-linejoin="round"/>`,
   ),
-  // Custom Carrier is KitStak's own (no third-party brand), so it wears the KitStak navy and red.
+  // Custom Carrier is KitStak's own (no third-party brand), so it wears the KitStak colours: a red
+  // cargo box and navy cab on the brand cream, which reads on both light and dark pages.
   'carrier:custom-carrier': tile(
+    '#F4F1E9',
+    `<path d="M8 17h19v13H8z" fill="#C8102E" stroke="none"/><path d="M27 22h7l4 4v4H27z" fill="none" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="32" r="2.8" stroke="none"/><circle cx="32" cy="32" r="2.8" stroke="none"/>`,
     '#0A1628',
-    `<path d="M9 18h18v12H9zM27 22h7l4 4v4H27z" fill="none" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="32" r="2.6" fill="#D65A6E" stroke="none"/><circle cx="32" cy="32" r="2.6" fill="#D65A6E" stroke="none"/>`,
-    '#C8102E',
   ),
   'carrier:ehub': tile(
     '#00A0DF',
