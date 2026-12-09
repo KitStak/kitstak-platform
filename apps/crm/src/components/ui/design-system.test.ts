@@ -1,3 +1,4 @@
+/* eslint-disable react/no-children-prop -- createElement in a .ts test: these components type `children` as a required prop. */
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -212,19 +213,23 @@ describe('badge recipe', () => {
     ['danger', 'critical'],
     ['info', 'info'],
   ] as const)('draws tone %s as the shared %s Pill', (tone, pillTone) => {
-    const markup = html(createElement(Badge, { tone }, 'Active'));
+    const markup = html(createElement(Badge, { tone, children: 'Active' }));
     expect(markup).toContain('class="ks-dash-pill"');
     expect(markup).toContain(`data-tone="${pillTone}"`);
   });
 
   it('draws outline as the shared Tag, an identity with no marker', () => {
-    const markup = html(createElement(Badge, { tone: 'outline', icon: createElement('svg') }, 'You'));
+    const markup = html(
+      createElement(Badge, { tone: 'outline', icon: createElement('svg'), children: 'You' }),
+    );
     expect(markup).toContain('class="ks-dash-tag"');
     expect(markup).not.toContain('<svg');
   });
 
   it('carries at most one marker and no crimson, border or ring', () => {
-    const markup = html(createElement(Badge, { tone: 'info', icon: createElement('svg') }, 'Recommended'));
+    const markup = html(
+      createElement(Badge, { tone: 'info', icon: createElement('svg'), children: 'Recommended' }),
+    );
     expect(markup.match(/ks-dash-pill-icon/g)).toHaveLength(1);
     expect(markup).not.toContain('ks-dash-pill-dot');
     expect(markup).not.toMatch(/primary|border|ring-/);
@@ -248,7 +253,9 @@ describe('badge recipe', () => {
   });
 
   it('marks a selected chip without a crimson ring', () => {
-    const markup = html(createElement(Chip, { selected: true, onClick: () => undefined }, 'Enterprise'));
+    const markup = html(
+      createElement(Chip, { selected: true, onClick: () => undefined, children: 'Enterprise' }),
+    );
     expect(markup).toContain('ring-border-strong');
     expect(markup).not.toContain('ring-primary');
   });
